@@ -85,7 +85,8 @@ export class FrustumMesh extends CustomMesh {
   }
 
   private updatePosition_(): boolean {
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const idx = Number(this.obj.id) * 3;
 
     // positionData is nulled during catalog swap; resume on next cruncher message
@@ -93,7 +94,10 @@ export class FrustumMesh extends CustomMesh {
       return false;
     }
 
-    this.pos = vec3.fromValues(positionData[idx], positionData[idx + 1], positionData[idx + 2]);
+    // Rendered dot position so the frustum tracks the dot under GPU interpolation.
+    const p = dotsManager.getRenderedPositionArray(Number(this.obj.id));
+
+    this.pos = vec3.fromValues(p[0], p[1], p[2]);
 
     return true;
   }
@@ -155,16 +159,19 @@ export class FrustumMesh extends CustomMesh {
 
   private updateSatToSat_(): boolean {
     const worldShift = Scene.getInstance().worldShift;
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const tIdx = Number(this.targetObj!.id) * 3;
 
     if (!positionData || tIdx + 2 >= positionData.length) {
       return false;
     }
 
-    const tx = positionData[tIdx];
-    const ty = positionData[tIdx + 1];
-    const tz = positionData[tIdx + 2];
+    // Target position as rendered (matches the target dot when GPU interpolation is active)
+    const t = dotsManager.getRenderedPositionArray(Number(this.targetObj!.id));
+    const tx = t[0];
+    const ty = t[1];
+    const tz = t[2];
 
     const px = this.pos[0];
     const py = this.pos[1];

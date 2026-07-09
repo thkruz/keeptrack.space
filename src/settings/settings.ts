@@ -269,6 +269,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   fpsThrottle2: 'performance',
   dotsOnScreen: 'performance',
   dotsPerColor: 'performance',
+  isGpuSatInterpolation: 'performance',
   isDisableCanvas: 'performance',
   cruncherReady: 'performance',
   positionCruncher: 'performance',

@@ -64,6 +64,32 @@ export class DotsManager {
   private settings_: SettingsManager;
   private shaderProvider_: IDotsShaderProvider | null = null;
   private extraBuffers_: Record<string, WebGLBuffer> = {};
+  /**
+   * Locations for the GPU position-extrapolation shader vars (Phase 2). Looked up
+   * null-tolerantly (getUniformLocation / getAttribLocation) rather than through the
+   * shared attrib/uniform records, so a custom shader (e.g. symbology) that does not
+   * declare them is unaffected - its lookups just return null / -1 and are skipped.
+   */
+  private uDtLocDots_: WebGLUniformLocation | null = null;
+  private aVelocityLocDots_ = -1;
+  private uDtLocPicking_: WebGLUniformLocation | null = null;
+  private aVelocityLocPicking_ = -1;
+  /**
+   * a_velocity buffer contents for GPU extrapolation: a copy of velocityData with every
+   * slot at or beyond `orbitalSats` zeroed, so only the TLE range is extrapolated - exactly
+   * mirroring the CPU loop's `[0, orbitalSats)` bound. Rebuilt on each cruncher refresh.
+   */
+  private gpuVelocityData_: Float32Array | null = null;
+  private velocityBufferOneTime_ = false;
+  /** Sim time (ms) of the current position snapshot; u_dt = (now - this) / 1000 seconds. */
+  private positionSnapshotSimMs_ = Number.NaN;
+  /**
+   * Set when the cruncher delivers a fresh position snapshot. While GPU interpolation is
+   * active it drives the upload cadence: a full position-buffer upload only on a new snapshot
+   * (~1 Hz); between snapshots the frozen TLE range is left on the GPU and only the CPU-written
+   * non-TLE tail is re-uploaded each frame.
+   */
+  private positionSnapshotDirty_ = false;
   // Array for which colors go to which ids
   private isSizeBufferOneTime_ = false;
   /** When true, renders the picking shader to the screen instead of visual dots */
@@ -72,6 +98,7 @@ export class DotsManager {
   buffers = {
     position: <WebGLBuffer><unknown>null,
     size: <WebGLBuffer><unknown>null,
+    velocity: <WebGLBuffer><unknown>null,
     color: <WebGLBuffer><unknown>null,
     pickability: <WebGLBuffer><unknown>null,
   };
@@ -204,6 +231,15 @@ export class DotsManager {
   lastUpdateSimTime = 0;
 
   /**
+   * Frame-scoped cache for {@link getBestPosition}. SGP4 is not cached on the Satellite,
+   * so an object referenced by its dot + line + label + info box in one frame would
+   * otherwise be propagated several times. Keyed by object id; cleared whenever the
+   * simulation time changes so a query always reflects the current instant.
+   */
+  private readonly bestPosCache_ = new Map<number, EciArr3>();
+  private bestPosCacheSimMs_ = Number.NaN;
+
+  /**
    * Register a custom shader provider (e.g., symbology plugin).
    * Must be called before init().
    */
@@ -216,6 +252,158 @@ export class DotsManager {
    * @param projectionCameraMatrix - The projection matrix.
    * @param tgtBuffer - The WebGLFramebuffer to draw on.
    */
+  /**
+   * True when GPU position extrapolation should drive the dots this frame. Gated off by
+   * default. Keyed on whether the *compiled dots shader* actually declares a_velocity/u_dt
+   * (aVelocityLocDots_ >= 0 / uDtLocDots_ != null) rather than on the presence of a shader
+   * provider - so a custom shader (e.g. symbology) that carries the vars still activates,
+   * and one that omits them is safely bypassed. Also requires a snapshot + velocity buffer.
+   */
+  private isGpuInterpActive_(): boolean {
+    return settingsManager.isGpuSatInterpolation &&
+      this.aVelocityLocDots_ >= 0 && this.uDtLocDots_ !== null &&
+      this.gpuVelocityData_ !== null && !Number.isNaN(this.positionSnapshotSimMs_);
+  }
+
+  /** Sim-time seconds since the position snapshot; the shader's u_dt. */
+  private extrapolationDt_(): number {
+    const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+
+    return (nowMs - this.positionSnapshotSimMs_) / 1000;
+  }
+
+  /**
+   * Sets the GPU position-extrapolation shader state for the currently-bound VAO/program.
+   *
+   * - Inactive (default): u_dt = 0 and a constant a_velocity = 0, so `a_position + a_velocity
+   *   * u_dt` collapses to exactly `a_position` (a constant, not a buffer, so a NaN velocity
+   *   can never null a dot that would otherwise render).
+   * - Active: binds the (tail-zeroed) velocity buffer to a_velocity and sets u_dt to the
+   *   elapsed sim-time, so TLE dots advance on the GPU.
+   *
+   * The program must be active and its VAO bound before calling (attribute enable/pointer
+   * is VAO state).
+   */
+  private setExtrapolation_(gl: WebGL2RenderingContext, uDtLoc: WebGLUniformLocation | null, aVelocityLoc: number): void {
+    const active = this.isGpuInterpActive_();
+
+    if (uDtLoc) {
+      gl.uniform1f(uDtLoc, active ? this.extrapolationDt_() : 0);
+    }
+
+    if (aVelocityLoc < 0) {
+      return;
+    }
+
+    if (active) {
+      this.uploadGpuVelocityIfNeeded_(gl);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.velocity);
+      gl.enableVertexAttribArray(aVelocityLoc);
+      gl.vertexAttribPointer(aVelocityLoc, 3, gl.FLOAT, false, 0, 0);
+    } else {
+      gl.disableVertexAttribArray(aVelocityLoc);
+      gl.vertexAttrib3f(aVelocityLoc, 0, 0, 0);
+    }
+  }
+
+  /**
+   * Rebuilds {@link gpuVelocityData_} from velocityData: the TLE range [0, orbitalSats*3) is
+   * copied and everything beyond is zeroed, so GPU extrapolation touches exactly the objects
+   * the CPU loop (`interpolatePositionsOfTleSatellites_`) would. OEM satellites, missiles and
+   * celestial bodies live past `orbitalSats` and are written to positionData exactly each
+   * frame, so they must not be extrapolated.
+   */
+  private rebuildGpuVelocity_(): void {
+    if (!this.velocityData) {
+      return;
+    }
+    const len = this.velocityData.length;
+
+    if (!this.gpuVelocityData_ || this.gpuVelocityData_.length !== len) {
+      this.gpuVelocityData_ = new Float32Array(len);
+      this.velocityBufferOneTime_ = false; // size changed -> reallocate GPU buffer
+    }
+
+    const orbitalSats3 = Math.min(ServiceLocator.getCatalogManager().orbitalSats * 3, len);
+
+    this.gpuVelocityData_.set(this.velocityData.subarray(0, orbitalSats3), 0);
+    this.gpuVelocityData_.fill(0, orbitalSats3);
+    this.velocityDataDirty_ = true;
+  }
+
+  private velocityDataDirty_ = false;
+
+  /** Uploads gpuVelocityData_ to the GPU only when it has changed (≈ once per cruncher refresh). */
+  private uploadGpuVelocityIfNeeded_(gl: WebGL2RenderingContext): void {
+    if (!this.gpuVelocityData_ || (!this.velocityDataDirty_ && this.velocityBufferOneTime_)) {
+      return;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.velocity);
+    if (!this.velocityBufferOneTime_) {
+      gl.bufferData(gl.ARRAY_BUFFER, this.gpuVelocityData_, gl.DYNAMIC_DRAW);
+      this.velocityBufferOneTime_ = true;
+    } else {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gpuVelocityData_);
+    }
+    this.velocityDataDirty_ = false;
+  }
+
+  /**
+   * Uploads positionData to the GPU with a cadence that depends on GPU interpolation.
+   *
+   * - Inactive (default) or on (re)allocation: full upload every frame, as before - the CPU
+   *   refreshes the whole buffer each frame.
+   * - Active + fresh snapshot: one full upload, then clear the dirty flag.
+   * - Active + unchanged snapshot: the TLE range is frozen (the shader extrapolates it), so
+   *   only the CPU-written non-TLE tail is re-uploaded. This is the per-frame upload win.
+   *
+   * The position buffer must already be bound to ARRAY_BUFFER.
+   */
+  private uploadPositionBuffer_(gl: WebGL2RenderingContext): void {
+    if (!this.positionBufferOneTime_) {
+      gl.bufferData(gl.ARRAY_BUFFER, this.positionData, gl.DYNAMIC_DRAW);
+      this.positionBufferOneTime_ = true;
+      this.positionSnapshotDirty_ = false;
+
+      return;
+    }
+
+    if (!this.isGpuInterpActive_() || this.positionSnapshotDirty_) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.positionData);
+      this.positionSnapshotDirty_ = false;
+
+      return;
+    }
+
+    this.uploadNonTleRegion_(gl);
+  }
+
+  /**
+   * Re-uploads only the CPU-written non-TLE slice of positionData - the contiguous span from
+   * the first OEM slot (`numSatellites`) through the end of the missile reservation
+   * (`missileSats`), covering OEM sats, celestial bodies and missiles. The TLE range sits
+   * before `numSatellites` and is left frozen on the GPU between snapshots.
+   */
+  private uploadNonTleRegion_(gl: WebGL2RenderingContext): void {
+    const cm = ServiceLocator.getCatalogManager();
+    const startSlot = cm.numSatellites;
+    const endSlot = cm.missileSats;
+
+    if (!Number.isFinite(startSlot) || !Number.isFinite(endSlot) || endSlot <= startSlot) {
+      // Boundaries not ready (pre-catalog) — fall back to a full upload.
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.positionData);
+
+      return;
+    }
+
+    const off = startSlot * 3;
+    const end = Math.min(endSlot * 3, this.positionData.length);
+
+    if (end > off) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, off * Float32Array.BYTES_PER_ELEMENT, this.positionData, off, end - off);
+    }
+  }
+
   draw(projectionCameraMatrix: mat4, tgtBuffer: WebGLFramebuffer | null) {
     if (!this.isReady || !settingsManager.cruncherReady) {
       return;
@@ -284,18 +472,11 @@ export class DotsManager {
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.position);
     gl.enableVertexAttribArray(this.programs.dots.attribs.a_position.location);
-    /*
-     * Buffering data here reduces the need to bind the buffer twice!
-     * Either allocate and assign the data to the buffer
-     */
-    if (!this.positionBufferOneTime_) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.positionData, gl.DYNAMIC_DRAW);
-      this.positionBufferOneTime_ = true;
-    } else {
-      // Or just update it if we have already allocated it - the length won't change
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.positionData);
-    }
+    this.uploadPositionBuffer_(gl);
     gl.vertexAttribPointer(this.programs.dots.attribs.a_position.location, 3, gl.FLOAT, false, 0, 0);
+
+    // GPU position extrapolation (a_velocity / u_dt) — bound while the dots VAO is active.
+    this.setExtrapolation_(gl, this.uDtLocDots_, this.aVelocityLocDots_);
 
     // Let shader provider update extra buffers (e.g., symbology affiliation/staleness)
     if (this.shaderProvider_) {
@@ -387,6 +568,7 @@ export class DotsManager {
     }
 
     gl.bindVertexArray(this.programs.picking.vao);
+    this.setExtrapolation_(gl, this.uDtLocPicking_, this.aVelocityLocPicking_);
     const maxPickable = this.positionData ? Math.floor(this.positionData.length / 3) : 0;
 
     gl.drawArrays(gl.POINTS, 0, Math.min(settingsManager.dotsOnScreen, maxPickable));
@@ -436,6 +618,7 @@ export class DotsManager {
     }
 
     gl.bindVertexArray(this.programs.picking.vao);
+    this.setExtrapolation_(gl, this.uDtLocPicking_, this.aVelocityLocPicking_);
     gl.drawArrays(gl.POINTS, 0, drawCount);
     gl.bindVertexArray(null);
 
@@ -483,6 +666,20 @@ export class DotsManager {
   getRenderedPositionArray(i: number): EciArr3 {
     const pos = this.getPositionArray(i);
 
+    // When GPU extrapolation drives the dots, positionData holds the ~1 Hz snapshot. Apply the
+    // same linear advance the vertex shader does (a_position + a_velocity * u_dt) so CPU
+    // consumers - camera follow, world-shift centering, mesh, orbit-line head, sensor cones,
+    // labels - line up with the rendered dot rather than the stale snapshot. gpuVelocityData_
+    // is zeroed past the TLE range, so OEM/missiles/celestial (written exactly) are untouched.
+    if (this.isGpuInterpActive_() && this.gpuVelocityData_ && i * 3 + 2 < this.gpuVelocityData_.length) {
+      const dt = this.extrapolationDt_();
+      const b = i * 3;
+
+      pos[0] = (pos[0] + this.gpuVelocityData_[b] * dt) as Kilometers;
+      pos[1] = (pos[1] + this.gpuVelocityData_[b + 1] * dt) as Kilometers;
+      pos[2] = (pos[2] + this.gpuVelocityData_[b + 2] * dt) as Kilometers;
+    }
+
     if (Math.hypot(pos[0], pos[1], pos[2]) >= DotsManager.MISSILE_GROUND_ROTATION_RADIUS_KM) {
       return pos;
     }
@@ -498,6 +695,80 @@ export class DotsManager {
       pos[0] * sinD + pos[1] * cosD,
       pos[2],
     ] as EciArr3;
+  }
+
+  /**
+   * The most accurate ECI position of a single object at the current simulation time.
+   *
+   * Unlike {@link getCurrentPosition}/{@link getPositionArray}, which read the shared
+   * render buffer (linearly extrapolated between ~1 Hz cruncher updates for TLE
+   * satellites), this propagates the one requested object with its native model - SGP4
+   * for TLE satellites - so per-object consumers (lines, labels, sensor geometry) line up
+   * exactly with the true orbit instead of the cheap render-path approximation.
+   *
+   * Only active TLE {@link Satellite}s are propagated here. OEM satellites, missiles,
+   * static and celestial objects are already written into `positionData` exactly each
+   * frame, so the buffer is authoritative for them and is returned as-is. Decayed
+   * (inactive) satellites stay at their buffer value of (0,0,0) so decay detection keeps
+   * working. Results are memoized per frame - see {@link bestPosCache_}.
+   *
+   * @param i - The object id / index.
+   * @returns Fresh [x, y, z] ECI kilometers.
+   */
+  getBestPositionArray(i: number): EciArr3 {
+    const p = this.getBestPositionCached_(i);
+
+    // Return a copy; callers (e.g. line manager) may mutate the result in place.
+    return [p[0], p[1], p[2]] as EciArr3;
+  }
+
+  /**
+   * Object-literal variant of {@link getBestPositionArray} - a drop-in accuracy upgrade
+   * for {@link getCurrentPosition} call sites that need the true single-object position.
+   * @param i - The object id / index.
+   */
+  getBestPosition(i: number): { x: Kilometers; y: Kilometers; z: Kilometers } {
+    const p = this.getBestPositionCached_(i);
+
+    return { x: p[0] as Kilometers, y: p[1] as Kilometers, z: p[2] as Kilometers };
+  }
+
+  private getBestPositionCached_(i: number): EciArr3 {
+    const simMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+
+    if (simMs !== this.bestPosCacheSimMs_) {
+      this.bestPosCache_.clear();
+      this.bestPosCacheSimMs_ = simMs;
+    }
+
+    let cached = this.bestPosCache_.get(i);
+
+    if (!cached) {
+      cached = this.computeBestPosition_(i);
+      this.bestPosCache_.set(i, cached);
+    }
+
+    return cached;
+  }
+
+  private computeBestPosition_(i: number): EciArr3 {
+    const obj = ServiceLocator.getCatalogManager().objectCache?.[i];
+
+    /*
+     * Skip the SGP4 path when history tracking is enabled: eci() records to history as a
+     * side effect and a pure position query must not mutate it. History-tracked objects
+     * (notably the selected satellite) are already propagated exactly into positionData by
+     * update(), so the buffer is authoritative for them.
+     */
+    if (obj instanceof Satellite && obj.active && !obj.isHistoryEnabled) {
+      const pv = obj.eci(ServiceLocator.getTimeManager().simulationTimeObj);
+
+      if (pv?.position) {
+        return [pv.position.x, pv.position.y, pv.position.z] as EciArr3;
+      }
+    }
+
+    return this.getPositionArray(i);
   }
 
   /**
@@ -589,14 +860,25 @@ export class DotsManager {
       this.programs.dots.uniforms,
     ).program;
 
+    // Phase 2 GPU extrapolation vars — null/-1 when the active shader omits them (no-op).
+    this.uDtLocDots_ = renderer.gl.getUniformLocation(this.programs.dots.program, 'u_dt');
+    this.aVelocityLocDots_ = renderer.gl.getAttribLocation(this.programs.dots.program, 'a_velocity');
+
     // Make buffers for satellite positions and size -- color and pickability are created in ColorScheme class
     this.buffers.position = renderer.gl.createBuffer();
     this.buffers.size = renderer.gl.createBuffer();
+    this.buffers.velocity = renderer.gl.createBuffer();
 
     this.initProgramPicking();
 
     EventBus.getInstance().on(EventBusEvent.update, this.update.bind(this));
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, this.interpolatePositionsOfOemSatellites.bind(this));
+    EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
+      // A time jump invalidates the snapshot's epoch. Freeze GPU extrapolation (u_dt ≈ 0)
+      // until the cruncher resends fresh positions, so dots hold at the snapshot instead of
+      // being flung by the jump - matching the CPU path, which shows the stale snapshot too.
+      this.positionSnapshotSimMs_ = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    });
   }
 
   /**
@@ -639,6 +921,10 @@ export class DotsManager {
     const gl = ServiceLocator.getRenderer().gl;
 
     this.programs.picking.program = new WebGlProgramHelper(gl, this.shaders_.picking.vert, this.shaders_.picking.frag).program;
+
+    // Phase 2 GPU extrapolation vars — kept coherent with the visual shader (no-op while u_dt == 0).
+    this.uDtLocPicking_ = gl.getUniformLocation(this.programs.picking.program, 'u_dt');
+    this.aVelocityLocPicking_ = gl.getAttribLocation(this.programs.picking.program, 'a_velocity');
 
     GlUtils.assignAttributes(this.programs.picking.attribs, gl, this.programs.picking.program, ['a_position', 'a_color', 'a_pickable']);
     GlUtils.assignUniforms(this.programs.picking.uniforms, gl, this.programs.picking.program,
@@ -748,6 +1034,9 @@ export class DotsManager {
   resetForCatalogSwap(): void {
     this.positionBufferOneTime_ = false;
     this.isSizeBufferOneTime_ = false;
+    this.velocityBufferOneTime_ = false;
+    this.gpuVelocityData_ = null;
+    this.positionSnapshotSimMs_ = Number.NaN;
     if (this.shaderProvider_) {
       this.shaderProvider_.resetBufferState();
     }
@@ -894,6 +1183,10 @@ export class DotsManager {
       } else {
         this.positionData.set(mData.satPos, 0);
       }
+      // Snapshot epoch for GPU extrapolation: these positions are current as of now, and
+      // the CPU path likewise resets positionData here before re-accumulating per frame.
+      this.positionSnapshotSimMs_ = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      this.positionSnapshotDirty_ = true; // triggers a full GPU re-upload next draw
     }
 
     if (mData.satVel) {
@@ -902,6 +1195,7 @@ export class DotsManager {
       } else {
         this.velocityData.set(mData.satVel, 0);
       }
+      this.rebuildGpuVelocity_();
     }
 
     if (mData.satInView?.length > 0) {
@@ -994,17 +1288,22 @@ export class DotsManager {
         if (obj instanceof Satellite) {
           const sat = obj as Satellite;
           const now = ServiceLocator.getTimeManager().simulationTimeObj;
-          const pv = sat.eci(now);
+          const pv = sat.eci(now); // also records the orbit-history point when enabled
 
           if (!pv) {
             return;
           }
-          this.positionData[Number(sat.id) * 3] = pv.position.x;
-          this.positionData[Number(sat.id) * 3 + 1] = pv.position.y;
-          this.positionData[Number(sat.id) * 3 + 2] = pv.position.z;
-          this.velocityData[Number(sat.id) * 3] = pv.velocity.x;
-          this.velocityData[Number(sat.id) * 3 + 1] = pv.velocity.y;
-          this.velocityData[Number(sat.id) * 3 + 2] = pv.velocity.z;
+          // With GPU extrapolation the selected sat is advanced on the GPU like every other
+          // TLE object; writing an exact position here too would double-count it against
+          // a_velocity * u_dt. The eci() call above still runs for the orbit-history side effect.
+          if (!this.isGpuInterpActive_()) {
+            this.positionData[Number(sat.id) * 3] = pv.position.x;
+            this.positionData[Number(sat.id) * 3 + 1] = pv.position.y;
+            this.positionData[Number(sat.id) * 3 + 2] = pv.position.z;
+            this.velocityData[Number(sat.id) * 3] = pv.velocity.x;
+            this.velocityData[Number(sat.id) * 3 + 1] = pv.velocity.y;
+            this.velocityData[Number(sat.id) * 3 + 2] = pv.velocity.z;
+          }
         } else if (obj instanceof OemSatellite) {
           const sat = obj as OemSatellite;
           const now = ServiceLocator.getTimeManager().simulationTimeObj.getTime() / 1000 as Seconds;
@@ -1023,7 +1322,9 @@ export class DotsManager {
         }
       }
 
-      if ((settingsManager.centerBody === SolarBody.Earth || settingsManager.centerBody === SolarBody.Moon) && !settingsManager.isSkipTleInterpolation) {
+      if ((settingsManager.centerBody === SolarBody.Earth || settingsManager.centerBody === SolarBody.Moon) &&
+        !settingsManager.isSkipTleInterpolation && !this.isGpuInterpActive_()) {
+        // When active, the dots vertex shader extrapolates the TLE range on the GPU instead.
         this.interpolatePositionsOfTleSatellites_(renderer);
       }
     }
@@ -1237,7 +1538,11 @@ export class DotsManager {
                 in vec3 a_position;
                 in vec3 a_color;
                 in float a_pickable;
+                // Mirror the visual shader's GPU extrapolation so picking hit-tests the
+                // same point the dot renders at. No-op while u_dt == 0.
+                in vec3 a_velocity;
 
+                uniform float u_dt;
                 uniform mat4 u_pMvCamMatrix;
                 uniform vec3 worldOffset;
                 uniform float logDepthBufFC;
@@ -1256,10 +1561,13 @@ export class DotsManager {
                 out vec3 vColor;
 
                 void main(void) {
+                // Linearly extrapolate from the snapshot (no-op while u_dt == 0).
+                vec3 pos = a_position + a_velocity * u_dt;
+
                 // Skip objects with invalid positions:
                 // - NaN from failed propagation (NaN comparisons always false)
                 // - Positions inside Earth (< 100 km from center)
-                float posLen = length(a_position);
+                float posLen = length(pos);
                 if (posLen < 100.0 || posLen != posLen) {
                     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
                     gl_PointSize = 0.0;
@@ -1267,7 +1575,7 @@ export class DotsManager {
                     return;
                 }
 
-                vec3 eciPos = a_position + worldOffset;
+                vec3 eciPos = pos + worldOffset;
                 vec4 position;
 
                 if (u_flatMapMode) {
@@ -1325,15 +1633,15 @@ export class DotsManager {
                     position = u_pMvCamMatrix * vec4(polarPos, 1.0);
                 } else {
                     // Rotate stale ground-object ECI positions to match current Earth rotation
-                    float groundDist = length(a_position.xyz);
+                    float groundDist = length(pos.xyz);
                     if (groundDist < 6421.0) {
                         float deltaGmst = u_currentGmst - u_gmst;
                         float cosD = cos(deltaGmst);
                         float sinD = sin(deltaGmst);
                         eciPos = vec3(
-                            a_position.x * cosD - a_position.y * sinD + worldOffset.x,
-                            a_position.x * sinD + a_position.y * cosD + worldOffset.y,
-                            a_position.z + worldOffset.z
+                            pos.x * cosD - pos.y * sinD + worldOffset.x,
+                            pos.x * sinD + pos.y * cosD + worldOffset.y,
+                            pos.z + worldOffset.z
                         );
                     }
                     position = u_pMvCamMatrix * vec4(eciPos, 1.0);

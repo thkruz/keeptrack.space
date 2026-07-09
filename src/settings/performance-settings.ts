@@ -88,6 +88,17 @@ export class PerformanceSettings {
    */
   dotsPerColor: number;
 
+  /**
+   * EXPERIMENTAL (Phase 2): move the per-frame TLE position extrapolation onto the GPU.
+   * When true, the dots vertex shader computes `a_position + a_velocity * u_dt` so the CPU
+   * no longer walks the full position buffer each frame, and the position/velocity buffers
+   * only need re-uploading on cruncher refresh. Off by default: raw `positionData` consumers
+   * (lines, labels, sensor cones) read the ~1 Hz snapshot until migrated to getBestPosition,
+   * and the plugin symbology shader does not yet carry the extrapolation, so it is bypassed
+   * while active. See DotsManager.isGpuInterpActive_.
+   */
+  isGpuSatInterpolation = true;
+
   // Canvas
   /** Used to disable the canvas for debugging purposes */
   isDisableCanvas = false;

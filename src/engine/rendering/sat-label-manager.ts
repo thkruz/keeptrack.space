@@ -117,9 +117,11 @@ export class SatLabelManager {
         continue;
       }
 
-      const px = positionData[posBase];
-      const py = positionData[posBase + 1];
-      const pz = positionData[posBase + 2];
+      // Rendered dot position so labels track their dots under GPU interpolation.
+      const p = dotsManager.getRenderedPositionArray(satId);
+      const px = p[0];
+      const py = p[1];
+      const pz = p[2];
 
       const startIdx = instanceIdx;
 
@@ -178,9 +180,11 @@ export class SatLabelManager {
         instanceIdx += glyphCount;
         continue;
       }
-      const px = positionData[posBase];
-      const py = positionData[posBase + 1];
-      const pz = positionData[posBase + 2];
+      // Rendered dot position so labels track their dots under GPU interpolation.
+      const p = dotsManager.getRenderedPositionArray(satId);
+      const px = p[0];
+      const py = p[1];
+      const pz = p[2];
 
       for (let g = 0; g < glyphCount; g++) {
         const base = instanceIdx * 3;

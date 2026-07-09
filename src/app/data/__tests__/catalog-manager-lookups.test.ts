@@ -16,7 +16,7 @@ import { defaultSat } from '@test/environment/apiMocks';
 describe('CatalogManager lookups', () => {
   let catalog: CatalogManager;
   let updatePosVel: ReturnType<typeof vi.fn>;
-  let getCurrentPosition: ReturnType<typeof vi.fn>;
+  let getBestPosition: ReturnType<typeof vi.fn>;
 
   /** Build a Satellite whose sccNum/sccNum5/sccNum6 forms are set explicitly. */
   const makeSat = (id: number, forms: { sccNum: string; sccNum5?: string | null; sccNum6?: string | null }): Satellite => {
@@ -36,10 +36,10 @@ describe('CatalogManager lookups', () => {
     catalog.sccIndex = {};
 
     updatePosVel = vi.fn();
-    getCurrentPosition = vi.fn(() => ({ x: 0, y: 0, z: 0 }));
+    getBestPosition = vi.fn(() => ({ x: 0, y: 0, z: 0 }));
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({
       updatePosVel,
-      getCurrentPosition,
+      getBestPosition,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
   });
@@ -180,7 +180,7 @@ describe('CatalogManager lookups', () => {
 
     it('updates position only for POSITION_ONLY', () => {
       expect(catalog.getObject(0, GetSatType.POSITION_ONLY)).toBe(defaultSat);
-      expect(getCurrentPosition).toHaveBeenCalledWith(0);
+      expect(getBestPosition).toHaveBeenCalledWith(0);
     });
 
     it('updates pos/vel for the DEFAULT type', () => {

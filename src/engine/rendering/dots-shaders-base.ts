@@ -32,7 +32,12 @@ export const createBaseVertShader = (settings: SettingsManager): string => (
     in vec3 a_position;
     in vec4 a_color;
     in float a_size;
+    // GPU-side linear position extrapolation (Phase 2). a_velocity is km/s and u_dt is the
+    // sim-time seconds since the position snapshot. Both default to 0 (constant attribute /
+    // zero uniform) so this is an exact no-op until GPU interpolation is activated.
+    in vec3 a_velocity;
 
+    uniform float u_dt;
     uniform float u_minSize;
     uniform float u_maxSize;
     uniform float u_starMinSize;
@@ -64,10 +69,13 @@ export const createBaseVertShader = (settings: SettingsManager): string => (
     }
 
     void main(void) {
+        // Linearly extrapolate from the snapshot (no-op while u_dt == 0).
+        vec3 pos = a_position + a_velocity * u_dt;
+
         // Skip objects with invalid positions:
         // - NaN from failed propagation (NaN comparisons always false)
         // - Positions inside Earth (< 100 km from center)
-        float posLen = length(a_position);
+        float posLen = length(pos);
         if (posLen < 100.0 || posLen != posLen) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             gl_PointSize = 0.0;
@@ -78,7 +86,7 @@ export const createBaseVertShader = (settings: SettingsManager): string => (
             return;
         }
 
-        vec3 eciPos = a_position + worldOffset;
+        vec3 eciPos = pos + worldOffset;
         vec4 position;
 
         if (u_flatMapMode) {
@@ -161,15 +169,15 @@ export const createBaseVertShader = (settings: SettingsManager): string => (
             position = u_pMvCamMatrix * vec4(polarPos, 1.0);
         } else {
             // Rotate stale ground-object ECI positions to match current Earth rotation
-            float groundDist = length(a_position.xyz);
+            float groundDist = length(pos.xyz);
             if (groundDist < 6421.0) {
                 float deltaGmst = u_currentGmst - u_gmst;
                 float cosD = cos(deltaGmst);
                 float sinD = sin(deltaGmst);
                 eciPos = vec3(
-                    a_position.x * cosD - a_position.y * sinD + worldOffset.x,
-                    a_position.x * sinD + a_position.y * cosD + worldOffset.y,
-                    a_position.z + worldOffset.z
+                    pos.x * cosD - pos.y * sinD + worldOffset.x,
+                    pos.x * sinD + pos.y * cosD + worldOffset.y,
+                    pos.z + worldOffset.z
                 );
             }
             position = u_pMvCamMatrix * vec4(eciPos, 1.0);
@@ -179,7 +187,7 @@ export const createBaseVertShader = (settings: SettingsManager): string => (
 
         ${DepthManager.getLogDepthVertCode()}
 
-        float dist = distance(vec3(0.0, 0.0, 0.0), a_position.xyz);
+        float dist = distance(vec3(0.0, 0.0, 0.0), pos.xyz);
 
         if (u_flatMapMode) {
           // Large dots (searched/selected, a_size>=0.5) shrink when zoomed in so they don't obscure the map

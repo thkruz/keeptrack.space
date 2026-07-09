@@ -350,7 +350,9 @@ export class CatalogManager {
     }
 
     if (type === GetSatType.POSITION_ONLY) {
-      (this.objectCache[index] as Satellite).position = ServiceLocator.getDotsManager().getCurrentPosition(index);
+      // Single-object precise query: use the SGP4-propagated position rather than the
+      // linearly-extrapolated render buffer.
+      (this.objectCache[index] as Satellite).position = ServiceLocator.getDotsManager().getBestPosition(index);
 
       return this.objectCache[index];
     }

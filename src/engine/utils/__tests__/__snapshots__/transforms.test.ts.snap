@@ -1,10 +1,10 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`dateToLocalInIso_function > test_date_object_with_timezone_ahead_of_utc_returns_iso_with_local_time 1`] = `"2022-01-01 10:00:00 "`;
+exports[`dateToLocalInIso_function > test_date_object_with_timezone_ahead_of_utc_returns_iso_with_local_time 1`] = `"2022-01-01 10:00:00 GMT+0000"`;
 
-exports[`dateToLocalInIso_function > test_date_object_with_timezone_behind_utc_returns_iso_with_local_time 1`] = `"2022-01-01 14:00:00 "`;
+exports[`dateToLocalInIso_function > test_date_object_with_timezone_behind_utc_returns_iso_with_local_time 1`] = `"2022-01-01 14:00:00 GMT+0000"`;
 
-exports[`dateToLocalInIso_function > test_valid_date_object_returns_iso_with_local_time 1`] = `"2022-01-01 00:00:00 "`;
+exports[`dateToLocalInIso_function > test_valid_date_object_returns_iso_with_local_time 1`] = `"2022-01-01 00:00:00 GMT+0000"`;
 
 exports[`lon2yaw_function > test_longitude_180_degrees 1`] = `0.21877702173748914`;
 

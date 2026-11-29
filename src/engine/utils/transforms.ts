@@ -341,5 +341,6 @@ export const dateToLocalInIso = (date: Date): string => {
   const localDate = new Date(date.getTime() + offsetMs);
   const iso = localDate.toISOString().replace('T', ' ');
 
-  return `${iso.slice(0, 19)} ${iso.slice(25, 31)}`;
+  // Characters 25-33 of Date.prototype.toString are the "GMT+hhmm" token (the 24-character ISO string has none)
+  return `${iso.slice(0, 19)} ${date.toString().slice(25, 33)}`;
 };

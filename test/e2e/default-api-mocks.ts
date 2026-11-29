@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Route } from '@playwright/test';
@@ -10,7 +10,16 @@ const R2_HOST = 'r2.keeptrack.space';
 // Resolved from this file, not the working directory, so a run started from another folder still finds the build.
 const TLE_DIR = join(fileURLToPath(new URL('../..', import.meta.url)), 'dist', 'tle');
 // Committed copies of the deep-space probe ephemerides, so a fresh clone needs no git-ignored public/data/ephemeris folder.
-const EPHEMERIS_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures', 'ephemeris');
+const FIXTURE_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
+const EPHEMERIS_DIR = join(FIXTURE_DIR, 'ephemeris');
+const readFixture = (name: string) => JSON.parse(readFileSync(join(FIXTURE_DIR, name), 'utf8')) as unknown;
+
+// Fixed, neutral stand-ins for production data. The notices belong to three satellites other than the pinned ISS, so
+// the info box card (which asks for one NORAD) stays empty in the fixed scene and only the KTOC menu shows rows.
+type FixtureNotice = { norad_id: number };
+const NOTICES = readFixture('ktoc-notices.json') as { count: number; notices: FixtureNotice[] };
+// Detail answers by NORAD id (UPPER_SNAKE keys, as the API sends them); every other satellite gets {}.
+const SAT_DETAIL: Record<string, unknown> = { 25544: readFixture('sat-detail-25544.json') };
 
 // The app runs on localhost, so every cross-origin answer needs CORS headers or the browser logs an error.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -44,13 +53,23 @@ export async function installDefaultApiMocks(context: BrowserContext): Promise<v
 
   const handlers: Record<string, Array<[RegExp, Handler]>> = {
     [API_HOST]: [
-      // Site notices (KTOC): none. Only the two shapes the app sends: the menu list (`?limit=N`) and the info box card
+      // Site notices (KTOC): the fixed three-row fixture, filtered by NORAD when one is asked for. Only the two shapes the app sends: the menu list (`?limit=N`) and the info box card
       // for the selected satellite (`?limit=N&norad=N`). Selecting a satellite requests the second one, so any spec that
       // selects a satellite needs it answered. Any other filter (activeOnly, status, other keys) does not match and
       // fails closed at the guard.
-      [/^\/v4\/notices(?:\?limit=\d+(?:&norad=\d+)?)?$/u, (route) => json(route, { notices: [] })],
-      // Per-satellite detail: no extra fields to merge.
-      [/^\/v4\/sat\/[^/?]+(?:\?.*)?$/u, (route) => json(route, {})],
+      [
+        /^\/v4\/notices(?:\?limit=\d+(?:&norad=\d+)?)?$/u,
+        (route) => {
+          const params = new URL(route.request().url()).searchParams;
+          const norad = params.get('norad');
+          const limit = Number(params.get('limit') ?? NOTICES.notices.length);
+          const notices = NOTICES.notices.filter((n) => norad === null || n.norad_id === Number(norad)).slice(0, limit);
+
+          return json(route, { count: notices.length, notices });
+        },
+      ],
+      // Per-satellite detail: the fixture for NORAD 25544 (alternate name, country), nothing to merge for any other id.
+      [/^\/v4\/sat\/[^/?]+(?:\?.*)?$/u, (route) => json(route, SAT_DETAIL[new URL(route.request().url()).pathname.split('/').pop() ?? ''] ?? {})],
       // Fire-and-forget selection analytics.
       [/^\/v4\/analytics\/select$/u, (route) => route.fulfill({ status: 204, headers: CORS })],
       // Most-tracked ranking: empty. Specs that assert rows route their own response.

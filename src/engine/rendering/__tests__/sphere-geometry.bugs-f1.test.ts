@@ -18,10 +18,12 @@ type Params = ConstructorParameters<typeof SphereGeometry>[1];
 const build = (params: Params) => {
   const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
 
-  new SphereGeometry(makeGl(), params);
+  const geometry = new SphereGeometry(makeGl(), params);
   const combined = [...(spy.mock.calls.at(-1)![1] as number[])];
 
   spy.mockRestore();
+
+  expect(geometry.ellipsoid).toBeNull();
 
   return combined;
 };

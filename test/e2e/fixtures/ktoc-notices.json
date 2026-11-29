@@ -1,0 +1,44 @@
+{
+  "count": 3,
+  "notices": [
+    {
+      "notice_id": "fx-0003",
+      "norad_id": 43013,
+      "event_type": "MANEUVER",
+      "event_num": 3,
+      "title": "Fixture notice: planned orbit adjustment",
+      "url": "https://example.org/notices/fx-0003",
+      "status": "CONFIRMED",
+      "event_date_ms": 1794087900000,
+      "published_ms": 1794128400000,
+      "updated_ms": 1794128400000,
+      "reason": null
+    },
+    {
+      "notice_id": "fx-0002",
+      "norad_id": 33591,
+      "event_type": "DRIFT",
+      "event_num": 2,
+      "title": "Fixture notice: slow longitude drift observed",
+      "url": "https://example.org/notices/fx-0002",
+      "status": "POTENTIAL",
+      "event_date_ms": 1792379400000,
+      "published_ms": 1792411200000,
+      "updated_ms": 1792485000000,
+      "reason": null
+    },
+    {
+      "notice_id": "fx-0001",
+      "norad_id": 20580,
+      "event_type": "RELOCATION",
+      "event_num": 1,
+      "title": "Fixture notice: possible relocation",
+      "url": "https://example.org/notices/fx-0001",
+      "status": "CANCELED",
+      "event_date_ms": 1790951400000,
+      "published_ms": 1790964000000,
+      "updated_ms": 1791194400000,
+      "reason": "Follow-up tracking showed no change in the orbit."
+    }
+  ]
+}

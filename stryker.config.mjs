@@ -2,7 +2,13 @@
 // Summaries: scripts/mutation-survivors.mjs reads reports/mutation/mutation.json.
 import { existsSync, readFileSync } from 'node:fs';
 
-const mutateFile = process.env.STRYKER_MUTATE_FILE || 'stryker-scope.txt';
+// test/vitest-setup.ts sets process.env.TZ = 'GMT' at runtime. That works in a fresh vitest fork, but not in
+// Stryker's in-process runner, where Date was already used: new Date(y, m, d) was shifted by the machine
+// offset (observed: +05:00) and the sat-math ECF snapshot mismatched. Set it before the workers fork.
+process.env.TZ = 'GMT';
+
+// Default is tier 1; STRYKER_MUTATE_FILE=stryker-scope.txt mutates the whole scope.
+const mutateFile = process.env.STRYKER_MUTATE_FILE || 'stryker-tier1.txt';
 const mutate = existsSync(mutateFile)
   ? readFileSync(mutateFile, 'utf-8')
       .split(/\r?\n/)
@@ -13,7 +19,7 @@ const mutate = existsSync(mutateFile)
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'vitest',
-  vitest: { configFile: 'vitest.config.ts' },
+  vitest: { configFile: process.env.STRYKER_VITEST_CONFIG || 'vitest.stryker.config.ts' },
   mutate,
   coverageAnalysis: 'perTest',
   ignoreStatic: true,

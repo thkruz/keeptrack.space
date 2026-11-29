@@ -308,11 +308,8 @@ export const reduceHorizonMask = (azimuthsDeg: ArrayLike<number>, elevationDeg: 
       span += n;
     }
 
-    let off = i - a;
-
-    if (off < 0) {
-      off += n;
-    }
+    // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
+    const off = i - a;
 
     return y[a] + ((y[b] - y[a]) * off) / span;
   };
@@ -387,11 +384,8 @@ export const reduceHorizonMask = (azimuthsDeg: ArrayLike<number>, elevationDeg: 
       span += n;
     }
 
-    let off = i - a;
-
-    if (off < 0) {
-      off += n;
-    }
+    // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
+    const off = i - a;
 
     const p = vy[ia] + ((vy[ib] - vy[ia]) * off) / span;
     const gap = y[i] - p - maxUnder;

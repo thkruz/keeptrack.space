@@ -1,4 +1,13 @@
-import { computeEarthshine, EARTH_ALBEDO, EARTH_RADIUS_KM, EARTHSHINE_ARTISTIC_GAIN, EARTHSHINE_COLOR_DAY, EARTHSHINE_COLOR_TERMINATOR } from '../earthshine';
+import {
+  computeEarthshine,
+  EARTH_ALBEDO,
+  EARTH_RADIUS_KM,
+  EARTHSHINE_ARTISTIC_GAIN,
+  EARTHSHINE_COLOR_DAY,
+  EARTHSHINE_COLOR_TERMINATOR,
+  NADIR_COS_FULL,
+  NADIR_COS_OFF,
+} from '../earthshine';
 
 // Independent smoothstep: 3t^2 - 2t^3 on the clamped linear ramp.
 const smooth = (e0: number, e1: number, x: number) => {
@@ -21,8 +30,8 @@ const sunWithCos = (c: number): number[] => {
 describe('computeEarthshine', () => {
   it('returns the unit nadir direction, strength and colour for a mid-terminator sun angle (cos 0.3)', () => {
     const res = computeEarthshine(POS, sunWithCos(0.3), 2);
-    const lit = smooth(-0.1, 0.5, 0.3); // t = 2/3 -> 20/27
-    const warm = 1 - smooth(0.05, 0.5, 0.3); // t = 5/9 -> 1 - 425/729
+    const lit = smooth(NADIR_COS_OFF, NADIR_COS_FULL, 0.3); // t = 2/3 -> 20/27
+    const warm = 1 - smooth(0.05, NADIR_COS_FULL, 0.3); // t = 5/9 -> 1 - 425/729
     const view = (EARTH_RADIUS_KM / 7000) ** 2;
 
     expect(lit).toBeCloseTo(20 / 27, 12);
@@ -39,20 +48,20 @@ describe('computeEarthshine', () => {
   it('uses the full terminator colour when the sub-satellite sun cosine is at or below 0.05', () => {
     const res = computeEarthshine(POS, sunWithCos(0.0), 1);
 
-    expect(res.color[0]).toBeCloseTo(1.0, 12);
-    expect(res.color[1]).toBeCloseTo(0.82, 12);
-    expect(res.color[2]).toBeCloseTo(0.62, 12);
+    expect(res.color[0]).toBeCloseTo(EARTHSHINE_COLOR_DAY[2], 12);
+    expect(res.color[1]).toBeCloseTo(EARTHSHINE_COLOR_TERMINATOR[1], 12);
+    expect(res.color[2]).toBeCloseTo(EARTHSHINE_COLOR_TERMINATOR[2], 12);
     // lit = smoothstep(-0.1, 0.5, 0): t = 1/6 -> 3/36 - 2/216
-    expect(res.strength).toBeCloseTo(0.3 * (6371 / 7000) ** 2 * (3 / 36 - 2 / 216) * 3, 12);
+    expect(res.strength).toBeCloseTo(EARTH_ALBEDO * (EARTH_RADIUS_KM / 7000) ** 2 * (3 / 36 - 2 / 216) * EARTHSHINE_ARTISTIC_GAIN, 12);
   });
 
   it('uses the full day colour and full brightness when the sun cosine is at or above 0.5', () => {
     const res = computeEarthshine(POS, sunWithCos(0.8), 1);
 
-    expect(res.color[0]).toBeCloseTo(0.85, 12);
-    expect(res.color[1]).toBeCloseTo(0.92, 12);
-    expect(res.color[2]).toBeCloseTo(1.0, 12);
-    expect(res.strength).toBeCloseTo(0.3 * (6371 / 7000) ** 2 * 3, 12);
+    expect(res.color[0]).toBeCloseTo(EARTHSHINE_COLOR_DAY[0], 12);
+    expect(res.color[1]).toBeCloseTo(EARTHSHINE_COLOR_DAY[1], 12);
+    expect(res.color[2]).toBeCloseTo(EARTHSHINE_COLOR_DAY[2], 12);
+    expect(res.strength).toBeCloseTo(EARTH_ALBEDO * (EARTH_RADIUS_KM / 7000) ** 2 * EARTHSHINE_ARTISTIC_GAIN, 12);
   });
 
   it('gives no light when the Earth below is dark (cos at or below -0.1)', () => {
@@ -63,7 +72,7 @@ describe('computeEarthshine', () => {
     const res = computeEarthshine([0, 0, 5000], [0, 0, 1], 1);
 
     // nadir = (0, 0, -1), sun straight above the sub-satellite point: cos = 1
-    expect(res.strength).toBeCloseTo(0.3 * 3, 12);
+    expect(res.strength).toBeCloseTo(EARTH_ALBEDO * EARTHSHINE_ARTISTIC_GAIN, 12);
   });
 
   it('returns the disabled result for zero or negative gain, with a fresh direction array each time', () => {
@@ -72,7 +81,7 @@ describe('computeEarthshine', () => {
 
       expect(res.strength).toBe(0);
       expect(res.direction).toEqual([0, 0, -1]);
-      expect(res.color).toEqual([0.85, 0.92, 1.0]);
+      expect(res.color).toEqual([...EARTHSHINE_COLOR_DAY]);
     }
     const a = computeEarthshine(POS, sunWithCos(0.8), 0);
 

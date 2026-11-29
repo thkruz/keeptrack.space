@@ -258,7 +258,7 @@ describe('closeObjectsWorker verification phase', () => {
       expect(verifiedRows()).toHaveLength(0);
     });
 
-    it('builds each satellite at most once across pairs, bad ones included (null is cached)', async () => {
+    it('performance contract: builds each satellite at most once across pairs, bad ones included (null is cached)', async () => {
       reg('C', fixed({ x: 7000, y: 50, z: 0 }));
       await load();
       dispatch(
@@ -282,7 +282,7 @@ describe('closeObjectsWorker verification phase', () => {
       expect(verifiedRows()).toHaveLength(3);
     });
 
-    it('does no propagation work for a pair with an unbuildable satellite', async () => {
+    it('performance contract: does no propagation work for a pair with an unbuildable satellite', async () => {
       let calls = 0;
 
       reg('G', () => {
@@ -304,7 +304,7 @@ describe('closeObjectsWorker verification phase', () => {
       expect(calls).toBe(0);
     });
 
-    it('skips pairs that share an sccNum before building anything', async () => {
+    it('performance contract: skips pairs that share an sccNum before building anything', async () => {
       await load();
       dispatch(start({ sats: [sat('9', A), sat('9', B)] }));
 
@@ -334,7 +334,7 @@ describe('closeObjectsWorker TCA phase', () => {
     expect(chunks[0]).toMatchObject({ runId: 1, processed: 1, total: 1 });
     expect(chunks[0].updates).toHaveLength(1);
     expect(chunks[0].updates![0].i).toBe(0);
-    expect(Math.abs(chunks[0].updates![0].tcaEpochMs - T0)).toBeLessThan(1500);
+    expect(Math.abs(chunks[0].updates![0].tcaEpochMs - T0)).toBeLessThanOrEqual(100);
     expect(chunks[0].updates![0].missAtTcaKm).toBeCloseTo(10, 1);
     expect(of(OUT.COMPLETE)[0]).toMatchObject({ runId: 1, tcaCount: 1 });
   });

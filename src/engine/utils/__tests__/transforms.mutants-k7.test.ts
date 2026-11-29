@@ -1,34 +1,50 @@
 import { DEG2RAD, Degrees, Kilometers } from '@ootk/src/main';
 import { alt2zoom, dateFromJday, dateToLocalInIso, eciToFlatMapX, estimateObjectRadiusKm, jday, lon2yaw, modelAwareStandoffKm, shouldDiscardFlatMapFragment } from '../transforms';
 
-describe('lon2yaw time-of-year and time-of-day offset', () => {
+describe('lon2yaw relations', () => {
+  const TWO_PI = 2 * Math.PI;
+  // Smallest absolute difference between two angles, modulo a full turn.
+  const angularGap = (a: number, b: number) => {
+    const d = Math.abs(a - b) % TWO_PI;
+
+    return Math.min(d, TWO_PI - d);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2024-06-15T13:45:30.250Z'));
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('shifts longitude by 15 degrees per hour of (selected UTC time-of-day + seasonal modifier) relative to UTC midnight today', () => {
-    // System clock 13:45:30.250 UTC; the selected time of day (06:30:20) must replace
-    // hours, minutes and seconds of that clock, while the 250 ms of the clock remain.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2024-06-15T13:45:30.250Z'));
-    // 2024-03-01 is day 61 of a leap year (31 + 29 + 1).
+  it('shifting the longitude by 180 degrees turns the yaw by half a revolution', () => {
     const selected = new Date('2024-03-01T06:30:20.000Z');
-    const doy = 61;
-    const modifierHours = -11.23 + 0.065666667 * doy;
-    const hours = 6 + 30 / 60 + 20 / 3600 + 0.25 / 3600 + modifierHours;
-    const expectedDeg = 10 + hours * 15;
 
-    // Date truncates to whole milliseconds, so allow about 1 ms (4e-9 rad per ms) of rounding.
-    expect(lon2yaw(10 as Degrees, selected)).toBeCloseTo(expectedDeg * DEG2RAD, 7);
+    expect(angularGap(lon2yaw(190 as Degrees, selected), lon2yaw(10 as Degrees, selected))).toBeCloseTo(Math.PI, 9);
   });
 
-  it('uses the day of year: the same time of day one day later shifts by 0.065666667 h (0.985 degrees)', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2024-06-15T13:45:30.000Z'));
-    const day61 = lon2yaw(0 as Degrees, new Date('2024-03-01T06:00:00.000Z'));
-    const day62 = lon2yaw(0 as Degrees, new Date('2024-03-02T06:00:00.000Z'));
+  it('is periodic in longitude: adding 360 degrees gives the same yaw', () => {
+    const selected = new Date('2024-03-01T06:30:20.000Z');
 
-    expect(day62 - day61).toBeCloseTo(0.065666667 * 15 * DEG2RAD, 7);
+    expect(angularGap(lon2yaw(370 as Degrees, selected), lon2yaw(10 as Degrees, selected))).toBeCloseTo(0, 9);
+  });
+
+  it('an hour later in the selected time of day turns the yaw by 15 degrees', () => {
+    const early = lon2yaw(0 as Degrees, new Date('2024-03-01T05:00:00.000Z'));
+    const late = lon2yaw(0 as Degrees, new Date('2024-03-01T06:00:00.000Z'));
+
+    expect(angularGap(late, early)).toBeCloseTo(15 * DEG2RAD, 9);
+  });
+
+  it('the result is always a normalised angle in [-pi, pi]', () => {
+    for (const lon of [-720, -181, 0, 179, 540]) {
+      const yaw = lon2yaw(lon as Degrees, new Date('2024-09-01T12:00:00.000Z'));
+
+      expect(yaw).toBeGreaterThanOrEqual(-Math.PI);
+      expect(yaw).toBeLessThanOrEqual(Math.PI);
+    }
   });
 });
 

@@ -416,33 +416,20 @@ export abstract class SatMath {
 
   /** Legacy az/el/range box test (primary and secondary face), without the horizon mask. */
   private static isInSectorBox_(sensor: DetailedSensor, az: Degrees, el: Degrees, rng: Kilometers): boolean {
-    if (sensor.minAz > sensor.maxAz) {
-      if (
-        ((az >= sensor.minAz || az <= sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-        ((az >= (sensor.minAz2 as number) || az <= (sensor.maxAz2 as number)) &&
-          el >= (sensor.minEl2 as number) &&
-          el <= (sensor.maxEl2 as number) &&
-          rng <= (sensor.maxRng2 as number) &&
-          rng >= (sensor.minRng2 as number))
-      ) {
-        return true;
-      }
+    // Each face decides for itself whether its azimuth window runs through north (min > max)
+    const inAz = (min: number, max: number) => (min > max ? az >= min || az <= max : az >= min && az <= max);
 
-      return false;
-    }
-    if (
-      (az >= sensor.minAz && az <= sensor.maxAz && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-      (az >= (sensor.minAz2 as number) &&
-        az <= (sensor.maxAz2 as number) &&
-        el >= (sensor.minEl2 as number) &&
-        el <= (sensor.maxEl2 as number) &&
-        rng <= (sensor.maxRng2 as number) &&
-        rng >= (sensor.minRng2 as number))
-    ) {
+    if (inAz(sensor.minAz, sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) {
       return true;
     }
 
-    return false;
+    return (
+      inAz(sensor.minAz2 as number, sensor.maxAz2 as number) &&
+      el >= (sensor.minEl2 as number) &&
+      el <= (sensor.maxEl2 as number) &&
+      rng <= (sensor.maxRng2 as number) &&
+      rng >= (sensor.minRng2 as number)
+    );
   }
 
   /**

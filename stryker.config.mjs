@@ -39,6 +39,6 @@ export default {
   tempDirName: '.stryker-tmp',
   cleanTempDir: true,
   symlinkNodeModules: true,
-  ignorePatterns: ['/dist', '/coverage', '/test-results', '/reports', 'src/plugins-pro/docs', 'public/textures', 'public/simulation', '.git', '.worktrees', '.stryker-tmp', '.stryker-tmp-*'],
+  ignorePatterns: ['/dist', '/coverage', '/test-results', '/reports', 'src/plugins-pro/docs', 'public/simulation', '.git', '.worktrees', '.stryker-tmp', '.stryker-tmp-*'],
   disableTypeChecks: '{src,test}/**/*.ts',
 };

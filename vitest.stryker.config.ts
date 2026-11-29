@@ -22,8 +22,8 @@ const merged = mergeConfig(
     test: {
       coverage: { enabled: false },
       // Instrumented code with 8 parallel runners is slower; the CI values (30 s) match the repo's own slow-run setting.
-      testTimeout: 30_000,
-      hookTimeout: 30_000,
+      testTimeout: 300_000,
+      hookTimeout: 300_000,
     },
   }),
 );

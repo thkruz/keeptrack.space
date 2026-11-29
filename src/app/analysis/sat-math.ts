@@ -584,6 +584,13 @@ export abstract class SatMath {
     const { position: pos1, velocity: vel1 } = sat1;
     const { position: pos2, velocity: vel2 } = sat2;
 
+    if (typeof pos1 === 'undefined') {
+      throw new Error('Sat1 position is undefined');
+    }
+    if (typeof pos2 === 'undefined') {
+      throw new Error('Sat2 position is undefined');
+    }
+
     // Check if positions are identical
     if (pos1.x === pos2.x && pos1.y === pos2.y && pos1.z === pos2.z) {
       return { az: 0, el: 0 };

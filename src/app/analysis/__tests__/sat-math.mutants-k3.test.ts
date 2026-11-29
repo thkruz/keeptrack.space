@@ -40,12 +40,12 @@ describe('SatMath.getAngleBetweenTwoSatellites', () => {
     }
   });
 
-  it('a missing position fails on the identical-position check with a TypeError (the guards after it only cover velocities)', () => {
+  it('a missing position throws before the identical-position check (messages asserted in sat-math.bugs-f1.test.ts)', () => {
     const ok = { x: 1, y: 0, z: 0 };
     const v = { x: 0, y: 0, z: 1 };
 
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(undefined, v), asSat(ok, v))).toThrow(TypeError);
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(ok, v), asSat(undefined, v))).toThrow(TypeError);
+    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(undefined, v), asSat(ok, v))).toThrow('position is undefined');
+    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(ok, v), asSat(undefined, v))).toThrow('position is undefined');
   });
 
   it('throws for a missing sat1 velocity and a missing sat2 velocity', () => {

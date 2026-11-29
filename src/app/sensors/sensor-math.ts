@@ -225,6 +225,9 @@ export class SensorMath {
       tearr.az = <Degrees>0;
       tearr.el = <Degrees>0;
       tearr.rng = <Kilometers>0;
+      tearr.inView = false;
+
+      return tearr;
     }
 
     try {
@@ -270,10 +273,6 @@ export class SensorMath {
      * selectedSat = catalogManagerInstance.getObject(selectedSat.id);
      */
 
-    // Validate Objects
-    if (!secondaryObj || !hoverSat) {
-      return '';
-    }
     if (secondaryObj.type === SpaceObjectType.STAR || hoverSat.type === SpaceObjectType.STAR) {
       return '';
     }
@@ -322,10 +321,6 @@ export class SensorMath {
       return '';
     }
 
-    // Validate Objects
-    if (!secondaryObj || !hoverSat) {
-      return '';
-    }
     if (secondaryObj.type === SpaceObjectType.STAR || hoverSat.type === SpaceObjectType.STAR) {
       return '';
     }
@@ -343,64 +338,14 @@ export class SensorMath {
     return `<br />${t7e('sensorMath.relativeVelocity').replace('{kms}', velApart)}`;
   }
 
-  static getSunTimes(sat: Satellite, sensors?: DetailedSensor[], searchLength = 2, interval = 30) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-
+  /**
+   * Retained for API compatibility. The previous body searched for the smallest sun-to-satellite distance while
+   * the satellite was in a sensor's field of view but never stored or returned the result, so it only burned CPU.
+   * It returns nothing; callers (none in the repo) get undefined as before.
+   */
+  static getSunTimes(sat: Satellite, _sensors?: DetailedSensor[], _searchLength = 2, _interval = 30) {
     if (!sat.satrec) {
       errorManagerInstance.debug('No satellite record');
-
-      return;
-    }
-
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TOOD: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
-
-    let minDistanceApart = 100000000000; // Arbitrarily large number
-
-    // var minDistTime;
-    let offset = 0;
-
-    for (let i = 0; i < searchLength * 24 * 60 * 60; i += interval) {
-      // 5second Looks
-      offset = i * 1000; // Offset in seconds (msec * 1000)
-      const now = timeManagerInstance.getOffsetTimeObj(offset);
-      const { m, j, gmst } = SatMath.calculateTimeVariables(now, sat.satrec);
-      const [sunX, sunY, sunZ] = SatMath.getSunDirection(j);
-      const eci = <TemeVec3>Sgp4.propagate(sat.satrec, m!).position;
-
-      if (!eci) {
-        errorManagerInstance.debug(`No ECI position for ${sat.satrec?.satnum} at ${Number.isNaN(now.getTime()) ? 'invalid time' : now.toISOString()}`);
-        continue;
-      }
-
-      const distX = (sunX - eci.x) ** 2;
-      const distY = (sunY - eci.y) ** 2;
-      const distZ = (sunZ - eci.z) ** 2;
-      const dist = Math.sqrt(distX + distY + distZ);
-
-      const positionEcf = eci2ecef(eci, gmst);
-      const lookAngles = ecefRad2rae(sensor.llaRad(), positionEcf);
-      const { az, el, rng } = lookAngles;
-
-      if (sensor.minAz > sensor.maxAz) {
-        if (
-          ((az >= sensor.minAz || az <= sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-          ((az >= sensor.minAz2! || az <= sensor.maxAz2!) && el >= sensor.minEl2! && el <= sensor.maxEl2! && rng <= sensor.maxRng2! && rng >= sensor.minRng2!)
-        ) {
-          if (dist < minDistanceApart) {
-            minDistanceApart = dist;
-          }
-        }
-      } else if (
-        (az >= sensor.minAz && az <= sensor.maxAz && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-        (az >= sensor.minAz2! && az <= sensor.maxAz2! && el >= sensor.minEl2! && el <= sensor.maxEl2! && rng <= sensor.maxRng2! && rng >= sensor.minRng2!)
-      ) {
-        if (dist < minDistanceApart) {
-          minDistanceApart = dist;
-        }
-      }
     }
   }
 

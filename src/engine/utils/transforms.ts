@@ -230,11 +230,7 @@ export const dateFromJday = (year: number, day: number): Date => {
 
   const date = new Date(Date.UTC(year, 0)); // initialize a date in `year-01-01` in UTC
 
-  if (isLeapYear_(date)) {
-    if (day > 366) {
-      throw new Error('Invalid day value');
-    }
-  } else if (day > 365) {
+  if (!isLeapYear_(date) && day > 365) {
     throw new Error('Invalid day value');
   }
 

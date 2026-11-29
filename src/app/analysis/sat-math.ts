@@ -176,9 +176,6 @@ export abstract class SatMath {
     if ('position' in obj && typeof obj.position !== 'boolean' && obj.position) {
       return obj.position;
     }
-    if (obj instanceof BaseObject && (obj as unknown as { position?: TemeVec3 }).position) {
-      return (obj as unknown as { position: TemeVec3 }).position;
-    }
 
     return null;
   }
@@ -592,12 +589,6 @@ export abstract class SatMath {
       return { az: 0, el: 0 };
     }
 
-    if (typeof pos1 === 'undefined') {
-      throw new Error('Sat1 position is undefined');
-    }
-    if (typeof pos2 === 'undefined') {
-      throw new Error('Sat2 position is undefined');
-    }
     if (typeof vel1 === 'undefined') {
       throw new Error('Sat1 velocity is undefined');
     }

@@ -303,3 +303,7 @@ src/plugins-pro/data/optical/
 # Codex bridge (local agent config)
 .codex/
 AGENTS.md
+
+# Stryker mutation testing
+/reports/mutation/
+.stryker-tmp/

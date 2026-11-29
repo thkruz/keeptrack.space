@@ -124,6 +124,7 @@ export default defineConfig({
     exclude: [
       // Retained private QA workspaces junction the source tree; never rediscover tests there.
       'docs-local/**',
+      '**/.stryker-tmp*/**',
       'node_modules/**',
       '**/node_modules/**',
       // Private MCP harness tests use node:test and run separately.

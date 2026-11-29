@@ -20,6 +20,10 @@ type FixtureNotice = { norad_id: number };
 const NOTICES = readFixture('ktoc-notices.json') as { count: number; notices: FixtureNotice[] };
 // Detail answers by NORAD id (UPPER_SNAKE keys, as the API sends them); every other satellite gets {}.
 const SAT_DETAIL: Record<string, unknown> = { 25544: readFixture('sat-detail-25544.json') };
+// Small stand-ins for the R2 star and constellation files: 29 bright stars and three constellations (Orion, Ursa Major,
+// Cassiopeia) whose lines reference only those stars, so Star Management shows non-zero counts.
+const STAR_CATALOG = readFixture('star-catalog.json');
+const CONSTELLATIONS = readFixture('constellations.json');
 
 // The app runs on localhost, so every cross-origin answer needs CORS headers or the browser logs an error.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -41,7 +45,7 @@ type Handler = (route: Route) => Promise<void>;
  * The catalog endpoints serve the same offline files the app falls back to when the API is
  * unreachable, so the catalog a test sees is unchanged by this fixture. The R2 data files (stars,
  * constellations, orgs) have no copy in dist/ or public/ that the app could fall back to, so stars
- * and constellations answer empty and orgs answer the bundled maps.
+ * and constellations answer small fixtures and orgs answer the bundled maps.
  *
  * Throws at install time when the build output is missing, so the failure names the cause instead
  * of surfacing as an ENOENT inside a route handler.
@@ -84,10 +88,10 @@ export async function installDefaultApiMocks(context: BrowserContext): Promise<v
     '127.0.0.1': [[EPHEMERIS_PATH, ephemeris]],
     [R2_HOST]: [
       [EPHEMERIS_PATH, ephemeris],
-      // Stars and constellations: empty. A 404 would make the app try its local copy (none ships) and log
-      // two console errors and a warning per file, which the console guard rejects.
-      [/^\/data\/star-catalog\.json$/u, (route) => json(route, [])],
-      [/^\/data\/constellations\.json$/u, (route) => json(route, {})],
+      // Stars and constellations: small committed fixtures. A 404 would make the app try its local copy (none ships)
+      // and log two console errors and a warning per file, which the console guard rejects.
+      [/^\/data\/star-catalog\.json$/u, (route) => json(route, STAR_CATALOG)],
+      [/^\/data\/constellations\.json$/u, (route) => json(route, CONSTELLATIONS)],
       // Orgs: the full OrgDatabase shape built from the app's own bundled owner and manufacturer maps, so names
       // resolve as they do offline. A 404 would work too but the browser logs it as a console error, which the guard rejects.
       [/^\/data\/orgs\.json$/u, (route) => json(route, { fetchedAt: '2026-01-01T00:00:00Z', source: 'e2e fixture', count: 0, ownerCodeMap: { ...manufacturerCodeMap, ...ownerCodeMap }, orgs: {} })],

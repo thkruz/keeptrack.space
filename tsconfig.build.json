@@ -25,6 +25,7 @@
     "coverage/**/*",
     "tsconfig.json",
     "src/tools/**/*",
+    "src/plugins-pro/docs/**/*",
     "test/**/*",
     "src/engine/ootk/examples/**/*",
     "src/engine/ootk/test/**/*",

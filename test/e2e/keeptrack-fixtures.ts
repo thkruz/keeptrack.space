@@ -20,6 +20,11 @@ export interface AppReadyOptions {
    * Pro tiled Earth. Off by default in E2E (see waitForAppReady); a spec that tests it passes `tiledEarth: true`.
    */
   tiledEarth?: boolean;
+  /**
+   * Pro scattering atmosphere with the HDR scenery target. Off by default in E2E (see waitForAppReady); a spec that
+   * tests them passes `scatteringAtmosphere: true`.
+   */
+  scatteringAtmosphere?: boolean;
 }
 
 const listenerByPage = new WeakMap<Page, ListenerHandle>();
@@ -65,7 +70,9 @@ export async function waitForAppReady(page: Page, options: AppReadyOptions = {})
     // software GL (SwiftShader), where both are heavy enough to starve Playwright's click and screenshot waits.
     // Specs that test them opt back in with settings: { cloudLayer2d: true } and tiledEarth: true.
     cloudLayer2d: false,
-    plugins: options.plugins ?? {},
+    // Software GL draws the Pro scattering atmosphere too slowly for Playwright's waits, so E2E uses the 'shell' tier with HDR on.
+    // Specs that test the scattering atmosphere pass scatteringAtmosphere: true.
+    plugins: { ...(options.scatteringAtmosphere === true ? {} : { EarthAtmosphere: { quality: 'shell', hq: { hdr: true } } }), ...(options.plugins ?? {}) },
     ...(options.settings ?? {}),
   };
 

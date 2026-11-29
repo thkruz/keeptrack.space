@@ -90,11 +90,12 @@ describe('SphereGeometry attribute layout', () => {
 });
 
 describe('SphereGeometry latitude sweep limits', () => {
-  it('drops rows whose angle is beyond thetaStart + thetaLength', () => {
-    // theta(hs) = 2 + 1.5 hs - pi/2 = 0.43, 1.93, 3.43; the last is past 2 + 1 = 3, so two rows of 3 vertices remain.
+  it('keeps every row of a sweep that ends exactly at thetaStart + thetaLength', () => {
+    // theta(hs) = 2 + 0.5 hs - pi/2 = 0.43, 0.93, 1.43 (sweep 2 .. 3 from the south pole); none is past the end, so three rows of 3 vertices remain.
+    // (Before the F1 fix the sweep was 2 .. 4 and the last row was dropped.)
     const { combined } = build({ radius: 1, widthSegments: 2, heightSegments: 2, thetaStart: 2, thetaLength: 1 });
 
-    expect(combined.length).toBe(2 * 3 * 8);
+    expect(combined.length).toBe(3 * 3 * 8);
   });
 
   it('keeps a row whose angle equals thetaStart + thetaLength', () => {

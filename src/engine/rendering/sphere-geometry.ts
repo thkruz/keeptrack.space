@@ -156,7 +156,7 @@ export class SphereGeometry extends BufferGeometry {
     const combinedArray = [] as number[];
 
     for (let heightSegment = 0; heightSegment <= this.heightSegments; heightSegment++) {
-      const theta = this.thetaStart + ((this.thetaStart + this.thetaLength) / this.heightSegments) * heightSegment - Math.PI / 2;
+      const theta = this.thetaStart + (this.thetaLength / this.heightSegments) * heightSegment - Math.PI / 2;
 
       if (theta > this.thetaStart + this.thetaLength) {
         continue;
@@ -166,9 +166,10 @@ export class SphereGeometry extends BufferGeometry {
       const z = Math.sin(theta);
 
       for (let widthSegment = 0; widthSegment <= this.widthSegments; widthSegment++) {
-        const phi = this.phiStart + ((this.phiStart + this.phiLength) / this.widthSegments) * widthSegment;
+        const phi = this.phiStart + (this.phiLength / this.widthSegments) * widthSegment;
 
-        if (phi > this.phiStart + this.phiLength) {
+        // Tolerance: (length / n) * n can round one ulp above length, which would drop the last column
+        if (phi > this.phiStart + this.phiLength + 1e-9) {
           continue;
         }
 

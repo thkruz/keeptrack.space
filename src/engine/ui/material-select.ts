@@ -41,7 +41,7 @@ function getSelectPortal_(): HTMLElement {
   return portal;
 }
 
-export function refreshMaterialSelect(select: HTMLSelectElement): void {
+function restoreSelectLabel_(select: HTMLSelectElement): void {
   /*
    * FormSelect moves a `<label for="<select id>">` INSIDE its wrapper on init, and destroy()
    * removes that wrapper, so the label would be deleted on every re-init (a select initialised
@@ -53,6 +53,10 @@ export function refreshMaterialSelect(select: HTMLSelectElement): void {
   if (wrapper && label) {
     wrapper.after(label);
   }
+}
+
+export function refreshMaterialSelect(select: HTMLSelectElement): void {
+  restoreSelectLabel_(select);
   FormSelect.getInstance(select)?.destroy();
 
   /*

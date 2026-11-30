@@ -61,55 +61,61 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   onContextMenuAction(targetId: string, clickedSat?: number): void {
     switch (targetId) {
       case 'view-info-rmb':
-        {
-          let latLon = ServiceLocator.getInputManager().mouse.latLon;
-          const dragPosition = ServiceLocator.getInputManager().mouse.dragPosition;
-
-          if (latLon === undefined || Number.isNaN(latLon.lat) || Number.isNaN(latLon.lon)) {
-            errorManagerInstance.debug(this.t_('errorMsgs.latLonUndefined'));
-            const gmst = ServiceLocator.getTimeManager().gmst;
-
-            latLon = eci2lla({ x: dragPosition[0], y: dragPosition[1], z: dragPosition[2] }, gmst);
-          }
-          ServiceLocator.getUiManager().toast(this.t_('latLonToast').replace('{lat}', latLon.lat.toFixed(3)).replace('{lon}', latLon.lon.toFixed(3)), ToastMsgType.normal, true);
-          EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
-        }
+        this.showLatLonRmb_();
         break;
       case 'view-sensor-info-rmb':
         this.viewSensorInfoRmb(clickedSat);
         break;
       case 'view-launchsite-info-rmb':
-        {
-          const launchSite = ServiceLocator.getCatalogManager().getObject(clickedSat) as LaunchSite;
-
-          if (launchSite === undefined || launchSite === null) {
-            errorManagerInstance.warn(this.t_('errorMsgs.launchSiteNotFound'));
-
-            return;
-          }
-
-          if (launchSite.wikiUrl) {
-            openColorbox(launchSite.wikiUrl);
-          }
-          EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
-        }
+        this.viewLaunchSiteInfoRmb_(clickedSat);
         break;
       case 'view-related-sats-rmb':
-        {
-          const intldes = ServiceLocator.getCatalogManager().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
-
-          if (!intldes) {
-            ServiceLocator.getUiManager().toast(this.t_('errorMsgs.noRelatedSats'), ToastMsgType.serious);
-          }
-          const searchStr = intldes?.slice(0, 8) ?? '';
-
-          ServiceLocator.getUiManager().doSearch(searchStr);
-          EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
-        }
+        this.viewRelatedSatsRmb_(clickedSat);
         break;
       default:
         break;
     }
+  }
+
+  private showLatLonRmb_(): void {
+    let latLon = ServiceLocator.getInputManager().mouse.latLon;
+    const dragPosition = ServiceLocator.getInputManager().mouse.dragPosition;
+
+    if (latLon === undefined || Number.isNaN(latLon.lat) || Number.isNaN(latLon.lon)) {
+      errorManagerInstance.debug(this.t_('errorMsgs.latLonUndefined'));
+      const gmst = ServiceLocator.getTimeManager().gmst;
+
+      latLon = eci2lla({ x: dragPosition[0], y: dragPosition[1], z: dragPosition[2] }, gmst);
+    }
+    ServiceLocator.getUiManager().toast(this.t_('latLonToast').replace('{lat}', latLon.lat.toFixed(3)).replace('{lon}', latLon.lon.toFixed(3)), ToastMsgType.normal, true);
+    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+  }
+
+  private viewLaunchSiteInfoRmb_(clickedSat?: number): void {
+    const launchSite = ServiceLocator.getCatalogManager().getObject(clickedSat) as LaunchSite;
+
+    if (launchSite === undefined || launchSite === null) {
+      errorManagerInstance.warn(this.t_('errorMsgs.launchSiteNotFound'));
+
+      return;
+    }
+
+    if (launchSite.wikiUrl) {
+      openColorbox(launchSite.wikiUrl);
+    }
+    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+  }
+
+  private viewRelatedSatsRmb_(clickedSat?: number): void {
+    const intldes = ServiceLocator.getCatalogManager().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
+
+    if (!intldes) {
+      ServiceLocator.getUiManager().toast(this.t_('errorMsgs.noRelatedSats'), ToastMsgType.serious);
+    }
+    const searchStr = intldes?.slice(0, 8) ?? '';
+
+    ServiceLocator.getUiManager().doSearch(searchStr);
+    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
   viewSensorInfoRmb(clickedSat = -1): void {

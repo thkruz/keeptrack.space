@@ -537,10 +537,7 @@ export class WebGLRenderer {
   resizeCanvas(isForcedResize = false) {
     const gl = this.gl;
 
-    // Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored.
-    if (this.isContextLost || gl?.isContextLost?.()) {
-      this.isResizePendingAfterContextRestore_ = true;
-
+    if (this.deferResizeIfContextLost_()) {
       return;
     }
 
@@ -566,51 +563,98 @@ export class WebGLRenderer {
      * (clamped to 3). High-DPR phones render at native resolution instead of
      * upscaling a 1/2–1/3 size buffer. CSS size is pinned so layout never moves.
      */
-    const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
-    const ratio = configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+    const ratio = WebGLRenderer.getBackingScale_();
     const bw = Math.round(vw * ratio);
     const bh = Math.round(vh * ratio);
 
-    // If taking a screenshot then resize no matter what to get high resolution
-    if (!isForcedResize && (gl.canvas.width !== bw || gl.canvas.height !== bh)) {
-      // If not autoresizing then don't do anything to the canvas
-      if (settingsManager.isAutoResizeCanvas) {
-        /*
-         * If this is a cellphone avoid the keyboard forcing resizes but
-         * always resize on rotation
-         */
-        const oldWidth = this.domElement.width;
-        const oldHeight = this.domElement.height;
-        /*
-         * Changes more than 35% of height but not due to rotation are likely the keyboard! Ignore them
-         * but make sure we have set this at least once to trigger
-         */
-        const isKeyboardOut = Math.abs((bw - oldWidth) / oldWidth) < 0.35 && Math.abs((bh - oldHeight) / oldHeight) > 0.35;
-
-        if (!settingsManager.isMobileModeEnabled || !isKeyboardOut || this.isRotationEvent_ || !ServiceLocator.getMainCamera().projectionMatrix) {
-          this.setCanvasSize(bh, bw);
-          if (ratio !== 1) {
-            this.domElement.style.width = `${vw}px`;
-            this.domElement.style.height = `${vh}px`;
-          }
-          this.isRotationEvent_ = false;
-        } else {
-          // No Canvas Change
-          return;
-        }
-      }
-    } else if (isForcedResize) {
-      if (!settingsManager.hiResHeight || !settingsManager.hiResWidth) {
-        settingsManager.hiResHeight = vh;
-        settingsManager.hiResWidth = vw;
-      }
-      this.setCanvasSize(settingsManager.hiResHeight, settingsManager.hiResWidth);
+    if (!this.applyCanvasSize_(isForcedResize, vw, vh, bw, bh, ratio)) {
+      return;
     }
 
     gl.viewport(0, 0, this.domElement.width, this.domElement.height);
     this.updatePMatrix();
     this.isPostProcessingResizeNeeded = true;
 
+    this.resizeDependentResources_();
+  }
+
+  /** Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored. */
+  private deferResizeIfContextLost_(): boolean {
+    if (this.isContextLost || this.gl?.isContextLost?.()) {
+      this.isResizePendingAfterContextRestore_ = true;
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /** Returns false when the resize must be abandoned (mobile keyboard). */
+  private applyCanvasSize_(isForcedResize: boolean, vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
+    // If taking a screenshot then resize no matter what to get high resolution
+    if (!isForcedResize && (this.gl.canvas.width !== bw || this.gl.canvas.height !== bh)) {
+      return this.resizeToContainer_(vw, vh, bw, bh, ratio);
+    }
+    if (isForcedResize) {
+      this.resizeToHiRes_(vw, vh);
+    }
+
+    return true;
+  }
+
+  /** Backing-store scale from settingsManager.canvasPixelRatio (see resizeCanvas). */
+  private static getBackingScale_(): number {
+    const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
+
+    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+  }
+
+  /**
+   * Resize the canvas to the container when auto resize is on. Returns false when the change
+   * looks like a mobile keyboard and the whole resize must be abandoned.
+   */
+  private resizeToContainer_(vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
+    // If not autoresizing then don't do anything to the canvas
+    if (!settingsManager.isAutoResizeCanvas) {
+      return true;
+    }
+
+    /*
+     * If this is a cellphone avoid the keyboard forcing resizes but
+     * always resize on rotation
+     */
+    const oldWidth = this.domElement.width;
+    const oldHeight = this.domElement.height;
+    /*
+     * Changes more than 35% of height but not due to rotation are likely the keyboard! Ignore them
+     * but make sure we have set this at least once to trigger
+     */
+    const isKeyboardOut = Math.abs((bw - oldWidth) / oldWidth) < 0.35 && Math.abs((bh - oldHeight) / oldHeight) > 0.35;
+
+    if (!settingsManager.isMobileModeEnabled || !isKeyboardOut || this.isRotationEvent_ || !ServiceLocator.getMainCamera().projectionMatrix) {
+      this.setCanvasSize(bh, bw);
+      if (ratio !== 1) {
+        this.domElement.style.width = `${vw}px`;
+        this.domElement.style.height = `${vh}px`;
+      }
+      this.isRotationEvent_ = false;
+
+      return true;
+    }
+
+    // No Canvas Change
+    return false;
+  }
+
+  private resizeToHiRes_(vw: number, vh: number): void {
+    if (!settingsManager.hiResHeight || !settingsManager.hiResWidth) {
+      settingsManager.hiResHeight = vh;
+      settingsManager.hiResWidth = vw;
+    }
+    this.setCanvasSize(settingsManager.hiResHeight, settingsManager.hiResWidth);
+  }
+
+  private resizeDependentResources_(): void {
     // Resize the GPU picker framebuffer to match the new canvas size. Wrap in try/catch
     // so a transient GL failure (observed during driver hiccups) only defers the resize
     // until context restore instead of aborting the rest of the resize path.

@@ -63,42 +63,7 @@ export class MeshRenderer {
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
-    // Meshes aren't finished loading
-    if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
-      return;
-    }
-    if (!this.meshManager_.isReady) {
-      return;
-    }
-
-    // Check for this.currentMeshObject.model.mesh.vertexBuffer
-    if (!this.meshManager_.currentMeshObject.model?.buffers?.vertexBuffer) {
-      // Our mesh is probably still downloading. Skip drawing
-      return;
-    }
-
-    // Don't draw meshes if the camera is too far away. camDistBuffer is the
-    // satellite-snap standoff and never updates while a deep-space probe is the
-    // centered body (nothing is selected), so use the camera's real distance
-    // from the center body there - same 25 km reveal as any other satellite.
-    const camera = ServiceLocator.getMainCamera();
-    const isDeepSpaceSatCentered = Boolean(ServiceLocator.getScene().deepSpaceSatellites?.[settingsManager.centerBody]);
-    const distToMesh = isDeepSpaceSatCentered ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
-
-    if (distToMesh >= settingsManager.nearZoomLevel) {
-      return;
-    }
-    if (
-      typeof this.meshManager_.currentMeshObject.id === 'undefined' ||
-      typeof this.meshManager_.currentMeshObject.model === 'undefined' ||
-      this.meshManager_.currentMeshObject.id === -1
-    ) {
-      return;
-    }
-
-    if (this.meshManager_.currentMeshObject.model === null) {
-      errorManagerInstance.debug('Race Condition: Mesh Object Model is null');
-
+    if (this.isDrawBlocked_() || this.isCameraTooFar_() || this.hasNoDrawableObject_()) {
       return;
     }
 
@@ -135,6 +100,50 @@ export class MeshRenderer {
 
     this.changeVertexAttribArrays(false);
     gl.disable(gl.BLEND);
+  }
+
+  private isDrawBlocked_(): boolean {
+    // Meshes aren't finished loading
+    if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
+      return true;
+    }
+    if (!this.meshManager_.isReady) {
+      return true;
+    }
+
+    // Check for this.currentMeshObject.model.mesh.vertexBuffer
+    // Our mesh is probably still downloading when the buffer is missing. Skip drawing
+    return !this.meshManager_.currentMeshObject.model?.buffers?.vertexBuffer;
+  }
+
+  private isCameraTooFar_(): boolean {
+    // Don't draw meshes if the camera is too far away. camDistBuffer is the
+    // satellite-snap standoff and never updates while a deep-space probe is the
+    // centered body (nothing is selected), so use the camera's real distance
+    // from the center body there - same 25 km reveal as any other satellite.
+    const camera = ServiceLocator.getMainCamera();
+    const isDeepSpaceSatCentered = Boolean(ServiceLocator.getScene().deepSpaceSatellites?.[settingsManager.centerBody]);
+    const distToMesh = isDeepSpaceSatCentered ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
+
+    return distToMesh >= settingsManager.nearZoomLevel;
+  }
+
+  private hasNoDrawableObject_(): boolean {
+    if (
+      typeof this.meshManager_.currentMeshObject.id === 'undefined' ||
+      typeof this.meshManager_.currentMeshObject.model === 'undefined' ||
+      this.meshManager_.currentMeshObject.id === -1
+    ) {
+      return true;
+    }
+
+    if (this.meshManager_.currentMeshObject.model === null) {
+      errorManagerInstance.debug('Race Condition: Mesh Object Model is null');
+
+      return true;
+    }
+
+    return false;
   }
 
   /**

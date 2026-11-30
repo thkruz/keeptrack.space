@@ -1479,36 +1479,41 @@ export class DotsManager {
         continue;
       }
 
-      const lastIdx = obj.altList.length - 1;
-      const elapsedSec = Math.max(0, Math.min((nowMs - obj.startTime) / 1000, lastIdx));
-      const i0 = Math.min(Math.floor(elapsedSec), Math.max(0, lastIdx - 1));
-      const i1 = Math.min(i0 + 1, lastIdx);
-      const frac = elapsedSec - i0;
-
-      const toEci = (idx: number, g: GreenwichMeanSiderealTime) => llaDegToEciWgs84(obj.latList[idx], obj.lonList[idx], obj.altList[idx], g);
-
-      // Current-frame position first; its magnitude (invariant under the Earth-rotation
-      // choice) decides whether the shader will apply the ground rotation.
-      let v0 = toEci(i0, currentGmst);
-      let v1 = toEci(i1, currentGmst);
-      let px = v0.x + (v1.x - v0.x) * frac;
-      let py = v0.y + (v1.y - v0.y) * frac;
-      let pz = v0.z + (v1.z - v0.z) * frac;
-
-      if (Math.hypot(px, py, pz) < DotsManager.MISSILE_GROUND_ROTATION_RADIUS_KM) {
-        // Inside the shader's ground band: pre-express in the cruncher frame so the
-        // shader's (currentGmst - cruncherGmst) rotation lands it back on the line.
-        v0 = toEci(i0, cruncherGmst);
-        v1 = toEci(i1, cruncherGmst);
-        px = v0.x + (v1.x - v0.x) * frac;
-        py = v0.y + (v1.y - v0.y) * frac;
-        pz = v0.z + (v1.z - v0.z) * frac;
-      }
-
-      this.positionData[id * 3] = px;
-      this.positionData[id * 3 + 1] = py;
-      this.positionData[id * 3 + 2] = pz;
+      this.writeMissilePosition_(id, obj, nowMs, currentGmst, cruncherGmst);
     }
+  }
+
+  /** Write one missile's interpolated dot position into positionData (see interpolatePositionsOfMissiles_). */
+  private writeMissilePosition_(id: number, obj: MissileObject, nowMs: number, currentGmst: GreenwichMeanSiderealTime, cruncherGmst: GreenwichMeanSiderealTime): void {
+    const lastIdx = obj.altList.length - 1;
+    const elapsedSec = Math.max(0, Math.min((nowMs - obj.startTime) / 1000, lastIdx));
+    const i0 = Math.min(Math.floor(elapsedSec), Math.max(0, lastIdx - 1));
+    const i1 = Math.min(i0 + 1, lastIdx);
+    const frac = elapsedSec - i0;
+
+    const toEci = (idx: number, g: GreenwichMeanSiderealTime) => llaDegToEciWgs84(obj.latList[idx], obj.lonList[idx], obj.altList[idx], g);
+
+    // Current-frame position first; its magnitude (invariant under the Earth-rotation
+    // choice) decides whether the shader will apply the ground rotation.
+    let v0 = toEci(i0, currentGmst);
+    let v1 = toEci(i1, currentGmst);
+    let px = v0.x + (v1.x - v0.x) * frac;
+    let py = v0.y + (v1.y - v0.y) * frac;
+    let pz = v0.z + (v1.z - v0.z) * frac;
+
+    if (Math.hypot(px, py, pz) < DotsManager.MISSILE_GROUND_ROTATION_RADIUS_KM) {
+      // Inside the shader's ground band: pre-express in the cruncher frame so the
+      // shader's (currentGmst - cruncherGmst) rotation lands it back on the line.
+      v0 = toEci(i0, cruncherGmst);
+      v1 = toEci(i1, cruncherGmst);
+      px = v0.x + (v1.x - v0.x) * frac;
+      py = v0.y + (v1.y - v0.y) * frac;
+      pz = v0.z + (v1.z - v0.z) * frac;
+    }
+
+    this.positionData[id * 3] = px;
+    this.positionData[id * 3 + 1] = py;
+    this.positionData[id * 3 + 2] = pz;
   }
 
   /**

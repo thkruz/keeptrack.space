@@ -240,11 +240,7 @@ export class MeshManager {
       this.setFlag_(sat as unknown as FlagSource, this.currentMeshObject.id);
     }
 
-    const meshName = this.currentMeshObject.model?.name;
-
-    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
-      this.loadMesh_(meshName);
-    }
+    this.loadCurrentMeshIfNeeded_();
 
     this.fitCameraToModel_(sat);
 
@@ -275,6 +271,22 @@ export class MeshManager {
     this.mvMatrix_ = mat4.create();
     mat4.translate(this.mvMatrix_, this.mvMatrix_, [position.x + worldShift[0], position.y + worldShift[1], position.z + worldShift[2]]);
 
+    this.orientMesh_(sat, drawPosition);
+
+    // Assign the normal matrix the opposite of the this.mvMatrix_
+    this.nMatrix_ = mat3.create();
+    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
+  }
+
+  private loadCurrentMeshIfNeeded_(): void {
+    const meshName = this.currentMeshObject.model?.name;
+
+    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+      this.loadMesh_(meshName);
+    }
+  }
+
+  private orientMesh_(sat: Satellite | OemSatellite | MissileObject, drawPosition: EciArr3): void {
     if (sat.isMissile()) {
       // A missile is not tumbling debris: point the model's nose along its
       // trajectory so it reads as a vehicle flying its arc.
@@ -294,6 +306,10 @@ export class MeshManager {
       this.currentMeshObject.rotation.y = (sat as Satellite).inclination;
     }
 
+    this.applyStoredAndManualRotation_();
+  }
+
+  private applyStoredAndManualRotation_(): void {
     if (this.currentMeshObject.rotation?.x) {
       mat4.rotateX(this.mvMatrix_, this.mvMatrix_, this.currentMeshObject.rotation.x * DEG2RAD);
     }
@@ -308,10 +324,6 @@ export class MeshManager {
     mat4.rotateX(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.x * DEG2RAD);
     mat4.rotateY(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.y * DEG2RAD);
     mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.z * DEG2RAD);
-
-    // Assign the normal matrix the opposite of the this.mvMatrix_
-    this.nMatrix_ = mat3.create();
-    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
   private framedModelKey_ = '';

@@ -215,11 +215,7 @@ describe('ScenarioManagementMenu', () => {
 
       vi.mocked(decompressFromGzip).mockResolvedValueOnce('{"a":1}');
       p().onFileRead_({ target: { result: new ArrayBuffer(4) } } as unknown as ProgressEvent<FileReader>);
-      for (let i = 0; i < 5; i++) {
-        await Promise.resolve();
-      }
-
-      expect(apply).toHaveBeenCalledWith('{"a":1}');
+      await vi.waitFor(() => expect(apply).toHaveBeenCalledWith('{"a":1}'));
     });
 
     it('reports a decompression failure to the error manager', async () => {
@@ -227,11 +223,7 @@ describe('ScenarioManagementMenu', () => {
 
       vi.mocked(decompressFromGzip).mockRejectedValueOnce(new Error('bad gzip'));
       p().onFileRead_({ target: { result: new ArrayBuffer(4) } } as unknown as ProgressEvent<FileReader>);
-      for (let i = 0; i < 5; i++) {
-        await Promise.resolve();
-      }
-
-      expect(error).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
     });
   });
 });

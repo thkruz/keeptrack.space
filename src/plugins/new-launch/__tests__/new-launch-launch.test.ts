@@ -160,6 +160,27 @@ describe('NewLaunch launch flow', () => {
   });
 
   describe('extracted launch helpers', () => {
+    const restores: (() => void)[] = [];
+    const stubProp = (target: Record<string, unknown>, key: string, value: unknown) => {
+      const had = key in target;
+      const original = target[key];
+
+      target[key] = value;
+      restores.push(() => {
+        if (had) {
+          target[key] = original;
+        } else {
+          delete target[key];
+        }
+      });
+    };
+
+    afterEach(() => {
+      while (restores.length > 0) {
+        restores.pop()!();
+      }
+    });
+
     const eMsg = (key: string) => `msg:${key}`;
     const L69 = 'x'.repeat(69);
 
@@ -185,8 +206,8 @@ describe('NewLaunch launch flow', () => {
       const seedDotPosition = vi.fn();
       const catalog = ServiceLocator.getCatalogManager() as never as Record<string, unknown>;
 
-      catalog.satCruncherThread = { sendSatEdit };
-      catalog.seedDotPosition = seedDotPosition;
+      stubProp(catalog, 'satCruncherThread', { sendSatEdit });
+      stubProp(catalog, 'seedDotPosition', seedDotPosition);
       vi.spyOn(ServiceLocator.getOrbitManager(), 'changeOrbitBufferData').mockImplementation(changeOrbitBufferData);
       vi.spyOn(SatMath, 'altitudeCheck').mockReturnValue(500);
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
@@ -207,7 +228,7 @@ describe('NewLaunch launch flow', () => {
     it('sendLaunchedSat_ toasts and sends nothing when the altitude test fails', () => {
       const sendSatEdit = vi.fn();
 
-      (ServiceLocator.getCatalogManager() as never as Record<string, unknown>).satCruncherThread = { sendSatEdit };
+      stubProp(ServiceLocator.getCatalogManager() as never as Record<string, unknown>, 'satCruncherThread', { sendSatEdit });
       vi.spyOn(SatMath, 'altitudeCheck').mockReturnValue(0);
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 

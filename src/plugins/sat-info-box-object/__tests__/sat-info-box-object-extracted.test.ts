@@ -16,7 +16,9 @@ describe('SatInfoBoxObject extracted helpers', () => {
     setupStandardEnvironment([SelectSatManager, SatInfoBox]);
     plugin = new SatInfoBoxObject();
     websiteInit(plugin);
-    document.querySelectorAll('#sat-status, #sat-configuration').forEach((el) => el.remove());
+    for (const el of document.querySelectorAll('#sat-status, #sat-configuration')) {
+      el.remove();
+    }
     document.body.insertAdjacentHTML('beforeend', p().createObjectSection_());
   });
 
@@ -30,12 +32,13 @@ describe('SatInfoBoxObject extracted helpers', () => {
 
       expect(site.site).toBe('Silo Alpha');
       expect(site.wikiUrl).toBeNull();
+      expect(site.launchPad).toBe('Unknown');
     });
 
     it('falls back to unknown when a missile has no description', () => {
       const site = p().resolveLaunchSite_({ isMissile: () => true });
 
-      expect(site.site).toBe(site.launchPad);
+      expect(site).toEqual({ site: 'Unknown', launchPad: 'Unknown', wikiUrl: null });
     });
 
     it('uses a long launch site name as is and keeps the pad', () => {
@@ -92,6 +95,10 @@ describe('SatInfoBoxObject extracted helpers', () => {
     const cases: [PayloadStatus, string][] = [
       [PayloadStatus.OPERATIONAL, 'Operational'],
       [PayloadStatus.NONOPERATIONAL, 'Non-Operational'],
+      [PayloadStatus.PARTIALLY_OPERATIONAL, 'Partially Operational'],
+      [PayloadStatus.EXTENDED_MISSION, 'Extended Mission'],
+      [PayloadStatus.BACKUP_STANDBY, 'Backup/Standby'],
+      [PayloadStatus.SPARE, 'Spare'],
       [PayloadStatus.UNKNOWN, 'Unknown'],
     ];
 

@@ -14,6 +14,7 @@ import { vi } from 'vitest';
 
 describe('SensorListPlugin click helpers', () => {
   let plugin: SensorListPlugin;
+  let originalDateTimeFinal: unknown;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
   const button = (data: Record<string, string>, id = ''): HTMLElement => {
@@ -29,6 +30,8 @@ describe('SensorListPlugin click helpers', () => {
 
   beforeEach(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    originalDateTimeFinal = (DateTimeManager.prototype as any).uiManagerFinal_;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (DateTimeManager.prototype as any).uiManagerFinal_ = vi.fn();
     setupStandardEnvironment([TopMenu, DateTimeManager, SelectSatManager]);
     plugin = new SensorListPlugin();
@@ -40,6 +43,8 @@ describe('SensorListPlugin click helpers', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (DateTimeManager.prototype as any).uiManagerFinal_ = originalDateTimeFinal;
   });
 
   describe('resolveMenuTarget_', () => {

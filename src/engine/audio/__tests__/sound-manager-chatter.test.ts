@@ -15,6 +15,7 @@ describe('SoundManager chatter playback', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -55,6 +56,18 @@ describe('SoundManager chatter playback', () => {
     audio.addEventListener.mock.calls[0][1]();
     vi.advanceTimersByTime(p().CHATTER_REPEAT_DELAY_MS);
     expect(playSpy).toHaveBeenCalledWith(SoundNames.CHATTER);
-    vi.useRealTimers();
+  });
+
+  it('play(CHATTER) goes through playChatter_ when playback is allowed, and not when it is muted', () => {
+    const chatter = vi.spyOn(p(), 'playChatter_').mockImplementation(() => undefined);
+
+    p().isMute = true;
+    sm.play(SoundNames.CHATTER);
+    expect(chatter).not.toHaveBeenCalled();
+
+    p().isMute = false;
+    vi.spyOn(p(), 'canPlay_').mockReturnValue(true);
+    sm.play(SoundNames.CHATTER);
+    expect(chatter).toHaveBeenCalledTimes(1);
   });
 });

@@ -197,7 +197,9 @@ describe('WatchlistPlugin extracted helpers', () => {
 
     const bind = () => {
       // Drop elements the plugin init already wired, so only this call's listeners exist.
-      ids.forEach((id) => document.getElementById(id)?.remove());
+      for (const id of ids) {
+        document.getElementById(id)?.remove();
+      }
       document.body.insertAdjacentHTML(
         'beforeend',
         '<button id="watchlist-save"></button><button id="watchlist-report"></button><button id="watchlist-clear"></button><button id="watchlist-open"></button><input id="watchlist-file" type="file" />'
@@ -206,7 +208,9 @@ describe('WatchlistPlugin extracted helpers', () => {
     };
 
     afterEach(() => {
-      ids.forEach((id) => document.getElementById(id)?.remove());
+      for (const id of ids) {
+        document.getElementById(id)?.remove();
+      }
     });
 
     it('routes the save button to the save handler', () => {

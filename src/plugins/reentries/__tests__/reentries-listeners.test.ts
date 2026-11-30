@@ -71,6 +71,27 @@ describe('Reentries click routing', () => {
     expect(plugin.tipEventClicked_).not.toHaveBeenCalled();
     expect(plugin.reentryEventClicked_).not.toHaveBeenCalled();
   });
+
+  it('uiManagerFinal_ registers the side-menu click listener that routes row clicks', () => {
+    vi.spyOn(plugin, 'bindToolbarListeners_').mockImplementation(() => undefined);
+    vi.spyOn(plugin, 'initResponsiveLayout_').mockImplementation(() => undefined);
+    vi.spyOn(plugin, 'bindReentryTabListeners_').mockImplementation(() => undefined);
+    const menu = document.createElement('div');
+
+    menu.id = plugin.sideMenuElementName;
+    document.body.appendChild(menu);
+    const tr = document.createElement('tr');
+
+    tr.className = 'tip-object';
+    tr.dataset.row = '4';
+    tr.appendChild(document.createElement('td'));
+    menu.appendChild(tr);
+
+    plugin.uiManagerFinal_();
+    tr.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(plugin.tipEventClicked_).toHaveBeenCalledWith(4);
+  });
 });
 
 describe('Reentries analysis tab listeners', () => {

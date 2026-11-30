@@ -592,6 +592,30 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     // in sideMenuSecondaryHtml as kt-section cards; the wrapper is generated).
     getEl('watchlist-menu-secondary')?.classList.add('kt-ui-v13');
 
+    this.bindSecondaryMenu_();
+
+    // Add button selected on watchlist menu
+    getEl('watchlist-add')?.addEventListener('click', () => {
+      this.onAddEvent_();
+    });
+    // Enter pressed/selected on watchlist menu
+    getEl('watchlist-content')?.addEventListener('submit', (evt: Event) => {
+      evt.preventDefault();
+      this.onAddEvent_();
+    });
+
+    this.bindListClick_();
+
+    if (this.watchlistList.length > 0) {
+      showEl('top-menu-watchlist-li');
+    } else {
+      hideEl('top-menu-watchlist-li');
+    }
+
+    this.bindFileActions_();
+  }
+
+  private bindSecondaryMenu_(): void {
     // Secondary menu: Hide non-watchlist objects toggle
     getEl('watchlist-hide-others')?.addEventListener('change', () => {
       const isChecked = (<HTMLInputElement>getEl('watchlist-hide-others')).checked;
@@ -611,47 +635,39 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     getEl('watchlist-label-off')?.addEventListener('change', () => {
       settingsManager.satLabelMode = SatLabelMode.OFF;
     });
+  }
 
-    // Add button selected on watchlist menu
-    getEl('watchlist-add')?.addEventListener('click', () => {
-      this.onAddEvent_();
-    });
-    // Enter pressed/selected on watchlist menu
-    getEl('watchlist-content')?.addEventListener('submit', (evt: Event) => {
-      evt.preventDefault();
-      this.onAddEvent_();
-    });
-
+  private bindListClick_(): void {
     // Remove button selected on watchlist menu
     getEl('watchlist-list')?.addEventListener('click', (evt: Event) => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-      const target = <HTMLElement>evt.target;
-
-      if (target.classList.contains('sat-name')) {
-        const satName = target.dataset.satName;
-
-        if (satName) {
-          this.selectSat(parseInt(satName, 10));
-        } else {
-          errorManagerInstance.debug('sat-name is null');
-        }
-      } else if (target.classList.contains('watchlist-remove')) {
-        const satId = target.dataset.satId;
-
-        if (satId) {
-          this.removeSat(parseInt(satId, 10));
-        } else {
-          errorManagerInstance.debug('sat-id is null');
-        }
-      }
+      this.onListClick_(evt);
     });
+  }
 
-    if (this.watchlistList.length > 0) {
-      showEl('top-menu-watchlist-li');
-    } else {
-      hideEl('top-menu-watchlist-li');
+  private onListClick_(evt: Event): void {
+    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    const target = <HTMLElement>evt.target;
+
+    if (target.classList.contains('sat-name')) {
+      const satName = target.dataset.satName;
+
+      if (satName) {
+        this.selectSat(parseInt(satName, 10));
+      } else {
+        errorManagerInstance.debug('sat-name is null');
+      }
+    } else if (target.classList.contains('watchlist-remove')) {
+      const satId = target.dataset.satId;
+
+      if (satId) {
+        this.removeSat(parseInt(satId, 10));
+      } else {
+        errorManagerInstance.debug('sat-id is null');
+      }
     }
+  }
 
+  private bindFileActions_(): void {
     getEl('watchlist-save')?.addEventListener('click', (evt: Event) => {
       this.onSaveClicked_(evt);
     });
@@ -665,6 +681,10 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       this.onClearClicked_();
     });
 
+    this.bindFileOpen_();
+  }
+
+  private bindFileOpen_(): void {
     getEl('watchlist-open')?.addEventListener('click', () => {
       ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
       getEl('watchlist-file')?.click();
@@ -821,21 +841,25 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
   }
 
+  private static warnAlreadyInList_(id: number): void {
+    const sat = ServiceLocator.getCatalogManager().getSat(id);
+
+    if (sat?.sccNum) {
+      errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.NoradAlreadyInList' as Parameters<typeof t7e>[0]).replace('{sccNum}', `${sat.sccNum}`));
+    } else if (sat) {
+      const jscString = sat.source === CatalogSource.VIMPEL ? ` (JSC Vimpel ${sat.altId})` : '';
+
+      errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.ObjectAlreadyInList' as Parameters<typeof t7e>[0]).replace('{id}', `${id}${jscString}`));
+    }
+  }
+
   addSat(id: number, isMultiAdd = false) {
     const isDuplicate = this.watchlistList.some(({ id: id_ }) => id_ === id);
 
     if (!isDuplicate) {
       this.watchlistList.push({ id, inView: false });
     } else {
-      const sat = ServiceLocator.getCatalogManager().getSat(id);
-
-      if (sat?.sccNum) {
-        errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.NoradAlreadyInList' as Parameters<typeof t7e>[0]).replace('{sccNum}', `${sat.sccNum}`));
-      } else if (sat) {
-        const jscString = sat.source === CatalogSource.VIMPEL ? ` (JSC Vimpel ${sat.altId})` : '';
-
-        errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.ObjectAlreadyInList' as Parameters<typeof t7e>[0]).replace('{id}', `${id}${jscString}`));
-      }
+      WatchlistPlugin.warnAlreadyInList_(id);
     }
 
     if (!isMultiAdd) {
@@ -993,6 +1017,37 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.updateWatchlist({ updateWatchlistList: [], isSkipSearch: true });
   }
 
+  /** Parses a saved list into entries to resolve, or warns and returns null when the file is empty or malformed. */
+  private parseWatchlistFile_(text: string): { id: string; inView: boolean }[] | null {
+    let newWatchlist: { id: string; inView: boolean }[];
+
+    try {
+      // We save it as an array of sccNums
+      const savedSatList: string[] = this.unserialize(text);
+
+      if (savedSatList.length > 0) {
+        // We need to convert it to an array of objects
+        const catalogManagerInstance = ServiceLocator.getCatalogManager();
+
+        newWatchlist = savedSatList.map((sccNum: string) => ({ id: String(catalogManagerInstance.sccNum2Id(sccNum) ?? '-1'), inView: false }));
+      } else {
+        newWatchlist = [];
+      }
+    } catch {
+      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
+
+      return null;
+    }
+
+    if (newWatchlist.length === 0) {
+      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
+
+      return null;
+    }
+
+    return newWatchlist;
+  }
+
   /**
    * Handles the event when the FileReader finishes loading a file.
    * @param evt - The ProgressEvent<FileReader> object.
@@ -1016,29 +1071,9 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return;
     }
 
-    let newWatchlist: { id: string; inView: boolean }[];
+    const newWatchlist = this.parseWatchlistFile_(<string>evt.target.result);
 
-    try {
-      // We save it as an array of sccNums
-      const savedSatList: string[] = this.unserialize(<string>evt.target.result);
-
-      if (savedSatList.length > 0) {
-        // We need to convert it to an array of objects
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
-
-        newWatchlist = savedSatList.map((sccNum: string) => ({ id: String(catalogManagerInstance.sccNum2Id(sccNum) ?? '-1'), inView: false }));
-      } else {
-        newWatchlist = [];
-      }
-    } catch {
-      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
-
-      return;
-    }
-
-    if (newWatchlist.length === 0) {
-      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
-
+    if (!newWatchlist) {
       return;
     }
 

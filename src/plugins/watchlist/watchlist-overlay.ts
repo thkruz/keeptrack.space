@@ -448,6 +448,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       return;
     }
 
+    this.renderOverlay_(timeManagerInstance);
+  }
+
+  /** Rebuilds the overlay content from the current pass list (runs at most every few seconds, never on the idle path). */
+  private renderOverlay_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     const propTime = timeManagerInstance.simulationTimeObj.getTime();
 
     // Bucket entries by tier, then rotate the departed tier in place

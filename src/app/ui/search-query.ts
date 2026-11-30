@@ -89,14 +89,13 @@ const COMMON_NAME_NORAD: Readonly<Record<string, string>> = {
  */
 export function getSearchRank(obj: BaseObject, query: string): number {
   const q = query.trim().toUpperCase();
-  const commonId = COMMON_NAME_NORAD[q];
 
-  if (commonId && (obj as Satellite).sccNum === commonId) {
+  if (isCommonNameMatch_(obj, q)) {
     return 0;
   }
 
-  const name = obj.name?.toUpperCase() ?? '';
-  const altName = (obj as Satellite).altName?.toUpperCase() ?? '';
+  const name = upperOrEmpty_(obj.name);
+  const altName = upperOrEmpty_((obj as Satellite).altName);
 
   if (name === q || altName === q) {
     return 1;
@@ -108,34 +107,38 @@ export function getSearchRank(obj: BaseObject, query: string): number {
   return SEARCH_RANK_OTHER;
 }
 
+/** True when the query is a common name (ISS, Hubble...) that maps to this object's NORAD id. */
+function isCommonNameMatch_(obj: BaseObject, q: string): boolean {
+  const commonId = COMMON_NAME_NORAD[q];
+
+  return Boolean(commonId) && (obj as Satellite).sccNum === commonId;
+}
+
+function upperOrEmpty_(value: string | undefined): string {
+  return value?.toUpperCase() ?? '';
+}
+
 /**
  * Run a regular (text) search over the catalog, returning at most
  * {@link settingsManager.searchLimit} results plus the total number found.
  */
 export function runRegularSearch(searchString: string): { results: SearchResult[]; totalFound: number } {
-  const normal: SearchResult[] = [];
-  const boosted: { rank: number; result: SearchResult }[] = [];
-  let totalFound = 0;
-  const limit = settingsManager.searchLimit;
-  const { searchableFields } = settingsManager;
-  let currentRank = SEARCH_RANK_OTHER;
-
-  const addResult_ = (result: SearchResult) => {
-    totalFound++;
-    if (currentRank < SEARCH_RANK_OTHER) {
-      boosted.push({ rank: currentRank, result });
-    } else if (normal.length < limit) {
-      normal.push(result);
-    }
+  const state: RegularSearchState = {
+    normal: [],
+    boosted: [],
+    totalFound: 0,
+    limit: settingsManager.searchLimit,
+    currentRank: SEARCH_RANK_OTHER,
+    // The built-in star list and the HR star catalog both carry the bright stars, so one name can
+    // reach the catalog twice. Keep one STAR row per name and term.
+    seenStarNames: new Set<string>(),
+    // Comma terms such as "Eglin AFB, Florida" each match the same sensor or launch site; list it once.
+    seenOtherIds: new Set<number>(),
   };
+  const { searchableFields } = settingsManager;
 
   // Split string into array using comma
   const searchList = searchString.split(/,/u);
-  // The built-in star list and the HR star catalog both carry the bright stars, so one name can
-  // reach the catalog twice. Keep one STAR row per name and term.
-  const seenStarNames = new Set<string>();
-  // Comma terms such as "Eglin AFB, Florida" each match the same sensor or launch site; list it once.
-  const seenOtherIds = new Set<number>();
 
   // Update last search with the most recent search results
   settingsManager.lastSearch = searchList;
@@ -152,59 +155,115 @@ export function runRegularSearch(searchString: string): { results: SearchResult[
     } // Skip empty strings
 
     for (const obj of satData) {
-      // Vimpel (analyst) objects can slow searches considerably, so they are opt-in.
-      if (!settingsManager.isShowVimpelInSearch && obj.name.includes('Vimpel')) {
-        continue;
-      }
-
-      if (obj.isSatellite() || obj.isMissile()) {
-        const alias = aliases?.get(obj.id);
-        const before = totalFound;
-
-        currentRank = getSearchRank(obj, searchStringIn);
-
-        matchSatelliteOrMissile(obj as Satellite & MissileObject, searchStringIn, len, searchableFields, addResult_);
-        // A common name ("INTERNATIONAL SPACE STATION") never appears in the catalog name, so add the row it maps to.
-        if (totalFound === before && currentRank === 0) {
-          addResult_({ strIndex: 0, searchType: SearchResultType.OBJECT_NAME, patlen: 0, id: obj.id });
-        }
-        // An attached module (Unity, Zvezda...) is merged into its host: typing its name finds the host row.
-        if (totalFound === before) {
-          const module = findModuleByName(obj as Satellite, searchStringIn);
-
-          if (module) {
-            addResult_({ strIndex: 0, searchType: SearchResultType.MODULE, patlen: len, id: obj.id, moduleName: module.name, moduleScc: module.sccNum });
-          }
-        }
-        // Name, alt name and the other fields win; an alias hit only fills in when none matched.
-        if (alias && totalFound === before && alias.toUpperCase().includes(searchStringIn)) {
-          addResult_({ strIndex: alias.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.ALIAS, patlen: len, id: obj.id });
-        }
-      } else {
-        currentRank = SEARCH_RANK_OTHER;
-        const starKey = obj.isStar() ? `${searchStringIn}|${obj.name.trim().toUpperCase()}` : null;
-
-        if ((starKey !== null && seenStarNames.has(starKey)) || (!obj.isStar() && seenOtherIds.has(obj.id))) {
-          continue;
-        }
-        const beforeOther = totalFound;
-
-        matchOtherObject(obj, searchStringIn, len, addResult_);
-        if (!obj.isStar() && totalFound !== beforeOther) {
-          seenOtherIds.add(obj.id);
-        }
-        if (starKey !== null && totalFound !== beforeOther) {
-          seenStarNames.add(starKey);
-        }
-      }
+      matchRegularObject_(state, obj, searchStringIn, len, searchableFields, aliases);
     }
   });
 
   // Stable sort: best rank first, catalog order inside a rank.
-  boosted.sort((a, b) => a.rank - b.rank);
-  const results = [...boosted.map((b) => b.result), ...normal].slice(0, limit);
+  state.boosted.sort((a, b) => a.rank - b.rank);
+  const results = [...state.boosted.map((b) => b.result), ...state.normal].slice(0, state.limit);
 
-  return { results, totalFound };
+  return { results, totalFound: state.totalFound };
+}
+
+/** Mutable bookkeeping shared by the pieces of {@link runRegularSearch}. */
+interface RegularSearchState {
+  normal: SearchResult[];
+  boosted: { rank: number; result: SearchResult }[];
+  totalFound: number;
+  limit: number;
+  currentRank: number;
+  seenStarNames: Set<string>;
+  seenOtherIds: Set<number>;
+}
+
+function addRegularResult_(state: RegularSearchState, result: SearchResult): void {
+  state.totalFound++;
+  if (state.currentRank < SEARCH_RANK_OTHER) {
+    state.boosted.push({ rank: state.currentRank, result });
+  } else if (state.normal.length < state.limit) {
+    state.normal.push(result);
+  }
+}
+
+/** Match one catalog object against one search term, recording hits in `state`. */
+function matchRegularObject_(
+  state: RegularSearchState,
+  obj: BaseObject,
+  searchStringIn: string,
+  len: number,
+  searchableFields: SearchableFields,
+  aliases: ReadonlyMap<number, string> | null
+): void {
+  // Vimpel (analyst) objects can slow searches considerably, so they are opt-in.
+  if (!settingsManager.isShowVimpelInSearch && obj.name.includes('Vimpel')) {
+    return;
+  }
+
+  if (obj.isSatellite() || obj.isMissile()) {
+    matchSatelliteRow_(state, obj, searchStringIn, len, searchableFields, aliases);
+  } else {
+    matchOtherRow_(state, obj, searchStringIn, len);
+  }
+}
+
+function matchSatelliteRow_(
+  state: RegularSearchState,
+  obj: BaseObject,
+  searchStringIn: string,
+  len: number,
+  searchableFields: SearchableFields,
+  aliases: ReadonlyMap<number, string> | null
+): void {
+  const addResult_ = (result: SearchResult) => addRegularResult_(state, result);
+  const alias = aliases?.get(obj.id);
+  const before = state.totalFound;
+
+  state.currentRank = getSearchRank(obj, searchStringIn);
+
+  matchSatelliteOrMissile(obj as Satellite & MissileObject, searchStringIn, len, searchableFields, addResult_);
+  // A common name ("INTERNATIONAL SPACE STATION") never appears in the catalog name, so add the row it maps to.
+  if (state.totalFound === before && state.currentRank === 0) {
+    addResult_({ strIndex: 0, searchType: SearchResultType.OBJECT_NAME, patlen: 0, id: obj.id });
+  }
+  // An attached module (Unity, Zvezda...) is merged into its host: typing its name finds the host row.
+  if (state.totalFound === before) {
+    const module = findModuleByName(obj as Satellite, searchStringIn);
+
+    if (module) {
+      addResult_({ strIndex: 0, searchType: SearchResultType.MODULE, patlen: len, id: obj.id, moduleName: module.name, moduleScc: module.sccNum });
+    }
+  }
+  // Name, alt name and the other fields win; an alias hit only fills in when none matched.
+  if (alias && state.totalFound === before && alias.toUpperCase().includes(searchStringIn)) {
+    addResult_({ strIndex: alias.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.ALIAS, patlen: len, id: obj.id });
+  }
+}
+
+function isSeenOtherRow_(state: RegularSearchState, obj: BaseObject, starKey: string | null): boolean {
+  if (starKey !== null && state.seenStarNames.has(starKey)) {
+    return true;
+  }
+
+  return !obj.isStar() && state.seenOtherIds.has(obj.id);
+}
+
+function matchOtherRow_(state: RegularSearchState, obj: BaseObject, searchStringIn: string, len: number): void {
+  state.currentRank = SEARCH_RANK_OTHER;
+  const starKey = obj.isStar() ? `${searchStringIn}|${obj.name.trim().toUpperCase()}` : null;
+
+  if (isSeenOtherRow_(state, obj, starKey)) {
+    return;
+  }
+  const beforeOther = state.totalFound;
+
+  matchOtherObject(obj, searchStringIn, len, (result) => addRegularResult_(state, result));
+  if (!obj.isStar() && state.totalFound !== beforeOther) {
+    state.seenOtherIds.add(obj.id);
+  }
+  if (starKey !== null && state.totalFound !== beforeOther) {
+    state.seenStarNames.add(starKey);
+  }
 }
 
 /**
@@ -218,56 +277,99 @@ function matchSatelliteOrMissile(
   searchableFields: SearchableFields,
   addResult_: (result: SearchResult) => void
 ): void {
-  if (searchableFields.name && sat.name.toUpperCase().includes(searchStringIn)) {
-    addResult_({ strIndex: sat.name.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.OBJECT_NAME, patlen: len, id: sat.id });
-
-    return;
-  }
-
-  if (searchableFields.altName && sat.altName?.toUpperCase().includes(searchStringIn)) {
-    addResult_({ strIndex: sat.altName.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.ALT_NAME, patlen: len, id: sat.id });
-
-    return;
-  }
-
-  if (searchableFields.bus && sat.bus?.toUpperCase().includes(searchStringIn)) {
-    addResult_({ strIndex: sat.bus.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.BUS, patlen: len, id: sat.id });
-
+  if (
+    matchName_(sat, searchStringIn, len, searchableFields, addResult_) ||
+    matchAltName_(sat, searchStringIn, len, searchableFields, addResult_) ||
+    matchBus_(sat, searchStringIn, len, searchableFields, addResult_)
+  ) {
     return;
   }
 
   // Missiles only carry a name and a description; the satellite-only fields below never apply.
   if (sat.isMissile()) {
-    if (sat.desc?.toUpperCase().includes(searchStringIn)) {
-      addResult_({ strIndex: sat.desc.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.MISSILE, patlen: len, id: sat.id });
-    }
+    matchMissileDesc_(sat, searchStringIn, len, addResult_);
 
     return;
   }
 
+  if (
+    matchNoradId_(sat, searchStringIn, searchableFields, addResult_) ||
+    matchAlpha5_(sat, searchStringIn, len, searchableFields, addResult_) ||
+    matchIntlDes_(sat, searchStringIn, len, searchableFields, addResult_)
+  ) {
+    return;
+  }
+
+  matchLaunchVehicle_(sat, searchStringIn, len, searchableFields, addResult_);
+}
+
+type AddSearchResult_ = (result: SearchResult) => void;
+
+/** Each matcher below returns true when it produced a result (or deliberately ended the match). */
+function matchName_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
+  if (searchableFields.name && sat.name.toUpperCase().includes(searchStringIn)) {
+    addResult_({ strIndex: sat.name.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.OBJECT_NAME, patlen: len, id: sat.id });
+
+    return true;
+  }
+
+  return false;
+}
+
+function matchAltName_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
+  if (searchableFields.altName && sat.altName?.toUpperCase().includes(searchStringIn)) {
+    addResult_({ strIndex: sat.altName.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.ALT_NAME, patlen: len, id: sat.id });
+
+    return true;
+  }
+
+  return false;
+}
+
+function matchBus_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
+  if (searchableFields.bus && sat.bus?.toUpperCase().includes(searchStringIn)) {
+    addResult_({ strIndex: sat.bus.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.BUS, patlen: len, id: sat.id });
+
+    return true;
+  }
+
+  return false;
+}
+
+function matchMissileDesc_(sat: Satellite & MissileObject, searchStringIn: string, len: number, addResult_: AddSearchResult_): void {
+  if (sat.desc?.toUpperCase().includes(searchStringIn)) {
+    addResult_({ strIndex: sat.desc.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.MISSILE, patlen: len, id: sat.id });
+  }
+}
+
+function matchNoradId_(sat: Satellite & MissileObject, searchStringIn: string, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
   if (searchableFields.noradId) {
     const rawKey = sat.sccNum6 ?? sat.sccNum;
 
     if (rawKey && paddedSccKey(sat).includes(searchStringIn)) {
       // Ignore Notional Satellites unless all 6 characters are entered
       if (sat.name.includes(' Notional)') && searchStringIn.length < 6) {
-        return;
+        return true;
       }
 
       const { strIndex, patlen } = noradHighlight(sat, searchStringIn);
 
       addResult_({ strIndex, searchType: SearchResultType.NORAD_ID, patlen, id: sat.id, partial: isPartialNoradMatch(sat, searchStringIn) });
 
-      return;
+      return true;
     }
   }
 
-  /*
-   * Alpha-5 designation ("A0000" = 100000, "T0001" = 270001). sccNum is always
-   * the numeric form, so a letter-bearing NORAD query can only match here. No
-   * Notional guard is needed: notional IDs (400000+) exceed alpha-5 capacity,
-   * leaving sccNum5 null.
-   */
+  return false;
+}
+
+/*
+ * Alpha-5 designation ("A0000" = 100000, "T0001" = 270001). sccNum is always
+ * the numeric form, so a letter-bearing NORAD query can only match here. No
+ * Notional guard is needed: notional IDs (400000+) exceed alpha-5 capacity,
+ * leaving sccNum5 null.
+ */
+function matchAlpha5_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
   if (searchableFields.noradId && sat.sccNum5?.includes(searchStringIn)) {
     addResult_({
       strIndex: sat.sccNum5.indexOf(searchStringIn),
@@ -277,20 +379,28 @@ function matchSatelliteOrMissile(
       partial: sat.sccNum5 !== searchStringIn && paddedSccKey(sat) !== searchStringIn.padStart(6, '0'),
     });
 
-    return;
+    return true;
   }
 
+  return false;
+}
+
+function matchIntlDes_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): boolean {
   if (searchableFields.intlDes && sat.intlDes?.includes(searchStringIn)) {
     // Ignore Notional Satellites
     if (sat.name.includes(' Notional)')) {
-      return;
+      return true;
     }
 
     addResult_({ strIndex: sat.intlDes.indexOf(searchStringIn), searchType: SearchResultType.INTLDES, patlen: len, id: sat.id });
 
-    return;
+    return true;
   }
 
+  return false;
+}
+
+function matchLaunchVehicle_(sat: Satellite & MissileObject, searchStringIn: string, len: number, searchableFields: SearchableFields, addResult_: AddSearchResult_): void {
   if (searchableFields.launchVehicle && sat.launchVehicle?.toUpperCase().includes(searchStringIn)) {
     addResult_({ strIndex: sat.launchVehicle.toUpperCase().indexOf(searchStringIn), searchType: SearchResultType.LAUNCH_VEHICLE, patlen: len, id: sat.id });
   }
@@ -373,9 +483,7 @@ function isSearchableType(obj: BaseObject): boolean {
 
 /** Run the fast numeric (NORAD-only) search path. */
 export function runNumOnlySearch(searchString: string): { results: SearchResult[]; totalFound: number } {
-  const results: SearchResult[] = [];
-  let totalFound = 0;
-  const limit = settingsManager.searchLimit;
+  const state: NumSearchState = { results: [], totalFound: 0, limit: settingsManager.searchLimit, seenIds: new Set<number>() };
 
   // Split string into array using comma
   let searchList = searchString.split(/,/u).filter((str) => str.length > 0);
@@ -394,6 +502,31 @@ export function runNumOnlySearch(searchString: string): { results: SearchResult[
   // Zero-padded 6-digit key -> sats, so each term resolves to its exact object
   // without a catalog scan. Matching on the padded key keeps a leading-zero
   // query width-specific ("070000" -> only 70000, not 270000).
+  const satsByKey = indexSatsByPaddedKey_(satData);
+
+  /*
+   * A comma list is a list of catalog numbers, so each term only resolves to
+   * its exact object. A lone term is someone typing, so it also collects
+   * substring hits ("70000" -> 70000 and 270000).
+   */
+  const isSingleTerm = searchList.length === 1;
+
+  for (const term of searchList) {
+    searchNumTerm_(state, term, satsByKey, satData, isSingleTerm);
+  }
+
+  return { results: state.results, totalFound: state.totalFound };
+}
+
+/** Mutable bookkeeping shared by the pieces of {@link runNumOnlySearch}. */
+interface NumSearchState {
+  results: SearchResult[];
+  totalFound: number;
+  limit: number;
+  seenIds: Set<number>;
+}
+
+function indexSatsByPaddedKey_(satData: Satellite[]): Map<string, Satellite[]> {
   const satsByKey = new Map<string, Satellite[]>();
 
   for (const sat of satData) {
@@ -407,76 +540,72 @@ export function runNumOnlySearch(searchString: string): { results: SearchResult[
     }
   }
 
-  const seenIds = new Set<number>();
-  const addResult = (sat: Satellite, term: string) => {
-    // Ignore Notional Satellites unless all 6 characters are entered
-    if (sat.type === SpaceObjectType.NOTIONAL && term.length < 6) {
-      return;
+  return satsByKey;
+}
+
+function addNumResult_(state: NumSearchState, sat: Satellite, term: string): void {
+  // Ignore Notional Satellites unless all 6 characters are entered
+  if (sat.type === SpaceObjectType.NOTIONAL && term.length < 6) {
+    return;
+  }
+  if (state.seenIds.has(sat.id)) {
+    return;
+  }
+  state.seenIds.add(sat.id);
+  state.totalFound++;
+  if (state.results.length < state.limit) {
+    const { strIndex, patlen } = noradHighlight(sat, term);
+
+    state.results.push({
+      strIndex,
+      patlen,
+      id: sat.id,
+      searchType: SearchResultType.NORAD_ID,
+      partial: isPartialNoradMatch(sat, term),
+    });
+  }
+}
+
+function searchNumTerm_(state: NumSearchState, term: string, satsByKey: Map<string, Satellite[]>, satData: Satellite[], isSingleTerm: boolean): void {
+  // Don't search for things until at least the minimum characters
+  if (term.length < settingsManager.minimumSearchCharacters) {
+    return;
+  }
+
+  const exactKey = term.padStart(6, '0');
+
+  for (const sat of satsByKey.get(exactKey) ?? []) {
+    addNumResult_(state, sat, term);
+  }
+
+  addModuleHostResults_(state, satData, exactKey);
+
+  if (!isSingleTerm) {
+    return;
+  }
+
+  for (const sat of satData) {
+    const matchKey = paddedSccKey(sat);
+
+    if (matchKey !== exactKey && matchKey.includes(term)) {
+      addNumResult_(state, sat, term);
     }
-    if (seenIds.has(sat.id)) {
-      return;
-    }
-    seenIds.add(sat.id);
-    totalFound++;
-    if (results.length < limit) {
-      const { strIndex, patlen } = noradHighlight(sat, term);
+  }
+}
 
-      results.push({
-        strIndex,
-        patlen,
-        id: sat.id,
-        searchType: SearchResultType.NORAD_ID,
-        partial: isPartialNoradMatch(sat, term),
-      });
-    }
-  };
+/** A merged module number ("26400") finds the host row (the ISS) with a hint that it is a module. */
+function addModuleHostResults_(state: NumSearchState, satData: Satellite[], exactKey: string): void {
+  for (const sat of satData) {
+    const module = getModulesOfHost(sat.sccNum).find((m) => m.sccNum.padStart(6, '0') === exactKey);
 
-  /*
-   * A comma list is a list of catalog numbers, so each term only resolves to
-   * its exact object. A lone term is someone typing, so it also collects
-   * substring hits ("70000" -> 70000 and 270000).
-   */
-  const isSingleTerm = searchList.length === 1;
-
-  for (const term of searchList) {
-    // Don't search for things until at least the minimum characters
-    if (term.length < settingsManager.minimumSearchCharacters) {
-      continue;
-    }
-
-    const exactKey = term.padStart(6, '0');
-
-    for (const sat of satsByKey.get(exactKey) ?? []) {
-      addResult(sat, term);
-    }
-
-    // A merged module number ("26400") finds the host row (the ISS) with a hint that it is a module.
-    for (const sat of satData) {
-      const module = getModulesOfHost(sat.sccNum).find((m) => m.sccNum.padStart(6, '0') === exactKey);
-
-      if (module && !seenIds.has(sat.id)) {
-        seenIds.add(sat.id);
-        totalFound++;
-        if (results.length < limit) {
-          results.push({ strIndex: 0, patlen: 0, id: sat.id, searchType: SearchResultType.MODULE, moduleName: module.name, moduleScc: module.sccNum });
-        }
-      }
-    }
-
-    if (!isSingleTerm) {
-      continue;
-    }
-
-    for (const sat of satData) {
-      const matchKey = paddedSccKey(sat);
-
-      if (matchKey !== exactKey && matchKey.includes(term)) {
-        addResult(sat, term);
+    if (module && !state.seenIds.has(sat.id)) {
+      state.seenIds.add(sat.id);
+      state.totalFound++;
+      if (state.results.length < state.limit) {
+        state.results.push({ strIndex: 0, patlen: 0, id: sat.id, searchType: SearchResultType.MODULE, moduleName: module.name, moduleScc: module.sccNum });
       }
     }
   }
-
-  return { results, totalFound };
 }
 
 /**
@@ -490,67 +619,92 @@ function getSearchableObjects(onlySatellites = false): BaseObject[] {
   const dotsManagerInstance = ServiceLocator.getDotsManager();
   const oemNoradIds = getOemNoradIds();
 
-  return catalogManagerInstance.objectCache
-    .filter((obj) => {
-      // A loaded OEM object that carries a catalog NORAD id replaces that catalog row (one row per spacecraft).
-      if (isReplacedByOemObject(obj, oemNoradIds)) {
-        return false;
-      }
+  return catalogManagerInstance.objectCache.filter((obj) => isEligibleSearchObject_(obj, oemNoradIds, onlySatellites, dotsManagerInstance)).sort(compareBySccNum_);
+}
 
-      // Type allow-list. The numeric path is satellites-only; everything else
-      // respects the per-type toggles (satellites, missiles, stars, sensors,
-      // launch sites, and planets). Markers and unused OEM placeholder slots
-      // (UNKNOWN-type Planet instances) are never matched.
-      if (onlySatellites) {
-        if (!obj.isSatellite() || !settingsManager.searchableTypes.satellite) {
-          return false;
-        }
-      } else if (!isSearchableType(obj)) {
-        return false;
-      }
+function isEligibleSearchObject_(
+  obj: BaseObject,
+  oemNoradIds: Set<string>,
+  onlySatellites: boolean,
+  dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>
+): boolean {
+  // A loaded OEM object that carries a catalog NORAD id replaces that catalog row (one row per spacecraft).
+  if (isReplacedByOemObject(obj, oemNoradIds)) {
+    return false;
+  }
 
-      if (!obj.active) {
-        return false;
-      } // Skip inactive objects (decayed missiles, fake analyst sats, etc.)
+  // Type allow-list. The numeric path is satellites-only; everything else
+  // respects the per-type toggles (satellites, missiles, stars, sensors,
+  // launch sites, and planets). Markers and unused OEM placeholder slots
+  // (UNKNOWN-type Planet instances) are never matched.
+  if (!passesTypeAllowList_(obj, onlySatellites)) {
+    return false;
+  }
 
-      // MIRV children ride on top of the bus during ascent and are hidden until the
-      // reentry vehicles separate at apogee; keep them out of results until then. The
-      // missile plugin re-runs this search at separation, so they appear in the menu
-      // in step with their dots (and rewinding past separation removes them again).
-      if (obj instanceof MissileObject && !obj.isVisibleNow()) {
-        return false;
-      }
+  if (!obj.active) {
+    return false;
+  } // Skip inactive objects (decayed missiles, fake analyst sats, etc.)
 
-      if (!obj.name) {
-        return false;
-      } // Everything has a name. If it doesn't then assume it isn't what we are searching for.
+  // MIRV children ride on top of the bus during ascent and are hidden until the
+  // reentry vehicles separate at apogee; keep them out of results until then. The
+  // missile plugin re-runs this search at separation, so they appear in the menu
+  // in step with their dots (and rewinding past separation removes them again).
+  if (obj instanceof MissileObject && !obj.isVisibleNow()) {
+    return false;
+  }
 
-      // Objects the Filter Menu hides are not drawn or pickable, so search must not offer them either.
-      if (isHiddenByFilter(obj)) {
-        return false;
-      }
+  if (!obj.name) {
+    return false;
+  } // Everything has a name. If it doesn't then assume it isn't what we are searching for.
 
-      // Skip decayed satellites (position 0,0,0) if setting is disabled. Static
-      // objects (stars, sensors, launch sites, planets) hold fixed positions that
-      // are not in the dots position buffer, so never treat them as decayed.
-      if (!obj.isStatic() && !settingsManager.isShowDecayedInSearch && dotsManagerInstance.positionData && !isNeverDecayed(obj)) {
-        const pos = dotsManagerInstance.getCurrentPosition(Number(obj.id));
+  // Objects the Filter Menu hides are not drawn or pickable, so search must not offer them either.
+  if (isHiddenByFilter(obj)) {
+    return false;
+  }
 
-        if (pos?.x === 0 && pos?.y === 0 && pos?.z === 0) {
-          return false;
-        }
-      }
+  return !isDecayedForSearch_(obj, dotsManagerInstance);
+}
 
+function passesTypeAllowList_(obj: BaseObject, onlySatellites: boolean): boolean {
+  if (onlySatellites) {
+    if (!obj.isSatellite() || !settingsManager.searchableTypes.satellite) {
+      return false;
+    }
+  } else if (!isSearchableType(obj)) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Skip decayed satellites (position 0,0,0) if setting is disabled. Static
+ * objects (stars, sensors, launch sites, planets) hold fixed positions that
+ * are not in the dots position buffer, so never treat them as decayed.
+ */
+function isDecayedForSearch_(obj: BaseObject, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>): boolean {
+  if (!obj.isStatic() && !settingsManager.isShowDecayedInSearch && dotsManagerInstance.positionData && !isNeverDecayed(obj)) {
+    const pos = dotsManagerInstance.getCurrentPosition(Number(obj.id));
+
+    if (isZeroPosition_(pos)) {
       return true;
-    })
-    .sort((a, b) => {
-      // Sort by sccNum
-      if ((a as Satellite).sccNum && (b as Satellite).sccNum) {
-        return Number.parseInt((a as Satellite).sccNum) - Number.parseInt((b as Satellite).sccNum);
-      }
+    }
+  }
 
-      return 0;
-    });
+  return false;
+}
+
+function isZeroPosition_(pos: { x: number; y: number; z: number } | null | undefined): boolean {
+  return pos?.x === 0 && pos?.y === 0 && pos?.z === 0;
+}
+
+function compareBySccNum_(a: BaseObject, b: BaseObject): number {
+  // Sort by sccNum
+  if ((a as Satellite).sccNum && (b as Satellite).sccNum) {
+    return Number.parseInt((a as Satellite).sccNum) - Number.parseInt((b as Satellite).sccNum);
+  }
+
+  return 0;
 }
 
 /**

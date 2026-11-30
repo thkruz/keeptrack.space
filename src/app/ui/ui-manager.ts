@@ -280,6 +280,52 @@ export class UiManager {
     toastEl.insertBefore(button, toastEl.querySelector('.kt-toast-progress'));
   }
 
+  private static toastIconSrc_(type: ToastMsgType): string {
+    switch (type) {
+      case ToastMsgType.standby:
+        return infoPng;
+      case ToastMsgType.caution:
+        return warningPng;
+      case ToastMsgType.serious:
+        return warningPng;
+      case ToastMsgType.critical:
+        return cancelPng;
+      case ToastMsgType.error:
+        return cancelPng;
+      case ToastMsgType.normal:
+      default:
+        return checkCirclePng;
+    }
+  }
+
+  private static fillToastContent_(toastEl: HTMLElement, iconSrc: string, toastText: string): void {
+    const icon = toastEl.querySelector<HTMLImageElement>('.kt-toast-icon');
+
+    if (icon) {
+      icon.src = iconSrc;
+    }
+
+    const message = toastEl.querySelector<HTMLElement>('.kt-toast-msg');
+
+    if (message) {
+      message.textContent = toastText;
+    }
+  }
+
+  /** Sets the accent colour for the toast type and plays its sound. */
+  private static applyToastAccent_(toastEl: HTMLElement, type: ToastMsgType): void {
+    const accents: Partial<Record<ToastMsgType, string>> = {
+      [ToastMsgType.standby]: '#2dccff',
+      [ToastMsgType.caution]: '#fce83a',
+      [ToastMsgType.serious]: '#ffb302',
+      [ToastMsgType.critical]: '#ff3838',
+      [ToastMsgType.error]: '#ff3838',
+    };
+
+    toastEl.style.setProperty('--kt-toast-accent', accents[type] ?? '#56f000');
+    ServiceLocator.getSoundManager()?.play(type === ToastMsgType.error ? SoundNames.ERROR : SoundNames.WARNING);
+  }
+
   private makeToast_(toastText: string, type: ToastMsgType, isLong = false, action?: ToastAction) {
     if (settingsManager.isDisableToasts) {
       return null;
@@ -288,29 +334,7 @@ export class UiManager {
     type = type || ToastMsgType.standby;
 
     // Icon source is based on type
-    let iconSrc: string;
-
-    switch (type) {
-      case ToastMsgType.standby:
-        iconSrc = infoPng;
-        break;
-      case ToastMsgType.caution:
-        iconSrc = warningPng;
-        break;
-      case ToastMsgType.serious:
-        iconSrc = warningPng;
-        break;
-      case ToastMsgType.critical:
-        iconSrc = cancelPng;
-        break;
-      case ToastMsgType.error:
-        iconSrc = cancelPng;
-        break;
-      case ToastMsgType.normal:
-      default:
-        iconSrc = checkCirclePng;
-        break;
-    }
+    const iconSrc = UiManager.toastIconSrc_(type);
 
     /*
      * Clone the toast structure from the template (v2 toastId option). `text` must
@@ -328,17 +352,7 @@ export class UiManager {
     this.guardDismiss_(toastMsg);
     const toastEl = toastMsg.el;
 
-    const icon = toastEl.querySelector<HTMLImageElement>('.kt-toast-icon');
-
-    if (icon) {
-      icon.src = iconSrc;
-    }
-
-    const message = toastEl.querySelector<HTMLElement>('.kt-toast-msg');
-
-    if (message) {
-      message.textContent = toastText;
-    }
+    UiManager.fillToastContent_(toastEl, iconSrc, toastText);
 
     // Add an on click event to dismiss the toast
     toastEl.addEventListener('click', () => {
@@ -369,33 +383,7 @@ export class UiManager {
       toastMsg.dismiss();
     }, toastMsg.timeRemaining);
 
-    switch (type) {
-      case ToastMsgType.standby:
-        toastEl.style.setProperty('--kt-toast-accent', '#2dccff');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.caution:
-        toastEl.style.setProperty('--kt-toast-accent', '#fce83a');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.serious:
-        toastEl.style.setProperty('--kt-toast-accent', '#ffb302');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.critical:
-        toastEl.style.setProperty('--kt-toast-accent', '#ff3838');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.error:
-        toastEl.style.setProperty('--kt-toast-accent', '#ff3838');
-        ServiceLocator.getSoundManager()?.play(SoundNames.ERROR);
-        break;
-      case ToastMsgType.normal:
-      default:
-        toastEl.style.setProperty('--kt-toast-accent', '#56f000');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-    }
+    UiManager.applyToastAccent_(toastEl, type);
 
     return toastMsg;
   }

@@ -208,49 +208,30 @@ export class SearchManager {
   }
 
   private addListeners_() {
+    this.addResultsListeners_();
+    this.addSearchInputListeners_();
+
+    // Keyboard navigation within search results
+    getEl('search')?.addEventListener('keydown', (evt: KeyboardEvent) => {
+      this.onSearchKeydown_(evt);
+    });
+
+    // Add keyboard hint to search placeholder (skip on mobile: no keyboard)
+    if (!settingsManager.isMobileModeEnabled) {
+      const searchInput = getEl('search') as HTMLInputElement | null;
+
+      if (searchInput) {
+        searchInput.placeholder = SearchManager.placeholderWithHint(searchInput.placeholder);
+      }
+    }
+  }
+
+  private addResultsListeners_() {
     getEl('search-results')?.addEventListener('click', (evt: Event) => {
-      // Don't allow clicking on decayed results
-      const targetEl = evt.target as HTMLElement;
-      const resultEl = targetEl.closest('.search-result');
-
-      if (resultEl?.classList.contains('search-result-decayed')) {
-        return;
-      }
-
-      const satId = SearchManager.getSatIdFromSearchResults_(evt);
-
-      if (satId === -1) {
-        return;
-      }
-
-      const catalogManagerInstance = ServiceLocator.getCatalogManager();
-      const obj = catalogManagerInstance.getObject(satId);
-
-      if (obj) {
-        SearchManager.lookAtSearchResult_(obj, satId);
-        // Desktop keeps the list open so users can click through several results in a row. A phone closes it (it
-        // covers the info box there) and drops the keyboard; the query stays and refocusing restores the list.
-        if (settingsManager.isMobileModeEnabled) {
-          this.collapseResults_();
-          (getEl('search', true) as HTMLInputElement | null)?.blur();
-        }
-      }
+      this.onResultClick_(evt);
     });
     getEl('search-results')?.addEventListener('mouseover', (evt) => {
-      const targetEl = evt.target as HTMLElement;
-
-      if (targetEl.closest('.search-result-decayed')) {
-        return;
-      }
-
-      const satId = SearchManager.getSatIdFromSearchResults_(evt);
-
-      if (satId === -1) {
-        return;
-      }
-
-      ServiceLocator.getHoverManager().setHoverId(satId);
-      ServiceLocator.getUiManager().searchHoverSatId = satId;
+      SearchManager.onResultMouseOver_(evt);
     });
     getEl('search-results')?.addEventListener('mouseout', () => {
       ServiceLocator.getHoverManager().setHoverId(-1);
@@ -263,6 +244,55 @@ export class SearchManager {
      */
     getEl('search-results')?.addEventListener('contextmenu', () => SearchManager.clearSearchHover_());
     getEl('search-results')?.addEventListener('pointerleave', () => SearchManager.clearSearchHover_());
+  }
+
+  private onResultClick_(evt: Event): void {
+    // Don't allow clicking on decayed results
+    const targetEl = evt.target as HTMLElement;
+    const resultEl = targetEl.closest('.search-result');
+
+    if (resultEl?.classList.contains('search-result-decayed')) {
+      return;
+    }
+
+    const satId = SearchManager.getSatIdFromSearchResults_(evt);
+
+    if (satId === -1) {
+      return;
+    }
+
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const obj = catalogManagerInstance.getObject(satId);
+
+    if (obj) {
+      SearchManager.lookAtSearchResult_(obj, satId);
+      // Desktop keeps the list open so users can click through several results in a row. A phone closes it (it
+      // covers the info box there) and drops the keyboard; the query stays and refocusing restores the list.
+      if (settingsManager.isMobileModeEnabled) {
+        this.collapseResults_();
+        (getEl('search', true) as HTMLInputElement | null)?.blur();
+      }
+    }
+  }
+
+  private static onResultMouseOver_(evt: Event): void {
+    const targetEl = evt.target as HTMLElement;
+
+    if (targetEl.closest('.search-result-decayed')) {
+      return;
+    }
+
+    const satId = SearchManager.getSatIdFromSearchResults_(evt);
+
+    if (satId === -1) {
+      return;
+    }
+
+    ServiceLocator.getHoverManager().setHoverId(satId);
+    ServiceLocator.getUiManager().searchHoverSatId = satId;
+  }
+
+  private addSearchInputListeners_() {
     getEl('search')?.addEventListener('input', () => {
       const searchStr = (<HTMLInputElement>getEl('search')).value;
 
@@ -270,87 +300,93 @@ export class SearchManager {
     });
     // Tapping the box again after a collapse brings the list for the kept query back.
     getEl('search')?.addEventListener('focus', () => {
-      if (!settingsManager.isMobileModeEnabled || this.isResultsOpen) {
-        return;
-      }
-      const value = (<HTMLInputElement>getEl('search')).value;
-
-      if (value.length >= settingsManager.minimumSearchCharacters) {
-        this.doSearch(value);
-      }
+      this.onSearchFocus_();
     });
     getEl('search')?.addEventListener('blur', () => {
-      if (this.isSearchOpen && this.getCurrentSearch().length === 0) {
-        this.toggleSearch();
-      }
-
-      // Force shift key to be released when search box is exited to prevent getting stuck in shift mode after using shift + click to select text in the search box
-      ServiceLocator.getInputManager().keyboard.keyStates.set('Shift', false);
+      this.onSearchBlur_();
     });
     // Phone: a tap on the map (anywhere outside the search box and its list) folds the list away with the
     // keyboard, so the list never stays open without a visible query. The query is kept; refocusing restores it.
     document.addEventListener('pointerdown', (evt: Event) => {
-      if (!settingsManager.isMobileModeEnabled || !this.isResultsOpen) {
-        return;
-      }
-      const target = evt.target as Element | null;
-
-      if (target?.closest?.('#search-holder, #search-results, #search-icon')) {
-        return;
-      }
-      this.collapseResults_();
-      (getEl('search', true) as HTMLInputElement | null)?.blur();
+      this.onDocumentPointerDown_(evt);
     });
     getEl('search-icon')?.addEventListener('click', () => {
       this.toggleSearch();
     });
+  }
 
-    // Keyboard navigation within search results
-    getEl('search')?.addEventListener('keydown', (evt: KeyboardEvent) => {
-      const results = document.querySelectorAll('.search-result:not(.search-result-decayed)');
+  private onSearchFocus_(): void {
+    if (!settingsManager.isMobileModeEnabled || this.isResultsOpen) {
+      return;
+    }
+    const value = (<HTMLInputElement>getEl('search')).value;
 
-      if (results.length === 0) {
-        return;
-      }
+    if (value.length >= settingsManager.minimumSearchCharacters) {
+      this.doSearch(value);
+    }
+  }
 
-      switch (evt.key) {
-        case 'ArrowDown':
-          evt.preventDefault();
-          this.selectedIndex_ = Math.min(this.selectedIndex_ + 1, results.length - 1);
-          this.updateSelectedResult_(results);
-          break;
-        case 'ArrowUp':
-          evt.preventDefault();
-          this.selectedIndex_ = Math.max(this.selectedIndex_ - 1, 0);
-          this.updateSelectedResult_(results);
-          break;
-        case 'Enter':
-          // With nothing highlighted, a single result is unambiguous: select it.
-          if (this.selectedIndex_ < 0 && results.length === 1) {
-            this.selectedIndex_ = 0;
-          }
-          if (this.selectedIndex_ >= 0 && this.selectedIndex_ < results.length) {
-            evt.preventDefault();
-            (results[this.selectedIndex_] as HTMLElement).click();
-          }
-          break;
-        case 'Escape':
-          evt.preventDefault();
-          this.closeSearch(true);
-          (getEl('search') as HTMLInputElement | null)?.blur();
-          break;
-        default:
-          break;
-      }
-    });
+  private onSearchBlur_(): void {
+    if (this.isSearchOpen && this.getCurrentSearch().length === 0) {
+      this.toggleSearch();
+    }
 
-    // Add keyboard hint to search placeholder (skip on mobile: no keyboard)
-    if (!settingsManager.isMobileModeEnabled) {
-      const searchInput = getEl('search') as HTMLInputElement | null;
+    // Force shift key to be released when search box is exited to prevent getting stuck in shift mode after using shift + click to select text in the search box
+    ServiceLocator.getInputManager().keyboard.keyStates.set('Shift', false);
+  }
 
-      if (searchInput) {
-        searchInput.placeholder = SearchManager.placeholderWithHint(searchInput.placeholder);
-      }
+  private onDocumentPointerDown_(evt: Event): void {
+    if (!settingsManager.isMobileModeEnabled || !this.isResultsOpen) {
+      return;
+    }
+    const target = evt.target as Element | null;
+
+    if (target?.closest?.('#search-holder, #search-results, #search-icon')) {
+      return;
+    }
+    this.collapseResults_();
+    (getEl('search', true) as HTMLInputElement | null)?.blur();
+  }
+
+  private onSearchKeydown_(evt: KeyboardEvent): void {
+    const results = document.querySelectorAll('.search-result:not(.search-result-decayed)');
+
+    if (results.length === 0) {
+      return;
+    }
+
+    switch (evt.key) {
+      case 'ArrowDown':
+        evt.preventDefault();
+        this.selectedIndex_ = Math.min(this.selectedIndex_ + 1, results.length - 1);
+        this.updateSelectedResult_(results);
+        break;
+      case 'ArrowUp':
+        evt.preventDefault();
+        this.selectedIndex_ = Math.max(this.selectedIndex_ - 1, 0);
+        this.updateSelectedResult_(results);
+        break;
+      case 'Enter':
+        this.onSearchEnter_(evt, results);
+        break;
+      case 'Escape':
+        evt.preventDefault();
+        this.closeSearch(true);
+        (getEl('search') as HTMLInputElement | null)?.blur();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private onSearchEnter_(evt: KeyboardEvent, results: NodeListOf<Element>): void {
+    // With nothing highlighted, a single result is unambiguous: select it.
+    if (this.selectedIndex_ < 0 && results.length === 1) {
+      this.selectedIndex_ = 0;
+    }
+    if (this.selectedIndex_ >= 0 && this.selectedIndex_ < results.length) {
+      evt.preventDefault();
+      (results[this.selectedIndex_] as HTMLElement).click();
     }
   }
 
@@ -431,23 +467,12 @@ export class SearchManager {
   }
 
   private static getSatIdFromSearchResults_(evt: Event): number {
-    let satId = -1;
+    const target = <HTMLElement>evt.target;
+    const candidates = [target, target.parentElement, target.parentElement?.parentElement];
+    const match = candidates.find((el) => el?.classList.contains('search-result'));
+    const satIdStr = match?.dataset.objId;
 
-    if ((<HTMLElement>evt.target).classList.contains('search-result')) {
-      const satIdStr = (<HTMLElement>evt.target).dataset.objId;
-
-      satId = satIdStr ? Number.parseInt(satIdStr, 10) : -1;
-    } else if ((<HTMLElement>evt.target).parentElement?.classList.contains('search-result')) {
-      const satIdStr = (<HTMLElement>evt.target).parentElement?.dataset.objId;
-
-      satId = satIdStr ? Number.parseInt(satIdStr, 10) : -1;
-    } else if ((<HTMLElement>evt.target).parentElement?.parentElement?.classList.contains('search-result')) {
-      const satIdStr = (<HTMLElement>evt.target).parentElement?.parentElement?.dataset.objId;
-
-      satId = satIdStr ? Number.parseInt(satIdStr, 10) : -1;
-    }
-
-    return satId;
+    return satIdStr ? Number.parseInt(satIdStr, 10) : -1;
   }
 
   /**
@@ -572,21 +597,12 @@ export class SearchManager {
     // A newer keystroke supersedes any miss still waiting to be reported.
     this.cancelNoResultsToast_();
 
-    const searchInput = getEl('search', true);
-    const isUserTyping = typeof document !== 'undefined' && searchInput !== null && document.activeElement === searchInput;
+    const isUserTyping = SearchManager.isUserTypingInSearch_();
 
     searchString = SearchManager.dropBlankTokens(searchString, isUserTyping);
 
     if (searchString === '') {
-      const emptiedDom = getEl('search', true) as HTMLInputElement | null;
-
-      // A list of only blank tokens must not linger in the box.
-      if (emptiedDom && emptiedDom.value.trim().replace(/,/gu, '') === '') {
-        emptiedDom.value = '';
-      }
-      this.lastMissToasted_ = '';
-      this.hideResults();
-      EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
+      this.resetEmptySearch_(searchString);
 
       return;
     }
@@ -615,16 +631,7 @@ export class SearchManager {
       searchDom.value = searchString;
     }
 
-    /*
-     * Don't search for things until at least the minimum characters
-     * are typed otherwise there are just too many search results.
-     */
-    if (searchString.length < settingsManager.minimumSearchCharacters && searchString !== 'RV_') {
-      // The open rows belong to an earlier, longer query: drop them rather than show stale results.
-      if (this.isResultsOpen) {
-        this.hideResults();
-      }
-
+    if (this.skipShortSearch_(searchString)) {
       return;
     }
 
@@ -644,20 +651,7 @@ export class SearchManager {
      * let searchList = searchString.split(/(?![0-9]+)\s(?=[0-9]+)|,/u);
      */
 
-    let searchResult: { results: SearchResult[]; totalFound: number };
-
-    /*
-     * A pure-number search uses the fast NORAD-only path, but only when NORAD ID
-     * matching is enabled. With it disabled, fall through to the regular search so
-     * the toggle actually takes effect (other fields like the intl. designator can
-     * still match the digits).
-     */
-    if (/^[0-9,]+$/u.test(searchString) && settingsManager.searchableFields.noradId) {
-      searchResult = runNumOnlySearch(searchString);
-    } else {
-      // If not, then do a regular search
-      searchResult = runRegularSearch(searchString);
-    }
+    const searchResult = SearchManager.runSearch_(searchString);
 
     const { results, totalFound } = searchResult;
 
@@ -678,6 +672,69 @@ export class SearchManager {
     this.lastResultGroup_ = dispGroup;
     groupManagerInstance.selectGroup(dispGroup);
 
+    this.finishSearch_(results, idList, totalFound, searchString_, isPreventDropDown, catalogManagerInstance, uiManagerInstance);
+  }
+
+  private static isUserTypingInSearch_(): boolean {
+    const searchInput = getEl('search', true);
+
+    return typeof document !== 'undefined' && searchInput !== null && document.activeElement === searchInput;
+  }
+
+  private resetEmptySearch_(searchString: string): void {
+    const emptiedDom = getEl('search', true) as HTMLInputElement | null;
+
+    // A list of only blank tokens must not linger in the box.
+    if (emptiedDom && emptiedDom.value.trim().replace(/,/gu, '') === '') {
+      emptiedDom.value = '';
+    }
+    this.lastMissToasted_ = '';
+    this.hideResults();
+    EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
+  }
+
+  /**
+   * Don't search for things until at least the minimum characters
+   * are typed otherwise there are just too many search results.
+   * @returns true when the query is too short and the search must stop
+   */
+  private skipShortSearch_(searchString: string): boolean {
+    if (searchString.length < settingsManager.minimumSearchCharacters && searchString !== 'RV_') {
+      // The open rows belong to an earlier, longer query: drop them rather than show stale results.
+      if (this.isResultsOpen) {
+        this.hideResults();
+      }
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private static runSearch_(searchString: string): { results: SearchResult[]; totalFound: number } {
+    /*
+     * A pure-number search uses the fast NORAD-only path, but only when NORAD ID
+     * matching is enabled. With it disabled, fall through to the regular search so
+     * the toggle actually takes effect (other fields like the intl. designator can
+     * still match the digits).
+     */
+    if (/^[0-9,]+$/u.test(searchString) && settingsManager.searchableFields.noradId) {
+      return runNumOnlySearch(searchString);
+    } else {
+      // If not, then do a regular search
+      return runRegularSearch(searchString);
+    }
+  }
+
+  private finishSearch_(
+    results: SearchResult[],
+    idList: number[],
+    totalFound: number,
+    searchString_: string,
+    isPreventDropDown: boolean | undefined,
+    catalogManagerInstance: CatalogManager,
+    uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>
+  ): void {
     if (!isPreventDropDown && idList.length > 0) {
       this.fillResultBox(results, catalogManagerInstance, totalFound);
     }

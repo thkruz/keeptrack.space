@@ -164,6 +164,31 @@ export interface FovRejectReason {
   limit2?: number;
 }
 
+/** Ground-station constructor parameters derived from the legacy sensor parameters. */
+function toGroundStationParams_(params: DetailedSensorParams) {
+  return {
+    id: params.id ?? params.sensorId ?? Date.now(),
+    name: params.name ?? params.uiName ?? params.objName ?? 'Unknown Sensor',
+    lat: params.lat,
+    lon: params.lon,
+    alt: params.alt ?? (0 as Kilometers),
+    type: params.type ?? SpaceObjectType.GROUND_SENSOR_STATION,
+    active: params.active,
+    metadata: params.metadata,
+  };
+}
+
+function resolveFovBounds_(params: DetailedSensorParams) {
+  return {
+    minAz: params.minAz ?? (0 as Degrees),
+    maxAz: params.maxAz ?? (360 as Degrees),
+    minEl: params.minEl ?? (0 as Degrees),
+    maxEl: params.maxEl ?? (90 as Degrees),
+    minRng: params.minRng ?? (0 as Kilometers),
+    maxRng: params.maxRng ?? (50000 as Kilometers),
+  };
+}
+
 export class DetailedSensor extends GroundStation {
   // Legacy identifiers
   objName: string;
@@ -240,16 +265,7 @@ export class DetailedSensor extends GroundStation {
 
   constructor(params: DetailedSensorParams) {
     // Build GroundStation params
-    super({
-      id: params.id ?? params.sensorId ?? Date.now(),
-      name: params.name ?? params.uiName ?? params.objName ?? 'Unknown Sensor',
-      lat: params.lat,
-      lon: params.lon,
-      alt: params.alt ?? (0 as Kilometers),
-      type: params.type ?? SpaceObjectType.GROUND_SENSOR_STATION,
-      active: params.active,
-      metadata: params.metadata,
-    });
+    super(toGroundStationParams_(params));
 
     // Store legacy identifiers
     this.objName = params.objName ?? params.name ?? String(this.id);
@@ -259,13 +275,24 @@ export class DetailedSensor extends GroundStation {
     this.freqBand = params.freqBand;
 
     // Store FOV constraints with defaults
-    this.minAz = params.minAz ?? (0 as Degrees);
-    this.maxAz = params.maxAz ?? (360 as Degrees);
-    this.minEl = params.minEl ?? (0 as Degrees);
-    this.maxEl = params.maxEl ?? (90 as Degrees);
-    this.minRng = params.minRng ?? (0 as Kilometers);
-    this.maxRng = params.maxRng ?? (50000 as Kilometers);
+    const bounds = resolveFovBounds_(params);
 
+    this.minAz = bounds.minAz;
+    this.maxAz = bounds.maxAz;
+    this.minEl = bounds.minEl;
+    this.maxEl = bounds.maxEl;
+    this.minRng = bounds.minRng;
+    this.maxRng = bounds.maxRng;
+
+    this.assignSecondaryFov_(params);
+    this.assignRadarProperties_(params);
+    this.assignMetadata_(params);
+
+    // Create internal sensor if we have FOV data
+    this.initializeSensor_();
+  }
+
+  private assignSecondaryFov_(params: DetailedSensorParams): void {
     // Secondary FOV
     this.minAz2 = params.minAz2;
     this.maxAz2 = params.maxAz2;
@@ -273,7 +300,9 @@ export class DetailedSensor extends GroundStation {
     this.maxEl2 = params.maxEl2;
     this.minRng2 = params.minRng2;
     this.maxRng2 = params.maxRng2;
+  }
 
+  private assignRadarProperties_(params: DetailedSensorParams): void {
     // Radar properties
     this.boresightAz = params.boresightAz;
     this.boresightEl = params.boresightEl;
@@ -284,7 +313,9 @@ export class DetailedSensor extends GroundStation {
     if (this.elevationMasks) {
       this.maskSorted_ = this.interpolateMask ? sortElevationMasks(this.elevationMasks) : this.elevationMasks;
     }
+  }
 
+  private assignMetadata_(params: DetailedSensorParams): void {
     // Additional metadata
     this.sensorId = params.sensorId ?? params.id;
     this.changeObjectInterval = params.changeObjectInterval;
@@ -299,9 +330,6 @@ export class DetailedSensor extends GroundStation {
     this.timeZone = params.timeZone ?? (params.isCustomSensor ? undefined : catalogSiteTimeZone(this.objName));
     this.sourceUrl = params.sourceUrl;
     this.sourceRetrieved = params.sourceRetrieved;
-
-    // Create internal sensor if we have FOV data
-    this.initializeSensor_();
   }
 
   /**
@@ -313,81 +341,27 @@ export class DetailedSensor extends GroundStation {
     // Determine sensor type based on SpaceObjectType
     switch (this.type) {
       case SpaceObjectType.PHASED_ARRAY_RADAR:
-        this.sensor_ = new PhasedArrayRadar({
-          id: this.id,
-          name: this.name,
-          sensorType: SensorType.PHASED_ARRAY_RADAR,
-          fieldOfView: fovParams,
-          beamwidth: this.beamwidth ?? (2 as Degrees),
-          boresightAz: this.boresightAz ?? [fovParams.boresightAz ?? (0 as Degrees)],
-          boresightEl: this.boresightEl ?? [fovParams.boresightEl ?? (90 as Degrees)],
-          shortName: this.shortName,
-          system: this.system,
-          country: this.country,
-          operator: this.operator,
-          freqBand: this.freqBand,
-          isVolumetric: this.isVolumetric,
-          url: this.url,
-        });
+        this.sensor_ = this.createPhasedArrayRadar_(fovParams);
         break;
 
       case SpaceObjectType.MECHANICAL:
-        this.sensor_ = new MechanicalRadar({
-          id: this.id,
-          name: this.name,
-          sensorType: SensorType.MECHANICAL_RADAR,
-          fieldOfView: fovParams,
-          beamwidth: this.beamwidth ?? (2 as Degrees),
-          shortName: this.shortName,
-          system: this.system,
-          country: this.country,
-          operator: this.operator,
-          freqBand: this.freqBand,
-          isVolumetric: this.isVolumetric,
-          url: this.url,
-        });
+        this.sensor_ = this.createMechanicalRadar_(fovParams);
         break;
 
       case SpaceObjectType.OPTICAL:
       case SpaceObjectType.OBSERVER:
-        this.sensor_ = new OpticalSensor({
-          id: this.id,
-          name: this.name,
-          sensorType: SensorType.OPTICAL,
-          fieldOfView: fovParams,
-          shortName: this.shortName,
-          system: this.system,
-          country: this.country,
-          operator: this.operator,
-          url: this.url,
-        });
+        this.sensor_ = this.createOpticalSensor_(fovParams);
         break;
 
       case SpaceObjectType.GROUND_SENSOR_STATION:
         // TT&C tracking stations (DSN, SCN, ESTRACK, Galileo, etc.) - cooperative dishes
-        this.sensor_ = new TtcAntenna({
-          id: this.id,
-          name: this.name,
-          sensorType: SensorType.TT_C_ANTENNA,
-          fieldOfView: fovParams,
-          shortName: this.shortName,
-          system: this.system,
-          country: this.country,
-          operator: this.operator,
-          freqBand: this.freqBand,
-          url: this.url,
-        });
+        this.sensor_ = this.createTtcAntenna_(fovParams);
         break;
 
       default:
         // For other unhandled types, create a basic optical sensor
         // to ensure FOV checking works
-        this.sensor_ = new OpticalSensor({
-          id: this.id,
-          name: this.name,
-          sensorType: SensorType.OPTICAL,
-          fieldOfView: fovParams,
-        });
+        this.sensor_ = this.createDefaultSensor_(fovParams);
         break;
     }
 
@@ -396,6 +370,80 @@ export class DetailedSensor extends GroundStation {
       this.addSensor(this.sensor_);
       this.sensor_.setParent(this);
     }
+  }
+
+  private createPhasedArrayRadar_(fovParams: FieldOfViewParams): Sensor {
+    return new PhasedArrayRadar({
+      id: this.id,
+      name: this.name,
+      sensorType: SensorType.PHASED_ARRAY_RADAR,
+      fieldOfView: fovParams,
+      beamwidth: this.beamwidth ?? (2 as Degrees),
+      boresightAz: this.boresightAz ?? [fovParams.boresightAz ?? (0 as Degrees)],
+      boresightEl: this.boresightEl ?? [fovParams.boresightEl ?? (90 as Degrees)],
+      shortName: this.shortName,
+      system: this.system,
+      country: this.country,
+      operator: this.operator,
+      freqBand: this.freqBand,
+      isVolumetric: this.isVolumetric,
+      url: this.url,
+    });
+  }
+
+  private createMechanicalRadar_(fovParams: FieldOfViewParams): Sensor {
+    return new MechanicalRadar({
+      id: this.id,
+      name: this.name,
+      sensorType: SensorType.MECHANICAL_RADAR,
+      fieldOfView: fovParams,
+      beamwidth: this.beamwidth ?? (2 as Degrees),
+      shortName: this.shortName,
+      system: this.system,
+      country: this.country,
+      operator: this.operator,
+      freqBand: this.freqBand,
+      isVolumetric: this.isVolumetric,
+      url: this.url,
+    });
+  }
+
+  private createOpticalSensor_(fovParams: FieldOfViewParams): Sensor {
+    return new OpticalSensor({
+      id: this.id,
+      name: this.name,
+      sensorType: SensorType.OPTICAL,
+      fieldOfView: fovParams,
+      shortName: this.shortName,
+      system: this.system,
+      country: this.country,
+      operator: this.operator,
+      url: this.url,
+    });
+  }
+
+  private createTtcAntenna_(fovParams: FieldOfViewParams): Sensor {
+    return new TtcAntenna({
+      id: this.id,
+      name: this.name,
+      sensorType: SensorType.TT_C_ANTENNA,
+      fieldOfView: fovParams,
+      shortName: this.shortName,
+      system: this.system,
+      country: this.country,
+      operator: this.operator,
+      freqBand: this.freqBand,
+      url: this.url,
+    });
+  }
+
+  private createDefaultSensor_(fovParams: FieldOfViewParams): Sensor {
+    return new OpticalSensor({
+      id: this.id,
+      name: this.name,
+      sensorType: SensorType.OPTICAL,
+      fieldOfView: fovParams,
+    });
   }
 
   /**
@@ -612,19 +660,27 @@ export class DetailedSensor extends GroundStation {
     }
 
     if (this.fovParams && this.sensor_) {
-      const fov = this.sensor_.fieldOfView;
-
-      if (rng >= fov.minRange && rng <= fov.maxRange && el >= fov.minElevation) {
-        const floor = fov.getMinElevation(az);
-
-        if (el < floor) {
-          return { kind: 'mask', value: el, limit: floor };
-        }
-      }
-
-      return { kind: 'cone', value: el, limit: el };
+      return this.getConeRejectReason_(this.sensor_, az, el, rng);
     }
 
+    return this.getLegacyRejectReason_(az, el, rng);
+  }
+
+  private getConeRejectReason_(sensor: Sensor, az: Degrees, el: Degrees, rng: Kilometers): FovRejectReason {
+    const fov = sensor.fieldOfView;
+
+    if (rng >= fov.minRange && rng <= fov.maxRange && el >= fov.minElevation) {
+      const floor = fov.getMinElevation(az);
+
+      if (el < floor) {
+        return { kind: 'mask', value: el, limit: floor };
+      }
+    }
+
+    return { kind: 'cone', value: el, limit: el };
+  }
+
+  private getLegacyRejectReason_(az: Degrees, el: Degrees, rng: Kilometers): FovRejectReason {
     if (rng < this.minRng) {
       return { kind: 'minRange', value: rng, limit: this.minRng };
     }

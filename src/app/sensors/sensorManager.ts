@@ -50,6 +50,16 @@ import { SensorFov } from '../../plugins/sensor-fov/sensor-fov';
 import { SensorSurvFence } from '../../plugins/sensor-surv/sensor-surv-fence';
 import { sensorGroups } from '../data/catalogs/sensor-groups';
 
+type BottomIconPlugin_ = { setBottomIconToUnselected: () => void; setBottomIconToDisabled: () => void } | null | undefined;
+
+const iconUnselected_ = (plugin: BottomIconPlugin_): void => {
+  plugin?.setBottomIconToUnselected();
+};
+
+const iconDisabled_ = (plugin: BottomIconPlugin_): void => {
+  plugin?.setBottomIconToDisabled();
+};
+
 export class SensorManager {
   lastMultiSiteArray: TearrData[] = [];
   private resetTimeoutId_: ReturnType<typeof setTimeout> | null = null;
@@ -310,25 +320,7 @@ export class SensorManager {
     lineManagerInstance.removeLinesByKind('sensorToSat');
     lineManagerInstance.removeLinesByKind('sensorScanHorizon');
 
-    PluginRegistry.getPlugin(SensorFov)?.disableFovView();
-    PluginRegistry.getPlugin(SensorSurvFence)?.disableSurvView();
-
-    PluginRegistry.getPlugin(SensorInfoPlugin)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorFov)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorSurvFence)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(LookAnglesPlugin)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorInfoPlugin)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorInfoPlugin)?.setBottomIconToDisabled();
-    PluginRegistry.getPlugin(SensorFov)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorFov)?.setBottomIconToDisabled();
-    PluginRegistry.getPlugin(SensorSurvFence)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(SensorSurvFence)?.setBottomIconToDisabled();
-    PluginRegistry.getPlugin(LookAnglesPlugin)?.setBottomIconToUnselected();
-    PluginRegistry.getPlugin(LookAnglesPlugin)?.setBottomIconToDisabled();
-    PluginRegistry.getPluginByName('Planetarium')?.setBottomIconToUnselected();
-    PluginRegistry.getPluginByName('Planetarium')?.setBottomIconToDisabled();
-    PluginRegistry.getPluginByName('Astronomy')?.setBottomIconToUnselected();
-    PluginRegistry.getPluginByName('Astronomy')?.setBottomIconToDisabled();
+    this.resetSensorPlugins_();
 
     this.resetTimeoutId_ = setTimeout(() => {
       this.resetTimeoutId_ = null;
@@ -343,6 +335,27 @@ export class SensorManager {
     }, 2000);
 
     EventBus.getInstance().emit(EventBusEvent.resetSensor);
+  }
+
+  private resetSensorPlugins_(): void {
+    PluginRegistry.getPlugin(SensorFov)?.disableFovView();
+    PluginRegistry.getPlugin(SensorSurvFence)?.disableSurvView();
+    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
+    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
+    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
+    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
+    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
+    iconDisabled_(PluginRegistry.getPlugin(SensorInfoPlugin));
+    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
+    iconDisabled_(PluginRegistry.getPlugin(SensorFov));
+    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
+    iconDisabled_(PluginRegistry.getPlugin(SensorSurvFence));
+    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
+    iconDisabled_(PluginRegistry.getPlugin(LookAnglesPlugin));
+    iconUnselected_(PluginRegistry.getPluginByName('Planetarium'));
+    iconDisabled_(PluginRegistry.getPluginByName('Planetarium'));
+    iconUnselected_(PluginRegistry.getPluginByName('Astronomy'));
+    iconDisabled_(PluginRegistry.getPluginByName('Astronomy'));
   }
 
   setCurrentSensor(sensor: DetailedSensor[] | null): void {
@@ -385,100 +398,154 @@ export class SensorManager {
       this.sensorTitle = '';
       this.currentSensors = [];
     } else if (typeof selectedSensor !== 'string' && isCustomSensor(selectedSensor)) {
-      this.currentSensors = [<DetailedSensor>selectedSensor];
-
-      // TODO: This should all be in the sensor plugin instead
-      const sensorInfoTitleDom = getEl('sensor-info-title', true);
-
-      if (sensorInfoTitleDom) {
-        // User-typed name: build the link with textContent so markup in the name is never parsed
-        const titleLink = document.createElement('a');
-
-        titleLink.href = '';
-        titleLink.textContent = this.currentSensors[0].name;
-        sensorInfoTitleDom.replaceChildren(titleLink);
-        const url = this.currentSensors[0]?.url;
-
-        if (url && url.length > 0) {
-          sensorInfoTitleDom.addEventListener('click', () => {
-            openColorbox(url);
-          });
-        }
-
-        if (this.currentSensors[0].type) {
-          setInnerHtml('sensor-type', this.currentSensors[0].getTypeString());
-        } else {
-          setInnerHtml('sensor-type', 'Unknown Sensor');
-        }
-
-        setInnerHtml('sensor-country', this.currentSensors[0]?.country ?? '');
-      }
-
-      this.sensorTitle = this.currentSensors[0].name;
+      this.selectCustomSensor_(selectedSensor);
     } else {
-      let isSensorFound = false;
+      this.selectSensorByGroupOrName_(selectedSensor, sensorId);
+    }
 
-      for (const sensorGroup of sensorGroups) {
-        if (sensorGroup.name === selectedSensor) {
-          this.sensorTitle = sensorGroup.header;
-          this.currentSensors = sensorGroup.list
-            .map((sensor) => {
-              if (sensors[sensor] instanceof DetailedSensor) {
-                return sensors[sensor];
-              }
+    this.persistAndAnnounceSensor_(selectedSensor, sensorId);
 
-              return null;
-            })
-            .filter((sensor) => sensor !== null) as DetailedSensor[];
-          isSensorFound = true;
-          break;
-        }
+    for (const sensor of this.getAllActiveSensors()) {
+      ServiceLocator.getScene().sensorFovFactory.generateSensorFovMesh(sensor);
+    }
+
+    // Update Satellite Math with new sensor - TODO: SatMath should reference the sensorManagerInstance
+    SensorManager.updateSensorUiStyling(this.currentSensors);
+    // Update position cruncher with new sensor
+    this.updatePositionCruncher_();
+
+    waitForCruncher({
+      cruncher: ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker,
+      cb: () => {
+        ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
+      },
+      validationFunc: (m: PositionCruncherOutgoingMsg) => SensorManager.isSensorCruncherMessageReady_(selectedSensor, m),
+      skipNumber: 2,
+      isRunCbOnFailure: true,
+      maxRetries: 5,
+    });
+  }
+
+  private static isSensorCruncherMessageReady_(selectedSensor: DetailedSensor | string | null, m: PositionCruncherOutgoingMsg): boolean {
+    if (selectedSensor && (m.sensorMarkerArray?.length ?? -1) > 0) {
+      return true;
+    }
+
+    if (!selectedSensor && (m.satInView?.length ?? -1) > 0) {
+      return true;
+    }
+
+    return false;
+  }
+
+  private selectCustomSensor_(selectedSensor: DetailedSensor | null): void {
+    this.currentSensors = [<DetailedSensor>selectedSensor];
+
+    // TODO: This should all be in the sensor plugin instead
+    const sensorInfoTitleDom = getEl('sensor-info-title', true);
+
+    if (sensorInfoTitleDom) {
+      // User-typed name: build the link with textContent so markup in the name is never parsed
+      const titleLink = document.createElement('a');
+
+      titleLink.href = '';
+      titleLink.textContent = this.currentSensors[0].name;
+      sensorInfoTitleDom.replaceChildren(titleLink);
+      const url = this.currentSensors[0]?.url;
+
+      if (url && url.length > 0) {
+        sensorInfoTitleDom.addEventListener('click', () => {
+          openColorbox(url);
+        });
       }
 
-      // Look through all known sensors
-      if (!isSensorFound) {
-        for (const sensor in sensors) {
-          if (!(sensors[sensor] instanceof DetailedSensor)) {
-            continue;
-          }
-          /*
-           * TODO: Require explicit sensor selection!
-           * If this is the sensor we selected
-           */
-          const isMatchString = typeof selectedSensor === 'string' && sensors[sensor].objName === selectedSensor;
-          const isMatchObj = typeof selectedSensor !== 'string' && sensors[sensor] === selectedSensor;
-          const isMatchsensorId = typeof sensorId !== 'undefined' && sensors[sensor].sensorId === sensorId;
+      if (this.currentSensors[0].type) {
+        setInnerHtml('sensor-type', this.currentSensors[0].getTypeString());
+      } else {
+        setInnerHtml('sensor-type', 'Unknown Sensor');
+      }
 
-          if (isMatchString || isMatchObj || isMatchsensorId) {
-            this.currentSensors = [sensors[sensor]];
+      setInnerHtml('sensor-country', this.currentSensors[0]?.country ?? '');
+    }
 
-            // TODO: This should all be in the sensor plugin instead
-            const sensorInfoTitleDom = getEl('sensor-info-title', true);
+    this.sensorTitle = this.currentSensors[0].name;
+  }
 
-            if (sensorInfoTitleDom) {
-              sensorInfoTitleDom.innerHTML = `<a href=''>${this.currentSensors[0].name}</a>`;
-              const url = this.currentSensors[0].url;
+  private selectSensorByGroupOrName_(selectedSensor: DetailedSensor | string | null, sensorId: number | null): void {
+    const isSensorFound = this.selectSensorGroup_(selectedSensor);
 
-              if (url && url.length > 0) {
-                sensorInfoTitleDom.addEventListener('click', () => {
-                  openColorbox(url);
-                });
-              }
+    // Look through all known sensors
+    if (!isSensorFound) {
+      this.selectMatchingSensors_(selectedSensor, sensorId);
+    }
+  }
 
-              if (this.currentSensors[0].type) {
-                setInnerHtml('sensor-type', spaceObjType2Str(this.currentSensors[0].type));
-              } else {
-                setInnerHtml('sensor-type', 'Unknown Sensor');
-              }
-              setInnerHtml('sensor-country', this.currentSensors[0].country ?? '');
+  private selectSensorGroup_(selectedSensor: DetailedSensor | string | null): boolean {
+    for (const sensorGroup of sensorGroups) {
+      if (sensorGroup.name === selectedSensor) {
+        this.sensorTitle = sensorGroup.header;
+        this.currentSensors = sensorGroup.list
+          .map((sensor) => {
+            if (sensors[sensor] instanceof DetailedSensor) {
+              return sensors[sensor];
             }
 
-            this.sensorTitle = this.currentSensors[0].name;
-          }
-        }
+            return null;
+          })
+          .filter((sensor) => sensor !== null) as DetailedSensor[];
+
+        return true;
       }
     }
 
+    return false;
+  }
+
+  private selectMatchingSensors_(selectedSensor: DetailedSensor | string | null, sensorId: number | null): void {
+    for (const sensor in sensors) {
+      if (!(sensors[sensor] instanceof DetailedSensor)) {
+        continue;
+      }
+      /*
+       * TODO: Require explicit sensor selection!
+       * If this is the sensor we selected
+       */
+      const isMatchString = typeof selectedSensor === 'string' && sensors[sensor].objName === selectedSensor;
+      const isMatchObj = typeof selectedSensor !== 'string' && sensors[sensor] === selectedSensor;
+      const isMatchsensorId = typeof sensorId !== 'undefined' && sensors[sensor].sensorId === sensorId;
+
+      if (isMatchString || isMatchObj || isMatchsensorId) {
+        this.currentSensors = [sensors[sensor]];
+        this.updateMatchedSensorInfo_();
+        this.sensorTitle = this.currentSensors[0].name;
+      }
+    }
+  }
+
+  private updateMatchedSensorInfo_(): void {
+    // TODO: This should all be in the sensor plugin instead
+    const sensorInfoTitleDom = getEl('sensor-info-title', true);
+
+    if (sensorInfoTitleDom) {
+      sensorInfoTitleDom.innerHTML = `<a href=''>${this.currentSensors[0].name}</a>`;
+      const url = this.currentSensors[0].url;
+
+      if (url && url.length > 0) {
+        sensorInfoTitleDom.addEventListener('click', () => {
+          openColorbox(url);
+        });
+      }
+
+      if (this.currentSensors[0].type) {
+        setInnerHtml('sensor-type', spaceObjType2Str(this.currentSensors[0].type));
+      } else {
+        setInnerHtml('sensor-type', 'Unknown Sensor');
+      }
+      setInnerHtml('sensor-country', this.currentSensors[0].country ?? '');
+    }
+  }
+
+  private persistAndAnnounceSensor_(selectedSensor: DetailedSensor | string | null, sensorId: number | null): void {
     let sensorData: string | { objName: string } | null = null;
 
     if (typeof selectedSensor === 'string') {
@@ -497,36 +564,12 @@ export class SensorManager {
     if (selectSatManager && selectSatManager.selectedSat >= 0) {
       EventBus.getInstance().emit(EventBusEvent.selectSatData, selectSatManager.primarySatObj, selectSatManager.selectedSat);
     }
+  }
 
-    for (const sensor of this.getAllActiveSensors()) {
-      ServiceLocator.getScene().sensorFovFactory.generateSensorFovMesh(sensor);
+  private static setResetButtonDisabled_(disabled: boolean): void {
+    if (getEl('reset-sensor-button', true)) {
+      (getEl('reset-sensor-button') as HTMLButtonElement).disabled = disabled;
     }
-
-    // Update Satellite Math with new sensor - TODO: SatMath should reference the sensorManagerInstance
-    SensorManager.updateSensorUiStyling(this.currentSensors);
-    // Update position cruncher with new sensor
-    this.updatePositionCruncher_();
-
-    waitForCruncher({
-      cruncher: ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker,
-      cb: () => {
-        ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
-      },
-      validationFunc: (m: PositionCruncherOutgoingMsg) => {
-        if (selectedSensor && (m.sensorMarkerArray?.length ?? -1) > 0) {
-          return true;
-        }
-
-        if (!selectedSensor && (m.satInView?.length ?? -1) > 0) {
-          return true;
-        }
-
-        return false;
-      },
-      skipNumber: 2,
-      isRunCbOnFailure: true,
-      maxRetries: 5,
-    });
   }
 
   static updateSensorUiStyling(sensors: DetailedSensor[] | null) {
@@ -541,11 +584,9 @@ export class SensorManager {
         PluginRegistry.getPluginByName('Planetarium')?.setBottomIconToUnselected();
         PluginRegistry.getPluginByName('Astronomy')?.setBottomIconToUnselected();
 
-        if (getEl('reset-sensor-button', true)) {
-          (getEl('reset-sensor-button') as HTMLButtonElement).disabled = false;
-        }
-      } else if (getEl('reset-sensor-button', true)) {
-        (getEl('reset-sensor-button') as HTMLButtonElement).disabled = true;
+        SensorManager.setResetButtonDisabled_(false);
+      } else {
+        SensorManager.setResetButtonDisabled_(true);
       }
     } catch {
       errorManagerInstance.warn(t7e('errorMsgs.SensorManager.errorUpdatingUi'));

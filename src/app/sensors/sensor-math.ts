@@ -97,83 +97,7 @@ export class SensorMath {
 
     if (aer.az && aer.el && aer.rng && isInFOV) {
       if (isRiseSetLookangles) {
-        // Previous Pass to Calculate first line of coverage
-        const now1 = new Date();
-
-        now1.setTime(Number(now) - 1000);
-        const aerPrevious = SatMath.getRae(now1, satrec, sensor);
-        const isInFOVPrevious = SatMath.checkIsInView(sensor, aerPrevious);
-        let isRise = false;
-        let isRiseMasked = false;
-
-        // Is in FOV and Wasn't Last Time so First Line of Coverage
-        if (!isInFOVPrevious) {
-          isRise = true;
-          isRiseMasked = SensorMath.isMaskEdge_(sensor, aerPrevious);
-        }
-        // Next Pass to Calculate Last line of coverage
-        now1.setTime(Number(now) + 1000);
-        const aerNext = SatMath.getRae(now1, satrec, sensor);
-        const isInFOVNext = SatMath.checkIsInView(sensor, aerNext);
-
-        // Rise and set edges are refined to the whole second shared with Best Passes and Next Pass.
-        const rise = isRise ? SensorMath.refineEdge_(satrec, sensor, Number(now) - 1000, Number(now)) : null;
-
-        // if elevation is going down then it is a peak
-        if (!isMaxElFound && aerNext.el && aerNext.el < aer.el) {
-          // The sample at `now` sits on the simulation clock's phase; the peak is the whole second of highest elevation
-          // within one step either side (shared with the pass card and the reports, pass-peak.ts), so it does not move with sim time.
-          const peak = rise ? null : refinePeakMs((ms) => SatMath.getRae(new Date(ms), satrec, sensor, true).el, Number(now), 1000);
-          const peakAer = peak ? SatMath.getRae(new Date(peak.ms), satrec, sensor, true) : aer;
-          const edge = rise ?? { date: peak ? new Date(peak.ms) : now, aer: peakAer };
-
-          return {
-            time: dateFormat(edge.date, 'isoDateTime', true),
-            rng: edge.aer.rng,
-            az: edge.aer.az,
-            el: edge.aer.el,
-            type: isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: isRiseMasked,
-          };
-        } else if (isRise && rise) {
-          return {
-            time: dateFormat(rise.date, 'isoDateTime', true),
-            rng: rise.aer.rng,
-            az: rise.aer.az,
-            el: rise.aer.el,
-            type: TearrType.RISE,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: isRiseMasked,
-          };
-        }
-
-        // Is in FOV and Wont Be Next Time so Last Line of Coverage
-        if (!isInFOVNext) {
-          const set = SensorMath.refineEdge_(satrec, sensor, Number(now) + 1000, Number(now));
-
-          return {
-            time: dateFormat(set.date, 'isoDateTime', true),
-            rng: set.aer.rng,
-            az: set.aer.az,
-            el: set.aer.el,
-            type: !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: SensorMath.isMaskEdge_(sensor, aerNext),
-          };
-        }
-
-        return {
-          time: '',
-          rng: null,
-          az: null,
-          el: null,
-          inView: isInFOV,
-          objName: sensor.objName,
-        };
+        return SensorMath.getRiseSetTearData_(now, satrec, sensor, aer, isInFOV, isMaxElFound);
       }
 
       // If not rise set look angles just return all the data
@@ -195,6 +119,109 @@ export class SensorMath {
       el: aer.el,
       inView: isInFOV,
       objName: sensor.objName,
+    };
+  }
+
+  private static getRiseSetTearData_(
+    now: Date,
+    satrec: SatelliteRecord,
+    sensor: DetailedSensor,
+    aer: ReturnType<typeof SatMath.getRae>,
+    isInFOV: boolean,
+    isMaxElFound: boolean
+  ): TearrData {
+    // Previous Pass to Calculate first line of coverage
+    const now1 = new Date();
+
+    now1.setTime(Number(now) - 1000);
+    const aerPrevious = SatMath.getRae(now1, satrec, sensor);
+    const isInFOVPrevious = SatMath.checkIsInView(sensor, aerPrevious);
+    const { isRise, isRiseMasked } = SensorMath.getRiseFlags_(sensor, aerPrevious, isInFOVPrevious);
+
+    // Next Pass to Calculate Last line of coverage
+    now1.setTime(Number(now) + 1000);
+    const aerNext = SatMath.getRae(now1, satrec, sensor);
+    const isInFOVNext = SatMath.checkIsInView(sensor, aerNext);
+
+    // Rise and set edges are refined to the whole second shared with Best Passes and Next Pass.
+    const rise = isRise ? SensorMath.refineEdge_(satrec, sensor, Number(now) - 1000, Number(now)) : null;
+
+    // if elevation is going down then it is a peak
+    if (!isMaxElFound && aerNext.el && aerNext.el < aer.el!) {
+      return SensorMath.getMaxElTearData_(now, satrec, sensor, aer, isInFOV, rise, isRise, isRiseMasked);
+    } else if (isRise && rise) {
+      return {
+        time: dateFormat(rise.date, 'isoDateTime', true),
+        rng: rise.aer.rng,
+        az: rise.aer.az,
+        el: rise.aer.el,
+        type: TearrType.RISE,
+        inView: isInFOV,
+        objName: sensor.objName,
+        maskLimited: isRiseMasked,
+      };
+    }
+
+    // Is in FOV and Wont Be Next Time so Last Line of Coverage
+    if (!isInFOVNext) {
+      const set = SensorMath.refineEdge_(satrec, sensor, Number(now) + 1000, Number(now));
+
+      return {
+        time: dateFormat(set.date, 'isoDateTime', true),
+        rng: set.aer.rng,
+        az: set.aer.az,
+        el: set.aer.el,
+        type: !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET,
+        inView: isInFOV,
+        objName: sensor.objName,
+        maskLimited: SensorMath.isMaskEdge_(sensor, aerNext),
+      };
+    }
+
+    return {
+      time: '',
+      rng: null,
+      az: null,
+      el: null,
+      inView: isInFOV,
+      objName: sensor.objName,
+    };
+  }
+
+  /** Is in FOV and Wasn't Last Time so First Line of Coverage. */
+  private static getRiseFlags_(sensor: DetailedSensor, aerPrevious: ReturnType<typeof SatMath.getRae>, isInFOVPrevious: boolean): { isRise: boolean; isRiseMasked: boolean } {
+    if (!isInFOVPrevious) {
+      return { isRise: true, isRiseMasked: SensorMath.isMaskEdge_(sensor, aerPrevious) };
+    }
+
+    return { isRise: false, isRiseMasked: false };
+  }
+
+  private static getMaxElTearData_(
+    now: Date,
+    satrec: SatelliteRecord,
+    sensor: DetailedSensor,
+    aer: ReturnType<typeof SatMath.getRae>,
+    isInFOV: boolean,
+    rise: { date: Date; aer: ReturnType<typeof SatMath.getRae> } | null,
+    isRise: boolean,
+    isRiseMasked: boolean
+  ): TearrData {
+    // The sample at `now` sits on the simulation clock's phase; the peak is the whole second of highest elevation
+    // within one step either side (shared with the pass card and the reports, pass-peak.ts), so it does not move with sim time.
+    const peak = rise ? null : refinePeakMs((ms) => SatMath.getRae(new Date(ms), satrec, sensor, true).el, Number(now), 1000);
+    const peakAer = peak ? SatMath.getRae(new Date(peak.ms), satrec, sensor, true) : aer;
+    const edge = rise ?? { date: peak ? new Date(peak.ms) : now, aer: peakAer };
+
+    return {
+      time: dateFormat(edge.date, 'isoDateTime', true),
+      rng: edge.aer.rng,
+      az: edge.aer.az,
+      el: edge.aer.el,
+      type: isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL,
+      inView: isInFOV,
+      objName: sensor.objName,
+      maskLimited: isRiseMasked,
     };
   }
 
@@ -260,6 +287,40 @@ export class SensorMath {
     return tearr;
   }
 
+  /** Calculate if same beam. */
+  private static getSameBeamString_(distanceApart: string): string {
+    let sameBeamStr = '';
+
+    try {
+      if (SensorMath.isWithinOneBeam_(distanceApart)) {
+        sameBeamStr = ` (${t7e('sensorMath.withinOneBeam')})`;
+      }
+    } catch {
+      // Intentionally Blank
+    }
+
+    return sameBeamStr;
+  }
+
+  private static isWithinOneBeam_(distanceApart: string): boolean {
+    const sensorManagerInstance = ServiceLocator.getSensorManager();
+
+    if (!sensorManagerInstance.currentTEARR?.inView) {
+      return false;
+    }
+    const firstSensor = sensorManagerInstance.currentSensors[0];
+
+    if (
+      firstSensor instanceof Sensor &&
+      firstSensor.beamwidth &&
+      Number.parseFloat(distanceApart) < sensorManagerInstance.currentTEARR.rng! * Math.sin(DEG2RAD * firstSensor.beamwidth)
+    ) {
+      return sensorManagerInstance.currentTEARR.rng! < sensorManagerInstance.currentSensors[0].maxRng && sensorManagerInstance.currentTEARR.rng! > 0;
+    }
+
+    return false;
+  }
+
   static distanceString(hoverSat: BaseObject, secondaryObj?: DetailedSensor | Satellite): string {
     // Sanity Check
     if (!hoverSat || !secondaryObj) {
@@ -287,30 +348,7 @@ export class SensorMath {
 
     const distanceApart = linearDistance(hoverPos, secondaryPos).toFixed(2);
 
-    // Calculate if same beam
-    let sameBeamStr = '';
-
-    try {
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-      if (sensorManagerInstance.currentTEARR?.inView) {
-        const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-        const firstSensor = sensorManagerInstance.currentSensors[0];
-
-        if (
-          firstSensor instanceof Sensor &&
-          firstSensor.beamwidth &&
-          Number.parseFloat(distanceApart) < sensorManagerInstance.currentTEARR.rng! * Math.sin(DEG2RAD * firstSensor.beamwidth)
-        ) {
-          if (sensorManagerInstance.currentTEARR.rng! < sensorManagerInstance.currentSensors[0].maxRng && sensorManagerInstance.currentTEARR.rng! > 0) {
-            sameBeamStr = ` (${t7e('sensorMath.withinOneBeam')})`;
-          }
-        }
-      }
-    } catch {
-      // Intentionally Blank
-    }
+    const sameBeamStr = SensorMath.getSameBeamString_(distanceApart);
 
     return `<br />${t7e('sensorMath.range').replace('{km}', distanceApart)}${sameBeamStr}`;
   }

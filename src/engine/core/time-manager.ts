@@ -110,6 +110,14 @@ export class TimeManager {
 
     this.synchronize();
 
+    this.updateToggleTimeLabel_();
+
+    if (!settingsManager.isAlwaysHidePropRate && isShowToast) {
+      this.toastPropRate_();
+    }
+  }
+
+  private updateToggleTimeLabel_(): void {
     const toggleTimeDOM = getEl('toggle-time-rmb');
 
     if (toggleTimeDOM) {
@@ -119,23 +127,23 @@ export class TimeManager {
         toggleTimeDOM.childNodes[0].textContent = t7e('rightClickMenu.pauseClock');
       }
     }
+  }
 
+  private toastPropRate_(): void {
     const uiManagerInstance = ServiceLocator.getUiManager();
 
-    if (!settingsManager.isAlwaysHidePropRate && isShowToast) {
-      if (this.propRate > 1.01 || this.propRate < 0.99) {
-        if (this.propRate < 10) {
-          uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.standby);
-        }
-        if (this.propRate >= 10 && this.propRate < 60) {
-          uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.caution);
-        }
-        if (this.propRate >= 60) {
-          uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.serious);
-        }
-      } else {
-        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.normal);
+    if (this.propRate > 1.01 || this.propRate < 0.99) {
+      if (this.propRate < 10) {
+        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.standby);
       }
+      if (this.propRate >= 10 && this.propRate < 60) {
+        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.caution);
+      }
+      if (this.propRate >= 60) {
+        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.serious);
+      }
+    } else {
+      uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.normal);
     }
   }
 
@@ -248,21 +256,7 @@ export class TimeManager {
           if (!this.guardTimeChange_()) {
             return;
           }
-          this.calculateSimulationTime();
-          let newPropRate = this.propRate;
-
-          if (this.propRate < 0.001 && this.propRate > -0.001) {
-            newPropRate = -0.001;
-          }
-          if (this.propRate < -1000) {
-            newPropRate = -1000;
-          }
-          if (newPropRate < 0) {
-            newPropRate = this.propRate * 1.5;
-          } else {
-            newPropRate = (this.propRate * 2) / 3;
-          }
-          this.applyPropRate_(newPropRate);
+          this.slowDownKey_();
         },
       },
       {
@@ -272,43 +266,21 @@ export class TimeManager {
           if (!this.guardTimeChange_()) {
             return;
           }
-          this.calculateSimulationTime();
-          let newPropRate = this.propRate;
-
-          if (this.propRate < 0.001 && this.propRate > -0.001) {
-            newPropRate = 0.001;
-          }
-          if (this.propRate > 1000) {
-            newPropRate = 1000;
-          }
-          if (newPropRate > 0) {
-            newPropRate = this.propRate * 1.5;
-          } else {
-            newPropRate = (this.propRate * 2) / 3;
-          }
-          this.applyPropRate_(newPropRate);
+          this.speedUpKey_();
         },
       },
       {
         key: '<',
         description: d('jumpBack'),
         callback: () => {
-          if (!this.guardTimeChange_({ timeMs: Date.now() + this.staticOffset - settingsManager.changeTimeWithKeyboardAmountBig })) {
-            return;
-          }
-          this.calculateSimulationTime();
-          this.changeStaticOffset(this.staticOffset - settingsManager.changeTimeWithKeyboardAmountBig);
+          this.stepTimeKey_(-1, settingsManager.changeTimeWithKeyboardAmountBig);
         },
       },
       {
         key: '>',
         description: d('jumpForward'),
         callback: () => {
-          if (!this.guardTimeChange_({ timeMs: Date.now() + this.staticOffset + settingsManager.changeTimeWithKeyboardAmountBig })) {
-            return;
-          }
-          this.calculateSimulationTime();
-          this.changeStaticOffset(this.staticOffset + settingsManager.changeTimeWithKeyboardAmountBig);
+          this.stepTimeKey_(1, settingsManager.changeTimeWithKeyboardAmountBig);
         },
       },
       {
@@ -329,11 +301,7 @@ export class TimeManager {
         code: 'Equal',
         description: d('stepForward'),
         callback: () => {
-          if (!this.guardTimeChange_({ timeMs: Date.now() + this.staticOffset + settingsManager.changeTimeWithKeyboardAmountSmall })) {
-            return;
-          }
-          this.calculateSimulationTime();
-          this.changeStaticOffset(this.staticOffset + settingsManager.changeTimeWithKeyboardAmountSmall);
+          this.stepTimeKey_(1, settingsManager.changeTimeWithKeyboardAmountSmall);
         },
       },
       {
@@ -341,16 +309,57 @@ export class TimeManager {
         code: 'Minus',
         description: d('stepBack'),
         callback: () => {
-          if (!this.guardTimeChange_({ timeMs: Date.now() + this.staticOffset - settingsManager.changeTimeWithKeyboardAmountSmall })) {
-            return;
-          }
-          this.calculateSimulationTime();
-          this.changeStaticOffset(this.staticOffset - settingsManager.changeTimeWithKeyboardAmountSmall);
+          this.stepTimeKey_(-1, settingsManager.changeTimeWithKeyboardAmountSmall);
         },
       },
     ]).init();
 
     this.isKeyboardBindingsInitialized_ = true;
+  }
+
+  private slowDownKey_(): void {
+    this.calculateSimulationTime();
+    let newPropRate = this.propRate;
+
+    if (this.propRate < 0.001 && this.propRate > -0.001) {
+      newPropRate = -0.001;
+    }
+    if (this.propRate < -1000) {
+      newPropRate = -1000;
+    }
+    if (newPropRate < 0) {
+      newPropRate = this.propRate * 1.5;
+    } else {
+      newPropRate = (this.propRate * 2) / 3;
+    }
+    this.applyPropRate_(newPropRate);
+  }
+
+  private speedUpKey_(): void {
+    this.calculateSimulationTime();
+    let newPropRate = this.propRate;
+
+    if (this.propRate < 0.001 && this.propRate > -0.001) {
+      newPropRate = 0.001;
+    }
+    if (this.propRate > 1000) {
+      newPropRate = 1000;
+    }
+    if (newPropRate > 0) {
+      newPropRate = this.propRate * 1.5;
+    } else {
+      newPropRate = (this.propRate * 2) / 3;
+    }
+    this.applyPropRate_(newPropRate);
+  }
+
+  /** Keyboard jump/step keys. `direction` is 1 (forward) or -1 (back). */
+  private stepTimeKey_(direction: 1 | -1, amount: number): void {
+    if (!this.guardTimeChange_({ timeMs: Date.now() + this.staticOffset + direction * amount })) {
+      return;
+    }
+    this.calculateSimulationTime();
+    this.changeStaticOffset(this.staticOffset + direction * amount);
   }
 
   /** Keyboard time keys call this first. `change` is what the key would do, reported to user-action interceptors. */
@@ -395,21 +404,7 @@ export class TimeManager {
       this.changePropRate(0);
     }
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
-
-    if (this.propRate > 1.01 || this.propRate < 0.99) {
-      if (this.propRate < 10) {
-        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.standby);
-      }
-      if (this.propRate >= 10 && this.propRate < 60) {
-        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.caution);
-      }
-      if (this.propRate >= 60) {
-        uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.serious);
-      }
-    } else {
-      uiManagerInstance.toast(t7e('toasts.propagationSpeed').replace('{rate}', this.propRate.toFixed(1)), ToastMsgType.normal);
-    }
+    this.toastPropRate_();
   }
 
   setSelectedDate(selectedDate: Date) {

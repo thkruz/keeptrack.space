@@ -252,3 +252,42 @@ describe('SatConstellations buildTable_', () => {
     expect(selectSat).not.toHaveBeenCalled();
   });
 });
+
+describe('SatConstellations resetFilters_ (gates y2)', () => {
+  let plugin: SatConstellations;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = () => plugin as any;
+  const filterIds = ['sc-filter-inc-min', 'sc-filter-inc-max', 'sc-filter-alt-min', 'sc-filter-alt-max', 'sc-filter-raan-min', 'sc-filter-raan-max', 'sc-filter-name'];
+
+  beforeEach(() => {
+    setupStandardEnvironment([SelectSatManager]);
+    plugin = new SatConstellations();
+    document.body.insertAdjacentHTML('beforeend', filterIds.map((id) => `<input id="${id}" value="42" />`).join(''));
+  });
+
+  afterEach(() => {
+    filterIds.forEach((id) => document.getElementById(id)?.remove());
+    vi.restoreAllMocks();
+  });
+
+  it('clears every filter input and re-selects the current group', () => {
+    const groupSelected = vi.spyOn(p(), 'groupSelected_').mockImplementation(() => undefined);
+
+    p().selectedGroupName_ = 'Starlink';
+    p().resetFilters_();
+
+    for (const id of filterIds) {
+      expect((document.getElementById(id) as HTMLInputElement).value).toBe('');
+    }
+    expect(groupSelected).toHaveBeenCalledWith('Starlink', true);
+  });
+
+  it('does not re-select anything when no group is chosen', () => {
+    const groupSelected = vi.spyOn(p(), 'groupSelected_').mockImplementation(() => undefined);
+
+    p().selectedGroupName_ = '';
+    p().resetFilters_();
+
+    expect(groupSelected).not.toHaveBeenCalled();
+  });
+});

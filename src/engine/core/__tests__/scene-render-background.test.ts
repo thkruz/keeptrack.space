@@ -1,0 +1,472 @@
+import { CameraType } from '@app/engine/camera/camera-type';
+import { SolarBody } from '@app/engine/core/interfaces';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { Scene } from '@app/engine/core/scene';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { systemCompanionsOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { vi } from 'vitest';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+describe('Scene.renderBackground', () => {
+  let scene: any;
+  let sm: any;
+  let saved: Record<string, unknown>;
+  let calls: string[];
+  let renderer: any;
+  let bodies: Record<string, any>;
+  let selectedSat: number | undefined;
+  let camDistBuffer: number;
+  let customBackground: boolean;
+  let isSecondaryPass: boolean;
+  let sunPotentiallyVisible: boolean;
+
+  const camera = (cameraType = CameraType.CURRENT) => ({ cameraType, projectionMatrix: 'proj', matrixWorldInverse: 'view' }) as any;
+  const log = (label: string) =>
+    vi.fn(() => {
+      calls.push(label);
+    });
+  const makeBody = (id: string, withOcclusion = true) => {
+    const body: any = { draw: vi.fn(() => calls.push(`${id}.draw`)) };
+
+    if (withOcclusion) {
+      body.drawOcclusion = vi.fn(() => calls.push(`${id}.occlusion`));
+    }
+
+    return body;
+  };
+
+  beforeEach(() => {
+    setupStandardEnvironment();
+    scene = ServiceLocator.getScene() as unknown as Scene;
+    sm = (globalThis as any).settingsManager;
+    saved = {
+      isDrawLess: sm.isDrawLess,
+      isDrawSun: sm.isDrawSun,
+      isDisableGodrays: sm.isDisableGodrays,
+      isDisablePlanets: sm.isDisablePlanets,
+      isDrawEarth: sm.isDrawEarth,
+      centerBody: sm.centerBody,
+      modelsOnSatelliteViewOverride: sm.modelsOnSatelliteViewOverride,
+      nearZoomLevel: sm.nearZoomLevel,
+    };
+    sm.isDrawLess = false;
+    sm.isDrawSun = true;
+    sm.isDisableGodrays = false;
+    sm.isDisablePlanets = false;
+    sm.isDrawEarth = true;
+    sm.centerBody = SolarBody.Earth;
+    sm.modelsOnSatelliteViewOverride = false;
+    sm.nearZoomLevel = 500;
+
+    calls = [];
+    selectedSat = undefined;
+    camDistBuffer = 100;
+    customBackground = false;
+    isSecondaryPass = false;
+    sunPotentiallyVisible = true;
+    bodies = {};
+    scene.isEarthSurfaceDrawnInBackground_ = true;
+    scene.isSceneryTargetActive_ = false;
+    scene.drawTimeArray = new Array(150).fill(16);
+    scene.asteroidBelt = null;
+    scene.frameBuffers.godrays = 'godraysFb';
+
+    renderer = {
+      dt: 16,
+      projectionCameraMatrix: 'pcm',
+      postProcessingManager: { curBuffer: 'initial', programs: { occlusion: 'occProgram' } },
+      meshManager: { drawOcclusion: log('mesh.occlusion') },
+    };
+
+    vi.spyOn(scene, 'updateVisualsBasedOnPerformance_').mockImplementation((() => {
+      calls.push('perf');
+    }) as never);
+    vi.spyOn(scene, 'beginSceneryTarget_').mockReturnValue(false);
+    vi.spyOn(scene, 'getBodyById').mockImplementation(((id: string) => {
+      if (id === SolarBody.Earth) {
+        return scene.earth;
+      }
+
+      return bodies[id] ?? null;
+    }) as never);
+    vi.spyOn(EventBus.getInstance().methods, 'renderCustomBackground').mockImplementation(() => customBackground);
+    vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(((evt: unknown) => {
+      calls.push(`emit:${String(evt)}`);
+    }) as never);
+    vi.spyOn(ServiceLocator, 'getViewportManager').mockImplementation((() => ({ isSecondaryRenderPass: () => isSecondaryPass })) as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation((() => ({ state: { camDistBuffer } })) as never);
+    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((() => (selectedSat === undefined ? null : { selectedSat })) as never);
+
+    vi.spyOn(scene.sun, 'draw').mockImplementation(((_dir: unknown, fb: unknown) => {
+      calls.push(`sun.draw:${String(fb)}`);
+    }) as never);
+    scene.godrays = {
+      isSunPotentiallyVisible: vi.fn(() => sunPotentiallyVisible),
+      draw: vi.fn((_p: unknown, _v: unknown, fb: unknown) => {
+        calls.push(`godrays.draw:${String(fb)}`);
+      }),
+    };
+    vi.spyOn(scene.skybox, 'render').mockImplementation(((fb: unknown) => {
+      calls.push(`skybox:${String(fb)}`);
+    }) as never);
+    vi.spyOn(scene.earth, 'drawSurfacePass').mockImplementation((() => {
+      calls.push('earth.surface');
+    }) as never);
+    vi.spyOn(scene.earth, 'drawOcclusion').mockImplementation((() => {
+      calls.push('earth.occlusion');
+    }) as never);
+  });
+
+  afterEach(() => {
+    Object.assign(sm, saved);
+    vi.restoreAllMocks();
+  });
+
+  describe('draw time tracking', () => {
+    it('pushes the capped frame time and keeps 150 samples', () => {
+      renderer.dt = 500;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.drawTimeArray).toHaveLength(150);
+      expect(scene.drawTimeArray[149]).toBe(100);
+    });
+
+    it('averages the window', () => {
+      renderer.dt = 31;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.averageDrawTime).toBeCloseTo((149 * 16 + 31) / 150, 6);
+    });
+
+    it('grows the window below 150 samples without shifting', () => {
+      scene.drawTimeArray = [10, 20];
+      renderer.dt = 30;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.drawTimeArray).toEqual([10, 20, 30]);
+      expect(scene.averageDrawTime).toBe(20);
+    });
+
+    it('runs the performance check before anything draws', () => {
+      scene.renderBackground(renderer, camera());
+      expect(calls[0]).toBe('perf');
+    });
+  });
+
+  describe('custom background', () => {
+    it('returns early when a plugin handled the background', () => {
+      customBackground = true;
+      scene.isEarthSurfaceDrawnInBackground_ = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.isEarthSurfaceDrawnInBackground_).toBe(false);
+      expect(calls).toEqual(['perf']);
+      expect(scene.beginSceneryTarget_).not.toHaveBeenCalled();
+      expect(renderer.postProcessingManager.curBuffer).toBe('initial');
+    });
+  });
+
+  describe('draw-less mode', () => {
+    it('skips the scenery target and every body, leaving the canvas buffer', () => {
+      sm.isDrawLess = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.beginSceneryTarget_).not.toHaveBeenCalled();
+      expect(calls).toEqual(['perf']);
+      expect(renderer.postProcessingManager.curBuffer).toBeNull();
+    });
+  });
+
+  describe('scenery target', () => {
+    it('activates the target and draws into its framebuffer', () => {
+      scene.beginSceneryTarget_.mockReturnValue(true);
+      scene.sceneryTarget = { framebuffer: 'sceneryFb' };
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.isSceneryTargetActive_).toBe(true);
+      expect(renderer.postProcessingManager.curBuffer).toBe('sceneryFb');
+      expect(calls).toContain('sun.draw:godraysFb');
+      expect(calls).toContain('godrays.draw:sceneryFb');
+      expect(calls).toContain('skybox:sceneryFb');
+    });
+
+    it('deactivates a stale target when the new pass does not begin one', () => {
+      scene.isSceneryTargetActive_ = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.isSceneryTargetActive_).toBe(false);
+      expect(renderer.postProcessingManager.curBuffer).toBeNull();
+    });
+  });
+
+  describe('sun and godrays', () => {
+    it('draws the sun to the godrays buffer, then occlusion, then godrays, then the skybox', () => {
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toEqual(['perf', 'sun.draw:godraysFb', 'earth.occlusion', 'godrays.draw:null', 'skybox:null', 'earth.surface', `emit:${EventBusEvent.drawOptionalScenery}`]);
+    });
+
+    it('draws nothing of the sun chain when the sun is off', () => {
+      sm.isDrawSun = false;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.'))).toBe(false);
+      expect(calls).toContain('skybox:null');
+    });
+
+    it('draws no sun in a secondary viewport pass', () => {
+      isSecondaryPass = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.'))).toBe(false);
+    });
+
+    it('treats a missing viewport manager as the main pass', () => {
+      (ServiceLocator.getViewportManager as any).mockReturnValue(undefined);
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('sun.draw:godraysFb');
+    });
+
+    it('degrades to the plain sun path with godrays disabled and runs no occlusion', () => {
+      sm.isDisableGodrays = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('sun.draw:null');
+      expect(calls).not.toContain('earth.occlusion');
+      expect(scene.godrays.isSunPotentiallyVisible).not.toHaveBeenCalled();
+      expect(calls).toContain('godrays.draw:null');
+    });
+
+    it('degrades to the plain sun path when godrays was never initialized', () => {
+      scene.godrays = null;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('sun.draw:null');
+      expect(calls).not.toContain('earth.occlusion');
+      expect(calls.some((c) => c.startsWith('godrays.'))).toBe(false);
+    });
+
+    it('skips the whole sun chain when the sun is off screen', () => {
+      sunPotentiallyVisible = false;
+      scene.beginSceneryTarget_.mockReturnValue(true);
+      scene.sceneryTarget = { framebuffer: 'sceneryFb' };
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.') || c.endsWith('.occlusion'))).toBe(false);
+      expect(scene.godrays.isSunPotentiallyVisible).toHaveBeenCalledWith('proj', 'view');
+      expect(calls).toContain('skybox:sceneryFb');
+    });
+  });
+
+  describe('occlusion meshes', () => {
+    it('draws the center body occlusion and the moon occlusion when centered on the earth', () => {
+      bodies[SolarBody.Moon] = makeBody('moon');
+      scene.renderBackground(renderer, camera());
+
+      const occ = calls.filter((c) => c.endsWith('.occlusion'));
+
+      expect(occ).toEqual(['earth.occlusion', 'moon.occlusion']);
+      expect(scene.earth.drawOcclusion).toHaveBeenCalledWith('proj', 'view', 'occProgram', 'godraysFb');
+    });
+
+    it('tolerates a moon without an occlusion mesh entry in the registry', () => {
+      bodies[SolarBody.Moon] = undefined;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => c.endsWith('.occlusion'))).toEqual(['earth.occlusion']);
+    });
+
+    it.each([CameraType.ASTRONOMY, CameraType.PLANETARIUM])('skips the center-body occlusion for camera type %s', (type) => {
+      scene.renderBackground(renderer, camera(type));
+
+      expect(calls).not.toContain('earth.occlusion');
+    });
+
+    it('draws the earth occlusion over the sun when centered on the moon', () => {
+      sm.centerBody = SolarBody.Moon;
+      bodies[SolarBody.Moon] = makeBody('moon');
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => c.endsWith('.occlusion'))).toEqual(['moon.occlusion', 'earth.occlusion']);
+    });
+
+    it('draws no extra occlusion for another center body without an occlusion mesh', () => {
+      sm.centerBody = SolarBody.Mars;
+      bodies[SolarBody.Mars] = makeBody('mars', false);
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => c.endsWith('.occlusion'))).toEqual([]);
+    });
+
+    it('draws a center body occlusion for another planet', () => {
+      sm.centerBody = SolarBody.Mars;
+      bodies[SolarBody.Mars] = makeBody('mars');
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => c.endsWith('.occlusion'))).toEqual(['mars.occlusion']);
+    });
+
+    it('draws the satellite mesh occlusion when a satellite is selected and the camera is close', () => {
+      selectedSat = 7;
+      scene.renderBackground(renderer, camera());
+
+      expect(renderer.meshManager.drawOcclusion).toHaveBeenCalledWith('proj', 'view', 'occProgram', 'godraysFb');
+    });
+
+    it('draws the satellite mesh occlusion for satellite id 0', () => {
+      selectedSat = 0;
+      scene.renderBackground(renderer, camera());
+
+      expect(renderer.meshManager.drawOcclusion).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'no satellite is selected',
+        () => {
+          selectedSat = undefined;
+        },
+      ],
+      [
+        'the camera is far away',
+        () => {
+          selectedSat = 7;
+          camDistBuffer = 900;
+        },
+      ],
+      [
+        'models are overridden',
+        () => {
+          selectedSat = 7;
+          sm.modelsOnSatelliteViewOverride = true;
+        },
+      ],
+    ])('skips the satellite mesh occlusion when %s', (_name, arrange) => {
+      arrange();
+      scene.renderBackground(renderer, camera());
+
+      expect(renderer.meshManager.drawOcclusion).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('planets and the earth', () => {
+    it('draws the earth surface, then the moon, when centered on the earth', () => {
+      bodies[SolarBody.Moon] = makeBody('moon');
+      scene.isEarthSurfaceDrawnInBackground_ = false;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.indexOf('earth.surface')).toBeGreaterThan(calls.indexOf('skybox:null'));
+      expect(calls.indexOf('moon.draw')).toBeGreaterThan(calls.indexOf('earth.surface'));
+      expect(scene.isEarthSurfaceDrawnInBackground_).toBe(true);
+      expect(scene.earth.drawSurfacePass).toHaveBeenCalledWith(null);
+      expect(bodies[SolarBody.Moon].draw).toHaveBeenCalledWith(scene.sun.position, null);
+    });
+
+    it('draws the earth surface when centered on the moon', () => {
+      sm.centerBody = SolarBody.Moon;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('earth.surface');
+    });
+
+    it.each([
+      [
+        'isDrawEarth is false',
+        () => {
+          sm.isDrawEarth = false;
+        },
+        CameraType.CURRENT,
+      ],
+      ['the camera is astronomy', () => undefined, CameraType.ASTRONOMY],
+      ['the camera is planetarium', () => undefined, CameraType.PLANETARIUM],
+    ])('keeps the surface undrawn and flagged off when %s', (_name, arrange, type) => {
+      arrange();
+      bodies[SolarBody.Moon] = makeBody('moon');
+      scene.renderBackground(renderer, camera(type));
+
+      expect(calls).not.toContain('earth.surface');
+      expect(scene.isEarthSurfaceDrawnInBackground_).toBe(false);
+      expect(calls).toContain('moon.draw');
+    });
+
+    it('draws the earth surface when isDrawEarth is undefined', () => {
+      sm.isDrawEarth = undefined;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('earth.surface');
+    });
+
+    it('survives a missing moon', () => {
+      scene.renderBackground(renderer, camera());
+      expect(calls).toContain('earth.surface');
+    });
+
+    it('draws the center body and its companions when centered on a binary dwarf planet', () => {
+      sm.centerBody = SolarBody.Pluto;
+      const companions = systemCompanionsOf(SolarBody.Pluto);
+
+      bodies[SolarBody.Pluto] = makeBody('pluto');
+      companions.forEach((c) => {
+        bodies[c] = makeBody(String(c));
+      });
+      scene.renderBackground(renderer, camera());
+
+      expect(companions.length).toBeGreaterThan(0);
+      const drawn = calls.filter((c) => c.endsWith('.draw') && !c.startsWith('sun.') && !c.startsWith('godrays.'));
+
+      expect(drawn).toEqual(['pluto.draw', ...companions.map((c) => `${String(c)}.draw`)]);
+      expect(calls).not.toContain('earth.surface');
+      expect(bodies[SolarBody.Pluto].draw).toHaveBeenCalledWith(scene.sun.position, null);
+    });
+
+    it('draws no center body when centered on the sun', () => {
+      sm.centerBody = SolarBody.Sun;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => c.endsWith('.draw') && !c.startsWith('sun.') && !c.startsWith('godrays.'))).toEqual([]);
+      expect(calls).not.toContain('earth.surface');
+    });
+
+    it('draws no planets when planets are disabled', () => {
+      sm.isDisablePlanets = true;
+      sm.centerBody = SolarBody.Jupiter;
+      bodies[SolarBody.Jupiter] = makeBody('jupiter');
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).not.toContain('jupiter.draw');
+    });
+
+    it('still draws the earth and moon when planets are disabled', () => {
+      sm.isDisablePlanets = true;
+      bodies[SolarBody.Moon] = makeBody('moon');
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).toContain('earth.surface');
+      expect(calls).toContain('moon.draw');
+    });
+  });
+
+  describe('asteroid belt and optional scenery', () => {
+    it('draws the asteroid belt between the planets and the optional scenery', () => {
+      scene.asteroidBelt = { draw: vi.fn(() => calls.push('belt')) };
+      scene.worldShift = [1, 2, 3];
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.asteroidBelt.draw).toHaveBeenCalledWith('pcm', expect.anything(), [1, 2, 3], null);
+      expect(calls.indexOf('belt')).toBeGreaterThan(calls.indexOf('earth.surface'));
+      expect(calls.indexOf('belt')).toBeLessThan(calls.indexOf(`emit:${EventBusEvent.drawOptionalScenery}`));
+    });
+
+    it('does nothing for a missing belt', () => {
+      scene.asteroidBelt = null;
+      scene.renderBackground(renderer, camera());
+
+      expect(calls).not.toContain('belt');
+      expect(calls).toContain(`emit:${EventBusEvent.drawOptionalScenery}`);
+    });
+  });
+});

@@ -134,18 +134,30 @@ function concat_(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/**
- * Return a copy of the WebM head with Info's Duration set to `durationMs`, or null when the
- * head cannot be patched safely (the caller then keeps the original bytes).
- *
- * `head` may be a prefix of the file: everything after Info is copied through untouched, so the
- * returned bytes replace exactly `head.length` bytes of the original.
- */
-export function injectWebmDuration(head: Uint8Array, durationMs: number): Uint8Array | null {
-  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+interface KnownElement_ {
+  id: Vint_;
+  size: Vint_;
+}
+
+/** Reads an element header; null when it is unreadable or has an unknown size. */
+function readKnownElement_(bytes: Uint8Array, pos: number): KnownElement_ | null {
+  const id = readId_(bytes, pos);
+  const size = id ? readSize_(bytes, pos + id.length) : null;
+
+  if (!id || !size || size.isUnknown) {
     return null;
   }
 
+  return { id, size };
+}
+
+interface SegmentStart_ {
+  segmentSizePos: number;
+  segmentSize: Vint_;
+}
+
+/** Validates the EBML header and Segment id/size; the Segment's size field is located for later patching. */
+function readSegmentStart_(head: Uint8Array): SegmentStart_ | null {
   // EBML header
   const ebmlId = readId_(head, 0);
 
@@ -172,28 +184,7 @@ export function injectWebmDuration(head: Uint8Array, durationMs: number): Uint8A
     return null;
   }
 
-  // Walk the Segment's children until Info.
-  let pos = segmentSizePos + segmentSize.length;
-
-  while (pos < head.length) {
-    const id = readId_(head, pos);
-    const size = id ? readSize_(head, pos + id.length) : null;
-
-    if (!id || !size || size.isUnknown) {
-      return null;
-    }
-    if (id.value === ID_SEEK_HEAD || id.value === ID_CUES || id.value === ID_CLUSTER) {
-      return null;
-    }
-    const dataPos = pos + id.length + size.length;
-
-    if (id.value === ID_INFO) {
-      return patchInfo_(head, { segmentSizePos, segmentSize, infoPos: pos, infoId: id, infoSize: size, dataPos }, durationMs);
-    }
-    pos = dataPos + size.value;
-  }
-
-  return null;
+  return { segmentSizePos, segmentSize };
 }
 
 interface InfoLocation_ {
@@ -205,24 +196,72 @@ interface InfoLocation_ {
   dataPos: number;
 }
 
-function patchInfo_(head: Uint8Array, loc: InfoLocation_, durationMs: number): Uint8Array | null {
-  const dataEnd = loc.dataPos + loc.infoSize.value;
+/** Walk the Segment's children until Info; null when the layout is unsafe to patch or Info is absent. */
+function findInfo_(head: Uint8Array, start: SegmentStart_): InfoLocation_ | null {
+  const { segmentSizePos, segmentSize } = start;
+  let pos = segmentSizePos + segmentSize.length;
 
-  if (dataEnd > head.length) {
+  while (pos < head.length) {
+    const element = readKnownElement_(head, pos);
+
+    if (!element) {
+      return null;
+    }
+    const { id, size } = element;
+    if (id.value === ID_SEEK_HEAD || id.value === ID_CUES || id.value === ID_CLUSTER) {
+      return null;
+    }
+    const dataPos = pos + id.length + size.length;
+
+    if (id.value === ID_INFO) {
+      return { segmentSizePos, segmentSize, infoPos: pos, infoId: id, infoSize: size, dataPos };
+    }
+    pos = dataPos + size.value;
+  }
+
+  return null;
+}
+
+/**
+ * Return a copy of the WebM head with Info's Duration set to `durationMs`, or null when the
+ * head cannot be patched safely (the caller then keeps the original bytes).
+ *
+ * `head` may be a prefix of the file: everything after Info is copied through untouched, so the
+ * returned bytes replace exactly `head.length` bytes of the original.
+ */
+export function injectWebmDuration(head: Uint8Array, durationMs: number): Uint8Array | null {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
     return null;
   }
 
+  const start = readSegmentStart_(head);
+
+  if (!start) {
+    return null;
+  }
+  const info = findInfo_(head, start);
+
+  return info ? patchInfo_(head, info, durationMs) : null;
+}
+
+interface InfoScan_ {
+  timecodeScale: number;
+  duration: { pos: number; size: number } | null;
+}
+
+/** Scan Info's children for the timecode scale and any existing Duration; null when a child is malformed. */
+function scanInfoChildren_(head: Uint8Array, dataPos: number, dataEnd: number): InfoScan_ | null {
   let timecodeScale = DEFAULT_TIMECODE_SCALE_NS;
   let duration: { pos: number; size: number } | null = null;
-  let pos = loc.dataPos;
+  let pos = dataPos;
 
   while (pos < dataEnd) {
-    const id = readId_(head, pos);
-    const size = id ? readSize_(head, pos + id.length) : null;
+    const element = readKnownElement_(head, pos);
 
-    if (!id || !size || size.isUnknown) {
+    if (!element) {
       return null;
     }
+    const { id, size } = element;
     const childData = pos + id.length + size.length;
 
     if (childData + size.value > dataEnd) {
@@ -236,26 +275,25 @@ function patchInfo_(head: Uint8Array, loc: InfoLocation_, durationMs: number): U
     pos = childData + size.value;
   }
 
-  const ticks = (durationMs * 1_000_000) / timecodeScale;
+  return { timecodeScale, duration };
+}
 
-  // An existing Duration is overwritten in place (no size change at all).
-  if (duration && (duration.size === 8 || duration.size === 4)) {
-    const out = head.slice();
-    const view = new DataView(out.buffer, out.byteOffset + duration.pos, duration.size);
+/** Overwrite an existing 4 or 8 byte Duration in place (no size change at all). */
+function overwriteDuration_(head: Uint8Array, duration: { pos: number; size: number }, ticks: number): Uint8Array {
+  const out = head.slice();
+  const view = new DataView(out.buffer, out.byteOffset + duration.pos, duration.size);
 
-    if (duration.size === 8) {
-      view.setFloat64(0, ticks);
-    } else {
-      view.setFloat32(0, ticks);
-    }
-
-    return out;
-  }
-  if (duration) {
-    return null;
+  if (duration.size === 8) {
+    view.setFloat64(0, ticks);
+  } else {
+    view.setFloat32(0, ticks);
   }
 
-  // Insert Duration (ID 0x4489, size 8, float64) at the end of Info.
+  return out;
+}
+
+/** Insert Duration (ID 0x4489, size 8, float64) at the end of Info, growing Info and a known-size Segment. */
+function insertDuration_(head: Uint8Array, loc: InfoLocation_, dataEnd: number, ticks: number): Uint8Array | null {
   const element = new Uint8Array(11);
 
   element.set([0x44, 0x89, 0x88]);
@@ -285,8 +323,34 @@ function patchInfo_(head: Uint8Array, loc: InfoLocation_, durationMs: number): U
   return concat_(parts);
 }
 
-/** Read back Info's Duration in milliseconds (for tests and diagnostics), or null when absent. */
-export function readWebmDurationMs(bytes: Uint8Array): number | null {
+function patchInfo_(head: Uint8Array, loc: InfoLocation_, durationMs: number): Uint8Array | null {
+  const dataEnd = loc.dataPos + loc.infoSize.value;
+
+  if (dataEnd > head.length) {
+    return null;
+  }
+
+  const scan = scanInfoChildren_(head, loc.dataPos, dataEnd);
+
+  if (!scan) {
+    return null;
+  }
+  const { timecodeScale, duration } = scan;
+  const ticks = (durationMs * 1_000_000) / timecodeScale;
+
+  // An existing Duration is overwritten in place (no size change at all).
+  if (duration && (duration.size === 8 || duration.size === 4)) {
+    return overwriteDuration_(head, duration, ticks);
+  }
+  if (duration) {
+    return null;
+  }
+
+  return insertDuration_(head, loc, dataEnd, ticks);
+}
+
+/** Position of the Segment's first child, or null when the EBML header or Segment is not readable. */
+function readSegmentChildrenPos_(bytes: Uint8Array): number | null {
   const ebmlId = readId_(bytes, 0);
   const ebmlSize = ebmlId ? readSize_(bytes, ebmlId.length) : null;
 
@@ -300,42 +364,58 @@ export function readWebmDurationMs(bytes: Uint8Array): number | null {
   if (segmentId?.value !== ID_SEGMENT || !segmentSize) {
     return null;
   }
-  let pos = segmentPos + segmentId.length + segmentSize.length;
 
-  while (pos < bytes.length) {
-    const id = readId_(bytes, pos);
-    const size = id ? readSize_(bytes, pos + id.length) : null;
+  return segmentPos + segmentId.length + segmentSize.length;
+}
 
-    if (!id || !size || size.isUnknown) {
+/** Duration (ms) stored in the Info element whose data starts at `dataPos`; null when absent or malformed. */
+function readInfoDurationMs_(bytes: Uint8Array, dataPos: number, infoSize: number): number | null {
+  let timecodeScale = DEFAULT_TIMECODE_SCALE_NS;
+  let ticks: number | null = null;
+  let child = dataPos;
+
+  while (child < dataPos + infoSize) {
+    const cid = readId_(bytes, child);
+    const csize = cid ? readSize_(bytes, child + cid.length) : null;
+
+    if (!cid || !csize) {
       return null;
     }
+    const cdata = child + cid.length + csize.length;
+
+    if (cid.value === ID_TIMECODE_SCALE) {
+      timecodeScale = readUint_(bytes, cdata, csize.value);
+    } else if (cid.value === ID_DURATION) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset + cdata, csize.value);
+
+      ticks = csize.value === 8 ? view.getFloat64(0) : view.getFloat32(0);
+    }
+    child = cdata + csize.value;
+  }
+
+  return ticks === null ? null : (ticks * timecodeScale) / 1_000_000;
+}
+
+/** Read back Info's Duration in milliseconds (for tests and diagnostics), or null when absent. */
+export function readWebmDurationMs(bytes: Uint8Array): number | null {
+  const childrenPos = readSegmentChildrenPos_(bytes);
+
+  if (childrenPos === null) {
+    return null;
+  }
+  let pos = childrenPos;
+
+  while (pos < bytes.length) {
+    const element = readKnownElement_(bytes, pos);
+
+    if (!element) {
+      return null;
+    }
+    const { id, size } = element;
     const dataPos = pos + id.length + size.length;
 
     if (id.value === ID_INFO) {
-      let timecodeScale = DEFAULT_TIMECODE_SCALE_NS;
-      let ticks: number | null = null;
-      let child = dataPos;
-
-      while (child < dataPos + size.value) {
-        const cid = readId_(bytes, child);
-        const csize = cid ? readSize_(bytes, child + cid.length) : null;
-
-        if (!cid || !csize) {
-          return null;
-        }
-        const cdata = child + cid.length + csize.length;
-
-        if (cid.value === ID_TIMECODE_SCALE) {
-          timecodeScale = readUint_(bytes, cdata, csize.value);
-        } else if (cid.value === ID_DURATION) {
-          const view = new DataView(bytes.buffer, bytes.byteOffset + cdata, csize.value);
-
-          ticks = csize.value === 8 ? view.getFloat64(0) : view.getFloat32(0);
-        }
-        child = cdata + csize.value;
-      }
-
-      return ticks === null ? null : (ticks * timecodeScale) / 1_000_000;
+      return readInfoDurationMs_(bytes, dataPos, size.value);
     }
     pos = dataPos + size.value;
   }

@@ -54,7 +54,9 @@ describe('alt2zoom bounds', () => {
   });
 
   it('accepts equal limits (only a strictly greater minimum is an error)', () => {
-    expect(() => alt2zoom(100 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).not.toThrow();
+    // 0 / 0 below the limit is NaN today (pinned); above it the ratio is Infinity, clamped to 1.
+    expect(alt2zoom(100 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).toBeNaN();
+    expect(alt2zoom(5000 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).toBe(1);
   });
 });
 
@@ -123,7 +125,7 @@ describe('modelAwareStandoffKm input filtering', () => {
 
 describe('jday validation', () => {
   it('accepts year 0 and day 0 boundary values', () => {
-    expect(() => jday(0, 1, 0, 0, 0, 0)).not.toThrow();
+    expect(jday(0, 1, 0, 0, 0, 0)).toBe(1721043.5);
   });
 
   it('computes J2000 and fractional days', () => {
@@ -151,7 +153,7 @@ describe('jday validation', () => {
   });
 
   it('accepts the largest valid values (day 31, hour 23, minute 59, leap second 60)', () => {
-    expect(() => jday(2000, 12, 31, 23, 59, 60)).not.toThrow();
+    expect(jday(2000, 12, 31, 23, 59, 60)).toBe(2451910.5);
   });
 });
 

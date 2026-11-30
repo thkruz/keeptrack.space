@@ -1,3 +1,4 @@
+import { smoothstep } from '@app/engine/utils/smoothstep';
 import { CLOUD_DETAIL_ROTATIONS, CLOUD_EVOLUTION } from './cloud-evolution';
 import { NIGHT_AS_DAY_GLSL } from './night-as-day';
 
@@ -10,11 +11,7 @@ export const PAINTED_CLOUD_OPACITY_LO = 0.08;
 export const PAINTED_CLOUD_OPACITY_HI = 0.65;
 
 /** TS twin of paintedCloudOpacity in PAINTED_CLOUDS_GLSL. */
-export const paintedCloudOpacity = (density: number): number => {
-  const t = Math.min(1, Math.max(0, (density - PAINTED_CLOUD_OPACITY_LO) / (PAINTED_CLOUD_OPACITY_HI - PAINTED_CLOUD_OPACITY_LO)));
-
-  return t * t * (3 - 2 * t);
-};
+export const paintedCloudOpacity = (density: number): number => smoothstep(PAINTED_CLOUD_OPACITY_LO, PAINTED_CLOUD_OPACITY_HI, density);
 
 /**
  * Cloud evolution (cloud-evolution.ts is the TS twin, with the design notes): erodes painted coverage by date with a

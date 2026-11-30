@@ -5,6 +5,7 @@ import {
   type EarthSurfaceOverlay,
   EarthSurfaceOverlayRegistry,
 } from '@app/engine/rendering/draw-manager/earth-surface-layers';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 
@@ -105,7 +106,12 @@ describe('EarthSurfaceOverlayRegistry', () => {
 
     registry.register(overlay('bad', [], { throws: true }));
 
-    expect(() => registry.drawAll(context)).not.toThrow();
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    registry.drawAll(context);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });
 

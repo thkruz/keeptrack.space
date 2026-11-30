@@ -1,4 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { smoothstep } from '@app/engine/utils/smoothstep';
 
 /**
  * How visible the clouds are for the current camera, shared by the painted clouds (surface shader, tiled earth) and a
@@ -36,12 +37,6 @@ export const sanitiseCloudMaxOpacity = (value: unknown): number =>
 /** Camera modes that follow a selected satellite. */
 export const isSatelliteLockedCamera = (cameraType: CameraType): boolean =>
   cameraType === CameraType.FIXED_TO_SAT_ECI || cameraType === CameraType.FIXED_TO_SAT_LVLH || cameraType === CameraType.SATELLITE_FIRST_PERSON;
-
-const smoothstep = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-
-  return t * t * (3 - 2 * t);
-};
 
 /** Earth-locked fade from the camera height: 1 at and above `fullKm`, 0 at and below `goneKm`. */
 export const cloudAltitudeFade = (altitudeKm: number): number => smoothstep(CLOUD_FADE.goneKm, CLOUD_FADE.fullKm, altitudeKm);

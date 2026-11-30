@@ -1,3 +1,5 @@
+import { smoothstep } from '@app/engine/utils/smoothstep';
+
 /**
  * Cloud evolution: removes some of the painted cloud coverage depending on the simulation date, never adds any.
  * TS twin of CLOUD_EVOLUTION_GLSL (painted-clouds-glsl.ts); keep the constants in step.
@@ -86,12 +88,6 @@ function hash13(x: number, y: number, z: number): number {
 
   return fract((a + b) * c);
 }
-
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-
-  return t * t * (3 - 2 * t);
-};
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -186,14 +182,14 @@ export function cloudEvolutionPhase(tDays: number): [number, number, number, num
 export function cloudEvolutionNoise(p: readonly [number, number, number], tDays: number): number {
   const [k, s] = cloudEvolutionPhase(tDays);
 
-  return crossFade(field(p, k), field(p, k + 1), smooth(0, 1, s));
+  return crossFade(field(p, k), field(p, k + 1), smoothstep(0, 1, s));
 }
 
 /** The time-varying storm-system noise in about 0..1. */
 export function cloudEvolutionStormNoise(p: readonly [number, number, number], tDays: number): number {
   const [, , k, s] = cloudEvolutionPhase(tDays);
 
-  return crossFade(stormField(p, k), stormField(p, k + 1), smooth(0, 1, s));
+  return crossFade(stormField(p, k), stormField(p, k + 1), smoothstep(0, 1, s));
 }
 
 /** How far the cloud is eroded here and now (0..1; 1 removes everything). Strength 0 erodes nothing. */
@@ -204,8 +200,8 @@ export function cloudEvolutionHide(p: readonly [number, number, number], tDays: 
   const E = CLOUD_EVOLUTION;
   const depth = Math.min(1, strength / E.fullDepthStrength);
   const shift = Math.max(0, strength - E.fullDepthStrength) * E.thresholdPerStrength;
-  const holes = 1 - smooth(E.lo + shift, E.hi + shift, cloudEvolutionNoise(p, tDays));
-  const storms = 1 - smooth(E.stormLo + shift, E.stormHi + shift, cloudEvolutionStormNoise(p, tDays));
+  const holes = 1 - smoothstep(E.lo + shift, E.hi + shift, cloudEvolutionNoise(p, tDays));
+  const storms = 1 - smoothstep(E.stormLo + shift, E.stormHi + shift, cloudEvolutionStormNoise(p, tDays));
 
   return depth * Math.max(holes, storms);
 }
@@ -251,7 +247,7 @@ export function cloudEvolutionDetail(p: readonly [number, number, number], sampl
     const w = c2 * c2;
     const [u, v] = uvFromDirection(q);
 
-    sum += w * smooth(E.detailLo, E.detailHi, sample(u, v));
+    sum += w * smoothstep(E.detailLo, E.detailHi, sample(u, v));
     wsum += w;
   }
 
@@ -270,7 +266,7 @@ export function applyCloudHide(c: number, e: number, d = 0.5): number {
   const s = c + A * (d - 0.5);
   const cut = -0.5 * A - w + e * (1 + A + 2 * w);
 
-  return c * smooth(cut - w, cut + w, s);
+  return c * smoothstep(cut - w, cut + w, s);
 }
 
 /** Coverage after erosion; never above `c`. Strength 0 returns `c`. `d` is cloudEvolutionDetail at p. */

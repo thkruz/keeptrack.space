@@ -212,9 +212,13 @@ describe('computeHorizonMask options', () => {
   });
 
   it('accepts the smallest positive value of each option', () => {
-    const provider = recordingProvider().provider;
+    const { provider, rec } = recordingProvider();
 
-    expect(() => computeHorizonMask(provider, site, { maxRangeM: 100, rangeStepM: 100, azimuthStepDeg: 180, refractionK: 1e-6 })).not.toThrow();
+    const p = computeHorizonMask(provider, site, { maxRangeM: 100, rangeStepM: 100, azimuthStepDeg: 180, refractionK: 1e-6 });
+
+    expect(Array.from(p.azimuthsDeg)).toEqual([0, 180]);
+    expect(rec.calls).toBe(2);
+    expect(rec.counts).toEqual([1, 1]);
   });
 });
 

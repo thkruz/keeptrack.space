@@ -1,3 +1,5 @@
+import { smoothstep } from '@app/engine/utils/smoothstep';
+
 /**
  * Earthshine for satellite meshes: sunlight reflected by the Earth onto a satellite.
  *
@@ -30,12 +32,6 @@ export const NADIR_COS_OFF = -0.1;
 /** Sun cosine at the nadir point at or above which the Earth below is fully bright. */
 export const NADIR_COS_FULL = 0.5;
 
-const smoothstep_ = (e0: number, e1: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-
-  return t * t * (3 - 2 * t);
-};
-
 const OFF: EarthshineResult = { direction: [0, 0, -1], strength: 0, color: [EARTHSHINE_COLOR_DAY[0], EARTHSHINE_COLOR_DAY[1], EARTHSHINE_COLOR_DAY[2]] };
 
 /**
@@ -53,9 +49,9 @@ export const computeEarthshine = (position: ArrayLike<number>, sunDirection: Arr
   const nadir: [number, number, number] = [-position[0] / r, -position[1] / r, -position[2] / r];
   // Cosine between the sub-satellite point's surface normal and the Sun.
   const cosSun = -(nadir[0] * sunDirection[0] + nadir[1] * sunDirection[1] + nadir[2] * sunDirection[2]);
-  const lit = smoothstep_(NADIR_COS_OFF, NADIR_COS_FULL, cosSun);
+  const lit = smoothstep(NADIR_COS_OFF, NADIR_COS_FULL, cosSun);
   // Closer to the terminator the surface is dimmer per area and the light is warmer.
-  const warm = 1 - smoothstep_(0.05, 0.5, cosSun);
+  const warm = 1 - smoothstep(0.05, 0.5, cosSun);
   const view = Math.min(1, (EARTH_RADIUS_KM / r) ** 2);
   const strength = EARTH_ALBEDO * view * lit * EARTHSHINE_ARTISTIC_GAIN * gain;
   const color: [number, number, number] = [

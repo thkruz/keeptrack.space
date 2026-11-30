@@ -81,129 +81,152 @@ export class MobileManager {
     'MostTracked',
   ];
 
+  private static applyMobileCoreSettings_() {
+    settingsManager.isMobileModeEnabled = true;
+    settingsManager.disableWindowTouchMove = false;
+    settingsManager.isShowLoadingHints = false;
+    settingsManager.isDisableBottomMenu = false;
+    settingsManager.maxOrbitsDisplayed = MobileManager.MOBILE_ORBIT_LIMIT;
+    settingsManager.enableHoverOverlay = false;
+    settingsManager.cameraMovementSpeed = settingsManager.touchCameraMovementSpeed;
+    settingsManager.cameraMovementSpeedMin = settingsManager.touchCameraMovementSpeed;
+    settingsManager.zoomSpeed = 0.025;
+
+    if (settingsManager.isUseHigherFOVonMobile) {
+      settingsManager.fieldOfView = settingsManager.fieldOfViewMax as Radians;
+    } else {
+      settingsManager.fieldOfView = 0.6 as Radians;
+    }
+    settingsManager.maxLabels = settingsManager.mobileMaxLabels;
+  }
+
+  private static disableDesktopPlugins_() {
+    // Mobile mode has a lot of desktop-only plugins that are not optimized for mobile and would cause performance issues, so we disable them by default.
+    // However, we allow users to re-enable any plugins they want in the settings.
+    const cachePlugins = { ...settingsManager.plugins };
+
+    // Disable desktop only plugins
+    Object.keys(settingsManager.plugins).forEach((key) => {
+      settingsManager.plugins[key] = false;
+    });
+    for (const key of MobileManager.MOBILE_PLUGINS) {
+      (settingsManager.plugins as Record<string, unknown>)[key] = cachePlugins[key];
+    }
+  }
+
+  private static applyMobileLogoSettings_() {
+    // Get the size of keeptrack-root
+    const keeptrackRoot = getEl('keeptrack-root');
+
+    if ((keeptrackRoot?.clientWidth ?? 601) < 600) {
+      settingsManager.isShowPrimaryLogo = false;
+      settingsManager.isShowSecondaryLogo = false;
+    } else if (!settingsManager.isMobileModeEnabled) {
+      ServiceLocator.getUiManager().toast(t7e('toasts.mobileFullVersionUnavailable'), ToastMsgType.normal);
+    }
+  }
+
+  private static applyMobileOverrides_() {
+    Object.assign(settingsManager, {
+      isEnableJscCatalog: true,
+      noMeshManager: false,
+      isShowSplashScreen: true,
+      // isDisableSelectSat: true,
+      isDisableKeyboard: true,
+      isAllowRightClick: false,
+      isShowLoadingHints: false,
+      isBlockPersistence: true,
+      isDisableBottomMenu: false,
+      isDrawSun: true,
+      isDrawMilkyWay: true,
+      isDisableGodrays: true,
+      godraysSamples: -1,
+      isDisableMoon: false,
+      earthDayTextureQuality: EarthDayTextureQuality.HIGH,
+      earthNightTextureQuality: EarthNightTextureQuality.HIGH,
+      isDrawNightAsDay: false,
+      // earthSpecTextureQuality: '1k',
+      isDrawSpecMap: false,
+      // earthBumpTextureQuality: '1k',
+      isDrawBumpMap: false,
+      // earthCloudTextureQuality: '1k',
+      isDrawCloudsMap: true,
+      earthCloudTextureQuality: EarthCloudTextureQuality.HIGH,
+      // earthPoliticalTextureQuality: '1k',
+      isDrawPoliticalMap: false,
+      earthTextureStyle: EarthTextureStyle.BLUE_MARBLE,
+      isDrawAtmosphere: AtmosphereSettings.ON,
+      isDisableSkybox: false,
+      isDisableSearchBox: false,
+      isDrawCovarianceEllipsoid: false,
+      isDisableAsyncReadPixels: true,
+      pickingDotSize: '32.0',
+      isDisableStars: true,
+      isDisableControlSites: true,
+      isDisableSensors: true,
+      isDisableLaunchSites: true,
+    });
+
+    Object.assign(settingsManager.satShader, {
+      minSize: 8,
+      maxAllowedSize: 45,
+      maxSize: 70,
+    });
+  }
+
+  private static applyMobileListenersAndLimits_() {
+    EventBus.getInstance().on(EventBusEvent.selectSatData, () => {
+      ServiceLocator.getUiManager().searchManager.closeSearch();
+      hideEl('actions-section');
+    });
+
+    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => MobileZoomButtons.init());
+
+    settingsManager.maxAnalystSats = 1;
+    settingsManager.maxFieldOfViewMarkers = 1;
+    settingsManager.maxMissiles = 1;
+    settingsManager.minDistanceFromSatellite = <Kilometers>25;
+    settingsManager.isLoadLastSensor = false;
+  }
+
+  private static applyDesktopSettings_() {
+    if (typeof settingsManager.enableHoverOverlay === 'undefined') {
+      settingsManager.enableHoverOverlay = true;
+    }
+
+    settingsManager.isDisableGodrays = false;
+    settingsManager.isDisableSkybox = false;
+    settingsManager.isDisablePlanets = false;
+
+    settingsManager.isMobileModeEnabled = false;
+    settingsManager.cameraMovementSpeed = 0.003;
+    settingsManager.cameraMovementSpeedMin = 0.005;
+    if (settingsManager.isUseHigherFOVonMobile) {
+      settingsManager.fieldOfView = settingsManager.fieldOfViewMax;
+    } else {
+      settingsManager.fieldOfView = 0.6 as Radians;
+    }
+    settingsManager.maxLabels = settingsManager.desktopMaxLabels;
+  }
+
   static checkMobileMode() {
     try {
       // Don't become mobile after initialization
       if (!KeepTrack.getInstance().isInitialized) {
         if (MobileManager.checkIfMobileDevice()) {
-          settingsManager.isMobileModeEnabled = true;
-          settingsManager.disableWindowTouchMove = false;
-          settingsManager.isShowLoadingHints = false;
-          settingsManager.isDisableBottomMenu = false;
-          settingsManager.maxOrbitsDisplayed = MobileManager.MOBILE_ORBIT_LIMIT;
-          settingsManager.enableHoverOverlay = false;
-          settingsManager.cameraMovementSpeed = settingsManager.touchCameraMovementSpeed;
-          settingsManager.cameraMovementSpeedMin = settingsManager.touchCameraMovementSpeed;
-          settingsManager.zoomSpeed = 0.025;
-
-          if (settingsManager.isUseHigherFOVonMobile) {
-            settingsManager.fieldOfView = settingsManager.fieldOfViewMax as Radians;
-          } else {
-            settingsManager.fieldOfView = 0.6 as Radians;
-          }
-          settingsManager.maxLabels = settingsManager.mobileMaxLabels;
-
-          // Mobile mode has a lot of desktop-only plugins that are not optimized for mobile and would cause performance issues, so we disable them by default.
-          // However, we allow users to re-enable any plugins they want in the settings.
-          const cachePlugins = { ...settingsManager.plugins };
-
-          // Disable desktop only plugins
-          Object.keys(settingsManager.plugins).forEach((key) => {
-            settingsManager.plugins[key] = false;
-          });
-          for (const key of MobileManager.MOBILE_PLUGINS) {
-            (settingsManager.plugins as Record<string, unknown>)[key] = cachePlugins[key];
-          }
+          MobileManager.applyMobileCoreSettings_();
+          MobileManager.disableDesktopPlugins_();
 
           settingsManager.defaultColorScheme = 'CelestrakColorScheme';
           settingsManager.isDisablePlanets = true;
 
-          // Get the size of keeptrack-root
-          const keeptrackRoot = getEl('keeptrack-root');
+          MobileManager.applyMobileLogoSettings_();
 
-          if ((keeptrackRoot?.clientWidth ?? 601) < 600) {
-            settingsManager.isShowPrimaryLogo = false;
-            settingsManager.isShowSecondaryLogo = false;
-          } else if (!settingsManager.isMobileModeEnabled) {
-            ServiceLocator.getUiManager().toast(t7e('toasts.mobileFullVersionUnavailable'), ToastMsgType.normal);
-          }
+          MobileManager.applyMobileOverrides_();
 
-          Object.assign(settingsManager, {
-            isEnableJscCatalog: true,
-            noMeshManager: false,
-            isShowSplashScreen: true,
-            // isDisableSelectSat: true,
-            isDisableKeyboard: true,
-            isAllowRightClick: false,
-            isShowLoadingHints: false,
-            isBlockPersistence: true,
-            isDisableBottomMenu: false,
-            isDrawSun: true,
-            isDrawMilkyWay: true,
-            isDisableGodrays: true,
-            godraysSamples: -1,
-            isDisableMoon: false,
-            earthDayTextureQuality: EarthDayTextureQuality.HIGH,
-            earthNightTextureQuality: EarthNightTextureQuality.HIGH,
-            isDrawNightAsDay: false,
-            // earthSpecTextureQuality: '1k',
-            isDrawSpecMap: false,
-            // earthBumpTextureQuality: '1k',
-            isDrawBumpMap: false,
-            // earthCloudTextureQuality: '1k',
-            isDrawCloudsMap: true,
-            earthCloudTextureQuality: EarthCloudTextureQuality.HIGH,
-            // earthPoliticalTextureQuality: '1k',
-            isDrawPoliticalMap: false,
-            earthTextureStyle: EarthTextureStyle.BLUE_MARBLE,
-            isDrawAtmosphere: AtmosphereSettings.ON,
-            isDisableSkybox: false,
-            isDisableSearchBox: false,
-            isDrawCovarianceEllipsoid: false,
-            isDisableAsyncReadPixels: true,
-            pickingDotSize: '32.0',
-            isDisableStars: true,
-            isDisableControlSites: true,
-            isDisableSensors: true,
-            isDisableLaunchSites: true,
-          });
-
-          Object.assign(settingsManager.satShader, {
-            minSize: 8,
-            maxAllowedSize: 45,
-            maxSize: 70,
-          });
-
-          EventBus.getInstance().on(EventBusEvent.selectSatData, () => {
-            ServiceLocator.getUiManager().searchManager.closeSearch();
-            hideEl('actions-section');
-          });
-
-          EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => MobileZoomButtons.init());
-
-          settingsManager.maxAnalystSats = 1;
-          settingsManager.maxFieldOfViewMarkers = 1;
-          settingsManager.maxMissiles = 1;
-          settingsManager.minDistanceFromSatellite = <Kilometers>25;
-          settingsManager.isLoadLastSensor = false;
+          MobileManager.applyMobileListenersAndLimits_();
         } else {
-          if (typeof settingsManager.enableHoverOverlay === 'undefined') {
-            settingsManager.enableHoverOverlay = true;
-          }
-
-          settingsManager.isDisableGodrays = false;
-          settingsManager.isDisableSkybox = false;
-          settingsManager.isDisablePlanets = false;
-
-          settingsManager.isMobileModeEnabled = false;
-          settingsManager.cameraMovementSpeed = 0.003;
-          settingsManager.cameraMovementSpeedMin = 0.005;
-          if (settingsManager.isUseHigherFOVonMobile) {
-            settingsManager.fieldOfView = settingsManager.fieldOfViewMax;
-          } else {
-            settingsManager.fieldOfView = 0.6 as Radians;
-          }
-          settingsManager.maxLabels = settingsManager.desktopMaxLabels;
+          MobileManager.applyDesktopSettings_();
         }
       } else {
         errorManagerInstance.debug('MobileManager.checkMobileMode() called after initialization!');

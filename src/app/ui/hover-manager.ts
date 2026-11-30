@@ -12,7 +12,7 @@ import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodi
 import { html } from '@app/engine/utils/development/formatter';
 import { t7e } from '@app/locales/keys';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
+import { BaseObject, KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
 import i18next from 'i18next';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';
@@ -165,15 +165,25 @@ export class HoverManager {
       .replace('{mkm}', (body.meanDistanceToSun / 1000000).toFixed(2));
   }
 
-  private star_(star: Star): void {
-    const name =
+  private static starConstellationLabel_(designation: string | undefined, constellation: string | undefined): string {
+    return designation && constellation ? `${designation} ${constellation}` : '';
+  }
+
+  private static starName_(star: Star): string {
+    return (
       star.pname ||
-      (star.bayer && star.constellation ? `${star.bayer} ${star.constellation}` : '') ||
-      (star.flamsteed && star.constellation ? `${star.flamsteed} ${star.constellation}` : '') ||
-      (star.hr ? `HR ${star.hr}` : star.name);
+      HoverManager.starConstellationLabel_(star.bayer, star.constellation) ||
+      HoverManager.starConstellationLabel_(star.flamsteed, star.constellation) ||
+      (star.hr ? `HR ${star.hr}` : star.name)
+    );
+  }
+
+  private star_(star: Star): void {
+    const name = HoverManager.starName_(star);
+    const magText = star.vmag?.toFixed(2) ?? '?';
 
     this.satHoverBoxNode1.textContent = name;
-    this.satHoverBoxNode2.textContent = star.constellation ? `${star.constellation} · Mag ${star.vmag?.toFixed(2) ?? '?'}` : `Mag ${star.vmag?.toFixed(2) ?? '?'}`;
+    this.satHoverBoxNode2.textContent = star.constellation ? `${star.constellation} · Mag ${magText}` : `Mag ${magText}`;
     this.satHoverBoxNode3.textContent = star.colorTemp ? `${star.colorTemp.toLocaleString()}K` : '';
   }
 
@@ -188,6 +198,54 @@ export class HoverManager {
     renderer.setCursor('default');
 
     return true;
+  }
+
+  /**
+   * Works out where the hover box goes; hides it and returns null when the object is off screen.
+   */
+  private static isScreenPosUnusable_(pos: { error?: boolean; x?: number; y?: number }): boolean {
+    return Boolean(pos.error) || typeof pos.x === 'undefined' || typeof pos.y === 'undefined' || pos.x > window.innerWidth || pos.y > window.innerHeight;
+  }
+
+  private resolveHoverScreenPos_(
+    obj: BaseObject,
+    renderer: ReturnType<typeof ServiceLocator.getRenderer>,
+    screenX?: number,
+    screenY?: number
+  ): { screenX: number; screenY: number } | null {
+    // In polar view, getScreenCoords projects ECI positions which don't match
+    // the shader-transformed polar positions — use the mouse position directly.
+    const isPolarView = ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
+
+    if (!isPolarView || typeof screenX === 'undefined' || typeof screenY === 'undefined') {
+      const satScreenPositionArray = renderer.getScreenCoords(obj);
+
+      if (HoverManager.isScreenPosUnusable_(satScreenPositionArray)) {
+        // If the mouse moves off the screen there is an intermittent error finding the screen position
+        this.satHoverBoxDOM.style.display = 'none';
+
+        /*
+         * This happens when we are zoomed in and can't see the object being hovered over in the search bar.
+         * errorManagerInstance.debug('Issue drawing hover box, skipping');
+         */
+        return null;
+      }
+
+      screenX ??= satScreenPositionArray.x;
+      screenY ??= satScreenPositionArray.y;
+    }
+
+    return { screenX, screenY };
+  }
+
+  private fillHoverBox_(obj: BaseObject) {
+    if (obj.isMissile()) {
+      this.missile_(obj as MissileObject);
+    } else if (obj.isSatellite()) {
+      this.satObj_(obj as Satellite);
+    } else {
+      this.staticObj_(obj as LandObject);
+    }
   }
 
   private hoverOverSomething_(id: number, screenX?: number, screenY?: number) {
@@ -205,48 +263,20 @@ export class HoverManager {
         return;
       }
 
-      // In polar view, getScreenCoords projects ECI positions which don't match
-      // the shader-transformed polar positions — use the mouse position directly.
-      const isPolarView = ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
+      const screenPos = this.resolveHoverScreenPos_(obj, renderer, screenX, screenY);
 
-      if (!isPolarView || typeof screenX === 'undefined' || typeof screenY === 'undefined') {
-        const satScreenPositionArray = renderer.getScreenCoords(obj);
-
-        if (
-          satScreenPositionArray.error ||
-          typeof satScreenPositionArray.x === 'undefined' ||
-          typeof satScreenPositionArray.y === 'undefined' ||
-          satScreenPositionArray.x > window.innerWidth ||
-          satScreenPositionArray.y > window.innerHeight
-        ) {
-          // If the mouse moves off the screen there is an intermittent error finding the screen position
-          this.satHoverBoxDOM.style.display = 'none';
-
-          /*
-           * This happens when we are zoomed in and can't see the object being hovered over in the search bar.
-           * errorManagerInstance.debug('Issue drawing hover box, skipping');
-           */
-          return;
-        }
-
-        screenX ??= satScreenPositionArray.x;
-        screenY ??= satScreenPositionArray.y;
+      if (!screenPos) {
+        return;
       }
 
       this.init();
 
-      if (obj.isMissile()) {
-        this.missile_(obj as MissileObject);
-      } else if (obj.isSatellite()) {
-        this.satObj_(obj as Satellite);
-      } else {
-        this.staticObj_(obj as LandObject);
-      }
+      this.fillHoverBox_(obj);
 
       const style = {
         display: 'flex',
-        left: `${screenX + 20}px`,
-        top: `${screenY - 10}px`,
+        left: `${screenPos.screenX + 20}px`,
+        top: `${screenPos.screenY - 10}px`,
       };
 
       Object.assign(this.satHoverBoxDOM.style, style);
@@ -375,11 +405,7 @@ export class HoverManager {
 
   private static getLaunchYear(sat: Satellite) {
     if (sat instanceof OemSatellite) {
-      // OEM objects default to NOTIONAL, but they are flown or flying spacecraft (Lucy launched in 2021),
-      // never "planned". Use a real international designator when the file carries one.
-      const designatorYear = /^(?<year>\d{4})-\d{3}/u.exec(sat.intlDes)?.groups?.year;
-
-      return designatorYear ? HoverManager.launchedText_(designatorYear) : t7e('hoverManager.launchedUnknown');
+      return HoverManager.oemLaunchYear_(sat);
     }
     if (sat.type === SpaceObjectType.NOTIONAL) {
       return t7e('hoverManager.launchedPlanned');
@@ -389,7 +415,19 @@ export class HoverManager {
       return t7e('hoverManager.launchedUnknown');
     }
 
-    const launchYear = Number.parseInt(sat.intlDes.slice(2, 4));
+    return HoverManager.designatorLaunchYear_(sat.intlDes);
+  }
+
+  private static oemLaunchYear_(sat: OemSatellite) {
+    // OEM objects default to NOTIONAL, but they are flown or flying spacecraft (Lucy launched in 2021),
+    // never "planned". Use a real international designator when the file carries one.
+    const designatorYear = /^(?<year>\d{4})-\d{3}/u.exec(sat.intlDes)?.groups?.year;
+
+    return designatorYear ? HoverManager.launchedText_(designatorYear) : t7e('hoverManager.launchedUnknown');
+  }
+
+  private static designatorLaunchYear_(intlDes: string) {
+    const launchYear = Number.parseInt(intlDes.slice(2, 4));
 
     if (launchYear >= 0 && launchYear < 57) {
       return HoverManager.launchedText_(`20${launchYear.toString().padStart(2, '0')}`);
@@ -447,27 +485,33 @@ export class HoverManager {
       this.launchFacility_(obj as LaunchSite);
     } else if (obj.type === SpaceObjectType.CONTROL_FACILITY) {
       this.controlFacility_(obj as LaunchSite);
-    } else if (
-      obj.type === SpaceObjectType.TERRESTRIAL_PLANET ||
-      obj.type === SpaceObjectType.GAS_GIANT ||
-      obj.type === SpaceObjectType.ICE_GIANT ||
-      obj.type === SpaceObjectType.DWARF_PLANET ||
-      obj.type === SpaceObjectType.ASTEROID ||
-      obj.type === SpaceObjectType.MOON
-    ) {
+    } else if (HoverManager.isPlanetaryType_(obj.type)) {
       this.planet_(obj as unknown as PlanetDot);
     } else if (obj.type === SpaceObjectType.STAR) {
       this.star_(obj as Star);
     } else {
       // It is a Sensor at this point
-      const sensor = obj as DetailedSensor;
-
-      this.satHoverBoxNode1.textContent = sensor.name;
-      const isTelescope = sensor.type === SpaceObjectType.OPTICAL;
-
-      this.satHoverBoxNode2.textContent = sensor.country ?? t7e('Common.unknown');
-      this.satHoverBoxNode3.innerHTML = !isTelescope && sensor.freqBand ? `${sensor.system} (${sensor.freqBand})` : (sensor.system ?? t7e('Common.unknown'));
+      this.sensor_(obj as DetailedSensor);
     }
+  }
+
+  private static isPlanetaryType_(type: SpaceObjectType): boolean {
+    return (
+      type === SpaceObjectType.TERRESTRIAL_PLANET ||
+      type === SpaceObjectType.GAS_GIANT ||
+      type === SpaceObjectType.ICE_GIANT ||
+      type === SpaceObjectType.DWARF_PLANET ||
+      type === SpaceObjectType.ASTEROID ||
+      type === SpaceObjectType.MOON
+    );
+  }
+
+  private sensor_(sensor: DetailedSensor) {
+    this.satHoverBoxNode1.textContent = sensor.name;
+    const isTelescope = sensor.type === SpaceObjectType.OPTICAL;
+
+    this.satHoverBoxNode2.textContent = sensor.country ?? t7e('Common.unknown');
+    this.satHoverBoxNode3.innerHTML = !isTelescope && sensor.freqBand ? `${sensor.system} (${sensor.freqBand})` : (sensor.system ?? t7e('Common.unknown'));
   }
 
   /**

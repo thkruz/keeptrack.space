@@ -27,9 +27,15 @@ describe('TLE epoch conversion (properties)', () => {
         const iso = tleEpochIso(yy, day);
 
         expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
-        expect(new Date(iso).getTime()).toBe(Math.round(tleEpochMs(yy, day) as number));
+        // Math.round(-0.5) is -0 and toBe tells -0 from +0, so adding 0 keeps the half millisecond before 1970 from failing.
+        expect(new Date(iso).getTime()).toBe(Math.round(tleEpochMs(yy, day) as number) + 0);
       })
     );
+  });
+
+  it('tleEpochIso rounds the half millisecond before 1970 to the Unix epoch', () => {
+    expect(tleEpochMs(69, 365.99999999421294)).toBe(-0.5);
+    expect(tleEpochIso(69, 365.99999999421294)).toBe('1970-01-01T00:00:00.000Z');
   });
 
   it('non-positive epoch days are reported as unavailable', () => {

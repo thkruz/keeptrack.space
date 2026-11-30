@@ -30,3 +30,28 @@ describe('refreshMaterialSelect container option (#266)', () => {
     expect(init.mock.calls.at(-1)?.[1]?.dropdownOptions?.container).toBeUndefined();
   });
 });
+
+describe('refreshMaterialSelect open/close callbacks', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('toggles kt-select-open on every enclosing input-field and kt-dropdown-open on the section', () => {
+    document.body.innerHTML =
+      '<div class="kt-section"><div class="input-field" id="outer"><div class="select-wrapper input-field" id="inner"><select id="s3"><option>a</option></select></div></div></div>';
+    const init = vi.spyOn(FormSelect, 'init').mockReturnValue(undefined as never);
+
+    refreshMaterialSelect(document.getElementById('s3') as HTMLSelectElement);
+    const opts = init.mock.calls.at(-1)?.[1]?.dropdownOptions as { onOpenStart: () => void; onCloseEnd: () => void };
+
+    opts.onOpenStart();
+    expect(document.getElementById('outer')?.classList.contains('kt-select-open')).toBe(true);
+    expect(document.getElementById('inner')?.classList.contains('kt-select-open')).toBe(true);
+    expect(document.querySelector('.kt-section')?.classList.contains('kt-dropdown-open')).toBe(true);
+    opts.onCloseEnd();
+    expect(document.getElementById('outer')?.classList.contains('kt-select-open')).toBe(false);
+    expect(document.getElementById('inner')?.classList.contains('kt-select-open')).toBe(false);
+    expect(document.querySelector('.kt-section')?.classList.contains('kt-dropdown-open')).toBe(false);
+  });
+});

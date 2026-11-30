@@ -659,6 +659,7 @@ export class SatelliteFov extends KeepTrackPlugin {
     const isSelected = currentSat && mesh.obj.id === currentSat.id;
     const sourceName = mesh.obj.name;
     const targetName = mesh.targetObj?.name ?? t7e('Common.unknown');
+    const targetId = (mesh.targetObj?.id ?? -1).toString();
     const label = `${escapeHtml(sourceName)} → ${escapeHtml(targetName)}`;
     const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${label}</span>` : html`<span>${label}</span>`;
 
@@ -666,12 +667,12 @@ export class SatelliteFov extends KeepTrackPlugin {
     <div class="link" style="display: flex; align-items: center;margin: 0rem 1rem;justify-content: space-around;">
         <div class="active-s2s-cone-sensor col s10 m10 l10"
           data-id="${mesh.obj.id.toString()}"
-          data-target-id="${(mesh.targetObj?.id ?? -1).toString()}">
+          data-target-id="${targetId}">
           ${nameSpan}
         </div>
         <div class="col s2 m2 l2 center-align remove-icon" style="display: flex; align-items: center; height: 100%;">
           <img class="remove-s2s-sensor" data-id="${mesh.obj.id.toString()}"
-            data-target-id="${(mesh.targetObj?.id ?? -1).toString()}"
+            data-target-id="${targetId}"
             src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
         </div>
     </div>

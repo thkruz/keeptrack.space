@@ -692,12 +692,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     if (!this.watchlistList) {
       return;
     }
-    // A null flag means "never touched"; any earlier value counts as a change
-    if (this.isWatchlistChanged === null) {
-      this.isWatchlistChanged = false;
-    } else {
-      this.isWatchlistChanged = true;
-    }
+    this.markWatchlistChanged_();
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // Drop entries whose satellite is no longer in the catalog. Filtering up
@@ -705,6 +700,40 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     // entry immediately after every removed one.
     this.watchlistList = this.watchlistList.filter(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY) !== null);
 
+    const watchlistListHTML = this.renderWatchlistRows_(catalogManagerInstance);
+
+    const watchlistElement = getEl('watchlist-list');
+
+    if (watchlistElement) {
+      watchlistElement.innerHTML = watchlistListHTML;
+    }
+
+    EventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
+
+    const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
+
+    this.updateTopMenuEntry_();
+
+    if (!isSkipSearch || this.isFilterActive) {
+      ServiceLocator.getUiManager().doSearch(watchlistString, true);
+    }
+    const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+
+    colorSchemeManager.calculateColorBuffers(true); // force color recalc
+
+    PersistenceManager.getInstance().saveItem(StorageKey.WATCHLIST_LIST, this.serialize());
+  }
+
+  private markWatchlistChanged_(): void {
+    // A null flag means "never touched"; any earlier value counts as a change
+    if (this.isWatchlistChanged === null) {
+      this.isWatchlistChanged = false;
+    } else {
+      this.isWatchlistChanged = true;
+    }
+  }
+
+  private renderWatchlistRows_(catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): string {
     let watchlistListHTML = '';
 
     const referenceMs = ServiceLocator.getTimeManager()?.simulationTimeObj?.getTime() ?? Date.now();
@@ -712,12 +741,20 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     for (const { id } of this.watchlistList) {
       const sat = catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)!;
-      const age = gpAgeHours(gpEpochMs(sat.epochYear, sat.epochDay), referenceMs);
-      const staleClass = isGpStale(age, staleHours) ? ' watchlist-age-stale' : '';
-      const ageText = age === null ? '' : `${formatGpAge(age, staleHours).replace('STALE', t7e('plugins.WatchlistPlugin.stale.marker'))}`;
-      const ageTip = staleClass ? ` kt-tooltip="${t7e('plugins.WatchlistPlugin.stale.tooltip').replace('{hours}', String(staleHours))}"` : '';
 
-      watchlistListHTML += `
+      watchlistListHTML += WatchlistPlugin.renderWatchlistRow_(sat, referenceMs, staleHours);
+    }
+
+    return watchlistListHTML;
+  }
+
+  private static renderWatchlistRow_(sat: Satellite, referenceMs: number, staleHours: number): string {
+    const age = gpAgeHours(gpEpochMs(sat.epochYear, sat.epochDay), referenceMs);
+    const staleClass = isGpStale(age, staleHours) ? ' watchlist-age-stale' : '';
+    const ageText = age === null ? '' : `${formatGpAge(age, staleHours).replace('STALE', t7e('plugins.WatchlistPlugin.stale.marker'))}`;
+    const ageTip = staleClass ? ` kt-tooltip="${t7e('plugins.WatchlistPlugin.stale.tooltip').replace('{hours}', String(staleHours))}"` : '';
+
+    return `
         <div class="row">
           <div class="col s3 m3 l3">
             <span class="sat-sccnum" data-sat-sccnum="${sat.id}" style="cursor: pointer;">${escapeHtml(String(sat.sccNum ?? ''))}</span>
@@ -732,32 +769,14 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
             <img class="watchlist-remove" data-sat-id="${sat.id}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
           </div>
         </div>`;
-    }
+  }
 
-    const watchlistElement = getEl('watchlist-list');
-
-    if (watchlistElement) {
-      watchlistElement.innerHTML = watchlistListHTML;
-    }
-
-    EventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
-
-    const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
-
+  private updateTopMenuEntry_(): void {
     if (this.watchlistList.length > 0) {
       showEl('top-menu-watchlist-li');
     } else {
       hideEl('top-menu-watchlist-li');
     }
-
-    if (!isSkipSearch || this.isFilterActive) {
-      ServiceLocator.getUiManager().doSearch(watchlistString, true);
-    }
-    const colorSchemeManager = ServiceLocator.getColorSchemeManager();
-
-    colorSchemeManager.calculateColorBuffers(true); // force color recalc
-
-    PersistenceManager.getInstance().saveItem(StorageKey.WATCHLIST_LIST, this.serialize());
   }
 
   /** Selects a satellite on the globe by catalog id. */

@@ -365,6 +365,22 @@ export class NewLaunch extends KeepTrackPlugin {
       return;
     }
 
+    const finder = this.createPlaneFinder_(targetSat, site);
+
+    const window = finder.findBestLaunchTime();
+
+    if (!window) {
+      uiManagerInstance.toast(t7e('plugins.NewLaunch.errorMsgs.windowGeometryImpossible' as T7eKey), ToastMsgType.caution);
+      this.clearMatchedWindow_();
+
+      return;
+    }
+
+    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    this.applyMatchedWindow_(window, { target: `${targetSat.name} (${targetSat.sccNum})`, site: this.launchSiteLabel_(site) });
+  }
+
+  private createPlaneFinder_(targetSat: Satellite, site: { lat: Degrees; lon: Degrees }): LaunchWindowFinder {
     const direction = <'N' | 'S'>((getEl('nl-updown') as HTMLInputElement | null)?.value ?? 'N');
     // Prefer the drift-aware target RAAN; fall back to the epoch value when
     // the satellite record is not (yet) available.
@@ -378,17 +394,7 @@ export class NewLaunch extends KeepTrackPlugin {
       startTime: ServiceLocator.getTimeManager().simulationTimeObj,
     });
 
-    const window = finder.findBestLaunchTime();
-
-    if (!window) {
-      uiManagerInstance.toast(t7e('plugins.NewLaunch.errorMsgs.windowGeometryImpossible' as T7eKey), ToastMsgType.caution);
-      this.clearMatchedWindow_();
-
-      return;
-    }
-
-    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-    this.applyMatchedWindow_(window, { target: `${targetSat.name} (${targetSat.sccNum})`, site: this.launchSiteLabel_(site) });
+    return finder;
   }
 
   /**
@@ -575,15 +581,7 @@ export class NewLaunch extends KeepTrackPlugin {
      * }
      * Set time to 0000z for relative time.
      */
-    const today = new Date(); // Need to know today for the 0000z launch time
-    const quadZTime = new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0); // New Date object of the future collision
-
-    // Date object defaults to local time.
-    quadZTime.setUTCHours(0); // Move to UTC Hour
-
-    // A matched launch window overrides the default 0000z launch time so the
-    // resulting plane's RAAN lines up with the target satellite's plane.
-    const launchTime = this.matchedLaunchTime_ ?? quadZTime;
+    const launchTime = this.resolveLaunchTime_();
 
     const cacheStaticOffset = timeManagerInstance.staticOffset; // Cache the current static offset
 
@@ -601,13 +599,7 @@ export class NewLaunch extends KeepTrackPlugin {
     const tle2 = TLEs[1];
 
     if (tle1 === 'Error' || tle1.length !== 69 || tle2.length !== 69) {
-      if (tle1 === 'Error') {
-        uiManagerInstance.toast(eMsg('failedToCreateTle').replace('{error}', tle2), ToastMsgType.critical);
-      } else if (tle1.length !== 69) {
-        uiManagerInstance.toast(eMsg('invalidTle1Length').replace('{tle}', tle1), ToastMsgType.critical);
-      } else if (tle2.length !== 69) {
-        uiManagerInstance.toast(eMsg('invalidTle2Length').replace('{tle}', tle2), ToastMsgType.critical);
-      }
+      this.toastTleFailure_(tle1, tle2, eMsg);
 
       // We have to change the time for the TLE creation, but it failed, so revert it.
       timeManagerInstance.changeStaticOffset(cacheStaticOffset);
@@ -627,28 +619,28 @@ export class NewLaunch extends KeepTrackPlugin {
 
       return;
     }
-    if (SatMath.altitudeCheck(sat.satrec, simulationTimeObj) > 1) {
-      this.lastLaunchParams = {
-        templateSccNum: sat.sccNum,
-        launchSiteKey: launchFac,
-        launchDirection: upOrDown,
-        tle1,
-        tle2,
-        name: sat.name,
-      };
+    this.sendLaunchedSat_(sat, id, { tle1, tle2: tle2 as TleLine2, launchFac, upOrDown, simulationTimeObj }, eMsg);
 
-      catalogManagerInstance.satCruncherThread.sendSatEdit(id, tle1, tle2, true);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+    this.waitForLaunchCruncher_(sat, eMsg);
+  }
 
-      const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  private resolveLaunchTime_(): Date {
+    const today = new Date(); // Need to know today for the 0000z launch time
+    const quadZTime = new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0); // New Date object of the future collision
 
-      if (id) {
-        orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
-        catalogManagerInstance.seedDotPosition(id);
-      }
-    } else {
-      uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
-    }
+    // Date object defaults to local time.
+    quadZTime.setUTCHours(0); // Move to UTC Hour
+
+    // A matched launch window overrides the default 0000z launch time so the
+    // resulting plane's RAAN lines up with the target satellite's plane.
+    const launchTime = this.matchedLaunchTime_ ?? quadZTime;
+
+    return launchTime;
+  }
+
+  private waitForLaunchCruncher_(sat: Satellite, eMsg: (key: string) => string): void {
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const uiManagerInstance = ServiceLocator.getUiManager();
 
     waitForCruncher({
       cruncher: catalogManagerInstance.satCruncherThread?.worker as Worker,
@@ -679,6 +671,52 @@ export class NewLaunch extends KeepTrackPlugin {
       skipNumber: 2,
       maxRetries: 50,
     });
+  }
+
+  private sendLaunchedSat_(
+    sat: Satellite,
+    id: number,
+    launch: { tle1: TleLine1; tle2: TleLine2; launchFac: string; upOrDown: 'N' | 'S'; simulationTimeObj: Date },
+    eMsg: (key: string) => string
+  ): void {
+    const { tle1, tle2, launchFac, upOrDown, simulationTimeObj } = launch;
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const uiManagerInstance = ServiceLocator.getUiManager();
+
+    if (SatMath.altitudeCheck(sat.satrec, simulationTimeObj) > 1) {
+      this.lastLaunchParams = {
+        templateSccNum: sat.sccNum,
+        launchSiteKey: launchFac,
+        launchDirection: upOrDown,
+        tle1,
+        tle2,
+        name: sat.name,
+      };
+
+      catalogManagerInstance.satCruncherThread.sendSatEdit(id, tle1, tle2, true);
+      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+
+      const orbitManagerInstance = ServiceLocator.getOrbitManager();
+
+      if (id) {
+        orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
+        catalogManagerInstance.seedDotPosition(id);
+      }
+    } else {
+      uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
+    }
+  }
+
+  private toastTleFailure_(tle1: string, tle2: string, eMsg: (key: string) => string): void {
+    const uiManagerInstance = ServiceLocator.getUiManager();
+
+    if (tle1 === 'Error') {
+      uiManagerInstance.toast(eMsg('failedToCreateTle').replace('{error}', tle2), ToastMsgType.critical);
+    } else if (tle1.length !== 69) {
+      uiManagerInstance.toast(eMsg('invalidTle1Length').replace('{tle}', tle1), ToastMsgType.critical);
+    } else if (tle2.length !== 69) {
+      uiManagerInstance.toast(eMsg('invalidTle2Length').replace('{tle}', tle2), ToastMsgType.critical);
+    }
   }
 
   /**
@@ -854,13 +892,7 @@ export class NewLaunch extends KeepTrackPlugin {
     }
   }
 
-  protected createNominalSat_(inputParams: Satellite, scc: string, id: number): Satellite | null {
-    const eMsg = (key: string) => t7e(`plugins.NewLaunch.errorMsgs.${key}` as T7eKey);
-    const country = inputParams.country;
-    const type = inputParams.type;
-    const intl = `${inputParams.epochYear}69B`; // International designator
-
-    // Verify ecen, epochyr, epochday formats
+  private warnOnBadFormats_(inputParams: Satellite, eMsg: (key: string) => string): void {
     const eccFrac = inputParams.eccentricity.toString().split('.')[1] ?? '0';
 
     if (!/^\d{7}$/u.test(eccFrac.padStart(7, '0'))) {
@@ -877,6 +909,15 @@ export class NewLaunch extends KeepTrackPlugin {
       ServiceLocator.getUiManager().toast(eMsg('invalidEpochDayFormat'), ToastMsgType.critical, true);
       errorManagerInstance.warn(eMsg('epochDayFormatIssue'));
     }
+  }
+
+  protected createNominalSat_(inputParams: Satellite, scc: string, id: number): Satellite | null {
+    const eMsg = (key: string) => t7e(`plugins.NewLaunch.errorMsgs.${key}` as T7eKey);
+    const country = inputParams.country;
+    const type = inputParams.type;
+    const intl = `${inputParams.epochYear}69B`; // International designator
+
+    this.warnOnBadFormats_(inputParams, eMsg);
 
     // Create TLE from parameters
     const { tle1: tle1_, tle2 } = FormatTle.createTle({

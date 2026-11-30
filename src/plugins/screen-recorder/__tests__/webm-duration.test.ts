@@ -87,3 +87,32 @@ describe('injectWebmDuration', () => {
     expect(injectWebmDuration(webm, Number.NaN)).toBeNull();
   });
 });
+
+describe('injectWebmDuration Info size re-encoding', () => {
+  it('widens the Info size field when the grown size no longer fits in its original width', () => {
+    // Info data of 120 bytes uses a 1-byte size (max 126); adding the 11-byte Duration needs 131, so 2 bytes.
+    const padding = el([0x4d, 0x80], ascii('x'.repeat(120 - INFO_CHILDREN.length - 3)));
+    const children = [...INFO_CHILDREN, ...padding];
+
+    expect(children).toHaveLength(120);
+    const original = new Uint8Array([
+      ...EBML_HEADER,
+      0x18,
+      0x53,
+      0x80,
+      0x67,
+      ...UNKNOWN_SIZE,
+      ...el([0x15, 0x49, 0xa9, 0x66], children).slice(0, 4),
+      0x80 | 120,
+      ...children,
+      ...TRACKS,
+      ...CLUSTER,
+    ]);
+    const patched = injectWebmDuration(original, 3210)!;
+
+    expect(patched).not.toBeNull();
+    // 11 bytes of Duration plus one extra byte for the wider size field.
+    expect(patched.length).toBe(original.length + 12);
+    expect(readWebmDurationMs(patched)).toBeCloseTo(3210, 6);
+  });
+});

@@ -416,44 +416,8 @@ export class InputManager {
 
     profiler.beginCpu(CpuStage.pickRead);
     try {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
-      // isDisableAsyncReadPixels must fall back to the sync read, not skip reading
-      // altogether: with async still flagged as working, both branches were skipped
-      // and every pick returned the stale buffer (id -1 forever).
-      const isAsyncRead = !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
-
-      /*
-       * The bytes in the staging buffer only describe this pixel if BOTH are true:
-       * the read covered it, and the picking pass had already rendered it when that
-       * read was taken. Track the draw box alongside the read box - the read happens
-       * before this frame's picking pass, so it always reflects an earlier draw.
-       */
-      const drawBoxAtRead = dotsManagerInstance.lastPickDrawBox;
-
-      if (isAsyncRead) {
-        /*
-         * readPixelsAsync fills the staging buffer when its fence resolves, which is
-         * always AFTER this call returns - so what is in the buffer right now belongs to
-         * an earlier read. Keep the async read (no pipeline stall) for the parked-cursor
-         * case, and fall back to a sync read whenever the buffered bytes cannot answer
-         * for this pixel. Decoding them unconditionally is what made lone dots
-         * unhoverable: over empty sky somebody else's pixel decodes to -1.
-         */
-        this.readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer).then((didLand) => {
-          this.pickBufferBox_ = didLand ? pickBox : null;
-          this.pickBufferDrawBox_ = didLand ? drawBoxAtRead : null;
-        });
-      }
-      if (!isAsyncRead || !this.isPixelBuffered_(pickBox)) {
-        try {
-          gl.readPixels(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer);
-          this.pickBufferBox_ = pickBox;
-          this.pickBufferDrawBox_ = drawBoxAtRead;
-        } catch (e) {
-          this.disablePicking_(e);
-
-          return -1;
-        }
+      if (!this.readPickBox_(gl, pickBox, dotsManagerInstance)) {
+        return -1;
       }
     } finally {
       profiler.endCpu(CpuStage.pickRead);
@@ -467,6 +431,63 @@ export class InputManager {
     const bufferedBox = this.pickBufferBox_ ?? pickBox;
 
     return this.decodePickBox_({ ...bufferedBox, cx: pickBox.cx, cy: pickBox.cy });
+  }
+
+  /**
+   * Reads the pick box into the staging buffer (async when possible, sync otherwise).
+   * @returns false when the sync read threw and picking was disabled.
+   */
+  private readPickBox_(gl: WebGL2RenderingContext, pickBox: PickBox, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>): boolean {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
+    // isDisableAsyncReadPixels must fall back to the sync read, not skip reading
+    // altogether: with async still flagged as working, both branches were skipped
+    // and every pick returned the stale buffer (id -1 forever).
+    const isAsyncRead = !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
+
+    /*
+     * The bytes in the staging buffer only describe this pixel if BOTH are true:
+     * the read covered it, and the picking pass had already rendered it when that
+     * read was taken. Track the draw box alongside the read box - the read happens
+     * before this frame's picking pass, so it always reflects an earlier draw.
+     */
+    const drawBoxAtRead = dotsManagerInstance.lastPickDrawBox;
+
+    if (isAsyncRead) {
+      /*
+       * readPixelsAsync fills the staging buffer when its fence resolves, which is
+       * always AFTER this call returns - so what is in the buffer right now belongs to
+       * an earlier read. Keep the async read (no pipeline stall) for the parked-cursor
+       * case, and fall back to a sync read whenever the buffered bytes cannot answer
+       * for this pixel. Decoding them unconditionally is what made lone dots
+       * unhoverable: over empty sky somebody else's pixel decodes to -1.
+       */
+      this.startAsyncPickRead_(gl, pickBox, dotsManagerInstance, drawBoxAtRead);
+    }
+    if (!isAsyncRead || !this.isPixelBuffered_(pickBox)) {
+      try {
+        gl.readPixels(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer);
+        this.pickBufferBox_ = pickBox;
+        this.pickBufferDrawBox_ = drawBoxAtRead;
+      } catch (e) {
+        this.disablePicking_(e);
+
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private startAsyncPickRead_(
+    gl: WebGL2RenderingContext,
+    pickBox: PickBox,
+    dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>,
+    drawBoxAtRead: PickBox | null
+  ): void {
+    this.readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer).then((didLand) => {
+      this.pickBufferBox_ = didLand ? pickBox : null;
+      this.pickBufferDrawBox_ = didLand ? drawBoxAtRead : null;
+    });
   }
 
   /** True when a box contains a drawing-buffer pixel. */
@@ -585,6 +606,15 @@ export class InputManager {
       return { id: -1, offsetX: 0, offsetY: 0, hitCount: 0, patchData: '(picking disabled)' };
     }
 
+    return InputManager.findClosestPatchHit_(buf, clampedW, clampedH, half);
+  }
+
+  private static findClosestPatchHit_(
+    buf: Uint8Array,
+    clampedW: number,
+    clampedH: number,
+    half: number
+  ): { id: number; offsetX: number; offsetY: number; hitCount: number; patchData: string } {
     let closestId = -1;
     let closestDist = Infinity;
     let closestOffX = 0;
@@ -635,56 +665,60 @@ export class InputManager {
     }
   }
 
-  public init(): void {
-    const rmbWrapperDom = getEl('rmb-wrapper');
-
-    if (rmbWrapperDom) {
-      rmbWrapperDom.insertAdjacentHTML(
-        'beforeend',
-        html`
+  private buildRmbMenu_(rmbWrapperDom: HTMLElement): void {
+    rmbWrapperDom.insertAdjacentHTML(
+      'beforeend',
+      html`
       <div id="right-btn-menu" class="right-btn-menu">
         <ul id="right-btn-menu-ul" class='dropdown-contents'></ul>
       </div>
       `
-      );
-      // Append any other menus before putting the reset/clear options
-      EventBus.getInstance().emit(EventBusEvent.rightBtnMenuAdd);
+    );
+    // Append any other menus before putting the reset/clear options
+    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuAdd);
 
-      // Now add the reset/clear options
-      const menuUl = getEl('right-btn-menu-ul', true);
+    // Now add the reset/clear options
+    const menuUl = getEl('right-btn-menu-ul', true);
 
-      if (menuUl) {
-        menuUl.insertAdjacentHTML(
-          'beforeend',
-          html`
+    if (menuUl) {
+      menuUl.insertAdjacentHTML(
+        'beforeend',
+        html`
           <li id="toggle-time-rmb"><a href="#">${t7e('rightClickMenu.pauseClock')}</a></li>
           <li id="reset-camera-rmb"><a href="#">${t7e('rightClickMenu.resetCamera')}</a></li>
           ${settingsManager.isDisableClearLinesRmb ? '' : html`<li id="clear-lines-rmb"><a href="#">${t7e('rightClickMenu.clearLines')}</a></li>`}
           <li id="clear-screen-rmb"><a href="#">${t7e('rightClickMenu.clearScreen')}</a></li>
           `
-        );
+      );
 
-        this.groupToggleTimeItem_();
+      this.groupToggleTimeItem_();
 
-        // sort getEl('rmb-wrapper').children by order in rmbMenuItems
-        const rmbWrapper = getEl('right-btn-menu-ul', true);
+      // sort getEl('rmb-wrapper').children by order in rmbMenuItems
+      const rmbWrapper = getEl('right-btn-menu-ul', true);
 
-        if (rmbWrapper) {
-          const rmbWrapperChildren = rmbWrapper.children;
-          const rmbWrapperChildrenArray = Array.from(rmbWrapperChildren);
+      if (rmbWrapper) {
+        const rmbWrapperChildren = rmbWrapper.children;
+        const rmbWrapperChildrenArray = Array.from(rmbWrapperChildren);
 
-          rmbWrapperChildrenArray.sort((a, b) => {
-            const aOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === a.id)?.order || 9999;
-            const bOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === b.id)?.order || 9999;
+        rmbWrapperChildrenArray.sort((a, b) => {
+          const aOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === a.id)?.order || 9999;
+          const bOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === b.id)?.order || 9999;
 
-            return aOrder - bOrder;
-          });
-          rmbWrapper.innerHTML = '';
-          rmbWrapperChildrenArray.forEach((child) => {
-            rmbWrapper.appendChild(child);
-          });
-        }
+          return aOrder - bOrder;
+        });
+        rmbWrapper.innerHTML = '';
+        rmbWrapperChildrenArray.forEach((child) => {
+          rmbWrapper.appendChild(child);
+        });
       }
+    }
+  }
+
+  public init(): void {
+    const rmbWrapperDom = getEl('rmb-wrapper');
+
+    if (rmbWrapperDom) {
+      this.buildRmbMenu_(rmbWrapperDom);
     }
 
     const canvasDOM = <HTMLCanvasElement>getEl('keeptrack-canvas');
@@ -810,6 +844,19 @@ export class InputManager {
 
     const ctx = this.buildRmbContext(clickedSatId);
 
+    this.updateRmbItemVisibility_(ctx);
+
+    rightBtnMenuDOM.style.display = 'block';
+    satHoverBoxDOM.style.display = 'none';
+
+    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuOpen, ctx);
+
+    const { x: clickX, y: clickY } = this.resolveRmbClickPoint_(canvasPoint);
+
+    this.positionRmbMenu_(rightBtnMenuDOM, canvasDOM, clickX, clickY);
+  }
+
+  private updateRmbItemVisibility_(ctx: ReturnType<InputManager['buildRmbContext']>): void {
     this.rmbMenuItems.forEach((item) => {
       hideEl(item.elementIdL1);
     });
@@ -838,17 +885,14 @@ export class InputManager {
       });
 
     applyContextMenuGroupVisibility(this.rmbMenuItems, isItemVisible);
+  }
 
-    rightBtnMenuDOM.style.display = 'block';
-    satHoverBoxDOM.style.display = 'none';
-
-    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuOpen, ctx);
-
+  private resolveRmbClickPoint_(canvasPoint?: { x: number; y: number }): { x: number; y: number } {
     const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
     const clickX = canvasPoint?.x ?? inputCamera.state.mouseX;
     const clickY = canvasPoint?.y ?? inputCamera.state.mouseY;
 
-    this.positionRmbMenu_(rightBtnMenuDOM, canvasDOM, clickX, clickY);
+    return { x: clickX, y: clickY };
   }
 
   /**
@@ -860,8 +904,7 @@ export class InputManager {
    * a 0x0 size, which is what made the old fixed-offset math unreliable.
    */
   private positionRmbMenu_(menuEl: HTMLElement, canvasEl: HTMLElement, clickX: number, clickY: number): void {
-    const menuUl = getEl('right-btn-menu-ul', true);
-    const numMenuItems = menuUl ? Array.from(menuUl.children).filter((child) => (<HTMLElement>child).style.display !== 'none').length : this.rmbMenuItems.length;
+    const numMenuItems = this.countVisibleRmbItems_();
 
     menuEl.style.textAlign = 'center';
     menuEl.style.position = 'absolute';
@@ -875,16 +918,12 @@ export class InputManager {
 
     const menuRect = menuEl.getBoundingClientRect();
     // Fallbacks match the sizes in style.css for environments without layout (jsdom).
-    const menuW = menuRect.width || menuEl.offsetWidth || 180;
-    const menuH = menuRect.height || menuEl.offsetHeight || numMenuItems * 25;
+    const { menuW, menuH } = InputManager.measureRmbMenu_(menuEl, menuRect, numMenuItems);
     const boundsW = canvasEl.clientWidth || window.innerWidth;
     const boundsH = canvasEl.clientHeight || window.innerHeight;
 
-    let left = x + menuW > boundsW ? x - menuW : x;
-    let top = y + menuH > boundsH ? y - menuH : y;
-
-    left = Math.max(0, Math.min(left, boundsW - menuW));
-    top = Math.max(0, Math.min(top, boundsH - menuH));
+    let left = InputManager.flipAndClamp_(x, menuW, boundsW);
+    const top = InputManager.flipAndClamp_(y, menuH, boundsH);
 
     // Client-space origin of the menu's offset parent, derived from the provisional placement.
     const originX = menuRect.width > 0 ? menuRect.left - x : 0;
@@ -897,6 +936,26 @@ export class InputManager {
 
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;
+  }
+
+  private static measureRmbMenu_(menuEl: HTMLElement, menuRect: DOMRect, numMenuItems: number): { menuW: number; menuH: number } {
+    return {
+      menuW: menuRect.width || menuEl.offsetWidth || 180,
+      menuH: menuRect.height || menuEl.offsetHeight || numMenuItems * 25,
+    };
+  }
+
+  private countVisibleRmbItems_(): number {
+    const menuUl = getEl('right-btn-menu-ul', true);
+
+    return menuUl ? Array.from(menuUl.children).filter((child) => (<HTMLElement>child).style.display !== 'none').length : this.rmbMenuItems.length;
+  }
+
+  /** Flips the menu to the near side of the point when it would overflow, then clamps it inside the bounds. */
+  private static flipAndClamp_(pos: number, size: number, bound: number): number {
+    const flipped = pos + size > bound ? pos - size : pos;
+
+    return Math.max(0, Math.min(flipped, bound - size));
   }
 
   /**
@@ -986,18 +1045,22 @@ export class InputManager {
 
     if (++this.updateHoverDelay >= this.updateHoverDelayLimit) {
       this.updateHoverDelay = 0;
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      this.updateMouseSat_(inputCamera);
+    }
+  }
 
-      // If we are hovering over a satellite on a menu we don't want to change the mouseSat
-      if (uiManagerInstance.searchHoverSatId >= 0) {
-        this.mouse.mouseSat = uiManagerInstance.searchHoverSatId;
-      } else if (!settingsManager.isMobileModeEnabled) {
-        if (!this.isPointerOverCanvas) {
-          this.mouse.mouseSat = -1;
-        } else if (Date.now() - this.lastUpdateTime > 100) {
-          this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
-          this.lastUpdateTime = Date.now();
-        }
+  private updateMouseSat_(inputCamera: ReturnType<typeof ServiceLocator.getMainCamera>): void {
+    const uiManagerInstance = ServiceLocator.getUiManager();
+
+    // If we are hovering over a satellite on a menu we don't want to change the mouseSat
+    if (uiManagerInstance.searchHoverSatId >= 0) {
+      this.mouse.mouseSat = uiManagerInstance.searchHoverSatId;
+    } else if (!settingsManager.isMobileModeEnabled) {
+      if (!this.isPointerOverCanvas) {
+        this.mouse.mouseSat = -1;
+      } else if (Date.now() - this.lastUpdateTime > 100) {
+        this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
+        this.lastUpdateTime = Date.now();
       }
     }
   }

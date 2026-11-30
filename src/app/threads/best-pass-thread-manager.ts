@@ -69,24 +69,13 @@ export class BestPassThreadManager extends WebWorkerThreadManager {
 
     switch (data.typ) {
       case BpWorkerOutMsgType.CHUNK:
-        {
-          const chunk = data as BpOutChunk;
-
-          if (typeof chunk.satId === 'string') {
-            this.callbacks_.onChunk(chunk.passes, { satId: chunk.satId, failed: chunk.failed === true, truncated: chunk.truncated === true, peakElDeg: chunk.peakElDeg });
-          } else {
-            this.callbacks_.onChunk(chunk.passes);
-          }
-        }
+        this.forwardChunk_(this.callbacks_, data as BpOutChunk);
         break;
       case BpWorkerOutMsgType.PROGRESS:
         this.callbacks_.onProgress((data as BpOutProgress).processed, (data as BpOutProgress).total);
         break;
       case BpWorkerOutMsgType.COMPLETE:
-        this.callbacks_.onComplete((data as BpOutComplete).truncated, {
-          failedIds: (data as BpOutComplete).failedIds ?? [],
-          truncatedIds: (data as BpOutComplete).truncatedIds ?? [],
-        });
+        this.forwardComplete_(this.callbacks_, data as BpOutComplete);
         this.callbacks_ = null;
         break;
       case BpWorkerOutMsgType.ERROR:
@@ -96,6 +85,21 @@ export class BestPassThreadManager extends WebWorkerThreadManager {
       default:
         break;
     }
+  }
+
+  private forwardChunk_(callbacks: BestPassCallbacks, chunk: BpOutChunk): void {
+    if (typeof chunk.satId === 'string') {
+      callbacks.onChunk(chunk.passes, { satId: chunk.satId, failed: chunk.failed === true, truncated: chunk.truncated === true, peakElDeg: chunk.peakElDeg });
+    } else {
+      callbacks.onChunk(chunk.passes);
+    }
+  }
+
+  private forwardComplete_(callbacks: BestPassCallbacks, done: BpOutComplete): void {
+    callbacks.onComplete(done.truncated, {
+      failedIds: done.failedIds ?? [],
+      truncatedIds: done.truncatedIds ?? [],
+    });
   }
 
   /** Start a new search, cancelling any in-progress run. Returns the new runId. */

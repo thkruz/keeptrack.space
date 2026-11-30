@@ -77,6 +77,15 @@ describe('BestPassThreadManager', () => {
     expect(cbs.onComplete).toHaveBeenCalledWith(true, { failedIds: ['2'], truncatedIds: ['1'] });
   });
 
+  it('defaults the failed and truncated id lists to empty when COMPLETE omits them', () => {
+    const { mgr } = makeManager();
+    const cbs = callbacks();
+    const runId = mgr.startBestPass(params(), cbs);
+
+    (mgr as unknown as OnMessageable).onMessage({ data: { typ: OUT.COMPLETE, runId, truncated: false } });
+    expect(cbs.onComplete).toHaveBeenCalledWith(false, { failedIds: [], truncatedIds: [] });
+  });
+
   it('routes ERROR messages', () => {
     const { mgr } = makeManager();
     const cbs = callbacks();

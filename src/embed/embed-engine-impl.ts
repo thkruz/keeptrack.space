@@ -263,6 +263,21 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
 
   // ---- Camera -------------------------------------------------------------
 
+  /** Writes the camera distance to the camera state, widening the min/max clamps first. */
+  private applyCameraDistance_(state: ReturnType<typeof ServiceLocator.getMainCamera>['state'], distanceKm: number): void {
+    // Widen the clamps first: the camDistBuffer setter clamps against them
+    if (typeof state.maxDistanceFromTarget === 'number' && state.maxDistanceFromTarget < distanceKm) {
+      state.maxDistanceFromTarget = distanceKm as never;
+    }
+    if (typeof state.minDistanceFromTarget === 'number' && state.minDistanceFromTarget > distanceKm) {
+      state.minDistanceFromTarget = distanceKm as never;
+    }
+    state.isZoomIn = distanceKm < state.camDistBuffer;
+    state.camDistBuffer = distanceKm as never;
+    // While snapped on a satellite the engine converts camDistBuffer to zoom every frame
+    state.camZoomSnappedOnSat = true;
+  }
+
   setCamera(mode: EmbedCameraMode | undefined, distanceKm: number | undefined, view?: { center?: EmbedLatLon; zoom?: number }): void {
     const apply = (): void => {
       const cam = ServiceLocator.getMainCamera();
@@ -274,19 +289,7 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       if (typeof distanceKm !== 'number') {
         return;
       }
-      const state = cam.state;
-
-      // Widen the clamps first: the camDistBuffer setter clamps against them
-      if (typeof state.maxDistanceFromTarget === 'number' && state.maxDistanceFromTarget < distanceKm) {
-        state.maxDistanceFromTarget = distanceKm as never;
-      }
-      if (typeof state.minDistanceFromTarget === 'number' && state.minDistanceFromTarget > distanceKm) {
-        state.minDistanceFromTarget = distanceKm as never;
-      }
-      state.isZoomIn = distanceKm < state.camDistBuffer;
-      state.camDistBuffer = distanceKm as never;
-      // While snapped on a satellite the engine converts camDistBuffer to zoom every frame
-      state.camZoomSnappedOnSat = true;
+      this.applyCameraDistance_(cam.state, distanceKm);
     };
 
     for (const t of this.cameraTimers_) {

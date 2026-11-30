@@ -244,28 +244,33 @@ export class PersistenceManager {
       errorManagerInstance.warn(t7e('errorMsgs.Persistence.versionMismatch').replace('{saved}', currentVersion).replace('{current}', sm.versionNumber));
       errorManagerInstance.warn(t7e('errorMsgs.Persistence.clearingStorage'));
 
-      const preserved = new Map<StorageKey, string>();
-
-      for (const key of PersistenceManager.PRESERVED_KEYS_) {
-        const value = this.cache_.get(key);
-
-        if (typeof value === 'string') {
-          preserved.set(key, value);
-        }
-      }
-
-      this.cache_.clear();
-      this.primary_.clear();
-
-      for (const [key, value] of preserved) {
-        this.cache_.set(key, value);
-        this.primary_.write(key, value);
-      }
+      this.clearPreservingKeys_();
     }
 
     if (typeof sm?.versionNumber === 'string') {
       this.cache_.set(StorageKey.VERSION, sm.versionNumber);
       this.primary_.write(StorageKey.VERSION, sm.versionNumber);
+    }
+  }
+
+  /** Clears cache and primary storage, then restores the keys that must survive a version bump. */
+  private clearPreservingKeys_(): void {
+    const preserved = new Map<StorageKey, string>();
+
+    for (const key of PersistenceManager.PRESERVED_KEYS_) {
+      const value = this.cache_.get(key);
+
+      if (typeof value === 'string') {
+        preserved.set(key, value);
+      }
+    }
+
+    this.cache_.clear();
+    this.primary_.clear();
+
+    for (const [key, value] of preserved) {
+      this.cache_.set(key, value);
+      this.primary_.write(key, value);
     }
   }
 
@@ -454,31 +459,7 @@ export class PersistenceManager {
     let metaDirty = false;
 
     for (const key of ACCOUNT_STORAGE_KEYS) {
-      const localT = this.getSyncTimestamp(key);
-      const localV = this.cache_.get(key) ?? null;
-      const remoteEntry = remote.get(key);
-      const remoteT = remoteEntry?.t ?? 0;
-      const remoteV = remoteEntry?.v ?? null;
-      const mergeHook = getAccountMergeHook(key);
-
-      if (mergeHook) {
-        metaDirty = this.mergeKeyWithHook_(mergeHook, key, { localV, localT, remoteV, remoteT }, changed, toPush) || metaDirty;
-        continue;
-      }
-
-      if (remoteT > localT) {
-        // Cloud newer: apply value or tombstone locally
-        this.applyRemote_(key, remoteV);
-        this.syncMeta_[key] = remoteT;
-        metaDirty = true;
-        if (remoteV !== localV) {
-          changed.push(key);
-        }
-      } else if (localT > remoteT && localV !== remoteV) {
-        // Local newer: push value or tombstone
-        toPush.set(key, { v: localV, t: localT });
-      }
-      // Equal timestamps (including 0/0): deterministic no-op
+      metaDirty = this.mergeKey_(key, remote, changed, toPush) || metaDirty;
     }
 
     if (metaDirty) {
@@ -491,15 +472,64 @@ export class PersistenceManager {
       } catch (e) {
         // The pulled values are already applied locally: report them (plugins re-render on
         // remoteSettingsApplied) and retry the push with the next debounced flush.
-        errorManagerInstance.debug(`Failed to push merged account settings: ${e}`);
-        for (const key of toPush.keys()) {
-          this.pendingAccountWrites_.add(key);
-        }
-        this.scheduleAccountRetry_();
+        this.onMergePushFailed_(e, toPush);
       }
     }
 
     return changed;
+  }
+
+  /** Merges one account key against the pulled remote map. Returns true when SYNC_META changed. */
+  private mergeKey_(key: StorageKey, remote: Map<StorageKey, AccountKvEntry>, changed: StorageKey[], toPush: Map<StorageKey, AccountKvEntry>): boolean {
+    const localT = this.getSyncTimestamp(key);
+    const localV = this.cache_.get(key) ?? null;
+    const remoteEntry = remote.get(key);
+    const remoteT = remoteEntry?.t ?? 0;
+    const remoteV = remoteEntry?.v ?? null;
+    const mergeHook = getAccountMergeHook(key);
+
+    if (mergeHook) {
+      return this.mergeKeyWithHook_(mergeHook, key, { localV, localT, remoteV, remoteT }, changed, toPush);
+    }
+
+    return this.mergeKeyByTimestamp_(key, { localV, localT, remoteV, remoteT }, changed, toPush);
+  }
+
+  /** Last-write-wins merge for a key without a hook. Returns true when SYNC_META changed. */
+  private mergeKeyByTimestamp_(
+    key: StorageKey,
+    state: { localV: string | null; localT: number; remoteV: string | null; remoteT: number },
+    changed: StorageKey[],
+    toPush: Map<StorageKey, AccountKvEntry>
+  ): boolean {
+    const { localV, localT, remoteV, remoteT } = state;
+
+    if (remoteT > localT) {
+      // Cloud newer: apply value or tombstone locally
+      this.applyRemote_(key, remoteV);
+      this.syncMeta_[key] = remoteT;
+      if (remoteV !== localV) {
+        changed.push(key);
+      }
+
+      return true;
+    }
+    if (localT > remoteT && localV !== remoteV) {
+      // Local newer: push value or tombstone
+      toPush.set(key, { v: localV, t: localT });
+    }
+    // Equal timestamps (including 0/0): deterministic no-op
+
+    return false;
+  }
+
+  /** The pulled values are already applied locally: queue the failed keys and retry with the next debounced flush. */
+  private onMergePushFailed_(e: unknown, toPush: Map<StorageKey, AccountKvEntry>): void {
+    errorManagerInstance.debug(`Failed to push merged account settings: ${e}`);
+    for (const key of toPush.keys()) {
+      this.pendingAccountWrites_.add(key);
+    }
+    this.scheduleAccountRetry_();
   }
 
   /**

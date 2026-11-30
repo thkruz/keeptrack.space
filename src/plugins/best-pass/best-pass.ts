@@ -310,7 +310,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
   protected lastTruncatedIds_: string[] = [];
 
   private static isUsableSensor_(s: DetailedSensor): boolean {
-    return s && typeof s.minAz !== 'undefined';
+    return Boolean(s) && typeof s.minAz !== 'undefined';
   }
 
   protected findBestPasses_(sats: string, sensor: DetailedSensor | null): lookanglesRow[] {

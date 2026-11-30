@@ -31,7 +31,16 @@ import {
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';
-import { expandTrajectoryToMirv, expandTrajectoryToTargets, findSeparationIndex, generateFootprint, RvTarget, retargetDescent, warheadCountForDesc } from './missile-mirv';
+import {
+  expandTrajectoryToMirv,
+  expandTrajectoryToTargets,
+  findSeparationIndex,
+  GroundTrack,
+  generateFootprint,
+  RvTarget,
+  retargetDescent,
+  warheadCountForDesc,
+} from './missile-mirv';
 import { MissileSimulation } from './missile-simulation';
 import { MissileSpec, MissileTrajectory } from './missile-types';
 import { isSubmarineLaunch, planSubmarineBoats, SubLaunchEntry } from './sub-launch';
@@ -71,13 +80,7 @@ let isMassRaidLoaded = false;
  * the scenario plugin isn't loaded or no active missiles remain - clearMissiles() releases the
  * bounds in that case.
  */
-const boundScenarioToActiveMissiles_ = (): void => {
-  const scenarioPlugin = PluginRegistry.getPlugin(ScenarioManagementPlugin);
-
-  if (!scenarioPlugin) {
-    return;
-  }
-
+const activeMissileWindow_ = (): { minStartMs: number; maxEndMs: number } => {
   const catalogManagerInstance = ServiceLocator.getCatalogManager();
   const firstMissileId = catalogManagerInstance.missileSats - settingsManager.maxMissiles;
   let minStartMs = Infinity;
@@ -94,12 +97,147 @@ const boundScenarioToActiveMissiles_ = (): void => {
     maxEndMs = Math.max(maxEndMs, missile.startTime + (missile.altList.length - 1) * 1000);
   }
 
+  return { minStartMs, maxEndMs };
+};
+
+const boundScenarioToActiveMissiles_ = (): void => {
+  const scenarioPlugin = PluginRegistry.getPlugin(ScenarioManagementPlugin);
+
+  if (!scenarioPlugin) {
+    return;
+  }
+
+  const { minStartMs, maxEndMs } = activeMissileWindow_();
+
   if (minStartMs === Infinity) {
     return; // No active missiles to bound
   }
 
   scenarioPlugin.updateScenario({ startTime: new Date(minStartMs), endTime: new Date(maxEndMs) });
   PluginRegistry.getPlugin(TimeSlider)?.updateSliderPosition();
+};
+
+const collectSubEntries_ = (newMissileArray: RawMassRaidMissile[]): SubLaunchEntry[] => {
+  const subEntries: SubLaunchEntry[] = [];
+
+  for (let i = 0; i < newMissileArray.length; i++) {
+    const raw = newMissileArray[i];
+
+    if (isSubmarineLaunch(raw.desc) && raw.altList?.length >= 2) {
+      const li = raw.altList.length - 1;
+
+      subEntries.push({ index: i, desc: String(raw.desc), targetLat: raw.latList[li], targetLon: raw.lonList[li] });
+    }
+  }
+
+  return subEntries;
+};
+
+const reflyFromHull_ = (raw: RawMassRaidMissile, boat: { launchLat: number; launchLon: number } | undefined): void => {
+  if (boat && raw.altList?.length >= 2) {
+    const li = raw.altList.length - 1;
+    const traj = generateBallisticTrajectory(boat.launchLat, boat.launchLon, raw.latList[li], raw.lonList[li]);
+
+    raw.latList = traj.latList;
+    raw.lonList = traj.lonList;
+    raw.altList = traj.altList;
+  }
+};
+
+const rvPrimaryLabel_ = (raw: RawMassRaidMissile): string =>
+  String(raw.desc ?? '')
+    .split(' -> ')
+    .slice(1)
+    .join(' -> ');
+
+const buildRvTracks_ = (raw: RawMassRaidMissile): (GroundTrack & { name: string })[] => {
+  const rvTargets = raw.rvTargets ?? [];
+
+  return rvTargets.length > 0
+    ? expandTrajectoryToTargets(raw.latList, raw.lonList, raw.altList, rvTargets).map((r) => ({ ...r.track, name: r.name }))
+    : expandTrajectoryToMirv(raw.latList, raw.lonList, raw.altList, warheadCountForDesc(raw.desc), MIRV_DEFAULT_SPREAD_KM).map((track) => ({ ...track, name: '' }));
+};
+
+const rvDescription_ = (rawDesc: string, trackName: string, launcher: string, primaryLabel: string, w: number, count: number): string => {
+  let desc = rawDesc;
+
+  // Each RV is labeled with its own distinct target ("launcher -> target"). The legacy
+  // footprint path (no per-RV name) keeps the "(RV n/N)" suffix off the shared primary.
+  if (trackName) {
+    desc = `${launcher} -> ${trackName}`;
+  } else if (count > 1) {
+    desc = `${launcher} -> ${primaryLabel} (RV ${w + 1}/${count})`;
+  }
+
+  return desc;
+};
+
+interface RaidMissileArgs_ {
+  raw: RawMassRaidMissile;
+  track: GroundTrack & { name: string };
+  x: number;
+  desc: string;
+  w: number;
+  count: number;
+  builtMissiles: MissileObject[];
+}
+
+const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: RaidMissileArgs_): void => {
+  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const dotsManagerInstance = ServiceLocator.getDotsManager();
+  const orbitManagerInstance = ServiceLocator.getOrbitManager();
+
+  // Build the real MissileObject directly from the sim data and store that in the
+  // catalog. Never stage raw JSON in the cache: a plain object has no class methods, so any
+  // catalog read that runs updatePosVel() would call isStatic() on it and throw. The
+  // MissileObject constructor already defaults velocity/totalVelocity to zero. (issue #1373)
+  const missileObj = new MissileObject({
+    id: x,
+    name: `RV_${x}`,
+    country: raw.country,
+    desc,
+    active: raw.active,
+    type: raw.type,
+    latList: track.latList,
+    lonList: track.lonList,
+    altList: track.altList,
+    startTime: raw.startTime,
+  } as unknown as MissileParams);
+
+  // Children ride on top of the bus during ascent; hide them until separation.
+  missileObj.hideUntilSeparation = w > 0;
+  // The whole load flies as one bus until apogee, so tag every RV with the full
+  // count: the visible ascent object (w === 0) then resolves to the deploy mesh
+  // that shows this many reentry vehicles.
+  missileObj.warheadCount = count;
+
+  catalogManagerInstance.objectCache[x] = missileObj;
+  builtMissiles.push(missileObj);
+
+  // Seed the missile's initial position on the main thread. The position-cruncher worker
+  // fills positionData asynchronously on its next cycle, but the doSearch('RV_') below runs
+  // synchronously - without this seed every missile reads position {0,0,0} and is flagged as
+  // "decayed" until the user searches a second time. The cruncher overwrites these with
+  // matching values once it runs, so this only bridges the startup gap.
+  const pv = missileObj.eci();
+
+  if (pv && dotsManagerInstance.positionData) {
+    dotsManagerInstance.positionData[x * 3] = pv.position.x;
+    dotsManagerInstance.positionData[x * 3 + 1] = pv.position.y;
+    dotsManagerInstance.positionData[x * 3 + 2] = pv.position.z;
+  }
+
+  catalogManagerInstance.satCruncherThread.sendNewMissile({
+    id: missileObj.id,
+    active: missileObj.active,
+    type: missileObj.type,
+    latList: missileObj.latList,
+    lonList: missileObj.lonList,
+    altList: missileObj.altList,
+    startTime: missileObj.startTime,
+  });
+
+  orbitManagerInstance.updateOrbitBuffer(missileObj.id, missileObj);
 };
 
 // This function stalls Jest for multiple minutes.
@@ -116,8 +254,6 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
   await fetchJson<RawMassRaidMissile[]>(url).then((newMissileArray) => {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
     const satSetLen = catalogManagerInstance.missileSats;
 
     // Collect the real MissileObjects we build below (not the raw JSON) so the
@@ -134,17 +270,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
     // real class fleet) placed at distinct open-ocean patrol points spread across the class's
     // basins, so the raid shows a plausible handful of well-separated boats rather than one
     // submarine per missile. Each bus then re-flies from its assigned hull to its own baked target.
-    const subEntries: SubLaunchEntry[] = [];
-
-    for (let i = 0; i < newMissileArray.length; i++) {
-      const raw = newMissileArray[i];
-
-      if (isSubmarineLaunch(raw.desc) && raw.altList?.length >= 2) {
-        const li = raw.altList.length - 1;
-
-        subEntries.push({ index: i, desc: String(raw.desc), targetLat: raw.latList[li], targetLon: raw.lonList[li] });
-      }
-    }
+    const subEntries = collectSubEntries_(newMissileArray);
     const boatPositions = planSubmarineBoats(subEntries);
 
     for (let i = 0; i < newMissileArray.length && slotOffset < maxMissiles; i++) {
@@ -157,31 +283,15 @@ export const MassRaidPre = async (time: number, simFile: string) => {
       // Re-fly this SLBM from its assigned hull to its baked primary aimpoint (the bus's last
       // sample). The primary target - and every reentry vehicle's baked target below - is
       // preserved, so each warhead's label keeps matching where it actually lands.
-      const boat = boatPositions.get(i);
-
-      if (boat && raw.altList?.length >= 2) {
-        const li = raw.altList.length - 1;
-        const traj = generateBallisticTrajectory(boat.launchLat, boat.launchLon, raw.latList[li], raw.lonList[li]);
-
-        raw.latList = traj.latList;
-        raw.lonList = traj.lonList;
-        raw.altList = traj.altList;
-      }
+      reflyFromHull_(raw, boatPositions.get(i));
 
       // Fan the bus into one reentry vehicle per baked target: every RV shares the bus track to
       // apogee, then bends to its own distinct real aimpoint and carries that target's name, so
       // the warheads spread across separate targets instead of clustering on one. Files without
       // rvTargets (legacy) fall back to a designator-based footprint. Clamp to the slots left.
       const launcher = String(raw.desc ?? '').split(' -> ')[0];
-      const primaryLabel = String(raw.desc ?? '')
-        .split(' -> ')
-        .slice(1)
-        .join(' -> ');
-      const rvTargets = raw.rvTargets ?? [];
-      const tracks =
-        rvTargets.length > 0
-          ? expandTrajectoryToTargets(raw.latList, raw.lonList, raw.altList, rvTargets).map((r) => ({ ...r.track, name: r.name }))
-          : expandTrajectoryToMirv(raw.latList, raw.lonList, raw.altList, warheadCountForDesc(raw.desc), MIRV_DEFAULT_SPREAD_KM).map((track) => ({ ...track, name: '' }));
+      const primaryLabel = rvPrimaryLabel_(raw);
+      const tracks = buildRvTracks_(raw);
       const count = Math.min(tracks.length, maxMissiles - slotOffset);
 
       for (let w = 0; w < count; w++) {
@@ -190,65 +300,9 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
         // Each RV is labeled with its own distinct target ("launcher -> target"). The legacy
         // footprint path (no per-RV name) keeps the "(RV n/N)" suffix off the shared primary.
-        let desc = raw.desc;
+        const desc = rvDescription_(raw.desc, track.name, launcher, primaryLabel, w, count);
 
-        if (track.name) {
-          desc = `${launcher} -> ${track.name}`;
-        } else if (count > 1) {
-          desc = `${launcher} -> ${primaryLabel} (RV ${w + 1}/${count})`;
-        }
-
-        // Build the real MissileObject directly from the sim data and store that in the
-        // catalog. Never stage raw JSON in the cache: a plain object has no class methods, so any
-        // catalog read that runs updatePosVel() would call isStatic() on it and throw. The
-        // MissileObject constructor already defaults velocity/totalVelocity to zero. (issue #1373)
-        const missileObj = new MissileObject({
-          id: x,
-          name: `RV_${x}`,
-          country: raw.country,
-          desc,
-          active: raw.active,
-          type: raw.type,
-          latList: track.latList,
-          lonList: track.lonList,
-          altList: track.altList,
-          startTime: raw.startTime,
-        } as unknown as MissileParams);
-
-        // Children ride on top of the bus during ascent; hide them until separation.
-        missileObj.hideUntilSeparation = w > 0;
-        // The whole load flies as one bus until apogee, so tag every RV with the full
-        // count: the visible ascent object (w === 0) then resolves to the deploy mesh
-        // that shows this many reentry vehicles.
-        missileObj.warheadCount = count;
-
-        catalogManagerInstance.objectCache[x] = missileObj;
-        builtMissiles.push(missileObj);
-
-        // Seed the missile's initial position on the main thread. The position-cruncher worker
-        // fills positionData asynchronously on its next cycle, but the doSearch('RV_') below runs
-        // synchronously - without this seed every missile reads position {0,0,0} and is flagged as
-        // "decayed" until the user searches a second time. The cruncher overwrites these with
-        // matching values once it runs, so this only bridges the startup gap.
-        const pv = missileObj.eci();
-
-        if (pv && dotsManagerInstance.positionData) {
-          dotsManagerInstance.positionData[x * 3] = pv.position.x;
-          dotsManagerInstance.positionData[x * 3 + 1] = pv.position.y;
-          dotsManagerInstance.positionData[x * 3 + 2] = pv.position.z;
-        }
-
-        catalogManagerInstance.satCruncherThread.sendNewMissile({
-          id: missileObj.id,
-          active: missileObj.active,
-          type: missileObj.type,
-          latList: missileObj.latList,
-          lonList: missileObj.lonList,
-          altList: missileObj.altList,
-          startTime: missileObj.startTime,
-        });
-
-        orbitManagerInstance.updateOrbitBuffer(missileObj.id, missileObj);
+        registerRaidMissile_({ raw, track, x, desc, w, count, builtMissiles });
         slotOffset++;
       }
     }
@@ -544,18 +598,7 @@ export const Missile = (
   Length = Length || 17; // (m)
   Diameter = Diameter || 3.1; // (m)
 
-  const boundsError = validateLaunchBounds_(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude);
-
-  if (boundsError) {
-    missileManager.lastMissileErrorType = ToastMsgType.critical;
-    missileManager.lastMissileError = boundsError;
-
-    return 0;
-  }
-  if (NumberWarheads > 12) {
-    return 0;
-  }
-  if (NumberWarheads % 1 > 0) {
+  if (!areLaunchArgsValid_(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude, NumberWarheads)) {
     return 0;
   }
 
@@ -590,13 +633,7 @@ export const Missile = (
   const { trajectory } = solved;
   const written = writeMissileToSlot_(MissileObjectNum, trajectory.latList, trajectory.lonList, trajectory.altList, trajectory.maxAltitudeKm, CurrentTime, MissileDesc, country);
 
-  if (written) {
-    missileManager.missileArray = missileArray;
-
-    // Expand the scenario timeline to cover this missile alongside every other active one
-    // (earliest launch → latest impact across all custom missiles).
-    boundScenarioToActiveMissiles_();
-  }
+  publishWrittenMissile_(written);
   missileManager.missilesInUse++;
   missileManager.lastMissileErrorType = ToastMsgType.normal;
   missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.msgs.missileCreated').replace('{n}', MissileObjectNum.toString());
@@ -604,42 +641,52 @@ export const Missile = (
   return 1; // Successful Launch
 };
 
-/**
- * Spawns a MIRV (Multiple Independently-targetable Reentry Vehicle) attack: one
- * shared "bus" trajectory to the primary aimpoint, then `warheadCount` reentry
- * vehicles that separate at apogee and fan out across a footprint of nearby
- * aimpoints. Each RV is written to its own catalog slot (so the missile
- * reservation, settingsManager.maxMissiles, counts every RV).
- *
- * For `warheadCount <= 1` this defers to a single normal launch. Returns the
- * number of reentry vehicles actually created (0 on validation/range failure).
- */
-export const MirvAttack = (params: MirvLaunchParams): number => {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+const areLaunchArgsValid_ = (launchLat: number, launchLon: number, targetLat: number, targetLon: number, numberWarheads: number): boolean => {
+  const boundsError = validateLaunchBounds_(launchLat, launchLon, targetLat, targetLon);
 
-  if (isMassRaidLoaded) {
-    clearMissiles();
+  if (boundsError) {
+    missileManager.lastMissileErrorType = ToastMsgType.critical;
+    missileManager.lastMissileError = boundsError;
+
+    return false;
   }
 
-  const count = Math.max(1, Math.min(12, Math.floor(params.warheadCount)));
+  return !(numberWarheads > 12 || numberWarheads % 1 > 0);
+};
+
+const publishWrittenMissile_ = (written: MissileObject | null | undefined): void => {
+  if (written) {
+    missileManager.missileArray = missileArray;
+
+    // Expand the scenario timeline to cover this missile alongside every other active one
+    // (earliest launch → latest impact across all custom missiles).
+    boundScenarioToActiveMissiles_();
+  }
+};
+
+const isMirvLaunchAllowed_ = (params: MirvLaunchParams, count: number): boolean => {
   const boundsError = validateLaunchBounds_(params.launchLatitude, params.launchLongitude, params.targetLatitude, params.targetLongitude);
 
   if (boundsError) {
     missileManager.lastMissileErrorType = ToastMsgType.critical;
     missileManager.lastMissileError = boundsError;
 
-    return 0;
+    return false;
   }
 
   if (missileManager.missilesInUse + count > settingsManager.maxMissiles) {
     missileManager.lastMissileErrorType = ToastMsgType.critical;
     missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.maxMissiles');
 
-    return 0;
+    return false;
   }
 
+  return true;
+};
+
+const buildBusSpec_ = (params: MirvLaunchParams, count: number): MissileSpec =>
   // The bus carries every warhead during ascent, so size its mass with the full count.
-  const busSpec: MissileSpec = {
+  ({
     launchLatitude: params.launchLatitude,
     launchLongitude: params.launchLongitude,
     targetLatitude: params.targetLatitude,
@@ -654,21 +701,18 @@ export const MirvAttack = (params: MirvLaunchParams): number => {
     maxRangeKm: params.maxRangeKm,
     country: params.country,
     minAltitudeKm: params.minAltitudeKm ?? 0,
-  };
+  });
 
-  const solved = solveTrajectory_(busSpec);
+interface RvFanArgs_ {
+  params: MirvLaunchParams;
+  count: number;
+  bus: { latList: number[]; lonList: number[]; altList: number[]; maxAltitudeKm: number };
+  footprint: { lat: number; lon: number }[];
+  base: number;
+  sepIdx: number;
+}
 
-  if ('error' in solved) {
-    missileManager.lastMissileErrorType = solved.errorType;
-    missileManager.lastMissileError = solved.error;
-
-    return 0;
-  }
-
-  const bus = solved.trajectory;
-  const sepIdx = findSeparationIndex(bus.altList);
-  const footprint = generateFootprint(params.targetLatitude, params.targetLongitude, count, params.spreadKm ?? MIRV_DEFAULT_SPREAD_KM);
-  const base = catalogManagerInstance.missileSats - settingsManager.maxMissiles + missileManager.missilesInUse;
+const writeRvFan_ = ({ params, count, bus, footprint, base, sepIdx }: RvFanArgs_): number => {
   let created = 0;
 
   for (let i = 0; i < count; i++) {
@@ -697,6 +741,46 @@ export const MirvAttack = (params: MirvLaunchParams): number => {
       created++;
     }
   }
+
+  return created;
+};
+
+/**
+ * Spawns a MIRV (Multiple Independently-targetable Reentry Vehicle) attack: one
+ * shared "bus" trajectory to the primary aimpoint, then `warheadCount` reentry
+ * vehicles that separate at apogee and fan out across a footprint of nearby
+ * aimpoints. Each RV is written to its own catalog slot (so the missile
+ * reservation, settingsManager.maxMissiles, counts every RV).
+ *
+ * For `warheadCount <= 1` this defers to a single normal launch. Returns the
+ * number of reentry vehicles actually created (0 on validation/range failure).
+ */
+export const MirvAttack = (params: MirvLaunchParams): number => {
+  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+
+  if (isMassRaidLoaded) {
+    clearMissiles();
+  }
+
+  const count = Math.max(1, Math.min(12, Math.floor(params.warheadCount)));
+  if (!isMirvLaunchAllowed_(params, count)) {
+    return 0;
+  }
+
+  const solved = solveTrajectory_(buildBusSpec_(params, count));
+
+  if ('error' in solved) {
+    missileManager.lastMissileErrorType = solved.errorType;
+    missileManager.lastMissileError = solved.error;
+
+    return 0;
+  }
+
+  const bus = solved.trajectory;
+  const sepIdx = findSeparationIndex(bus.altList);
+  const footprint = generateFootprint(params.targetLatitude, params.targetLongitude, count, params.spreadKm ?? MIRV_DEFAULT_SPREAD_KM);
+  const base = catalogManagerInstance.missileSats - settingsManager.maxMissiles + missileManager.missilesInUse;
+  const created = writeRvFan_({ params, count, bus, footprint, base, sepIdx });
 
   if (created > 0) {
     missileManager.missilesInUse += created;

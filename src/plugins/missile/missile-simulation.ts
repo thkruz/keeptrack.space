@@ -446,34 +446,17 @@ export class MissileSimulation {
     const Lambda1 = (CurrentLongitude * Math.PI) / 180;
     const Phi2 = (TargetLatitude * Math.PI) / 180;
     const Lambda2 = (TargetLongitude * Math.PI) / 180;
-    let Lambda12: number | undefined;
+    const Lambda12 = wrapLambda12_(Lambda2 - Lambda1, Math.PI);
 
-    if (Lambda2 - Lambda1 >= -Math.PI && Lambda2 - Lambda1 <= Math.PI) {
-      Lambda12 = Lambda2 - Lambda1;
-    }
-    if (Lambda2 - Lambda1 > Math.PI) {
-      Lambda12 = Lambda2 - Lambda1 - 2 * Math.PI;
-    }
-    if (Lambda2 - Lambda1 < -Math.PI) {
-      Lambda12 = Lambda2 - Lambda1 + 2 * Math.PI;
-    }
-
-    const Alpha1 = Math.atan2(Math.sin(Lambda12!), Math.cos(Phi1) * Math.tan(Phi2) - Math.sin(Phi1) * Math.cos(Lambda12!));
-    const DeltaTheta12 = Math.acos(Math.sin(Phi1) * Math.sin(Phi2) + Math.cos(Phi1) * Math.cos(Phi2) * Math.cos(Lambda12!));
+    const Alpha1 = Math.atan2(Math.sin(Lambda12), Math.cos(Phi1) * Math.tan(Phi2) - Math.sin(Phi1) * Math.cos(Lambda12));
+    const DeltaTheta12 = Math.acos(Math.sin(Phi1) * Math.sin(Phi2) + Math.cos(Phi1) * Math.cos(Phi2) * Math.cos(Lambda12));
     const ArcLength = DeltaTheta12 * r;
     const Alphao = Math.asin(Math.sin(Alpha1) * Math.cos(Phi1));
     const DeltaSigma01 = Math.atan2(Math.tan(Phi1), Math.cos(Alpha1));
     const DeltaSigma02 = DeltaSigma01 + DeltaTheta12;
     const Lambda01 = Math.atan2(Math.sin(Alphao) * Math.sin(DeltaSigma01), Math.cos(DeltaSigma01));
     const Lambdao = Lambda1 - Lambda01;
-    const EstLatList: number[] = [];
-    const latList1: number[] = [];
-    const latList2: number[] = [];
-    const latList3: number[] = [];
-    const EstLongList: number[] = [];
-    const lonList1: number[] = [];
-    const lonList2: number[] = [];
-    const lonList3: number[] = [];
+    const buckets: LongitudeBuckets_ = { lat: [[], [], []], lon: [[], [], []] };
     const EstDistanceList: number[] = [];
     let GoalDistance = 0;
 
@@ -486,36 +469,11 @@ export class MissileSimulation {
         GoalDistance = (Sigma - DeltaSigma01) * r;
       }
       EstDistanceList.push(((Sigma - DeltaSigma01) * r) / 1000);
-      if (Lambda >= -180 && Lambda <= 180) {
-        lonList1.push(Lambda);
-        latList1.push(Phi);
-      } else if (Lambda < -180) {
-        lonList3.push(Lambda + 360);
-        latList3.push(Phi);
-      } else if (Lambda > 180) {
-        lonList2.push(Lambda - 360);
-        latList2.push(Phi);
-      }
+      bucketCoordinateSample_(buckets, Lambda, Phi);
     }
 
-    for (const lat of latList1) {
-      EstLatList.push(lat);
-    }
-    for (const lat of latList2) {
-      EstLatList.push(lat);
-    }
-    for (const lat of latList3) {
-      EstLatList.push(lat);
-    }
-    for (const lon of lonList1) {
-      EstLongList.push(lon);
-    }
-    for (const lon of lonList2) {
-      EstLongList.push(lon);
-    }
-    for (const lon of lonList3) {
-      EstLongList.push(lon);
-    }
+    const EstLatList = flattenBuckets_(buckets.lat);
+    const EstLongList = flattenBuckets_(buckets.lon);
 
     return [EstLatList, EstLongList, (Alpha1 * 180) / Math.PI, ArcLength, EstDistanceList, GoalDistance];
   }
@@ -760,6 +718,12 @@ export class MissileSimulation {
 
   private calculateTemperature_(Altitude: number): number {
     Altitude /= 1000;
+
+    return this.calculateTemperatureLow_(Altitude) ?? this.calculateTemperatureHigh_(Altitude);
+  }
+
+  /** Temperature below 52.5 km, or undefined at or above it (and for NaN). */
+  private calculateTemperatureLow_(Altitude: number): number | undefined {
     if (Altitude < 12.5) {
       return 276.642857143 - 5.02285714286 * Altitude;
     }
@@ -772,6 +736,11 @@ export class MissileSimulation {
     if (Altitude < 52.5) {
       return 270.0;
     }
+
+    return undefined;
+  }
+
+  private calculateTemperatureHigh_(Altitude: number): number {
     if (Altitude < 80) {
       return 435.344405594 - 3.13916083916 * Altitude;
     }
@@ -783,9 +752,6 @@ export class MissileSimulation {
     }
     if (Altitude < 120) {
       return -894.0 + 10.6 * Altitude;
-    }
-    if (Altitude >= 120) {
-      return -894.0 + 10.6 * 120;
     }
 
     return -894.0 + 10.6 * 120;
@@ -834,4 +800,44 @@ export class MissileSimulation {
 
     return q * Ve + (Pe - Pa) * Ae;
   }
+}
+
+interface LongitudeBuckets_ {
+  lat: [number[], number[], number[]];
+  lon: [number[], number[], number[]];
+}
+
+/** Wrap a longitude difference into range; NaN when it matches none of the three cases (as the unset value did). */
+function wrapLambda12_(delta: number, limit: number): number {
+  let lambda12 = Number.NaN;
+
+  if (delta >= -limit && delta <= limit) {
+    lambda12 = delta;
+  }
+  if (delta > limit) {
+    lambda12 = delta - 2 * Math.PI;
+  }
+  if (delta < -limit) {
+    lambda12 = delta + 2 * Math.PI;
+  }
+
+  return lambda12;
+}
+
+/** File a sample into the in-range, wrapped-east or wrapped-west bucket by its longitude. */
+function bucketCoordinateSample_(buckets: LongitudeBuckets_, Lambda: number, Phi: number): void {
+  if (Lambda >= -180 && Lambda <= 180) {
+    buckets.lon[0].push(Lambda);
+    buckets.lat[0].push(Phi);
+  } else if (Lambda < -180) {
+    buckets.lon[2].push(Lambda + 360);
+    buckets.lat[2].push(Phi);
+  } else if (Lambda > 180) {
+    buckets.lon[1].push(Lambda - 360);
+    buckets.lat[1].push(Phi);
+  }
+}
+
+function flattenBuckets_(lists: [number[], number[], number[]]): number[] {
+  return [...lists[0], ...lists[1], ...lists[2]];
 }

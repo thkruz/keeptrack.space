@@ -448,17 +448,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   /** Reads the form after a manual edit; any geometry edit turns the preset into Custom. */
   private onFormChange_(): void {
     const prev = this.settings_;
-    const read = (id: string, lim: { min: number; max: number }, fallback: number): number => {
-      const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
-
-      if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
-        ServiceLocator.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
-
-        return fallback;
-      }
-
-      return value;
-    };
+    const read = (id: string, lim: { min: number; max: number }, fallback: number): number => this.readNumberField_(id, lim, fallback);
     const next: SatelliteSwathSettings = {
       presetId: prev.presetId,
       mode: (getEl('swath-mode', true) as HTMLSelectElement | null)?.value === 'fov' ? 'fov' : 'width',
@@ -470,17 +460,34 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     };
 
     this.rejectWidthBeyondHorizon_(next, prev);
-    const isGeometryEdit =
+    if (SatelliteSwath.isGeometryEdit_(next, prev)) {
+      next.presetId = 'custom';
+    }
+    this.updateSettings(next);
+  }
+
+  /** Reads one numeric form field; out-of-range or non-numeric input toasts and returns the fallback. */
+  private readNumberField_(id: string, lim: { min: number; max: number }, fallback: number): number {
+    const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
+
+    if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
+      ServiceLocator.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
+
+      return fallback;
+    }
+
+    return value;
+  }
+
+  /** True when any geometry field differs between the edited and previous settings. */
+  private static isGeometryEdit_(next: SatelliteSwathSettings, prev: SatelliteSwathSettings): boolean {
+    return (
       next.mode !== prev.mode ||
       next.swathKm !== prev.swathKm ||
       next.fovDeg !== prev.fovDeg ||
       next.maxOffNadirDeg !== prev.maxOffNadirDeg ||
-      next.minSunElevDeg !== prev.minSunElevDeg;
-
-    if (isGeometryEdit) {
-      next.presetId = 'custom';
-    }
-    this.updateSettings(next);
+      next.minSunElevDeg !== prev.minSunElevDeg
+    );
   }
 
   /**

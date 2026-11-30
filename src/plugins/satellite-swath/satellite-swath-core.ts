@@ -117,6 +117,17 @@ export function toSwathParams(settings: SatelliteSwathSettings, meanAltKm: numbe
 
 const isNum_ = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
+type SwathRecord = Record<string, unknown>;
+
+const hasValidSwathChoices_ = (r: SwathRecord): r is SwathRecord & { mode: SwathInputMode } =>
+  SWATH_PRESET_IDS.includes(r.presetId as SwathPresetId) && (r.mode === 'width' || r.mode === 'fov');
+
+const hasValidSwathNumbers_ = (r: SwathRecord): r is SwathRecord & { swathKm: number; fovDeg: number; maxOffNadirDeg: number; minSunElevDeg: number } =>
+  isNum_(r.swathKm, SWATH_LIMITS.swathKm.min, SWATH_LIMITS.swathKm.max) &&
+  isNum_(r.fovDeg, SWATH_LIMITS.fovDeg.min, SWATH_LIMITS.fovDeg.max) &&
+  isNum_(r.maxOffNadirDeg, SWATH_LIMITS.maxOffNadirDeg.min, SWATH_LIMITS.maxOffNadirDeg.max) &&
+  isNum_(r.minSunElevDeg, SWATH_LIMITS.minSunElevDeg.min, SWATH_LIMITS.minSunElevDeg.max);
+
 /**
  * Validates one stored entry; null when any field is missing or out of range. Unknown keys are
  * dropped, including the retired per-satellite `isShowFieldOfRegard` (the global
@@ -128,15 +139,7 @@ export function sanitizeSwathSettings(raw: unknown): SatelliteSwathSettings | nu
   }
   const r = raw as Record<string, unknown>;
 
-  if (
-    !SWATH_PRESET_IDS.includes(r.presetId as SwathPresetId) ||
-    (r.mode !== 'width' && r.mode !== 'fov') ||
-    !isNum_(r.swathKm, SWATH_LIMITS.swathKm.min, SWATH_LIMITS.swathKm.max) ||
-    !isNum_(r.fovDeg, SWATH_LIMITS.fovDeg.min, SWATH_LIMITS.fovDeg.max) ||
-    !isNum_(r.maxOffNadirDeg, SWATH_LIMITS.maxOffNadirDeg.min, SWATH_LIMITS.maxOffNadirDeg.max) ||
-    !isNum_(r.minSunElevDeg, SWATH_LIMITS.minSunElevDeg.min, SWATH_LIMITS.minSunElevDeg.max) ||
-    typeof r.isDaylightOnly !== 'boolean'
-  ) {
+  if (!hasValidSwathChoices_(r) || !hasValidSwathNumbers_(r) || typeof r.isDaylightOnly !== 'boolean') {
     return null;
   }
 

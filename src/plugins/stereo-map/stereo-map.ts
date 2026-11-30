@@ -311,46 +311,57 @@ export class StereoMap extends KeepTrackPlugin {
       this.resize2DMap_();
       this.observeDrawerLayout_();
 
-      window.addEventListener('resize', () => {
-        if (!settingsManager.disableUI) {
-          this.resize2DMap_();
-        }
-      });
+      this.bindResizeListeners_();
+      this.bindMapMenuListeners_();
+      this.bindSettingsListeners_();
+    });
+  }
 
-      getEl('fullscreen-btn', true)?.addEventListener('click', () => {
+  private bindResizeListeners_(): void {
+    window.addEventListener('resize', () => {
+      if (!settingsManager.disableUI) {
         this.resize2DMap_();
-      });
+      }
+    });
 
-      getEl('map-menu')?.addEventListener('click', (evt: Event) => {
-        if (!(<HTMLElement>evt.target).classList.contains('map-look')) {
-          return;
-        }
+    getEl('fullscreen-btn', true)?.addEventListener('click', () => {
+      this.resize2DMap_();
+    });
+  }
+
+  private bindMapMenuListeners_(): void {
+    getEl('map-menu')?.addEventListener('click', (evt: Event) => {
+      if (!(<HTMLElement>evt.target).classList.contains('map-look')) {
+        return;
+      }
+      this.mapMenuClick_(evt);
+    });
+
+    getEl('map-menu')?.addEventListener('keydown', (evt: KeyboardEvent) => {
+      const target = evt.target as HTMLElement;
+
+      if (target.dataset.time && (evt.key === 'Enter' || evt.key === ' ')) {
+        evt.preventDefault();
         this.mapMenuClick_(evt);
-      });
+      }
+    });
+  }
 
-      getEl('map-menu')?.addEventListener('keydown', (evt: KeyboardEvent) => {
-        const target = evt.target as HTMLElement;
+  private bindSettingsListeners_(): void {
+    const settingsForm = getEl('stereo-map-settings-form', true);
 
-        if (target.dataset.time && (evt.key === 'Enter' || evt.key === ' ')) {
-          evt.preventDefault();
-          this.mapMenuClick_(evt);
-        }
-      });
-      const settingsForm = getEl('stereo-map-settings-form', true);
+    settingsForm?.addEventListener('submit', (e: Event) => {
+      e.preventDefault();
+    });
+    settingsForm?.addEventListener('change', () => {
+      this.applySettings_();
+    });
 
-      settingsForm?.addEventListener('submit', (e: Event) => {
-        e.preventDefault();
-      });
-      settingsForm?.addEventListener('change', () => {
-        this.applySettings_();
-      });
-
-      getEl('stereo-map-orbit-mult', true)?.addEventListener('input', () => {
-        this.onOrbitInputChanged_();
-      });
-      getEl('stereo-map-minutes', true)?.addEventListener('input', () => {
-        this.onMinutesInputChanged_();
-      });
+    getEl('stereo-map-orbit-mult', true)?.addEventListener('input', () => {
+      this.onOrbitInputChanged_();
+    });
+    getEl('stereo-map-minutes', true)?.addEventListener('input', () => {
+      this.onMinutesInputChanged_();
     });
   }
 
@@ -680,6 +691,20 @@ export class StereoMap extends KeepTrackPlugin {
     }
   }
 
+  /** Pixel centres of the icons drawn over the map: ground stations, plus the satellite marker itself. */
+  private collectMapIcons_(w: number, h: number): { x: number; y: number }[] {
+    const sensorManager = ServiceLocator.getSensorManager();
+    const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
+    const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
+    const satDom = getEl('map-sat', true) as HTMLImageElement | null;
+
+    if (satDom && satDom.style.left !== '' && satDom.style.top !== '') {
+      icons.push({ x: Number.parseFloat(satDom.style.left) + satDom.width / 2, y: Number.parseFloat(satDom.style.top) + satDom.height / 2 });
+    }
+
+    return icons;
+  }
+
   /**
    * Text origin for the legend block. Tries the top-left, top-right and
    * bottom-left corners (bottom-right holds the logo) inside the graticule
@@ -700,16 +725,8 @@ export class StereoMap extends KeepTrackPlugin {
       { x: right, y: top },
       { x: left, y: bottom },
     ];
-    const sensorManager = ServiceLocator.getSensorManager();
-    const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
     const r = StereoMap.SENSOR_ICON_RADIUS_;
-    // Icons drawn over the map: ground stations, plus the satellite marker itself
-    const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
-    const satDom = getEl('map-sat', true) as HTMLImageElement | null;
-
-    if (satDom && satDom.style.left !== '' && satDom.style.top !== '') {
-      icons.push({ x: Number.parseFloat(satDom.style.left) + satDom.width / 2, y: Number.parseFloat(satDom.style.top) + satDom.height / 2 });
-    }
+    const icons = this.collectMapIcons_(w, h);
     const hits = (c: { x: number; y: number }): number =>
       icons.filter((icon) => icon.x + r > c.x - 8 && icon.x - r < c.x + contentW + 8 && icon.y + r > c.y - 18 && icon.y - r < c.y + contentH + 6).length;
 

@@ -93,6 +93,10 @@ test.describe('Mobile smoke (Pixel 7 emulation)', () => {
       settings: { isDisableLoginGate: true },
     });
 
+    // Menus opened earlier in the loop keep raising toasts (Time Machine posts one per decade), and a toast over a
+    // drawer item intercepts the tap until it fades. This test measures menu width, so toasts ignore pointer input here.
+    await page.addStyleTag({ content: '#toast-container, #toast-container * { pointer-events: none !important; }' });
+
     await page.locator('#drawer-hamburger').tap();
     const ids = await page.locator('.drawer-item[data-plugin-id]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.pluginId ?? ''));
 

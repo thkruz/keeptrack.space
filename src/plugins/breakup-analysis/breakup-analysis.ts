@@ -220,6 +220,11 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   }
 
   private uiManagerFinal_(): void {
+    this.bindEventListListeners_();
+    this.bindDetailListeners_();
+  }
+
+  private bindEventListListeners_(): void {
     getEl('breakup-analysis-event-list', true)?.addEventListener('click', (evt: MouseEvent) => {
       const row = (evt.target as HTMLElement).closest('[data-event-id]') as HTMLElement | null;
       const eventId = row?.dataset.eventId;
@@ -232,7 +237,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     getEl('breakup-analysis-back-btn', true)?.addEventListener('click', () => {
       this.showEventList_();
     });
+  }
 
+  private bindDetailListeners_(): void {
     getEl('breakup-analysis-jump-btn', true)?.addEventListener('click', () => {
       this.jumpToBreakupDate_();
     });

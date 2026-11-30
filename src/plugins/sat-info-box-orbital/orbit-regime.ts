@@ -9,13 +9,16 @@ const HEO_ECCENTRICITY = 0.25;
 
 export type OrbitRegime = 'leo' | 'meo' | 'geo' | 'heo';
 
+const isBoundOrbit = (perigeeKm: number, apogeeKm: number, eccentricity: number): boolean =>
+  Number.isFinite(perigeeKm) && Number.isFinite(apogeeKm) && Number.isFinite(eccentricity) && eccentricity >= 0 && eccentricity < 1 && apogeeKm >= perigeeKm;
+
 /**
  * Names the altitude regime of an orbit from its apsis altitudes (km) and eccentricity, or null when
  * the inputs are not a bound orbit. LEO is under 2000 km, GEO is the band around 35,786 km, HEO is highly
  * elliptical or above GEO, and MEO is everything between.
  */
 export const classifyOrbitRegime = (perigeeKm: number, apogeeKm: number, eccentricity: number): OrbitRegime | null => {
-  if (!Number.isFinite(perigeeKm) || !Number.isFinite(apogeeKm) || !Number.isFinite(eccentricity) || eccentricity < 0 || eccentricity >= 1 || apogeeKm < perigeeKm) {
+  if (!isBoundOrbit(perigeeKm, apogeeKm, eccentricity)) {
     return null;
   }
 

@@ -113,23 +113,25 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     }
     section.dataset.helpBound = 'true';
 
-    const keyOf = (target: EventTarget | null): HTMLElement | null => ((target as HTMLElement | null)?.closest?.('[data-help-toggle]') as HTMLElement | null) ?? null;
-
     section.addEventListener('click', (e) => {
-      const key = keyOf(e.target);
+      const key = SatInfoBoxOrbital.helpKeyOf_(e.target);
 
       if (key) {
         SatInfoBoxOrbital.toggleHelp_(key);
       }
     });
     section.addEventListener('keydown', (e) => {
-      const key = keyOf(e.target);
+      const key = SatInfoBoxOrbital.helpKeyOf_(e.target);
 
       if (key && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         SatInfoBoxOrbital.toggleHelp_(key);
       }
     });
+  }
+
+  private static helpKeyOf_(target: EventTarget | null): HTMLElement | null {
+    return ((target as HTMLElement | null)?.closest?.('[data-help-toggle]') as HTMLElement | null) ?? null;
   }
 
   private createOrbitalSection(): string {
@@ -284,11 +286,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     const isGp = obj instanceof Satellite;
 
     for (const id of [EL.CENTER_BODY, EL.REF_FRAME]) {
-      const row = getEl(`${id}-row`, true);
-
-      if (row) {
-        row.style.display = isOem || (isGp && id === EL.REF_FRAME) ? 'flex' : 'none';
-      }
+      SatInfoBoxOrbital.setFrameRowDisplay_(id, isOem, isGp);
     }
 
     if (isGp) {
@@ -303,6 +301,14 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
 
     setInnerHtml(EL.CENTER_BODY, SatInfoBoxOrbital.formatCenterName(centerName) || notAvailableText());
     setInnerHtml(EL.REF_FRAME, refFrame || notAvailableText());
+  }
+
+  private static setFrameRowDisplay_(id: string, isOem: boolean, isGp: boolean): void {
+    const row = getEl(`${id}-row`, true);
+
+    if (row) {
+      row.style.display = isOem || (isGp && id === EL.REF_FRAME) ? 'flex' : 'none';
+    }
   }
 
   /** OEM CENTER_NAME in title case for display: `EARTH` -> `Earth`, `SOLAR SYSTEM BARYCENTER` -> `Solar System Barycenter`. */
@@ -742,49 +748,57 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
       return;
     }
     try {
-      const elements = obj.toClassicalElements();
-
-      const finite = (value: number, digits: number, suffix = ''): string => (Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : notAvailableText());
-      const isElliptic = elements.eccentricity >= 0 && elements.eccentricity < 1;
-      /*
-       * During a powered ascent the osculating elements are not an orbit yet (at liftoff they read apogee 0 km and
-       * perigee about -6367 km), so apogee and perigee are not shown until insertion.
-       */
-      const isApsisAvailable = isElliptic && !(obj instanceof PhasedOrbitSatellite && obj.isInAscent());
-
-      setInnerHtml(EL.APOGEE, isApsisAvailable ? finite(elements.apogee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
-      // Earth-centered elements of an escape or heliocentric trajectory are not an orbit, so do not show them as one.
-      setInnerHtml(EL.PERIGEE, isApsisAvailable ? finite(elements.perigee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
-      setInnerHtml(EL.INCLINATION, finite(elements.inclinationDegrees, 2, '°'));
-      setInnerHtml(EL.ECCENTRICITY, isElliptic && Number.isFinite(elements.eccentricity) ? formatEccentricity_(elements.eccentricity) : notAvailableText());
-      setInnerHtml(EL.RAAN, finite(elements.rightAscensionDegrees, 2, '°'));
-      setInnerHtml(EL.ARG_PE, finite(elements.argPerigeeDegrees, 2, '°'));
-
-      this.updatePeriodElement_(isElliptic ? elements.period : Number.NaN);
-      this.updateRegimeElement_(isApsisAvailable ? elements.perigee : Number.NaN, elements.apogee, elements.eccentricity);
-
-      setInnerHtml(EL.ELSET_AGE, notAvailableText());
-
-      this.updateLatLonElements_(obj.position);
-      this.updateLatitudeBand_(elements.inclinationDegrees);
+      this.writeOemElements_(obj);
     } catch {
-      setInnerHtml(EL.LAT_BAND, notAvailableText());
-      setInnerHtml(EL.APOGEE, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.PERIGEE, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.INCLINATION, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.ECCENTRICITY, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.RAAN, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.ARG_PE, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.PERIOD, t7e('SatInfoBoxOrbital.unknown'));
-      setInnerHtml(EL.REGIME, t7e('SatInfoBoxOrbital.unknown'));
-      getEl(EL.PERIOD, true)?.removeAttribute('kt-tooltip');
-      setInnerHtml(EL.ELSET_AGE, notAvailableText());
-      setInnerHtml(EL.LATITUDE, notAvailableText());
-      setInnerHtml(EL.LONGITUDE, notAvailableText());
-      setInnerHtml(EL.REGION, notAvailableText());
+      SatInfoBoxOrbital.writeOemElementsUnknown_();
     }
 
     this.updateSectionHeader_(obj);
+  }
+
+  private writeOemElements_(obj: OemSatellite): void {
+    const elements = obj.toClassicalElements();
+
+    const finite = (value: number, digits: number, suffix = ''): string => (Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : notAvailableText());
+    const isElliptic = elements.eccentricity >= 0 && elements.eccentricity < 1;
+    /*
+     * During a powered ascent the osculating elements are not an orbit yet (at liftoff they read apogee 0 km and
+     * perigee about -6367 km), so apogee and perigee are not shown until insertion.
+     */
+    const isApsisAvailable = isElliptic && !(obj instanceof PhasedOrbitSatellite && obj.isInAscent());
+
+    setInnerHtml(EL.APOGEE, isApsisAvailable ? finite(elements.apogee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
+    // Earth-centered elements of an escape or heliocentric trajectory are not an orbit, so do not show them as one.
+    setInnerHtml(EL.PERIGEE, isApsisAvailable ? finite(elements.perigee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
+    setInnerHtml(EL.INCLINATION, finite(elements.inclinationDegrees, 2, '°'));
+    setInnerHtml(EL.ECCENTRICITY, isElliptic && Number.isFinite(elements.eccentricity) ? formatEccentricity_(elements.eccentricity) : notAvailableText());
+    setInnerHtml(EL.RAAN, finite(elements.rightAscensionDegrees, 2, '°'));
+    setInnerHtml(EL.ARG_PE, finite(elements.argPerigeeDegrees, 2, '°'));
+
+    this.updatePeriodElement_(isElliptic ? elements.period : Number.NaN);
+    this.updateRegimeElement_(isApsisAvailable ? elements.perigee : Number.NaN, elements.apogee, elements.eccentricity);
+
+    setInnerHtml(EL.ELSET_AGE, notAvailableText());
+
+    this.updateLatLonElements_(obj.position);
+    this.updateLatitudeBand_(elements.inclinationDegrees);
+  }
+
+  private static writeOemElementsUnknown_(): void {
+    setInnerHtml(EL.LAT_BAND, notAvailableText());
+    setInnerHtml(EL.APOGEE, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.PERIGEE, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.INCLINATION, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.ECCENTRICITY, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.RAAN, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.ARG_PE, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.PERIOD, t7e('SatInfoBoxOrbital.unknown'));
+    setInnerHtml(EL.REGIME, t7e('SatInfoBoxOrbital.unknown'));
+    getEl(EL.PERIOD, true)?.removeAttribute('kt-tooltip');
+    setInnerHtml(EL.ELSET_AGE, notAvailableText());
+    setInnerHtml(EL.LATITUDE, notAvailableText());
+    setInnerHtml(EL.LONGITUDE, notAvailableText());
+    setInnerHtml(EL.REGION, notAvailableText());
   }
 
   private updateSectionHeader_(obj?: OemSatellite): void {

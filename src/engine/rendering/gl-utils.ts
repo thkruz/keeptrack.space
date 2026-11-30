@@ -306,8 +306,9 @@ export abstract class GlUtils {
     }
     const seconds = Number.parseFloat(raw);
 
-    if (!Number.isNaN(seconds) && Number.isFinite(seconds) && seconds >= 0) {
-      return seconds * 1000;
+    if (Number.isFinite(seconds)) {
+      // A numeric header is delta-seconds only; out-of-range values must not reach the date branch
+      return seconds >= 0 ? seconds * 1000 : null;
     }
     const date = Date.parse(raw);
 

@@ -31,6 +31,10 @@ describe('GlUtils.parseRetryAfterMs_', () => {
     expect(parse(new Response('', { headers: { 'Retry-After': 'Thu, 01 Jan 2026 00:00:10 GMT' } }))).toBe(0);
   });
 
+  it('returns null for a negative numeric value instead of falling through to the date parser', () => {
+    expect(parse(new Response('', { headers: { 'Retry-After': '-5' } }))).toBeNull();
+  });
+
   it('returns null for an unparseable value', () => {
     expect(parse(new Response('', { headers: { 'Retry-After': 'soon' } }))).toBeNull();
   });

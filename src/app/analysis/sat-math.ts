@@ -416,22 +416,21 @@ export abstract class SatMath {
 
   /** Legacy az/el/range box test (primary and secondary face), without the horizon mask. */
   private static isInSectorBox_(sensor: DetailedSensor, az: Degrees, el: Degrees, rng: Kilometers): boolean {
-    const primary = { minAz: sensor.minAz, maxAz: sensor.maxAz, minEl: sensor.minEl, maxEl: sensor.maxEl, minRng: sensor.minRng, maxRng: sensor.maxRng };
-
-    if (SatMath.isInFace_(primary, az, el, rng)) {
+    if (SatMath.isInFace_(az, el, rng, sensor.minAz, sensor.maxAz, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng)) {
       return true;
     }
 
-    const secondary = {
-      minAz: sensor.minAz2 as number,
-      maxAz: sensor.maxAz2 as number,
-      minEl: sensor.minEl2 as number,
-      maxEl: sensor.maxEl2 as number,
-      minRng: sensor.minRng2 as number,
-      maxRng: sensor.maxRng2 as number,
-    };
-
-    return SatMath.isInFace_(secondary, az, el, rng);
+    return SatMath.isInFace_(
+      az,
+      el,
+      rng,
+      sensor.minAz2 as number,
+      sensor.maxAz2 as number,
+      sensor.minEl2 as number,
+      sensor.maxEl2 as number,
+      sensor.minRng2 as number,
+      sensor.maxRng2 as number
+    );
   }
 
   /** Azimuth window test; a window whose min is above its max runs through north. */
@@ -440,8 +439,9 @@ export abstract class SatMath {
   }
 
   /** One face of the az/el/range box. A face whose azimuth min is above its max runs through north. */
-  private static isInFace_(face: { minAz: number; maxAz: number; minEl: number; maxEl: number; minRng: number; maxRng: number }, az: number, el: number, rng: number): boolean {
-    return SatMath.isAzInWindow_(az, face.minAz, face.maxAz) && el >= face.minEl && el <= face.maxEl && rng <= face.maxRng && rng >= face.minRng;
+  // biome-ignore lint/complexity/useMaxParams: plain numbers keep this allocation free; it runs inside pass-prediction loops
+  private static isInFace_(az: number, el: number, rng: number, minAz: number, maxAz: number, minEl: number, maxEl: number, minRng: number, maxRng: number): boolean {
+    return SatMath.isAzInWindow_(az, minAz, maxAz) && el >= minEl && el <= maxEl && rng <= maxRng && rng >= minRng;
   }
 
   /**

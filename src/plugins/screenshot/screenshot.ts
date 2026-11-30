@@ -39,6 +39,8 @@ import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
+type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
+
 export class Screenshot extends KeepTrackPlugin {
   readonly id = 'Screenshot';
   dependencies_ = [];
@@ -228,6 +230,24 @@ export class Screenshot extends KeepTrackPlugin {
     // Stage 2b: Provenance caption (object, simulation time, site, catalog source)
     this.drawCaption_(outCtx, ow, padding, this.gatherCaptionLines_());
 
+    this.drawLogos_(outCtx, ow, oh, padding);
+
+    // Stage 3b: KeepTrack URL (top-right; logos sit bottom, classification top/bottom centre)
+    if (!settingsManager.copyrightOveride) {
+      drawBrandUrl(outCtx, ow, oh, Math.max(1, ow / 1600), 'top-right');
+    }
+
+    Screenshot.drawClassification_(outCtx, ow, oh);
+
+    KeepTrack.getInstance().containerRoot.appendChild(outCanvas);
+    const image = outCanvas.toDataURL();
+
+    outCanvas.parentNode!.removeChild(outCanvas);
+
+    return image;
+  }
+
+  private drawLogos_(outCtx: CanvasRenderingContext2D, ow: number, oh: number, padding: number): void {
     // Stage 3: Draw logos onto the final output canvas
     const logoHeight = (200 * (settingsManager.hiResWidth ?? 3840)) / 3840;
     let logoWidth: number;
@@ -244,12 +264,9 @@ export class Screenshot extends KeepTrackPlugin {
       logoWidth = this.logo.width * (logoHeight / this.logo.height);
       outCtx.drawImage(this.logo, ow - logoWidth - padding, oh - logoHeight - padding, logoWidth, logoHeight);
     }
+  }
 
-    // Stage 3b: KeepTrack URL (top-right; logos sit bottom, classification top/bottom centre)
-    if (!settingsManager.copyrightOveride) {
-      drawBrandUrl(outCtx, ow, oh, Math.max(1, ow / 1600), 'top-right');
-    }
-
+  private static drawClassification_(outCtx: CanvasRenderingContext2D, ow: number, oh: number): void {
     // Stage 4: Draw classification text
     const { classificationstr, classificationColor } = Screenshot.calculateClassificationText_();
 
@@ -263,13 +280,6 @@ export class Screenshot extends KeepTrackPlugin {
       outCtx.fillText(classificationstr, ow / 2 - textWidth, oh - 20);
       outCtx.fillText(classificationstr, ow / 2 - textWidth, 34);
     }
-
-    KeepTrack.getInstance().containerRoot.appendChild(outCanvas);
-    const image = outCanvas.toDataURL();
-
-    outCanvas.parentNode!.removeChild(outCanvas);
-
-    return image;
   }
 
   /**
@@ -280,47 +290,64 @@ export class Screenshot extends KeepTrackPlugin {
     const lines: string[] = [];
 
     try {
-      const sat = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj as { name?: string; sccNum?: string; source?: string } | undefined;
+      const sat = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj as CaptionSat_ | undefined;
 
-      if (sat?.name && sat.sccNum) {
-        lines.push(this.t_('caption.norad').replace('{name}', sat.name).replace('{id}', sat.sccNum));
-      }
+      this.pushNoradLine_(lines, sat);
 
       const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
 
-      if (simTime instanceof Date && !Number.isNaN(simTime.getTime())) {
-        lines.push(this.t_('caption.utc').replace('{time}', simTime.toISOString().slice(0, 19)));
-      }
-
-      const sensor = ServiceLocator.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
-      const site = sensor?.uiName || sensor?.name;
-
-      if (site) {
-        lines.push(this.t_('caption.site').replace('{site}', site));
-      }
-
-      const ageOfElset = (sat as { ageOfElset?: (date: Date) => number } | undefined)?.ageOfElset;
-
-      if (sat?.name && typeof ageOfElset === 'function' && simTime instanceof Date) {
-        const ageDays = ageOfElset.call(sat, simTime);
-
-        if (Number.isFinite(ageDays)) {
-          const ageText = Math.abs(ageDays) >= 1 ? `${Math.abs(ageDays).toFixed(1)} d` : `${Math.abs(ageDays * 24).toFixed(1)} h`;
-          // Negative age: sim time precedes the element epoch, so say so instead of printing "-145.4 d old".
-          const key = ageDays < 0 ? 'caption.computedBeforeEpoch' : 'caption.computed';
-
-          lines.push(this.t_(key).replace('{age}', ageText));
-        }
-      }
-
-      if (sat?.name && sat.source) {
-        lines.push(this.t_('caption.source').replace('{source}', SatInfoBox.formatSourceName(sat.source)));
-      }
+      this.pushUtcLine_(lines, simTime);
+      this.pushSiteLine_(lines);
+      this.pushElsetAgeLine_(lines, sat, simTime);
+      this.pushSourceLine_(lines, sat);
     } catch {
       // Caption data is best effort; the image still exports.
     }
 
     return lines;
+  }
+
+  private pushNoradLine_(lines: string[], sat: CaptionSat_ | undefined): void {
+    if (sat?.name && sat.sccNum) {
+      lines.push(this.t_('caption.norad').replace('{name}', sat.name).replace('{id}', sat.sccNum));
+    }
+  }
+
+  private pushUtcLine_(lines: string[], simTime: Date): void {
+    if (simTime instanceof Date && !Number.isNaN(simTime.getTime())) {
+      lines.push(this.t_('caption.utc').replace('{time}', simTime.toISOString().slice(0, 19)));
+    }
+  }
+
+  private pushSiteLine_(lines: string[]): void {
+    const sensor = ServiceLocator.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const site = sensor?.uiName || sensor?.name;
+
+    if (site) {
+      lines.push(this.t_('caption.site').replace('{site}', site));
+    }
+  }
+
+  private pushElsetAgeLine_(lines: string[], sat: CaptionSat_ | undefined, simTime: Date): void {
+    const ageOfElset = (sat as { ageOfElset?: (date: Date) => number } | undefined)?.ageOfElset;
+
+    if (sat?.name && typeof ageOfElset === 'function' && simTime instanceof Date) {
+      const ageDays = ageOfElset.call(sat, simTime);
+
+      if (Number.isFinite(ageDays)) {
+        const ageText = Math.abs(ageDays) >= 1 ? `${Math.abs(ageDays).toFixed(1)} d` : `${Math.abs(ageDays * 24).toFixed(1)} h`;
+        // Negative age: sim time precedes the element epoch, so say so instead of printing "-145.4 d old".
+        const key = ageDays < 0 ? 'caption.computedBeforeEpoch' : 'caption.computed';
+
+        lines.push(this.t_(key).replace('{age}', ageText));
+      }
+    }
+  }
+
+  private pushSourceLine_(lines: string[], sat: CaptionSat_ | undefined): void {
+    if (sat?.name && sat.source) {
+      lines.push(this.t_('caption.source').replace('{source}', SatInfoBox.formatSourceName(sat.source)));
+    }
   }
 
   /** Draws the caption top-left on a translucent black box, below the classification banner when one is set. */

@@ -61,6 +61,22 @@ export class OrbitReferences extends KeepTrackPlugin {
     });
   }
 
+  /** .intlDes is 2000-001A, the TLE field needs 00001A. Synthetic objects without a designator stay blank. */
+  private static tleIntlField_(sat: Satellite): string {
+    const [yearPart = '', launchPart = ''] = (sat.intlDes ?? '').split('-');
+
+    return yearPart.slice(2) + launchPart;
+  }
+
+  /**
+   * FormatTle.createTle runs scc through Tle.convert6DigitToA5, which throws
+   * for extended (7+ digit) IDs. Mirror Satellite.toTle and pass the trailing
+   * 5 digits so the TLE stays well-formed; the canonical id stays on sat.sccNum.
+   */
+  private static tleSccField_(sat: Satellite): string {
+    return Tle.classifySatNum(sat.sccNum) === 'extended' ? sat.sccNum.slice(-5) : sat.sccNum;
+  }
+
   orbitReferencesLinkClick() {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
@@ -82,14 +98,8 @@ export class OrbitReferences extends KeepTrackPlugin {
     const meanmo = sat.meanMotion.toString();
     const epochyr = sat.epochYear.toString();
     const epochday = sat.epochDay.toString();
-    // .intlDes is 2000-001A we need 00001A
-    // Synthetic JSC Vimpel objects carry no designator, so both parts stay blank.
-    const [yearPart = '', launchPart = ''] = (sat.intlDes ?? '').split('-');
-    const intl = yearPart.slice(2) + launchPart;
-    // FormatTle.createTle runs scc through Tle.convert6DigitToA5, which throws
-    // for extended (7+ digit) IDs. Mirror Satellite.toTle and pass the trailing
-    // 5 digits so the TLE stays well-formed; the canonical id stays on sat.sccNum.
-    const scc = Tle.classifySatNum(sat.sccNum) === 'extended' ? sat.sccNum.slice(-5) : sat.sccNum;
+    const intl = OrbitReferences.tleIntlField_(sat);
+    const scc = OrbitReferences.tleSccField_(sat);
 
     const period = 1440.0 / parseFloat(meanmo);
 

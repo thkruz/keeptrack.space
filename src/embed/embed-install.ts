@@ -67,11 +67,9 @@ function requestVerification(config: EmbedConfig, deps: PrepareEmbedDeps, isProB
   });
 }
 
-/** Applies a verification result: strips Pro content for non-pro licenses and warns. Returns the stored status. */
-function applyLicenseResult(result: LicenseVerification, isProBuild: boolean, deps: PrepareEmbedDeps): EmbedLicenseStatus {
-  const { reason: _reason, ...status } = result;
-
-  if (status.edition !== 'pro' && isProBuild) {
+/** Applies a verification result: strips Pro content for non-pro licenses and warns. */
+function applyLicenseResult(result: LicenseVerification, isProBuild: boolean, deps: PrepareEmbedDeps): void {
+  if (result.edition !== 'pro' && isProBuild) {
     stripProPlugins(deps.manifest ?? pluginManifest);
     // The hero-mesh and solar-system packs load outside the manifest; gate them the same way
     (deps.setProContent ?? setProContentAllowed)(false);
@@ -81,8 +79,6 @@ function applyLicenseResult(result: LicenseVerification, isProBuild: boolean, de
   if (warning) {
     (deps.warn ?? ((m: string) => console.warn(m)))(warning); // eslint-disable-line no-console
   }
-
-  return status;
 }
 
 /**
@@ -108,7 +104,10 @@ export function prepareEmbed(baseOverride: SettingsOverrideLike | undefined, dep
     } catch {
       result = { state: 'invalid', edition: 'open', reason: 'license verification failed' };
     }
-    license = applyLicenseResult(result, isProBuild, deps);
+    const { reason: _reason, ...status } = result;
+
+    license = status;
+    applyLicenseResult(result, isProBuild, deps);
 
     return license;
   };

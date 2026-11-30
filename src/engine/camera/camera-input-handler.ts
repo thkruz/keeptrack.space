@@ -211,44 +211,37 @@ export class CameraInputHandler {
     }
   }
 
+  /** Toast message key shown after switching to each camera type. */
+  private static readonly cameraTypeToastKeys_: Partial<Record<CameraType, string>> = {
+    [CameraType.FIXED_TO_EARTH]: 'toasts.cameraEarthCentered',
+    [CameraType.FIXED_TO_SAT_LVLH]: 'toasts.cameraFixedLvlh',
+    [CameraType.FIXED_TO_SAT_ECI]: 'toasts.cameraFixedEci',
+    [CameraType.FPS]: 'toasts.cameraFree',
+    [CameraType.PLANETARIUM]: 'toasts.cameraPlanetarium',
+    [CameraType.SATELLITE_FIRST_PERSON]: 'toasts.cameraSatFirstPerson',
+    [CameraType.ASTRONOMY]: 'toasts.cameraAstronomy',
+    [CameraType.FLAT_MAP]: 'toasts.cameraFlatMap',
+  };
+
   keyDownv_() {
     const uiManagerInstance = ServiceLocator.getUiManager();
     const previousCameraType = this.camera.cameraType;
 
     this.camera.changeCameraType();
 
-    switch (this.camera.cameraType) {
-      case CameraType.FIXED_TO_EARTH:
-        uiManagerInstance.toast(t7e('toasts.cameraEarthCentered' as TranslationKey), ToastMsgType.standby);
-        // FPS View never moves the orbit camera, so leaving it returns to the Earth view zoom the user had
-        if (previousCameraType !== CameraType.FPS) {
-          this.camera.state.zoomTarget = 0.5;
-        }
-        break;
-      case CameraType.FIXED_TO_SAT_LVLH:
-        uiManagerInstance.toast(t7e('toasts.cameraFixedLvlh' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.FIXED_TO_SAT_ECI:
-        uiManagerInstance.toast(t7e('toasts.cameraFixedEci' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.FPS:
-        uiManagerInstance.toast(t7e('toasts.cameraFree' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.PLANETARIUM:
-        uiManagerInstance.toast(t7e('toasts.cameraPlanetarium' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.SATELLITE_FIRST_PERSON:
-        uiManagerInstance.toast(t7e('toasts.cameraSatFirstPerson' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.ASTRONOMY:
-        uiManagerInstance.toast(t7e('toasts.cameraAstronomy' as TranslationKey), ToastMsgType.standby);
-        break;
-      case CameraType.FLAT_MAP:
-        uiManagerInstance.toast(t7e('toasts.cameraFlatMap' as TranslationKey), ToastMsgType.standby);
-        break;
-      default:
-        errorManagerInstance.log(`Invalid Camera Type: ${this.camera.cameraType}`);
-        break;
+    const toastKey = CameraInputHandler.cameraTypeToastKeys_[this.camera.cameraType];
+
+    if (toastKey === undefined) {
+      errorManagerInstance.log(`Invalid Camera Type: ${this.camera.cameraType}`);
+
+      return;
+    }
+
+    uiManagerInstance.toast(t7e(toastKey as TranslationKey), ToastMsgType.standby);
+
+    // FPS View never moves the orbit camera, so leaving it returns to the Earth view zoom the user had
+    if (this.camera.cameraType === CameraType.FIXED_TO_EARTH && previousCameraType !== CameraType.FPS) {
+      this.camera.state.zoomTarget = 0.5;
     }
   }
 

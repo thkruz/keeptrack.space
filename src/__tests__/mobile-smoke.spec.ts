@@ -35,6 +35,8 @@ const zoomTarget = (page: import('@playwright/test').Page) =>
 
 test.describe('Mobile smoke (Pixel 7 emulation)', () => {
   test('boots in mobile mode, pinch zooms both ways and opens a menu from the drawer', async ({ page, context }) => {
+    // Boot alone takes about 45 s on a loaded machine, so the 60 s default leaves no room for the pinch and the drawer taps.
+    test.setTimeout(150_000);
     await waitForAppReady(page, {
       settings: { isDisableLoginGate: true },
     });
@@ -85,7 +87,8 @@ test.describe('Mobile smoke (Pixel 7 emulation)', () => {
   });
 
   test('every phone drawer menu fits the screen width', async ({ page }) => {
-    test.setTimeout(300_000);
+    // The per-item budget below is set once the drawer items are known; boot gets the base until then.
+    test.setTimeout(150_000);
     await waitForAppReady(page, {
       settings: { isDisableLoginGate: true },
     });
@@ -97,6 +100,9 @@ test.describe('Mobile smoke (Pixel 7 emulation)', () => {
     for (const id of ['share-menu-bottom-icon', 'menu-constellations', 'menu-watchlist', 'ktoc-notices-icon', 'menu-color-scheme', 'find-satellite-bottom-icon']) {
       expect(ids, `drawer item ${id}`).toContain(id);
     }
+
+    // One tap, settle and measure per item costs 8 to 15 s on a loaded machine; a flat budget fails as items are added.
+    test.setTimeout(150_000 + ids.length * 20_000);
 
     const overflowing: Record<string, string[]> = {};
 

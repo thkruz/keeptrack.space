@@ -2,6 +2,7 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
+import { t7e } from '@app/locales/keys';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -103,8 +104,8 @@ describe('TimeManager keyboard rate and step helpers', () => {
     priv.updateToggleTimeLabel_();
     const running = document.getElementById('toggle-time-rmb')!.childNodes[0].textContent;
 
-    expect(paused).not.toBe('old');
-    expect(running).not.toBe('old');
+    expect(paused).toBe(t7e('rightClickMenu.startClock'));
+    expect(running).toBe(t7e('rightClickMenu.pauseClock'));
     expect(running).not.toBe(paused);
   });
 });

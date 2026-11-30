@@ -1,6 +1,8 @@
 import { MenuMode } from '@app/engine/core/interfaces';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { ContextMenuComponent } from '@app/engine/plugins/components/context-menu/context-menu-component';
+import { HelpComponent } from '@app/engine/plugins/components/help/help-component';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -26,6 +28,27 @@ describe('KeepTrackPlugin init phases', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     delete settingsManager.plugins.InitPhases;
+  });
+
+  describe('init', () => {
+    it('runs the steps in order: dependencies, settings, components, html, js, help, registry', () => {
+      const steps = ['checkDependencies', 'applySettingsOverrides_', 'detectAndInitializeComponents_', 'addHtml', 'addJs', 'registerHelpOnInit_'];
+      const plugin = makeBare({ isInitialized_: false });
+
+      for (const step of steps) {
+        plugin[step] = vi.fn();
+      }
+      const register = vi.spyOn(PluginRegistry, 'addPlugin').mockImplementation(() => undefined as never);
+
+      plugin.init();
+
+      const order = [...steps.map((step) => plugin[step].mock.invocationCallOrder[0]), register.mock.invocationCallOrder[0]];
+
+      expect(order.every((n) => typeof n === 'number')).toBe(true);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(new Set(order).size).toBe(order.length);
+      expect(plugin.isInitialized_).toBe(true);
+    });
   });
 
   describe('applySettingsOverrides_', () => {
@@ -83,7 +106,7 @@ describe('KeepTrackPlugin init phases', () => {
       plugin.registerHelpOnInit_();
 
       expect(plugin.hasHelp_).toBe(true);
-      expect(plugin.helpComponent_).toBeDefined();
+      expect(plugin.helpComponent_).toBeInstanceOf(HelpComponent);
     });
   });
 

@@ -32,28 +32,53 @@ describe('StereoMap listener wiring and icon collection', () => {
   });
 
   describe('bindResizeListeners_', () => {
+    // Start-up already binds a resize listener, so capture only the handler this call registers
+    // and invoke it directly. An emptied bindResizeListeners_ captures nothing and fails.
+    const captureResizeHandler = (): EventListener => {
+      const add = vi.spyOn(window, 'addEventListener');
+
+      p().bindResizeListeners_();
+
+      const call = add.mock.calls.find(([type]) => type === 'resize');
+
+      expect(call).toBeDefined();
+      const handler = call![1] as EventListener;
+
+      resizeHandlers.push(handler);
+
+      return handler;
+    };
+    const resizeHandlers: EventListener[] = [];
+
+    afterEach(() => {
+      for (const h of resizeHandlers.splice(0)) {
+        window.removeEventListener('resize', h);
+      }
+      settingsManager.disableUI = false;
+    });
+
     it('resizes the map on a window resize while the UI is enabled', () => {
       settingsManager.disableUI = false;
       const resize = vi.spyOn(p(), 'resize2DMap_').mockImplementation(() => undefined);
+      const handler = captureResizeHandler();
 
-      p().bindResizeListeners_();
-      window.dispatchEvent(new Event('resize'));
+      handler(new Event('resize'));
 
-      expect(resize).toHaveBeenCalled();
+      expect(resize).toHaveBeenCalledTimes(1);
     });
 
     it('ignores a window resize while the UI is disabled', () => {
-      settingsManager.disableUI = true;
       const resize = vi.spyOn(p(), 'resize2DMap_').mockImplementation(() => undefined);
+      const handler = captureResizeHandler();
 
-      try {
-        p().bindResizeListeners_();
-        window.dispatchEvent(new Event('resize'));
+      settingsManager.disableUI = true;
+      handler(new Event('resize'));
+      expect(resize).not.toHaveBeenCalled();
 
-        expect(resize).not.toHaveBeenCalled();
-      } finally {
-        settingsManager.disableUI = false;
-      }
+      // Positive control: the same handler resizes once the UI is enabled again.
+      settingsManager.disableUI = false;
+      handler(new Event('resize'));
+      expect(resize).toHaveBeenCalledTimes(1);
     });
 
     it('resizes the map when the fullscreen button is clicked', () => {
@@ -74,6 +99,14 @@ describe('StereoMap listener wiring and icon collection', () => {
 
       return menu.lastElementChild as HTMLElement;
     };
+
+    // Start-up already binds the same listeners on #map-menu. Swap in a clone (which drops listeners)
+    // so only the explicit bindMapMenuListeners_() call can make these tests pass.
+    beforeEach(() => {
+      const menu = getEl('map-menu') as HTMLElement;
+
+      menu.replaceWith(menu.cloneNode(true));
+    });
 
     it('jumps when a map-look element is clicked and ignores other clicks', () => {
       const jump = vi.spyOn(p(), 'mapMenuClick_').mockImplementation(() => undefined);
@@ -115,6 +148,10 @@ describe('StereoMap listener wiring and icon collection', () => {
       untimed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 
       expect(jump).not.toHaveBeenCalled();
+
+      // Positive control: the listener is bound, so a valid key on the timed element does jump.
+      timed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      expect(jump).toHaveBeenCalledTimes(1);
     });
   });
 

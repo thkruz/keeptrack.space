@@ -64,10 +64,16 @@ describe('DateTimeManager clock DOM helpers', () => {
     });
 
     it('stops before the status line when the clock element is missing', () => {
-      document.body.innerHTML = '<div id="jday"></div>';
+      document.body.innerHTML = '<div id="jday"></div><div id="datetime-status"></div>';
       dtm.updateDateTime(new Date(Date.UTC(2021, 1, 1)));
 
       expect(internals.dateDOM).toBeNull();
+      expect((document.getElementById('datetime-status') as HTMLElement).textContent).toBe('');
+
+      // Positive control: once the clock element exists the same call fills the status line.
+      document.body.insertAdjacentHTML('beforeend', '<div id="datetime-text"></div>');
+      dtm.updateDateTime(new Date(Date.UTC(2021, 1, 1)));
+      expect((document.getElementById('datetime-status') as HTMLElement).textContent).not.toBe('');
     });
   });
 

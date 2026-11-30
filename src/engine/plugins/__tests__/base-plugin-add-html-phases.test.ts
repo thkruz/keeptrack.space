@@ -468,6 +468,48 @@ describe('KeepTrackPlugin addHtml phases', () => {
       expect(plugin.isHtmlAdded).toBe(true);
     });
 
+    it('runs the html steps in order', () => {
+      const steps = [
+        'localizeLabels_',
+        'addBottomAndUtilityIcons_',
+        'addPrimarySideMenu_',
+        'addSecondaryMenu_',
+        'registerDownloadButtonClick_',
+        'registerSubmitButtonClicked',
+        'registerDragOptions_',
+        'addLegacyContextMenu_',
+      ];
+      const plugin = makeBare({ sideMenuSecondaryHtml: '<i></i>', downloadIconCb: vi.fn(), submitCallback: vi.fn() });
+
+      for (const step of steps) {
+        plugin[step] = vi.fn();
+      }
+
+      plugin.addHtml();
+
+      const order = steps.map((step) => plugin[step].mock.invocationCallOrder[0]);
+
+      expect(order.every((n) => typeof n === 'number')).toBe(true);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    it('runs the js steps in order', () => {
+      const steps = ['registerBottomIconHandlers_', 'registerRmbCallback', 'registerMenuModeHandlers_', 'registerConnectivityHandlers_'];
+      const plugin = makeBare({ rmbCallback: vi.fn(), requiresInternet: true });
+
+      for (const step of steps) {
+        plugin[step] = vi.fn();
+      }
+
+      plugin.addJs();
+
+      const order = steps.map((step) => plugin[step].mock.invocationCallOrder[0]);
+
+      expect(order.every((n) => typeof n === 'number')).toBe(true);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(plugin.isJsAdded).toBe(true);
+    });
+
     it('skips the legacy context menu when a context menu component exists', () => {
       const plugin = makeBare({
         contextMenuComponent_: {},

@@ -51,17 +51,35 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
   describe('isSelectBoxUpdatable_', () => {
     const call = (obj: unknown) => (statics().isSelectBoxUpdatable_ as (o: unknown) => boolean)(obj);
 
+    // The range row must exist, or the final lookup returns false and hides a removed guard.
+    const ensureRangeRow = () => {
+      document.getElementById('sat-range')?.remove();
+      document.body.insertAdjacentHTML('beforeend', '<div id="sat-range"></div>');
+    };
+
+    afterEach(() => {
+      document.getElementById('sat-range')?.remove();
+    });
+
     it('is false before KeepTrack is initialized', () => {
-      vi.spyOn(KeepTrack.getInstance(), 'isInitialized', 'get').mockReturnValue(false);
+      ensureRangeRow();
+      const init = vi.spyOn(KeepTrack.getInstance(), 'isInitialized', 'get').mockReturnValue(false);
 
       expect(call(defaultSat)).toBe(false);
+
+      // Positive control: the same object passes once KeepTrack is initialized.
+      init.mockReturnValue(true);
+      expect(call(defaultSat)).toBe(true);
     });
 
     it('is false for an object that is neither a satellite nor a missile', () => {
+      ensureRangeRow();
       vi.spyOn(KeepTrack.getInstance(), 'isInitialized', 'get').mockReturnValue(true);
 
       expect(call({ isSatellite: () => false, isMissile: () => false })).toBe(false);
       expect(call(null)).toBe(false);
+      // Positive control: a satellite passes with the same row present.
+      expect(call({ isSatellite: () => true, isMissile: () => false })).toBe(true);
     });
 
     it('follows the presence of the range row for a satellite', () => {

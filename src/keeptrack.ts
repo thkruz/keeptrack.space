@@ -461,61 +461,13 @@ theodore.kruczek at gmail dot com.
     const optionalsResolved = optionalThreads.every((t) => t.isReady || t.isDisabled);
 
     if (essentialsReady && optionalsResolved) {
-      if (settingsManager.isDisableCanvas) {
-        const canvasHolderDom = getEl('keeptrack-canvas');
-
-        if (canvasHolderDom) {
-          canvasHolderDom.style.display = 'none';
-        }
-      }
-
-      // Update any CSS now that we know what is loaded
-      EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
-
-      ServiceLocator.getUiManager().initMenuController();
-
-      // Style every plugin menu's <select> (Tabs/Dropdown are initialized per-plugin)
-      try {
-        initMaterialSelects();
-      } catch {
-        // intentionally left blank
-      }
-
-      window.addEventListener('resize', () => {
-        EventBus.getInstance().emit(EventBusEvent.resize);
-      });
-      EventBus.getInstance().emit(EventBusEvent.resize);
-
-      this.isInitialized = true;
-
-      EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
-
-      // Register runtime internet connectivity detection
-      window.addEventListener('online', () => {
-        EventBus.getInstance().emit(EventBusEvent.connectivityChange, true);
-      });
-      window.addEventListener('offline', () => {
-        EventBus.getInstance().emit(EventBusEvent.connectivityChange, false);
-      });
-
-      if (settingsManager.onLoadCb) {
-        settingsManager.onLoadCb();
-      }
-
-      this.isReady = true;
-      // Boot succeeded: clear the self-heal marker so a genuine future failure in
-      // this session still gets its one reload attempt. (The cache-bust token is
-      // left in place so reloads keep using the fresh worker URL.)
-      KeepTrack.clearWorkerSelfHealFlag_();
-      SplashScreen.hideSplashScreen();
+      this.completeBoot_();
     } else {
       this.postStartElapsed_ += 100;
 
       // Note when the essential workers first became ready, so optional workers get
       // their grace window measured from that moment (not from boot start).
-      if (essentialsReady && this.essentialsReadyAtMs_ < 0) {
-        this.essentialsReadyAtMs_ = this.postStartElapsed_;
-      }
+      this.noteEssentialsReady_(essentialsReady);
 
       // Optional-worker safety net: essentials are up but one or more OPTIONAL
       // workers never signalled ready within the grace window. Drop them and boot
@@ -526,19 +478,7 @@ theodore.kruczek at gmail dot com.
       // required. Disabling them makes optionalsResolved true, so the next tick
       // takes the normal-boot branch above.
       if (essentialsReady && this.postStartElapsed_ - this.essentialsReadyAtMs_ >= KeepTrack.OPTIONAL_WORKER_GRACE_MS_) {
-        const stalled = optionalThreads.filter((t) => !t.isReady && !t.isDisabled);
-
-        if (stalled.length > 0) {
-          for (const t of stalled) {
-            t.disableDueToStall();
-          }
-          errorManagerInstance.warn(
-            t7e('errorMsgs.Boot.optionalWorkersStalled')
-              .replace('{seconds}', String(KeepTrack.OPTIONAL_WORKER_GRACE_MS_ / 1000))
-              .replace('{workers}', stalled.map((t) => t.WEB_WORKER_CODE).join(', '))
-          );
-          KeepTrack.reportWorkerBootFailure_('degraded', stalled, this.postStartElapsed_);
-        }
+        this.dropStalledOptionalWorkers_(optionalThreads);
 
         setTimeout(() => {
           this.postStart_();
@@ -552,30 +492,7 @@ theodore.kruczek at gmail dot com.
       // usual stale/broken cached-worker cause gets one cache-bust reload, then a
       // one-click boot-failure screen.
       if (!essentialsReady && this.postStartElapsed_ >= KeepTrack.POST_START_TIMEOUT_MS_) {
-        const stalled = essentialThreads.filter((t) => !t.isReady);
-        const notReady = stalled.map((t) => t.WEB_WORKER_CODE);
-
-        errorManagerInstance.warn(
-          t7e('errorMsgs.Boot.essentialWorkersStalled')
-            .replace('{seconds}', String(KeepTrack.POST_START_TIMEOUT_MS_ / 1000))
-            .replace('{workers}', notReady.join(', '))
-        );
-
-        // Peek (without mutating the guard flag) whether a self-heal reload is still
-        // available, so the reported telemetry outcome matches what happens next.
-        KeepTrack.reportWorkerBootFailure_(KeepTrack.isWorkerSelfHealAvailable_() ? 'self-heal-reload' : 'boot-failure', stalled, this.postStartElapsed_);
-
-        // First failure this session: the usual cause is a stale/broken cached
-        // worker script (they load by a stable URL). Self-heal by reloading ONCE
-        // with a cache-bust token so the worker URLs refetch fresh. sessionStorage-
-        // guarded, so it can never loop.
-        if (KeepTrack.tryWorkerSelfHeal_()) {
-          return;
-        }
-
-        // Self-heal already ran and it still failed: give the user a one-click fix
-        // instead of a dead-end "hard refresh" hint (which does not refetch workers).
-        SplashScreen.showBootFailure(notReady.join(', '));
+        this.failStalledEssentialWorkers_(essentialThreads);
 
         return;
       }
@@ -584,6 +501,105 @@ theodore.kruczek at gmail dot com.
         this.postStart_();
       }, 100);
     }
+  }
+
+  private completeBoot_(): void {
+    if (settingsManager.isDisableCanvas) {
+      const canvasHolderDom = getEl('keeptrack-canvas');
+
+      if (canvasHolderDom) {
+        canvasHolderDom.style.display = 'none';
+      }
+    }
+
+    // Update any CSS now that we know what is loaded
+    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+
+    ServiceLocator.getUiManager().initMenuController();
+
+    // Style every plugin menu's <select> (Tabs/Dropdown are initialized per-plugin)
+    try {
+      initMaterialSelects();
+    } catch {
+      // intentionally left blank
+    }
+
+    window.addEventListener('resize', () => {
+      EventBus.getInstance().emit(EventBusEvent.resize);
+    });
+    EventBus.getInstance().emit(EventBusEvent.resize);
+
+    this.isInitialized = true;
+
+    EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
+
+    // Register runtime internet connectivity detection
+    window.addEventListener('online', () => {
+      EventBus.getInstance().emit(EventBusEvent.connectivityChange, true);
+    });
+    window.addEventListener('offline', () => {
+      EventBus.getInstance().emit(EventBusEvent.connectivityChange, false);
+    });
+
+    if (settingsManager.onLoadCb) {
+      settingsManager.onLoadCb();
+    }
+
+    this.isReady = true;
+    // Boot succeeded: clear the self-heal marker so a genuine future failure in
+    // this session still gets its one reload attempt. (The cache-bust token is
+    // left in place so reloads keep using the fresh worker URL.)
+    KeepTrack.clearWorkerSelfHealFlag_();
+    SplashScreen.hideSplashScreen();
+  }
+
+  private noteEssentialsReady_(essentialsReady: boolean): void {
+    if (essentialsReady && this.essentialsReadyAtMs_ < 0) {
+      this.essentialsReadyAtMs_ = this.postStartElapsed_;
+    }
+  }
+
+  private dropStalledOptionalWorkers_(optionalThreads: WebWorkerThreadManager[]): void {
+    const stalled = optionalThreads.filter((t) => !t.isReady && !t.isDisabled);
+
+    if (stalled.length > 0) {
+      for (const t of stalled) {
+        t.disableDueToStall();
+      }
+      errorManagerInstance.warn(
+        t7e('errorMsgs.Boot.optionalWorkersStalled')
+          .replace('{seconds}', String(KeepTrack.OPTIONAL_WORKER_GRACE_MS_ / 1000))
+          .replace('{workers}', stalled.map((t) => t.WEB_WORKER_CODE).join(', '))
+      );
+      KeepTrack.reportWorkerBootFailure_('degraded', stalled, this.postStartElapsed_);
+    }
+  }
+
+  private failStalledEssentialWorkers_(essentialThreads: WebWorkerThreadManager[]): void {
+    const stalled = essentialThreads.filter((t) => !t.isReady);
+    const notReady = stalled.map((t) => t.WEB_WORKER_CODE);
+
+    errorManagerInstance.warn(
+      t7e('errorMsgs.Boot.essentialWorkersStalled')
+        .replace('{seconds}', String(KeepTrack.POST_START_TIMEOUT_MS_ / 1000))
+        .replace('{workers}', notReady.join(', '))
+    );
+
+    // Peek (without mutating the guard flag) whether a self-heal reload is still
+    // available, so the reported telemetry outcome matches what happens next.
+    KeepTrack.reportWorkerBootFailure_(KeepTrack.isWorkerSelfHealAvailable_() ? 'self-heal-reload' : 'boot-failure', stalled, this.postStartElapsed_);
+
+    // First failure this session: the usual cause is a stale/broken cached
+    // worker script (they load by a stable URL). Self-heal by reloading ONCE
+    // with a cache-bust token so the worker URLs refetch fresh. sessionStorage-
+    // guarded, so it can never loop.
+    if (KeepTrack.tryWorkerSelfHeal_()) {
+      return;
+    }
+
+    // Self-heal already ran and it still failed: give the user a one-click fix
+    // instead of a dead-end "hard refresh" hint (which does not refetch workers).
+    SplashScreen.showBootFailure(notReady.join(', '));
   }
 
   /** sessionStorage flag marking that this session already tried a self-heal reload. */

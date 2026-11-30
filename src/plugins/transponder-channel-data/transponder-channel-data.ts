@@ -293,6 +293,30 @@ export class TransponderChannelData extends KeepTrackPlugin {
     this.renderTable_();
   }
 
+  /** Reset view state for the newly selected satellite. */
+  private resetViewState_(): void {
+    this.rawData_ = [];
+    this.dataCache_ = [];
+    this.filterQuery_ = '';
+    this.sortKey_ = null;
+    this.sortDir_ = 'asc';
+
+    const filterInput = getEl('TransponderChannelData-filter', true) as HTMLInputElement | null;
+
+    if (filterInput) {
+      filterInput.value = '';
+    }
+  }
+
+  private reportFetchFailed_(selectedSat: Satellite): void {
+    this.showStatus_('error');
+    errorManagerInstance.warn(
+      (t7e('plugins.TransponderChannelData.errorMsgs.FetchFailed' as Parameters<typeof t7e>[0]) as string)
+        .replace('{name}', selectedSat.name)
+        .replace('{altName}', selectedSat.altName)
+    );
+  }
+
   private async loadChannelData_(): Promise<void> {
     const selectedObj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
 
@@ -311,18 +335,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
 
     this.requestController_ = controller;
 
-    // Reset view state for the newly selected satellite.
-    this.rawData_ = [];
-    this.dataCache_ = [];
-    this.filterQuery_ = '';
-    this.sortKey_ = null;
-    this.sortDir_ = 'asc';
-
-    const filterInput = getEl('TransponderChannelData-filter', true) as HTMLInputElement | null;
-
-    if (filterInput) {
-      filterInput.value = '';
-    }
+    this.resetViewState_();
 
     this.showStatus_('loading');
 
@@ -336,12 +349,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
 
     if (data === null) {
       // Fetch failed for both name and altName.
-      this.showStatus_('error');
-      errorManagerInstance.warn(
-        (t7e('plugins.TransponderChannelData.errorMsgs.FetchFailed' as Parameters<typeof t7e>[0]) as string)
-          .replace('{name}', selectedSat.name)
-          .replace('{altName}', selectedSat.altName)
-      );
+      this.reportFetchFailed_(selectedSat);
 
       // Leave lastLoadedSat_ unset so re-selecting the satellite retries.
       return;

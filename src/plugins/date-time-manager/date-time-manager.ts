@@ -82,20 +82,7 @@ export class DateTimeManager extends KeepTrackPlugin {
       return;
     }
 
-    // Only rewrite the editable date input when the day actually changes (avoids a
-    // per-frame style recalc from setting .value with an unchanged string).
-    if (!isThisNode()) {
-      const dateStr = date.toISOString().split('T')[0]; // Format the date as yyyy-mm-dd
-
-      if (dateStr !== this.lastDateStr_) {
-        const dateTimeInputTb = document.getElementById(this.dateTimeInputTbId_) as HTMLInputElement | null;
-
-        if (dateTimeInputTb) {
-          dateTimeInputTb.value = dateStr;
-          this.lastDateStr_ = dateStr;
-        }
-      }
-    }
+    this.syncDateInput_(date);
 
     //  Jday isn't initalized right away, so we need to check if it exists
     if (!getEl('jday', true)) {
@@ -114,6 +101,38 @@ export class DateTimeManager extends KeepTrackPlugin {
 
     const zone = this.readDisplayZone_();
 
+    this.refreshClockText_(zone, timeManagerInstance);
+
+    if (!this.ensureDateDom_()) {
+      return;
+    }
+
+    this.updateStatus_();
+
+    this.writeClockText_();
+  }
+
+  /**
+   * Only rewrites the editable date input when the day actually changes (avoids a
+   * per-frame style recalc from setting .value with an unchanged string).
+   */
+  private syncDateInput_(date: Date): void {
+    if (!isThisNode()) {
+      const dateStr = date.toISOString().split('T')[0]; // Format the date as yyyy-mm-dd
+
+      if (dateStr !== this.lastDateStr_) {
+        const dateTimeInputTb = document.getElementById(this.dateTimeInputTbId_) as HTMLInputElement | null;
+
+        if (dateTimeInputTb) {
+          dateTimeInputTb.value = dateStr;
+          this.lastDateStr_ = dateStr;
+        }
+      }
+    }
+  }
+
+  /** Rebuilds the clock text when it was cleared or the simulation time moved more than a second. */
+  private refreshClockText_(zone: string, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     if (!this.simulationTimeSerialized_ || Math.abs(this.lastTime - timeManagerInstance.simulationTimeObj.getTime()) > (1000 as Milliseconds)) {
       this.simulationTimeSerialized_ = timeManagerInstance.simulationTimeObj.toJSON();
       this.timeTextStr = this.timeTextStrEmpty_;
@@ -122,40 +141,47 @@ export class DateTimeManager extends KeepTrackPlugin {
           this.timeTextStr += this.simulationTimeSerialized_[this.iText - 1];
         }
       }
-
       if (!isUtcZone(zone)) {
         this.timeTextStr = formatInTimeZone(timeManagerInstance.simulationTimeObj.getTime(), zone).time;
       }
 
       this.lastTime = timeManagerInstance.simulationTimeObj.getTime() as Milliseconds;
     }
+  }
 
-    // Avoid race condition
+  /** Finds the clock element (avoids a race with the DOM being built); false when it is not there yet. */
+  private ensureDateDom_(): boolean {
     if (!this.dateDOM) {
       try {
         this.dateDOM = getEl('datetime-text');
         if (!this.dateDOM) {
-          return;
+          return false;
         }
       } catch {
         errorManagerInstance.debug('Date DOM not found');
 
-        return;
+        return false;
       }
     }
 
-    this.updateStatus_();
+    return true;
+  }
 
-    // The clock text (HH:MM:SS) only changes once per second, so skip the DOM write
-    // otherwise. Writing every frame is what showed up as "Recalculate Style" in the
-    // game loop. Update the existing text node in place rather than replacing it.
+  /**
+   * The clock text (HH:MM:SS) only changes once per second, so skip the DOM write
+   * otherwise. Writing every frame is what showed up as "Recalculate Style" in the
+   * game loop. Update the existing text node in place rather than replacing it.
+   */
+  private writeClockText_(): void {
+    const dateDOM = this.dateDOM as HTMLElement;
+
     if (this.timeTextStr !== this.lastTimeTextStr_) {
-      if (!this.isCreateClockDOMOnce_ || this.dateDOM.childNodes.length === 0) {
-        this.dateDOM.innerText = this.timeTextStr;
+      if (!this.isCreateClockDOMOnce_ || dateDOM.childNodes.length === 0) {
+        dateDOM.innerText = this.timeTextStr;
         this.isCreateClockDOMOnce_ = true;
       } else {
         // nodeValue doesn't remove the Node! No unnecessary DOM changes every time the time updates.
-        this.dateDOM.childNodes[0].nodeValue = this.timeTextStr;
+        dateDOM.childNodes[0].nodeValue = this.timeTextStr;
       }
       this.lastTimeTextStr_ = this.timeTextStr;
     }
@@ -239,13 +265,18 @@ export class DateTimeManager extends KeepTrackPlugin {
     }
     this.zoneChipOpen_ = open;
     Array.from(chip.options).forEach((o) => {
-      const short = narrow && (!open || o.selected);
-      const text = (short ? o.dataset.short : o.dataset.full) ?? o.textContent ?? '';
-
-      if (o.textContent !== text) {
-        o.textContent = text;
-      }
+      this.setZoneOptionText_(o, narrow, open);
     });
+  }
+
+  /** Sets one zone option to its abbreviation or full name; writes only when the text changes. */
+  private setZoneOptionText_(o: HTMLOptionElement, narrow: boolean, open: boolean): void {
+    const short = narrow && (!open || o.selected);
+    const text = (short ? o.dataset.short : o.dataset.full) ?? o.textContent ?? '';
+
+    if (o.textContent !== text) {
+      o.textContent = text;
+    }
   }
 
   /** Writes "YYYY-MM-DD UTC · LIVE|PAUSED|SIMULATED" (plus the playback rate when simulated) under the clock; skips the DOM write unless the text changed. */
@@ -360,6 +391,16 @@ export class DateTimeManager extends KeepTrackPlugin {
     // The phone VCR popover and the date picker never show together (#388).
     document.addEventListener('kt-vcr-popover-open', () => this.closePickerForPopover_());
 
+    this.wireZoneChip_();
+
+    const datetimeInputTb = document.getElementById(this.dateTimeInputTbId_);
+
+    if (datetimeInputTb && !isThisNode()) {
+      datetimeInputTb.addEventListener('change', () => this.onDateInputChange_());
+    }
+  }
+
+  private wireZoneChip_(): void {
     this.displayZone_ = getDisplayTimeZone();
     this.syncZoneChip_();
     window.matchMedia?.('(max-width: 639px)')?.addEventListener?.('change', () => this.syncZoneChip_());
@@ -375,30 +416,26 @@ export class DateTimeManager extends KeepTrackPlugin {
       this.syncZoneChip_();
       this.updateDateTime(ServiceLocator.getTimeManager().simulationTimeObj);
     });
+  }
 
-    const datetimeInputTb = document.getElementById(this.dateTimeInputTbId_);
+  private onDateInputChange_(): void {
+    if (this.isEditTimeOpen) {
+      const datetimeInputElement = document.getElementById('datetime-input');
 
-    if (datetimeInputTb && !isThisNode()) {
-      datetimeInputTb.addEventListener('change', () => {
-        if (this.isEditTimeOpen) {
-          const datetimeInputElement = document.getElementById('datetime-input');
+      if (datetimeInputElement) {
+        datetimeInputElement.style.display = 'none';
+      }
+      setTimeout(() => {
+        this.isEditTimeOpen = false;
+      }, 500);
 
-          if (datetimeInputElement) {
-            datetimeInputElement.style.display = 'none';
-          }
-          setTimeout(() => {
-            this.isEditTimeOpen = false;
-          }, 500);
+      try {
+        const uiManagerInstance = ServiceLocator.getUiManager();
 
-          try {
-            const uiManagerInstance = ServiceLocator.getUiManager();
-
-            uiManagerInstance.updateNextPassOverlay(true);
-          } catch {
-            // Intentionally ignored
-          }
-        }
-      });
+        uiManagerInstance.updateNextPassOverlay(true);
+      } catch {
+        // Intentionally ignored
+      }
     }
   }
 }

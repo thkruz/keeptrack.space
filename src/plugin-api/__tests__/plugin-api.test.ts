@@ -139,6 +139,26 @@ describe('@keeptrack/plugin-api', () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
+  it('addSatInfoBoxSection accepts static html, skips collapse wiring without an id, and tolerates a missing info box', () => {
+    const satInfoBox = { addElement: vi.fn(), addListenerToCollapseElement: vi.fn() } as unknown as SatInfoBox;
+    let present = true;
+
+    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SatInfoBox && present ? satInfoBox : null)) as typeof PluginRegistry.getPlugin);
+    const onReady = vi.fn();
+
+    addSatInfoBoxSection({ html: '<p>static</p>', order: 3, onReady });
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(satInfoBox.addElement).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    expect(satInfoBox.addListenerToCollapseElement).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    present = false;
+    (satInfoBox.addElement as ReturnType<typeof vi.fn>).mockClear();
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(satInfoBox.addElement).not.toHaveBeenCalled();
+  });
+
   it('pluginT7e prefixes keys with plugins.<configKey>', () => {
     const l = pluginT7e('MissingTestPlugin');
 

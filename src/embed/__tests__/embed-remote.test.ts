@@ -220,6 +220,81 @@ describe('EmbedRemote', () => {
   });
 });
 
+describe('stop and connect failures', () => {
+  it('stop closes the socket, clears timers, unsubscribes and prevents restarts', () => {
+    const { remote, listeners } = makeRemote();
+
+    remote.start();
+    last().open();
+    last().receive(welcome());
+    expect(remote.isConnected).toBe(true);
+    expect(listeners.size).toBeGreaterThan(0);
+    const socket = last();
+
+    remote.stop();
+    expect(socket.closedWith).toBe(1000);
+    expect(remote.isConnected).toBe(false);
+    expect(listeners.size).toBe(0);
+    remote.start();
+    vi.advanceTimersByTime(120_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it('stop cancels a pending reconnect timer', () => {
+    const { remote } = makeRemote();
+
+    remote.start();
+    last().drop(1006);
+    remote.stop();
+    vi.advanceTimersByTime(120_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it('stop cancels a trailing hover delivery', () => {
+    const { remote, listeners } = makeRemote();
+
+    remote.start();
+    last().open();
+    last().receive(welcome());
+    const sock = last();
+
+    listeners.get('hover')?.({ hostId: 'a' });
+    listeners.get('hover')?.({ hostId: 'b' });
+    const before = sock.sent.length;
+
+    remote.stop();
+    vi.advanceTimersByTime(10_000);
+    expect(sock.sent.length).toBe(before);
+  });
+
+  it('reports a thrown socket factory and schedules a reconnect', () => {
+    const statuses: Array<EmbedEventMap['remoteStatus']> = [];
+    let calls = 0;
+    const host: EmbedRemoteHost = {
+      execute: vi.fn() as never,
+      on: (() => () => undefined) as never,
+      emitStatus: (s) => statuses.push(s),
+      apiVersion: '1.0.0',
+    };
+    const remote = new EmbedRemote({ url: 'ws://relay', session: 's', token: 't' }, host, {
+      createSocket: (url) => {
+        calls++;
+        if (calls === 1) {
+          throw new Error('boom');
+        }
+
+        return new FakeSocket(url);
+      },
+      random: () => 0.5,
+    });
+
+    remote.start();
+    expect(statuses.some((s) => s.state === 'disconnected' && s.detail === 'boom')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(calls).toBe(2);
+  });
+});
+
 describe('facade integration', () => {
   function make(config: EmbedConfig) {
     const engine = new FakeEngine('scenario');

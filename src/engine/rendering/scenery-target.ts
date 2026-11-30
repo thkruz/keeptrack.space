@@ -272,15 +272,8 @@ export class SceneryTarget {
     if (!plan) {
       return false;
     }
-    if (this.res_ && !gl.isTexture(this.res_.color)) {
-      // The context was lost and restored: every object we held is gone.
-      this.release_();
-      this.down_ = null;
-      this.up_ = null;
-      this.resolve_ = null;
-      this.vao_ = null;
-    }
-    if (!isSamePlan(this.res_?.plan ?? null, plan) && !this.allocate_(plan)) {
+    this.dropObjectsIfContextRestored_();
+    if (!this.ensureAllocated_(plan)) {
       return false;
     }
 
@@ -359,33 +352,7 @@ export class SceneryTarget {
         this.runBloom_(res, settings);
       }
 
-      // Resolve to the canvas over the whole drawing buffer: fragment coordinates index the target 1:1.
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, res.plan.width, res.plan.height);
-      gl.useProgram(info.program);
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, res.color);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, res.depth);
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, isBloom ? res.bloom[0].texture : null);
-      gl.uniform1i(info.uniforms.uSceneTex, 0);
-      gl.uniform1i(info.uniforms.uDepthTex, 1);
-      gl.uniform1i(info.uniforms.uBloomTex, 2);
-      gl.uniform2f(info.uniforms.uResolution, res.plan.width, res.plan.height);
-      gl.uniform1f(info.uniforms.uBloomEnabled, isBloom ? 1 : 0);
-      hook.bind(gl, info.uniforms, { width: res.plan.width, height: res.plan.height });
-
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.ALWAYS);
-      gl.depthMask(true);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-      for (const unit of [2, 1, 0]) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-      }
+      this.drawResolve_(info, res, hook, isBloom);
     } finally {
       this.restoreState_(saved);
     }
@@ -452,6 +419,53 @@ export class SceneryTarget {
     }
     gl.disable(gl.BLEND);
     gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  private dropObjectsIfContextRestored_(): void {
+    if (this.res_ && !this.gl_.isTexture(this.res_.color)) {
+      // The context was lost and restored: every object we held is gone.
+      this.release_();
+      this.down_ = null;
+      this.up_ = null;
+      this.resolve_ = null;
+      this.vao_ = null;
+    }
+  }
+
+  private ensureAllocated_(plan: SceneryAttachmentPlan): boolean {
+    return isSamePlan(this.res_?.plan ?? null, plan) || this.allocate_(plan);
+  }
+
+  private drawResolve_(info: ProgramInfo, res: Resources, hook: SceneryTargetHook, isBloom: boolean): void {
+    const gl = this.gl_;
+
+    // Resolve to the canvas over the whole drawing buffer: fragment coordinates index the target 1:1.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, res.plan.width, res.plan.height);
+    gl.useProgram(info.program);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, res.color);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, res.depth);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, isBloom ? res.bloom[0].texture : null);
+    gl.uniform1i(info.uniforms.uSceneTex, 0);
+    gl.uniform1i(info.uniforms.uDepthTex, 1);
+    gl.uniform1i(info.uniforms.uBloomTex, 2);
+    gl.uniform2f(info.uniforms.uResolution, res.plan.width, res.plan.height);
+    gl.uniform1f(info.uniforms.uBloomEnabled, isBloom ? 1 : 0);
+    hook.bind(gl, info.uniforms, { width: res.plan.width, height: res.plan.height });
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    for (const unit of [2, 1, 0]) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
   }
 
   private saveState_() {

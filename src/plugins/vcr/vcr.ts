@@ -18,6 +18,49 @@ import { ScenarioData, ScenarioManagementPlugin } from '../scenario-management/s
 import { TopMenu } from '../top-menu/top-menu';
 import './vcr.css';
 
+// #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
+// While open the container lives directly under <body> (z-index in vcr.css), and goes back to the bar on close.
+const openVcrPopover = (vcr: HTMLElement) => {
+  if (!vcr.dataset.vcrHome) {
+    vcr.dataset.vcrHome = 'nav';
+    document.body.appendChild(vcr);
+  }
+  vcr.classList.add('vcr-popover-open');
+  // One tap, one panel: the clock's date picker yields to the popover (#388).
+  document.dispatchEvent(new CustomEvent('kt-vcr-popover-open'));
+};
+const closeVcrPopover = () => {
+  const vcr = document.getElementById('vcr-container');
+
+  if (!vcr) {
+    return;
+  }
+  vcr.classList.remove('vcr-popover-open');
+  if (vcr.dataset.vcrHome) {
+    delete vcr.dataset.vcrHome;
+    const navRight = document.getElementById(TopMenu.TOP_RIGHT_ID);
+    const navWrapper = document.getElementById(TopMenu.NAV_WRAPPER_ID);
+
+    if (navRight?.parentElement) {
+      navRight.before(vcr);
+    } else {
+      navWrapper?.appendChild(vcr);
+    }
+  }
+};
+const toggleVcrPopover = () => {
+  const vcr = document.getElementById('vcr-container');
+
+  if (!vcr) {
+    return;
+  }
+  if (vcr.classList.contains('vcr-popover-open')) {
+    closeVcrPopover();
+  } else {
+    openVcrPopover(vcr);
+  }
+};
+
 export class VcrPlugin extends KeepTrackPlugin {
   readonly id = 'VcrPlugin';
   dependencies_ = [TopMenu.name];
@@ -119,49 +162,6 @@ export class VcrPlugin extends KeepTrackPlugin {
       status.setAttribute('tabindex', '0');
       status.dataset.vcrToggle = 'true';
     }
-    // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
-    // While open the container lives directly under <body> (z-index in vcr.css), and goes back to the bar on close.
-    const open = (vcr: HTMLElement) => {
-      if (!vcr.dataset.vcrHome) {
-        vcr.dataset.vcrHome = 'nav';
-        document.body.appendChild(vcr);
-      }
-      vcr.classList.add('vcr-popover-open');
-      // One tap, one panel: the clock's date picker yields to the popover (#388).
-      document.dispatchEvent(new CustomEvent('kt-vcr-popover-open'));
-    };
-    const close = () => {
-      const vcr = document.getElementById('vcr-container');
-
-      if (!vcr) {
-        return;
-      }
-      vcr.classList.remove('vcr-popover-open');
-      if (vcr.dataset.vcrHome) {
-        delete vcr.dataset.vcrHome;
-        const navRight = document.getElementById(TopMenu.TOP_RIGHT_ID);
-        const navWrapper = document.getElementById(TopMenu.NAV_WRAPPER_ID);
-
-        if (navRight?.parentElement) {
-          navRight.before(vcr);
-        } else {
-          navWrapper?.appendChild(vcr);
-        }
-      }
-    };
-    const toggle = () => {
-      const vcr = document.getElementById('vcr-container');
-
-      if (!vcr) {
-        return;
-      }
-      if (vcr.classList.contains('vcr-popover-open')) {
-        close();
-      } else {
-        open(vcr);
-      }
-    };
-
     document.addEventListener('click', (evt) => {
       const target = evt.target as Element | null;
       // A button handler may swap its own icon, detaching the click target before this runs; use the path taken at dispatch (#370).
@@ -169,17 +169,17 @@ export class VcrPlugin extends KeepTrackPlugin {
       const inVcr = path.some((n) => (n as Element).id === 'vcr-container');
 
       if (target?.closest('#datetime-status')) {
-        toggle();
+        toggleVcrPopover();
       } else if (!inVcr) {
-        close();
+        closeVcrPopover();
       }
     });
     document.addEventListener('keydown', (evt) => {
       if (evt.key === 'Escape') {
-        close();
+        closeVcrPopover();
       } else if ((evt.key === 'Enter' || evt.key === ' ') && (evt.target as Element | null)?.closest?.('#datetime-status')) {
         evt.preventDefault();
-        toggle();
+        toggleVcrPopover();
       }
     });
   }
@@ -356,23 +356,35 @@ export class VcrPlugin extends KeepTrackPlugin {
     propRate ??= timeManager.propRate;
 
     if (propRate === 0 || propRate === 1) {
-      this.isFastForwarding = false;
-      this.isRewinding = false;
-      this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
-      this.rewindBtn_?.classList.remove('bmenu-item-selected');
-      this.updatePausePlayBtn_();
+      this.showNormalRate_();
     } else if (propRate > 1) {
-      this.isFastForwarding = true;
-      this.isRewinding = false;
-      this.fastForwardBtn_?.classList.add('bmenu-item-selected');
-      this.rewindBtn_?.classList.remove('bmenu-item-selected');
-      this.updatePausePlayBtn_();
+      this.showFastForwardRate_();
     } else if (propRate <= -1) {
-      this.isRewinding = true;
-      this.isFastForwarding = false;
-      this.rewindBtn_?.classList.add('bmenu-item-selected');
-      this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
-      this.updatePausePlayBtn_();
+      this.showRewindRate_();
     }
+  }
+
+  private showNormalRate_(): void {
+    this.isFastForwarding = false;
+    this.isRewinding = false;
+    this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
+    this.rewindBtn_?.classList.remove('bmenu-item-selected');
+    this.updatePausePlayBtn_();
+  }
+
+  private showFastForwardRate_(): void {
+    this.isFastForwarding = true;
+    this.isRewinding = false;
+    this.fastForwardBtn_?.classList.add('bmenu-item-selected');
+    this.rewindBtn_?.classList.remove('bmenu-item-selected');
+    this.updatePausePlayBtn_();
+  }
+
+  private showRewindRate_(): void {
+    this.isRewinding = true;
+    this.isFastForwarding = false;
+    this.rewindBtn_?.classList.add('bmenu-item-selected');
+    this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
+    this.updatePausePlayBtn_();
   }
 }

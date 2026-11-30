@@ -53,21 +53,17 @@ describe('PluginManager.initResolvedPlugins_', () => {
   it('inits resolved plugins in order, skips null entries and warns for a throwing init', () => {
     const order: string[] = [];
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
-    const Good = class {
-      init() {
-        order.push('Good');
-      }
-    };
-    const Bad = class {
-      init() {
-        throw new Error('boom');
-      }
-    };
-    const Last = class {
-      init() {
-        order.push('Last');
-      }
-    };
+    const pluginClass = (run: () => void) =>
+      class {
+        init() {
+          run();
+        }
+      };
+    const Good = pluginClass(() => order.push('Good'));
+    const Bad = pluginClass(() => {
+      throw new Error('boom');
+    });
+    const Last = pluginClass(() => order.push('Last'));
     const descriptors = [makeDescriptor('GoodKey', 'Good'), makeDescriptor('SkippedKey', 'Skipped'), makeDescriptor('BadKey', 'Bad'), makeDescriptor('LastKey', 'Last')];
 
     PM.initResolvedPlugins_(descriptors, [{ mod: { Good }, usedPro: false }, null, { mod: { Bad }, usedPro: false }, { mod: { Last }, usedPro: false }]);

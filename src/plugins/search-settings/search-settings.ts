@@ -232,13 +232,19 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   }
 
   private applyShowDecayed_() {
-    settingsManager.isShowDecayedInSearch = (<HTMLInputElement>getEl('search-settings-showDecayed'))?.checked ?? SHOW_DECAYED_DEFAULT;
-    this.rerunSearch_();
-    this.persistSettings_();
+    this.applyShowToggle_('search-settings-showDecayed', SHOW_DECAYED_DEFAULT, (checked) => {
+      settingsManager.isShowDecayedInSearch = checked;
+    });
   }
 
   private applyShowVimpel_() {
-    settingsManager.isShowVimpelInSearch = (<HTMLInputElement>getEl('search-settings-showVimpel'))?.checked ?? SHOW_VIMPEL_DEFAULT;
+    this.applyShowToggle_('search-settings-showVimpel', SHOW_VIMPEL_DEFAULT, (checked) => {
+      settingsManager.isShowVimpelInSearch = checked;
+    });
+  }
+
+  private applyShowToggle_(inputId: string, fallback: boolean, assign: (checked: boolean) => void) {
+    assign((<HTMLInputElement>getEl(inputId))?.checked ?? fallback);
     this.rerunSearch_();
     this.persistSettings_();
   }

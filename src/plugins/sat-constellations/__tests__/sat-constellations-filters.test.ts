@@ -215,8 +215,12 @@ describe('SatConstellations filtering and wiring', () => {
       expect(click.mock.calls).toEqual([['alpha'], ['my-group']]);
     });
 
-    it('tolerates a missing menu', () => {
-      expect(() => p().wireConstellationList_(null)).not.toThrow();
+    it('tolerates a missing menu and still wires nothing', () => {
+      const click = vi.spyOn(p(), 'constellationMenuClick_').mockImplementation(() => undefined);
+
+      p().wireConstellationList_(null);
+
+      expect(click).not.toHaveBeenCalled();
     });
 
     it('adds nothing when the menu has no list', () => {

@@ -119,27 +119,39 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
     const commands: ICommandPaletteCommand[] = [];
 
     if (!this.hideKeepTrackCatalogs_) {
-      commands.push(
-        {
-          id: 'CatalogBrowserPlugin.load.default',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.celestrak-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.vimpel-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
-        }
-      );
+      commands.push(...this.getKeepTrackCatalogCommands_(category));
     }
+
+    commands.push(...this.getCatalogEntryCommands_(category));
+
+    return commands;
+  }
+
+  private getKeepTrackCatalogCommands_(category: string): ICommandPaletteCommand[] {
+    return [
+      {
+        id: 'CatalogBrowserPlugin.load.default',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.celestrak-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.vimpel-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
+      },
+    ];
+  }
+
+  private getCatalogEntryCommands_(category: string): ICommandPaletteCommand[] {
+    const commands: ICommandPaletteCommand[] = [];
 
     // A constellation offered from both CelesTrak GP and SupGP shares one display name;
     // tag both rows with their source so the palette never shows two identical labels.
@@ -188,6 +200,13 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   }
 
   private uiManagerFinal_(): void {
+    this.bindModeToggle_();
+    this.bindCatalogList_();
+
+    this.renderCurrentCatalog_();
+  }
+
+  private bindModeToggle_(): void {
     const toggle = getEl('cb-orbital-data-only') as HTMLInputElement | null;
     const modeDesc = getEl('cb-mode-description');
 
@@ -199,7 +218,9 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
           : t7e('plugins.CatalogBrowserPlugin.labels.allDataDesc' as T7eKey);
       }
     });
+  }
 
+  private bindCatalogList_(): void {
     const listEl = getEl('cb-catalog-list');
 
     listEl?.addEventListener('click', (evt: Event) => {
@@ -217,18 +238,20 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
       ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
 
-      if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
-        this.loadKeepTrackCatalog_(queryParam);
-      } else {
-        const entry = CatalogBrowserPlugin.findEntry_(queryParam);
-
-        if (entry) {
-          this.fetchAndLoadCatalog_(entry);
-        }
-      }
+      this.loadFromQueryParam_(queryParam);
     });
+  }
 
-    this.renderCurrentCatalog_();
+  private loadFromQueryParam_(queryParam: string): void {
+    if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
+      this.loadKeepTrackCatalog_(queryParam);
+    } else {
+      const entry = CatalogBrowserPlugin.findEntry_(queryParam);
+
+      if (entry) {
+        this.fetchAndLoadCatalog_(entry);
+      }
+    }
   }
 
   private static findEntry_(queryParam: string): CatalogEntry | null {

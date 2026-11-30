@@ -39,6 +39,9 @@ const setInnerHtml = (id: string, value: string): void => {
   }
 };
 
+/** True for a row that is hidden with display none (it must not appear in the copy output). */
+const isHiddenInfoRow_ = (row: Element): boolean => row instanceof HTMLElement && row.offsetParent === null && row.style.display === 'none';
+
 /**
  * This class controls all the functionality of the satellite info box.
  * There are select events and update events that are registered to the Event Bus.
@@ -52,7 +55,7 @@ export const buildInfoBoxText = (box: HTMLElement | null, time: Date): string =>
   const lines = [`${name} (${time.toISOString()} UTC)`];
 
   box.querySelectorAll('.sat-info-row').forEach((row) => {
-    if (row instanceof HTMLElement && row.offsetParent === null && row.style.display === 'none') {
+    if (isHiddenInfoRow_(row)) {
       return;
     }
     const key = plainValueText(row.querySelector('.sat-info-key'));
@@ -564,37 +567,47 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
   }
 
+  /** Blanks one info value in place, keeping form controls, nested identity fields and info circle glyphs. */
+  private static blankInfoValue_(element: Element): void {
+    // Rows holding a form control (Doppler Ref Preset select, Ref Frequency input + unit) are settings, not
+    // per-object values: blanking them emptied the select's option labels and the " MHz" unit (#350).
+    if (element.querySelector('select, input, textarea')) {
+      return;
+    }
+    // Preserve nested identity fields (for example launch site/pad IDs).
+    const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let node = textNodes.nextNode();
+
+    while (node) {
+      // The "i" glyph of an info circle must survive a deselect, or every circle renders empty after the next selection (#277)
+      if (!node.parentElement?.closest(`.${INFO_CIRCLE_CLASS}`)) {
+        node.textContent = '';
+      }
+      node = textNodes.nextNode();
+    }
+    element.removeAttribute('kt-tooltip');
+  }
+
+  /** Resets the box to its empty state when the selection is cleared. */
+  private clearSelectionDisplay_(): void {
+    this.hide();
+    const container = getEl(SatInfoBox.containerId_, true);
+
+    container?.querySelectorAll('.sat-info-value').forEach((element) => {
+      SatInfoBox.blankInfoValue_(element);
+    });
+    setInnerHtml(EL.NAME, '');
+    setInnerHtml(EL.ALT_NAME, '');
+    setInnerHtml(EL.ALT_ID, '');
+    getEl(EL.FLAG, true)?.setAttribute('class', '');
+  }
+
   private renderSelection_(obj: BaseObject | undefined, revision: number, retries = 0): void {
     if (revision !== this.selectionRevision_ || !SatInfoBox.isCurrentSelection(obj)) {
       return;
     }
     if (!obj) {
-      this.hide();
-      const container = getEl(SatInfoBox.containerId_, true);
-
-      container?.querySelectorAll('.sat-info-value').forEach((element) => {
-        // Rows holding a form control (Doppler Ref Preset select, Ref Frequency input + unit) are settings, not
-        // per-object values: blanking them emptied the select's option labels and the " MHz" unit (#350).
-        if (element.querySelector('select, input, textarea')) {
-          return;
-        }
-        // Preserve nested identity fields (for example launch site/pad IDs).
-        const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        let node = textNodes.nextNode();
-
-        while (node) {
-          // The "i" glyph of an info circle must survive a deselect, or every circle renders empty after the next selection (#277)
-          if (!node.parentElement?.closest(`.${INFO_CIRCLE_CLASS}`)) {
-            node.textContent = '';
-          }
-          node = textNodes.nextNode();
-        }
-        element.removeAttribute('kt-tooltip');
-      });
-      setInnerHtml(EL.NAME, '');
-      setInnerHtml(EL.ALT_NAME, '');
-      setInnerHtml(EL.ALT_ID, '');
-      getEl(EL.FLAG, true)?.setAttribute('class', '');
+      this.clearSelectionDisplay_();
 
       return;
     }
@@ -787,6 +800,16 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
   }
 
+  /** Keeps the search box clear of the info box (and the bottom menu) by moving its bottom edge. */
+  private static syncSearchBoxBottom_(): void {
+    const satInfoBoxDom = getEl(SatInfoBox.containerId_);
+    // Get the height of the DOM
+    const searchBoxHeight = (ServiceLocator.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
+    const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
+
+    SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);
+  }
+
   private selectSat_(satInfoBox: SatInfoBox, obj?: BaseObject, retries = 0): void {
     if (!obj) {
       return;
@@ -810,12 +833,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     satInfoBox.show();
 
-    const satInfoBoxDom = getEl(SatInfoBox.containerId_);
-    // Get the height of the DOM
-    const searchBoxHeight = (ServiceLocator.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
-    const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
-
-    SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);
+    SatInfoBox.syncSearchBoxBottom_();
 
     if (obj.isSatellite()) {
       this.setSatInfoBoxSatellite_();

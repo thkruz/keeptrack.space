@@ -33,52 +33,117 @@ export const infoCircleHtml = (explanation: string): string => {
   return `<span class="${INFO_CIRCLE_CLASS}" tabindex="0" role="img" aria-label="${safe}" kt-tooltip="${safe}" kt-tooltip-tap>i</span>`;
 };
 
+/** Text of the row's value, ignoring the info circle when one is present. */
+const rowValueText_ = (el: Element, existing: Element | null): string | null | undefined => (existing ? el.firstChild?.textContent : el.textContent);
+
+/** True when the row already shows exactly this text and explanation, so a rewrite would be a no-op. */
+const isRowUnchanged_ = (el: Element, existing: Element | null, shortText: string, explanation?: string): boolean =>
+  rowValueText_(el, existing) === shortText &&
+  (!existing || existing.textContent === 'i') &&
+  (explanation ? existing?.getAttribute('kt-tooltip') === explanation : !existing) &&
+  el.childNodes.length === (explanation ? 2 : 1);
+
+/** True when the row is exactly a text node followed by one element (text + info circle). */
+const isTextThenCircle_ = (el: Element): boolean => el.firstChild?.nodeType === Node.TEXT_NODE && el.childNodes.length === 2;
+
+/** Updates the existing circle in place so a hovered or focused circle keeps its tooltip. */
+const updateCircleInPlace_ = (el: Element, existing: HTMLElement, shortText: string, explanation: string): void => {
+  (el.firstChild as Node).textContent = shortText;
+  existing.textContent = 'i';
+  existing.setAttribute('aria-label', explanation);
+  existing.setAttribute('kt-tooltip', explanation);
+  PluginRegistry.getPlugin(TooltipsPlugin)?.refreshTooltip(existing);
+};
+
+/** Replaces the row content with the text and, when explained, a fresh info circle. */
+const writeFreshRow_ = (el: Element, shortText: string, explanation?: string): void => {
+  el.textContent = shortText;
+
+  if (explanation) {
+    const circle = createInfoCircle(explanation);
+
+    el.appendChild(circle);
+    PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(circle);
+  }
+};
+
+const writeInfoRow_ = (id: string, shortText: string, explanation?: string): void => {
+  const el = getEl(id, true);
+
+  if (!el) {
+    return;
+  }
+
+  // The info box refreshes rows about twice a second. Rewriting an unchanged row would detach a
+  // focused or hovered info circle, so leave the DOM alone when nothing changed.
+  const existing = el.querySelector(`.${INFO_CIRCLE_CLASS}`);
+
+  if (isRowUnchanged_(el, existing, shortText, explanation)) {
+    return;
+  }
+
+  // Same circle, new text: update it in place so a hovered or focused circle keeps its tooltip and the visible
+  // tooltip follows the new selection instead of showing the previous object's text (#274)
+  if (explanation && existing instanceof HTMLElement && isTextThenCircle_(el)) {
+    updateCircleInPlace_(el, existing, shortText, explanation);
+
+    return;
+  }
+
+  writeFreshRow_(el, shortText, explanation);
+};
+
 /**
  * Writes `shortText` into the element with `id`, followed by an info circle when `explanation` is given.
  * Goes through the same idle write queue as setInnerHtml so later plain writes to the element stay ordered.
  */
 export const setValueWithInfo = (id: string, shortText: string, explanation?: string): void => {
-  requestIdleWrite(() => {
-    const el = getEl(id, true);
+  requestIdleWrite(() => writeInfoRow_(id, shortText, explanation));
+};
 
-    if (!el) {
+/** Value of the Materialize dropdown input that shows a select's choice. */
+const dropdownInputValue_ = (orig: HTMLSelectElement | undefined): string | undefined =>
+  orig?.closest('.select-wrapper')?.querySelector<HTMLInputElement>('input.select-dropdown')?.value;
+
+/** The visible choice of a select: first non-empty of option text, label, Materialize dropdown, copy-text. */
+const chosenSelectText_ = (orig: HTMLSelectElement | undefined): string => {
+  const option = orig?.selectedOptions?.[0];
+
+  // Materialize shows the choice in input.select-dropdown; the real option elements can be empty
+  return [option?.textContent, option?.label, dropdownInputValue_(orig), orig?.dataset.copyText].map((t) => (t ?? '').trim()).find((t) => t) ?? '';
+};
+
+/** Unit suffix to append to an input's value, unless the text after it already names the unit. */
+const unitSuffix_ = (inp: HTMLInputElement, unit: string | undefined): string => {
+  const following = inp.nextSibling?.textContent ?? '';
+
+  return unit && !following.includes(unit) ? ` ${unit}` : '';
+};
+
+const replaceSelectsWithText_ = (cloneSelects: HTMLSelectElement[], origSelects: HTMLSelectElement[], doc: Document): void => {
+  cloneSelects.forEach((sel, i) => {
+    const chosen = chosenSelectText_(origSelects[i]);
+    const target = sel.closest('.select-wrapper') ?? sel;
+
+    target.replaceWith(doc.createTextNode(` ${chosen} `));
+  });
+};
+
+const replaceInputsWithText_ = (clone: Element, cloneInputs: HTMLInputElement[], origInputs: HTMLInputElement[], doc: Document): void => {
+  cloneInputs.forEach((inp, i) => {
+    if (!clone.contains(inp)) {
+      return; // removed together with a select wrapper
+    }
+    const orig = origInputs[i];
+
+    if (inp.type === 'hidden') {
+      inp.remove();
+
       return;
     }
+    const suffix = unitSuffix_(inp, orig?.dataset.copyUnit);
 
-    // The info box refreshes rows about twice a second. Rewriting an unchanged row would detach a
-    // focused or hovered info circle, so leave the DOM alone when nothing changed.
-    const existing = el.querySelector(`.${INFO_CIRCLE_CLASS}`);
-    const currentText = existing ? el.firstChild?.textContent : el.textContent;
-    const isSame =
-      currentText === shortText &&
-      (!existing || existing.textContent === 'i') &&
-      (explanation ? existing?.getAttribute('kt-tooltip') === explanation : !existing) &&
-      el.childNodes.length === (explanation ? 2 : 1);
-
-    if (isSame) {
-      return;
-    }
-
-    // Same circle, new text: update it in place so a hovered or focused circle keeps its tooltip and the visible
-    // tooltip follows the new selection instead of showing the previous object's text (#274)
-    if (explanation && existing instanceof HTMLElement && el.firstChild?.nodeType === Node.TEXT_NODE && el.childNodes.length === 2) {
-      el.firstChild.textContent = shortText;
-      existing.textContent = 'i';
-      existing.setAttribute('aria-label', explanation);
-      existing.setAttribute('kt-tooltip', explanation);
-      PluginRegistry.getPlugin(TooltipsPlugin)?.refreshTooltip(existing);
-
-      return;
-    }
-
-    el.textContent = shortText;
-
-    if (explanation) {
-      const circle = createInfoCircle(explanation);
-
-      el.appendChild(circle);
-      PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(circle);
-    }
+    inp.replaceWith(doc.createTextNode(` ${orig?.value ?? ''}${suffix} `));
   });
 };
 
@@ -102,33 +167,8 @@ export const plainValueText = (el: Element | null | undefined): string => {
   const cloneInputs = [...clone.querySelectorAll('input')];
   const doc = clone.ownerDocument;
 
-  cloneSelects.forEach((sel, i) => {
-    const orig = origSelects[i];
-    const option = orig?.selectedOptions?.[0];
-    // Materialize shows the choice in input.select-dropdown; the real option elements can be empty
-    const dropdownInput = orig?.closest('.select-wrapper')?.querySelector<HTMLInputElement>('input.select-dropdown');
-    const chosen = [option?.textContent, option?.label, dropdownInput?.value, orig?.dataset.copyText].map((t) => (t ?? '').trim()).find((t) => t) ?? '';
-    const target = sel.closest('.select-wrapper') ?? sel;
-
-    target.replaceWith(doc.createTextNode(` ${chosen} `));
-  });
-  cloneInputs.forEach((inp, i) => {
-    if (!clone.contains(inp)) {
-      return; // removed together with a select wrapper
-    }
-    const orig = origInputs[i];
-
-    if (inp.type === 'hidden') {
-      inp.remove();
-
-      return;
-    }
-    const unit = orig?.dataset.copyUnit;
-    const following = inp.nextSibling?.textContent ?? '';
-    const suffix = unit && !following.includes(unit) ? ` ${unit}` : '';
-
-    inp.replaceWith(doc.createTextNode(` ${orig?.value ?? ''}${suffix} `));
-  });
+  replaceSelectsWithText_(cloneSelects, origSelects, doc);
+  replaceInputsWithText_(clone, cloneInputs, origInputs, doc);
 
   return (clone.textContent ?? '').replace(/\s+/gu, ' ').trim();
 };

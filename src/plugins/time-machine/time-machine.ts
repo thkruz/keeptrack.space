@@ -127,6 +127,12 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     colorSchemeManagerInstance.isUseGroupColorScheme = true;
     colorSchemeManagerInstance.calculateColorBuffers();
 
+    this.toastYear_(year);
+
+    this.scheduleAtPresentDay_(runCount, year);
+  }
+
+  private toastYear_(year: number): void {
     if (!settingsManager.isDisableTimeMachineToasts) {
       if (year >= 57 && year < 100) {
         const timeMachineString = <string>(settingsManager.timeMachineString(year.toString()) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `19${year}`));
@@ -139,7 +145,9 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
         ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       }
     }
+  }
 
+  private scheduleAtPresentDay_(runCount: number, year: number): void {
     if (year === parseInt(new Date().getUTCFullYear().toString().slice(2, 4))) {
       if (settingsManager.loopTimeMachine) {
         setTimeout(() => {

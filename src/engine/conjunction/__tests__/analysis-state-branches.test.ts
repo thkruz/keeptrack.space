@@ -162,3 +162,45 @@ describe('Checker.maneuverOption', () => {
     expect(errors).toContain('$.maneuverOptions[0].screeningDiffUnavailableReason: expected string or null');
   });
 });
+
+describe('validateConjunctionAnalysisState screening diff and mission impact', () => {
+  const withDiff = (screeningDiff: unknown): string[] => validateConjunctionAnalysisState({ ...baseState(), screeningDiff });
+  const withImpact = (missionImpact: unknown): string[] => validateConjunctionAnalysisState({ ...baseState(), missionImpact });
+
+  it('reports a non-object screening diff and a bad header, runs, counts and entries', () => {
+    expect(withDiff('nope')).toContain('$.screeningDiff: expected screening diff or null');
+
+    const errors = withDiff({ concernThreshold: 'extreme', movedToleranceMs: 'x', excludedSecondaryIds: 1, preRun: null, postRun: { primaryId: 7 }, counts: 3, entries: 'no' });
+
+    expect(errors).toContain('$.screeningDiff.concernThreshold: expected one of critical, high, medium, low, unknown');
+    expect(errors).toContain('$.screeningDiff.tcaMatchToleranceMs: expected number');
+    expect(errors).toContain('$.screeningDiff.movedToleranceMs: expected number');
+    expect(errors).toContain('$.screeningDiff.excludedSecondaryIds: expected array');
+    expect(errors).toContain('$.screeningDiff.preRun: expected object');
+    expect(errors).toContain('$.screeningDiff.postRun.primaryId: expected string');
+    expect(errors).toContain('$.screeningDiff.counts: expected object');
+    expect(errors).toContain('$.screeningDiff.entries: expected array');
+  });
+
+  it('reports a non-object entry and bad entry fields', () => {
+    const base = { concernThreshold: 'low', tcaMatchToleranceMs: 1, excludedSecondaryIds: [], preRun: {}, postRun: {}, counts: {} };
+    const errors = withDiff({ ...base, entries: [3, { status: 'weird', secondaryId: 1, pre: 'x', post: null, missDeltaKm: 'a' }] });
+
+    expect(errors).toContain('$.screeningDiff.entries[0]: expected entry');
+    expect(errors).toContain('$.screeningDiff.entries[1].secondaryId: expected string');
+    expect(errors).toContain('$.screeningDiff.entries[1].pre: expected screening event or null');
+    expect(errors).toContain('$.screeningDiff.entries[1].missDeltaKm: expected number or null');
+  });
+
+  it('reports bad mission impact shapes', () => {
+    expect(withImpact(null)).toContain('$.missionImpact: expected object');
+
+    const errors = withImpact({ sensorName: 4, passWindows: 'x', notes: 'x', events: 'x' });
+
+    expect(errors).toContain('$.missionImpact.sensorName: expected string or null');
+    expect(errors).toContain('$.missionImpact.passWindows: expected array or null');
+    expect(errors).toContain('$.missionImpact.notes: expected array');
+    expect(errors).toContain('$.missionImpact.events: expected array');
+    expect(withImpact({ sensorName: null, passWindows: null, notes: [], events: [3] }).some((e) => e.startsWith('$.missionImpact.events[0]'))).toBe(true);
+  });
+});

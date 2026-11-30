@@ -43,6 +43,48 @@ export interface ConjunctionTableOptions<T> {
   sort?: { key: string; asc: boolean };
 }
 
+const createHeaderCell = <T>(column: ConjunctionColumn<T>, options: ConjunctionTableOptions<T>): HTMLTableCellElement => {
+  const th = document.createElement('th');
+
+  th.textContent = column.header;
+
+  if (options.sort && column.sortKey) {
+    th.classList.add('kt-sortable');
+    th.dataset.sortKey = column.sortKey;
+
+    if (options.sort.key === column.sortKey) {
+      th.classList.add('kt-sort-active');
+      th.textContent = `${column.header} ${options.sort.asc ? '▲' : '▼'}`;
+    }
+  }
+
+  return th;
+};
+
+const renderRow = <T>(tbody: HTMLTableSectionElement, row: T, i: number, columns: ReadonlyArray<ConjunctionColumn<T>>, options: ConjunctionTableOptions<T>): void => {
+  const tr = tbody.insertRow();
+
+  tr.className = options.rowClass;
+  tr.dataset.row = i.toString();
+
+  if (options.rowData) {
+    const data = options.rowData(row, i);
+
+    for (const key of Object.keys(data)) {
+      tr.dataset[key] = data[key];
+    }
+  }
+
+  for (const column of columns) {
+    const cell = tr.insertCell();
+
+    cell.textContent = column.cell(row);
+    if (column.className) {
+      cell.className = column.className;
+    }
+  }
+};
+
 /** Render `rows` into `tbl` using `columns`. Clears the table first. */
 export const renderConjunctionTable = <T>(tbl: HTMLTableElement, rows: readonly T[], columns: ReadonlyArray<ConjunctionColumn<T>>, options: ConjunctionTableOptions<T>): void => {
   tbl.innerHTML = '';
@@ -50,47 +92,12 @@ export const renderConjunctionTable = <T>(tbl: HTMLTableElement, rows: readonly 
   const headerRow = tbl.createTHead().insertRow();
 
   for (const column of columns) {
-    const th = document.createElement('th');
-
-    th.textContent = column.header;
-
-    if (options.sort && column.sortKey) {
-      th.classList.add('kt-sortable');
-      th.dataset.sortKey = column.sortKey;
-
-      if (options.sort.key === column.sortKey) {
-        th.classList.add('kt-sort-active');
-        th.textContent = `${column.header} ${options.sort.asc ? '▲' : '▼'}`;
-      }
-    }
-
-    headerRow.appendChild(th);
+    headerRow.appendChild(createHeaderCell(column, options));
   }
 
   const tbody = tbl.createTBody();
 
   for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const tr = tbody.insertRow();
-
-    tr.className = options.rowClass;
-    tr.dataset.row = i.toString();
-
-    if (options.rowData) {
-      const data = options.rowData(row, i);
-
-      for (const key of Object.keys(data)) {
-        tr.dataset[key] = data[key];
-      }
-    }
-
-    for (const column of columns) {
-      const cell = tr.insertCell();
-
-      cell.textContent = column.cell(row);
-      if (column.className) {
-        cell.className = column.className;
-      }
-    }
+    renderRow(tbody, rows[i], i, columns, options);
   }
 };

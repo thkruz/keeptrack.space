@@ -80,37 +80,51 @@ export class KeyboardComponent {
     const validShortcuts = KeyboardShortcutRegistry.register(this.pluginId_, this.shortcuts_);
 
     EventBus.getInstance().on(EventBusEvent.KeyDown, (key: string, code: string, isRepeat: boolean, isShift: boolean, isCtrl: boolean, isAlt = false) => {
-      if (isRepeat) {
-        return;
-      }
-
-      /*
-       * A keyboard-driven camera mode (FPS / Satellite First Person / Astronomy /
-       * Planetarium) owns the WASD/QE/arrow/numpad keys for movement. Suppress
-       * plugin shortcuts bound to those keys while such a mode is active, so
-       * flying the camera doesn't also open and close menus. Other keys
-       * (M, N, Space, Ctrl-combos, etc.) are unaffected.
-       */
-      if (isCameraMovementKey(key, code) && KeyboardComponent.isCameraKeyboardModeActive_()) {
-        return;
-      }
-
-      for (const shortcut of validShortcuts) {
-        if (this.matchesShortcut_(shortcut, key, code, isShift, isCtrl, isAlt)) {
-          if (this.loginGateCheck_ && !this.loginGateCheck_()) {
-            this.onLoginGateRejected_?.();
-            break;
-          }
-          shortcut.callback();
-          // Usage signal for telemetry: shortcut activations never pass through
-          // bottomMenuClick, so without this they are invisible to feature-usage stats.
-          EventBus.getInstance().emit(EventBusEvent.keyboardShortcutUsed, this.pluginId_, shortcut.key ?? shortcut.code ?? '');
-          break;
-        }
-      }
+      this.onKeyDown_(validShortcuts, key, code, isRepeat, isShift, isCtrl, isAlt);
     });
 
     this.isInitialized_ = true;
+  }
+
+  /**
+   * Handle one KeyDown event against the registered shortcuts.
+   */
+  private onKeyDown_(validShortcuts: IKeyboardShortcut[], key: string, code: string, isRepeat: boolean, isShift: boolean, isCtrl: boolean, isAlt: boolean): void {
+    if (isRepeat) {
+      return;
+    }
+
+    /*
+     * A keyboard-driven camera mode (FPS / Satellite First Person / Astronomy /
+     * Planetarium) owns the WASD/QE/arrow/numpad keys for movement. Suppress
+     * plugin shortcuts bound to those keys while such a mode is active, so
+     * flying the camera doesn't also open and close menus. Other keys
+     * (M, N, Space, Ctrl-combos, etc.) are unaffected.
+     */
+    if (isCameraMovementKey(key, code) && KeyboardComponent.isCameraKeyboardModeActive_()) {
+      return;
+    }
+
+    this.dispatchShortcut_(validShortcuts, key, code, isShift, isCtrl, isAlt);
+  }
+
+  /**
+   * Run the first shortcut matching the key event (subject to the login gate).
+   */
+  private dispatchShortcut_(validShortcuts: IKeyboardShortcut[], key: string, code: string, isShift: boolean, isCtrl: boolean, isAlt: boolean): void {
+    for (const shortcut of validShortcuts) {
+      if (this.matchesShortcut_(shortcut, key, code, isShift, isCtrl, isAlt)) {
+        if (this.loginGateCheck_ && !this.loginGateCheck_()) {
+          this.onLoginGateRejected_?.();
+          break;
+        }
+        shortcut.callback();
+        // Usage signal for telemetry: shortcut activations never pass through
+        // bottomMenuClick, so without this they are invisible to feature-usage stats.
+        EventBus.getInstance().emit(EventBusEvent.keyboardShortcutUsed, this.pluginId_, shortcut.key ?? shortcut.code ?? '');
+        break;
+      }
+    }
   }
 
   /**

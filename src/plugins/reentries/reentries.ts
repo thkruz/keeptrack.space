@@ -495,6 +495,19 @@ export class Reentries extends KeepTrackPlugin {
   private uiManagerFinal_() {
     initSideMenuTabs(TABS_ID);
 
+    this.bindToolbarListeners_();
+
+    this.initResponsiveLayout_();
+
+    // TIP Messages row click handler
+    getEl(this.sideMenuElementName)!.addEventListener('click', (evt: Event) => {
+      this.onMenuClick_(evt);
+    });
+
+    this.bindReentryTabListeners_();
+  }
+
+  private bindToolbarListeners_(): void {
     getEl('reentries-fetch-btn', true)?.addEventListener('click', () => {
       hideEl('reentries-fetch-btn');
       showEl('reentries-refresh-btn', 'flex');
@@ -509,37 +522,44 @@ export class Reentries extends KeepTrackPlugin {
     getEl('reentries-flyto-corridor', true)?.addEventListener('change', (evt: Event) => {
       this.isFlyToCorridor_ = (<HTMLInputElement>evt.target).checked;
     });
+  }
 
-    this.initResponsiveLayout_();
+  private onMenuClick_(evt: Event): void {
+    const el = (<HTMLElement>evt.target)?.parentElement;
 
-    // TIP Messages row click handler
-    getEl(this.sideMenuElementName)!.addEventListener('click', (evt: Event) => {
-      const el = (<HTMLElement>evt.target)?.parentElement;
+    if (el?.classList.contains('tip-object')) {
+      this.onTipRowClick_(el);
 
-      if (el?.classList.contains('tip-object')) {
-        showLoading(() => {
-          const hiddenRow = el.dataset?.row ?? null;
+      return;
+    }
 
-          if (hiddenRow !== null) {
-            this.tipEventClicked_(parseInt(hiddenRow));
-          }
-        });
+    // Reentry Analysis row click handler
+    if (el?.classList.contains('reentry-object')) {
+      this.onReentryRowClick_(el);
+    }
+  }
 
-        return;
-      }
+  private onTipRowClick_(el: HTMLElement): void {
+    showLoading(() => {
+      const hiddenRow = el.dataset?.row ?? null;
 
-      // Reentry Analysis row click handler
-      if (el?.classList.contains('reentry-object')) {
-        showLoading(() => {
-          const objectId = el.dataset?.objectId;
-
-          if (typeof objectId === 'string' && objectId !== '') {
-            this.reentryEventClicked_(Number(objectId));
-          }
-        });
+      if (hiddenRow !== null) {
+        this.tipEventClicked_(parseInt(hiddenRow));
       }
     });
+  }
 
+  private onReentryRowClick_(el: HTMLElement): void {
+    showLoading(() => {
+      const objectId = el.dataset?.objectId;
+
+      if (typeof objectId === 'string' && objectId !== '') {
+        this.reentryEventClicked_(Number(objectId));
+      }
+    });
+  }
+
+  private bindReentryTabListeners_(): void {
     // Populate reentry table on tab switch (lazy load)
     const reentryTab = getEl('reentries-analysis-tab');
 
@@ -935,34 +955,45 @@ export class Reentries extends KeepTrackPlugin {
         return false;
       }
 
-      let data = await response.json();
-
-      if (Array.isArray(data)) {
-        data = data[0];
-      } else if (data?.data && typeof data.data === 'object') {
-        data = data.data;
-      }
+      const data = Reentries.unwrapTipDetail_(await response.json());
 
       if (!data || typeof data !== 'object') {
         return false;
       }
 
-      const satRecord = sat as unknown as Record<string, unknown>;
-      let isChanged = false;
-
-      for (const [apiKey, satField] of TIP_DETAIL_FIELDS) {
-        const value = data[apiKey];
-
-        if (value !== undefined && value !== null && value !== '' && !satRecord[satField]) {
-          satRecord[satField] = value;
-          isChanged = true;
-        }
-      }
+      const isChanged = Reentries.mergeTipDetail_(sat, data);
 
       return isChanged;
     } catch {
       return false;
     }
+  }
+
+  private static unwrapTipDetail_(payload: any): any {
+    if (Array.isArray(payload)) {
+      return payload[0];
+    }
+    if (payload?.data && typeof payload.data === 'object') {
+      return payload.data;
+    }
+
+    return payload;
+  }
+
+  private static mergeTipDetail_(sat: Satellite, data: any): boolean {
+    const satRecord = sat as unknown as Record<string, unknown>;
+    let isChanged = false;
+
+    for (const [apiKey, satField] of TIP_DETAIL_FIELDS) {
+      const value = data[apiKey];
+
+      if (value !== undefined && value !== null && value !== '' && !satRecord[satField]) {
+        satRecord[satField] = value;
+        isChanged = true;
+      }
+    }
+
+    return isChanged;
   }
 
   /** Rewrites the Dry Mass and Volume cells (the last two columns) of every TIP row from current object data. */
@@ -1044,25 +1075,8 @@ export class Reentries extends KeepTrackPlugin {
       tr.classList.add('reentry-warning');
     }
 
-    let typeStr = unknown;
-
-    if (sat.type === SpaceObjectType.PAYLOAD) {
-      typeStr = l('payload');
-    } else if (sat.type === SpaceObjectType.ROCKET_BODY) {
-      typeStr = l('rocketBody');
-    } else if (sat.type === SpaceObjectType.DEBRIS) {
-      typeStr = l('debris');
-    }
-
-    let rcsStr = unknown;
-
-    if (sat.rcs) {
-      rcsStr = `${sat.rcs}`;
-    } else {
-      const rcsEst = objectRcs(sat).value;
-
-      rcsStr = rcsEst !== null ? rcsEst.toFixed(2) : unknown;
-    }
+    const typeStr = Reentries.typeLabel_(sat, l, unknown);
+    const rcsStr = Reentries.rcsLabel_(sat, unknown);
 
     const meanAltStr = hasReentered ? l('reentered') : ((sat.apogee + sat.perigee) / 2).toFixed(1);
 
@@ -1078,6 +1092,29 @@ export class Reentries extends KeepTrackPlugin {
     Reentries.createCell_(tr, sat.inclination.toFixed(2));
     Reentries.createCell_(tr, rcsStr);
     applyReentriesColumnClasses(tr, ANALYSIS_COLUMNS);
+  }
+
+  private static typeLabel_(sat: Satellite, l: (key: string) => string, unknown: string): string {
+    if (sat.type === SpaceObjectType.PAYLOAD) {
+      return l('payload');
+    }
+    if (sat.type === SpaceObjectType.ROCKET_BODY) {
+      return l('rocketBody');
+    }
+    if (sat.type === SpaceObjectType.DEBRIS) {
+      return l('debris');
+    }
+
+    return unknown;
+  }
+
+  private static rcsLabel_(sat: Satellite, unknown: string): string {
+    if (sat.rcs) {
+      return `${sat.rcs}`;
+    }
+    const rcsEst = objectRcs(sat).value;
+
+    return rcsEst !== null ? rcsEst.toFixed(2) : unknown;
   }
 
   protected reentryEventClicked_(objectId: number) {

@@ -1160,7 +1160,6 @@ export class CreateSat extends KeepTrackPlugin {
     errorManagerInstance.warn(t7e('plugins.CreateSat.errorMsgs.createFailed' as T7eKey).replace('{error}', reason));
   }
 
-  /** Returns true when the slot is occupied and the submit was handled (error, or a confirm dialog opened). */
   private static reportNoSlot_(request: CreateRequest): void {
     request.onFieldError({
       id: 'scc',
@@ -1185,6 +1184,7 @@ export class CreateSat extends KeepTrackPlugin {
     );
   }
 
+  /** Returns true when the slot is occupied and the submit was handled (error, or a confirm dialog opened). */
   private static handleOccupiedSlot_(request: CreateRequest, sat: Satellite, satId: number, confirmedObject?: Satellite): boolean {
     if (!((sat.active || sat.country !== 'ANALSAT') && confirmedObject !== sat)) {
       return false;

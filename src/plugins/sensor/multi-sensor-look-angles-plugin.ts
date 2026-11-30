@@ -24,7 +24,7 @@ import { sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { SensorManager } from '../../app/sensors/sensorManager';
 import { ClickDragOptions, fileExcelPng, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { compactUtcStamp, roundOrNull } from './look-angles-plugin';
+import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 
 /** Shorthand for this plugin's locale keys. */
@@ -355,12 +355,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
   }
 
-  private lookSpanSeconds_(sat: Satellite, isOemSat: boolean, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): number {
-    return isOemSat
-      ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
-      : this.lengthOfLookAngles_ * 24 * 60 * 60;
-  }
-
   /** Skip if satellite is above the max range of the sensor (not applicable for OEM satellites without perigee). */
   private static isBeyondSensorRange_(sat: Satellite, sensor: DetailedSensor, isOemSat: boolean): boolean {
     return !isOemSat && sensor.maxRng < sat.perigee && (!sensor.maxRng2 || sensor.maxRng2 < sat.perigee);
@@ -435,7 +429,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     const { orbitalPeriod, isHighOrbit } = MultiSensorLookAnglesPlugin.estimateOrbit_(sat, satrec);
 
     // Cap loop to OEM ephemeris end time so we don't propagate beyond available data
-    const maxSeconds = this.lookSpanSeconds_(sat, isOemSat, timeManagerInstance);
+    const maxSeconds = lookSpanSeconds(sat, isOemSat, timeManagerInstance, this.lengthOfLookAngles_);
 
     const multiSiteArray = <TearrData[]>[];
 

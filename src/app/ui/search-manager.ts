@@ -92,6 +92,14 @@ export const searchTypeBadgeLabel = (searchType: SearchResultType): string => {
   return key ? t7e(key) : (SEARCH_TYPE_LABELS[searchType] ?? '');
 };
 
+const NAME_HIGHLIGHT_TYPES_: ReadonlySet<SearchResultType> = new Set([
+  SearchResultType.OBJECT_NAME,
+  SearchResultType.STAR,
+  SearchResultType.SENSOR,
+  SearchResultType.LAUNCH_SITE,
+  SearchResultType.PLANET,
+]);
+
 export class SearchManager {
   /** Body class that lets CSS move the toast stack off the open results list. */
   static readonly RESULTS_OPEN_BODY_CLASS = 'search-results-open';
@@ -828,13 +836,7 @@ export class SearchManager {
   }
 
   private static isNameHighlightType_(searchType: SearchResultType): boolean {
-    return (
-      searchType === SearchResultType.OBJECT_NAME ||
-      searchType === SearchResultType.STAR ||
-      searchType === SearchResultType.SENSOR ||
-      searchType === SearchResultType.LAUNCH_SITE ||
-      searchType === SearchResultType.PLANET
-    );
+    return NAME_HIGHLIGHT_TYPES_.has(searchType);
   }
 
   /**

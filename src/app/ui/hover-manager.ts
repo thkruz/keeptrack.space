@@ -25,6 +25,15 @@ import { Planet as PlanetDot } from '../objects/planet';
 import { SensorMath } from '../sensors/sensor-math';
 import { StringExtractor } from './string-extractor';
 
+const PLANETARY_TYPES_: ReadonlySet<SpaceObjectType> = new Set([
+  SpaceObjectType.TERRESTRIAL_PLANET,
+  SpaceObjectType.GAS_GIANT,
+  SpaceObjectType.ICE_GIANT,
+  SpaceObjectType.DWARF_PLANET,
+  SpaceObjectType.ASTEROID,
+  SpaceObjectType.MOON,
+]);
+
 export class HoverManager {
   /** The id of the object currently being hovered */
   private currentHoverId = -1;
@@ -496,14 +505,7 @@ export class HoverManager {
   }
 
   private static isPlanetaryType_(type: SpaceObjectType): boolean {
-    return (
-      type === SpaceObjectType.TERRESTRIAL_PLANET ||
-      type === SpaceObjectType.GAS_GIANT ||
-      type === SpaceObjectType.ICE_GIANT ||
-      type === SpaceObjectType.DWARF_PLANET ||
-      type === SpaceObjectType.ASTEROID ||
-      type === SpaceObjectType.MOON
-    );
+    return PLANETARY_TYPES_.has(type);
   }
 
   private sensor_(sensor: DetailedSensor) {

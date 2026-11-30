@@ -332,14 +332,6 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   return errors;
 }
 
-/**
- * Validate the Basic form. Every rule is checked (no early return) so the user
- * sees all problems from one submit.
- */
-/**
- * Validate the Basic form. Every rule is checked (no early return) so the user
- * sees all problems from one submit.
- */
 function validateBasicOrbit_(v: BasicInputValues, errors: FormFieldError[]): void {
   const apogee = toNumber(v.apogee);
   const perigee = toNumber(v.perigee);
@@ -358,6 +350,10 @@ function validateBasicOrbit_(v: BasicInputValues, errors: FormFieldError[]): voi
   }
 }
 
+/**
+ * Validate the Basic form. Every rule is checked (no early return) so the user
+ * sees all problems from one submit.
+ */
 export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
   const errors: FormFieldError[] = [];
   const inc = toNumber(v.inc);

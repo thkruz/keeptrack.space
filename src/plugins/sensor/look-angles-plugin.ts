@@ -35,6 +35,17 @@ type LookAngleData = TearrData & { sunlit?: boolean | null; opticalVisible?: boo
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.LookAnglesPlugin.${key}` as Parameters<typeof t7e>[0]);
 
+/** Seconds of look-angle search: to the OEM stop time, or the configured number of days. */
+export const lookSpanSeconds = (
+  sat: Satellite,
+  isOemSat: boolean,
+  timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>,
+  lengthOfLookAnglesDays: number
+): number =>
+  isOemSat
+    ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
+    : lengthOfLookAnglesDays * 24 * 60 * 60;
+
 /**
  * Compact UTC stamp (`YYYYMMDDTHHMMSSZ`) for export file names, built from a look-angle
  * `time` string (`yyyy-mm-dd HH:MM:ss`, already UTC). Returns '' when the input has no full date.
@@ -441,12 +452,6 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     return sensorManagerInstance.currentSensors;
   }
 
-  private lookSpanSeconds_(sat: Satellite, isOemSat: boolean, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): number {
-    return isOemSat
-      ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
-      : this.lengthOfLookAngles_ * 24 * 60 * 60;
-  }
-
   private getTearrAt_(sat: Satellite, isOemSat: boolean, now: Date, sensors: DetailedSensor[], riseSetOnly: boolean, isMaxElFound: boolean): TearrData {
     return isOemSat
       ? (sat as unknown as OemSatellite).getTearData(now, sensors, riseSetOnly, isMaxElFound)
@@ -515,7 +520,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     const isOemSat = sat instanceof OemSatellite;
 
     // Cap loop to OEM ephemeris end time so we don't propagate beyond available data
-    const maxSeconds = this.lookSpanSeconds_(sat, isOemSat, timeManagerInstance);
+    const maxSeconds = lookSpanSeconds(sat, isOemSat, timeManagerInstance, this.lengthOfLookAngles_);
 
     const looksArray = <LookAngleData[]>[];
     let offset = 0;

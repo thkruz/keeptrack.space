@@ -45,6 +45,8 @@ import { defaultUiSettings, SatLabelMode, UiSettings } from './ui-settings';
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /* eslint-disable max-lines */
 
+const OVERRIDE_CATEGORY_KEYS = ['graphics', 'ui', 'camera', 'orbital', 'data', 'performance', 'color', 'core'];
+
 /**
  * Mapping of property names to their category
  */
@@ -574,19 +576,7 @@ export class SettingsManager {
       this.loadOverrides_(settingsOverride);
     }
 
-    if (settingsManager.preset) {
-      switch (
-        settingsManager.preset // NOSONAR
-      ) {
-        case 'dark-clouds':
-          darkClouds(settingsManager);
-          break;
-        default:
-          break;
-      }
-    } else if (!this.disableUI) {
-      parseGetVariables(params, this);
-    }
+    this.applyPresetOrGetVariables_(params);
     settingsManager.isBlockPersistence = UrlManager.parseGetVariables(this) || settingsManager.isBlockPersistence;
 
     // Any persisted setting the overrides changed is treated as explicitly set
@@ -600,6 +590,37 @@ export class SettingsManager {
       this.loadPersistedSettings();
     }
 
+    this.reduceOverhead_();
+
+    this.loadLastMapTexture_();
+
+    /*
+     * Arm persistence only once the app is fully booted: plugin init paths
+     * replay loaded state through preserveSettings, and persisting that replay
+     * would stamp boot values as fresh user intent.
+     */
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      SettingsManager.armPersistence();
+    });
+  }
+
+  private applyPresetOrGetVariables_(params: ReturnType<SettingsManager['loadOverridesFromUrl_']>): void {
+    if (settingsManager.preset) {
+      switch (
+        settingsManager.preset // NOSONAR
+      ) {
+        case 'dark-clouds':
+          darkClouds(settingsManager);
+          break;
+        default:
+          break;
+      }
+    } else if (!this.disableUI) {
+      parseGetVariables(params, this);
+    }
+  }
+
+  private reduceOverhead_(): void {
     // If No UI Reduce Overhead
     if (this.disableUI) {
       // LEAVE AT LEAST ONE TO PREVENT ERRORS
@@ -621,17 +642,6 @@ export class SettingsManager {
       }
       this.maxFieldOfViewMarkers = 1;
     }
-
-    this.loadLastMapTexture_();
-
-    /*
-     * Arm persistence only once the app is fully booted: plugin init paths
-     * replay loaded state through preserveSettings, and persisting that replay
-     * would stamp boot values as fresh user intent.
-     */
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-      SettingsManager.armPersistence();
-    });
   }
 
   private checkIfIframe_() {
@@ -826,21 +836,28 @@ export class SettingsManager {
     // combine settingsOverride with window.settingsOverride
     const overrides = { ...settingsOverride, ...window.settingsOverride };
 
+    this.applyCategoryOverrides_(overrides);
+    this.applyFlatOverrides_(overrides);
+    this.applyMinLogLevel_(overrides);
+    this.applyStrictPluginList_(overrides);
+  }
+
+  private applyCategoryOverrides_(overrides: SettingsManagerOverride): void {
     // Support both flat and nested overrides
     // First, check for category-based overrides (nested)
-    const categoryKeys = ['graphics', 'ui', 'camera', 'orbital', 'data', 'performance', 'color', 'core'];
-
-    for (const category of categoryKeys) {
+    for (const category of OVERRIDE_CATEGORY_KEYS) {
       if (overrides[category]) {
         // Deep merge category overrides
         this[category] = this.deepMerge({ ...this[category] }, overrides[category]);
       }
     }
+  }
 
+  private applyFlatOverrides_(overrides: SettingsManagerOverride): void {
     // Then apply flat overrides (for backward compatibility)
     for (const key of Object.keys(overrides)) {
       // Skip category keys as they're already handled
-      if (categoryKeys.includes(key)) {
+      if (OVERRIDE_CATEGORY_KEYS.includes(key)) {
         continue;
       }
 
@@ -860,7 +877,9 @@ export class SettingsManager {
         this[key] = overrideValue;
       }
     }
+  }
 
+  private applyMinLogLevel_(overrides: SettingsManagerOverride & { minLogLevel?: unknown }): void {
     // Allow overrides to raise the error-manager minimum log level by name (e.g.
     // 'WARN'). E2E runs set this so info/log boot toasts — which render in a
     // full-width band over the side-menu close buttons on localhost — never appear.
@@ -871,7 +890,9 @@ export class SettingsManager {
         errorManagerInstance.setLogLevel(level);
       }
     }
+  }
 
+  private applyStrictPluginList_(overrides: SettingsManagerOverride): void {
     // Strict plugin allowlist: when the profile opts in, any plugin not explicitly
     // listed in overrides.plugins is forced to enabled:false. Prevents new plugins
     // added to the manifest later from leaking into branded/embed deployments.

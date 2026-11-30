@@ -116,8 +116,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const ids = [selectSatManager?.selectedSat, selectSatManager?.secondarySat].filter((id): id is number => typeof id === 'number' && id >= 0);
+    const ids = HideOtherSatellitesPlugin.getSelectedIds_();
 
     if (ids.length > 0) {
       const colorSchemeManager = ServiceLocator.getColorSchemeManager();
@@ -131,6 +130,13 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       this.createdGroup_ = group;
       groupsManager.selectGroup(this.createdGroup_ as never);
     }
+  }
+
+  /** The primary and secondary selected object ids that are valid catalog indexes. */
+  private static getSelectedIds_(): number[] {
+    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+
+    return [selectSatManager?.selectedSat, selectSatManager?.secondarySat].filter((id): id is number => typeof id === 'number' && id >= 0);
   }
 
   /**

@@ -355,28 +355,11 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     }
 
     document.addEventListener('dragenter', (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('Files')) {
-        return;
-      }
-      e.preventDefault();
-      this.docDragEnterCount_++;
-      if (this.isMenuButtonActive) {
-        dropzone.classList.add('visible');
-      }
+      this.onDocDragEnter_(dropzone, e);
     });
 
     document.addEventListener('dragleave', (e: DragEvent) => {
-      e.preventDefault();
-      if (e.clientX <= 0 && e.clientY <= 0) {
-        this.docDragEnterCount_ = 0;
-        this.hideDropzone_();
-      } else {
-        this.docDragEnterCount_--;
-        if (this.docDragEnterCount_ <= 0) {
-          this.docDragEnterCount_ = 0;
-          this.hideDropzone_();
-        }
-      }
+      this.onDocDragLeave_(e);
     });
 
     document.addEventListener('dragover', (e: DragEvent) => {
@@ -396,27 +379,56 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     });
 
     dropzone.addEventListener('drop', (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
+      this.onDropzoneDrop_(e);
+    });
+  }
+
+  private onDocDragEnter_(dropzone: HTMLElement, e: DragEvent): void {
+    if (!e.dataTransfer?.types.includes('Files')) {
+      return;
+    }
+    e.preventDefault();
+    this.docDragEnterCount_++;
+    if (this.isMenuButtonActive) {
+      dropzone.classList.add('visible');
+    }
+  }
+
+  private onDocDragLeave_(e: DragEvent): void {
+    e.preventDefault();
+    if (e.clientX <= 0 && e.clientY <= 0) {
       this.docDragEnterCount_ = 0;
       this.hideDropzone_();
-
-      const files = (e as DragEvent).dataTransfer?.files;
-
-      if (!files || files.length === 0) {
-        return;
+    } else {
+      this.docDragEnterCount_--;
+      if (this.docDragEnterCount_ <= 0) {
+        this.docDragEnterCount_ = 0;
+        this.hideDropzone_();
       }
+    }
+  }
 
-      const validFile = Array.from(files).find((f) => f.name.endsWith('.tce') || f.name.endsWith('.txt') || f.name.endsWith('.tle'));
+  private onDropzoneDrop_(e: Event): void {
+    e.preventDefault();
+    e.stopPropagation();
+    this.docDragEnterCount_ = 0;
+    this.hideDropzone_();
 
-      if (!validFile) {
-        ServiceLocator.getUiManager().toast(l('toasts.noValidFileInDrop'), ToastMsgType.caution);
+    const files = (e as DragEvent).dataTransfer?.files;
 
-        return;
-      }
+    if (!files || files.length === 0) {
+      return;
+    }
 
-      this.handleImportFile_(validFile);
-    });
+    const validFile = Array.from(files).find((f) => f.name.endsWith('.tce') || f.name.endsWith('.txt') || f.name.endsWith('.tle'));
+
+    if (!validFile) {
+      ServiceLocator.getUiManager().toast(l('toasts.noValidFileInDrop'), ToastMsgType.caution);
+
+      return;
+    }
+
+    this.handleImportFile_(validFile);
   }
 
   private initExportHandlers_(): void {
@@ -689,25 +701,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     return sat as Satellite;
   }
 
-  private exportEphemeris_() {
-    const satellite = this.getSelectedSatellite_();
-
-    if (!satellite) {
-      return;
-    }
-
-    const spanEl = getEl('de-ephem-span') as HTMLInputElement | null;
-    const stepEl = getEl('de-ephem-step') as HTMLInputElement | null;
-    const parsed = parseEphemerisParams(spanEl?.value, stepEl?.value);
-
-    if (!parsed.ok) {
-      ServiceLocator.getUiManager().toast(l('toasts.exportTooLarge'), ToastMsgType.critical);
-
-      return;
-    }
-
-    const { stepSec, numPoints } = parsed.params;
-    const startTime = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+  private buildEphemerisRows_(satellite: Satellite, startTime: Date, numPoints: number, stepSec: number): StkEphemerisRow[] {
     const rows: StkEphemerisRow[] = [];
 
     for (let i = 0; i < numPoints; i++) {
@@ -731,6 +725,30 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
         velocity: { x: v.x, y: v.y, z: v.z },
       });
     }
+
+    return rows;
+  }
+
+  private exportEphemeris_() {
+    const satellite = this.getSelectedSatellite_();
+
+    if (!satellite) {
+      return;
+    }
+
+    const spanEl = getEl('de-ephem-span') as HTMLInputElement | null;
+    const stepEl = getEl('de-ephem-step') as HTMLInputElement | null;
+    const parsed = parseEphemerisParams(spanEl?.value, stepEl?.value);
+
+    if (!parsed.ok) {
+      ServiceLocator.getUiManager().toast(l('toasts.exportTooLarge'), ToastMsgType.critical);
+
+      return;
+    }
+
+    const { stepSec, numPoints } = parsed.params;
+    const startTime = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const rows = this.buildEphemerisRows_(satellite, startTime, numPoints, stepSec);
 
     if (rows.length === 0) {
       ServiceLocator.getUiManager().toast(l('toasts.failedToPropagate'), ToastMsgType.critical);

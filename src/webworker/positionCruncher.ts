@@ -642,32 +642,36 @@ const computeScreenVisibility_ = (): void => {
   }
 };
 
-export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
-  // Use mock satCache if we have one
-  objCache = mockSatCache || objCache;
-
-  const { now, j, gmst, gmstNext, isSunExclusion } = setupTimeVariables(dynamicOffsetEpoch, staticOffset, propRate, isSunlightView, sensors);
-
-  // Compute simulation-time delta for velocity extrapolation of tier-skipped satellites
+/**
+ * Records the simulation time of this cycle and returns the seconds elapsed since the previous one,
+ * used for velocity extrapolation of tier-skipped satellites (0 on the first cycle).
+ */
+const advanceCycleSimTime_ = (now: Date): number => {
   const nowMs = now.getTime();
   const cycleDtSec = lastPropSimTime_ > 0 ? (nowMs - lastPropSimTime_) / 1000 : 0;
 
   lastPropSimTime_ = nowMs;
-  lastGmst = gmst;
 
-  len = isCanSkipMarkers() ? objCache.length - 1 - fieldOfViewSetLength : objCache.length - 1;
+  return cycleDtSec;
+};
 
-  // Setup optional arrays
+const resizeSatInView_ = (): void => {
   if (satInView.length !== objCache.length) {
     satInView = isSensor && (!satInView || satInView === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
   }
+};
 
+const resizeSatInSun_ = (): void => {
   if (satInSun.length !== objCache.length) {
     satInSun = isSunlightView && (!satInSun || satInSun === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
   }
+};
 
-  // Recompute screen visibility periodically (not every cycle to save CPU)
-  // Skip one cycle after a time change so the fill(1) survives and all sats get propagated
+/**
+ * Recompute screen visibility periodically (not every cycle to save CPU).
+ * Skip one cycle after a time change so the fill(1) survives and all sats get propagated.
+ */
+const updateScreenVisibilityTier_ = (): void => {
   if (skipNextVisibilityUpdate_) {
     skipNextVisibilityUpdate_ = false;
     lastTierUpdateCycle_ = tierCycleCounter_;
@@ -675,14 +679,38 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
     computeScreenVisibility_();
     lastTierUpdateCycle_ = tierCycleCounter_;
   }
+};
 
-  updateSatCache(now, j, gmst, gmstNext, isSunExclusion, cycleDtSec);
-  // Check before the FOV shrink below: len is the last index written, so the check must reach it
-  checkForNaN(satPos, satVel);
+/** Shrinks len past the FOV markers once after a FOV bubble reset; must run after checkForNaN. */
+const applyFovBubbleReset_ = (): void => {
   if (isResetFOVBubble) {
     isResetFOVBubble = false;
     len -= fieldOfViewSetLength;
   }
+};
+
+export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
+  // Use mock satCache if we have one
+  objCache = mockSatCache || objCache;
+
+  const { now, j, gmst, gmstNext, isSunExclusion } = setupTimeVariables(dynamicOffsetEpoch, staticOffset, propRate, isSunlightView, sensors);
+
+  const cycleDtSec = advanceCycleSimTime_(now);
+
+  lastGmst = gmst;
+
+  len = isCanSkipMarkers() ? objCache.length - 1 - fieldOfViewSetLength : objCache.length - 1;
+
+  // Setup optional arrays
+  resizeSatInView_();
+  resizeSatInSun_();
+
+  updateScreenVisibilityTier_();
+
+  updateSatCache(now, j, gmst, gmstNext, isSunExclusion, cycleDtSec);
+  // Check before the FOV shrink below: len is the last index written, so the check must reach it
+  checkForNaN(satPos, satVel);
+  applyFovBubbleReset_();
 
   sendDataToSatSet();
 

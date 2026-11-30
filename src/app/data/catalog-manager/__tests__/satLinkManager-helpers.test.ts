@@ -44,6 +44,29 @@ describe('SatLinkManager helpers', () => {
     expect(m.aehfUsers).toEqual(['Sensor A']);
   });
 
+  it('onCruncher_ registers nothing and does not throw for a null control site list and a null staticSet', () => {
+    const m = make();
+    const idToSatnum = vi.spyOn(m, 'idToSatnum_').mockImplementation(() => undefined);
+
+    catalogWith({ staticSet: null });
+
+    expect(() => m.onCruncher_(null)).not.toThrow();
+    expect(idToSatnum).toHaveBeenCalledTimes(1);
+    expect([...m.aehfUsers, ...m.wgsUsers, ...m.galileoUsers, ...m.starlinkUsers]).toEqual([]);
+  });
+
+  it('onCruncher_ treats an undefined control site list and undefined staticSet as empty', () => {
+    const m = make();
+
+    vi.spyOn(m, 'idToSatnum_').mockImplementation(() => undefined);
+    catalogWith({});
+
+    m.onCruncher_(undefined);
+
+    expect(m.aehfUsers).toEqual([]);
+    expect(m.starlinkUsers).toEqual([]);
+  });
+
   it('onCruncher_ survives a failure while loading control sites', () => {
     const m = make();
 

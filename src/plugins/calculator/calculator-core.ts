@@ -145,6 +145,35 @@ export function inputHasVelocity(frame: CoordFrame, values: FrameInputValues): b
   return frame === CoordFrame.CLASSICAL || (CARTESIAN_FRAMES.includes(frame) && 'vx' in values);
 }
 
+function raeInputToJ2000(values: FrameInputValues, ctx: ConversionContext): J2000 {
+  const { epoch } = ctx;
+
+  if (!ctx.sensor) {
+    throw new Error('noSensorForRae');
+  }
+  /*
+   * The topocentric offset is fixed to the Earth, so build the ITRF point and let ootk rotate
+   * it to J2000 (sidereal time, nutation and precession). rae2eci only applies GMST, which
+   * gives an of-date frame, not J2000.
+   */
+  const rae = { rng: values.r, az: values.a, el: values.e } as RaeVec3<Kilometers, Degrees>;
+  const ecef = rae2ecef(rae, ctx.sensor.lla());
+
+  return positionOnly(new ITRF(epoch, new Vector3D<Kilometers>(ecef.x, ecef.y, ecef.z), ZERO_VEL).toJ2000());
+}
+
+function classicalInputToJ2000(values: FrameInputValues, epoch: ConversionContext['epoch']): J2000 {
+  return new ClassicalElements({
+    epoch,
+    semimajorAxis: values.sma as Kilometers,
+    eccentricity: values.ecc,
+    inclination: (values.inc * DEG2RAD) as Radians,
+    rightAscension: (values.raan * DEG2RAD) as Radians,
+    argPerigee: (values.argpe * DEG2RAD) as Radians,
+    trueAnomaly: (values.nu * DEG2RAD) as Radians,
+  }).toJ2000();
+}
+
 /**
  * Convert a parsed input bag (in `frame`) into a J2000 state vector. A position-only input gets a zero
  * velocity placeholder; pass {@link inputHasVelocity} to {@link j2000ToAllFrames} so it is shown as unknown.
@@ -171,20 +200,8 @@ export function frameInputToJ2000(frame: CoordFrame, values: FrameInputValues, c
           .toITRF(epoch)
           .toJ2000()
       );
-    case CoordFrame.RAE: {
-      if (!ctx.sensor) {
-        throw new Error('noSensorForRae');
-      }
-      /*
-       * The topocentric offset is fixed to the Earth, so build the ITRF point and let ootk rotate
-       * it to J2000 (sidereal time, nutation and precession). rae2eci only applies GMST, which
-       * gives an of-date frame, not J2000.
-       */
-      const rae = { rng: values.r, az: values.a, el: values.e } as RaeVec3<Kilometers, Degrees>;
-      const ecef = rae2ecef(rae, ctx.sensor.lla());
-
-      return positionOnly(new ITRF(epoch, new Vector3D<Kilometers>(ecef.x, ecef.y, ecef.z), ZERO_VEL).toJ2000());
-    }
+    case CoordFrame.RAE:
+      return raeInputToJ2000(values, ctx);
     case CoordFrame.RADEC: {
       const range = values.range as Kilometers;
       const radec = RadecGeocentric.fromDegrees(epoch, values.ra as Degrees, values.dec as Degrees, range);
@@ -192,15 +209,7 @@ export function frameInputToJ2000(frame: CoordFrame, values: FrameInputValues, c
       return new J2000(epoch, radec.position(range), ZERO_VEL);
     }
     case CoordFrame.CLASSICAL:
-      return new ClassicalElements({
-        epoch,
-        semimajorAxis: values.sma as Kilometers,
-        eccentricity: values.ecc,
-        inclination: (values.inc * DEG2RAD) as Radians,
-        rightAscension: (values.raan * DEG2RAD) as Radians,
-        argPerigee: (values.argpe * DEG2RAD) as Radians,
-        trueAnomaly: (values.nu * DEG2RAD) as Radians,
-      }).toJ2000();
+      return classicalInputToJ2000(values, epoch);
     default:
       throw new Error(`Unknown input frame: ${frame}`);
   }

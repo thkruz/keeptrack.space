@@ -210,6 +210,12 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private setupEventListeners_(): void {
+    this.bindSelectListeners_();
+    this.bindActionListeners_();
+    this.bindOutputCopyListener_();
+  }
+
+  private bindSelectListeners_(): void {
     getEl('calc-input-frame')?.addEventListener('change', () => {
       this.currentInputFrame_ = (getEl('calc-input-frame') as HTMLSelectElement).value as CoordFrame;
       this.lastOutputs_ = null;
@@ -228,6 +234,10 @@ export class Calculator extends KeepTrackPlugin {
       this.persistSettings_();
     });
 
+    this.bindVelocityToggleListener_();
+  }
+
+  private bindVelocityToggleListener_(): void {
     getEl('calc-show-velocity')?.addEventListener('change', () => {
       this.showVelocity_ = (getEl('calc-show-velocity') as HTMLInputElement).checked;
       const velFields = getEl('calc-velocity-fields', true);
@@ -236,7 +246,9 @@ export class Calculator extends KeepTrackPlugin {
         velFields.style.display = this.showVelocity_ ? 'block' : 'none';
       }
     });
+  }
 
+  private bindActionListeners_(): void {
     getEl('calc-convert-btn')?.addEventListener('click', (e) => {
       e.preventDefault();
       this.convert_();
@@ -253,7 +265,9 @@ export class Calculator extends KeepTrackPlugin {
     getEl('calc-load-sat-btn')?.addEventListener('click', () => {
       this.loadSelectedSatellite_();
     });
+  }
 
+  private bindOutputCopyListener_(): void {
     // Click any output value to copy it.
     getEl('calc-output-sections')?.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest('.calc-output-value') as HTMLElement | null;
@@ -876,20 +890,26 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private restoreSettings_(): void {
-    let settings: CalculatorSettings | null = null;
-
-    try {
-      const raw = localStorage.getItem(StorageKey.CALCULATOR_SETTINGS);
-
-      settings = raw ? (JSON.parse(raw) as CalculatorSettings) : null;
-    } catch {
-      settings = null;
-    }
+    const settings = this.readStoredSettings_();
 
     if (!settings || !Object.values(CoordFrame).includes(settings.inputFrame)) {
       return;
     }
 
+    this.applyRestoredSettings_(settings);
+  }
+
+  private readStoredSettings_(): CalculatorSettings | null {
+    try {
+      const raw = localStorage.getItem(StorageKey.CALCULATOR_SETTINGS);
+
+      return raw ? (JSON.parse(raw) as CalculatorSettings) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private applyRestoredSettings_(settings: CalculatorSettings): void {
     this.currentInputFrame_ = settings.inputFrame;
     this.outputFormat_ = settings.outputFormat;
     this.showVelocity_ = settings.showVelocity ?? false;

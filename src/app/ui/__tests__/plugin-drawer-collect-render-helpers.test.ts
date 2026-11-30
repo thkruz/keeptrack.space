@@ -134,9 +134,16 @@ describe('collectDrawerItems helpers (j2)', () => {
 });
 
 describe('renderUtilityFooter icon html (j2)', () => {
+  let savedLoginGate: boolean;
+
   beforeEach(() => {
     setupStandardEnvironment();
+    savedLoginGate = moduleSettings.isDisableLoginGate;
     document.body.innerHTML = '<div id="drawer-utility-footer"></div>';
+  });
+
+  afterEach(() => {
+    moduleSettings.isDisableLoginGate = savedLoginGate;
   });
 
   const render = (item: Record<string, unknown>) => {

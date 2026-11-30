@@ -5,7 +5,8 @@ import { HoverManager } from '@app/app/ui/hover-manager';
 import { MobileManager } from '@app/app/ui/mobileManager';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SpaceObjectType } from '@ootk/src/main';
+import { KeepTrack } from '@app/keeptrack';
+import { Radians, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -65,13 +66,71 @@ describe('BottomMenu utility section helpers', () => {
 
 describe('CameraControlWidget helpers (j2)', () => {
   let widget: CameraControlWidget;
+  let savedCtx: unknown;
+  let savedDrawCameraWidget: boolean;
   const p = () => widget as Any;
 
   beforeEach(() => {
     setupStandardEnvironment();
+    savedDrawCameraWidget = settingsManager.drawCameraWidget;
     document.body.insertAdjacentHTML('beforeend', '<div id="canvas-holder"></div>');
     widget = CameraControlWidget.getInstance();
     widget.init();
+    savedCtx = p().ctx_;
+  });
+
+  afterEach(() => {
+    // The widget is a singleton: put back what the tests above overwrote.
+    p().ctx_ = savedCtx;
+    settingsManager.drawCameraWidget = savedDrawCameraWidget;
+    vi.restoreAllMocks();
+  });
+
+  describe('checkIfNeedsFlipped_ (reached through a canvas click)', () => {
+    const clickAxis = (axis: string | null, yaw: number, pitch: number) => {
+      const camera = ServiceLocator.getMainCamera();
+      const align = vi.spyOn(p(), 'alignCameraToAxis_').mockImplementation(() => undefined);
+
+      vi.spyOn(p(), 'getClickedAxis_').mockReturnValue(axis);
+      vi.spyOn(camera, 'autoRotate').mockImplementation(() => undefined);
+      camera.state.camYawTarget = yaw as Radians;
+      camera.state.camPitchTarget = pitch as Radians;
+      p().canvas_.dispatchEvent(new MouseEvent('click', { clientX: 1, clientY: 1 }));
+
+      return align;
+    };
+    const HALF = Math.PI / 2;
+    // [clicked axis, yaw target, pitch target, axis the widget aligns to]
+    const rows: [string, number, number, string][] = [
+      ['X', HALF, 0, '-X'],
+      ['-X', -HALF, 0, 'X'],
+      ['Y', Math.PI, 0, '-Y'],
+      ['-Y', 0, 0, 'Y'],
+      ['Z', 0, HALF, '-Z'],
+      ['-Z', 0, -HALF, 'Z'],
+    ];
+
+    it.each(rows)('a click on %s with yaw %f and pitch %f aligns to %s', (axis, yaw, pitch, flipped) => {
+      expect(clickAxis(axis, yaw, pitch)).toHaveBeenLastCalledWith(flipped);
+    });
+
+    it.each([
+      ['X', 0, 0],
+      ['-X', HALF, 0],
+      ['Y', 0, 0],
+      ['-Y', Math.PI, 0],
+      ['Z', 0, 0],
+      ['-Z', 0, HALF],
+      // Z rows read the pitch target, not the yaw target; X and Y rows read the yaw target, not the pitch.
+      ['Z', HALF, 0],
+      ['X', 0, HALF],
+    ])('a click on %s with yaw %f and pitch %f is not flipped', (axis, yaw, pitch) => {
+      expect(clickAxis(axis, yaw, pitch)).toHaveBeenLastCalledWith(axis);
+    });
+
+    it('does nothing when no axis was hit', () => {
+      expect(clickAxis(null, HALF, HALF)).not.toHaveBeenCalled();
+    });
   });
 
   it('syncWidgetVisibility_ hides once on a transition and reports false', () => {
@@ -113,10 +172,12 @@ describe('CameraControlWidget helpers (j2)', () => {
 
 describe('HoverManager static-object helpers (j2)', () => {
   let hm: HoverManager;
+  let savedEnableHoverOverlay: boolean;
   const p = () => hm as Any;
 
   beforeEach(() => {
     setupStandardEnvironment();
+    savedEnableHoverOverlay = settingsManager.enableHoverOverlay;
     settingsManager.enableHoverOverlay = true;
     hm = new HoverManager();
     hm.init();
@@ -124,6 +185,7 @@ describe('HoverManager static-object helpers (j2)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    settingsManager.enableHoverOverlay = savedEnableHoverOverlay;
   });
 
   it('starConstellationLabel_ needs both parts', () => {
@@ -216,35 +278,70 @@ describe('HoverManager static-object helpers (j2)', () => {
 });
 
 describe('MobileManager logo settings (j2)', () => {
+  let savedSettings: Record<string, unknown>;
+
   beforeEach(() => {
     setupStandardEnvironment();
+    // Shallow snapshot: checkMobileMode rewrites many top-level settings.
+    savedSettings = { ...(settingsManager as Any) };
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.assign(settingsManager, savedSettings);
   });
 
-  it('hides logos on a narrow root', () => {
+  const setRootWidth = (width: number) => {
     document.body.innerHTML = '<div id="keeptrack-root"></div>';
-    vi.spyOn(document.getElementById('keeptrack-root')!, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(document.getElementById('keeptrack-root')!, 'clientWidth', 'get').mockReturnValue(width);
+  };
+
+  /** Runs the public entry point as a phone, with the helpers unrelated to the logos stubbed out. */
+  const runCheckMobileMode = () => {
+    vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ isInitialized: false } as Any);
+    vi.spyOn(MobileManager, 'checkIfMobileDevice').mockReturnValue(true);
+    vi.spyOn(MobileManager as Any, 'disableDesktopPlugins_').mockImplementation(() => undefined);
+    vi.spyOn(MobileManager as Any, 'applyMobileOverrides_').mockImplementation(() => undefined);
+    vi.spyOn(MobileManager as Any, 'applyMobileListenersAndLimits_').mockImplementation(() => undefined);
+    MobileManager.checkMobileMode();
+  };
+
+  it('hides logos on a narrow root', () => {
+    setRootWidth(300);
     settingsManager.isShowPrimaryLogo = true;
     (MobileManager as Any)['applyMobileLogoSettings_']();
     expect(settingsManager.isShowPrimaryLogo).toBe(false);
     expect(settingsManager.isShowSecondaryLogo).toBe(false);
   });
 
-  it('toasts on a wide desktop root and stays quiet in mobile mode', () => {
+  it('checkMobileMode on a phone hides the logos on a narrow root and shows no desktop toast', () => {
     const toast = vi.fn();
 
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as Any);
-    document.body.innerHTML = '<div id="keeptrack-root"></div>';
-    vi.spyOn(document.getElementById('keeptrack-root')!, 'clientWidth', 'get').mockReturnValue(800);
-    settingsManager.isMobileModeEnabled = false;
-    (MobileManager as Any)['applyMobileLogoSettings_']();
-    expect(toast).toHaveBeenCalledTimes(1);
-    settingsManager.isMobileModeEnabled = true;
-    (MobileManager as Any)['applyMobileLogoSettings_']();
-    expect(toast).toHaveBeenCalledTimes(1);
+    setRootWidth(300);
+    settingsManager.isShowPrimaryLogo = true;
+    settingsManager.isShowSecondaryLogo = true;
+    runCheckMobileMode();
+    expect(settingsManager.isMobileModeEnabled).toBe(true);
+    expect(settingsManager.isShowPrimaryLogo).toBe(false);
+    expect(settingsManager.isShowSecondaryLogo).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('checkMobileMode on a phone keeps the logos on a wide root and shows no toast, because mobile mode is already on', () => {
+    // The "full version unavailable" toast needs isMobileModeEnabled to be false, but
+    // applyMobileCoreSettings_ sets it to true first, so that branch is unreachable from here.
+    const toast = vi.fn();
+
+    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as Any);
+    setRootWidth(800);
+    settingsManager.isShowPrimaryLogo = true;
+    settingsManager.isShowSecondaryLogo = true;
+    runCheckMobileMode();
+    expect(settingsManager.isMobileModeEnabled).toBe(true);
+    expect(settingsManager.isShowPrimaryLogo).toBe(true);
+    expect(settingsManager.isShowSecondaryLogo).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
   });
 });

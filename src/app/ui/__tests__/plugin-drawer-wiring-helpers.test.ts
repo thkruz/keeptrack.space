@@ -1,8 +1,10 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive private drawer helpers directly. */
 import { PluginDrawer } from '@app/app/ui/plugin-drawer';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
+import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -14,8 +16,13 @@ describe('PluginDrawer wiring helpers (j2)', () => {
   const p = () => drawer as Any;
   const C = PluginDrawer as Any;
 
+  let savedLoginGate: boolean;
+  let savedSize: { width: number; height: number };
+
   beforeEach(() => {
     setupStandardEnvironment();
+    savedLoginGate = settingsManager.isDisableLoginGate;
+    savedSize = { width: window.innerWidth, height: window.innerHeight };
     document.body.innerHTML = '';
     for (const id of ['keeptrack-root', 'nav-wrapper', 'ui-wrapper']) {
       document.body.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`);
@@ -26,6 +33,10 @@ describe('PluginDrawer wiring helpers (j2)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    settingsManager.isDisableLoginGate = savedLoginGate;
+    document.body.classList.remove('user-logged-in');
+    Object.defineProperty(window, 'innerWidth', { value: savedSize.width, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: savedSize.height, configurable: true, writable: true });
   });
 
   const key = (k: string) => new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
@@ -62,7 +73,12 @@ describe('PluginDrawer wiring helpers (j2)', () => {
   });
 
   it('drawer content wiring is a no-op without the container', () => {
-    expect(() => p().wireDrawerContentListeners_()).not.toThrow();
+    expect(getEl('drawer-content', true)).toBeNull();
+    const add = vi.spyOn(EventTarget.prototype, 'addEventListener');
+
+    p().wireDrawerContentListeners_();
+    expect(add).not.toHaveBeenCalled();
+    expect(p().pressedItem_ ?? null).toBeNull();
   });
 
   it('activateDrawerItem_ closes the drawer and emits after a delay for plugins', () => {
@@ -127,6 +143,9 @@ describe('PluginDrawer wiring helpers (j2)', () => {
           <div class="drawer-utility-icon" id="i-top" data-top-menu-id="sound-btn"></div>
           <div class="drawer-utility-icon disabled" id="i-off"></div>
           <div class="drawer-utility-icon bmenu-item-disabled" id="i-soft" data-plugin-id="PluginZ"></div>
+          <div class="drawer-utility-icon" id="i-gated" data-plugin-id="PluginG" data-pro-gated>
+            <img alt="Gated Feature">
+          </div>
           <div class="drawer-utility-icon" id="i-none"></div>
           <div id="bare"></div>
         </div><button id="sound-btn"></button>`
@@ -167,14 +186,50 @@ describe('PluginDrawer wiring helpers (j2)', () => {
       expect(emit).not.toHaveBeenCalled();
     });
 
-    it('shows the sign-in prompt for gated rows and explains disabled icons', () => {
+    it('shows the sign-in prompt for a signed-out gated row and does not run its action', () => {
       p().isMobileMode_ = false;
+      settingsManager.isDisableLoginGate = false;
+      document.body.classList.remove('user-logged-in');
+      const emit = vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(() => undefined);
+      const close = vi.spyOn(drawer, 'close').mockImplementation(() => undefined);
+
+      expect(p().isUtilityIconBlocked_(getEl('i-gated')!)).toBe(true);
+      expect(close).toHaveBeenCalledTimes(1);
+      const prompt = getEl('drawer-sign-in-prompt', true);
+
+      expect(prompt).not.toBeNull();
+      expect(prompt!.textContent).toContain('Gated Feature');
+      prompt!.remove();
+      p().onUtilityFooterClick_(clickOn(getEl('i-gated')!), footer());
+      expect(getEl('drawer-sign-in-prompt', true)).not.toBeNull();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('lets a gated row through once the user is signed in', () => {
+      p().isMobileMode_ = false;
+      settingsManager.isDisableLoginGate = false;
+      document.body.classList.add('user-logged-in');
       const emit = vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(() => undefined);
 
+      expect(p().isUtilityIconBlocked_(getEl('i-gated')!)).toBe(false);
+      p().onUtilityFooterClick_(clickOn(getEl('i-gated')!), footer());
+      expect(getEl('drawer-sign-in-prompt', true)).toBeNull();
+      expect(emit).toHaveBeenCalledWith(EventBusEvent.bottomMenuClick, 'PluginG');
+    });
+
+    it('explains a disabled icon through its plugin instead of running the action', () => {
+      p().isMobileMode_ = false;
+      const explain = vi.fn().mockReturnValue(true);
+      const fakePlugin = { bottomIconElementName: 'PluginZ', explainDisabledIcon: explain };
+      const emit = vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(() => undefined);
+
+      vi.spyOn(PluginRegistry, 'plugins', 'get').mockReturnValue([fakePlugin] as Any);
       expect(p().isUtilityIconBlocked_(getEl('i-soft')!)).toBe(true);
+      expect(explain).toHaveBeenCalledTimes(1);
+      expect(getEl('i-soft')!.classList.contains('shake')).toBe(true);
       expect(p().isUtilityIconBlocked_(getEl('i-plugin')!)).toBe(false);
-      expect(emit).not.toHaveBeenCalled();
       p().onUtilityFooterClick_(clickOn(getEl('i-soft')!), footer());
+      expect(explain).toHaveBeenCalledTimes(2);
       expect(emit).not.toHaveBeenCalled();
     });
   });
@@ -252,7 +307,6 @@ describe('PluginDrawer wiring helpers (j2)', () => {
 
       Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true, writable: true });
       expect(C.footerRectsFromEntries_([entry(info, { right: 3 })], info)).toEqual({ menuRight: 0, infoBox: null });
-      Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true, writable: true });
     });
   });
 
@@ -273,7 +327,14 @@ describe('PluginDrawer wiring helpers (j2)', () => {
 
     it('does nothing without a footer', () => {
       getEl('drawer-utility-footer')!.remove();
-      expect(() => p().observeSideMenuClearance_()).not.toThrow();
+      const observer = vi.fn();
+      const add = vi.spyOn(window, 'addEventListener');
+
+      vi.stubGlobal('IntersectionObserver', observer);
+      p().observeSideMenuClearance_();
+      vi.advanceTimersByTime(1);
+      expect(observer).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalledWith('resize', expect.anything());
     });
 
     it('applies the placement from observer entries and reuses unchanged values', () => {
@@ -291,17 +352,33 @@ describe('PluginDrawer wiring helpers (j2)', () => {
         }
       );
       vi.spyOn(C, 'observeFooterTargets_').mockReturnValue(1);
+      const footer = getEl('drawer-utility-footer')!;
+      const setProperty = vi.spyOn(footer.style, 'setProperty');
+
       p().observeSideMenuClearance_();
       vi.advanceTimersByTime(1);
       callback([]);
-      const footer = getEl('drawer-utility-footer')!;
+      const left = footer.style.getPropertyValue('--drawer-footer-left');
+      const bottom = footer.style.getPropertyValue('--drawer-footer-bottom');
 
-      expect(footer.style.getPropertyValue('--drawer-footer-left')).not.toBe('');
-      expect(footer.style.getPropertyValue('--drawer-footer-bottom')).not.toBe('');
+      expect(left).toMatch(/^-?\d+(\.\d+)?px$/u);
+      expect(bottom).toMatch(/^-?\d+(\.\d+)?px$/u);
       expect(disconnect).toHaveBeenCalled();
+      expect(setProperty).toHaveBeenCalledTimes(2);
+
+      // Same viewport and no menus: the measurement repeats and nothing is written again.
       window.dispatchEvent(new Event('resize'));
       vi.advanceTimersByTime(1);
       callback([]);
+      expect(setProperty).toHaveBeenCalledTimes(2);
+      expect(footer.style.getPropertyValue('--drawer-footer-left')).toBe(left);
+
+      // A changed viewport changes the placement, so it is written again.
+      Object.defineProperty(window, 'innerWidth', { value: window.innerWidth + 200, configurable: true, writable: true });
+      window.dispatchEvent(new Event('resize'));
+      vi.advanceTimersByTime(1);
+      callback([]);
+      expect(setProperty.mock.calls.length).toBeGreaterThan(2);
     });
 
     it('applies the empty placement when there is nothing to observe', () => {

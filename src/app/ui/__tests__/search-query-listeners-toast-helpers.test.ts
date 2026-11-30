@@ -4,16 +4,32 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { SearchManager, SearchResultType } from '@app/app/ui/search-manager';
 import { runRegularSearch } from '@app/app/ui/search-query';
 import { UiManager } from '@app/app/ui/ui-manager';
+import { SoundNames } from '@app/engine/audio/sounds';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { settingsManager } from '@app/settings/settings';
 import { Satellite, SpaceObjectType } from '@ootk/src/main';
+import cancelPng from '@public/img/icons/cancel.png';
+import checkCirclePng from '@public/img/icons/check-circle.png';
+import infoPng from '@public/img/icons/info.png';
+import warningPng from '@public/img/icons/warning.png';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+
+/** Snapshots the named settings and returns a function that puts them back. */
+const snapshotSettings = (keys: string[]): (() => void) => {
+  const saved = keys.map((k) => [k, (settingsManager as Any)[k]] as const);
+
+  return () => {
+    for (const [k, v] of saved) {
+      (settingsManager as Any)[k] = v;
+    }
+  };
+};
 
 const mockCatalog = (objectCache: Any[]) => {
   vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({
@@ -25,7 +41,10 @@ const mockCatalog = (objectCache: Any[]) => {
 };
 
 describe('search-query helpers (j2)', () => {
+  let restoreSettings: () => void;
+
   beforeEach(() => {
+    restoreSettings = snapshotSettings(['minimumSearchCharacters', 'searchLimit', 'searchableFields', 'isShowDecayedInSearch', 'searchableTypes']);
     setupStandardEnvironment();
     settingsManager.minimumSearchCharacters = 0;
     settingsManager.searchLimit = 100;
@@ -34,6 +53,7 @@ describe('search-query helpers (j2)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    restoreSettings();
   });
 
   it('matches a missile by its description when the name does not match', () => {
@@ -74,9 +94,11 @@ describe('search-query helpers (j2)', () => {
 
 describe('SearchManager listeners (j2)', () => {
   let sm: SearchManager;
+  let restoreSettings: () => void;
   const p = () => sm as Any;
 
   beforeEach(() => {
+    restoreSettings = snapshotSettings(['minimumSearchCharacters', 'isMobileModeEnabled']);
     setupStandardEnvironment();
     document.body.innerHTML = '<input id="search" /><div id="search-results"></div><div id="search-icon"></div><div id="search-holder"></div>';
     sm = new SearchManager();
@@ -84,6 +106,7 @@ describe('SearchManager listeners (j2)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    restoreSettings();
   });
 
   const row = (id: number, cls = 'search-result') => `<div class="${cls}" data-obj-id="${id}"><span id="child${id}"></span></div>`;
@@ -148,7 +171,6 @@ describe('SearchManager listeners (j2)', () => {
     input.value = 'abc';
     p().onSearchFocus_();
     expect(doSearch).toHaveBeenCalledWith('abc');
-    settingsManager.isMobileModeEnabled = false;
   });
 
   it('onSearchBlur_ releases shift and closes an empty open search', () => {
@@ -184,7 +206,6 @@ describe('SearchManager listeners (j2)', () => {
     expect(collapse).not.toHaveBeenCalled();
     p().onDocumentPointerDown_({ target: outside });
     expect(collapse).toHaveBeenCalledTimes(1);
-    settingsManager.isMobileModeEnabled = false;
   });
 
   it('addSearchInputListeners_ wires input, focus, blur, pointerdown and icon click', () => {
@@ -219,35 +240,48 @@ describe('UiManager toast helpers (j2)', () => {
     vi.restoreAllMocks();
   });
 
-  it('toastIconSrc_ gives a distinct icon per severity group', () => {
+  it('toastIconSrc_ gives the exact icon for every type and the normal icon for an unknown type', () => {
     const f = (t: ToastMsgType) => UiManager['toastIconSrc_'](t);
+    const expected: [ToastMsgType, string][] = [
+      [ToastMsgType.standby, infoPng],
+      [ToastMsgType.caution, warningPng],
+      [ToastMsgType.serious, warningPng],
+      [ToastMsgType.critical, cancelPng],
+      [ToastMsgType.error, cancelPng],
+      [ToastMsgType.normal, checkCirclePng],
+    ];
 
-    expect(f(ToastMsgType.caution)).toBe(f(ToastMsgType.serious));
-    expect(f(ToastMsgType.critical)).toBe(f(ToastMsgType.error));
-    expect(new Set([f(ToastMsgType.standby), f(ToastMsgType.caution), f(ToastMsgType.error), f(ToastMsgType.normal)]).size).toBe(4);
-    expect(f('unknown' as Any)).toBe(f(ToastMsgType.normal));
+    for (const [type, icon] of expected) {
+      expect(f(type)).toBe(icon);
+    }
+    expect(f('unknown' as Any)).toBe(checkCirclePng);
+    // The four imports must differ, or the per-type checks above prove nothing.
+    expect(new Set([infoPng, warningPng, cancelPng, checkCirclePng]).size).toBe(4);
   });
 
-  it('applyToastAccent_ sets the colour and plays the matching sound', () => {
+  it('applyToastAccent_ sets the colour per type and plays ERROR only for an error toast', () => {
     const play = vi.fn();
 
     vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue({ play } as Any);
     const el = document.createElement('div');
-    const expected: [ToastMsgType, string][] = [
-      [ToastMsgType.standby, '#2dccff'],
-      [ToastMsgType.caution, '#fce83a'],
-      [ToastMsgType.serious, '#ffb302'],
-      [ToastMsgType.critical, '#ff3838'],
-      [ToastMsgType.error, '#ff3838'],
-      [ToastMsgType.normal, '#56f000'],
+    const expected: [ToastMsgType, string, SoundNames][] = [
+      [ToastMsgType.standby, '#2dccff', SoundNames.WARNING],
+      [ToastMsgType.caution, '#fce83a', SoundNames.WARNING],
+      [ToastMsgType.serious, '#ffb302', SoundNames.WARNING],
+      [ToastMsgType.critical, '#ff3838', SoundNames.WARNING],
+      [ToastMsgType.error, '#ff3838', SoundNames.ERROR],
+      [ToastMsgType.normal, '#56f000', SoundNames.WARNING],
+      ['unknown' as Any, '#56f000', SoundNames.WARNING],
     ];
 
-    for (const [type, color] of expected) {
+    for (const [type, color, sound] of expected) {
+      play.mockClear();
       UiManager['applyToastAccent_'](el, type);
       expect(el.style.getPropertyValue('--kt-toast-accent')).toBe(color);
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(play).toHaveBeenCalledWith(sound);
     }
-    expect(play).toHaveBeenCalledTimes(6);
-    expect(new Set(play.mock.calls.map((c) => c[0])).size).toBe(2);
+    expect(SoundNames.ERROR).not.toBe(SoundNames.WARNING);
   });
 
   it('fillToastContent_ sets icon and message when present and tolerates their absence', () => {

@@ -304,6 +304,20 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       return;
     }
 
+    const els = SensorInfoPlugin.getInfoElements_();
+
+    if (!els) {
+      return;
+    }
+
+    SensorInfoPlugin.writeGeometry_(els, firstSensor);
+    SensorInfoPlugin.writeBand_(els.sensorBandElement, els.beamwidthElement, firstSensor);
+
+    SensorInfoPlugin.updateMaskRow_(firstSensor);
+    SensorInfoPlugin.updateSourceRow_(firstSensor);
+  }
+
+  private static getInfoElements_() {
     const sensorLatitudeElement = getEl('sensor-latitude');
     const sensorLongitudeElement = getEl('sensor-longitude');
     const sensorMinAzimuthElement = getEl('sensor-minazimuth');
@@ -327,17 +341,35 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       !sensorBandElement ||
       !beamwidthElement
     ) {
-      return;
+      return null;
     }
 
-    sensorLatitudeElement.innerHTML = firstSensor.lat > 0 ? `${firstSensor.lat.toFixed(2)}° N` : `${Math.abs(firstSensor.lat).toFixed(2)}° S`;
-    sensorLongitudeElement.innerHTML = firstSensor.lon > 0 ? `${firstSensor.lon.toFixed(2)}° E` : `${Math.abs(firstSensor.lon).toFixed(2)}° W`;
-    sensorMinAzimuthElement.innerHTML = `${firstSensor.minAz.toFixed(1).toString()}°`;
-    sensorMaxAzimuthElement.innerHTML = `${firstSensor.maxAz.toFixed(1).toString()}°`;
-    sensorMinElevationElement.innerHTML = `${firstSensor.minEl.toFixed(1).toString()}°`;
-    sensorMaxElevationElement.innerHTML = `${firstSensor.maxEl.toFixed(1).toString()}°`;
-    sensorMinRangeElement.innerHTML = `${firstSensor.minRng.toFixed(1).toString()} km`;
-    sensorMaxRangeElement.innerHTML = `${firstSensor.maxRng.toFixed(1).toString()} km`;
+    return {
+      sensorLatitudeElement,
+      sensorLongitudeElement,
+      sensorMinAzimuthElement,
+      sensorMaxAzimuthElement,
+      sensorMinElevationElement,
+      sensorMaxElevationElement,
+      sensorMinRangeElement,
+      sensorMaxRangeElement,
+      sensorBandElement,
+      beamwidthElement,
+    };
+  }
+
+  private static writeGeometry_(els: NonNullable<ReturnType<typeof SensorInfoPlugin.getInfoElements_>>, firstSensor: DetailedSensor): void {
+    els.sensorLatitudeElement.innerHTML = firstSensor.lat > 0 ? `${firstSensor.lat.toFixed(2)}° N` : `${Math.abs(firstSensor.lat).toFixed(2)}° S`;
+    els.sensorLongitudeElement.innerHTML = firstSensor.lon > 0 ? `${firstSensor.lon.toFixed(2)}° E` : `${Math.abs(firstSensor.lon).toFixed(2)}° W`;
+    els.sensorMinAzimuthElement.innerHTML = `${firstSensor.minAz.toFixed(1).toString()}°`;
+    els.sensorMaxAzimuthElement.innerHTML = `${firstSensor.maxAz.toFixed(1).toString()}°`;
+    els.sensorMinElevationElement.innerHTML = `${firstSensor.minEl.toFixed(1).toString()}°`;
+    els.sensorMaxElevationElement.innerHTML = `${firstSensor.maxEl.toFixed(1).toString()}°`;
+    els.sensorMinRangeElement.innerHTML = `${firstSensor.minRng.toFixed(1).toString()} km`;
+    els.sensorMaxRangeElement.innerHTML = `${firstSensor.maxRng.toFixed(1).toString()} km`;
+  }
+
+  private static writeBand_(sensorBandElement: HTMLElement, beamwidthElement: HTMLElement, firstSensor: DetailedSensor): void {
     if (firstSensor.type === SpaceObjectType.OPTICAL || firstSensor.type === SpaceObjectType.OBSERVER) {
       hideEl(sensorBandElement?.parentElement ?? '');
       hideEl(beamwidthElement?.parentElement ?? '');
@@ -352,9 +384,6 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         hideEl(beamwidthElement?.parentElement ?? '');
       }
     }
-
-    SensorInfoPlugin.updateMaskRow_(firstSensor);
-    SensorInfoPlugin.updateSourceRow_(firstSensor);
   }
 
   /** "Horizon Mask: N points", shown only when the sensor carries a mask. */

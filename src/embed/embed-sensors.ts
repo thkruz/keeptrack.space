@@ -12,22 +12,27 @@ interface HostedSensor {
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** Throws INVALID_ARGUMENT for a malformed sensor definition. */
-export function validateSensor(s: unknown): asserts s is EmbedSensor {
-  const o = s as Partial<EmbedSensor> | null;
+const SENSOR_NUMERIC_KEYS_ = ['lat', 'lon', 'altKm', 'minAz', 'maxAz', 'minEl', 'maxEl', 'minRngKm', 'maxRngKm'] as const;
 
+const assertSensorIdentity_ = (o: Partial<EmbedSensor> | null): void => {
   if (!o || typeof o !== 'object' || typeof o.hostId !== 'string' || o.hostId === '') {
     throw new EmbedError('INVALID_ARGUMENT', 'Each sensor needs a non-empty string hostId');
   }
   if (typeof o.name !== 'string' || o.name === '') {
     throw new EmbedError('INVALID_ARGUMENT', `Sensor '${o.hostId}' needs a name`);
   }
-  for (const key of ['lat', 'lon', 'altKm', 'minAz', 'maxAz', 'minEl', 'maxEl', 'minRngKm', 'maxRngKm'] as const) {
+};
+
+const assertSensorNumbers_ = (o: Partial<EmbedSensor>): void => {
+  for (const key of SENSOR_NUMERIC_KEYS_) {
     if (!finite(o[key])) {
       throw new EmbedError('INVALID_ARGUMENT', `Sensor '${o.hostId}': ${key} must be a finite number`);
     }
   }
-  const { lat, lon, minEl, maxEl, minRngKm, maxRngKm } = o as EmbedSensor;
+};
+
+const assertSensorRanges_ = (o: EmbedSensor): void => {
+  const { lat, lon, minEl, maxEl, minRngKm, maxRngKm } = o;
 
   if (lat < -90 || lat > 90 || lon < -180 || lon > 360) {
     throw new EmbedError('INVALID_ARGUMENT', `Sensor '${o.hostId}': lat must be -90..90 and lon -180..360`);
@@ -35,6 +40,15 @@ export function validateSensor(s: unknown): asserts s is EmbedSensor {
   if (minEl > maxEl || minRngKm < 0 || minRngKm >= maxRngKm) {
     throw new EmbedError('INVALID_ARGUMENT', `Sensor '${o.hostId}': need minEl <= maxEl and 0 <= minRngKm < maxRngKm`);
   }
+};
+
+/** Throws INVALID_ARGUMENT for a malformed sensor definition. */
+export function validateSensor(s: unknown): asserts s is EmbedSensor {
+  const o = s as Partial<EmbedSensor> | null;
+
+  assertSensorIdentity_(o);
+  assertSensorNumbers_(o as Partial<EmbedSensor>);
+  assertSensorRanges_(o as EmbedSensor);
 }
 
 /** Host-supplied ground sensors and which of them are active. */

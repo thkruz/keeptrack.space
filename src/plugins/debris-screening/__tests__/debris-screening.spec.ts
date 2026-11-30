@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('DebrisScreening Plugin', () => {
   test('icon is disabled without satellite, drawer item visible in EVENTS group', async ({ page }) => {
@@ -20,16 +21,7 @@ test.describe('DebrisScreening Plugin', () => {
     await expect(sideMenu).toBeHidden();
 
     // Open drawer and find the item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'conjunction-screen-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="conjunction-screen-icon"]');
+    const drawerItem = await openDrawerItem(page, 'conjunction-screen-icon');
 
     await expect(drawerItem).toBeVisible();
 

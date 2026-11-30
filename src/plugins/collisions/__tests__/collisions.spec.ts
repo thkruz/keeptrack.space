@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Collisions Plugin', () => {
   test('open side menu, verify table and toolbar, then close', async ({ page }) => {
@@ -15,17 +16,7 @@ test.describe('Collisions Plugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find the Collisions item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    // Expand its drawer group if collapsed
-    const group = drawerGroupOf(page, 'conjunction-feed-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="conjunction-feed-icon"]');
+    const drawerItem = await openDrawerItem(page, 'conjunction-feed-icon');
 
     await expect(drawerItem).toBeVisible();
 

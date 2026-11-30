@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test';
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { expectCleanBoot, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 /*
@@ -23,16 +24,9 @@ const transitionsSettled = async (page: import('@playwright/test').Page) => {
  * group holding the item is expanded through its header first.
  */
 const tapDrawerItem = async (page: import('@playwright/test').Page, pluginId: string) => {
-  const item = page.locator(`.drawer-item[data-plugin-id="${pluginId}"]`).first();
-  const group = page.locator('.drawer-group', { has: item }).first();
+  const item = await openDrawerItem(page, pluginId, { touch: true });
 
-  // Items outside a group (pinned rows) have nothing to expand.
-  if ((await group.count()) > 0 && (await group.evaluate((el) => el.classList.contains('collapsed')))) {
-    await group.locator('.drawer-group-header').tap({ timeout: 10_000 });
-    await expect(group).not.toHaveClass(/collapsed/u);
-    await transitionsSettled(page);
-  }
-  await item.scrollIntoViewIfNeeded({ timeout: 10_000 });
+  await transitionsSettled(page);
   await item.tap({ timeout: 10_000 });
 };
 

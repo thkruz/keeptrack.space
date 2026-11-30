@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('FilterMenuPlugin', () => {
   test('full user flow: open, verify filters, toggle, reset, close', async ({ page }) => {
@@ -15,17 +16,7 @@ test.describe('FilterMenuPlugin', () => {
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
     // 2. Open drawer and find plugin in Settings group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'filter-menu-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="filter-menu-icon"]');
+    const drawerItem = await openDrawerItem(page, 'filter-menu-icon');
 
     await expect(drawerItem).toBeVisible();
 

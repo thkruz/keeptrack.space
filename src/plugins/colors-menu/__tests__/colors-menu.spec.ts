@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('ColorMenu Plugin', () => {
   test('open side menu, verify color scheme list, then close', async ({ page }) => {
@@ -16,17 +17,7 @@ test.describe('ColorMenu Plugin', () => {
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
     // Open drawer and find item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'menu-color-scheme');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-color-scheme"]');
+    const drawerItem = await openDrawerItem(page, 'menu-color-scheme');
 
     await expect(drawerItem).toBeVisible();
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('CreateSat Plugin', () => {
   test('open side menu, verify tabs and form fields, then close', async ({ page }) => {
@@ -15,17 +16,7 @@ test.describe('CreateSat Plugin', () => {
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
     // Open drawer and find CreateSat item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'create-satellite-bottom-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="create-satellite-bottom-icon"]');
+    const drawerItem = await openDrawerItem(page, 'create-satellite-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

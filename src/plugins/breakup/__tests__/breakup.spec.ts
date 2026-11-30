@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Breakup Plugin', () => {
   test('icon is disabled without satellite, drawer item visible in CREATE group', async ({ page }) => {
@@ -20,17 +21,7 @@ test.describe('Breakup Plugin', () => {
     await expect(sideMenu).toBeHidden();
 
     // Open drawer and find the Breakup item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    // Expand its drawer group if collapsed
-    const group = drawerGroupOf(page, 'breakup-bottom-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="breakup-bottom-icon"]');
+    const drawerItem = await openDrawerItem(page, 'breakup-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

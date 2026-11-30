@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('SettingsMenuPlugin', () => {
   test('open side menu, verify settings form, then close', async ({ page }) => {
@@ -13,16 +14,7 @@ test.describe('SettingsMenuPlugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find item in Settings group
-    await page.locator('#drawer-hamburger').click();
-    const group = drawerGroupOf(page, 'settings-menu-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="settings-menu-icon"]');
+    const drawerItem = await openDrawerItem(page, 'settings-menu-icon');
 
     await expect(drawerItem).toBeVisible();
     await drawerItem.click();

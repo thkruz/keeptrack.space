@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, isProBuild, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { isProBuild, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('BestPassPlugin', () => {
   test('icon gated (Pro: login gate, OSS: needs a sensor), drawer item visible, form elements in DOM', async ({ page }) => {
@@ -22,16 +23,7 @@ test.describe('BestPassPlugin', () => {
     await expect(sideMenu).toBeHidden();
 
     // Open drawer and find the BestPass item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'best-pass-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="best-pass-icon"]');
+    const drawerItem = await openDrawerItem(page, 'best-pass-icon');
 
     await expect(drawerItem).toBeVisible();
 

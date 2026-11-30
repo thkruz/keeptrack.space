@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('EditSat', () => {
   test('disabled when no satellite is selected', async ({ page }) => {
@@ -21,17 +22,7 @@ test.describe('EditSat', () => {
     await expect(sideMenu).toHaveClass(/kt-ui-v13/u);
 
     // 3. Open drawer and find plugin in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'edit-satellite-bottom-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="edit-satellite-bottom-icon"]');
+    const drawerItem = await openDrawerItem(page, 'edit-satellite-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

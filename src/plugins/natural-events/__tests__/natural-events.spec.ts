@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('NaturalEventsPlugin', () => {
   test('open side menu via drawer, verify toolbar and table, then close', async ({ page }) => {
@@ -14,17 +15,7 @@ test.describe('NaturalEventsPlugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find item in its drawer group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = drawerGroupOf(page, 'menu-natural-events');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-natural-events"]');
+    const drawerItem = await openDrawerItem(page, 'menu-natural-events');
 
     await expect(drawerItem).toBeVisible();
 

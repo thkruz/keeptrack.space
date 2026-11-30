@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('PolarPlotPlugin', () => {
   test('disabled without sensor and satellite, DOM elements exist', async ({ page }) => {
@@ -15,16 +16,7 @@ test.describe('PolarPlotPlugin', () => {
     await expect(bottomIcon).toHaveClass(/bmenu-item-disabled/u);
 
     // Open drawer and find item in Sensors group
-    await page.locator('#drawer-hamburger').click();
-    const group = drawerGroupOf(page, 'polar-plot-bottom-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="polar-plot-bottom-icon"]');
+    const drawerItem = await openDrawerItem(page, 'polar-plot-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

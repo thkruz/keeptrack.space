@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { drawerGroupOf, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 // The endpoint is mocked so the spec never depends on live counts.
 const MOCK_RESPONSE = {
@@ -17,17 +18,9 @@ const ENDPOINT = '**/v4/stats/most-tracked';
 test.describe('MostTracked Plugin', () => {
   /** Opens the menu from its drawer group. */
   const openMenu = async (page: import('@playwright/test').Page) => {
-    await page.locator('#drawer-hamburger').click();
+    const drawerItem = await openDrawerItem(page, 'most-tracked-bottom-icon');
 
-    const group = drawerGroupOf(page, 'most-tracked-bottom-icon');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    await page.locator('.drawer-item[data-plugin-id="most-tracked-bottom-icon"]').click();
+    await drawerItem.click();
     await expect(page.locator('#most-tracked-menu')).toBeVisible({ timeout: 5_000 });
   };
 

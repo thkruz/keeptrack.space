@@ -127,26 +127,18 @@ export async function isProBuild(page: Page): Promise<boolean> {
   return (await page.locator('#time-slider-container').count()) === 0;
 }
 
+/** Attribute that identifies a drawer row: plugin rows use data-plugin-id, top-bar links use data-top-menu-id. */
+export type DrawerItemKey = 'plugin-id' | 'top-menu-id';
+
 /**
  * The drawer group that holds a plugin's row. Drawer groups are collapsed by default and their
  * `mode-N` keys follow the menu mode order, which has changed, so a spec must not hard-code the
  * key of the group to expand. Use the result like the old `.drawer-group[data-group-key=...]`
  * locator (`.drawer-group-header`, `.drawer-group-items`).
  */
-export function drawerGroupOf(page: Page, pluginId: string): Locator {
+export function drawerGroupOf(page: Page, pluginId: string, by: DrawerItemKey = 'plugin-id'): Locator {
   // The "recent" group repeats rows opened earlier in the page, so it is not the plugin's own group.
-  return page.locator('.drawer-group:not([data-group-key="recent"])').filter({ has: page.locator(`.drawer-item[data-plugin-id="${pluginId}"]`) });
-}
-
-/** Opens the drawer group that holds the plugin's row when it is collapsed, so the row is visible and clickable. */
-export async function expandDrawerGroupOf(page: Page, pluginId: string): Promise<void> {
-  const group = drawerGroupOf(page, pluginId);
-  const items = group.locator('.drawer-group-items');
-
-  if (await items.isHidden()) {
-    await group.locator('.drawer-group-header').click();
-    await expect(items).toBeVisible({ timeout: 2_000 });
-  }
+  return page.locator('.drawer-group:not([data-group-key="recent"])').filter({ has: page.locator(`.drawer-item[data-${by}="${pluginId}"]`) });
 }
 
 /**

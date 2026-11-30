@@ -85,6 +85,8 @@ type WeatherDataInput = {
 }[];
 
 export class SensorTimeline extends KeepTrackPlugin {
+  private static readonly GAP_BETWEEN_ROWS_ = 5;
+
   readonly id = 'SensorTimeline';
   private lastActionKey_ = '';
   dependencies_ = [SelectSatManager.name];
@@ -624,6 +626,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     pushRecords();
   }
 
+  // biome-ignore lint/complexity/useMaxParams: split verbatim from one function; bundling the arguments would add an allocation per sensor scan
   private scanSensorWindow_(
     sensor: DetailedSensor,
     satellite: Satellite,
@@ -885,7 +888,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     const barHeight = rowHeight * 0.75;
     const interBarHeight = rowHeight * 0.25;
     let yPos = this.topOffset + barHeight + interBarHeight + 5;
-    const gapBetweenRows = 5;
+    const gapBetweenRows = SensorTimeline.GAP_BETWEEN_ROWS_;
 
     const plotHeight = this.calcPlotHeight_(Passes, SatinFoVs, StationInNights, clearSkies, barHeight, interBarHeight, gapBetweenRows);
 
@@ -961,6 +964,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   }
 
   /** Draws the optical-only rows of one sensor in the Detailed Plot and returns the y position below them. */
+  // biome-ignore lint/complexity/useMaxParams: split verbatim from drawTimeline_; this runs every frame, so no argument object is allocated
   private drawDetailedSensorRows_(
     i: number,
     SatinFoVs: Passes[],
@@ -973,7 +977,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     interBarHeight: number,
     nameOffset: number
   ): number {
-    const gapBetweenRows = 5;
+    const gapBetweenRows = SensorTimeline.GAP_BETWEEN_ROWS_;
     let yPos = yPosIn;
 
     // Draw "in FoV" pass (only for OPTICAL sensors)

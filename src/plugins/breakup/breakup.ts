@@ -455,7 +455,6 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     this.updateClearButton_();
   }
 
-  // eslint-disable-next-line max-statements
   private onSubmit_(): void {
     const timeManager = ServiceLocator.getTimeManager();
     const catalogManagerInstance = ServiceLocator.getCatalogManager();

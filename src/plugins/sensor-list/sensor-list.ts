@@ -455,7 +455,6 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     toggle.setAttribute('aria-pressed', isMarked ? 'true' : 'false');
   }
 
-  /** Delegated click handler for the whole menu: marker toggles, saved sites, reset and sensor rows. */
   private handleSavedSiteClick_(realTarget: HTMLElement): boolean {
     const toggleSiteId = realTarget.dataset.toggleSavedSite;
 
@@ -503,6 +502,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     return realTarget;
   }
 
+  /** Delegated click handler for the whole menu: marker toggles, saved sites, reset and sensor rows. */
   private onMenuClick_(e: Event): void {
     const realTarget = SensorListPlugin.resolveMenuTarget_(e);
 

@@ -961,7 +961,7 @@ export class Reentries extends KeepTrackPlugin {
         return false;
       }
 
-      const isChanged = Reentries.mergeTipDetail_(sat, data);
+      const isChanged = Reentries.mergeTipDetail_(sat, data as Record<string, unknown>);
 
       return isChanged;
     } catch {
@@ -969,18 +969,21 @@ export class Reentries extends KeepTrackPlugin {
     }
   }
 
-  private static unwrapTipDetail_(payload: any): any {
+  private static unwrapTipDetail_(payload: unknown): unknown {
     if (Array.isArray(payload)) {
       return payload[0];
     }
-    if (payload?.data && typeof payload.data === 'object') {
-      return payload.data;
+
+    const inner = (payload as { data?: unknown } | null | undefined)?.data;
+
+    if (inner && typeof inner === 'object') {
+      return inner;
     }
 
     return payload;
   }
 
-  private static mergeTipDetail_(sat: Satellite, data: any): boolean {
+  private static mergeTipDetail_(sat: Satellite, data: Record<string, unknown>): boolean {
     const satRecord = sat as unknown as Record<string, unknown>;
     let isChanged = false;
 

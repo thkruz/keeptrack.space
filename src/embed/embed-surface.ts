@@ -342,7 +342,7 @@ export class EmbedSurfaceOverlays {
       return false;
     }
 
-    return sigChanged || force || wall - rec.drawnWall >= SURFACE_MIN_REDRAW_MS;
+    return !(!sigChanged && !force && wall - rec.drawnWall < SURFACE_MIN_REDRAW_MS);
   }
 
   private redraw_(rec: SurfaceRecord): void {

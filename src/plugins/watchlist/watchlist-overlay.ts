@@ -451,7 +451,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     this.renderOverlay_(timeManagerInstance);
   }
 
-  /** Rebuilds the overlay content from the current pass list (runs at most every few seconds, never on the idle path). */
+  /** Rebuilds the overlay content from the current pass list (runs at most every 5 s unless the update is forced, which skips the gate; never on the idle path). */
   private renderOverlay_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     const propTime = timeManagerInstance.simulationTimeObj.getTime();
 

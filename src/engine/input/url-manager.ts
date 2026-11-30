@@ -161,156 +161,220 @@ export abstract class UrlManager {
     // Then Do Other Stuff
     Object.keys(kv).forEach((key) => {
       // Handle things that happen before loading (remember other components might not be ready yet)
-      switch (key) {
-        case 'date':
-          this.handleDateParam_(kv[key]);
-          break;
-        case 'rate':
-          this.handleRateParam_(kv[key]);
-          break;
-        case 'plugins':
-          {
-            const plugins = kv[key].split(',');
-
-            // Disable all plugins first
-            settingsManager.plugins = {};
-
-            plugins.forEach((plugin) => {
-              settingsManager.plugins[plugin] = { enabled: true };
-            });
-            isUsingParsedVariables = true;
-          }
-          break;
-        case 'bottomMenu':
-          settingsManager.isDisableBottomMenu = kv[key].toLowerCase() === 'false';
-          isUsingParsedVariables = true;
-          break;
-        case 'canvas':
-          settingsManager.isDisableCanvas = kv[key].toLowerCase() === 'false';
-          break;
-        case 'planets':
-          settingsManager.isDisablePlanets = kv[key].toLowerCase() === 'false';
-          isUsingParsedVariables = true;
-          break;
-        case 'vimpel':
-          settingsManager.isEnableJscCatalog = kv[key].toLowerCase() === 'true';
-          break;
-        case 'external-only':
-          settingsManager.dataSources.externalTLEsOnly = true;
-          break;
-        case 'gp':
-          settingsManager.dataSources.tle = decodeURIComponent(kv[key]);
-          break;
-        case 'tle':
-          // Decode from UTF-8
-          settingsManager.dataSources.externalTLEs = decodeURIComponent(kv[key]);
-          settingsManager.dataSources.isSupplementExternal = true;
-          settingsManager.isMissionDataEnabled = false;
-          break;
-        case 'limitSats':
-          settingsManager.limitSats = kv[key];
-          break;
-        case 'regime':
-          this.handleRegimeParam_(kv[key]);
-          break;
-        case 'earth':
-          this.handleEarthParam_(kv[key]);
-          isUsingParsedVariables = true;
-          break;
-        case 'sun':
-          this.handleSunParam_(kv[key]);
-          isUsingParsedVariables = true;
-          break;
-        case 'sensors':
-          settingsManager.isDisableSensors = kv[key].toLowerCase() === 'false';
-          isUsingParsedVariables = true;
-          break;
-        case 'launchSites':
-          settingsManager.isDisableLaunchSites = kv[key].toLowerCase() === 'false';
-          isUsingParsedVariables = true;
-          break;
-        case 'dots':
-          isUsingParsedVariables = this.handleDotsParam_(kv[key]) || isUsingParsedVariables;
-          break;
-        case 'ecf':
-          {
-            const ecfValue = parseInt(kv[key], 10);
-
-            if (!isNaN(ecfValue) && ecfValue >= 0 && ecfValue <= 10) {
-              settingsManager.isOrbitCruncherInEcf = !!ecfValue;
-              settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
-
-              EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-                ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
-              });
-            }
-          }
-          break;
-        case 'color':
-          UrlManager.assignColorScheme_(kv, settingsManager);
-          break;
-        default:
-          // Do nothing for other keys, they will be handled in the EventBus.getInstance().onKeepTrackReady event
-          break;
+      if (this.applyPreLoadParam_(key, kv, settingsManager)) {
+        isUsingParsedVariables = true;
       }
 
       EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-        switch (key) {
-          case 'search':
-            this.handleSearchParam_(kv.search, () => this.reapplySelectionParam_(kv));
-            break;
-          case 'intldes':
-            if (!this.isSearchDeferred_(kv)) {
-              this.handleIntldesParam_(kv[key]);
-            }
-            break;
-          case 'sat':
-            if (!this.isSearchDeferred_(kv)) {
-              this.handleSatParam_(kv[key]);
-            }
-            break;
-          case 'misl':
-            this.handleMislParam_(kv[key]);
-            break;
-          case 'bp':
-            // Best Passes search: read by the Best Passes plugin
-            break;
-          case 'pitch':
-          case 'yaw':
-            this.handlePitchYawParam_(kv);
-            break;
-          case 'lat':
-          case 'lon':
-            this.handleLatLonParam_(kv.lat, kv.lon, kv.zoom, kv.date ?? null);
-            break;
-          case 'rate':
-            this.handleRateParam_(kv[key]);
-            break;
-          case 'zoom':
-            this.handleZoomParam_(kv[key], kv.camDistBuffer ?? null);
-            break;
-          case 'date':
-          case 'camDistBuffer':
-          case 'vimpel':
-          case 'sensors':
-          case 'launchSites':
-          case 'tle':
-          case 'external-only':
-          case 'bottomMenu':
-          case 'earth':
-          case 'debugFailTexture':
-          case 'debugFailStatus':
-          case 'debugFailCount':
-            // Consumed by other parameter handlers (lat/lon uses date, zoom uses camDistBuffer);
-            // debugFail* are read in texture-load-registry for dev-only texture failure injection
-            break;
-          default:
-            errorManagerInstance.info(`Unknown URL parameter: ${key}`);
-        }
+        this.applyReadyParam_(key, kv);
       });
     });
 
     return isUsingParsedVariables;
+  }
+
+  /**
+   * Applies a parameter that must be handled before loading.
+   * @returns true when the parameter marks the URL as using parsed variables, false otherwise.
+   */
+  private static applyPreLoadParam_(key: string, kv: Record<string, string>, settingsManager: SettingsManager): boolean {
+    const flagResult = this.applyDisableFlagParam_(key, kv[key], settingsManager);
+
+    if (flagResult !== null) {
+      return flagResult;
+    }
+
+    const dataResult = this.applyDataSourceParam_(key, kv[key], settingsManager);
+
+    if (dataResult !== null) {
+      return dataResult;
+    }
+
+    return this.applyHandlerParam_(key, kv, settingsManager) === true;
+  }
+
+  /** @returns null when the key is not a disable-flag parameter, otherwise whether it marks parsed variables. */
+  private static applyDisableFlagParam_(key: string, val: string, settingsManager: SettingsManager): boolean | null {
+    switch (key) {
+      case 'bottomMenu':
+        settingsManager.isDisableBottomMenu = val.toLowerCase() === 'false';
+        return true;
+      case 'canvas':
+        settingsManager.isDisableCanvas = val.toLowerCase() === 'false';
+        return false;
+      case 'planets':
+        settingsManager.isDisablePlanets = val.toLowerCase() === 'false';
+        return true;
+      case 'vimpel':
+        settingsManager.isEnableJscCatalog = val.toLowerCase() === 'true';
+        return false;
+      case 'sensors':
+        settingsManager.isDisableSensors = val.toLowerCase() === 'false';
+        return true;
+      case 'launchSites':
+        settingsManager.isDisableLaunchSites = val.toLowerCase() === 'false';
+        return true;
+      default:
+        return null;
+    }
+  }
+
+  /** @returns null when the key is not a data-source parameter, otherwise whether it marks parsed variables. */
+  private static applyDataSourceParam_(key: string, val: string, settingsManager: SettingsManager): boolean | null {
+    switch (key) {
+      case 'plugins':
+        this.applyPluginsParam_(val, settingsManager);
+        return true;
+      case 'external-only':
+        settingsManager.dataSources.externalTLEsOnly = true;
+        return false;
+      case 'gp':
+        settingsManager.dataSources.tle = decodeURIComponent(val);
+        return false;
+      case 'tle':
+        // Decode from UTF-8
+        settingsManager.dataSources.externalTLEs = decodeURIComponent(val);
+        settingsManager.dataSources.isSupplementExternal = true;
+        settingsManager.isMissionDataEnabled = false;
+        return false;
+      case 'limitSats':
+        settingsManager.limitSats = val;
+        return false;
+      case 'ecf':
+        this.applyEcfParam_(val, settingsManager);
+        return false;
+      default:
+        return null;
+    }
+  }
+
+  /** @returns null when the key is not a handler-backed parameter, otherwise whether it marks parsed variables. */
+  private static applyHandlerParam_(key: string, kv: Record<string, string>, settingsManager: SettingsManager): boolean | null {
+    switch (key) {
+      case 'date':
+        this.handleDateParam_(kv[key]);
+        return false;
+      case 'rate':
+        this.handleRateParam_(kv[key]);
+        return false;
+      case 'regime':
+        this.handleRegimeParam_(kv[key]);
+        return false;
+      case 'earth':
+        this.handleEarthParam_(kv[key]);
+        return true;
+      case 'sun':
+        this.handleSunParam_(kv[key]);
+        return true;
+      case 'dots':
+        return this.handleDotsParam_(kv[key]);
+      case 'color':
+        UrlManager.assignColorScheme_(kv, settingsManager);
+        return false;
+      default:
+        return null;
+    }
+  }
+
+  private static applyPluginsParam_(val: string, settingsManager: SettingsManager): void {
+    const plugins = val.split(',');
+
+    // Disable all plugins first
+    settingsManager.plugins = {};
+
+    plugins.forEach((plugin) => {
+      settingsManager.plugins[plugin] = { enabled: true };
+    });
+  }
+
+  private static applyEcfParam_(val: string, settingsManager: SettingsManager): void {
+    const ecfValue = parseInt(val, 10);
+
+    if (!isNaN(ecfValue) && ecfValue >= 0 && ecfValue <= 10) {
+      settingsManager.isOrbitCruncherInEcf = !!ecfValue;
+      settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
+
+      EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      });
+    }
+  }
+
+  /** Parameters consumed by other handlers (lat/lon uses date, zoom uses camDistBuffer) or read elsewhere. */
+  private static readonly consumedReadyParams_ = new Set([
+    'bp', // Best Passes search: read by the Best Passes plugin
+    'date',
+    'camDistBuffer',
+    'vimpel',
+    'sensors',
+    'launchSites',
+    'tle',
+    'external-only',
+    'bottomMenu',
+    'earth',
+    // debugFail* are read in texture-load-registry for dev-only texture failure injection
+    'debugFailTexture',
+    'debugFailStatus',
+    'debugFailCount',
+  ]);
+
+  /** Applies a parameter once KeepTrack is ready. */
+  private static applyReadyParam_(key: string, kv: Record<string, string>): void {
+    if (this.consumedReadyParams_.has(key)) {
+      return;
+    }
+
+    if (this.applyObjectReadyParam_(key, kv) || this.applyViewReadyParam_(key, kv)) {
+      return;
+    }
+
+    errorManagerInstance.info(`Unknown URL parameter: ${key}`);
+  }
+
+  /** @returns true when the key was handled. */
+  private static applyObjectReadyParam_(key: string, kv: Record<string, string>): boolean {
+    switch (key) {
+      case 'search':
+        this.handleSearchParam_(kv.search, () => this.reapplySelectionParam_(kv));
+        return true;
+      case 'intldes':
+        if (!this.isSearchDeferred_(kv)) {
+          this.handleIntldesParam_(kv[key]);
+        }
+        return true;
+      case 'sat':
+        if (!this.isSearchDeferred_(kv)) {
+          this.handleSatParam_(kv[key]);
+        }
+        return true;
+      case 'misl':
+        this.handleMislParam_(kv[key]);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** @returns true when the key was handled. */
+  private static applyViewReadyParam_(key: string, kv: Record<string, string>): boolean {
+    switch (key) {
+      case 'pitch':
+      case 'yaw':
+        this.handlePitchYawParam_(kv);
+        return true;
+      case 'lat':
+      case 'lon':
+        this.handleLatLonParam_(kv.lat, kv.lon, kv.zoom, kv.date ?? null);
+        return true;
+      case 'rate':
+        this.handleRateParam_(kv[key]);
+        return true;
+      case 'zoom':
+        this.handleZoomParam_(kv[key], kv.camDistBuffer ?? null);
+        return true;
+      default:
+        return false;
+    }
   }
 
   private static assignColorScheme_(kv: Record<string, string>, settingsManager: SettingsManager) {
@@ -336,7 +400,6 @@ export abstract class UrlManager {
    * @param isIncludeTime When true, pin the current simulation time with `date=`.
    * @returns The full shareable URL string.
    */
-  // eslint-disable-next-line complexity
   static getShareUrl(isMaxData: boolean = true, isIncludeTime: boolean = false): string {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const mainCamera = ServiceLocator.getMainCamera();
@@ -347,13 +410,53 @@ export abstract class UrlManager {
 
     // Handle Time First (opt-in only, see doc comment)
     if (isIncludeTime) {
-      const epochMs = timeManagerInstance.dynamicOffsetEpoch + timeManagerInstance.staticOffset;
+      this.pushTimeParam_(paramSlices, timeManagerInstance);
+    }
 
-      if (Number.isFinite(epochMs)) {
-        paramSlices.push(`date=${new Date(epochMs).toISOString()}`);
+    this.pushRateParam_(paramSlices, timeManagerInstance);
+
+    const satParamValue = UrlManager.buildSatParamValue(this.selectedSat_);
+
+    this.pushSelectionParams_(paramSlices, satParamValue);
+    this.pushCameraParams_(paramSlices, mainCamera, satParamValue);
+
+    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(2)}`);
+
+    this.pushTleParams_(paramSlices, isMaxData);
+
+    if (settingsManager.isShowExtendedUrlParams) {
+      this.pushExtendedParams_(paramSlices, mainCamera);
+    }
+
+    for (const provider of UrlManager.shareParamProviders_) {
+      const slice = provider();
+
+      if (slice) {
+        paramSlices.push(slice);
       }
     }
 
+    if (paramSlices.length > 0) {
+      url += `?${paramSlices.join('&')}`;
+    }
+
+    // Drop heavy params progressively to stay under the URL length limit and avoid 431 errors
+    if (url.length > UrlManager.MAX_URL_LENGTH_) {
+      url = this.dropHeavyParams_(url, arr[0], paramSlices);
+    }
+
+    return url;
+  }
+
+  private static pushTimeParam_(paramSlices: string[], timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
+    const epochMs = timeManagerInstance.dynamicOffsetEpoch + timeManagerInstance.staticOffset;
+
+    if (Number.isFinite(epochMs)) {
+      paramSlices.push(`date=${new Date(epochMs).toISOString()}`);
+    }
+  }
+
+  private static pushRateParam_(paramSlices: string[], timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     /*
      * Read the rate from the time manager: propRate_ only updates on propRateChanged, which never fires when an
      * incoming ?rate=0 pauses a clock that was already at 0 during boot, so the paused state was dropped.
@@ -363,9 +466,9 @@ export abstract class UrlManager {
     if (propRate < 0.99 || propRate > 1.01) {
       paramSlices.push(`rate=${propRate}`);
     }
+  }
 
-    const satParamValue = UrlManager.buildSatParamValue(this.selectedSat_);
-
+  private static pushSelectionParams_(paramSlices: string[], satParamValue: string | null | undefined): void {
     if (satParamValue) {
       paramSlices.push(`sat=${satParamValue}`);
     } else {
@@ -389,84 +492,77 @@ export abstract class UrlManager {
     if (settingsManager.core.regimeFilter.length > 0) {
       paramSlices.push(`regime=${settingsManager.core.regimeFilter.join(',')}`);
     }
+  }
 
-    if (satParamValue && !(mainCamera.state.ftsPitch > -0.1 && mainCamera.state.ftsPitch < 0.1 && mainCamera.state.ftsYaw > -0.1 && mainCamera.state.ftsYaw < 0.1)) {
+  private static isWithin_(value: number, limit: number): boolean {
+    return value > -limit && value < limit;
+  }
+
+  private static pushCameraParams_(paramSlices: string[], mainCamera: ReturnType<typeof ServiceLocator.getMainCamera>, satParamValue: string | null | undefined): void {
+    if (satParamValue && !(this.isWithin_(mainCamera.state.ftsPitch, 0.1) && this.isWithin_(mainCamera.state.ftsYaw, 0.1))) {
       paramSlices.push(`pitch=${(mainCamera.state.ftsPitch * RAD2DEG).toFixed(3)}`);
       paramSlices.push(`yaw=${(mainCamera.state.ftsYaw * RAD2DEG).toFixed(3)}`);
-    } else if (mainCamera.state.camPitch > -0.01 && mainCamera.state.camPitch < 0.01 && mainCamera.state.camYaw > -0.01 && mainCamera.state.camYaw < 0.01) {
+    } else if (this.isWithin_(mainCamera.state.camPitch, 0.01) && this.isWithin_(mainCamera.state.camYaw, 0.01)) {
       // If pitch and yaw are close to zero, we don't need to include them in the URL
     } else {
       paramSlices.push(`pitch=${(mainCamera.state.camPitch * RAD2DEG).toFixed(3)}`);
       paramSlices.push(`yaw=${(mainCamera.state.camYaw * RAD2DEG).toFixed(3)}`);
     }
+  }
 
-    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(2)}`);
-
+  private static pushTleParams_(paramSlices: string[], isMaxData: boolean): void {
     if (settingsManager.dataSources.externalTLEsOnly) {
       paramSlices.push(`tle=${encodeURIComponent(settingsManager.dataSources.externalTLEs)}`);
       paramSlices.push('external-only=true');
     } else if (!settingsManager.dataSources.tle.includes('keeptrack.space') && isMaxData) {
       paramSlices.push(`tle=${encodeURIComponent(settingsManager.dataSources.tle)}`);
     }
+  }
 
-    if (settingsManager.isShowExtendedUrlParams) {
-      if (settingsManager.isEnableJscCatalog === false) {
-        paramSlices.push('vimpel=false');
-      }
-
-      if (this.selectedSat_) {
-        paramSlices.push(`camDistBuffer=${mainCamera.state.camDistBuffer}`);
-      }
-
-      if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'CelestrakColorScheme') {
-        const shorthandFromDefinition = Object.keys(UrlManager.colorSchemeDefinitions_).find(
-          (key) => UrlManager.colorSchemeDefinitions_[key] === ServiceLocator.getColorSchemeManager().currentColorScheme.id
-        );
-
-        paramSlices.push(`color=${shorthandFromDefinition}`);
-      }
-
-      if (settingsManager.isOrbitCruncherInEcf && settingsManager.numberOfEcfOrbitsToDraw !== 1) {
-        paramSlices.push(`ecf=${settingsManager.numberOfEcfOrbitsToDraw}`);
-      }
-
-      if (settingsManager.isDisableSensors) {
-        paramSlices.push('sensors=false');
-      }
-      if (settingsManager.isDisableLaunchSites) {
-        paramSlices.push('launchSites=false');
-      }
-
-      if (settingsManager.isDisableBottomMenu) {
-        paramSlices.push('bottomMenu=false');
-      }
+  private static pushExtendedParams_(paramSlices: string[], mainCamera: ReturnType<typeof ServiceLocator.getMainCamera>): void {
+    if (settingsManager.isEnableJscCatalog === false) {
+      paramSlices.push('vimpel=false');
     }
 
-    for (const provider of UrlManager.shareParamProviders_) {
-      const slice = provider();
-
-      if (slice) {
-        paramSlices.push(slice);
-      }
+    if (this.selectedSat_) {
+      paramSlices.push(`camDistBuffer=${mainCamera.state.camDistBuffer}`);
     }
 
-    if (paramSlices.length > 0) {
-      url += `?${paramSlices.join('&')}`;
+    if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'CelestrakColorScheme') {
+      const shorthandFromDefinition = Object.keys(UrlManager.colorSchemeDefinitions_).find(
+        (key) => UrlManager.colorSchemeDefinitions_[key] === ServiceLocator.getColorSchemeManager().currentColorScheme.id
+      );
+
+      paramSlices.push(`color=${shorthandFromDefinition}`);
     }
 
-    // Drop heavy params progressively to stay under the URL length limit and avoid 431 errors
-    if (url.length > UrlManager.MAX_URL_LENGTH_) {
-      const heavyKeys = ['tle', 'external-only', 'search', 'limitSats', 'bp'];
+    if (settingsManager.isOrbitCruncherInEcf && settingsManager.numberOfEcfOrbitsToDraw !== 1) {
+      paramSlices.push(`ecf=${settingsManager.numberOfEcfOrbitsToDraw}`);
+    }
 
-      for (const dropKey of heavyKeys) {
-        const idx = paramSlices.findIndex((s) => s.startsWith(`${dropKey}=`) || s.startsWith(`${dropKey}%`));
+    if (settingsManager.isDisableSensors) {
+      paramSlices.push('sensors=false');
+    }
+    if (settingsManager.isDisableLaunchSites) {
+      paramSlices.push('launchSites=false');
+    }
 
-        if (idx !== -1) {
-          paramSlices.splice(idx, 1);
-          url = paramSlices.length > 0 ? `${arr[0]}?${paramSlices.join('&')}` : arr[0];
-          if (url.length <= UrlManager.MAX_URL_LENGTH_) {
-            break;
-          }
+    if (settingsManager.isDisableBottomMenu) {
+      paramSlices.push('bottomMenu=false');
+    }
+  }
+
+  private static dropHeavyParams_(url: string, baseUrl: string, paramSlices: string[]): string {
+    const heavyKeys = ['tle', 'external-only', 'search', 'limitSats', 'bp'];
+
+    for (const dropKey of heavyKeys) {
+      const idx = paramSlices.findIndex((s) => s.startsWith(`${dropKey}=`) || s.startsWith(`${dropKey}%`));
+
+      if (idx !== -1) {
+        paramSlices.splice(idx, 1);
+        url = paramSlices.length > 0 ? `${baseUrl}?${paramSlices.join('&')}` : baseUrl;
+        if (url.length <= UrlManager.MAX_URL_LENGTH_) {
+          break;
         }
       }
     }
@@ -863,26 +959,35 @@ export abstract class UrlManager {
     }
   }
 
-  private static handleLatLonParam_(lat: string, lon: string, zoom: string, date: string | null) {
-    const latNum = parseFloat(lat) as Degrees;
-    const lonNum = parseFloat(lon) as Degrees;
-    const zoomNum = parseFloat(zoom);
-
+  /** Toasts and returns false when the zoom, latitude or longitude is invalid. */
+  private static isValidLatLonZoom_(latNum: Degrees, lonNum: Degrees, zoomNum: number, zoom: string): boolean {
     if (isNaN(zoomNum)) {
       ServiceLocator.getUiManager().toast(t7e('urlManager.zoomNotFloat').replace('{val}', zoom), ToastMsgType.caution, true);
 
-      return;
+      return false;
     }
 
     if (isNaN(latNum) || isNaN(lonNum)) {
       ServiceLocator.getUiManager().toast(t7e('urlManager.latLonNotFloat'), ToastMsgType.caution, true);
 
-      return;
+      return false;
     }
 
     if (latNum < -90 || latNum > 90 || lonNum < -360 || lonNum > 360) {
       ServiceLocator.getUiManager().toast(t7e('urlManager.latLonOutOfBounds'), ToastMsgType.caution, true);
 
+      return false;
+    }
+
+    return true;
+  }
+
+  private static handleLatLonParam_(lat: string, lon: string, zoom: string, date: string | null) {
+    const latNum = parseFloat(lat) as Degrees;
+    const lonNum = parseFloat(lon) as Degrees;
+    const zoomNum = parseFloat(zoom);
+
+    if (!this.isValidLatLonZoom_(latNum, lonNum, zoomNum, zoom)) {
       return;
     }
 

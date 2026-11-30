@@ -92,24 +92,10 @@ export class TimeSlider extends KeepTrackPlugin {
     this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-      this.attachSliderEvents('time-slider-container-slider', (value: number) => {
-        this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
-        if (!this.scenario?.startTime && !this.scenario?.endTime) {
-          this.sliderWithoutBounds(value);
-        } else {
-          this.sliderWithBounds(value);
-        }
-      });
+      this.attachSliderEvents('time-slider-container-slider', (value: number) => this.onSliderValue_(value));
     });
 
-    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => {
-      this.updateSliderPosition();
-      // While playing, the bands only need rebuilding when the window itself moves
-      // (UTC day rollover); otherwise the key matches and nothing is queued.
-      if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
-        this.scheduleBandRebuild();
-      }
-    });
+    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => this.onSelectedDateChange_());
 
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
       this.updateSliderPosition();
@@ -125,6 +111,24 @@ export class TimeSlider extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.selectSatData, () => {
       this.scheduleBandRebuild();
     });
+  }
+
+  private onSliderValue_(value: number): void {
+    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    if (!this.scenario?.startTime && !this.scenario?.endTime) {
+      this.sliderWithoutBounds(value);
+    } else {
+      this.sliderWithBounds(value);
+    }
+  }
+
+  private onSelectedDateChange_(): void {
+    this.updateSliderPosition();
+    // While playing, the bands only need rebuilding when the window itself moves
+    // (UTC day rollover); otherwise the key matches and nothing is queued.
+    if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
+      this.scheduleBandRebuild();
+    }
   }
 
   /**

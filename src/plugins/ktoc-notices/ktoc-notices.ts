@@ -252,13 +252,25 @@ export class KtocNoticesPlugin extends KeepTrackPlugin {
   }
 
   private uiManagerFinal_(): void {
+    this.bindFilterListeners_();
+    this.bindTypeAndNoradListeners_();
+    this.bindPagingListeners_();
+  }
+
+  private bindFilterListeners_(): void {
     getEl(KTOC_MENU_IDS.FILTER_ALL, true)?.addEventListener('click', () => this.setActiveOnly_(false));
     getEl(KTOC_MENU_IDS.FILTER_ACTIVE, true)?.addEventListener('click', () => this.setActiveOnly_(true));
+  }
+
+  private bindTypeAndNoradListeners_(): void {
     getEl(KTOC_MENU_IDS.TYPE_FILTER, true)?.addEventListener('change', (evt: Event) => {
       this.typeFilter_ = (evt.target as HTMLSelectElement).value || KTOC_ALL_TYPES;
       this.applyFilters_();
     });
     getEl(KTOC_MENU_IDS.NORAD_FILTER_CLEAR, true)?.addEventListener('click', () => this.clearNoradFilter_(true));
+  }
+
+  private bindPagingListeners_(): void {
     getEl(KTOC_MENU_IDS.PREV_PAGE, true)?.addEventListener('click', () => this.goToPage_(this.currentPage_ - 1));
     getEl(KTOC_MENU_IDS.NEXT_PAGE, true)?.addEventListener('click', () => this.goToPage_(this.currentPage_ + 1));
     getEl(KTOC_MENU_IDS.REFRESH, true)?.addEventListener('click', () => this.loadNotices_(true));

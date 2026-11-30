@@ -186,6 +186,25 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
     return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   }
 
+  /** Back-fills a missing position from the propagator at simulation time. */
+  private static backfillPosition_(sat: Satellite, simTime: Date): void {
+    if (typeof sat.position === 'undefined') {
+      sat.position = <TemeVec3>SatMath.getEci(sat, simTime).position || { x: <Kilometers>0, y: <Kilometers>0, z: <Kilometers>0 };
+    }
+  }
+
+  /** False when any coordinate is NaN or the position is the origin sentinel. */
+  private static hasUsablePosition_(sat: Satellite): boolean {
+    if (isNaN(sat.position.x) || isNaN(sat.position.y) || isNaN(sat.position.z)) {
+      return false;
+    }
+    if (sat.position && typeof sat.position !== 'boolean' && sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
+      return false;
+    }
+
+    return true;
+  }
+
   protected static getValidSats_(): Satellite[] {
     const catalogManager = ServiceLocator.getCatalogManager();
     // Positions come from the cruncher at simulation time; a back-filled position must use the same clock.
@@ -199,14 +218,9 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
         continue;
       }
 
-      if (typeof sat.position === 'undefined') {
-        sat.position = <TemeVec3>SatMath.getEci(sat, simTime).position || { x: <Kilometers>0, y: <Kilometers>0, z: <Kilometers>0 };
-      }
+      CloseObjectsPlugin.backfillPosition_(sat, simTime);
 
-      if (isNaN(sat.position.x) || isNaN(sat.position.y) || isNaN(sat.position.z)) {
-        continue;
-      }
-      if (sat.position && typeof sat.position !== 'boolean' && sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
+      if (!CloseObjectsPlugin.hasUsablePosition_(sat)) {
         continue;
       }
 

@@ -157,3 +157,43 @@ describe('lookSpanSeconds', () => {
     expect(lookSpanSeconds(oem(START - 5000), true, timeManager, 2)).toBe(0);
   });
 });
+
+describe('LookAnglesPlugin.pushLookByType_', () => {
+  const sample = (type: TearrType, extra: Record<string, unknown> = {}) => ({ time: 't', az: 1, el: 2, rng: 3, objName: 'S', type, ...extra });
+
+  it.each([
+    ['RISE', TearrType.RISE, true, false],
+    ['SET', TearrType.SET, true, false],
+    ['MAX_EL', TearrType.MAX_EL, false, true],
+  ])('appends one %s row and sets the max-elevation flag accordingly', (_name, type, flagBefore, flagAfter) => {
+    const looks: unknown[] = [];
+    const row = sample(type);
+
+    expect(L.pushLookByType_(looks, row, flagBefore)).toBe(flagAfter);
+    expect(looks).toEqual([row]);
+  });
+
+  it('splits RISE_AND_MAX_EL into a rise row that keeps the mask flag and a max-el row that drops it', () => {
+    const looks: Array<{ type: TearrType; maskLimited?: boolean }> = [];
+
+    expect(L.pushLookByType_(looks, sample(TearrType.RISE_AND_MAX_EL, { maskLimited: true }), false)).toBe(true);
+    expect(looks.map((l) => l.type)).toEqual([TearrType.RISE, TearrType.MAX_EL]);
+    expect(looks.map((l) => l.maskLimited)).toEqual([true, false]);
+  });
+
+  it('splits MAX_EL_AND_SET into a max-el row without the mask flag followed by a set row, and clears the flag', () => {
+    const looks: Array<{ type: TearrType; maskLimited?: boolean }> = [];
+
+    expect(L.pushLookByType_(looks, sample(TearrType.MAX_EL_AND_SET, { maskLimited: true }), true)).toBe(false);
+    expect(looks.map((l) => l.type)).toEqual([TearrType.MAX_EL, TearrType.SET]);
+    expect(looks.map((l) => l.maskLimited)).toEqual([false, true]);
+  });
+
+  it.each([true, false])('appends other samples unchanged and keeps the flag at %s', (flag) => {
+    const looks: unknown[] = [];
+    const row = sample(undefined as unknown as TearrType);
+
+    expect(L.pushLookByType_(looks, row, flag)).toBe(flag);
+    expect(looks).toEqual([row]);
+  });
+});

@@ -484,26 +484,18 @@ export class CreateSat extends KeepTrackPlugin {
 
     const meanmo = Number.parseFloat(meanmoEl.value);
     const ecen = Number.parseInt(parseEccentricityField(ecenEl.value) ?? '', 10) / 1e7;
-    const meana = Number.parseFloat((getEl(`${CreateSat.elementPrefix}-meana`, true) as HTMLInputElement | null)?.value ?? '');
+    const meana = CreateSat.readMeanAnomaly_();
 
-    const outputs = {
-      apogeeEl: getEl(`${CreateSat.elementPrefix}-calc-apogee`) as HTMLInputElement,
-      perigeeEl: getEl(`${CreateSat.elementPrefix}-calc-perigee`) as HTMLInputElement,
-      smaEl: getEl(`${CreateSat.elementPrefix}-calc-sma`) as HTMLInputElement,
-      velocityEl: getEl(`${CreateSat.elementPrefix}-calc-velocity`) as HTMLInputElement,
-    };
+    const outputs = CreateSat.getDerivedOutputEls_();
     const noteEl = getEl(`${CreateSat.elementPrefix}-calc-note`, true);
 
     // Invalid input blanks the readout and says why, instead of leaving the last good (or a meaningless) number.
-    if ((ecenEl.value.trim() !== '' && Number.isNaN(ecen)) || ecen < 0 || ecen >= 1) {
+    if (CreateSat.isEccentricityInvalid_(ecenEl.value, ecen)) {
       CreateSat.clearCalculated_(outputs, noteEl, 'calcInvalidEccentricity');
 
       return;
     }
-    if (Number.isNaN(meanmo) || meanmo <= 0) {
-      return;
-    }
-    if (Number.isNaN(ecen)) {
+    if (CreateSat.isUnusableInput_(meanmo, ecen)) {
       return;
     }
 
@@ -516,6 +508,27 @@ export class CreateSat extends KeepTrackPlugin {
     }
     CreateSat.showCalcNote_(noteEl, null);
     CreateSat.writeDerivedOutputs_(outputs, derived);
+  }
+
+  private static isUnusableInput_(meanmo: number, ecen: number): boolean {
+    return Number.isNaN(meanmo) || meanmo <= 0 || Number.isNaN(ecen);
+  }
+
+  private static readMeanAnomaly_(): number {
+    return Number.parseFloat((getEl(`${CreateSat.elementPrefix}-meana`, true) as HTMLInputElement | null)?.value ?? '');
+  }
+
+  private static getDerivedOutputEls_(): DerivedOutputEls_ {
+    return {
+      apogeeEl: getEl(`${CreateSat.elementPrefix}-calc-apogee`) as HTMLInputElement,
+      perigeeEl: getEl(`${CreateSat.elementPrefix}-calc-perigee`) as HTMLInputElement,
+      smaEl: getEl(`${CreateSat.elementPrefix}-calc-sma`) as HTMLInputElement,
+      velocityEl: getEl(`${CreateSat.elementPrefix}-calc-velocity`) as HTMLInputElement,
+    };
+  }
+
+  private static isEccentricityInvalid_(rawValue: string, ecen: number): boolean {
+    return (rawValue.trim() !== '' && Number.isNaN(ecen)) || ecen < 0 || ecen >= 1;
   }
 
   private static showCalcNote_(noteEl: HTMLElement | null, key: string | null): void {
@@ -1066,11 +1079,7 @@ export class CreateSat extends KeepTrackPlugin {
 
       if (!obj?.isSatellite()) {
         // Name the field and the reason instead of a bare "Invalid satellite object".
-        request.onFieldError({
-          id: 'scc',
-          fields: ['scc'],
-          message: t7e('plugins.CreateSat.errorMsgs.noradIdNoSlot' as T7eKey).replace('{id}', inputParams.scc.trim()),
-        });
+        CreateSat.reportNoSlot_(request);
 
         return;
       }
@@ -1133,21 +1142,49 @@ export class CreateSat extends KeepTrackPlugin {
 
       CreateSat.announceCreated_(request, satId);
     } catch (error) {
-      // ootk rejects an out-of-range element with a ParseError; name the field and its range instead.
-      const fieldError = fieldErrorFromException(error);
-
-      if (fieldError) {
-        request.onFieldError(fieldError);
-
-        return;
-      }
-      const reason = error instanceof Error ? error.message : String(error);
-
-      errorManagerInstance.warn(t7e('plugins.CreateSat.errorMsgs.createFailed' as T7eKey).replace('{error}', reason));
+      CreateSat.reportSubmitFailure_(request, error);
     }
   }
 
+  private static reportSubmitFailure_(request: CreateRequest, error: unknown): void {
+    // ootk rejects an out-of-range element with a ParseError; name the field and its range instead.
+    const fieldError = fieldErrorFromException(error);
+
+    if (fieldError) {
+      request.onFieldError(fieldError);
+
+      return;
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+
+    errorManagerInstance.warn(t7e('plugins.CreateSat.errorMsgs.createFailed' as T7eKey).replace('{error}', reason));
+  }
+
   /** Returns true when the slot is occupied and the submit was handled (error, or a confirm dialog opened). */
+  private static reportNoSlot_(request: CreateRequest): void {
+    request.onFieldError({
+      id: 'scc',
+      fields: ['scc'],
+      message: t7e('plugins.CreateSat.errorMsgs.noradIdNoSlot' as T7eKey).replace('{id}', request.params.scc.trim()),
+    });
+  }
+
+  private static isSlotUnchanged_(
+    current: unknown,
+    sat: Satellite,
+    old: { oldTle1: string; oldTle2: string; oldIdentity: string },
+    request: CreateRequest,
+    formSnapshot: string
+  ): boolean {
+    return (
+      current === sat &&
+      sat.tle1 === old.oldTle1 &&
+      sat.tle2 === old.oldTle2 &&
+      JSON.stringify([sat.name, sat.country, sat.active]) === old.oldIdentity &&
+      request.snapshot() === formSnapshot
+    );
+  }
+
   private static handleOccupiedSlot_(request: CreateRequest, sat: Satellite, satId: number, confirmedObject?: Satellite): boolean {
     if (!((sat.active || sat.country !== 'ANALSAT') && confirmedObject !== sat)) {
       return false;
@@ -1157,11 +1194,7 @@ export class CreateSat extends KeepTrackPlugin {
     const inputParams = request.params;
 
     if (request.quiet) {
-      request.onFieldError({
-        id: 'scc',
-        fields: ['scc'],
-        message: t7e('plugins.CreateSat.errorMsgs.noradIdNoSlot' as T7eKey).replace('{id}', inputParams.scc.trim()),
-      });
+      CreateSat.reportNoSlot_(request);
 
       return true;
     }
@@ -1178,12 +1211,7 @@ export class CreateSat extends KeepTrackPlugin {
         }
         used = true;
         const current = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
-        const unchanged =
-          current === sat &&
-          sat.tle1 === oldTle1 &&
-          sat.tle2 === oldTle2 &&
-          JSON.stringify([sat.name, sat.country, sat.active]) === oldIdentity &&
-          request.snapshot() === formSnapshot;
+        const unchanged = CreateSat.isSlotUnchanged_(current, sat, { oldTle1, oldTle2, oldIdentity }, request, formSnapshot);
 
         if (!unchanged) {
           ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.confirm.changed' as T7eKey), ToastMsgType.caution);

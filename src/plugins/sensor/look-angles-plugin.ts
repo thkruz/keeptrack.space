@@ -762,9 +762,6 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tdT,
     entry,
     timeManagerInstance,
-    tdE,
-    tdA,
-    tdR,
     tdType,
     tdV,
     showOptical,
@@ -796,10 +793,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       tdT.appendChild(document.createTextNode(shownTime));
 
-      // Create click listener
-      tr.addEventListener('click', () => {
-        timeManagerInstance.changeSimulationTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
-      });
+      LookAnglesPlugin.bindRowClick_(tr, entry, timeManagerInstance);
 
       if (tdType) {
         tdType = tr.insertCell();
@@ -808,18 +802,26 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       tr.insertCell().appendChild(document.createTextNode(durationSec === null ? '' : `${durationSec} s`));
 
-      tdE = tr.insertCell();
-      tdE.appendChild(document.createTextNode(entry.el?.toFixed(1) ?? 'Unknown'));
-      tdA = tr.insertCell();
-      tdA.appendChild(document.createTextNode(entry.az?.toFixed(0) ?? 'Unknown'));
-      tdR = tr.insertCell();
-      tdR.appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? 'Unknown'));
+      LookAnglesPlugin.appendMeasureCells_(tr, entry);
       tdV = tr.insertCell();
       // Geometric only: every listed row is in the sensor's view (minEl may be below 0). Lighting is in the next columns.
       LookAnglesPlugin.appendVerdictCell_(tdV, true, l('msgs.yes'), l('msgs.no'));
 
       LookAnglesPlugin.appendLightingCells_(tr, entry, showOptical);
     }
+  }
+
+  private static appendMeasureCells_(tr: HTMLTableRowElement, entry: LookAngleData): void {
+    tr.insertCell().appendChild(document.createTextNode(entry.el?.toFixed(1) ?? 'Unknown'));
+    tr.insertCell().appendChild(document.createTextNode(entry.az?.toFixed(0) ?? 'Unknown'));
+    tr.insertCell().appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? 'Unknown'));
+  }
+
+  private static bindRowClick_(tr: HTMLTableRowElement, entry: LookAngleData, timeManagerInstance: TimeManager): void {
+    // Create click listener
+    tr.addEventListener('click', () => {
+      timeManagerInstance.changeSimulationTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
+    });
   }
 
   private static fillTypeCell_(tdType: HTMLTableCellElement, entry: LookAngleData): void {

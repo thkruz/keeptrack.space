@@ -355,6 +355,60 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
   }
 
+  private lookSpanSeconds_(sat: Satellite, isOemSat: boolean, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): number {
+    return isOemSat
+      ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
+      : this.lengthOfLookAngles_ * 24 * 60 * 60;
+  }
+
+  /** Skip if satellite is above the max range of the sensor (not applicable for OEM satellites without perigee). */
+  private static isBeyondSensorRange_(sat: Satellite, sensor: DetailedSensor, isOemSat: boolean): boolean {
+    return !isOemSat && sensor.maxRng < sat.perigee && (!sensor.maxRng2 || sensor.maxRng2 < sat.perigee);
+  }
+
+  private scanSensor_(
+    sat: Satellite,
+    sensor: DetailedSensor,
+    {
+      isOemSat,
+      satrec,
+      maxSeconds,
+      orbitalPeriod,
+      isHighOrbit,
+    }: { isOemSat: boolean; satrec: Satellite['satrec'] | null; maxSeconds: number; orbitalPeriod: number; isHighOrbit: boolean },
+    multiSiteArray: TearrData[]
+  ): void {
+    const timeManagerInstance = ServiceLocator.getTimeManager();
+
+    SensorManager.updateSensorUiStyling([sensor]);
+    let offset = 0;
+
+    for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
+      offset = i * 1000; // Offset in seconds (msec * 1000)
+      const now = timeManagerInstance.getOffsetTimeObj(offset);
+
+      const multiSitePass = isOemSat
+        ? MultiSensorLookAnglesPlugin.sampleOem_(sat as unknown as OemSatellite, now, sensor)
+        : MultiSensorLookAnglesPlugin.propagateMultiSite_(now, satrec!, sensor);
+
+      if (!multiSitePass) {
+        continue; // outside ephemeris range
+      }
+
+      if (multiSitePass.time !== '') {
+        MultiSensorLookAnglesPlugin.annotatePass_(multiSitePass, sat, isOemSat, now, sensor);
+        multiSiteArray.push(multiSitePass);
+
+        // Jump ahead to avoid redundant calculations within the same pass
+        if (isHighOrbit) {
+          i += orbitalPeriod * 60 * 0.1;
+        } else {
+          i += orbitalPeriod * 60 * 0.75;
+        }
+      }
+    }
+  }
+
   private getlookanglesMultiSite_(sat: Satellite, sensors?: DetailedSensor[]): void {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
@@ -381,45 +435,16 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     const { orbitalPeriod, isHighOrbit } = MultiSensorLookAnglesPlugin.estimateOrbit_(sat, satrec);
 
     // Cap loop to OEM ephemeris end time so we don't propagate beyond available data
-    const maxSeconds = isOemSat
-      ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
-      : this.lengthOfLookAngles_ * 24 * 60 * 60;
+    const maxSeconds = this.lookSpanSeconds_(sat, isOemSat, timeManagerInstance);
 
     const multiSiteArray = <TearrData[]>[];
 
     for (const sensor of sensors) {
-      // Skip if satellite is above the max range of the sensor (not applicable for OEM satellites without perigee)
-      if (!isOemSat && sensor.maxRng < sat.perigee && (!sensor.maxRng2 || sensor.maxRng2 < sat.perigee)) {
+      if (MultiSensorLookAnglesPlugin.isBeyondSensorRange_(sat, sensor, isOemSat)) {
         continue;
       }
 
-      SensorManager.updateSensorUiStyling([sensor]);
-      let offset = 0;
-
-      for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
-        offset = i * 1000; // Offset in seconds (msec * 1000)
-        const now = timeManagerInstance.getOffsetTimeObj(offset);
-
-        const multiSitePass = isOemSat
-          ? MultiSensorLookAnglesPlugin.sampleOem_(sat as unknown as OemSatellite, now, sensor)
-          : MultiSensorLookAnglesPlugin.propagateMultiSite_(now, satrec!, sensor);
-
-        if (!multiSitePass) {
-          continue; // outside ephemeris range
-        }
-
-        if (multiSitePass.time !== '') {
-          MultiSensorLookAnglesPlugin.annotatePass_(multiSitePass, sat, isOemSat, now, sensor);
-          multiSiteArray.push(multiSitePass);
-
-          // Jump ahead to avoid redundant calculations within the same pass
-          if (isHighOrbit) {
-            i += orbitalPeriod * 60 * 0.1;
-          } else {
-            i += orbitalPeriod * 60 * 0.75;
-          }
-        }
-      }
+      this.scanSensor_(sat, sensor, { isOemSat, satrec, maxSeconds, orbitalPeriod, isHighOrbit }, multiSiteArray);
     }
 
     multiSiteArray.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
@@ -545,11 +570,21 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     tr.setAttribute('class', 'link');
     tr.insertCell().appendChild(document.createTextNode(dateFormat(entry.time, 'isoDateTime', true)));
+    MultiSensorLookAnglesPlugin.appendMeasureCells_(tr, entry);
+    tr.insertCell().appendChild(document.createTextNode(sensor.uiName ?? sensor.shortName ?? sensor.objName ?? ''));
+    MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.visible === true, l('msgs.yes'), l('msgs.no'));
+    MultiSensorLookAnglesPlugin.appendLightingCells_(tr, entry, showOptical);
+
+    return tr;
+  }
+
+  private static appendMeasureCells_(tr: HTMLTableRowElement, entry: TearrData): void {
     tr.insertCell().appendChild(document.createTextNode(entry.el?.toFixed(1) ?? l('msgs.na')));
     tr.insertCell().appendChild(document.createTextNode(entry.az?.toFixed(0) ?? l('msgs.na')));
     tr.insertCell().appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? l('msgs.na')));
-    tr.insertCell().appendChild(document.createTextNode(sensor.uiName ?? sensor.shortName ?? sensor.objName ?? ''));
-    MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.visible === true, l('msgs.yes'), l('msgs.no'));
+  }
+
+  private static appendLightingCells_(tr: HTMLTableRowElement, entry: TearrData, showOptical: boolean): void {
     if (typeof entry.sunlit !== 'boolean') {
       tr.insertCell().appendChild(document.createTextNode('-'));
     } else {
@@ -562,8 +597,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
         tr.insertCell().appendChild(document.createTextNode('-'));
       }
     }
-
-    return tr;
   }
 
   private static appendVerdictCell_(cell: HTMLTableCellElement, ok: boolean, yes: string, no: string): void {

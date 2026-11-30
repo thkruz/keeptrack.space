@@ -67,6 +67,11 @@ function checkWalkerPattern_(total: number, planes: number, phasing: number): Wa
   if (total % planes !== 0) {
     return { code: 'divisible' };
   }
+
+  return checkWalkerPhasing_(planes, phasing);
+}
+
+function checkWalkerPhasing_(planes: number, phasing: number): WalkerError | null {
   if (!Number.isInteger(phasing) || phasing < 0 || phasing >= planes) {
     return { code: 'phasing', detail: { max: planes - 1 } };
   }

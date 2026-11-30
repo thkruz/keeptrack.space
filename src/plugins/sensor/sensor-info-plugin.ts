@@ -20,6 +20,19 @@ import './sensor-info.css';
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
 const b = (key: string): string => t7e(`plugins.SensorInfoPlugin.buttons.${key}` as Parameters<typeof t7e>[0]);
 
+const SENSOR_INFO_IDS_ = [
+  'sensor-latitude',
+  'sensor-longitude',
+  'sensor-minazimuth',
+  'sensor-maxazimuth',
+  'sensor-minelevation',
+  'sensor-maxelevation',
+  'sensor-minrange',
+  'sensor-maxrange',
+  'sensor-band',
+  'sensor-beamwidth',
+];
+
 export class SensorInfoPlugin extends KeepTrackPlugin {
   readonly id = 'SensorInfoPlugin';
   dependencies_ = [];
@@ -318,31 +331,24 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
   }
 
   private static getInfoElements_() {
-    const sensorLatitudeElement = getEl('sensor-latitude');
-    const sensorLongitudeElement = getEl('sensor-longitude');
-    const sensorMinAzimuthElement = getEl('sensor-minazimuth');
-    const sensorMaxAzimuthElement = getEl('sensor-maxazimuth');
-    const sensorMinElevationElement = getEl('sensor-minelevation');
-    const sensorMaxElevationElement = getEl('sensor-maxelevation');
-    const sensorMinRangeElement = getEl('sensor-minrange');
-    const sensorMaxRangeElement = getEl('sensor-maxrange');
-    const sensorBandElement = getEl('sensor-band');
-    const beamwidthElement = getEl('sensor-beamwidth');
+    const found = SENSOR_INFO_IDS_.map((id) => getEl(id));
 
-    if (
-      !sensorLatitudeElement ||
-      !sensorLongitudeElement ||
-      !sensorMinAzimuthElement ||
-      !sensorMaxAzimuthElement ||
-      !sensorMinElevationElement ||
-      !sensorMaxElevationElement ||
-      !sensorMinRangeElement ||
-      !sensorMaxRangeElement ||
-      !sensorBandElement ||
-      !beamwidthElement
-    ) {
+    if (found.some((el) => !el)) {
       return null;
     }
+
+    const [
+      sensorLatitudeElement,
+      sensorLongitudeElement,
+      sensorMinAzimuthElement,
+      sensorMaxAzimuthElement,
+      sensorMinElevationElement,
+      sensorMaxElevationElement,
+      sensorMinRangeElement,
+      sensorMaxRangeElement,
+      sensorBandElement,
+      beamwidthElement,
+    ] = found as HTMLElement[];
 
     return {
       sensorLatitudeElement,
@@ -371,18 +377,21 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
   private static writeBand_(sensorBandElement: HTMLElement, beamwidthElement: HTMLElement, firstSensor: DetailedSensor): void {
     if (firstSensor.type === SpaceObjectType.OPTICAL || firstSensor.type === SpaceObjectType.OBSERVER) {
-      hideEl(sensorBandElement?.parentElement ?? '');
-      hideEl(beamwidthElement?.parentElement ?? '');
+      hideEl(sensorBandElement.parentElement ?? '');
+      hideEl(beamwidthElement.parentElement ?? '');
     } else {
-      showEl(sensorBandElement?.parentElement ?? '');
+      showEl(sensorBandElement.parentElement ?? '');
       sensorBandElement.innerHTML = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
+      SensorInfoPlugin.writeBeamwidth_(beamwidthElement, firstSensor);
+    }
+  }
 
-      if (firstSensor instanceof DetailedSensor) {
-        showEl(beamwidthElement?.parentElement ?? '');
-        beamwidthElement.innerHTML = firstSensor.beamwidth ? `${firstSensor.beamwidth.toFixed(1).toString()}°` : l('unknown');
-      } else {
-        hideEl(beamwidthElement?.parentElement ?? '');
-      }
+  private static writeBeamwidth_(beamwidthElement: HTMLElement, firstSensor: DetailedSensor): void {
+    if (firstSensor instanceof DetailedSensor) {
+      showEl(beamwidthElement.parentElement ?? '');
+      beamwidthElement.innerHTML = firstSensor.beamwidth ? `${firstSensor.beamwidth.toFixed(1).toString()}°` : l('unknown');
+    } else {
+      hideEl(beamwidthElement.parentElement ?? '');
     }
   }
 

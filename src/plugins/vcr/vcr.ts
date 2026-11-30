@@ -61,6 +61,27 @@ const toggleVcrPopover = () => {
   }
 };
 
+const onVcrDocumentClick = (evt: MouseEvent) => {
+  const target = evt.target as Element | null;
+  // A button handler may swap its own icon, detaching the click target before this runs; use the path taken at dispatch (#370).
+  const path = evt.composedPath();
+  const inVcr = path.some((n) => (n as Element).id === 'vcr-container');
+
+  if (target?.closest('#datetime-status')) {
+    toggleVcrPopover();
+  } else if (!inVcr) {
+    closeVcrPopover();
+  }
+};
+const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
+  if (evt.key === 'Escape') {
+    closeVcrPopover();
+  } else if ((evt.key === 'Enter' || evt.key === ' ') && (evt.target as Element | null)?.closest?.('#datetime-status')) {
+    evt.preventDefault();
+    toggleVcrPopover();
+  }
+};
+
 export class VcrPlugin extends KeepTrackPlugin {
   readonly id = 'VcrPlugin';
   dependencies_ = [TopMenu.name];
@@ -162,26 +183,8 @@ export class VcrPlugin extends KeepTrackPlugin {
       status.setAttribute('tabindex', '0');
       status.dataset.vcrToggle = 'true';
     }
-    document.addEventListener('click', (evt) => {
-      const target = evt.target as Element | null;
-      // A button handler may swap its own icon, detaching the click target before this runs; use the path taken at dispatch (#370).
-      const path = evt.composedPath();
-      const inVcr = path.some((n) => (n as Element).id === 'vcr-container');
-
-      if (target?.closest('#datetime-status')) {
-        toggleVcrPopover();
-      } else if (!inVcr) {
-        closeVcrPopover();
-      }
-    });
-    document.addEventListener('keydown', (evt) => {
-      if (evt.key === 'Escape') {
-        closeVcrPopover();
-      } else if ((evt.key === 'Enter' || evt.key === ' ') && (evt.target as Element | null)?.closest?.('#datetime-status')) {
-        evt.preventDefault();
-        toggleVcrPopover();
-      }
-    });
+    document.addEventListener('click', (evt) => onVcrDocumentClick(evt));
+    document.addEventListener('keydown', (evt) => onVcrDocumentKeydown(evt));
   }
 
   verifyTimeControl(): boolean {

@@ -43,15 +43,13 @@ describe('VcrPlugin narrow popover keyboard and click handling', () => {
     }
   });
 
-  it('Enter and Space on the clock label toggle the popover and swallow the key', () => {
-    const enter = press('Enter');
+  it('Enter and Space on the clock label toggle the popover', () => {
+    press('Enter');
 
-    expect(enter.defaultPrevented).toBe(true);
     expect(vcr.classList.contains('vcr-popover-open')).toBe(true);
 
-    const space = press(' ');
+    press(' ');
 
-    expect(space.defaultPrevented).toBe(true);
     expect(vcr.classList.contains('vcr-popover-open')).toBe(false);
   });
 

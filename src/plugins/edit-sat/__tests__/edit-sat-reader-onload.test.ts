@@ -86,8 +86,9 @@ describe('EditSat readerOnLoad_ and rejectSccMismatch_', () => {
 
     it('accepts a file for the selected satellite and ignores leading zeros and case', () => {
       vi.spyOn(catalog(), 'sccNum2Id').mockReturnValue(7);
-      (getEl('es-scc') as HTMLInputElement).value = '25544';
+      (getEl('es-scc') as HTMLInputElement).value = 'T0001';
 
+      expect(p().rejectSccMismatch_('t0001', { id: 7, sccNum: 'T0001' }, catalog())).toBe(false);
       expect(p().rejectSccMismatch_('025544', { id: 7, sccNum: '25544' }, catalog())).toBe(false);
       expect(warn).not.toHaveBeenCalled();
     });

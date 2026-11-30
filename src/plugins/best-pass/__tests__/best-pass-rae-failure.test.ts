@@ -81,6 +81,26 @@ describe('BestPassPlugin sync search records a never-propagating object as faile
     expect(plugin.lastTruncatedIds_).toEqual([]);
   });
 
+  it('keeps processing the next id after one id throws', () => {
+    const second = Object.assign(Object.create(Object.getPrototypeOf(defaultSat)), defaultSat, { sccNum: '44713' });
+
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockImplementation(((id: string) => (id === '25544' ? defaultSat : second)) as never);
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'calcSatrec').mockImplementation((sat) => {
+      if (sat === defaultSat) {
+        throw new Error('bad tle');
+      }
+
+      return {} as never;
+    });
+    const search = vi.spyOn(calculator, 'findPassesForSat').mockReturnValue({ passes: [], truncated: true });
+
+    plugin.findBestPasses_('25544 44713', defaultSensor);
+
+    expect(plugin.lastFailedIds_).toEqual([defaultSat.sccNum]);
+    expect(search).toHaveBeenCalled();
+    expect(plugin.lastTruncatedIds_).toEqual(['44713']);
+  });
+
   it('skips a typed id the catalog cannot resolve without recording a failure', () => {
     vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue(null as never);
     const search = vi.spyOn(calculator, 'findPassesForSat');

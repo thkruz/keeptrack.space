@@ -1,3 +1,4 @@
+import * as materialSelect from '@app/engine/ui/material-select';
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -27,8 +28,12 @@ describe('DebrisScreening menu wiring', () => {
   });
 
   it('marks the side menu and its secondary menu as v13', () => {
+    const init = vi.spyOn(materialSelect, 'initMaterialSelects').mockImplementation(() => undefined);
+
     plugin.markMenusV13_();
 
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(init).toHaveBeenCalledWith(document.getElementById('debris-screening-menu'));
     expect(document.getElementById('debris-screening-menu')!.classList.contains('kt-ui-v13')).toBe(true);
     expect(document.getElementById('debris-screening-menu-secondary')!.classList.contains('kt-ui-v13')).toBe(true);
   });

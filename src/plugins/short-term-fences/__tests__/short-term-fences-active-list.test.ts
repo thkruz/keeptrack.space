@@ -1,4 +1,3 @@
-/* eslint-disable dot-notation */
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -15,7 +14,10 @@ describe('ShortTermFences active list click', () => {
   const fenceB = { objName: 'fence-b' };
 
   const clickOn = (target: HTMLElement): void => {
-    stf['onActiveListClick_']({ target } as unknown as Event);
+    const list = document.getElementById('stf-active-list') as HTMLElement;
+
+    list.replaceChildren(target.parentElement ?? target);
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   };
   const rowButton = (id: string): HTMLElement => {
     const row = document.createElement('div');
@@ -40,7 +42,11 @@ describe('ShortTermFences active list click', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('ignores clicks that are not on a remove button', () => {
-    clickOn(document.createElement('span'));
+    const row = document.createElement('div');
+    const span = document.createElement('span');
+
+    row.appendChild(span);
+    clickOn(span);
 
     expect(sensorManager.removeStf).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();

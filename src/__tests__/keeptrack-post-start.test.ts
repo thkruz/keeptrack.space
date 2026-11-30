@@ -112,6 +112,23 @@ describe('KeepTrack boot steps', () => {
   });
 
   describe('completeBoot_', () => {
+    // completeBoot_ attaches window listeners; record and remove them so they do not leak into other tests.
+    const attached: Array<[string, EventListenerOrEventListenerObject]> = [];
+    const realAdd = window.addEventListener.bind(window);
+
+    beforeEach(() => {
+      vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: EventListenerOrEventListenerObject, opts?: unknown) => {
+        attached.push([type, fn]);
+        realAdd(type, fn, opts as AddEventListenerOptions);
+      }) as typeof window.addEventListener);
+    });
+
+    afterEach(() => {
+      for (const [type, fn] of attached.splice(0)) {
+        window.removeEventListener(type, fn);
+      }
+    });
+
     it('emits the ready events in order, runs onLoadCb, hides the canvas holder and the splash', () => {
       const app = makeApp();
       const initMenuController = vi.fn();

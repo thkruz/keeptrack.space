@@ -31,11 +31,14 @@ describe('PluginManager.selectEnabledDescriptors_', () => {
   });
 
   it('adds an optional descriptor only when its config is enabled, in manifest order', () => {
-    const selected = PM.selectEnabledDescriptors_({ [optional.configKey]: { enabled: true } });
+    const optionals = pluginManifest.filter((d) => !d.alwaysEnabled);
+    const first = optionals[0];
+    const last = optionals[optionals.length - 1];
+    // Enable them in reverse of manifest order so insertion order cannot explain the result
+    const selected = PM.selectEnabledDescriptors_({ [last.configKey]: { enabled: true }, [first.configKey]: { enabled: true } });
 
+    expect(selected).toEqual(pluginManifest.filter((d) => d.alwaysEnabled || d === first || d === last));
     expect(selected).toContain(optional);
-    expect(selected.length).toBe(always.length + 1);
-    expect(pluginManifest.indexOf(selected[selected.length - 1])).toBeGreaterThanOrEqual(0);
   });
 
   it('leaves out an optional descriptor whose config is disabled', () => {

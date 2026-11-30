@@ -104,7 +104,9 @@ describe('SatConstellations filtering and wiring', () => {
       expect(sc.matchesFilters_(makeSat(1, { apogee: 900, perigee: 900 }), criteria)).toBe(false);
       expect(sc.matchesFilters_(makeSat(1, { rightAscension: 49 }), criteria)).toBe(false);
       expect(sc.matchesFilters_(makeSat(1, { rightAscension: 151 }), criteria)).toBe(false);
-      expect(sc.matchesFilters_(makeSat(1, { inclination: 40, apogee: 400, perigee: 400, rightAscension: 150 }), criteria)).toBe(true);
+      // every minimum and every maximum is inclusive
+      expect(sc.matchesFilters_(makeSat(1, { inclination: 40, apogee: 400, perigee: 400, rightAscension: 50 }), criteria)).toBe(true);
+      expect(sc.matchesFilters_(makeSat(1, { inclination: 60, apogee: 600, perigee: 600, rightAscension: 150 }), criteria)).toBe(true);
     });
 
     it('applies the name regex only when one is set', () => {

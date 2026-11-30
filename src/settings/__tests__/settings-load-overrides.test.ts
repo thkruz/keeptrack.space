@@ -43,13 +43,12 @@ describe('SettingsManager.loadOverrides_', () => {
 
   it('does not treat a category key as a flat override a second time', () => {
     const settings = makeSettings();
-    const keysBefore = Object.keys(settings.graphics);
+    const merge = vi.spyOn(settings, 'deepMerge');
 
     settings.loadOverrides_({ graphics: { isEarthGrayScale: true } });
 
-    // A flat pass would overwrite the category with the partial override object and drop most keys.
-    expect(keysBefore.length).toBeGreaterThan(5);
-    expect(Object.keys(settings.graphics)).toEqual(expect.arrayContaining(keysBefore));
+    // The category pass merges once; a flat pass over the same key would merge a second time.
+    expect(merge).toHaveBeenCalledTimes(1);
   });
 
   describe('minLogLevel', () => {

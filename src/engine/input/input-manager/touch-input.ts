@@ -193,6 +193,10 @@ export class TouchInput {
       }
     }
 
+    this.updateForRemainingTouches_(evt, mainCameraInstance);
+  }
+
+  private updateForRemainingTouches_(evt: TouchEvent, mainCameraInstance: Camera): void {
     // A finger lifted but two or more remain: re-anchor the pinch to the surviving pair
     // so zoom and roll don't jump when the pair geometry changes
     if (evt.touches?.length >= 2) {

@@ -1,5 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { CameraState } from '@app/engine/camera/state/camera-state';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -36,16 +37,7 @@ export class MouseInput {
     const clearLinesDOM = getEl('clear-lines-rmb');
     const toggleTimeDOM = getEl('toggle-time-rmb');
 
-    if (settingsManager.disableZoomControls || settingsManager.disableNormalEvents) {
-      const stopWheelZoom = (event: Event) => {
-        if (this.keyboard_.getKey('Control')) {
-          event.preventDefault();
-        }
-      };
-
-      KeepTrack.getInstance().containerRoot.addEventListener('mousewheel', stopWheelZoom, { passive: false });
-      KeepTrack.getInstance().containerRoot.addEventListener('DOMMouseScroll', stopWheelZoom, { passive: false });
-    }
+    this.bindWheelZoomBlockers_();
 
     if (settingsManager.disableWindowScroll || settingsManager.disableNormalEvents) {
       /*
@@ -61,6 +53,58 @@ export class MouseInput {
     }
 
     this.mouseMoveTimeout = -1;
+    this.bindCanvasPointerPresence_(canvasDOM);
+
+    if (!settingsManager.disableUI) {
+      this.bindUiEvents_(canvasDOM, rightBtnMenuDOM, [toggleTimeDOM, resetCameraDOM, clearScreenDOM, clearLinesDOM]);
+    }
+
+    if (!settingsManager.disableCameraControls) {
+      this.bindCameraMouseDown_();
+      this.bindCameraMouseUp_();
+    }
+
+    if (settingsManager.disableUI) {
+      this.bindHoverBoxHideOnWheel_(canvasDOM, satHoverBoxDOM);
+    }
+
+    this.bindPopUpDismissClicks_();
+  }
+
+  private bindHoverBoxHideOnWheel_(canvasDOM: HTMLCanvasElement, satHoverBoxDOM: HTMLElement | null): void {
+    canvasDOM.addEventListener('wheel', () => {
+      if (satHoverBoxDOM) {
+        satHoverBoxDOM.style.display = 'none';
+      }
+    });
+  }
+
+  private bindPopUpDismissClicks_(): void {
+    getEl('nav-wrapper', true)?.addEventListener('click', () => {
+      ServiceLocator.getInputManager().hidePopUps();
+    });
+    getEl('nav-footer', true)?.addEventListener('click', () => {
+      ServiceLocator.getInputManager().hidePopUps();
+    });
+    getEl('ui-wrapper', true)?.addEventListener('click', () => {
+      ServiceLocator.getInputManager().hidePopUps();
+    });
+  }
+
+  private bindWheelZoomBlockers_(): void {
+    if (settingsManager.disableZoomControls || settingsManager.disableNormalEvents) {
+      const stopWheelZoom = (event: Event) => {
+        if (this.keyboard_.getKey('Control')) {
+          event.preventDefault();
+        }
+      };
+
+      KeepTrack.getInstance().containerRoot.addEventListener('mousewheel', stopWheelZoom, { passive: false });
+      KeepTrack.getInstance().containerRoot.addEventListener('DOMMouseScroll', stopWheelZoom, { passive: false });
+    }
+  }
+
+  private bindCanvasPointerPresence_(canvasDOM: HTMLCanvasElement): void {
     canvasDOM.addEventListener('mouseleave', () => {
       ServiceLocator.getInputManager().isPointerOverCanvas = false;
       ServiceLocator.getHoverManager()?.clearHover();
@@ -74,149 +118,145 @@ export class MouseInput {
       settingsManager.lastInteractionTime = Date.now();
       ServiceLocator.getInputManager().markPickActivity();
     });
+  }
 
-    if (!settingsManager.disableUI) {
-      canvasDOM.addEventListener('wheel', (evt: WheelEvent) => {
-        this.canvasWheel_(evt);
-        settingsManager.lastInteractionTime = Date.now();
+  private bindUiEvents_(canvasDOM: HTMLCanvasElement, rightBtnMenuDOM: HTMLElement, extraRmbTargets: (HTMLElement | null)[]): void {
+    canvasDOM.addEventListener('wheel', (evt: WheelEvent) => {
+      this.canvasWheel_(evt);
+      settingsManager.lastInteractionTime = Date.now();
+    });
+
+    if (!settingsManager.isMobileModeEnabled) {
+      canvasDOM.addEventListener('click', (e: MouseEvent) => {
+        this.canvasClick_(e);
       });
+      canvasDOM.addEventListener('mousedown', (e: MouseEvent) => {
+        this.canvasMouseDown_(e);
+        ServiceLocator.getInputManager().markPickActivity();
+      });
+      canvasDOM.addEventListener('mouseup', (e: MouseEvent) => {
+        this.canvasMouseUp_(e);
+      });
+    }
 
-      if (!settingsManager.isMobileModeEnabled) {
-        canvasDOM.addEventListener('click', (e: MouseEvent) => {
-          this.canvasClick_(e);
-        });
-        canvasDOM.addEventListener('mousedown', (e: MouseEvent) => {
-          this.canvasMouseDown_(e);
-          ServiceLocator.getInputManager().markPickActivity();
-        });
-        canvasDOM.addEventListener('mouseup', (e: MouseEvent) => {
-          this.canvasMouseUp_(e);
-        });
+    // Escape dismisses the right-click menu
+    window.addEventListener('keydown', (e: KeyboardEvent) => this.dismissRmbMenuOnEscape_(e));
+
+    // One Escape rule: the first press closes whatever is open (search, right-click menu,
+    // drawer, dialog); the next press, from the bare scene, deselects the object.
+    // Capture phase so the state is read before the other Escape handlers close things.
+    window.addEventListener('keydown', (e: KeyboardEvent) => this.deselectOnEscape_(e), true);
+
+    this.bindRmbClickTargets_(extraRmbTargets);
+    this.bindRmbMenuHover_(canvasDOM, rightBtnMenuDOM);
+  }
+
+  private bindRmbClickTargets_(extraRmbTargets: (HTMLElement | null)[]): void {
+    // Create Event Listeners for Right Menu Buttons.
+    // Single-action items (no submenu) are clicked directly on their L1 element.
+    // A group's own submenu gets no listener: its members already have one, and a click
+    // bubbling to the group as well would fire the action twice.
+    const rmbClickTargets = ServiceLocator.getInputManager()
+      .rmbMenuItems.filter((item) => !item.isGroup)
+      .map(({ elementIdL1, elementIdL2 }) => (elementIdL2 ? getEl(elementIdL2, true) : getEl(elementIdL1, true)))
+      .concat(extraRmbTargets);
+
+    // A built-in moved into a group is also a registered item; listen once per element.
+    Array.from(new Set(rmbClickTargets)).forEach((el) => {
+      el?.addEventListener('click', (e: MouseEvent) => {
+        // If the element is hiddeen ignore the click
+        if (el.style.display === 'none') {
+          return;
+        }
+        this.rmbMenuActions_(e);
+      });
+    });
+  }
+
+  private bindRmbMenuHover_(canvasDOM: HTMLCanvasElement, rightBtnMenuDOM: HTMLElement): void {
+    ServiceLocator.getInputManager().rmbMenuItems.forEach((item) => {
+      // Group members sit inside their group's submenu, which opens from the group's entry.
+      if (isContextMenuGroupMember(item)) {
+        return;
+      }
+      const { elementIdL1, elementIdL2 } = item;
+      const el1 = getEl(elementIdL1, true);
+      const el2 = elementIdL2 ? getEl(elementIdL2, true) : null;
+
+      if (!el1 || (elementIdL2 && !el2)) {
+        errorManagerInstance.warn(t7e('errorMsgs.rmbMenuMissingElements').replace('{ids}', `${elementIdL1}, ${elementIdL2}`));
+
+        return;
       }
 
-      // Escape dismisses the right-click menu
-      window.addEventListener('keydown', (e: KeyboardEvent) => this.dismissRmbMenuOnEscape_(e));
-
-      // One Escape rule: the first press closes whatever is open (search, right-click menu,
-      // drawer, dialog); the next press, from the bare scene, deselects the object.
-      // Capture phase so the state is read before the other Escape handlers close things.
-      window.addEventListener('keydown', (e: KeyboardEvent) => this.deselectOnEscape_(e), true);
-
-      // Create Event Listeners for Right Menu Buttons.
-      // Single-action items (no submenu) are clicked directly on their L1 element.
-      // A group's own submenu gets no listener: its members already have one, and a click
-      // bubbling to the group as well would fire the action twice.
-      const rmbClickTargets = ServiceLocator.getInputManager()
-        .rmbMenuItems.filter((item) => !item.isGroup)
-        .map(({ elementIdL1, elementIdL2 }) => (elementIdL2 ? getEl(elementIdL2, true) : getEl(elementIdL1, true)))
-        .concat([toggleTimeDOM, resetCameraDOM, clearScreenDOM, clearLinesDOM]);
-
-      // A built-in moved into a group is also a registered item; listen once per element.
-      Array.from(new Set(rmbClickTargets)).forEach((el) => {
-        el?.addEventListener('click', (e: MouseEvent) => {
-          // If the element is hiddeen ignore the click
-          if (el.style.display === 'none') {
-            return;
-          }
-          this.rmbMenuActions_(e);
-        });
-      });
-
-      ServiceLocator.getInputManager().rmbMenuItems.forEach((item) => {
-        // Group members sit inside their group's submenu, which opens from the group's entry.
-        if (isContextMenuGroupMember(item)) {
-          return;
-        }
-        const { elementIdL1, elementIdL2 } = item;
-        const el1 = getEl(elementIdL1, true);
-        const el2 = elementIdL2 ? getEl(elementIdL2, true) : null;
-
-        if (!el1 || (elementIdL2 && !el2)) {
-          errorManagerInstance.warn(t7e('errorMsgs.rmbMenuMissingElements').replace('{ids}', `${elementIdL1}, ${elementIdL2}`));
-
-          return;
-        }
-
-        el1.addEventListener('mouseenter', () => {
-          ServiceLocator.getInputManager().clearRMBSubMenu();
-          if (el2) {
-            InputManager.showDropdownSubMenu(rightBtnMenuDOM, el2, canvasDOM, el1);
-          }
-        });
-        el2?.addEventListener('mouseleave', () => {
-          el2.style.display = 'none';
-        });
-      });
-    }
-
-    if (!settingsManager.disableCameraControls) {
-      // prettier-ignore
-      window.addEventListener('mousedown', (evt) => {
-        const cameraState = (ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera()).state;
-
-        /*
-         * Camera Manager Events
-         * Middle Mouse Button MMB
-         */
-        if (evt.button === 1) {
-          cameraState.localRotateStartPosition = cameraState.localRotateCurrent;
-          if (this.keyboard_.getKey('Shift')) {
-            cameraState.isLocalRotateRoll = true;
-            cameraState.isLocalRotateYaw = false;
-          } else {
-            cameraState.isLocalRotateRoll = false;
-            cameraState.isLocalRotateYaw = true;
-          }
-
-          evt.preventDefault();
-        }
-
-        // Right Mouse Button RMB
-        if (evt.button === 2 && (this.keyboard_.getKey('Shift') || this.keyboard_.getKey('Control'))) {
-          cameraState.panStartPosition = cameraState.panCurrent;
-          if (this.keyboard_.getKey('Shift')) {
-            cameraState.isScreenPan = false;
-            cameraState.isWorldPan = true;
-          } else {
-            cameraState.isScreenPan = true;
-            cameraState.isWorldPan = false;
-          }
+      el1.addEventListener('mouseenter', () => {
+        ServiceLocator.getInputManager().clearRMBSubMenu();
+        if (el2) {
+          InputManager.showDropdownSubMenu(rightBtnMenuDOM, el2, canvasDOM, el1);
         }
       });
-    }
-
-    if (!settingsManager.disableCameraControls) {
-      window.addEventListener('mouseup', (evt: MouseEvent) => {
-        const cameraState = (ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera()).state;
-
-        // Camera Manager Events
-        if (evt.button === 1) {
-          cameraState.isLocalRotateRoll = false;
-          cameraState.isLocalRotateYaw = false;
-        }
-        if (evt.button === 2) {
-          cameraState.isScreenPan = false;
-          cameraState.isWorldPan = false;
-        }
+      el2?.addEventListener('mouseleave', () => {
+        el2.style.display = 'none';
       });
-    }
-
-    if (settingsManager.disableUI) {
-      canvasDOM.addEventListener('wheel', () => {
-        if (satHoverBoxDOM) {
-          satHoverBoxDOM.style.display = 'none';
-        }
-      });
-    }
-
-    getEl('nav-wrapper', true)?.addEventListener('click', () => {
-      ServiceLocator.getInputManager().hidePopUps();
     });
-    getEl('nav-footer', true)?.addEventListener('click', () => {
-      ServiceLocator.getInputManager().hidePopUps();
+  }
+
+  private bindCameraMouseDown_(): void {
+    window.addEventListener('mousedown', (evt) => {
+      const cameraState = (ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera()).state;
+
+      /*
+       * Camera Manager Events
+       * Middle Mouse Button MMB
+       */
+      if (evt.button === 1) {
+        this.startLocalRotate_(cameraState, evt);
+      }
+
+      // Right Mouse Button RMB
+      if (evt.button === 2 && (this.keyboard_.getKey('Shift') || this.keyboard_.getKey('Control'))) {
+        this.startPan_(cameraState);
+      }
     });
-    getEl('ui-wrapper', true)?.addEventListener('click', () => {
-      ServiceLocator.getInputManager().hidePopUps();
+  }
+
+  private startLocalRotate_(cameraState: CameraState, evt: MouseEvent): void {
+    cameraState.localRotateStartPosition = cameraState.localRotateCurrent;
+    if (this.keyboard_.getKey('Shift')) {
+      cameraState.isLocalRotateRoll = true;
+      cameraState.isLocalRotateYaw = false;
+    } else {
+      cameraState.isLocalRotateRoll = false;
+      cameraState.isLocalRotateYaw = true;
+    }
+
+    evt.preventDefault();
+  }
+
+  private startPan_(cameraState: CameraState): void {
+    cameraState.panStartPosition = cameraState.panCurrent;
+    if (this.keyboard_.getKey('Shift')) {
+      cameraState.isScreenPan = false;
+      cameraState.isWorldPan = true;
+    } else {
+      cameraState.isScreenPan = true;
+      cameraState.isWorldPan = false;
+    }
+  }
+
+  private bindCameraMouseUp_(): void {
+    window.addEventListener('mouseup', (evt: MouseEvent) => {
+      const cameraState = (ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera()).state;
+
+      // Camera Manager Events
+      if (evt.button === 1) {
+        cameraState.isLocalRotateRoll = false;
+        cameraState.isLocalRotateYaw = false;
+      }
+      if (evt.button === 2) {
+        cameraState.isScreenPan = false;
+        cameraState.isWorldPan = false;
+      }
     });
   }
 
@@ -396,6 +436,10 @@ export class MouseInput {
       return;
     }
 
+    this.deselectOnBareScene_(evt);
+  }
+
+  private deselectOnBareScene_(evt: KeyboardEvent): void {
     const target = evt.target instanceof Element ? evt.target : null;
 
     // Typing fields, dialogs and the open drawer keep their own Escape.
@@ -498,47 +542,15 @@ export class MouseInput {
     this.isClickConsumedByRmbDismiss_ = false;
 
     if (!this.dragHasMoved && !isClickConsumed) {
-      /*
-       * if (settingsManager.isMobileModeEnabled) {
-       *   ServiceLocator.getMainCamera().mouseX = isNaN(ServiceLocator.getMainCamera().mouseX) ? 0 : ServiceLocator.getMainCamera().mouseX;
-       *   ServiceLocator.getMainCamera().mouseY = isNaN(ServiceLocator.getMainCamera().mouseY) ? 0 : ServiceLocator.getMainCamera().mouseY;
-       *   this.mouseSat = ServiceLocator.getInputManager().getSatIdFromCoord(ServiceLocator.getMainCamera().mouseX, ServiceLocator.getMainCamera().mouseY);
-       * }
-       */
-      this.clickedSat = this.mouseSat;
-      if (evt.button === 0) {
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
-        const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
-        const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-        // Ctrl + Left Click assigns the clicked object as the secondary (reference)
-        // object - a fast alternative to the right-click "Set Secondary Object" menu.
-        if (this.keyboard_.getKey('Control') && this.clickedSat !== -1) {
-          selectSatManagerInstance?.setSecondarySat(this.clickedSat);
-        } else if (inputCamera.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
-          // Left Mouse Button Clicked
-          if (this.clickedSat !== -1 && !catalogManagerInstance.getObject(this.clickedSat, GetSatType.EXTRA_ONLY)?.isStatic()) {
-            if (userActionGate.allowSelection(this.clickedSat)) {
-              selectSatManagerInstance?.selectSat(this.clickedSat);
-            }
-          }
-        } else if (userActionGate.allowSelection(this.clickedSat)) {
-          selectSatManagerInstance?.selectSat(this.clickedSat);
-        }
-      }
-      if (evt.button === 2) {
-        // Right Mouse Button Clicked
-        if (!this.keyboard_.getKey('Control') && !this.keyboard_.getKey('Shift')) {
-          const rmbCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
-
-          MouseInput.syncPointerToCamera_(evt, rmbCamera);
-          ServiceLocator.getInputManager().openRmbMenu(this.clickedSat, MouseInput.getEventCanvasCoords_(evt) ?? undefined);
-        }
-      }
+      this.handleClickRelease_(evt);
     }
 
     UrlManager.updateURL(true);
 
+    this.endDragRelease_(timeManagerInstance);
+  }
+
+  private endDragRelease_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     // Force the search bar to get repainted because it gets overwritten a lot
     this.dragHasMoved = false;
     const viewportManager = ServiceLocator.getViewportManager();
@@ -554,6 +566,61 @@ export class MouseInput {
 
     if (!settingsManager.disableUI) {
       releasedCamera.autoRotate(false);
+    }
+  }
+
+  private handleClickRelease_(evt: MouseEvent): void {
+    /*
+     * if (settingsManager.isMobileModeEnabled) {
+     *   ServiceLocator.getMainCamera().mouseX = isNaN(ServiceLocator.getMainCamera().mouseX) ? 0 : ServiceLocator.getMainCamera().mouseX;
+     *   ServiceLocator.getMainCamera().mouseY = isNaN(ServiceLocator.getMainCamera().mouseY) ? 0 : ServiceLocator.getMainCamera().mouseY;
+     *   this.mouseSat = ServiceLocator.getInputManager().getSatIdFromCoord(ServiceLocator.getMainCamera().mouseX, ServiceLocator.getMainCamera().mouseY);
+     * }
+     */
+    this.clickedSat = this.mouseSat;
+    if (evt.button === 0) {
+      this.handleLeftClickRelease_();
+    }
+    if (evt.button === 2) {
+      this.handleRightClickRelease_(evt);
+    }
+  }
+
+  private handleLeftClickRelease_(): void {
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+
+    // Ctrl + Left Click assigns the clicked object as the secondary (reference)
+    // object - a fast alternative to the right-click "Set Secondary Object" menu.
+    if (this.keyboard_.getKey('Control') && this.clickedSat !== -1) {
+      selectSatManagerInstance?.setSecondarySat(this.clickedSat);
+    } else if (inputCamera.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
+      this.selectClickedSatInFirstPerson_(catalogManagerInstance, selectSatManagerInstance);
+    } else if (userActionGate.allowSelection(this.clickedSat)) {
+      selectSatManagerInstance?.selectSat(this.clickedSat);
+    }
+  }
+
+  private selectClickedSatInFirstPerson_(
+    catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>,
+    selectSatManagerInstance: SelectSatManager | undefined
+  ): void {
+    // Left Mouse Button Clicked
+    if (this.clickedSat !== -1 && !catalogManagerInstance.getObject(this.clickedSat, GetSatType.EXTRA_ONLY)?.isStatic()) {
+      if (userActionGate.allowSelection(this.clickedSat)) {
+        selectSatManagerInstance?.selectSat(this.clickedSat);
+      }
+    }
+  }
+
+  private handleRightClickRelease_(evt: MouseEvent): void {
+    // Right Mouse Button Clicked
+    if (!this.keyboard_.getKey('Control') && !this.keyboard_.getKey('Shift')) {
+      const rmbCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+      MouseInput.syncPointerToCamera_(evt, rmbCamera);
+      ServiceLocator.getInputManager().openRmbMenu(this.clickedSat, MouseInput.getEventCanvasCoords_(evt) ?? undefined);
     }
   }
 
@@ -605,42 +672,7 @@ export class MouseInput {
 
     // The menu must always close: a throwing action otherwise left isRmbMenuOpen true, and hover is a no-op while it is set.
     try {
-      switch (targetId) {
-        case 'reset-camera-rmb':
-          if (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat !== -1) {
-            ServiceLocator.getMainCamera().resetRotation();
-          } else {
-            ServiceLocator.getMainCamera().state.reset();
-          }
-          break;
-        case 'clear-lines-rmb':
-          lineManagerInstance.clear();
-          break;
-        case 'toggle-time-rmb':
-          timeManagerInstance.toggleTime();
-          break;
-        case 'clear-screen-rmb':
-          if (PluginRegistry.getPlugin(TimeMachine)) {
-            PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning = false;
-          }
-          uiManagerInstance.doSearch('');
-          uiManagerInstance.searchManager.closeSearch();
-          uiManagerInstance.hideSideMenus();
-
-          // Revert any group color scheme back to a non group scheme
-          colorSchemeManagerInstance.isUseGroupColorScheme = false;
-
-          // Clear Screen is a full reset, so drop the secondary (reference) object too -
-          // deselecting only the primary left the secondary object and its orbit on screen.
-          PluginRegistry.getPlugin(SelectSatManager)?.setSecondarySat(-1);
-          if (userActionGate.allowSelection(-1)) {
-            PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
-          }
-          break;
-        default:
-          EventBus.getInstance().emit(EventBusEvent.rmbMenuActions, targetId, this.clickedSat);
-          break;
-      }
+      this.runRmbMenuAction_(targetId, timeManagerInstance, uiManagerInstance, colorSchemeManagerInstance);
     } finally {
       ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
 
@@ -651,6 +683,57 @@ export class MouseInput {
       }
       ServiceLocator.getInputManager().clearRMBSubMenu();
       ServiceLocator.getInputManager().isRmbMenuOpen = false;
+    }
+  }
+
+  private runRmbMenuAction_(
+    targetId: string,
+    timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>,
+    uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
+    colorSchemeManagerInstance: ReturnType<typeof ServiceLocator.getColorSchemeManager>
+  ): void {
+    switch (targetId) {
+      case 'reset-camera-rmb':
+        if (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat !== -1) {
+          ServiceLocator.getMainCamera().resetRotation();
+        } else {
+          ServiceLocator.getMainCamera().state.reset();
+        }
+        break;
+      case 'clear-lines-rmb':
+        lineManagerInstance.clear();
+        break;
+      case 'toggle-time-rmb':
+        timeManagerInstance.toggleTime();
+        break;
+      case 'clear-screen-rmb':
+        this.clearScreen_(uiManagerInstance, colorSchemeManagerInstance);
+        break;
+      default:
+        EventBus.getInstance().emit(EventBusEvent.rmbMenuActions, targetId, this.clickedSat);
+        break;
+    }
+  }
+
+  private clearScreen_(
+    uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
+    colorSchemeManagerInstance: ReturnType<typeof ServiceLocator.getColorSchemeManager>
+  ): void {
+    if (PluginRegistry.getPlugin(TimeMachine)) {
+      PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning = false;
+    }
+    uiManagerInstance.doSearch('');
+    uiManagerInstance.searchManager.closeSearch();
+    uiManagerInstance.hideSideMenus();
+
+    // Revert any group color scheme back to a non group scheme
+    colorSchemeManagerInstance.isUseGroupColorScheme = false;
+
+    // Clear Screen is a full reset, so drop the secondary (reference) object too -
+    // deselecting only the primary left the secondary object and its orbit on screen.
+    PluginRegistry.getPlugin(SelectSatManager)?.setSecondarySat(-1);
+    if (userActionGate.allowSelection(-1)) {
+      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
     }
   }
 }

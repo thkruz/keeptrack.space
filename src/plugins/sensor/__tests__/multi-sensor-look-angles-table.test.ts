@@ -109,6 +109,21 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
       expect(cells[7]).toBe('-');
     });
 
+    it('labels the sensor cell with uiName, then shortName, then objName', () => {
+      const labelFor = (patch: Record<string, unknown>) => {
+        const s = named('LABEL-SENSOR');
+
+        Object.assign(s, { uiName: undefined, shortName: undefined, ...patch });
+        p().populateMultiSiteTable_([entryFor('LABEL-SENSOR')], [s]);
+
+        return cellsOf(rows()[1] as HTMLTableRowElement)[4];
+      };
+
+      expect(labelFor({ uiName: 'UI', shortName: 'SHORT' })).toBe('UI');
+      expect(labelFor({ shortName: 'SHORT' })).toBe('SHORT');
+      expect(labelFor({})).toBe('LABEL-SENSOR');
+    });
+
     it('colours verdict cells green for yes and red for no', () => {
       const a = named('SENSOR-A');
 

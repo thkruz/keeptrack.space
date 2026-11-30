@@ -1,4 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
+import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -487,19 +488,9 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     }, 'image/png');
   }
 
-  /**
-   * Head-less render entry point: computes a pass for the given (or selected)
-   * satellite over the current sensor and returns it as a PNG data URL, without
-   * touching the menu. Used by automated content-generation scripts.
-   */
-  renderToDataUrl(opts: { sccNum?: string; satId?: number; passIndex?: number; size?: number; windowDays?: number } = {}): string | null {
+  /** Picks the satellite for a head-less render: explicit id, then sccNum, then the current selection. */
+  private resolveRenderSat_(opts: { sccNum?: string; satId?: number }): Satellite | null {
     const catalog = ServiceLocator.getCatalogManager();
-    const sensor = ServiceLocator.getSensorManager().getSensor();
-
-    if (!sensor?.isSensor()) {
-      return null;
-    }
-
     let sat: Satellite | null = null;
 
     if (typeof opts.satId === 'number') {
@@ -512,18 +503,11 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       sat = this.selectSatManager_.getSelectedSat() as Satellite;
     }
 
-    if (!sat?.isSatellite()) {
-      return null;
-    }
+    return sat;
+  }
 
-    let satrec: SatelliteRecord;
-
-    try {
-      satrec = catalog.calcSatrec(sat);
-    } catch {
-      return null;
-    }
-
+  /** Computes the passes for a resolved satellite and renders the requested one to a PNG data URL. */
+  private renderSatPass_(sat: Satellite, satrec: SatelliteRecord, sensor: DetailedSensor, opts: { passIndex?: number; size?: number; windowDays?: number }): string | null {
     const passes = findPolarPasses(sat.sccNum, satrec, sensor, this.buildPassDeps_(), {
       windowDays: opts.windowDays ?? this.windowDays_,
       maxPasses: this.maxPasses_,
@@ -538,5 +522,35 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     const canvas = this.renderPassToCanvas_(pass, this.buildLabels_(sat, passes, opts.passIndex ?? 0), size, size);
 
     return canvas?.toDataURL('image/png') ?? null;
+  }
+
+  /**
+   * Head-less render entry point: computes a pass for the given (or selected)
+   * satellite over the current sensor and returns it as a PNG data URL, without
+   * touching the menu. Used by automated content-generation scripts.
+   */
+  renderToDataUrl(opts: { sccNum?: string; satId?: number; passIndex?: number; size?: number; windowDays?: number } = {}): string | null {
+    const catalog = ServiceLocator.getCatalogManager();
+    const sensor = ServiceLocator.getSensorManager().getSensor();
+
+    if (!sensor?.isSensor()) {
+      return null;
+    }
+
+    const sat = this.resolveRenderSat_(opts);
+
+    if (!sat?.isSatellite()) {
+      return null;
+    }
+
+    let satrec: SatelliteRecord;
+
+    try {
+      satrec = catalog.calcSatrec(sat);
+    } catch {
+      return null;
+    }
+
+    return this.renderSatPass_(sat, satrec, sensor, opts);
   }
 }

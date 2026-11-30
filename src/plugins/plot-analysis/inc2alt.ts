@@ -443,7 +443,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
     window.addEventListener('resize', this.resizeHandler_);
   }
 
-  static formatTooltip_(params: { data?: unknown; color?: unknown }): string {
+  private static formatTooltip_(params: { data?: unknown; color?: unknown }): string {
     const d = params.data as {
       name: string;
       value: number[];
@@ -476,7 +476,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
           `;
   }
 
-  static buildSeries_(data: Inc2AltConstellationData[]) {
+  private static buildSeries_(data: Inc2AltConstellationData[]) {
     return data.map((group) => ({
       type: 'scatter',
       name: group.name,

@@ -37,6 +37,21 @@
     margin: 0;
 }
 
+/* Switch checkbox box: materialize 2.4.0 draws the hidden switch input as an
+   inline-grid box with a 2px border (4px by 4px at opacity 0), which sets the
+   toggle row height and pushes the lever 4px right. 2.3.3 gives it no border, so
+   the box collapses to 0 and every toggle row moves up and left. Restore the box
+   (invisible: the input stays at opacity 0). Remove when materialize is unpinned. */
+.switch label input[type='checkbox'] {
+    display: inline-grid;
+    place-content: center;
+}
+
+/* 2.4.0 draws the border only where `.input-field input` (border: none) does not apply. */
+.switch:not(.input-field .switch) label input[type='checkbox'] {
+    border: 2px solid transparent;
+}
+
 /* Text inputs */
 input:not([type]),
 input[type='text']:not(.browser-default),

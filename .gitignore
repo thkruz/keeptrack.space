@@ -104,6 +104,7 @@ scripts/sgp4-benchmark/*.xtle
 
 # Build Folder
 dist
+.cloud-tiles
 /lib
 
 # nyc Output
@@ -305,3 +306,7 @@ AGENTS.md
 
 # quality gates baseline output (local only)
 .metrics/
+
+# Stryker mutation testing
+/reports/mutation/
+.stryker-tmp*/

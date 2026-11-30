@@ -48,6 +48,8 @@ export interface SceneDef {
   date?: Date;
   /** Extra settingsManager overrides at boot (the fixed scene sets isFocusOnSatelliteWhenSelected to false). */
   settings?: Record<string, unknown>;
+  /** Keep the Pro scattering atmosphere (E2E pins the cheap 'shell' tier by default). */
+  scatteringAtmosphere?: boolean;
   /** Runs after the pinned scene booted (ISS not selected, no sensor). */
   setup: (page: Page) => Promise<void>;
   /** Share of differing pixels, in percent, above which the scene fails. */
@@ -232,7 +234,7 @@ export function registerSceneSuite(options: SuiteOptions): void {
         const flaky = new Map((readManifest(options.manifestPath)[project]?.flaky ?? []).map((f) => [f.name, f.reason]));
 
         await page.setViewportSize({ width: VIEWPORTS.desktop.width, height: VIEWPORTS.desktop.height });
-        await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
+        await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
         }

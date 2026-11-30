@@ -28,6 +28,7 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '#hc-date, #hc-range', reason: 'Historic Catalog archive date and range line come from the wall-clock date (yesterday, UTC)' },
 ];
 
 /** The full-screen WebGL scene is hidden during the shot (screenshot `style` option; hiding it for good stalls menu closing), not masked (a mask covers the whole page box): scene baselines are #617. */
@@ -257,7 +258,11 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     await shoot(
       testInfo,
       'chrome-infobox',
-      () => page.locator('#sat-infobox').screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, '#sat-infobox') }),
+      // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
+      () =>
+        page
+          .locator('#sat-infobox')
+          .screenshot({ ...shotOptions, mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')] }),
       flaky,
       taken,
       failures

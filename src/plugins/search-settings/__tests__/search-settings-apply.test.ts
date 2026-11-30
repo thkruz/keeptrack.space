@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import * as isThisNodeMod from '@app/engine/utils/isThisNode';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { SearchSettingsPlugin } from '@app/plugins/search-settings/search-settings';
 import { SettingsManager } from '@app/settings/settings';
@@ -60,5 +61,18 @@ describe('SearchSettingsPlugin applyType_ and syncUi_', () => {
 
     expect(input('search-settings-showDecayed').checked).toBe(false);
     expect(input('search-settings-showVimpel').checked).toBe(true);
+  });
+
+  it('syncUi_ and applyType_ tolerate a menu that is not in the DOM', () => {
+    document.body.innerHTML = '';
+    vi.spyOn(isThisNodeMod, 'isThisNode').mockReturnValue(false);
+    vi.spyOn(plugin as never, 'rerunSearch_').mockImplementation(() => undefined);
+    vi.spyOn(plugin as never, 'persistSettings_').mockImplementation(() => undefined);
+    const defaults = settingsManager.searchableTypes.satellite;
+
+    expect(() => plugin['syncUi_']()).not.toThrow();
+    plugin['applyType_']('satellite');
+
+    expect(settingsManager.searchableTypes.satellite).toBe(defaults);
   });
 });

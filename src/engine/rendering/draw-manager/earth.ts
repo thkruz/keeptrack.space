@@ -508,66 +508,14 @@ export class Earth {
       }
       this.gl_ ??= gl!;
 
-      if (!settingsManager.plugins.GraphicsSettingsPlugin?.enabled) {
-        settingsManager.earthBumpTextureQuality ??= EarthBumpTextureQuality.OFF;
-        settingsManager.earthSpecTextureQuality ??= EarthSpecTextureQuality.OFF;
-        settingsManager.earthDayTextureQuality ??= EarthDayTextureQuality.MEDIUM;
-        settingsManager.earthNightTextureQuality ??= EarthNightTextureQuality.MEDIUM;
-        settingsManager.earthCloudTextureQuality ??= EarthCloudTextureQuality.MEDIUM;
-      }
+      this.applyDefaultTextureQualities_();
 
       this.initPlaceholderTexture_();
       this.initTextures_();
 
       // We only need to make the mesh once
       if (!this.surfaceMesh) {
-        const earthSurfaceGeometry = this.buildEllipsoidGeometry_(0);
-        const earthSurfaceMaterial = new ShaderMaterial(this.gl_, {
-          uniforms: {
-            uIsAmbientLighting: <WebGLUniformLocation>(<unknown>null),
-            uZoomLevel: <WebGLUniformLocation>(<unknown>null),
-            uisGrayScale: <WebGLUniformLocation>(<unknown>null),
-            uCloudPosition: <WebGLUniformLocation>(<unknown>null),
-            uCloudPhase: <WebGLUniformLocation>(<unknown>null),
-            uCloudEvolution: <WebGLUniformLocation>(<unknown>null),
-            uShowGraticule: <WebGLUniformLocation>(<unknown>null),
-            uLightDirection: <WebGLUniformLocation>(<unknown>null),
-            uDayMap: <WebGLUniformLocation>(<unknown>null),
-            uNightMap: <WebGLUniformLocation>(<unknown>null),
-            uBumpMap: <WebGLUniformLocation>(<unknown>null),
-            uSpecMap: <WebGLUniformLocation>(<unknown>null),
-            uPoliticalMap: <WebGLUniformLocation>(<unknown>null),
-            uPoliticalFade: <WebGLUniformLocation>(<unknown>null),
-            uCloudsMap: <WebGLUniformLocation>(<unknown>null),
-            uCoverageMap: <WebGLUniformLocation>(<unknown>null),
-            uCoverageEnabled: <WebGLUniformLocation>(<unknown>null),
-            uCoverageOpacity: <WebGLUniformLocation>(<unknown>null),
-            uCloudOpacity: <WebGLUniformLocation>(<unknown>null),
-            uisDrawNightAsDay: <WebGLUniformLocation>(<unknown>null),
-            uNightBrightness: <WebGLUniformLocation>(<unknown>null),
-            uReliefExaggeration: <WebGLUniformLocation>(<unknown>null),
-          },
-          vertexShader: this.shaders.surfaceVert,
-          fragmentShader: this.shaders.surfaceFrag,
-          glslVersion: GLSL3,
-        });
-
-        this.surfaceMesh = new Mesh(this.gl_, earthSurfaceGeometry, earthSurfaceMaterial, {
-          name: 'earth',
-          precision: 'highp',
-          disabledUniforms: {
-            modelMatrix: true,
-            viewMatrix: true,
-            worldOffset: true,
-          },
-        });
-
-        this.initVaoSurface_();
-        this.initVaoOcclusion_();
-
-        EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
-          this.hideFullOrbitPath();
-        });
+        this.buildSurfaceMesh_();
       }
 
       /*
@@ -583,6 +531,69 @@ export class Earth {
     } catch (error) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.earthInitFailed').replace('{error}', error instanceof Error ? error.message : String(error)), error);
     }
+  }
+
+  /** Fill in texture qualities that are still unset, unless the graphics plugin owns them. */
+  private applyDefaultTextureQualities_(): void {
+    if (settingsManager.plugins.GraphicsSettingsPlugin?.enabled) {
+      return;
+    }
+    settingsManager.earthBumpTextureQuality ??= EarthBumpTextureQuality.OFF;
+    settingsManager.earthSpecTextureQuality ??= EarthSpecTextureQuality.OFF;
+    settingsManager.earthDayTextureQuality ??= EarthDayTextureQuality.MEDIUM;
+    settingsManager.earthNightTextureQuality ??= EarthNightTextureQuality.MEDIUM;
+    settingsManager.earthCloudTextureQuality ??= EarthCloudTextureQuality.MEDIUM;
+  }
+
+  /** Build the surface mesh, its VAOs and the lines-cleared hook. Runs once per session. */
+  private buildSurfaceMesh_(): void {
+    const earthSurfaceGeometry = this.buildEllipsoidGeometry_(0);
+    const earthSurfaceMaterial = new ShaderMaterial(this.gl_, {
+      uniforms: {
+        uIsAmbientLighting: <WebGLUniformLocation>(<unknown>null),
+        uZoomLevel: <WebGLUniformLocation>(<unknown>null),
+        uisGrayScale: <WebGLUniformLocation>(<unknown>null),
+        uCloudPosition: <WebGLUniformLocation>(<unknown>null),
+        uCloudPhase: <WebGLUniformLocation>(<unknown>null),
+        uCloudEvolution: <WebGLUniformLocation>(<unknown>null),
+        uShowGraticule: <WebGLUniformLocation>(<unknown>null),
+        uLightDirection: <WebGLUniformLocation>(<unknown>null),
+        uDayMap: <WebGLUniformLocation>(<unknown>null),
+        uNightMap: <WebGLUniformLocation>(<unknown>null),
+        uBumpMap: <WebGLUniformLocation>(<unknown>null),
+        uSpecMap: <WebGLUniformLocation>(<unknown>null),
+        uPoliticalMap: <WebGLUniformLocation>(<unknown>null),
+        uPoliticalFade: <WebGLUniformLocation>(<unknown>null),
+        uCloudsMap: <WebGLUniformLocation>(<unknown>null),
+        uCoverageMap: <WebGLUniformLocation>(<unknown>null),
+        uCoverageEnabled: <WebGLUniformLocation>(<unknown>null),
+        uCoverageOpacity: <WebGLUniformLocation>(<unknown>null),
+        uCloudOpacity: <WebGLUniformLocation>(<unknown>null),
+        uisDrawNightAsDay: <WebGLUniformLocation>(<unknown>null),
+        uNightBrightness: <WebGLUniformLocation>(<unknown>null),
+        uReliefExaggeration: <WebGLUniformLocation>(<unknown>null),
+      },
+      vertexShader: this.shaders.surfaceVert,
+      fragmentShader: this.shaders.surfaceFrag,
+      glslVersion: GLSL3,
+    });
+
+    this.surfaceMesh = new Mesh(this.gl_, earthSurfaceGeometry, earthSurfaceMaterial, {
+      name: 'earth',
+      precision: 'highp',
+      disabledUniforms: {
+        modelMatrix: true,
+        viewMatrix: true,
+        worldOffset: true,
+      },
+    });
+
+    this.initVaoSurface_();
+    this.initVaoOcclusion_();
+
+    EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
+      this.hideFullOrbitPath();
+    });
   }
 
   /**
@@ -650,6 +661,30 @@ export class Earth {
 
     const hook = this.atmosphereHook;
     const earthAtmosphereGeometry = this.buildEllipsoidGeometry_(hook?.shellHeightKm ?? EARTH_ATMOSPHERE_HEIGHT_KM);
+    const atmosphereUniforms = this.buildAtmosphereUniforms_(hook);
+
+    const earthAtmosphereMaterial = new ShaderMaterial(this.gl_, {
+      uniforms: atmosphereUniforms,
+      vertexShader: this.shaders.atmosphereVert,
+      fragmentShader: this.shaders.atmosphereFrag,
+      glslVersion: GLSL3,
+    });
+
+    this.atmosphereMesh = new Mesh(this.gl_, earthAtmosphereGeometry, earthAtmosphereMaterial, {
+      name: 'earth-atmosphere',
+      precision: 'highp',
+      disabledUniforms: {
+        modelMatrix: true,
+        viewMatrix: true,
+        ...hook?.disabledUniforms,
+      },
+    });
+
+    this.initVaoAtmosphere_();
+  }
+
+  /** Uniform names the atmosphere shell declares, given the installed hook (if any) and the shader text. */
+  private buildAtmosphereUniforms_(hook: EarthAtmosphereRenderHook | null): Record<string, WebGLUniformLocation> {
     const atmosphereUniforms: Record<string, WebGLUniformLocation> = hook
       ? {}
       : {
@@ -677,24 +712,7 @@ export class Earth {
       atmosphereUniforms.uMinSunCos = <WebGLUniformLocation>(<unknown>null);
     }
 
-    const earthAtmosphereMaterial = new ShaderMaterial(this.gl_, {
-      uniforms: atmosphereUniforms,
-      vertexShader: this.shaders.atmosphereVert,
-      fragmentShader: this.shaders.atmosphereFrag,
-      glslVersion: GLSL3,
-    });
-
-    this.atmosphereMesh = new Mesh(this.gl_, earthAtmosphereGeometry, earthAtmosphereMaterial, {
-      name: 'earth-atmosphere',
-      precision: 'highp',
-      disabledUniforms: {
-        modelMatrix: true,
-        viewMatrix: true,
-        ...hook?.disabledUniforms,
-      },
-    });
-
-    this.initVaoAtmosphere_();
+    return atmosphereUniforms;
   }
 
   /**
@@ -739,11 +757,19 @@ export class Earth {
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, gmst);
     mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
-    // Update the aurora glow
+    this.updateAuroraGlow_();
+    this.updateCloudState_();
+  }
+
+  /** Pulse the aurora glow between 0 and 1. */
+  private updateAuroraGlow_(): void {
     this.glowNumber_ += 0.0025 * this.glowDirection_;
     this.glowDirection_ = this.glowNumber_ > 1 ? -1 : this.glowDirection_;
     this.glowDirection_ = this.glowNumber_ < 0 ? 1 : this.glowDirection_;
+  }
 
+  /** Cloud time, position, opacity and the political-map fade for this frame. */
+  private updateCloudState_(): void {
     const timeManager = ServiceLocator.getTimeManager();
     // Derive cloud position from simulation time so clouds move correctly during time changes
     const msPerFullRotation = 5 * 24 * 60 * 60 * 1000; // ~10 days for a full texture cycle
@@ -1147,6 +1173,10 @@ export class Earth {
     gl.uniform4fv(this.surfaceMesh.material.uniforms.uCloudPhase, cloudEvolutionPhase(this.cloudTimeDays_));
     gl.uniform1f(this.surfaceMesh.material.uniforms.uCloudEvolution, settingsManager.cloudEvolutionStrength ?? 0);
     gl.uniform3fv(this.surfaceMesh.material.uniforms.uLightDirection, this.lightDirection);
+    this.setSurfaceOptionUniforms_(gl);
+  }
+
+  private setSurfaceOptionUniforms_(gl: WebGL2RenderingContext): void {
     gl.uniform1f(this.surfaceMesh.material.uniforms.uisDrawNightAsDay, settingsManager.isDrawNightAsDay ? 1.0 : 0.0);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, settingsManager.earthNightBrightness ?? 1.0);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uReliefExaggeration, settingsManager.terrainReliefExaggeration ?? 2.5);
@@ -1412,9 +1442,19 @@ export class Earth {
    * This is run once per frame to set the textures for the earth.
    */
   private setTextures_(gl: WebGL2RenderingContext) {
+    this.bindDayAndNightTextures_(gl);
+    this.bindRelief_(gl);
+    this.bindOverlayTextures_(gl);
+  }
+
+  private bindDayAndNightTextures_(gl: WebGL2RenderingContext): void {
+    this.bindDayTexture_(gl);
+    this.bindNightTexture_(gl);
+  }
+
+  private bindDayTexture_(gl: WebGL2RenderingContext): void {
     const sm = settingsManager;
     const dayKey = sm.earthTextureStyle + sm.earthDayTextureQuality;
-    const nightKey = sm.earthTextureStyle + sm.earthNightTextureQuality;
 
     // Day Map: real texture > black (isBlackEarth) > gray failure placeholder
     gl.uniform1i(this.surfaceMesh.material.uniforms.uDayMap, 0);
@@ -1429,6 +1469,11 @@ export class Earth {
       // Not yet loaded (or unknown state): use the visible-degraded placeholder
       gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.day);
     }
+  }
+
+  private bindNightTexture_(gl: WebGL2RenderingContext): void {
+    const sm = settingsManager;
+    const nightKey = sm.earthTextureStyle + sm.earthNightTextureQuality;
 
     // Night Map
     gl.uniform1i(this.surfaceMesh.material.uniforms.uNightMap, 1);
@@ -1441,6 +1486,10 @@ export class Earth {
     } else if (this.textureDay[nightKey] && !sm.isBlackEarth) {
       gl.bindTexture(gl.TEXTURE_2D, this.textureDay[nightKey]);
     }
+  }
+
+  private bindRelief_(gl: WebGL2RenderingContext): void {
+    const sm = settingsManager;
 
     // Bump Map
     gl.uniform1i(this.surfaceMesh.material.uniforms.uBumpMap, 2);
@@ -1459,6 +1508,10 @@ export class Earth {
     } else {
       gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.spec);
     }
+  }
+
+  private bindOverlayTextures_(gl: WebGL2RenderingContext): void {
+    const sm = settingsManager;
 
     // Political Map (vector-rasterized from GeoJSON; placeholder until first rasterization)
     gl.uniform1i(this.surfaceMesh.material.uniforms.uPoliticalMap, 4);

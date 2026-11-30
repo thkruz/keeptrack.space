@@ -235,15 +235,17 @@ export class WorldMarkers {
     return [this.selectionGlowMarker_(pulse), this.observerMarker_()].filter((m): m is MarkerSpec => m !== null);
   }
 
+  /** True for the cameras that ride along with a satellite, where the selection glow would sit on top of the view. */
+  private isRideAlongCamera_(camType: CameraType | undefined): boolean {
+    return camType === CameraType.FIXED_TO_SAT_LVLH || camType === CameraType.FIXED_TO_SAT_ECI || camType === CameraType.SATELLITE_FIRST_PERSON;
+  }
+
   /** Selected-satellite glow (non-ride-along views only), or null when it should not draw. */
   private selectionGlowMarker_(pulse: number): MarkerSpec | null {
     if (!settingsManager.isDrawSelectionGlow) {
       return null;
     }
-    const camType = ServiceLocator.getMainCamera()?.cameraType;
-    const isRideAlong = camType === CameraType.FIXED_TO_SAT_LVLH || camType === CameraType.FIXED_TO_SAT_ECI || camType === CameraType.SATELLITE_FIRST_PERSON;
-
-    if (isRideAlong) {
+    if (this.isRideAlongCamera_(ServiceLocator.getMainCamera()?.cameraType)) {
       return null;
     }
     const sel = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;

@@ -170,6 +170,18 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
   }
 
+  private static lookAtCurrentSensorIfNoSelection_(sm: ReturnType<typeof ServiceLocator.getSensorManager>): void {
+    if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
+      try {
+        keepTrackApi
+          .getMainCamera()
+          .lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO, ServiceLocator.getTimeManager().selectedDate);
+      } catch {
+        // Multi-sensor groups may fail
+      }
+    }
+  }
+
   getCommandPaletteCommands(): ICommandPaletteCommand[] {
     const category = t7e('plugins.SensorListPlugin.commands.category' as Parameters<typeof t7e>[0]);
 
@@ -183,15 +195,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
         sm.clearSecondarySensors();
         sm.setSensor(sensor);
 
-        if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
-          try {
-            keepTrackApi
-              .getMainCamera()
-              .lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO, ServiceLocator.getTimeManager().selectedDate);
-          } catch {
-            // Multi-sensor groups may fail
-          }
-        }
+        SensorListPlugin.lookAtCurrentSensorIfNoSelection_(sm);
       },
     }));
 
@@ -205,15 +209,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
         sm.clearSecondarySensors();
         sm.setSensor(group.name);
 
-        if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
-          try {
-            keepTrackApi
-              .getMainCamera()
-              .lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO, ServiceLocator.getTimeManager().selectedDate);
-          } catch {
-            // Multi-sensor groups may fail
-          }
-        }
+        SensorListPlugin.lookAtCurrentSensorIfNoSelection_(sm);
       },
     }));
 
@@ -271,44 +267,54 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       getEl('sensor-list-content')?.addEventListener('click', (e: Event) => this.onMenuClick_(e));
     });
 
-    EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      // Skip this if there is no satellite object because the menu isn't open
-      if (!obj?.isSatellite()) {
-        hideEl('sensors-in-fov-link');
+    EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => this.onSelectSatDataForFovLink_(obj));
+  }
 
-        return;
-      }
+  private onSelectSatDataForFovLink_(obj: BaseObject): void {
+    // Skip this if there is no satellite object because the menu isn't open
+    if (!obj?.isSatellite()) {
+      hideEl('sensors-in-fov-link');
 
-      showEl('sensors-in-fov-link');
+      return;
+    }
 
-      if (PluginRegistry.getPlugin(SatInfoBox) !== null && !this.isSensorLinksAdded) {
-        getEl('actions-section')?.insertAdjacentHTML(
-          'beforeend',
-          html`
+    showEl('sensors-in-fov-link');
+
+    if (PluginRegistry.getPlugin(SatInfoBox) !== null && !this.isSensorLinksAdded) {
+      this.addSensorsInFovLink_();
+      this.isSensorLinksAdded = true;
+    }
+  }
+
+  private addSensorsInFovLink_(): void {
+    getEl('actions-section')?.insertAdjacentHTML(
+      'beforeend',
+      html`
                   <div id="sensors-in-fov-link" class="link sat-infobox-links menu-selectable" data-position="top" data-delay="50"
                         data-tooltip="${t7e('plugins.SensorListPlugin.labels.tooltipSensorsInFov' as Parameters<typeof t7e>[0])}">${t7e('plugins.SensorListPlugin.buttons.showSensorsWithFov' as Parameters<typeof t7e>[0])}</div>
                 `
-        );
-        getEl('sensors-in-fov-link')?.addEventListener('click', () => {
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-
-          const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-          if (!selectSatManagerInstance) {
-            return;
-          }
-
-          const sat = selectSatManagerInstance.getSelectedSat();
-
-          if (!sat.isSatellite()) {
-            return;
-          }
-
-          ServiceLocator.getLineManager().createSensorsToSatFovOnly(sat as Satellite);
-        });
-        this.isSensorLinksAdded = true;
-      }
+    );
+    getEl('sensors-in-fov-link')?.addEventListener('click', () => {
+      SensorListPlugin.showSensorsInFov_();
     });
+  }
+
+  private static showSensorsInFov_(): void {
+    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+
+    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+
+    if (!selectSatManagerInstance) {
+      return;
+    }
+
+    const sat = selectSatManagerInstance.getSelectedSat();
+
+    if (!sat.isSatellite()) {
+      return;
+    }
+
+    ServiceLocator.getLineManager().createSensorsToSatFovOnly(sat as Satellite);
   }
 
   addJs(): void {
@@ -450,16 +456,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
   }
 
   /** Delegated click handler for the whole menu: marker toggles, saved sites, reset and sensor rows. */
-  private onMenuClick_(e: Event): void {
-    let realTarget = e.target as HTMLElement | null | undefined;
-
-    if (!realTarget?.classList.contains('menu-selectable')) {
-      realTarget = realTarget?.closest('.menu-selectable');
-      if (!realTarget?.classList.contains('menu-selectable')) {
-        return;
-      }
-    }
-
+  private handleSavedSiteClick_(realTarget: HTMLElement): boolean {
     const toggleSiteId = realTarget.dataset.toggleSavedSite;
 
     if (toggleSiteId) {
@@ -469,7 +466,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       }
       this.renderSavedSites_();
 
-      return;
+      return true;
     }
 
     const removeSiteId = realTarget.dataset.removeSavedSite;
@@ -478,7 +475,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       removeSavedSite(removeSiteId);
       ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
-      return;
+      return true;
     }
 
     const savedSiteId = realTarget.dataset.savedSite;
@@ -487,6 +484,33 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
       SensorListPlugin.useSavedSite_(savedSiteId);
 
+      return true;
+    }
+
+    return false;
+  }
+
+  private static resolveMenuTarget_(e: Event): HTMLElement | null {
+    let realTarget = e.target as HTMLElement | null | undefined;
+
+    if (!realTarget?.classList.contains('menu-selectable')) {
+      realTarget = realTarget?.closest('.menu-selectable');
+      if (!realTarget?.classList.contains('menu-selectable')) {
+        return null;
+      }
+    }
+
+    return realTarget;
+  }
+
+  private onMenuClick_(e: Event): void {
+    const realTarget = SensorListPlugin.resolveMenuTarget_(e);
+
+    if (!realTarget) {
+      return;
+    }
+
+    if (this.handleSavedSiteClick_(realTarget)) {
       return;
     }
 
@@ -648,39 +672,49 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     `;
   }
 
+  private findValidSensorGroup_(name: string): SensorGroup {
+    if (!name) {
+      throw new Error('Name parameter is required');
+    }
+
+    const sensorGroup = this.sensorGroups_.find((sensorGroup: SensorGroup) => sensorGroup.name === name);
+
+    if (!sensorGroup) {
+      throw new Error(`No sensor group found with name: ${name}`);
+    }
+
+    if (!sensorGroup.header || !sensorGroup.list || !sensorGroup.topLink) {
+      throw new Error(`Sensor group ${name} is missing required properties`);
+    }
+
+    return sensorGroup;
+  }
+
+  private static resolveGroupSensors_(sensorGroup: SensorGroup) {
+    return sensorGroup.list
+      .map((sensorName) => {
+        const sensor = sensors[sensorName];
+
+        if (!sensor) {
+          errorManagerInstance.warn(t7e('plugins.SensorListPlugin.errorMsgs.sensorNotInCatalog' as Parameters<typeof t7e>[0]).replace('{sensor}', sensorName));
+
+          return null;
+        }
+
+        return sensor;
+      })
+      .filter((sensor) => sensor !== null);
+  }
+
   private genericSensors_(name: string): string {
     try {
-      if (!name) {
-        throw new Error('Name parameter is required');
-      }
-
-      const sensorGroup = this.sensorGroups_.find((sensorGroup: SensorGroup) => sensorGroup.name === name);
-
-      if (!sensorGroup) {
-        throw new Error(`No sensor group found with name: ${name}`);
-      }
-
-      if (!sensorGroup.header || !sensorGroup.list || !sensorGroup.topLink) {
-        throw new Error(`Sensor group ${name} is missing required properties`);
-      }
+      const sensorGroup = this.findValidSensorGroup_(name);
 
       const params = {
         name,
         // Display text only; the raw header stays the lineManager marker id.
         header: getSensorGroupHeader(sensorGroup),
-        sensors: sensorGroup.list
-          .map((sensorName) => {
-            const sensor = sensors[sensorName];
-
-            if (!sensor) {
-              errorManagerInstance.warn(t7e('plugins.SensorListPlugin.errorMsgs.sensorNotInCatalog' as Parameters<typeof t7e>[0]).replace('{sensor}', sensorName));
-
-              return null;
-            }
-
-            return sensor;
-          })
-          .filter((sensor) => sensor !== null),
+        sensors: SensorListPlugin.resolveGroupSensors_(sensorGroup),
         topLinks: [
           {
             name: getSensorGroupTopLinkName(sensorGroup),

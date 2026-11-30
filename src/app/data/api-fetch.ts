@@ -1,22 +1,12 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
+import { resolveUrl } from './request-url';
 
 let hasShown401Warning_ = false;
 
 export const resetApiKeyWarning = (): void => {
   hasShown401Warning_ = false;
-};
-
-const resolveUrl_ = (input: RequestInfo | URL): string => {
-  if (typeof input === 'string') {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-
-  return input.url;
 };
 
 const fetchWithKey_ = (input: RequestInfo | URL, init: RequestInit | undefined, url: string): Promise<Response> => {
@@ -40,7 +30,7 @@ const fetchWithKey_ = (input: RequestInfo | URL, init: RequestInit | undefined, 
  * Shows a one-time warning toast if the API responds with 401.
  */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-  const url = resolveUrl_(input);
+  const url = resolveUrl(input);
   const response = await fetchWithKey_(input, init, url);
 
   if (!hasShown401Warning_ && response.status === 401 && url.includes('api.keeptrack.space')) {

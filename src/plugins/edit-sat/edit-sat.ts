@@ -598,6 +598,32 @@ export class EditSat extends KeepTrackPlugin {
     }
   }
 
+  /** Warns and returns true when the loaded file's satellite is not the one the form is editing. */
+  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): boolean {
+    const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
+
+    // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported
+    // elements may only be applied to the satellite whose own catalog number the file carries.
+    const canonicalScc = (scc: string): string =>
+      scc
+        .trim()
+        .replace(/^0+(?=\d)/u, '')
+        .toUpperCase();
+    const isAliasMismatch = canonicalScc(fileScc) !== canonicalScc(sat.sccNum);
+
+    if (isAliasMismatch || (formScc && catalogManagerInstance.sccNum2Id(formScc) !== sat.id)) {
+      errorManagerInstance.warn(
+        t7e('plugins.EditSat.errorMsgs.sccMismatch' as T7eKey)
+          .replace(/\{fileScc\}/gu, fileScc)
+          .replace(/\{selectedScc\}/gu, formScc || sat.sccNum)
+      );
+
+      return true;
+    }
+
+    return false;
+  }
+
   private readerOnLoad_(evt: Event): void {
     const eventTarget = evt.target as FileReader;
 
@@ -629,24 +655,7 @@ export class EditSat extends KeepTrackPlugin {
       return;
     }
 
-    const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
-
-    // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported
-    // elements may only be applied to the satellite whose own catalog number the file carries.
-    const canonicalScc = (scc: string): string =>
-      scc
-        .trim()
-        .replace(/^0+(?=\d)/u, '')
-        .toUpperCase();
-    const isAliasMismatch = canonicalScc(parsed.sccNum) !== canonicalScc(sat.sccNum);
-
-    if (isAliasMismatch || (formScc && catalogManagerInstance.sccNum2Id(formScc) !== sat.id)) {
-      errorManagerInstance.warn(
-        t7e('plugins.EditSat.errorMsgs.sccMismatch' as T7eKey)
-          .replace(/\{fileScc\}/gu, parsed.sccNum)
-          .replace(/\{selectedScc\}/gu, formScc || sat.sccNum)
-      );
-
+    if (this.rejectSccMismatch_(parsed.sccNum, sat, catalogManagerInstance)) {
       return;
     }
 

@@ -253,6 +253,21 @@ export function buildPreviewTleFromForm(read: (idSuffix: string) => string, sat?
     return null;
   }
 
+  return createPreviewTle_(read, sat, { inc, meanmo, rasc, argPe, meana, ecen });
+}
+
+interface PreviewElements {
+  inc: number;
+  meanmo: number;
+  rasc: number;
+  argPe: number;
+  meana: number;
+  ecen: number;
+}
+
+function createPreviewTle_(read: (idSuffix: string) => string, sat: Satellite | undefined, elements: PreviewElements): { tle1: TleLine1; tle2: TleLine2 } | null {
+  const { inc, meanmo, rasc, argPe, meana, ecen } = elements;
+
   try {
     const { tle1, tle2 } = FormatTle.createTle({
       sat,

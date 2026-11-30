@@ -345,6 +345,10 @@ export class RicPlot extends KeepTrackPlugin {
     });
   }
 
+  private static isZeroVec_(v: { x: number; y: number; z: number }): boolean {
+    return v.x === 0 && v.y === 0 && v.z === 0;
+  }
+
   /**
    * Relative speed |v_secondary - v_primary| (km/s) at a time, from the same SGP4 state the RIC
    * samples use. Undefined when either propagation fails (SatMath.getEci returns a zero state).
@@ -352,9 +356,8 @@ export class RicPlot extends KeepTrackPlugin {
   static relativeSpeedKmS(satP: Satellite, satS: Satellite, date: Date): number | undefined {
     const p = SatMath.getEci(satP, date);
     const s = SatMath.getEci(satS, date);
-    const isZero = (v: { x: number; y: number; z: number }) => v.x === 0 && v.y === 0 && v.z === 0;
 
-    if (!p?.velocity || !s?.velocity || isZero(p.position) || isZero(s.position)) {
+    if (!p?.velocity || !s?.velocity || RicPlot.isZeroVec_(p.position) || RicPlot.isZeroVec_(s.position)) {
       return undefined;
     }
 

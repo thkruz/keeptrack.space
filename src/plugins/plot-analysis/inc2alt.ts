@@ -525,35 +525,11 @@ export class Inc2AltPlots extends KeepTrackPlugin {
         return;
       }
 
-      // For payloads, check active/inactive status
-      if (obj.type === SpaceObjectType.PAYLOAD) {
-        const sat = obj as Satellite;
-        const isActive = sat.status === PayloadStatus.OPERATIONAL;
-
-        if (isActive && !filters.activePayloads) {
-          return;
-        }
-        if (!isActive && !filters.inactivePayloads) {
-          return;
-        }
+      if (Inc2AltPlots.isExcludedBeforePosition_(obj as Satellite, filters)) {
+        return;
       }
 
       let sat = obj as Satellite;
-
-      if (sat.period > filters.maxPeriod) {
-        return;
-      }
-      if (sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination) {
-        return;
-      }
-
-      // Source filter
-      if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
-        return;
-      }
-      if (sat.source !== CatalogSource.VIMPEL && !filters.celestrak) {
-        return;
-      }
 
       const satWithPos = catalogManager.getSat(sat.id, GetSatType.POSITION_ONLY);
 
@@ -565,7 +541,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
 
       const alt = sat.lla(now)?.alt ?? 0;
 
-      if (alt < filters.minAltitude || alt > filters.maxAltitude) {
+      if (Inc2AltPlots.isAltitudeExcluded_(alt, filters)) {
         return;
       }
 
@@ -586,6 +562,47 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       { name: 'Spire', value: constellations.Spire },
       { name: t7e('plugins.Inc2AltPlots.chart.other'), value: constellations.Other },
     ];
+  }
+
+  /** Payload status, orbit range and catalog source filters that need no propagated position. */
+  static isExcludedBeforePosition_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    return Inc2AltPlots.isPayloadStatusExcluded_(sat, filters) || Inc2AltPlots.isOrbitRangeExcluded_(sat, filters) || Inc2AltPlots.isSourceExcluded_(sat, filters);
+  }
+
+  /** For payloads, check active/inactive status. */
+  static isPayloadStatusExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.type !== SpaceObjectType.PAYLOAD) {
+      return false;
+    }
+
+    const isActive = sat.status === PayloadStatus.OPERATIONAL;
+
+    if (isActive && !filters.activePayloads) {
+      return true;
+    }
+
+    return !isActive && !filters.inactivePayloads;
+  }
+
+  static isOrbitRangeExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.period > filters.maxPeriod) {
+      return true;
+    }
+
+    return sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination;
+  }
+
+  /** Source filter. */
+  static isSourceExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
+      return true;
+    }
+
+    return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
+  }
+
+  static isAltitudeExcluded_(alt: number, filters: Inc2AltFilters): boolean {
+    return alt < filters.minAltitude || alt > filters.maxAltitude;
   }
 
   /** Axis bounds for an empty plot: the filter ranges, widened when a range collapses to one value. */

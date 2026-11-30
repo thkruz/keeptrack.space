@@ -9,7 +9,7 @@ import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideM
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
@@ -411,64 +411,10 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       const allowedTypes = Inc2LonPlots.buildAllowedTypes_(filters);
 
       // Pre-filter to find matching object indices
-      const matchingIndices: number[] = [];
-
-      for (let i = 0; i < objData.length; i++) {
-        const obj = objData[i];
-
-        if (!obj.isSatellite()) {
-          continue;
-        }
-        if (!allowedTypes.has(obj.type)) {
-          continue;
-        }
-
-        const sat = obj as Satellite;
-
-        // For payloads, check active/inactive status
-        if (obj.type === SpaceObjectType.PAYLOAD) {
-          const isActive = sat.status === PayloadStatus.OPERATIONAL;
-
-          if (isActive && !filters.activePayloads) {
-            continue;
-          }
-          if (!isActive && !filters.inactivePayloads) {
-            continue;
-          }
-        }
-
-        if (sat.eccentricity > filters.maxEccentricity) {
-          continue;
-        }
-        if (sat.period < filters.minPeriod) {
-          continue;
-        }
-        if (sat.period > filters.maxPeriod) {
-          continue;
-        }
-        if (sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination) {
-          continue;
-        }
-
-        // Source filter
-        if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
-          continue;
-        }
-        if (sat.source !== CatalogSource.VIMPEL && !filters.celestrak) {
-          continue;
-        }
-
-        matchingIndices.push(i);
-      }
+      const matchingIndices = Inc2LonPlots.findMatchingIndices_(objData, filters, allowedTypes);
 
       // Build dynamic top-N country lookup
-      const countryCounts: Record<string, number> = {};
-
-      for (const idx of matchingIndices) {
-        const sat = objData[idx] as Satellite;
-
-        countryCounts[sat.country] = (countryCounts[sat.country] || 0) + 1;
-      }
+      const countryCounts = Inc2LonPlots.countCountries_(objData, matchingIndices);
       const topCountries = Inc2LonPlots.buildTopCountries_(countryCounts);
 
       // Group data by country display name
@@ -478,38 +424,132 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       const processChunk = () => {
         const end = Math.min(offset + Inc2LonPlots.chunkSize_, matchingIndices.length);
 
-        for (let i = offset; i < end; i++) {
-          const sat = objData[matchingIndices[i]] as Satellite;
-          const lla = sat.lla(now);
-
-          if (!lla) {
-            continue;
-          }
-
-          const displayName = topCountries.get(sat.country) ?? t7e('plugins.Inc2LonPlots.chart.other');
-
-          if (!countryBuckets.has(displayName)) {
-            countryBuckets.set(displayName, []);
-          }
-          countryBuckets.get(displayName)!.push([sat.inclination, lla.lon, sat.period, sat.name, sat.id]);
-        }
+        Inc2LonPlots.bucketChunk_(objData, matchingIndices, offset, end, now, topCountries, countryBuckets);
 
         offset = end;
 
         if (offset < matchingIndices.length && this.isMenuButtonActive) {
           setTimeout(processChunk, 0);
         } else {
-          const result: Inc2LonCountryData[] = [];
-
-          for (const [name, value] of countryBuckets) {
-            result.push({ name, value });
-          }
-          resolve(result);
+          resolve(Inc2LonPlots.bucketsToResult_(countryBuckets));
         }
       };
 
       processChunk();
     });
+  }
+
+  static findMatchingIndices_(objData: BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
+    const matchingIndices: number[] = [];
+
+    for (let i = 0; i < objData.length; i++) {
+      const obj = objData[i];
+
+      if (!obj.isSatellite()) {
+        continue;
+      }
+      if (!allowedTypes.has(obj.type)) {
+        continue;
+      }
+
+      if (Inc2LonPlots.isExcludedByFilters_(obj as Satellite, filters)) {
+        continue;
+      }
+
+      matchingIndices.push(i);
+    }
+
+    return matchingIndices;
+  }
+
+  static isExcludedByFilters_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    return Inc2LonPlots.isPayloadStatusExcluded_(sat, filters) || Inc2LonPlots.isOrbitRangeExcluded_(sat, filters) || Inc2LonPlots.isSourceExcluded_(sat, filters);
+  }
+
+  /** For payloads, check active/inactive status. */
+  static isPayloadStatusExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.type !== SpaceObjectType.PAYLOAD) {
+      return false;
+    }
+
+    const isActive = sat.status === PayloadStatus.OPERATIONAL;
+
+    if (isActive && !filters.activePayloads) {
+      return true;
+    }
+
+    return !isActive && !filters.inactivePayloads;
+  }
+
+  static isOrbitRangeExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.eccentricity > filters.maxEccentricity) {
+      return true;
+    }
+    if (sat.period < filters.minPeriod) {
+      return true;
+    }
+    if (sat.period > filters.maxPeriod) {
+      return true;
+    }
+
+    return sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination;
+  }
+
+  /** Source filter. */
+  static isSourceExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
+      return true;
+    }
+
+    return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
+  }
+
+  static countCountries_(objData: BaseObject[], matchingIndices: number[]): Record<string, number> {
+    const countryCounts: Record<string, number> = {};
+
+    for (const idx of matchingIndices) {
+      const sat = objData[idx] as Satellite;
+
+      countryCounts[sat.country] = (countryCounts[sat.country] || 0) + 1;
+    }
+
+    return countryCounts;
+  }
+
+  static bucketChunk_(
+    objData: BaseObject[],
+    matchingIndices: number[],
+    start: number,
+    end: number,
+    now: Date,
+    topCountries: Map<string, string>,
+    countryBuckets: Map<string, Inc2LonDataItem[]>
+  ): void {
+    for (let i = start; i < end; i++) {
+      const sat = objData[matchingIndices[i]] as Satellite;
+      const lla = sat.lla(now);
+
+      if (!lla) {
+        continue;
+      }
+
+      const displayName = topCountries.get(sat.country) ?? t7e('plugins.Inc2LonPlots.chart.other');
+
+      if (!countryBuckets.has(displayName)) {
+        countryBuckets.set(displayName, []);
+      }
+      countryBuckets.get(displayName)!.push([sat.inclination, lla.lon, sat.period, sat.name, sat.id]);
+    }
+  }
+
+  static bucketsToResult_(countryBuckets: Map<string, Inc2LonDataItem[]>): Inc2LonCountryData[] {
+    const result: Inc2LonCountryData[] = [];
+
+    for (const [name, value] of countryBuckets) {
+      result.push({ name, value });
+    }
+
+    return result;
   }
 
   static buildAllowedTypes_(filters: Inc2LonFilters): Set<SpaceObjectType> {

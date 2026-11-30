@@ -72,6 +72,41 @@ export const buildAllowedTypes = (filters: Time2LonFilters): Set<SpaceObjectType
   return types;
 };
 
+const isPayloadStatusAllowed = (sat: Satellite, filters: Time2LonFilters): boolean => {
+  // For payloads, honor the active/inactive status toggles.
+  if (sat.type !== SpaceObjectType.PAYLOAD) {
+    return true;
+  }
+
+  const isActive = sat.status === PayloadStatus.OPERATIONAL;
+
+  if (isActive && !filters.activePayloads) {
+    return false;
+  }
+
+  return !(!isActive && !filters.inactivePayloads);
+};
+
+const isOrbitWindowAllowed = (sat: Satellite, filters: Time2LonFilters): boolean => {
+  if (sat.eccentricity > filters.maxEccentricity) {
+    return false;
+  }
+  if (sat.period < filters.minPeriod || sat.period > filters.maxPeriod) {
+    return false;
+  }
+
+  return !(sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination);
+};
+
+const isSourceAllowed = (sat: Satellite, filters: Time2LonFilters): boolean => {
+  // Source filter.
+  if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
+    return false;
+  }
+
+  return !(sat.source !== CatalogSource.VIMPEL && !filters.celestrak);
+};
+
 /**
  * True when a satellite passes every filter: allowed type, payload status,
  * eccentricity/period/inclination window, and catalog source. Mirrors the order
@@ -82,37 +117,7 @@ export const isSatelliteAllowed = (sat: Satellite, filters: Time2LonFilters, all
     return false;
   }
 
-  // For payloads, honor the active/inactive status toggles.
-  if (sat.type === SpaceObjectType.PAYLOAD) {
-    const isActive = sat.status === PayloadStatus.OPERATIONAL;
-
-    if (isActive && !filters.activePayloads) {
-      return false;
-    }
-    if (!isActive && !filters.inactivePayloads) {
-      return false;
-    }
-  }
-
-  if (sat.eccentricity > filters.maxEccentricity) {
-    return false;
-  }
-  if (sat.period < filters.minPeriod || sat.period > filters.maxPeriod) {
-    return false;
-  }
-  if (sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination) {
-    return false;
-  }
-
-  // Source filter.
-  if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
-    return false;
-  }
-  if (sat.source !== CatalogSource.VIMPEL && !filters.celestrak) {
-    return false;
-  }
-
-  return true;
+  return isPayloadStatusAllowed(sat, filters) && isOrbitWindowAllowed(sat, filters) && isSourceAllowed(sat, filters);
 };
 
 /** The boolean filter toggles that gate an object by type/status or by catalog source. */
@@ -131,6 +136,13 @@ const typeToggleFor = (sat: Satellite): Time2LonToggleKey | null => {
       return null;
   }
 };
+
+const isInOrbitalBand = (sat: Satellite, filters: Time2LonFilters): boolean =>
+  sat.eccentricity <= filters.maxEccentricity &&
+  sat.period >= filters.minPeriod &&
+  sat.period <= filters.maxPeriod &&
+  sat.inclination >= filters.minInclination &&
+  sat.inclination <= filters.maxInclination;
 
 /**
  * When the user has an object selected that sits inside the plot's orbital band
@@ -152,14 +164,7 @@ export const widenFiltersForSelection = (filters: Time2LonFilters, sat: Satellit
     return filters;
   }
 
-  const isInBand =
-    sat.eccentricity <= filters.maxEccentricity &&
-    sat.period >= filters.minPeriod &&
-    sat.period <= filters.maxPeriod &&
-    sat.inclination >= filters.minInclination &&
-    sat.inclination <= filters.maxInclination;
-
-  if (!isInBand) {
+  if (!isInOrbitalBand(sat, filters)) {
     return filters;
   }
 

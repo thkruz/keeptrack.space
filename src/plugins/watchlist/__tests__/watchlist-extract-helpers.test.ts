@@ -1,3 +1,4 @@
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
@@ -249,10 +250,37 @@ describe('WatchlistPlugin extracted helpers', () => {
       expect(changed).toHaveBeenCalledTimes(1);
     });
 
-    it('does not throw when the report button is clicked without a reports plugin', () => {
-      bind();
+    it('looks up the reports plugin and raises no error when it is missing', () => {
+      const lookup = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(undefined as never);
+      const errors: unknown[] = [];
+      const onError = (evt: ErrorEvent) => {
+        evt.preventDefault();
+        errors.push(evt.error);
+      };
 
-      expect(() => document.getElementById('watchlist-report')?.click()).not.toThrow();
+      window.addEventListener('error', onError);
+      bind();
+      document.getElementById('watchlist-report')?.click();
+      window.removeEventListener('error', onError);
+
+      expect(lookup).toHaveBeenCalledWith('ReportsPlugin');
+      expect(errors).toEqual([]);
+    });
+
+    it('raises no error when the reports plugin has no openForBatch', () => {
+      vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue({} as never);
+      const errors: unknown[] = [];
+      const onError = (evt: ErrorEvent) => {
+        evt.preventDefault();
+        errors.push(evt.error);
+      };
+
+      window.addEventListener('error', onError);
+      bind();
+      document.getElementById('watchlist-report')?.click();
+      window.removeEventListener('error', onError);
+
+      expect(errors).toEqual([]);
     });
   });
 });

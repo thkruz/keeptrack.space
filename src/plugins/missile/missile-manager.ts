@@ -240,8 +240,6 @@ const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: 
   orbitManagerInstance.updateOrbitBuffer(missileObj.id, missileObj);
 };
 
-// This function stalls Jest for multiple minutes.
-/* istanbul ignore next */
 export const MassRaidPre = async (time: number, simFile: string) => {
   missileManager.clearMissiles();
 

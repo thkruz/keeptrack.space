@@ -622,6 +622,21 @@ function bisect_(f: (s: number) => number, target: number, hi: number): number {
   return (lo + top) / 2;
 }
 
+/** Per-direction speed scales k(u) for the Gaussian cloud (one point when the sigmas are equal). */
+function gaussianScales_(sigmas: AxisTriple): number[] {
+  const isIsotropic = sigmas[0] === sigmas[1] && sigmas[1] === sigmas[2];
+
+  return (isIsotropic ? [[1, 0, 0] as AxisTriple] : spherePoints_()).map((u) => Math.sqrt(sigmas[0] ** 2 * u[0] ** 2 + sigmas[1] ** 2 * u[1] ** 2 + sigmas[2] ** 2 * u[2] ** 2));
+}
+
+/** Mean speed and second moment of the direction-averaged chi(3) cloud, truncated at the cap when there is one. */
+function gaussianMoments_(avg: (f: (k: number) => number) => number, hasCap: boolean, cap: number, acceptance: number): { meanSpeed: number; second: number } {
+  const meanSpeed = hasCap ? avg((k) => (k === 0 ? 0 : k * chi3PartialMean_(cap / k))) / acceptance : avg((k) => k * MAXWELL_MEAN_PER_SIGMA);
+  const second = hasCap ? avg((k) => (k === 0 ? 0 : k * k * chi3PartialSecond_(cap / k))) / acceptance : avg((k) => 3 * k * k);
+
+  return { meanSpeed, second };
+}
+
 /**
  * Gaussian-family stats. A zero-mean Gaussian with per-axis sigma_i is x = k(u) t u
  * with u a uniform direction, t ~ chi(3) independent of u, and
@@ -630,10 +645,7 @@ function bisect_(f: (s: number) => number, target: number, hi: number): number {
  * (mean = 2 sigma sqrt(2/pi), RMS = sqrt3 sigma).
  */
 function gaussianStats_(sigmas: AxisTriple, cap: number): DispersionStats {
-  const isIsotropic = sigmas[0] === sigmas[1] && sigmas[1] === sigmas[2];
-  const scales = (isIsotropic ? [[1, 0, 0] as AxisTriple] : spherePoints_()).map((u) =>
-    Math.sqrt(sigmas[0] ** 2 * u[0] ** 2 + sigmas[1] ** 2 * u[1] ** 2 + sigmas[2] ** 2 * u[2] ** 2)
-  );
+  const scales = gaussianScales_(sigmas);
   const hasCap = cap > 0;
   const avg = (f: (k: number) => number) => scales.reduce((sum, k) => sum + f(k), 0) / scales.length;
   // P(|x| <= s); a zero scale is a point mass at 0.
@@ -645,8 +657,7 @@ function gaussianStats_(sigmas: AxisTriple, cap: number): DispersionStats {
     return { meanSpeed: cap, rmsSpeed: cap, p99Speed: cap, acceptance: 0 };
   }
 
-  const meanSpeed = hasCap ? avg((k) => (k === 0 ? 0 : k * chi3PartialMean_(cap / k))) / acceptance : avg((k) => k * MAXWELL_MEAN_PER_SIGMA);
-  const second = hasCap ? avg((k) => (k === 0 ? 0 : k * k * chi3PartialSecond_(cap / k))) / acceptance : avg((k) => 3 * k * k);
+  const { meanSpeed, second } = gaussianMoments_(avg, hasCap, cap, acceptance);
   // chi(3) upper tail beyond 10 is ~1e-21, so 10 * max sigma always brackets P99.
   const hi = hasCap ? cap : 10 * Math.max(...sigmas);
 

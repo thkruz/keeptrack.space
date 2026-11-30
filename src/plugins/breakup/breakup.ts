@@ -42,7 +42,7 @@ import {
   getBreakupPreset,
   parseBreakupParams,
 } from './breakup-core';
-import { clearBreakupPieces, runBreakup } from './breakup-runner';
+import { type BreakupRunResult, clearBreakupPieces, runBreakup } from './breakup-runner';
 import './breakup.css';
 
 export interface BreakupParams {
@@ -397,6 +397,64 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     (<HTMLInputElement>getEl('hc-scc')).value = (obj as Satellite).sccNum;
   }
 
+  /** Warns about a failed run; returns true when onSubmit_ must stop. */
+  private static reportRunFailure_(result: BreakupRunResult, breakupCount: number): boolean {
+    if (result.error === 'noFreeSlots') {
+      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.NoFreeSlots' as Parameters<typeof t7e>[0]).replace('{count}', breakupCount.toString()));
+
+      return true;
+    }
+
+    if (result.error === 'invalidSlotRange') {
+      errorManagerInstance.warn(
+        t7e('plugins.Breakup.errorMsgs.InvalidSlotRange')
+          .replace('{start}', CatalogManager.ANALYST_START_ID.toString())
+          .replace('{end}', (CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
+      );
+
+      return true;
+    }
+
+    if (result.createdIds.length === 0) {
+      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.ErrorCreatingBreakup'));
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /** No silent caps: tell the user when fragments were dropped because they reentered or failed. */
+  private static toastDroppedFragments_(result: BreakupRunResult): void {
+    if (result.reenteredCount > 0) {
+      ServiceLocator.getUiManager().toast(
+        t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()),
+        ToastMsgType.caution
+      );
+    }
+    if (result.failedCount > 0) {
+      ServiceLocator.getUiManager().toast(
+        t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()),
+        ToastMsgType.caution
+      );
+    }
+  }
+
+  /** Raises the search limit so every piece is listed, and remembers the pieces so Clear can undo them. */
+  private recordBreakup_(result: BreakupRunResult, breakupCount: number): void {
+    const priorSearchLimit = settingsManager.searchLimit;
+
+    if (breakupCount > settingsManager.searchLimit) {
+      settingsManager.searchLimit = breakupCount;
+    }
+
+    this.lastBreakup_ = {
+      pieceIds: result.createdIds,
+      priorSearchLimit,
+    };
+    this.updateClearButton_();
+  }
+
   // eslint-disable-next-line max-statements
   private onSubmit_(): void {
     const timeManager = ServiceLocator.getTimeManager();
@@ -432,53 +490,13 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     // active analyst object, or an id another tool reserved, is skipped.
     const result = runBreakup(mainsat, variation, simulationTimeObj, undefined, { reusableIds: this.lastBreakup_?.pieceIds });
 
-    if (result.error === 'noFreeSlots') {
-      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.NoFreeSlots' as Parameters<typeof t7e>[0]).replace('{count}', breakupCount.toString()));
-
+    if (Breakup.reportRunFailure_(result, breakupCount)) {
       return;
     }
 
-    if (result.error === 'invalidSlotRange') {
-      errorManagerInstance.warn(
-        t7e('plugins.Breakup.errorMsgs.InvalidSlotRange')
-          .replace('{start}', CatalogManager.ANALYST_START_ID.toString())
-          .replace('{end}', (CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
-      );
+    Breakup.toastDroppedFragments_(result);
 
-      return;
-    }
-
-    if (result.createdIds.length === 0) {
-      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.ErrorCreatingBreakup'));
-
-      return;
-    }
-
-    // No silent caps: tell the user when fragments were dropped because they reentered.
-    if (result.reenteredCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()),
-        ToastMsgType.caution
-      );
-    }
-    if (result.failedCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()),
-        ToastMsgType.caution
-      );
-    }
-
-    const priorSearchLimit = settingsManager.searchLimit;
-
-    if (breakupCount > settingsManager.searchLimit) {
-      settingsManager.searchLimit = breakupCount;
-    }
-
-    this.lastBreakup_ = {
-      pieceIds: result.createdIds,
-      priorSearchLimit,
-    };
-    this.updateClearButton_();
+    this.recordBreakup_(result, breakupCount);
 
     /*
      * Pieces changed type (PAYLOAD analyst slot → DEBRIS) and active flag in
@@ -581,15 +599,8 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     }
   }
 
-  /**
-   * Label the three axis inputs for the current frame and model (or swap them
-   * for the single mean-speed input), and refresh the live statistics readout.
-   */
-  private updateDispersionUi_(): void {
-    const l = (key: string) => t7e(`plugins.Breakup.labels.${key}` as Parameters<typeof t7e>[0]);
-    const { params } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
-    const frame = params.frame ?? DEFAULT_DELTA_V_FRAME;
-    const model = params.model ?? DEFAULT_DISPERSION_MODEL;
+  /** Show the three axis inputs or the single mean-speed input, and set the shared unit caption. */
+  private static applyAxisLayout_(model: string, l: (key: string) => string): void {
     const isMaxwellian = model === 'maxwellian';
     const axes = getEl('hc-dv-axes', true);
     const meanRow = getEl('hc-dv-mean-row', true);
@@ -605,7 +616,10 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     if (unitCaption) {
       unitCaption.textContent = l('axesCaption').replace('{unit}', l(model === 'uniform' ? 'unitMax' : 'unitSigma'));
     }
+  }
 
+  /** Label the three axis inputs and set their tooltips for the frame and model. */
+  private static labelAxisInputs_(frame: string, model: string, l: (key: string) => string): void {
     const slots: [string, string][] = [
       ['hc-dv-radial', 'axis1'],
       ['hc-dv-intrack', 'axis2'],
@@ -620,6 +634,19 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
       }
       getEl(inputId, true)?.setAttribute('kt-tooltip', `${l(`${slot}_${frame}_tooltip`)}<br />${l(`unitTooltip_${model}`)}`);
     }
+  }
+
+  /**
+   * Label the three axis inputs for the current frame and model (or swap them
+   * for the single mean-speed input), and refresh the live statistics readout.
+   */
+  private updateDispersionUi_(): void {
+    const l = (key: string) => t7e(`plugins.Breakup.labels.${key}` as Parameters<typeof t7e>[0]);
+    const { params } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
+    const frame = params.frame ?? DEFAULT_DELTA_V_FRAME;
+    const model = params.model ?? DEFAULT_DISPERSION_MODEL;
+    Breakup.applyAxisLayout_(model, l);
+    Breakup.labelAxisInputs_(frame, model, l);
 
     this.updateStatsReadout_(params);
   }

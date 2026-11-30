@@ -311,6 +311,11 @@ export class SatelliteFov extends KeepTrackPlugin {
 
     initSideMenuTabs(SAT_FOV_TABS_ID);
 
+    this.bindEarthCenterListeners_();
+    this.bindSatToSatListeners_();
+  }
+
+  private bindEarthCenterListeners_(): void {
     // Earth Center tab listeners
     getEl('sat-fov-settings-form')?.addEventListener('change', this.handleFormChange_.bind(this));
     getEl('sat-fov-settings-form')?.addEventListener('submit', this.handleFormChange_.bind(this));
@@ -319,26 +324,36 @@ export class SatelliteFov extends KeepTrackPlugin {
     getEl('sat-fov-settings-default-form')?.addEventListener('submit', this.handleDefaultFormChange_.bind(this));
 
     getEl('reset-sat-fov-cones-button')?.addEventListener('click', () => {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
-
-      coneFactory.earthCenterMeshes.forEach((mesh) => {
-        coneFactory.removeBySourceAndTarget(mesh.obj.id, -1);
-      });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      this.resetEarthCenterCones_();
     });
+  }
 
+  private bindSatToSatListeners_(): void {
     // Sat-to-Sat tab listeners
     getEl('sat-fov-s2s-use-secondary-btn')?.addEventListener('click', this.handleUseSecondarySat_.bind(this));
     getEl('sat-fov-s2s-create-btn')?.addEventListener('click', this.handleCreateSatToSat_.bind(this));
 
     getEl('reset-sat-fov-s2s-cones-button')?.addEventListener('click', () => {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
-
-      coneFactory.satToSatMeshes.forEach((mesh) => {
-        coneFactory.removeBySourceAndTarget(mesh.obj.id, mesh.targetObj!.id);
-      });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      this.resetSatToSatCones_();
     });
+  }
+
+  private resetEarthCenterCones_(): void {
+    const coneFactory = ServiceLocator.getScene().coneFactory;
+
+    coneFactory.earthCenterMeshes.forEach((mesh) => {
+      coneFactory.removeBySourceAndTarget(mesh.obj.id, -1);
+    });
+    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+  }
+
+  private resetSatToSatCones_(): void {
+    const coneFactory = ServiceLocator.getScene().coneFactory;
+
+    coneFactory.satToSatMeshes.forEach((mesh) => {
+      coneFactory.removeBySourceAndTarget(mesh.obj.id, mesh.targetObj!.id);
+    });
+    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
   addJs(): void {
@@ -437,6 +452,43 @@ export class SatelliteFov extends KeepTrackPlugin {
     (getEl('sat-fov-s2s-target-scc') as HTMLInputElement).value = secondarySat.sccNum5 ?? secondarySat.sccNum;
   }
 
+  /** Resolves the typed target number to a catalog object, toasting and returning null when it cannot be used. */
+  private resolveS2sTarget_(toast: (msg: string, type: ToastMsgType) => void, currentSat: BaseObject): BaseObject | null {
+    const sccInput = (getEl('sat-fov-s2s-target-scc') as HTMLInputElement).value.trim();
+
+    if (!sccInput) {
+      toast(l('errorMsgs.enterTargetNumber'), ToastMsgType.caution);
+
+      return null;
+    }
+
+    const catalogManager = ServiceLocator.getCatalogManager();
+    // sccNum2Id handles numeric / alpha-5 / extended; parseInt would drop alpha-5.
+    const targetId = catalogManager.sccNum2Id(sccInput);
+
+    if (targetId === null) {
+      toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
+
+      return null;
+    }
+
+    const targetObj = catalogManager.getObject(targetId);
+
+    if (!targetObj) {
+      toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
+
+      return null;
+    }
+
+    if (targetObj.id === currentSat.id) {
+      toast(l('errorMsgs.targetSameAsSource'), ToastMsgType.caution);
+
+      return null;
+    }
+
+    return targetObj;
+  }
+
   private handleCreateSatToSat_() {
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
     const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
@@ -447,35 +499,9 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const sccInput = (getEl('sat-fov-s2s-target-scc') as HTMLInputElement).value.trim();
-
-    if (!sccInput) {
-      toast(l('errorMsgs.enterTargetNumber'), ToastMsgType.caution);
-
-      return;
-    }
-
-    const catalogManager = ServiceLocator.getCatalogManager();
-    // sccNum2Id handles numeric / alpha-5 / extended; parseInt would drop alpha-5.
-    const targetId = catalogManager.sccNum2Id(sccInput);
-
-    if (targetId === null) {
-      toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
-
-      return;
-    }
-
-    const targetObj = catalogManager.getObject(targetId);
+    const targetObj = this.resolveS2sTarget_(toast, currentSat);
 
     if (!targetObj) {
-      toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
-
-      return;
-    }
-
-    if (targetObj.id === currentSat.id) {
-      toast(l('errorMsgs.targetSameAsSource'), ToastMsgType.caution);
-
       return;
     }
 
@@ -531,48 +557,35 @@ export class SatelliteFov extends KeepTrackPlugin {
     }
   }
 
+  /** Range checks for the default-cone form, in the order they are reported; a failing input is reset to its fallback. */
+  private static readonly DEFAULT_FORM_RULES_: readonly { inputId: string; errKey: string; fallback: string; min: number; max: number; minExclusive: boolean }[] = [
+    { inputId: 'sat-fov-default-fov-angle', errKey: 'errorMsgs.fovRange', fallback: '3', min: 0, max: 180, minExclusive: true },
+    { inputId: 'sat-fov-default-red', errKey: 'errorMsgs.redRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-green', errKey: 'errorMsgs.greenRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-blue', errKey: 'errorMsgs.blueRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-opacity', errKey: 'errorMsgs.opacityRange', fallback: '0.15', min: 0, max: 1, minExclusive: false },
+  ];
+
   private handleDefaultFormChange_() {
-    const fovAngle = parseFloat((getEl('sat-fov-default-fov-angle') as HTMLInputElement).value);
-    const red = parseFloat((getEl('sat-fov-default-red') as HTMLInputElement).value);
-    const green = parseFloat((getEl('sat-fov-default-green') as HTMLInputElement).value);
-    const blue = parseFloat((getEl('sat-fov-default-blue') as HTMLInputElement).value);
-    const opacity = parseFloat((getEl('sat-fov-default-opacity') as HTMLInputElement).value);
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const values: number[] = [];
 
-    if (isNaN(fovAngle) || fovAngle <= 0 || fovAngle > 180) {
-      toast(l('errorMsgs.fovRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-fov-angle') as HTMLInputElement).value = '3';
-
-      return;
+    for (const rule of SatelliteFov.DEFAULT_FORM_RULES_) {
+      values.push(parseFloat((getEl(rule.inputId) as HTMLInputElement).value));
     }
 
-    if (isNaN(red) || red < 0 || red > 1) {
-      toast(l('errorMsgs.redRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-red') as HTMLInputElement).value = '0.5';
+    for (let i = 0; i < SatelliteFov.DEFAULT_FORM_RULES_.length; i++) {
+      const rule = SatelliteFov.DEFAULT_FORM_RULES_[i];
+      const value = values[i];
 
-      return;
+      if (isNaN(value) || (rule.minExclusive ? value <= rule.min : value < rule.min) || value > rule.max) {
+        toast(l(rule.errKey), ToastMsgType.critical);
+        (getEl(rule.inputId) as HTMLInputElement).value = rule.fallback;
+
+        return;
+      }
     }
-
-    if (isNaN(green) || green < 0 || green > 1) {
-      toast(l('errorMsgs.greenRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-green') as HTMLInputElement).value = '0.5';
-
-      return;
-    }
-
-    if (isNaN(blue) || blue < 0 || blue > 1) {
-      toast(l('errorMsgs.blueRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-blue') as HTMLInputElement).value = '0.5';
-
-      return;
-    }
-
-    if (isNaN(opacity) || opacity < 0 || opacity > 1) {
-      toast(l('errorMsgs.opacityRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-opacity') as HTMLInputElement).value = '0.15';
-
-      return;
-    }
+    const [fovAngle, red, green, blue, opacity] = values;
 
     const coneSettings = {
       fieldOfView: fovAngle as Degrees,

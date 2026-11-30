@@ -655,16 +655,12 @@ const advanceCycleSimTime_ = (now: Date): number => {
   return cycleDtSec;
 };
 
-const resizeSatInView_ = (): void => {
-  if (satInView.length !== objCache.length) {
-    satInView = isSensor && (!satInView || satInView === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
+const resizeFlagArray_ = (arr: Int8Array<ArrayBuffer>, flag: boolean): Int8Array<ArrayBuffer> => {
+  if (arr.length !== objCache.length) {
+    return flag && (!arr || arr === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
   }
-};
 
-const resizeSatInSun_ = (): void => {
-  if (satInSun.length !== objCache.length) {
-    satInSun = isSunlightView && (!satInSun || satInSun === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
-  }
+  return arr;
 };
 
 /**
@@ -702,8 +698,8 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
   len = isCanSkipMarkers() ? objCache.length - 1 - fieldOfViewSetLength : objCache.length - 1;
 
   // Setup optional arrays
-  resizeSatInView_();
-  resizeSatInSun_();
+  satInView = resizeFlagArray_(satInView, isSensor);
+  satInSun = resizeFlagArray_(satInSun, isSunlightView);
 
   updateScreenVisibilityTier_();
 

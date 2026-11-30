@@ -38,6 +38,13 @@ describe('EpochAge behavior', () => {
 
   beforeEach(() => {
     setupStandardEnvironment([SelectSatManager]);
+    // An earlier test's unstubAllGlobals removes the setup-provided rAF
+    if (typeof requestAnimationFrame === 'undefined') {
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        vi.fn(() => 1)
+      );
+    }
     settingsManager.isShowEpochAge = true;
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
     vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((() => ({ primarySatObj: selected })) as never);
@@ -157,5 +164,118 @@ describe('EpochAge behavior', () => {
     selected = null;
     plugin.refresh();
     expect(badge().style.display).toBe('none');
+  });
+
+  describe('ticker', () => {
+    const tick = (): unknown => (plugin as unknown as { tickTimer_: unknown }).tickTimer_;
+    const update = (rate: number): void => (plugin as unknown as { updateTicker_(r: number): void }).updateTicker_(rate);
+
+    afterEach(() => {
+      update(0);
+      vi.useRealTimers();
+    });
+
+    it('starts a once-per-second refresh while time moves and stops it at rate zero', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const refresh = vi.spyOn(plugin, 'refresh');
+
+      update(1);
+      expect(tick()).not.toBeNull();
+      vi.advanceTimersByTime(EpochAge.TICK_MS * 3);
+      expect(refresh).toHaveBeenCalledTimes(3);
+      update(0);
+      expect(tick()).toBeNull();
+      vi.advanceTimersByTime(EpochAge.TICK_MS * 3);
+      expect(refresh).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not start a second timer, and ignores a stop with none running', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      update(0);
+      expect(tick()).toBeNull();
+      update(2);
+      const first = tick();
+
+      update(-1);
+      expect(tick()).toBe(first);
+    });
+
+    it('is driven by propRateChanged', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      EventBus.getInstance().emit(EventBusEvent.propRateChanged, 5);
+      expect(tick()).not.toBeNull();
+      EventBus.getInstance().emit(EventBusEvent.propRateChanged, 0);
+      expect(tick()).toBeNull();
+    });
+  });
+
+  describe('placeBadge_', () => {
+    const place = (): void => (plugin as unknown as { placeBadge_(): void }).placeBadge_();
+    let menu: HTMLElement;
+    const origWidth = window.innerWidth;
+    const setWidth = (w: number): void => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: w });
+    };
+
+    const openMenu = (left: number, right: number): void => {
+      menu = document.createElement('div');
+      menu.className = 'side-menu-parent';
+      menu.style.display = 'block';
+      document.body.appendChild(menu);
+      vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue({ left, right, width: right - left } as DOMRect);
+    };
+
+    beforeEach(() => {
+      setSimTime(EPOCH_MS + 10 * DAY);
+      Object.defineProperty(badge(), 'offsetWidth', { configurable: true, value: 200 });
+      setWidth(1200);
+    });
+    afterEach(() => {
+      menu?.remove();
+      setWidth(origWidth);
+    });
+
+    it('does nothing for a hidden badge', () => {
+      badge().style.display = 'none';
+      badge().style.left = '50px';
+      openMenu(0, 900);
+      place();
+      expect(badge().style.left).toBe('50px');
+    });
+
+    it('resets an offset when no menu is open or the viewport is narrow', () => {
+      badge().style.left = '300px';
+      place();
+      expect(badge().style.left).toBe('');
+      openMenu(0, 900);
+      setWidth(600);
+      badge().style.left = '300px';
+      place();
+      expect(badge().style.left).toBe('');
+    });
+
+    it('moves the badge into the free strip right of a wide open menu', () => {
+      openMenu(0, 700);
+      place();
+      // menusRight 700 + 12 + half the 200 px badge
+      expect(badge().style.left).toBe('812px');
+    });
+
+    it('keeps the centred spot when the menu does not reach the badge', () => {
+      openMenu(0, 300);
+      badge().style.left = '10px';
+      place();
+      expect(badge().style.left).toBe('');
+    });
+
+    it('ignores menus that are zero-width or start right of the centre', () => {
+      openMenu(700, 1100);
+      place();
+      expect(badge().style.left).toBe('');
+      menu.remove();
+      openMenu(0, 0);
+      place();
+      expect(badge().style.left).toBe('');
+    });
   });
 });

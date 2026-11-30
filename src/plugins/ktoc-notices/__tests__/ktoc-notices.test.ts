@@ -313,6 +313,20 @@ describe('KtocNoticesPlugin', () => {
         expect(rows()[0].classList.contains('ktoc-notice-row-selected')).toBe(true);
       });
 
+      it('moves the selected highlight to the newly clicked notice', async () => {
+        const second = makeNotice(2, { norad_id: 5, notice_id: 'KT-2026-SECOND' });
+
+        init(okResult([NOTICE_IN_CATALOG, second]));
+        openMenu();
+        await flush();
+        vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+
+        rows()[0].cells[1].click();
+        expect(rows().map((r) => r.classList.contains('ktoc-notice-row-selected'))).toEqual([true, false]);
+        rows()[1].cells[1].click();
+        expect(rows().map((r) => r.classList.contains('ktoc-notice-row-selected'))).toEqual([false, true]);
+      });
+
       it('toasts and changes nothing when the satellite is not in the loaded catalog', async () => {
         init(okResult([NOTICE_RELOCATION]));
         openMenu();

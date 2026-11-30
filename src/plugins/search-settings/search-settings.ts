@@ -203,17 +203,21 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     });
 
     getEl('search-settings-showDecayed')?.addEventListener('change', () => {
-      settingsManager.isShowDecayedInSearch = (<HTMLInputElement>getEl('search-settings-showDecayed'))?.checked ?? SHOW_DECAYED_DEFAULT;
-      this.rerunSearch_();
-      this.persistSettings_();
+      this.applyShowDecayed_();
     });
 
     getEl('search-settings-showVimpel')?.addEventListener('change', () => {
-      settingsManager.isShowVimpelInSearch = (<HTMLInputElement>getEl('search-settings-showVimpel'))?.checked ?? SHOW_VIMPEL_DEFAULT;
-      this.rerunSearch_();
-      this.persistSettings_();
+      this.applyShowVimpel_();
     });
 
+    this.wireFieldAndTypeListeners_();
+
+    getEl('search-settings-reset')?.addEventListener('click', () => {
+      this.resetToDefaults_();
+    });
+  }
+
+  private wireFieldAndTypeListeners_() {
     SEARCHABLE_FIELD_KEYS.forEach((key) => {
       getEl(`search-settings-field-${key}`)?.addEventListener('change', () => {
         this.applyField_(key);
@@ -225,10 +229,18 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
         this.applyType_(key);
       });
     });
+  }
 
-    getEl('search-settings-reset')?.addEventListener('click', () => {
-      this.resetToDefaults_();
-    });
+  private applyShowDecayed_() {
+    settingsManager.isShowDecayedInSearch = (<HTMLInputElement>getEl('search-settings-showDecayed'))?.checked ?? SHOW_DECAYED_DEFAULT;
+    this.rerunSearch_();
+    this.persistSettings_();
+  }
+
+  private applyShowVimpel_() {
+    settingsManager.isShowVimpelInSearch = (<HTMLInputElement>getEl('search-settings-showVimpel'))?.checked ?? SHOW_VIMPEL_DEFAULT;
+    this.rerunSearch_();
+    this.persistSettings_();
   }
 
   private applyMaxResults_() {

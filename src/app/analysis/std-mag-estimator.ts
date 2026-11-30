@@ -223,13 +223,35 @@ export const estimateStdMagFromProperties = (areaM2: number, albedo: number = DE
  * precedence over name prefix because the bus field is set deliberately by
  * the data feed and is far less ambiguous than a name pattern.
  */
-export const lookupKnownVmag = (sat: Satellite): number | null => {
+const lookupVmagByBus_ = (sat: Satellite): number | null => {
   if (sat.bus) {
     const busMatch = KNOWN_OBJECT_MAGNITUDES.find((entry) => entry.bus && entry.bus === sat.bus);
 
     if (busMatch) {
       return busMatch.vmag;
     }
+  }
+
+  return null;
+};
+
+const lookupVmagByNamePrefix_ = (name: string): number | null => {
+  const nameUpper = name.toUpperCase();
+
+  for (const entry of KNOWN_OBJECT_MAGNITUDES) {
+    if (entry.namePrefix && nameUpper.startsWith(entry.namePrefix.toUpperCase())) {
+      return entry.vmag;
+    }
+  }
+
+  return null;
+};
+
+export const lookupKnownVmag = (sat: Satellite): number | null => {
+  const busVmag = lookupVmagByBus_(sat);
+
+  if (busVmag !== null) {
+    return busVmag;
   }
 
   if (!sat.name) {
@@ -240,15 +262,7 @@ export const lookupKnownVmag = (sat: Satellite): number | null => {
     return null;
   }
 
-  const nameUpper = sat.name.toUpperCase();
-
-  for (const entry of KNOWN_OBJECT_MAGNITUDES) {
-    if (entry.namePrefix && nameUpper.startsWith(entry.namePrefix.toUpperCase())) {
-      return entry.vmag;
-    }
-  }
-
-  return null;
+  return lookupVmagByNamePrefix_(sat.name);
 };
 
 /**

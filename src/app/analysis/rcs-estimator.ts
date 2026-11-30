@@ -180,13 +180,35 @@ export const buildCatalogRcsStats = (sats: readonly Satellite[]): CatalogRcsStat
  * Name-prefix matches are restricted to PAYLOAD-class objects to avoid
  * mis-applying a satellite preset to its debris.
  */
-export const lookupKnownRcs = (sat: Satellite): number | null => {
+const lookupRcsByBus_ = (sat: Satellite): number | null => {
   if (sat.bus) {
     const busMatch = KNOWN_OBJECT_RCS.find((entry) => entry.bus && entry.bus === sat.bus);
 
     if (busMatch) {
       return busMatch.rcs;
     }
+  }
+
+  return null;
+};
+
+const lookupRcsByNamePrefix_ = (name: string): number | null => {
+  const nameUpper = name.toUpperCase();
+
+  for (const entry of KNOWN_OBJECT_RCS) {
+    if (entry.namePrefix && nameUpper.startsWith(entry.namePrefix.toUpperCase())) {
+      return entry.rcs;
+    }
+  }
+
+  return null;
+};
+
+export const lookupKnownRcs = (sat: Satellite): number | null => {
+  const busRcs = lookupRcsByBus_(sat);
+
+  if (busRcs !== null) {
+    return busRcs;
   }
 
   if (!sat.name) {
@@ -196,15 +218,7 @@ export const lookupKnownRcs = (sat: Satellite): number | null => {
     return null;
   }
 
-  const nameUpper = sat.name.toUpperCase();
-
-  for (const entry of KNOWN_OBJECT_RCS) {
-    if (entry.namePrefix && nameUpper.startsWith(entry.namePrefix.toUpperCase())) {
-      return entry.rcs;
-    }
-  }
-
-  return null;
+  return lookupRcsByNamePrefix_(sat.name);
 };
 
 export const mineRcsFromCatalog = (sat: Satellite, stats: CatalogRcsStats): number | null => {

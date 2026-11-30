@@ -76,6 +76,32 @@ export type StringifiedNumber = `${number}.${number}`;
 // Re-export SunStatus from ootk for backward compatibility
 export { SunStatus } from '@ootk/src/main';
 
+/** True when the candidate shares a known bus with the input and has a positive RCS. */
+function isSameBusWithRcs_(sat: Satellite, satInput: Satellite): boolean {
+  return !!(sat.bus === satInput.bus && sat.bus !== 'Unknown' && sat.rcs && sat.rcs > 0);
+}
+
+/** True when the candidate's first name word matches more than 85% of the input's and it has a positive RCS. */
+function isSimilarNameWithRcs_(sat: Satellite, satInput: Satellite): boolean {
+  if (typeof sat.name !== 'string') {
+    return false;
+  }
+
+  const name = sat.name.toLowerCase().split(' ')[0];
+  const satName = satInput.name.toLowerCase().split(' ')[0];
+  const minLength = Math.min(name.length, satName.length);
+  const maxLength = Math.max(name.length, satName.length);
+  let matchCount = 0;
+
+  for (let i = 0; i < minLength; i++) {
+    if (name[i] === satName[i]) {
+      matchCount++;
+    }
+  }
+
+  return !!(matchCount / maxLength > 0.85 && sat.rcs && sat.rcs > 0);
+}
+
 /** Geodetic altitude (km) below which {@link SatMath.calculateIsInSun} treats a position as a ground site (row SM1). */
 export const GROUND_SITE_MAX_ALT_KM = 10;
 
@@ -541,29 +567,13 @@ export abstract class SatMath {
 
       const sat = obj as Satellite;
 
-      if (sat.bus === satInput.bus && sat.bus !== 'Unknown' && sat.rcs && sat.rcs > 0) {
-        historicRcs.push(sat.rcs);
+      if (isSameBusWithRcs_(sat, satInput)) {
+        historicRcs.push(sat.rcs as number);
         continue;
       }
 
-      if (typeof sat.name !== 'string') {
-        continue;
-      }
-
-      const name = sat.name.toLowerCase().split(' ')[0];
-      const satName = satInput.name.toLowerCase().split(' ')[0];
-      const minLength = Math.min(name.length, satName.length);
-      const maxLength = Math.max(name.length, satName.length);
-      let matchCount = 0;
-
-      for (let i = 0; i < minLength; i++) {
-        if (name[i] === satName[i]) {
-          matchCount++;
-        }
-      }
-
-      if (matchCount / maxLength > 0.85 && sat.rcs && sat.rcs > 0) {
-        historicRcs.push(sat.rcs);
+      if (isSimilarNameWithRcs_(sat, satInput)) {
+        historicRcs.push(sat.rcs as number);
       }
     }
 

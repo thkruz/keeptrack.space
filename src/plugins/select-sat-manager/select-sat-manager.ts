@@ -21,12 +21,46 @@ import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { estimateObjectRadiusKm, initialFramingDistanceKm, targetStandoffDistanceKm } from '@app/engine/utils/transforms';
 import { t7e } from '@app/locales/keys';
-import { createSampleCovarianceFromTle, Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from '@ootk/src/main';
+import { BaseObject, createSampleCovarianceFromTle, Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { PlanetsMenuPlugin } from '../planets-menu/planets-menu';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { TopMenu } from '../top-menu/top-menu';
+
+const SENSOR_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
+  SpaceObjectType.MECHANICAL,
+  SpaceObjectType.PHASED_ARRAY_RADAR,
+  SpaceObjectType.OPTICAL,
+  SpaceObjectType.OBSERVER,
+  SpaceObjectType.BISTATIC_RADIO_TELESCOPE,
+  SpaceObjectType.GROUND_SENSOR_STATION,
+]);
+const SATELLITE_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
+  SpaceObjectType.PAYLOAD,
+  SpaceObjectType.ROCKET_BODY,
+  SpaceObjectType.DEBRIS,
+  SpaceObjectType.SPECIAL,
+  SpaceObjectType.NOTIONAL,
+  SpaceObjectType.UNKNOWN,
+]);
+const PLANET_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
+  SpaceObjectType.TERRESTRIAL_PLANET,
+  SpaceObjectType.GAS_GIANT,
+  SpaceObjectType.ICE_GIANT,
+  SpaceObjectType.DWARF_PLANET,
+  SpaceObjectType.ASTEROID,
+  SpaceObjectType.MOON,
+]);
+const IGNORED_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
+  SpaceObjectType.PAYLOAD_OWNER,
+  SpaceObjectType.SUBORBITAL_PAYLOAD_OPERATOR,
+  SpaceObjectType.PAYLOAD_MANUFACTURER,
+  SpaceObjectType.METEOROLOGICAL_ROCKET_LAUNCH_AGENCY_OR_MANUFACTURER,
+  SpaceObjectType.INTERGOVERNMENTAL_ORGANIZATION,
+  SpaceObjectType.LAUNCH_SITE,
+  SpaceObjectType.STAR,
+]);
 
 /**
  * This is the class that manages the selection of objects.
@@ -198,82 +232,8 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 
     if (!obj || !obj.active) {
       this.selectSatReset_();
-    } else {
-      const objWithPos = obj as unknown as { position: TemeVec3; name: string };
-
-      // Check if object is at position (0,0,0) which is inside Earth - only for objects with position property
-      if (objWithPos.position && objWithPos.position.x === 0 && objWithPos.position.y === 0 && objWithPos.position.z === 0 && objWithPos.name !== SolarBody.Earth) {
-        ServiceLocator.getUiManager().toast(t7e('SelectSatManager.objectInsideEarth'), ToastMsgType.caution);
-
-        return;
-      }
-
-      // Planet dots: deep-space satellites (Voyager 1, etc.) are not known to the
-      // planets menu, so route them to the shared focus helper; celestial bodies
-      // route to changePlanet as before.
-      if (obj instanceof Planet) {
-        if (ServiceLocator.getScene()?.deepSpaceSatellites?.[obj.name]) {
-          focusDeepSpaceSatellite(obj.name);
-        } else {
-          PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
-        }
-
-        return;
-      }
-
-      // First thing we need to do is determine what type of SpaceObjectType we have
-      switch (obj.type) {
-        case SpaceObjectType.MECHANICAL:
-        case SpaceObjectType.PHASED_ARRAY_RADAR:
-        case SpaceObjectType.OPTICAL:
-        case SpaceObjectType.OBSERVER:
-        case SpaceObjectType.BISTATIC_RADIO_TELESCOPE:
-        case SpaceObjectType.GROUND_SENSOR_STATION:
-          this.selectSensorObject_(obj as DetailedSensor);
-          ServiceLocator.getSoundManager()?.play(SoundNames.WHOOSH);
-
-          return;
-        case SpaceObjectType.PAYLOAD:
-        case SpaceObjectType.ROCKET_BODY:
-        case SpaceObjectType.DEBRIS:
-        case SpaceObjectType.SPECIAL:
-        case SpaceObjectType.NOTIONAL:
-        case SpaceObjectType.UNKNOWN:
-          showEl('actions-section');
-          showEl('draw-line-links');
-          this.selectSatObject_(obj as Satellite);
-          break;
-        case SpaceObjectType.PAYLOAD_OWNER:
-        case SpaceObjectType.SUBORBITAL_PAYLOAD_OPERATOR:
-        case SpaceObjectType.PAYLOAD_MANUFACTURER:
-        case SpaceObjectType.METEOROLOGICAL_ROCKET_LAUNCH_AGENCY_OR_MANUFACTURER:
-        case SpaceObjectType.INTERGOVERNMENTAL_ORGANIZATION:
-          // Agencies/operators are no longer drawn on the globe or selectable.
-          return;
-        case SpaceObjectType.LAUNCH_SITE:
-          // Handled elsewhere
-          return;
-        case SpaceObjectType.STAR:
-          return; // Do nothing
-        case SpaceObjectType.BALLISTIC_MISSILE:
-          hideEl('actions-section');
-          hideEl('draw-line-links');
-          this.selectSatObject_(obj as MissileObject);
-          break;
-        case SpaceObjectType.TERRESTRIAL_PLANET:
-        case SpaceObjectType.GAS_GIANT:
-        case SpaceObjectType.ICE_GIANT:
-        case SpaceObjectType.DWARF_PLANET:
-        case SpaceObjectType.ASTEROID:
-        case SpaceObjectType.MOON:
-          PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
-
-          return;
-        default:
-          errorManagerInstance.log(`SelectSatManager.selectSat: Unknown SpaceObjectType: ${obj.type}`);
-
-          return;
-      }
+    } else if (!this.routeActiveObject_(obj)) {
+      return;
     }
 
     const spaceObj = obj?.active ? (obj as Satellite | MissileObject) : undefined;
@@ -284,13 +244,83 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
     // Run any other callbacks
     EventBus.getInstance().emit(EventBusEvent.selectSatData, spaceObj, spaceObj?.id);
 
-    // Lazy-load satellite detail data if not already present
-    if (spaceObj?.isSatellite() && !satDetailService.hasDetail(spaceObj as Satellite)) {
-      satDetailService.fetchSatDetail(spaceObj as Satellite);
-    }
+    SelectSatManager.fetchDetailIfMissing_(spaceObj);
 
     // Record the last selected sat
     this.lastSelectedSat(this.selectedSat);
+  }
+
+  /** Lazy-load satellite detail data if not already present. */
+  private static fetchDetailIfMissing_(spaceObj: Satellite | MissileObject | undefined): void {
+    if (spaceObj?.isSatellite() && !satDetailService.hasDetail(spaceObj as Satellite)) {
+      satDetailService.fetchSatDetail(spaceObj as Satellite);
+    }
+  }
+
+  /** An object at position (0,0,0) is inside Earth - only checked for objects with a position property. */
+  private static isInsideEarth_(obj: BaseObject): boolean {
+    const objWithPos = obj as unknown as { position: TemeVec3; name: string };
+
+    return !!objWithPos.position && objWithPos.position.x === 0 && objWithPos.position.y === 0 && objWithPos.position.z === 0 && objWithPos.name !== SolarBody.Earth;
+  }
+
+  /** Returns true when selection should continue with the object as the primary. */
+  private routeActiveObject_(obj: BaseObject): boolean {
+    if (SelectSatManager.isInsideEarth_(obj)) {
+      ServiceLocator.getUiManager().toast(t7e('SelectSatManager.objectInsideEarth'), ToastMsgType.caution);
+
+      return false;
+    }
+
+    // Planet dots: deep-space satellites (Voyager 1, etc.) are not known to the
+    // planets menu, so route them to the shared focus helper; celestial bodies
+    // route to changePlanet as before.
+    if (obj instanceof Planet) {
+      if (ServiceLocator.getScene()?.deepSpaceSatellites?.[obj.name]) {
+        focusDeepSpaceSatellite(obj.name);
+      } else {
+        PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
+      }
+
+      return false;
+    }
+
+    return this.selectByType_(obj);
+  }
+
+  /** First thing we need to do is determine what type of SpaceObjectType we have. Returns true to continue selecting. */
+  private selectByType_(obj: BaseObject): boolean {
+    if (SENSOR_OBJECT_TYPES.has(obj.type)) {
+      this.selectSensorObject_(obj as DetailedSensor);
+      ServiceLocator.getSoundManager()?.play(SoundNames.WHOOSH);
+
+      return false;
+    }
+    if (SATELLITE_OBJECT_TYPES.has(obj.type)) {
+      showEl('actions-section');
+      showEl('draw-line-links');
+      this.selectSatObject_(obj as Satellite);
+
+      return true;
+    }
+    if (obj.type === SpaceObjectType.BALLISTIC_MISSILE) {
+      hideEl('actions-section');
+      hideEl('draw-line-links');
+      this.selectSatObject_(obj as MissileObject);
+
+      return true;
+    }
+    if (PLANET_OBJECT_TYPES.has(obj.type)) {
+      PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
+
+      return false;
+    }
+    // Agencies/operators (no longer drawn or selectable), launch sites (handled elsewhere) and stars do nothing.
+    if (!IGNORED_OBJECT_TYPES.has(obj.type)) {
+      errorManagerInstance.log(`SelectSatManager.selectSat: Unknown SpaceObjectType: ${obj.type}`);
+    }
+
+    return false;
   }
 
   private selectSensorObject_(sensor: DetailedSensor) {
@@ -644,7 +674,6 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   }
 
   private updateDotSizeAndColor_(i: number) {
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
     const { gl, isContextLost } = ServiceLocator.getRenderer();
 
@@ -653,55 +682,78 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
     }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.colorBuffer);
+    this.restoreLastSelectedDot_(gl);
+    this.highlightSelectedDot_(gl, i);
+  }
+
+  private restoreLastSelectedDot_(gl: WebGL2RenderingContext) {
+    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
     // If Old Select Sat Picked Color it Correct Color
     const lastSelectedObject = this.lastSelectedSat();
 
-    if (lastSelectedObject !== -1) {
-      colorSchemeManagerInstance.currentColorSchemeUpdate ??=
-        colorSchemeManagerInstance.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(colorSchemeManagerInstance.colorSchemeInstances)[0].update;
-
-      const lastSat = ServiceLocator.getCatalogManager().getObject(lastSelectedObject);
-      // Guard against a stale lastSelectedObject id that now exceeds the color buffer
-      // (e.g. after a catalog reload). Writing past the GPU buffer triggers
-      // "INVALID_VALUE: bufferSubData: buffer overflow".
-      const isLastInColorRange = lastSelectedObject >= 0 && lastSelectedObject < colorSchemeManagerInstance.colorData.length / 4;
-
-      if (lastSat && colorSchemeManagerInstance.colorData && isLastInColorRange) {
-        const newColor = colorSchemeManagerInstance.currentColorScheme.update(lastSat).color;
-
-        colorSchemeManagerInstance.colorData[lastSelectedObject * 4] = newColor[0]; // R
-        colorSchemeManagerInstance.colorData[lastSelectedObject * 4 + 1] = newColor[1]; // G
-        colorSchemeManagerInstance.colorData[lastSelectedObject * 4 + 2] = newColor[2]; // B
-        colorSchemeManagerInstance.colorData[lastSelectedObject * 4 + 3] = newColor[3]; // A
-        gl.bufferSubData(gl.ARRAY_BUFFER, lastSelectedObject * 4 * 4, new Float32Array(newColor));
-
-        /*
-         * Restore the search status (not just "big") so the dot keeps its
-         * search ring after deselection; always write since the selected
-         * status code differs from the searched one. sizeData is an Int8Array,
-         * so the element index is also the byte offset - upload the one byte
-         * that changed rather than the whole catalog (see HoverManager).
-         */
-        const restoredStatus = settingsManager.lastSearchResults.includes(lastSelectedObject) ? DotStatus.Searched : DotStatus.None;
-
-        dotsManagerInstance.sizeData[lastSelectedObject] = restoredStatus;
-        gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-        gl.bufferSubData(gl.ARRAY_BUFFER, lastSelectedObject, new Int8Array([restoredStatus]));
-      }
+    if (lastSelectedObject === -1) {
+      return;
     }
+
+    colorSchemeManagerInstance.currentColorSchemeUpdate ??=
+      colorSchemeManagerInstance.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(colorSchemeManagerInstance.colorSchemeInstances)[0].update;
+
+    const lastSat = ServiceLocator.getCatalogManager().getObject(lastSelectedObject);
+    // Guard against a stale lastSelectedObject id that now exceeds the color buffer
+    // (e.g. after a catalog reload). Writing past the GPU buffer triggers
+    // "INVALID_VALUE: bufferSubData: buffer overflow".
+    const isLastInColorRange = lastSelectedObject >= 0 && lastSelectedObject < colorSchemeManagerInstance.colorData.length / 4;
+
+    if (lastSat && colorSchemeManagerInstance.colorData && isLastInColorRange) {
+      const newColor = colorSchemeManagerInstance.currentColorScheme.update(lastSat).color;
+
+      SelectSatManager.writeDotColor_(gl, colorSchemeManagerInstance.colorData, lastSelectedObject, newColor);
+      SelectSatManager.restoreDotStatus_(gl, lastSelectedObject);
+    }
+  }
+
+  private static writeDotColor_(gl: WebGL2RenderingContext, colorData: Float32Array, id: number, newColor: ArrayLike<number>) {
+    for (let c = 0; c < 4; c++) {
+      colorData[id * 4 + c] = newColor[c]; // R, G, B, A
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, id * 4 * 4, new Float32Array(newColor as number[]));
+  }
+
+  private static restoreDotStatus_(gl: WebGL2RenderingContext, id: number) {
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+
+    /*
+     * Restore the search status (not just "big") so the dot keeps its
+     * search ring after deselection; always write since the selected
+     * status code differs from the searched one. sizeData is an Int8Array,
+     * so the element index is also the byte offset - upload the one byte
+     * that changed rather than the whole catalog (see HoverManager).
+     */
+    const restoredStatus = settingsManager.lastSearchResults.includes(id) ? DotStatus.Searched : DotStatus.None;
+
+    dotsManagerInstance.sizeData[id] = restoredStatus;
+    gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
+    gl.bufferSubData(gl.ARRAY_BUFFER, id, new Int8Array([restoredStatus]));
+  }
+
+  private highlightSelectedDot_(gl: WebGL2RenderingContext, i: number) {
+    if (i === -1) {
+      return;
+    }
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+
     // If New Select Sat Picked Color it
-    if (i !== -1) {
-      if (i >= 0 && i < colorSchemeManagerInstance.colorData.length / 4) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.color); // Ensure we are using the correct buffer
-        gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * Float32Array.BYTES_PER_ELEMENT, new Float32Array(settingsManager.selectedColor));
-      } else {
-        throw new RangeError(`bufferSubData: Index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
-      }
-
-      dotsManagerInstance.sizeData[i] = DotStatus.Selected;
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-      gl.bufferSubData(gl.ARRAY_BUFFER, i, new Int8Array([DotStatus.Selected]));
+    if (i >= 0 && i < colorSchemeManagerInstance.colorData.length / 4) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.color); // Ensure we are using the correct buffer
+      gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * Float32Array.BYTES_PER_ELEMENT, new Float32Array(settingsManager.selectedColor));
+    } else {
+      throw new RangeError(`bufferSubData: Index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
     }
+
+    dotsManagerInstance.sizeData[i] = DotStatus.Selected;
+    gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
+    gl.bufferSubData(gl.ARRAY_BUFFER, i, new Int8Array([DotStatus.Selected]));
   }
 
   getSelectedSat(type = GetSatType.DEFAULT): Satellite | MissileObject {
@@ -713,34 +765,8 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       return;
     }
     this.secondarySat = id;
-    if (this.secondarySatObj?.id !== id) {
-      this.secondarySatObj = ServiceLocator.getCatalogManager().getObject(id) as Satellite;
-
-      if (!this.secondarySatObj) {
-        this.secondarySatObj = null;
-      }
-
-      if (this.secondarySatObj instanceof MissileObject) {
-        this.secondarySatObj = null;
-
-        errorManagerInstance.warn(t7e('plugins.SelectSatManager.errorMsgs.missileSecondaryUnsupported'));
-
-        return;
-      }
-
-      if ((this.secondarySatObj?.id ?? -1) !== -1 && this.secondarySatObj instanceof Satellite) {
-        this.updateSecondaryCovBubble_(this.secondarySatObj);
-
-        // Setting a secondary neither moves the camera nor shows a dominant orbit line
-        // (the hover line draws on top of the secondary orbit), so the action can look
-        // like nothing happened. Give the user an explicit cue - the toast provides the
-        // visual confirmation (naming the object) and plays a notification sound. A
-        // primary/secondary swap suppresses it (isPreventToast): the camera refocus
-        // already signals the change and [ / ] can be pressed in quick succession.
-        if (!isPreventToast) {
-          ServiceLocator.getUiManager().toast(t7e('SelectSatManager.secondaryObjectSet').replace('{name}', this.secondarySatObj.name), ToastMsgType.normal);
-        }
-      }
+    if (this.secondarySatObj?.id !== id && !this.resolveSecondarySatObj_(id, isPreventToast)) {
+      return;
     }
 
     // Clearing the secondary must also wipe its orbit line, mirroring how deselecting
@@ -756,6 +782,39 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
     }
 
     EventBus.getInstance().emit(EventBusEvent.setSecondarySat, this.secondarySatObj, id);
+  }
+
+  /** Looks up the secondary object. Returns false when it is unsupported and setSecondarySat must stop. */
+  private resolveSecondarySatObj_(id: number, isPreventToast: boolean): boolean {
+    this.secondarySatObj = ServiceLocator.getCatalogManager().getObject(id) as Satellite;
+
+    if (!this.secondarySatObj) {
+      this.secondarySatObj = null;
+    }
+
+    if (this.secondarySatObj instanceof MissileObject) {
+      this.secondarySatObj = null;
+
+      errorManagerInstance.warn(t7e('plugins.SelectSatManager.errorMsgs.missileSecondaryUnsupported'));
+
+      return false;
+    }
+
+    if ((this.secondarySatObj?.id ?? -1) !== -1 && this.secondarySatObj instanceof Satellite) {
+      this.updateSecondaryCovBubble_(this.secondarySatObj);
+
+      // Setting a secondary neither moves the camera nor shows a dominant orbit line
+      // (the hover line draws on top of the secondary orbit), so the action can look
+      // like nothing happened. Give the user an explicit cue - the toast provides the
+      // visual confirmation (naming the object) and plays a notification sound. A
+      // primary/secondary swap suppresses it (isPreventToast): the camera refocus
+      // already signals the change and [ / ] can be pressed in quick succession.
+      if (!isPreventToast) {
+        ServiceLocator.getUiManager().toast(t7e('SelectSatManager.secondaryObjectSet').replace('{name}', this.secondarySatObj.name), ToastMsgType.normal);
+      }
+    }
+
+    return true;
   }
 
   private setSelectedSat_(id: number): void {

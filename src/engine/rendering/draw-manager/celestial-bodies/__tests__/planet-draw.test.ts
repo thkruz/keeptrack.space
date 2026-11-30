@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/settings/settings';
 import { vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { CelestialBody } from '../celestial-body';

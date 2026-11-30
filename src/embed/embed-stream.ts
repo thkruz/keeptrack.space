@@ -13,6 +13,15 @@ interface Target {
   norad?: string;
 }
 
+function assertValidStream(stream: { refs: ObjectRef[] | 'host'; hz: number }): void {
+  if (!stream || typeof stream !== 'object' || (stream.refs !== 'host' && !Array.isArray(stream.refs))) {
+    throw new EmbedError('INVALID_ARGUMENT', "setPositionStream expects { refs: ObjectRef[] | 'host', hz } or null");
+  }
+  if (typeof stream.hz !== 'number' || !Number.isFinite(stream.hz) || stream.hz <= 0) {
+    throw new EmbedError('INVALID_ARGUMENT', 'hz must be a positive number');
+  }
+}
+
 /**
  * `positions` events for a set of objects. A wall-clock timer ticks at `hz`; a tick emits only when the simulation
  * time moved since the last emit, so a paused clock is silent (the first emit after start, and after any time
@@ -42,12 +51,7 @@ export class EmbedStream {
     if (stream === null) {
       return;
     }
-    if (!stream || typeof stream !== 'object' || (stream.refs !== 'host' && !Array.isArray(stream.refs))) {
-      throw new EmbedError('INVALID_ARGUMENT', "setPositionStream expects { refs: ObjectRef[] | 'host', hz } or null");
-    }
-    if (typeof stream.hz !== 'number' || !Number.isFinite(stream.hz) || stream.hz <= 0) {
-      throw new EmbedError('INVALID_ARGUMENT', 'hz must be a positive number');
-    }
+    assertValidStream(stream);
     const hz = Math.min(stream.hz, MAX_STREAM_HZ);
 
     this.refs_ = stream.refs === 'host' ? 'host' : [...stream.refs];
@@ -74,24 +78,32 @@ export class EmbedStream {
     const targets: Target[] = [];
 
     if (this.refs_ === 'host') {
-      for (const info of this.catalog_.listHostObjects()) {
-        const id = info.hostId === undefined ? null : this.catalog_.resolveRef({ hostId: info.hostId });
-
-        if (id !== null) {
-          targets.push({ id, hostId: info.hostId, norad: info.norad });
-        }
-      }
+      this.resolveHost_(targets);
     } else {
-      for (const ref of this.refs_) {
-        const id = this.catalog_.resolveRef(ref);
-        const info = id === null ? null : this.catalog_.infoForId(id);
-
-        if (id !== null && info) {
-          targets.push({ id, ...(info.hostId !== undefined && { hostId: info.hostId }), norad: info.norad });
-        }
-      }
+      this.resolveRefs_(targets, this.refs_);
     }
     this.targets_ = targets;
+  }
+
+  private resolveHost_(targets: Target[]): void {
+    for (const info of this.catalog_.listHostObjects()) {
+      const id = info.hostId === undefined ? null : this.catalog_.resolveRef({ hostId: info.hostId });
+
+      if (id !== null) {
+        targets.push({ id, hostId: info.hostId, norad: info.norad });
+      }
+    }
+  }
+
+  private resolveRefs_(targets: Target[], refs: ObjectRef[]): void {
+    for (const ref of refs) {
+      const id = this.catalog_.resolveRef(ref);
+      const info = id === null ? null : this.catalog_.infoForId(id);
+
+      if (id !== null && info) {
+        targets.push({ id, ...(info.hostId !== undefined && { hostId: info.hostId }), norad: info.norad });
+      }
+    }
   }
 
   private tick_(): void {

@@ -250,25 +250,25 @@ describe('SensorInfoPlugin line toggles', () => {
 
     plugin.checkIfLinesVisible_({ lines: [sun, moon, {}] });
     expect(plugin.isSunLineVisible_).toBe(true);
-    expect(plugin.isMonnLineVisible_).toBe(true);
+    expect(plugin.isMoonLineVisible_).toBe(true);
     const removeSun = label('sensor-sun-btn');
     const removeMoon = label('sensor-moon-btn');
 
     plugin.checkIfLinesVisible_({ lines: [] });
     expect(plugin.isSunLineVisible_).toBe(false);
-    expect(plugin.isMonnLineVisible_).toBe(false);
+    expect(plugin.isMoonLineVisible_).toBe(false);
     expect(label('sensor-sun-btn')).not.toBe(removeSun);
     expect(label('sensor-moon-btn')).not.toBe(removeMoon);
 
     plugin.checkIfLinesVisible_({ lines: [moon] });
     expect(plugin.isSunLineVisible_).toBe(false);
-    expect(plugin.isMonnLineVisible_).toBe(true);
+    expect(plugin.isMoonLineVisible_).toBe(true);
     expect(label('sensor-moon-btn')).toBe(removeMoon);
   });
 
   it.each([
     ['sensor-sun-btn', 'createSensorToSun', 'isSunLineVisible_', sunLine],
-    ['sensor-moon-btn', 'createSensorToMoon', 'isMonnLineVisible_', moonLine],
+    ['sensor-moon-btn', 'createSensorToMoon', 'isMoonLineVisible_', moonLine],
   ] as const)('%s adds a line, then marks it garbage on the next click', (id, create, flag, makeLine) => {
     getEl(id)!.click();
     expect((lineManager as any)[create]).toHaveBeenCalledWith(defaultSensor);
@@ -288,18 +288,36 @@ describe('SensorInfoPlugin line toggles', () => {
   });
 
   it.each([
-    ['sensor-sun-btn', 'createSensorToSun'],
-    ['sensor-moon-btn', 'createSensorToMoon'],
-  ] as const)('%s warns when several sensors are active but still draws from the first', (id, create) => {
-    ServiceLocator.getSensorManager().currentSensors = [defaultSensor, defaultSensor];
+    ['sensor-sun-btn', 'createSensorToSun', 'isSunLineVisible_', 'Add Line'],
+    ['sensor-moon-btn', 'createSensorToMoon', 'isMoonLineVisible_', 'Add Line'],
+  ] as const)('%s blocks the action with 0 or 2 sensors and draws only for 1', (id, create, flag) => {
+    const sensorManager = ServiceLocator.getSensorManager();
+
+    for (const sensors of [[], [defaultSensor, defaultSensor]]) {
+      sensorManager.currentSensors = sensors;
+      const before = label(id);
+
+      play.mockClear();
+      toast.mockClear();
+      getEl(id)!.click();
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect((lineManager as any)[create]).not.toHaveBeenCalled();
+      expect(label(id)).toBe(before);
+      expect(plugin[flag]).toBe(false);
+      expect(play).not.toHaveBeenCalled();
+    }
+
+    sensorManager.currentSensors = [defaultSensor];
+    toast.mockClear();
     getEl(id)!.click();
-    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
+    expect((lineManager as any)[create]).toHaveBeenCalledTimes(1);
     expect((lineManager as any)[create]).toHaveBeenCalledWith(defaultSensor);
   });
 
   it.each([
     ['sensor-sun-btn', 'isSunLineVisible_'],
-    ['sensor-moon-btn', 'isMonnLineVisible_'],
+    ['sensor-moon-btn', 'isMoonLineVisible_'],
   ] as const)('%s does nothing when its line is flagged visible but no line object exists', (id, flag) => {
     plugin[flag] = true;
     lineManager.lines = [{}];

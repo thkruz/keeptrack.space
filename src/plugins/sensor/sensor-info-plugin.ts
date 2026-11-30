@@ -117,7 +117,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
   };
 
   private isSunLineVisible_ = false;
-  private isMonnLineVisible_ = false;
+  private isMoonLineVisible_ = false;
 
   getHelpConfig(): IHelpConfig {
     return {
@@ -191,7 +191,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
     }
 
-    this.isMonnLineVisible_ = lineManager.lines.some((line) => {
+    this.isMoonLineVisible_ = lineManager.lines.some((line) => {
       if (line instanceof SensorToMoonLine) {
         return true;
       }
@@ -200,12 +200,12 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     });
 
     if (moonButtonElement) {
-      if (this.isMonnLineVisible_) {
+      if (this.isMoonLineVisible_) {
         SensorInfoPlugin.setActionLabel_(moonButtonElement, b('removeLineToMoon'));
-        this.isMonnLineVisible_ = true;
+        this.isMoonLineVisible_ = true;
       } else {
         SensorInfoPlugin.setActionLabel_(moonButtonElement, b('addLineToMoon'));
-        this.isMonnLineVisible_ = false;
+        this.isMoonLineVisible_ = false;
       }
     }
   }
@@ -218,7 +218,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         return;
       }
 
-      if (this.isMonnLineVisible_) {
+      if (this.isMoonLineVisible_) {
         const lineManager = ServiceLocator.getLineManager();
 
         for (const line of lineManager.lines) {
@@ -226,7 +226,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
             line.isGarbage = true;
 
             SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('addLineToMoon'));
-            this.isMonnLineVisible_ = false;
+            this.isMoonLineVisible_ = false;
             ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
 
             return;
@@ -238,13 +238,15 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         if (sensors.length !== 1) {
           ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+
+          return;
         }
 
         keepTrackApi.getLineManager().createSensorToMoon(ServiceLocator.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('removeLineToMoon'));
-        this.isMonnLineVisible_ = true;
+        this.isMoonLineVisible_ = true;
         ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       }
     });
@@ -277,6 +279,8 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         if (sensors.length !== 1) {
           ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+
+          return;
         }
 
         keepTrackApi.getLineManager().createSensorToSun(ServiceLocator.getSensorManager().currentSensors[0]);

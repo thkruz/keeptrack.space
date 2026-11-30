@@ -101,6 +101,50 @@ describe('MouseInput handlers', () => {
 
       expect(camera.zoomWheel).toHaveBeenCalledWith(expect.closeTo(100, 0));
     });
+
+    it('prevents the default page scroll only when normal events are disabled and the UI is on', () => {
+      const preventDefault = vi.fn();
+
+      settingsManager.disableNormalEvents = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+
+      settingsManager.disableUI = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+    });
+
+    it('prevents the default inside an embed iframe but not in a plain iframe', () => {
+      const preventDefault = vi.fn();
+      const selfDescriptor = Object.getOwnPropertyDescriptor(window, 'self') as PropertyDescriptor;
+
+      Object.defineProperty(window, 'self', { value: {}, configurable: true });
+
+      settingsManager.isEmbedMode = false;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).not.toHaveBeenCalled();
+
+      settingsManager.isEmbedMode = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+
+      settingsManager.isEmbedMode = false;
+      Object.defineProperty(window, 'self', selfDescriptor);
+    });
+
+    it('zooms the camera of the pane under the cursor when a viewport manager exists', () => {
+      const paneCamera = { zoomWheel: vi.fn() };
+      const cameraForInput = vi.fn(() => paneCamera);
+
+      vi.spyOn(MouseInput, 'getCanvasCoords').mockReturnValue({ x: 12, y: 34 } as never);
+      vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ cameraForInput } as never);
+
+      m().canvasWheel_({ deltaY: 7, deltaMode: 0, preventDefault: vi.fn() } as never);
+
+      expect(cameraForInput).toHaveBeenCalledWith(12, 34);
+      expect(paneCamera.zoomWheel).toHaveBeenCalledWith(7);
+      expect(camera.zoomWheel).not.toHaveBeenCalled();
+    });
   });
 
   describe('canvasClick_', () => {

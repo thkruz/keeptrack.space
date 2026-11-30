@@ -13,7 +13,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
-import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle } from '@ootk/src/main';
+import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
@@ -38,6 +38,13 @@ import { parseWalkerInputs, planWalker, walkerErrorMessage } from './create-sat-
 import './create-sat.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
+
+interface DerivedOutputEls_ {
+  apogeeEl: HTMLInputElement;
+  perigeeEl: HTMLInputElement;
+  smaEl: HTMLInputElement;
+  velocityEl: HTMLInputElement;
+}
 
 /** Basic-tab field suffixes (after the element prefix). */
 const BASIC_FIELDS = ['basic-scc', 'basic-name', 'basic-inc', 'basic-apogee', 'basic-perigee'] as const;
@@ -365,6 +372,10 @@ export class CreateSat extends KeepTrackPlugin {
       }
     });
 
+    this.wirePreviewRedraw_(p);
+  }
+
+  private wirePreviewRedraw_(p: string): void {
     // Redraw the ghost orbit as the element set changes.
     for (const id of ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per', 'year', 'day']) {
       getEl(`${p}-${id}`)?.addEventListener('input', () => this.updatePreview_());
@@ -451,74 +462,7 @@ export class CreateSat extends KeepTrackPlugin {
    * Setup event listeners to update derived parameters in real-time
    */
   private setupDerivedParamsUpdates_(): void {
-    const updateDerived = (): void => {
-      const meanmoEl = getEl(`${CreateSat.elementPrefix}-meanmo`) as HTMLInputElement;
-      const ecenEl = getEl(`${CreateSat.elementPrefix}-ecen`) as HTMLInputElement;
-
-      if (!meanmoEl || !ecenEl) {
-        return;
-      }
-
-      const meanmo = Number.parseFloat(meanmoEl.value);
-      const ecen = Number.parseInt(parseEccentricityField(ecenEl.value) ?? '', 10) / 1e7;
-      const meana = Number.parseFloat((getEl(`${CreateSat.elementPrefix}-meana`, true) as HTMLInputElement | null)?.value ?? '');
-
-      const apogeeEl = getEl(`${CreateSat.elementPrefix}-calc-apogee`) as HTMLInputElement;
-      const perigeeEl = getEl(`${CreateSat.elementPrefix}-calc-perigee`) as HTMLInputElement;
-      const smaEl = getEl(`${CreateSat.elementPrefix}-calc-sma`) as HTMLInputElement;
-      const velocityEl = getEl(`${CreateSat.elementPrefix}-calc-velocity`) as HTMLInputElement;
-      const noteEl = getEl(`${CreateSat.elementPrefix}-calc-note`, true);
-      const showNote = (key: string | null): void => {
-        if (noteEl) {
-          noteEl.textContent = key ? t7e(`plugins.CreateSat.errorMsgs.${key}` as T7eKey) : '';
-          noteEl.hidden = key === null;
-        }
-      };
-      const clearCalculated = (key: string): void => {
-        for (const el of [apogeeEl, perigeeEl, smaEl, velocityEl]) {
-          if (el) {
-            el.value = '';
-            el.placeholder = '--';
-          }
-        }
-        showNote(key);
-      };
-
-      // Invalid input blanks the readout and says why, instead of leaving the last good (or a meaningless) number.
-      if ((ecenEl.value.trim() !== '' && Number.isNaN(ecen)) || ecen < 0 || ecen >= 1) {
-        clearCalculated('calcInvalidEccentricity');
-
-        return;
-      }
-      if (Number.isNaN(meanmo) || meanmo <= 0) {
-        return;
-      }
-      if (Number.isNaN(ecen)) {
-        return;
-      }
-
-      const derived = CreateSat.calculateDerivedParams(meanmo, ecen, Number.isNaN(meana) ? 0 : meana);
-
-      if (derived.perigee < 0) {
-        clearCalculated('calcSubSurface');
-
-        return;
-      }
-      showNote(null);
-
-      if (apogeeEl) {
-        apogeeEl.value = derived.apogee.toFixed(1);
-      }
-      if (perigeeEl) {
-        perigeeEl.value = derived.perigee.toFixed(1);
-      }
-      if (smaEl) {
-        smaEl.value = derived.semimajorAxis.toFixed(1);
-      }
-      if (velocityEl) {
-        velocityEl.value = derived.velocity.toFixed(3);
-      }
-    };
+    const updateDerived = (): void => CreateSat.updateDerivedParams_();
 
     getEl(`${CreateSat.elementPrefix}-meanmo`)?.addEventListener('input', updateDerived);
     getEl(`${CreateSat.elementPrefix}-ecen`)?.addEventListener('input', updateDerived);
@@ -528,6 +472,82 @@ export class CreateSat extends KeepTrackPlugin {
     // Also update on change events for when the period<->meanmo converter runs
     getEl(`${CreateSat.elementPrefix}-meanmo`)?.addEventListener('change', updateDerived);
     getEl(`${CreateSat.elementPrefix}-ecen`)?.addEventListener('change', updateDerived);
+  }
+
+  private static updateDerivedParams_(): void {
+    const meanmoEl = getEl(`${CreateSat.elementPrefix}-meanmo`) as HTMLInputElement;
+    const ecenEl = getEl(`${CreateSat.elementPrefix}-ecen`) as HTMLInputElement;
+
+    if (!meanmoEl || !ecenEl) {
+      return;
+    }
+
+    const meanmo = Number.parseFloat(meanmoEl.value);
+    const ecen = Number.parseInt(parseEccentricityField(ecenEl.value) ?? '', 10) / 1e7;
+    const meana = Number.parseFloat((getEl(`${CreateSat.elementPrefix}-meana`, true) as HTMLInputElement | null)?.value ?? '');
+
+    const outputs = {
+      apogeeEl: getEl(`${CreateSat.elementPrefix}-calc-apogee`) as HTMLInputElement,
+      perigeeEl: getEl(`${CreateSat.elementPrefix}-calc-perigee`) as HTMLInputElement,
+      smaEl: getEl(`${CreateSat.elementPrefix}-calc-sma`) as HTMLInputElement,
+      velocityEl: getEl(`${CreateSat.elementPrefix}-calc-velocity`) as HTMLInputElement,
+    };
+    const noteEl = getEl(`${CreateSat.elementPrefix}-calc-note`, true);
+
+    // Invalid input blanks the readout and says why, instead of leaving the last good (or a meaningless) number.
+    if ((ecenEl.value.trim() !== '' && Number.isNaN(ecen)) || ecen < 0 || ecen >= 1) {
+      CreateSat.clearCalculated_(outputs, noteEl, 'calcInvalidEccentricity');
+
+      return;
+    }
+    if (Number.isNaN(meanmo) || meanmo <= 0) {
+      return;
+    }
+    if (Number.isNaN(ecen)) {
+      return;
+    }
+
+    const derived = CreateSat.calculateDerivedParams(meanmo, ecen, Number.isNaN(meana) ? 0 : meana);
+
+    if (derived.perigee < 0) {
+      CreateSat.clearCalculated_(outputs, noteEl, 'calcSubSurface');
+
+      return;
+    }
+    CreateSat.showCalcNote_(noteEl, null);
+    CreateSat.writeDerivedOutputs_(outputs, derived);
+  }
+
+  private static showCalcNote_(noteEl: HTMLElement | null, key: string | null): void {
+    if (noteEl) {
+      noteEl.textContent = key ? t7e(`plugins.CreateSat.errorMsgs.${key}` as T7eKey) : '';
+      noteEl.hidden = key === null;
+    }
+  }
+
+  private static clearCalculated_(outputs: DerivedOutputEls_, noteEl: HTMLElement | null, key: string): void {
+    for (const el of [outputs.apogeeEl, outputs.perigeeEl, outputs.smaEl, outputs.velocityEl]) {
+      if (el) {
+        el.value = '';
+        el.placeholder = '--';
+      }
+    }
+    CreateSat.showCalcNote_(noteEl, key);
+  }
+
+  private static writeDerivedOutputs_(outputs: DerivedOutputEls_, derived: { apogee: number; perigee: number; semimajorAxis: number; velocity: number }): void {
+    if (outputs.apogeeEl) {
+      outputs.apogeeEl.value = derived.apogee.toFixed(1);
+    }
+    if (outputs.perigeeEl) {
+      outputs.perigeeEl.value = derived.perigee.toFixed(1);
+    }
+    if (outputs.smaEl) {
+      outputs.smaEl.value = derived.semimajorAxis.toFixed(1);
+    }
+    if (outputs.velocityEl) {
+      outputs.velocityEl.value = derived.velocity.toFixed(3);
+    }
   }
 
   /**
@@ -837,15 +857,8 @@ export class CreateSat extends KeepTrackPlugin {
     return validateAdvancedFields(inputParams);
   }
 
-  /**
-   * Ensure input formatting is correct to pass validation
-   */
-  private static fixInputFormatting_(): void {
-    const sccInput = getEl(`${CreateSat.elementPrefix}-scc`) as HTMLInputElement;
-    const scc = sccInput.value.trim().padStart(5, '0');
-
-    sccInput.value = scc;
-
+  /** Epoch year as two digits; an implausible four-digit year stays as typed so validation rejects it. */
+  private static fixYearField_(): void {
     const yearInput = getEl(`${CreateSat.elementPrefix}-year`) as HTMLInputElement;
     let year = yearInput.value.trim().replace(/\D/gu, ''); // Only digits
 
@@ -859,7 +872,9 @@ export class CreateSat extends KeepTrackPlugin {
     }
 
     yearInput.value = year;
+  }
 
+  private static fixDayField_(): void {
     const dayInput = getEl(`${CreateSat.elementPrefix}-day`) as HTMLInputElement;
     let day = dayInput.value.trim();
 
@@ -875,35 +890,24 @@ export class CreateSat extends KeepTrackPlugin {
     }
 
     dayInput.value = day;
-    // The reformatted year and day are the new truth; rewrite the timestamp so it never keeps an earlier epoch.
-    CreateSat.refreshEpochTimestamp();
+  }
 
-    const incInput = getEl(`${CreateSat.elementPrefix}-inc`) as HTMLInputElement;
-    let inc = incInput.value.trim();
-    const incNum = parseFloat(inc);
+  /** Ensure an angle field is in the format NNN.NNNN (e.g., 000.0000). */
+  private static fixAngleField_(id: string): void {
+    const input = getEl(`${CreateSat.elementPrefix}-${id}`) as HTMLInputElement;
+    let value = input.value.trim();
+    const num = parseFloat(value);
 
-    // Ensure inclination is in the format NNN.NNNN (e.g., 000.0000)
-    if (!isNaN(incNum)) {
-      inc = incNum.toFixed(4).padStart(8, '0');
+    if (!isNaN(num)) {
+      value = num.toFixed(4).padStart(8, '0');
     } else {
-      inc = inc.padStart(8, '0');
+      value = value.padStart(8, '0');
     }
 
-    incInput.value = inc;
+    input.value = value;
+  }
 
-    const rascInput = getEl(`${CreateSat.elementPrefix}-rasc`) as HTMLInputElement;
-    let rasc = rascInput.value.trim();
-    const rascNum = parseFloat(rasc);
-
-    // Ensure right ascension is in the format NNN.NNNN (e.g., 000.0000)
-    if (!isNaN(rascNum)) {
-      rasc = rascNum.toFixed(4).padStart(8, '0');
-    } else {
-      rasc = rasc.padStart(8, '0');
-    }
-
-    rascInput.value = rasc;
-
+  private static fixEccentricityField_(): void {
     const ecenInput = getEl(`${CreateSat.elementPrefix}-ecen`) as HTMLInputElement;
     let ecen = ecenInput.value.trim();
 
@@ -915,33 +919,9 @@ export class CreateSat extends KeepTrackPlugin {
     ecen = parseEccentricityField(ecen) ?? ecen;
 
     ecenInput.value = ecen;
+  }
 
-    const argPeInput = getEl(`${CreateSat.elementPrefix}-argPe`) as HTMLInputElement;
-    let argPe = argPeInput.value.trim();
-    const argPeNum = parseFloat(argPe);
-
-    // Ensure argument of perigee is in the format NNN.NNNN (e.g., 000.0000)
-    if (!isNaN(argPeNum)) {
-      argPe = argPeNum.toFixed(4).padStart(8, '0');
-    } else {
-      argPe = argPe.padStart(8, '0');
-    }
-
-    argPeInput.value = argPe;
-
-    const meanaInput = getEl(`${CreateSat.elementPrefix}-meana`) as HTMLInputElement;
-    let meana = meanaInput.value.trim();
-    const meanaNum = parseFloat(meana);
-
-    // Ensure mean anomaly is in the format NNN.NNNN (e.g., 000.0000)
-    if (!isNaN(meanaNum)) {
-      meana = meanaNum.toFixed(4).padStart(8, '0');
-    } else {
-      meana = meana.padStart(8, '0');
-    }
-
-    meanaInput.value = meana;
-
+  private static fixMeanMotionField_(): void {
     const meanmoInput = getEl(`${CreateSat.elementPrefix}-meanmo`) as HTMLInputElement;
     // Ensure mean motion is in the format NN.NNNNN (e.g., 16.00000)
     let meanmo = meanmoInput.value.trim();
@@ -953,7 +933,9 @@ export class CreateSat extends KeepTrackPlugin {
       meanmo = meanmo.padStart(8, '0');
     }
     meanmoInput.value = meanmo;
+  }
 
+  private static fixPeriodField_(): void {
     const periodInput = getEl(`${CreateSat.elementPrefix}-per`) as HTMLInputElement;
     let period = periodInput.value.trim();
 
@@ -972,6 +954,29 @@ export class CreateSat extends KeepTrackPlugin {
     }
 
     periodInput.value = period;
+  }
+
+  /**
+   * Ensure input formatting is correct to pass validation
+   */
+  private static fixInputFormatting_(): void {
+    const sccInput = getEl(`${CreateSat.elementPrefix}-scc`) as HTMLInputElement;
+    const scc = sccInput.value.trim().padStart(5, '0');
+
+    sccInput.value = scc;
+
+    CreateSat.fixYearField_();
+    CreateSat.fixDayField_();
+    // The reformatted year and day are the new truth; rewrite the timestamp so it never keeps an earlier epoch.
+    CreateSat.refreshEpochTimestamp();
+
+    CreateSat.fixAngleField_('inc');
+    CreateSat.fixAngleField_('rasc');
+    CreateSat.fixEccentricityField_();
+    CreateSat.fixAngleField_('argPe');
+    CreateSat.fixAngleField_('meana');
+    CreateSat.fixMeanMotionField_();
+    CreateSat.fixPeriodField_();
 
     const sourceInput = getEl(`${CreateSat.elementPrefix}-src`) as HTMLInputElement;
     const source = sourceInput.value.trim();
@@ -1051,7 +1056,6 @@ export class CreateSat extends KeepTrackPlugin {
    */
   private static submitTle_(request: CreateRequest, confirmedObject?: Satellite): void {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
     const inputParams = request.params;
 
     try {
@@ -1073,54 +1077,7 @@ export class CreateSat extends KeepTrackPlugin {
 
       const sat = obj as Satellite;
 
-      if ((sat.active || sat.country !== 'ANALSAT') && confirmedObject !== sat) {
-        if (request.quiet) {
-          request.onFieldError({
-            id: 'scc',
-            fields: ['scc'],
-            message: t7e('plugins.CreateSat.errorMsgs.noradIdNoSlot' as T7eKey).replace('{id}', inputParams.scc.trim()),
-          });
-
-          return;
-        }
-        const oldTle1 = sat.tle1;
-        const oldTle2 = sat.tle2;
-        const oldIdentity = JSON.stringify([sat.name, sat.country, sat.active]);
-        const formSnapshot = request.snapshot();
-        let used = false;
-
-        ModalConfirm.getInstance().open(
-          () => {
-            if (used) {
-              return;
-            }
-            used = true;
-            const current = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
-            const unchanged =
-              current === sat &&
-              sat.tle1 === oldTle1 &&
-              sat.tle2 === oldTle2 &&
-              JSON.stringify([sat.name, sat.country, sat.active]) === oldIdentity &&
-              request.snapshot() === formSnapshot;
-
-            if (!unchanged) {
-              ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.confirm.changed' as T7eKey), ToastMsgType.caution);
-
-              return;
-            }
-            request.resubmit(sat);
-          },
-          {
-            title: t7e('plugins.CreateSat.confirm.title' as T7eKey),
-            message: t7e('plugins.CreateSat.confirm.message' as T7eKey)
-              .replace('{name}', escapeHtml(sat.name ?? ''))
-              .replace('{scc}', escapeHtml(inputParams.scc)),
-            confirmText: t7e('plugins.CreateSat.confirm.replace' as T7eKey),
-            cancelText: t7e('plugins.CreateSat.confirm.cancel' as T7eKey),
-            isDestructive: true,
-          }
-        );
-
+      if (CreateSat.handleOccupiedSlot_(request, sat, satId, confirmedObject)) {
         return;
       }
 
@@ -1159,98 +1116,22 @@ export class CreateSat extends KeepTrackPlugin {
        */
       warnOnTleChecksumMismatch(tle1, tle2);
 
-      // Create satellite record from TLE
-      let satrec: SatelliteRecord;
+      const newSat = CreateSat.buildNewSatellite_(satId, type, country, tle1, tle2, inputParams);
 
-      try {
-        satrec = Sgp4.createSatrec(tle1, tle2);
-      } catch (e) {
-        errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.satrecFailed' as T7eKey));
-
+      if (!newSat) {
         return;
       }
-
-      // Validate altitude is reasonable
-      if (SatMath.altitudeCheck(satrec, ServiceLocator.getTimeManager().simulationTimeObj) <= 1) {
-        ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.propagationFailed' as T7eKey), ToastMsgType.caution, true);
-
-        return;
-      }
-
-      // Propagate satellite to get position and velocity
-      const spg4vec = Sgp4.propagate(satrec, 0);
-      const pos = spg4vec.position as TemeVec3;
-      const vel = spg4vec.velocity as TemeVec3<KilometersPerSecond>;
-
-      // Create new satellite object
-      const info: SatelliteParams = {
-        id: satId,
-        type,
-        country,
-        tle1,
-        tle2,
-        name: inputParams.name,
-      };
-      const newSat = new Satellite({
-        ...info,
-        ...{
-          position: pos,
-          velocity: vel,
-          source: inputParams.source,
-        },
-      });
-
-      newSat.active = true;
 
       // Add to catalog
       catalogManagerInstance.objectCache[satId] = newSat;
 
-      // Update satellite cruncher
-      try {
-        catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
-      } catch (e) {
-        errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.cruncherFailed' as T7eKey));
-      }
-
-      // Update orbit buffer
-      try {
-        orbitManagerInstance.changeOrbitBufferData(satId, tle1, tle2);
-      } catch (e) {
-        errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.orbitBufferFailed' as T7eKey));
-      }
+      CreateSat.syncWorkerBuffers_(satId, tle1, tle2);
 
       // Seed the render buffers so the immediate search below does not read
       // the placeholder 0,0,0 position as "Decayed"
       catalogManagerInstance.seedDotPosition(satId);
 
-      // Replacing the selected object puts a new instance in the same slot; re-select it so the
-      // object panel shows the new satellite instead of the replaced one.
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManager?.selectedSat === satId) {
-        selectSatManager.selectSat(satId);
-      }
-
-      if (request.quiet) {
-        request.onSuccess?.();
-
-        return;
-      }
-
-      // Search for the new satellite
-      ServiceLocator.getUiManager().doSearch(inputParams.scc);
-
-      // Show success message
-      const createdText = t7e('plugins.CreateSat.successMsgs.satCreated' as T7eKey)
-        .replace('{name}', inputParams.name)
-        .replace('{scc}', inputParams.scc);
-
-      const note = CreateSat.createdToastNote_;
-      // Two sentences need a full stop between them (satCreated has none); CJK text takes a full-width stop.
-      const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
-
-      ServiceLocator.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
+      CreateSat.announceCreated_(request, satId);
     } catch (error) {
       // ootk rejects an out-of-range element with a ParseError; name the field and its range instead.
       const fieldError = fieldErrorFromException(error);
@@ -1264,6 +1145,164 @@ export class CreateSat extends KeepTrackPlugin {
 
       errorManagerInstance.warn(t7e('plugins.CreateSat.errorMsgs.createFailed' as T7eKey).replace('{error}', reason));
     }
+  }
+
+  /** Returns true when the slot is occupied and the submit was handled (error, or a confirm dialog opened). */
+  private static handleOccupiedSlot_(request: CreateRequest, sat: Satellite, satId: number, confirmedObject?: Satellite): boolean {
+    if (!((sat.active || sat.country !== 'ANALSAT') && confirmedObject !== sat)) {
+      return false;
+    }
+
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const inputParams = request.params;
+
+    if (request.quiet) {
+      request.onFieldError({
+        id: 'scc',
+        fields: ['scc'],
+        message: t7e('plugins.CreateSat.errorMsgs.noradIdNoSlot' as T7eKey).replace('{id}', inputParams.scc.trim()),
+      });
+
+      return true;
+    }
+    const oldTle1 = sat.tle1;
+    const oldTle2 = sat.tle2;
+    const oldIdentity = JSON.stringify([sat.name, sat.country, sat.active]);
+    const formSnapshot = request.snapshot();
+    let used = false;
+
+    ModalConfirm.getInstance().open(
+      () => {
+        if (used) {
+          return;
+        }
+        used = true;
+        const current = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
+        const unchanged =
+          current === sat &&
+          sat.tle1 === oldTle1 &&
+          sat.tle2 === oldTle2 &&
+          JSON.stringify([sat.name, sat.country, sat.active]) === oldIdentity &&
+          request.snapshot() === formSnapshot;
+
+        if (!unchanged) {
+          ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.confirm.changed' as T7eKey), ToastMsgType.caution);
+
+          return;
+        }
+        request.resubmit(sat);
+      },
+      {
+        title: t7e('plugins.CreateSat.confirm.title' as T7eKey),
+        message: t7e('plugins.CreateSat.confirm.message' as T7eKey)
+          .replace('{name}', escapeHtml(sat.name ?? ''))
+          .replace('{scc}', escapeHtml(inputParams.scc)),
+        confirmText: t7e('plugins.CreateSat.confirm.replace' as T7eKey),
+        cancelText: t7e('plugins.CreateSat.confirm.cancel' as T7eKey),
+        isDestructive: true,
+      }
+    );
+
+    return true;
+  }
+
+  private static buildNewSatellite_(satId: number, type: number, country: string, tle1: TleLine1, tle2: TleLine2, inputParams: TleInputParams): Satellite | null {
+    // Create satellite record from TLE
+    let satrec: SatelliteRecord;
+
+    try {
+      satrec = Sgp4.createSatrec(tle1, tle2);
+    } catch (e) {
+      errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.satrecFailed' as T7eKey));
+
+      return null;
+    }
+
+    // Validate altitude is reasonable
+    if (SatMath.altitudeCheck(satrec, ServiceLocator.getTimeManager().simulationTimeObj) <= 1) {
+      ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.propagationFailed' as T7eKey), ToastMsgType.caution, true);
+
+      return null;
+    }
+
+    // Propagate satellite to get position and velocity
+    const spg4vec = Sgp4.propagate(satrec, 0);
+    const pos = spg4vec.position as TemeVec3;
+    const vel = spg4vec.velocity as TemeVec3<KilometersPerSecond>;
+
+    // Create new satellite object
+    const info: SatelliteParams = {
+      id: satId,
+      type,
+      country,
+      tle1,
+      tle2,
+      name: inputParams.name,
+    };
+    const newSat = new Satellite({
+      ...info,
+      ...{
+        position: pos,
+        velocity: vel,
+        source: inputParams.source,
+      },
+    });
+
+    newSat.active = true;
+
+    return newSat;
+  }
+
+  private static syncWorkerBuffers_(satId: number, tle1: TleLine1, tle2: TleLine2): void {
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const orbitManagerInstance = ServiceLocator.getOrbitManager();
+
+    // Update satellite cruncher
+    try {
+      catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
+    } catch (e) {
+      errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.cruncherFailed' as T7eKey));
+    }
+
+    // Update orbit buffer
+    try {
+      orbitManagerInstance.changeOrbitBufferData(satId, tle1, tle2);
+    } catch (e) {
+      errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.orbitBufferFailed' as T7eKey));
+    }
+  }
+
+  private static announceCreated_(request: CreateRequest, satId: number): void {
+    const inputParams = request.params;
+
+    // Replacing the selected object puts a new instance in the same slot; re-select it so the
+    // object panel shows the new satellite instead of the replaced one.
+    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+
+    if (selectSatManager?.selectedSat === satId) {
+      selectSatManager.selectSat(satId);
+    }
+
+    if (request.quiet) {
+      request.onSuccess?.();
+
+      return;
+    }
+
+    // Search for the new satellite
+    ServiceLocator.getUiManager().doSearch(inputParams.scc);
+
+    // Show success message
+    const createdText = t7e('plugins.CreateSat.successMsgs.satCreated' as T7eKey)
+      .replace('{name}', inputParams.name)
+      .replace('{scc}', inputParams.scc);
+
+    const note = CreateSat.createdToastNote_;
+    // Two sentences need a full stop between them (satCreated has none); CJK text takes a full-width stop.
+    const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
+
+    ServiceLocator.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
+    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
   }
 
   /**

@@ -256,18 +256,9 @@ function isAnalystScc(raw: string): boolean {
   return num >= 90_000 && num <= 99_999;
 }
 
-/**
- * Validate the Advanced form semantically (numbers and ranges, not the padded
- * TLE layout), so it gives the same answer for "51.6" while typing and for
- * "051.6000" after the submit normalizes it.
- * @returns every failed rule, in form order.
- */
-export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
-  const errors: FormFieldError[] = [];
-  const add = (key: string, message = advancedFieldMessage(key)): void => {
-    errors.push({ id: key, fields: [key], message });
-  };
+type AddAdvancedError_ = (key: string, message?: string) => void;
 
+function validateAdvancedIdentity_(v: TleInputParams, add: AddAdvancedError_): void {
   if (!isAnalystScc(v.scc)) {
     add('scc');
   } else if (AnalystSlotReservations.isReserved(v.scc)) {
@@ -285,6 +276,9 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!v.source || v.source.trim() === '') {
     add('src', errMsg('invalidSource'));
   }
+}
+
+function validateAdvancedElements_(v: TleInputParams, add: AddAdvancedError_): void {
   if (epochYearToFull(v.epochyr) === null && !/^\d{1,2}$/u.test(v.epochyr.trim())) {
     add('year');
   }
@@ -306,7 +300,9 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!isInRange('meana', v.meana)) {
     add('meana');
   }
+}
 
+function validateAdvancedMotion_(v: TleInputParams, add: AddAdvancedError_): void {
   const meanmo = toNumber(v.meanmo);
 
   if (!(meanmo > 0 && meanmo <= MAX_MEAN_MOTION)) {
@@ -315,6 +311,23 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!(toNumber(v.period) > 0)) {
     add('per');
   }
+}
+
+/**
+ * Validate the Advanced form semantically (numbers and ranges, not the padded
+ * TLE layout), so it gives the same answer for "51.6" while typing and for
+ * "051.6000" after the submit normalizes it.
+ * @returns every failed rule, in form order.
+ */
+export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
+  const errors: FormFieldError[] = [];
+  const add: AddAdvancedError_ = (key: string, message = advancedFieldMessage(key)): void => {
+    errors.push({ id: key, fields: [key], message });
+  };
+
+  validateAdvancedIdentity_(v, add);
+  validateAdvancedElements_(v, add);
+  validateAdvancedMotion_(v, add);
 
   return errors;
 }
@@ -323,21 +336,15 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
  * Validate the Basic form. Every rule is checked (no early return) so the user
  * sees all problems from one submit.
  */
-export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
-  const errors: FormFieldError[] = [];
-  const inc = toNumber(v.inc);
+/**
+ * Validate the Basic form. Every rule is checked (no early return) so the user
+ * sees all problems from one submit.
+ */
+function validateBasicOrbit_(v: BasicInputValues, errors: FormFieldError[]): void {
   const apogee = toNumber(v.apogee);
   const perigee = toNumber(v.perigee);
   const numberRequired = (labelKey: string): string => errMsg('numberRequired').replace('{field}', label(labelKey));
 
-  if (!isAnalystScc(v.scc)) {
-    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: errMsg('invalidNoradId') });
-  } else if (AnalystSlotReservations.isReserved(v.scc)) {
-    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: reservedSccMessage(v.scc) });
-  }
-  if (!(inc >= 0 && inc <= 180)) {
-    errors.push({ id: 'basic-inc', fields: ['basic-inc'], message: errMsg('inclinationRange') });
-  }
   if (!Number.isFinite(apogee)) {
     errors.push({ id: 'basic-apogee', fields: ['basic-apogee'], message: numberRequired('apogeeAltKm') });
   }
@@ -349,6 +356,21 @@ export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
   if (Number.isFinite(apogee) && Number.isFinite(perigee) && apogee < perigee) {
     errors.push({ id: 'basic-apogee-order', fields: ['basic-apogee', 'basic-perigee'], message: errMsg('apogeeMustBeGtePerigee') });
   }
+}
+
+export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
+  const errors: FormFieldError[] = [];
+  const inc = toNumber(v.inc);
+
+  if (!isAnalystScc(v.scc)) {
+    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: errMsg('invalidNoradId') });
+  } else if (AnalystSlotReservations.isReserved(v.scc)) {
+    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: reservedSccMessage(v.scc) });
+  }
+  if (!(inc >= 0 && inc <= 180)) {
+    errors.push({ id: 'basic-inc', fields: ['basic-inc'], message: errMsg('inclinationRange') });
+  }
+  validateBasicOrbit_(v, errors);
 
   return errors;
 }

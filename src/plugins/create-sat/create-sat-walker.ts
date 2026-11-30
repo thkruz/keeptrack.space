@@ -43,20 +43,18 @@ function parseIntStrict(text: string): number {
   return /^\s*\d+\s*$/u.test(text) ? Number.parseInt(text, 10) : Number.NaN;
 }
 
-/** Validate the form values. Returns the first error found, or the parsed numbers. */
-export function parseWalkerInputs(raw: WalkerInputValues): WalkerError | { altitude: number; inclination: number; total: number; planes: number; phasing: number } {
-  const altitude = Number.parseFloat(raw.altitude);
-  const inclination = Number.parseFloat(raw.inclination);
-  const total = parseIntStrict(raw.total);
-  const planes = parseIntStrict(raw.planes);
-  const phasing = parseIntStrict(raw.phasing);
-
+function checkWalkerOrbit_(altitude: number, inclination: number): WalkerError | null {
   if (!Number.isFinite(altitude) || altitude < 160 || altitude > 400_000) {
     return { code: 'altitude' };
   }
   if (!Number.isFinite(inclination) || inclination < 0 || inclination > 180) {
     return { code: 'inclination' };
   }
+
+  return null;
+}
+
+function checkWalkerPattern_(total: number, planes: number, phasing: number): WalkerError | null {
   if (!Number.isInteger(total) || total < 1) {
     return { code: 'total' };
   }
@@ -71,6 +69,23 @@ export function parseWalkerInputs(raw: WalkerInputValues): WalkerError | { altit
   }
   if (!Number.isInteger(phasing) || phasing < 0 || phasing >= planes) {
     return { code: 'phasing', detail: { max: planes - 1 } };
+  }
+
+  return null;
+}
+
+/** Validate the form values. Returns the first error found, or the parsed numbers. */
+export function parseWalkerInputs(raw: WalkerInputValues): WalkerError | { altitude: number; inclination: number; total: number; planes: number; phasing: number } {
+  const altitude = Number.parseFloat(raw.altitude);
+  const inclination = Number.parseFloat(raw.inclination);
+  const total = parseIntStrict(raw.total);
+  const planes = parseIntStrict(raw.planes);
+  const phasing = parseIntStrict(raw.phasing);
+
+  const error = checkWalkerOrbit_(altitude, inclination) ?? checkWalkerPattern_(total, planes, phasing);
+
+  if (error) {
+    return error;
   }
 
   return { altitude, inclination, total, planes, phasing };

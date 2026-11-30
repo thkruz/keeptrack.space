@@ -33,6 +33,34 @@ export interface AdvancedFieldWrite {
   src?: string;
 }
 
+function freeAnalystSccNumbers_(): number[] {
+  const free: number[] = [];
+
+  for (const obj of ServiceLocator.getCatalogManager().objectCache) {
+    if (!isFreeAnalystSlot_(obj)) {
+      continue;
+    }
+
+    const num = parseInt((obj as Satellite).sccNum, 10);
+
+    if (!isNaN(num) && num >= 90_000 && num <= 99_999) {
+      free.push(num);
+    }
+  }
+
+  return free;
+}
+
+function isFreeAnalystSlot_(obj: { isSatellite?: () => boolean } | null | undefined): boolean {
+  if (!obj?.isSatellite?.()) {
+    return false;
+  }
+
+  const sat = obj as Satellite;
+
+  return !(sat.country !== 'ANALSAT' || AnalystSlotReservations.isReserved(sat.sccNum));
+}
+
 /**
  * Find the lowest free analyst slot SCC (90000-99999), or null if all are in
  * use. A slot is free while it still holds its untouched template object, which
@@ -40,23 +68,10 @@ export interface AdvancedFieldWrite {
  * has reserved its NORAD id.
  */
 export function getFreeAnalystScc(): string | null {
-  const objData = ServiceLocator.getCatalogManager().objectCache;
   let lowest: number | null = null;
 
-  for (const obj of objData) {
-    if (!obj?.isSatellite?.()) {
-      continue;
-    }
-
-    const sat = obj as Satellite;
-
-    if (sat.country !== 'ANALSAT' || AnalystSlotReservations.isReserved(sat.sccNum)) {
-      continue;
-    }
-
-    const num = parseInt(sat.sccNum, 10);
-
-    if (!isNaN(num) && num >= 90_000 && num <= 99_999 && (lowest === null || num < lowest)) {
+  for (const num of freeAnalystSccNumbers_()) {
+    if (lowest === null || num < lowest) {
       lowest = num;
     }
   }
@@ -66,27 +81,7 @@ export function getFreeAnalystScc(): string | null {
 
 /** Up to `count` lowest free analyst SCCs (same freeness rule as getFreeAnalystScc), ascending. */
 export function getFreeAnalystSccs(count: number): string[] {
-  const free: number[] = [];
-
-  for (const obj of ServiceLocator.getCatalogManager().objectCache) {
-    if (!obj?.isSatellite?.()) {
-      continue;
-    }
-
-    const sat = obj as Satellite;
-
-    if (sat.country !== 'ANALSAT' || AnalystSlotReservations.isReserved(sat.sccNum)) {
-      continue;
-    }
-
-    const num = parseInt(sat.sccNum, 10);
-
-    if (!isNaN(num) && num >= 90_000 && num <= 99_999) {
-      free.push(num);
-    }
-  }
-
-  return free
+  return freeAnalystSccNumbers_()
     .sort((x, y) => x - y)
     .slice(0, count)
     .map(String);
@@ -216,6 +211,42 @@ export function cloneSelectedSatellite(prefix: string): boolean {
 const PREVIEW_EARTH_RADIUS_KM = 6378.137;
 const PREVIEW_EARTH_MU = 398600.4418;
 
+function readFormValue_(prefix: string, id: string): string {
+  return (getEl(`${prefix}-${id}`, true) as HTMLInputElement | null)?.value?.trim() ?? '';
+}
+
+interface PreviewTleElements_ {
+  inc: number;
+  meanmo: number;
+  rasc: number;
+  argPe: number;
+  meana: number;
+  ecen: number;
+}
+
+function createPreviewTle_(prefix: string, el: PreviewTleElements_): { tle1: TleLine1; tle2: TleLine2 } | null {
+  const v = (id: string): string => readFormValue_(prefix, id);
+
+  try {
+    const { tle1, tle2 } = FormatTle.createTle({
+      scc: '90000',
+      inc: el.inc,
+      meanmo: el.meanmo,
+      rasc: el.rasc,
+      argPe: el.argPe,
+      meana: el.meana,
+      ecen: el.ecen,
+      epochyr: v('year') || '24',
+      epochday: v('day') || '001.00000000',
+      intl: '00000A',
+    });
+
+    return (tle1 as string) === 'Error' ? null : { tle1, tle2 };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Build a preview TLE from the Basic tab (inclination plus apogee/perigee
  * altitudes, the same derivation the Basic submit uses). RAAN, argument of
@@ -223,7 +254,7 @@ const PREVIEW_EARTH_MU = 398600.4418;
  * from the shared epoch fields. Returns null when the values are not an orbit.
  */
 export function buildBasicPreviewTleFromForm(prefix: string): { tle1: TleLine1; tle2: TleLine2 } | null {
-  const v = (id: string): string => (getEl(`${prefix}-${id}`, true) as HTMLInputElement | null)?.value?.trim() ?? '';
+  const v = (id: string): string => readFormValue_(prefix, id);
   const inc = parseFloat(v('basic-inc'));
   const apogee = parseFloat(v('basic-apogee'));
   const perigee = parseFloat(v('basic-perigee'));
@@ -238,29 +269,16 @@ export function buildBasicPreviewTleFromForm(prefix: string): { tle1: TleLine1; 
   const ecen = (ra - rp) / (ra + rp);
   const meanmo = (Math.sqrt(PREVIEW_EARTH_MU / (a * a * a)) * 86400) / (2 * Math.PI);
 
-  try {
-    const { tle1, tle2 } = FormatTle.createTle({
-      scc: '90000',
-      inc,
-      meanmo,
-      rasc: 0,
-      argPe: 0,
-      meana: 0,
-      ecen,
-      epochyr: v('year') || '24',
-      epochday: v('day') || '001.00000000',
-      intl: '00000A',
-    });
-
-    return (tle1 as string) === 'Error' ? null : { tle1, tle2 };
-  } catch {
-    return null;
-  }
+  return createPreviewTle_(prefix, { inc, meanmo, rasc: 0, argPe: 0, meana: 0, ecen });
 }
 
 /** The preview TLE for whichever tab (Basic or Advanced) the user is on. */
 export function buildActivePreviewTle(prefix: string, tabsId = 'createSat-tabs'): { tle1: TleLine1; tle2: TleLine2 } | null {
   return getActiveTabId(tabsId) === 'createSat-basic-tab' ? buildBasicPreviewTleFromForm(prefix) : buildPreviewTleFromForm(prefix);
+}
+
+function isPreviewOrbitInvalid_(el: PreviewTleElements_): boolean {
+  return [el.inc, el.meanmo, el.rasc, el.argPe, el.meana].some(isNaN) || isNaN(el.ecen) || el.meanmo <= 0 || el.ecen < 0 || el.ecen >= 1;
 }
 
 /**
@@ -270,34 +288,19 @@ export function buildActivePreviewTle(prefix: string, tabsId = 'createSat-tabs')
  * the user is editing.
  */
 export function buildPreviewTleFromForm(prefix: string): { tle1: TleLine1; tle2: TleLine2 } | null {
-  const v = (id: string): string => (getEl(`${prefix}-${id}`, true) as HTMLInputElement | null)?.value?.trim() ?? '';
-  const inc = parseFloat(v('inc'));
-  const meanmo = parseFloat(v('meanmo'));
-  const rasc = parseFloat(v('rasc'));
-  const argPe = parseFloat(v('argPe'));
-  const meana = parseFloat(v('meana'));
-  const ecen = parseInt(parseEccentricityField(v('ecen')) ?? '', 10) / 1e7;
+  const v = (id: string): string => readFormValue_(prefix, id);
+  const el: PreviewTleElements_ = {
+    inc: parseFloat(v('inc')),
+    meanmo: parseFloat(v('meanmo')),
+    rasc: parseFloat(v('rasc')),
+    argPe: parseFloat(v('argPe')),
+    meana: parseFloat(v('meana')),
+    ecen: parseInt(parseEccentricityField(v('ecen')) ?? '', 10) / 1e7,
+  };
 
-  if ([inc, meanmo, rasc, argPe, meana].some(isNaN) || isNaN(ecen) || meanmo <= 0 || ecen < 0 || ecen >= 1) {
+  if (isPreviewOrbitInvalid_(el)) {
     return null;
   }
 
-  try {
-    const { tle1, tle2 } = FormatTle.createTle({
-      scc: '90000',
-      inc,
-      meanmo,
-      rasc,
-      argPe,
-      meana,
-      ecen,
-      epochyr: v('year') || '24',
-      epochday: v('day') || '001.00000000',
-      intl: '00000A',
-    });
-
-    return (tle1 as string) === 'Error' ? null : { tle1, tle2 };
-  } catch {
-    return null;
-  }
+  return createPreviewTle_(prefix, el);
 }

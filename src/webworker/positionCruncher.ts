@@ -677,12 +677,12 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
   }
 
   updateSatCache(now, j, gmst, gmstNext, isSunExclusion, cycleDtSec);
+  // Check before the FOV shrink below: len is the last index written, so the check must reach it
+  checkForNaN(satPos, satVel);
   if (isResetFOVBubble) {
     isResetFOVBubble = false;
     len -= fieldOfViewSetLength;
   }
-
-  checkForNaN(satPos, satVel);
 
   sendDataToSatSet();
 
@@ -696,7 +696,8 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
 };
 
 export const checkForNaN = (satPos: Float32Array, satVel: Float32Array): void => {
-  for (let i = 0; i < len; i++) {
+  // len is the last propagated index, so the bound is inclusive
+  for (let i = 0; i <= len; i++) {
     if (isNaN(satPos[i * 3]) || isNaN(satPos[i * 3 + 1]) || isNaN(satPos[i * 3 + 2])) {
       resetPosition(satPos, i);
       resetVelocity(satVel, i);

@@ -186,6 +186,21 @@ describe('positionCruncher gate coverage', () => {
     });
   });
 
+  describe('checkForNaN last propagated object', () => {
+    it('resets NaN in the last object the propagation loop wrote', () => {
+      freshCatalog([sat, sat, sat]);
+      const pos = new Float32Array(9).fill(5);
+      const vel = new Float32Array(9).fill(7);
+
+      pos[7] = NaN; // object index 2, the last index propagated (len === 2)
+      checkForNaN(pos, vel);
+
+      expect(Array.from(pos.slice(6, 9))).toEqual([0, 0, 0]);
+      expect(Array.from(vel.slice(6, 9))).toEqual([0, 0, 0]);
+      expect(Array.from(pos.slice(0, 6))).toEqual([5, 5, 5, 5, 5, 5]);
+    });
+  });
+
   describe('sunlight status', () => {
     it.each([
       [0.01, 0],

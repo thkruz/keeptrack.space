@@ -94,12 +94,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
      * anyway, leaving a half-cleared scenario. Merge on key presence instead,
      * validate the merged result, and commit that same object.
      */
-    const merged: ScenarioData = {
-      name: partialScenario.name ?? this.scenario.name,
-      description: partialScenario.description ?? this.scenario.description,
-      startTime: 'startTime' in partialScenario ? (partialScenario.startTime ?? null) : this.scenario.startTime,
-      endTime: 'endTime' in partialScenario ? (partialScenario.endTime ?? null) : this.scenario.endTime,
-    };
+    const merged = this.mergeScenario_(partialScenario);
 
     if (!this.validateScenario_(merged)) {
       return false;
@@ -110,10 +105,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
 
     this.scenario = merged;
 
-    const newStart = this.scenario.startTime?.getTime() ?? null;
-    const newEnd = this.scenario.endTime?.getTime() ?? null;
-
-    if (oldStart !== newStart || oldEnd !== newEnd) {
+    if (ScenarioManagementPlugin.boundsChanged_(oldStart, oldEnd, this.scenario)) {
       EventBus.getInstance().emit(EventBusEvent.scenarioBoundsChanged, this.scenario);
     }
 
@@ -122,22 +114,50 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
     return true;
   }
 
+  private mergeScenario_(partialScenario: Partial<ScenarioData>): ScenarioData {
+    return {
+      name: partialScenario.name ?? this.scenario.name,
+      description: partialScenario.description ?? this.scenario.description,
+      startTime: 'startTime' in partialScenario ? (partialScenario.startTime ?? null) : this.scenario.startTime,
+      endTime: 'endTime' in partialScenario ? (partialScenario.endTime ?? null) : this.scenario.endTime,
+    };
+  }
+
+  private static boundsChanged_(oldStart: number | null, oldEnd: number | null, scenario: ScenarioData): boolean {
+    const newStart = scenario.startTime?.getTime() ?? null;
+    const newEnd = scenario.endTime?.getTime() ?? null;
+
+    return oldStart !== newStart || oldEnd !== newEnd;
+  }
+
+  private static isStartAfterEnd_(scenario: ScenarioData): boolean {
+    return !!scenario.startTime && !!scenario.endTime && scenario.startTime >= scenario.endTime;
+  }
+
+  private static hasInvalidDate_(scenario: ScenarioData): boolean {
+    return !!((scenario.startTime && isNaN(scenario.startTime.getTime())) || (scenario.endTime && isNaN(scenario.endTime.getTime())));
+  }
+
+  private static hasSingleBound_(scenario: ScenarioData): boolean {
+    return !!((scenario.startTime && !scenario.endTime) || (!scenario.startTime && scenario.endTime));
+  }
+
   private validateScenario_(scenario: ScenarioData): boolean {
-    if (scenario.startTime && scenario.endTime && scenario.startTime >= scenario.endTime) {
+    if (ScenarioManagementPlugin.isStartAfterEnd_(scenario)) {
       errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.startAfterEnd'));
 
       return false;
     }
 
     // Must be valid dates or null
-    if ((scenario.startTime && isNaN(scenario.startTime.getTime())) || (scenario.endTime && isNaN(scenario.endTime.getTime()))) {
+    if (ScenarioManagementPlugin.hasInvalidDate_(scenario)) {
       errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.invalidDates'));
 
       return false;
     }
 
     // if start or end then there must be both
-    if ((scenario.startTime && !scenario.endTime) || (!scenario.startTime && scenario.endTime)) {
+    if (ScenarioManagementPlugin.hasSingleBound_(scenario)) {
       errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.bothBoundsRequired'));
 
       return false;

@@ -3,6 +3,8 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { decompressFromGzip } from '@app/engine/utils/compression';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
 import { ScenarioManagementMenu } from '@app/plugins/scenario-management/scenario-management-menu';
@@ -140,6 +142,96 @@ describe('ScenarioManagementMenu', () => {
       p().onLoad_();
 
       expect(clickSpy).toHaveBeenCalled();
+    });
+  });
+  describe('applyScenarioJson_', () => {
+    it('applies the parsed scenario and toasts when the update succeeds', () => {
+      const toast = vi.fn();
+
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
+
+      p().applyScenarioJson_('{"scenario":{"name":"N","startTime":"2026-01-01T00:00:00.000Z"}}');
+
+      expect(p().corePlugin_.updateScenario).toHaveBeenCalledWith({
+        name: 'N',
+        description: '',
+        startTime: new Date('2026-01-01T00:00:00.000Z'),
+        endTime: null,
+      });
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not toast when the update is rejected', () => {
+      const toast = vi.fn();
+
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
+      p().corePlugin_.updateScenario = vi.fn(() => false);
+
+      p().applyScenarioJson_('{"scenario":{"name":"N"}}');
+
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('reports a parse failure to the error manager', () => {
+      const error = vi.spyOn(errorManagerInstance, 'error').mockImplementation(() => undefined);
+
+      p().applyScenarioJson_('not json');
+
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(p().corePlugin_.updateScenario).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('onFileChosen_', () => {
+    it('does nothing when no file was chosen', () => {
+      const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(() => undefined);
+
+      p().onFileChosen_({ target: { files: [] } } as unknown as Event);
+
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('reads the first chosen file as an array buffer', () => {
+      const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(() => undefined);
+      const file = new File(['x'], 'a.kts');
+
+      p().onFileChosen_({ target: { files: [file] } } as unknown as Event);
+
+      expect(read).toHaveBeenCalledWith(file);
+    });
+  });
+
+  describe('onFileRead_', () => {
+    it('ignores a result that is not an array buffer', () => {
+      vi.mocked(decompressFromGzip).mockClear();
+
+      p().onFileRead_({ target: { result: 'text' } } as unknown as ProgressEvent<FileReader>);
+
+      expect(decompressFromGzip).not.toHaveBeenCalled();
+    });
+
+    it('decompresses an array buffer and applies the json', async () => {
+      const apply = vi.spyOn(p(), 'applyScenarioJson_').mockImplementation(() => undefined);
+
+      vi.mocked(decompressFromGzip).mockResolvedValueOnce('{"a":1}');
+      p().onFileRead_({ target: { result: new ArrayBuffer(4) } } as unknown as ProgressEvent<FileReader>);
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve();
+      }
+
+      expect(apply).toHaveBeenCalledWith('{"a":1}');
+    });
+
+    it('reports a decompression failure to the error manager', async () => {
+      const error = vi.spyOn(errorManagerInstance, 'error').mockImplementation(() => undefined);
+
+      vi.mocked(decompressFromGzip).mockRejectedValueOnce(new Error('bad gzip'));
+      p().onFileRead_({ target: { result: new ArrayBuffer(4) } } as unknown as ProgressEvent<FileReader>);
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve();
+      }
+
+      expect(error).toHaveBeenCalledTimes(1);
     });
   });
 });

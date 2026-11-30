@@ -175,6 +175,29 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
     });
   }
 
+  /** Warns about the first invalid field (name, then start, then end date) and returns false; true when all are usable. */
+  private static isSubmitValid_(name: string, startDateInput: HTMLInputElement, endDateInput: HTMLInputElement): boolean {
+    if (!name) {
+      errorManagerInstance.warn(l('errorMsgs.nameRequired'));
+
+      return false;
+    }
+
+    if (startDateInput.value && !validateDateInput(startDateInput)) {
+      errorManagerInstance.warn(l('errorMsgs.startDateInvalid'));
+
+      return false;
+    }
+
+    if (endDateInput.value && !validateDateInput(endDateInput)) {
+      errorManagerInstance.warn(l('errorMsgs.endDateInvalid'));
+
+      return false;
+    }
+
+    return true;
+  }
+
   protected onSubmit_(e?: Event): void {
     e?.preventDefault();
 
@@ -188,21 +211,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
     const startDateStr = startDateInput.value;
     const endDateStr = endDateInput.value;
 
-    if (!name) {
-      errorManagerInstance.warn(l('errorMsgs.nameRequired'));
-
-      return;
-    }
-
-    if (startDateStr && !validateDateInput(startDateInput)) {
-      errorManagerInstance.warn(l('errorMsgs.startDateInvalid'));
-
-      return;
-    }
-
-    if (endDateStr && !validateDateInput(endDateInput)) {
-      errorManagerInstance.warn(l('errorMsgs.endDateInvalid'));
-
+    if (!ScenarioManagementMenu.isSubmitValid_(name, startDateInput, endDateInput)) {
       return;
     }
 
@@ -277,6 +286,50 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
     }
   }
 
+  private onFileChosen_(e: Event): void {
+    const target = e.target as HTMLInputElement;
+
+    if (target.files && target.files.length > 0) {
+      const reader = new FileReader();
+
+      reader.onload = (event: ProgressEvent<FileReader>) => {
+        this.onFileRead_(event);
+      };
+      reader.readAsArrayBuffer(target.files[0]);
+    }
+  }
+
+  private onFileRead_(event: ProgressEvent<FileReader>): void {
+    if (event.target?.result instanceof ArrayBuffer) {
+      decompressFromGzip(new Uint8Array(event.target.result))
+        .then((json) => {
+          this.applyScenarioJson_(json);
+        })
+        .catch((error: Error) => {
+          errorManagerInstance.error(error, 'scenario-management-menu.ts', l('errorMsgs.decompressingScenarioFile'));
+        });
+    }
+  }
+
+  private applyScenarioJson_(json: string): void {
+    try {
+      const parsed = JSON.parse(json);
+      const scenario = parsed.scenario;
+      const scenarioData: Partial<ScenarioData> = {
+        name: scenario.name,
+        description: scenario.description || '',
+        startTime: scenario.startTime ? new Date(scenario.startTime) : null,
+        endTime: scenario.endTime ? new Date(scenario.endTime) : null,
+      };
+
+      if (this.corePlugin_.updateScenario(scenarioData)) {
+        ServiceLocator.getUiManager().toast(l('msgs.scenarioLoaded'), ToastMsgType.normal);
+      }
+    } catch (error) {
+      errorManagerInstance.error(error, 'scenario-management-menu.ts', l('errorMsgs.loadingScenarioFile'));
+    }
+  }
+
   protected onLoad_(): void {
     ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
     const input = document.createElement('input');
@@ -285,39 +338,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
     input.accept = '.kts,application/gzip';
 
     input.onchange = (e: Event) => {
-      const target = e.target as HTMLInputElement;
-
-      if (target.files && target.files.length > 0) {
-        const reader = new FileReader();
-
-        reader.onload = (event: ProgressEvent<FileReader>) => {
-          if (event.target?.result instanceof ArrayBuffer) {
-            decompressFromGzip(new Uint8Array(event.target.result))
-              .then((json) => {
-                try {
-                  const parsed = JSON.parse(json);
-                  const scenario = parsed.scenario;
-                  const scenarioData: Partial<ScenarioData> = {
-                    name: scenario.name,
-                    description: scenario.description || '',
-                    startTime: scenario.startTime ? new Date(scenario.startTime) : null,
-                    endTime: scenario.endTime ? new Date(scenario.endTime) : null,
-                  };
-
-                  if (this.corePlugin_.updateScenario(scenarioData)) {
-                    ServiceLocator.getUiManager().toast(l('msgs.scenarioLoaded'), ToastMsgType.normal);
-                  }
-                } catch (error) {
-                  errorManagerInstance.error(error, 'scenario-management-menu.ts', l('errorMsgs.loadingScenarioFile'));
-                }
-              })
-              .catch((error: Error) => {
-                errorManagerInstance.error(error, 'scenario-management-menu.ts', l('errorMsgs.decompressingScenarioFile'));
-              });
-          }
-        };
-        reader.readAsArrayBuffer(target.files[0]);
-      }
+      this.onFileChosen_(e);
     };
 
     input.click();

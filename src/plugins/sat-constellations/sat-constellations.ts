@@ -56,6 +56,16 @@ const BUILT_IN_CONSTELLATIONS = [
   'yinhe',
 ] as const;
 
+interface FilterCriteria {
+  incMin: number;
+  incMax: number;
+  altMin: number;
+  altMax: number;
+  raanMin: number;
+  raanMax: number;
+  nameRegex: RegExp | null;
+}
+
 export class SatConstellations extends KeepTrackPlugin {
   readonly id = 'SatConstellations';
   dependencies_: string[] = [SelectSatManager.name];
@@ -171,39 +181,13 @@ export class SatConstellations extends KeepTrackPlugin {
       menuEl?.classList.add('kt-ui-v13');
       getEl('constellations-menu-secondary')?.classList.add('kt-ui-v13');
 
-      const ulEl = menuEl?.querySelector('ul');
-
-      if (ulEl) {
-        // Add additional constellations
-        ulEl.insertAdjacentHTML('beforeend', this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${c.groupSlug}">${c.groupName}</li>`).join(''));
-      }
-
-      // Wire click handlers on all list items
-      menuEl?.querySelectorAll('li').forEach((element) => {
-        element.addEventListener('click', (evt: Event) => {
-          const group = (evt.target as HTMLElement).dataset.group;
-
-          if (group) {
-            this.constellationMenuClick_(group);
-          }
-        });
-      });
+      this.wireConstellationList_(menuEl);
 
       // Wire filter form buttons
       getEl('sc-filter-apply')?.addEventListener('click', () => this.applyFilters_());
       getEl('sc-filter-reset')?.addEventListener('click', () => this.resetFilters_());
 
-      // Restore last selected constellation (best-effort - persisted slug may
-      // reference a runtime-registered group that no longer exists this session)
-      const last = PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION);
-
-      if (last) {
-        try {
-          this.constellationMenuClick_(last, true);
-        } catch {
-          PersistenceManager.getInstance().saveItem(StorageKey.LAST_CONSTELLATION, '');
-        }
-      }
+      this.restoreLastConstellation_();
     });
 
     // Clearing the search box or searching for something else drops the
@@ -213,6 +197,42 @@ export class SatConstellations extends KeepTrackPlugin {
         this.forgetSelectedConstellation_();
       }
     });
+  }
+
+  private wireConstellationList_(menuEl: HTMLElement | null): void {
+    const ulEl = menuEl?.querySelector('ul');
+
+    if (ulEl) {
+      // Add additional constellations
+      ulEl.insertAdjacentHTML('beforeend', this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${c.groupSlug}">${c.groupName}</li>`).join(''));
+    }
+
+    // Wire click handlers on all list items
+    menuEl?.querySelectorAll('li').forEach((element) => {
+      element.addEventListener('click', (evt: Event) => {
+        const group = (evt.target as HTMLElement).dataset.group;
+
+        if (group) {
+          this.constellationMenuClick_(group);
+        }
+      });
+    });
+  }
+
+  /**
+   * Restore last selected constellation (best-effort - persisted slug may
+   * reference a runtime-registered group that no longer exists this session)
+   */
+  private restoreLastConstellation_(): void {
+    const last = PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION);
+
+    if (last) {
+      try {
+        this.constellationMenuClick_(last, true);
+      } catch {
+        PersistenceManager.getInstance().saveItem(StorageKey.LAST_CONSTELLATION, '');
+      }
+    }
   }
 
   /** The exact string this plugin last pushed into the search bar. */
@@ -642,50 +662,12 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const incMin = parseFloat((getEl('sc-filter-inc-min') as HTMLInputElement)?.value) || 0;
-    const incMax = parseFloat((getEl('sc-filter-inc-max') as HTMLInputElement)?.value) || 180;
-    const altMin = parseFloat((getEl('sc-filter-alt-min') as HTMLInputElement)?.value) || 0;
-    const altMax = parseFloat((getEl('sc-filter-alt-max') as HTMLInputElement)?.value) || 100000;
-    const raanMin = parseFloat((getEl('sc-filter-raan-min') as HTMLInputElement)?.value) || 0;
-    const raanMax = parseFloat((getEl('sc-filter-raan-max') as HTMLInputElement)?.value) || 360;
-    const nameFilter = (getEl('sc-filter-name') as HTMLInputElement)?.value || '';
-
-    let nameRegex: RegExp | null = null;
-
-    if (nameFilter) {
-      try {
-        nameRegex = new RegExp(nameFilter, 'iu');
-      } catch {
-        // Invalid regex, ignore filter
-      }
-    }
+    const criteria = SatConstellations.readFilterCriteria_();
 
     const filteredIds = group.ids.filter((id: number) => {
       const sat = catalogManagerInstance.getSat(id);
 
-      if (!sat) {
-        return false;
-      }
-
-      if (sat.inclination < incMin || sat.inclination > incMax) {
-        return false;
-      }
-
-      const alt = (sat.apogee + sat.perigee) / 2;
-
-      if (alt < altMin || alt > altMax) {
-        return false;
-      }
-
-      if (sat.rightAscension < raanMin || sat.rightAscension > raanMax) {
-        return false;
-      }
-
-      if (nameRegex && !nameRegex.test(sat.name)) {
-        return false;
-      }
-
-      return true;
+      return SatConstellations.matchesFilters_(sat, criteria);
     });
 
     // Create a temporary filtered group and display it
@@ -708,6 +690,63 @@ export class SatConstellations extends KeepTrackPlugin {
     if (countEl) {
       countEl.textContent = `${filteredSats.length} / ${group.ids.length} ${t7e('plugins.SatConstellations.stats.satellites' as Parameters<typeof t7e>[0])}`;
     }
+  }
+
+  private static readFilterNumber_(id: string, fallback: number): number {
+    return parseFloat((getEl(id) as HTMLInputElement)?.value) || fallback;
+  }
+
+  private static readFilterCriteria_(): FilterCriteria {
+    const nameFilter = (getEl('sc-filter-name') as HTMLInputElement)?.value || '';
+    let nameRegex: RegExp | null = null;
+
+    if (nameFilter) {
+      try {
+        nameRegex = new RegExp(nameFilter, 'iu');
+      } catch {
+        // Invalid regex, ignore filter
+      }
+    }
+
+    return {
+      incMin: SatConstellations.readFilterNumber_('sc-filter-inc-min', 0),
+      incMax: SatConstellations.readFilterNumber_('sc-filter-inc-max', 180),
+      altMin: SatConstellations.readFilterNumber_('sc-filter-alt-min', 0),
+      altMax: SatConstellations.readFilterNumber_('sc-filter-alt-max', 100000),
+      raanMin: SatConstellations.readFilterNumber_('sc-filter-raan-min', 0),
+      raanMax: SatConstellations.readFilterNumber_('sc-filter-raan-max', 360),
+      nameRegex,
+    };
+  }
+
+  private static isOutsideRange_(value: number, min: number, max: number): boolean {
+    return value < min || value > max;
+  }
+
+  private static matchesFilters_(sat: Satellite | null | undefined, criteria: FilterCriteria): boolean {
+    if (!sat) {
+      return false;
+    }
+
+    if (SatConstellations.isOutsideRange_(sat.inclination, criteria.incMin, criteria.incMax)) {
+      return false;
+    }
+
+    const alt = (sat.apogee + sat.perigee) / 2;
+
+    if (SatConstellations.isOutsideRange_(alt, criteria.altMin, criteria.altMax)) {
+      return false;
+    }
+
+    if (SatConstellations.isOutsideRange_(sat.rightAscension, criteria.raanMin, criteria.raanMax)) {
+      return false;
+    }
+
+    if (criteria.nameRegex && !criteria.nameRegex.test(sat.name)) {
+      return false;
+    }
+
+    return true;
   }
 
   private resetFilters_(): void {

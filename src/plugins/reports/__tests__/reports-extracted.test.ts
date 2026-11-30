@@ -68,7 +68,17 @@ describe('ReportsPlugin extracted helpers', () => {
         document.getElementById(r.id + '-btn')?.remove();
       }
 
-      expect(() => p().uiManagerFinal_()).not.toThrow();
+      const generate = vi.spyOn(p(), 'generateReport_').mockImplementation(() => undefined);
+      const windowBefore = p().windowSec_;
+      const stepBefore = p().stepSec_;
+
+      p().uiManagerFinal_();
+
+      expect(document.getElementById('reports-window')).toBeNull();
+      expect(document.getElementById('lla-report-btn')).toBeNull();
+      expect(generate).not.toHaveBeenCalled();
+      expect(p().windowSec_).toBe(windowBefore);
+      expect(p().stepSec_).toBe(stepBefore);
     });
 
     it('runs a report from its button', () => {

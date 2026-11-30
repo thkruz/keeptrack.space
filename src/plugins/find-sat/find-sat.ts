@@ -668,6 +668,16 @@ export class FindSatPlugin extends KeepTrackPlugin {
     return Array.from(select.selectedOptions).map((option) => option.value);
   }
 
+  /** Pipe-joins the selected values, or 'All' when nothing (or 'All') is selected. */
+  private static joinSelectionOrAll_(values: string[]): string {
+    return values.length === 0 || values.includes('All') ? 'All' : values.join('|');
+  }
+
+  /** Reads a number from an input that may be absent from the DOM (NaN when missing or empty). */
+  private static readOptionalNumber_(id: string): number {
+    return parseFloat((<HTMLInputElement | null>getEl(id, true))?.value ?? '');
+  }
+
   // biome-ignore lint/suspicious/useAwait: async keeps sync DOM-read throws as a rejected promise for the .then() caller, and the Pro override does await
   protected async findByLooksSubmit_(): Promise<void> {
     const az = parseFloat((<HTMLInputElement>getEl('fbl-azimuth')).value);
@@ -692,19 +702,19 @@ export class FindSatPlugin extends KeepTrackPlugin {
     const argPeMarg = parseFloat((<HTMLInputElement>getEl('fbl-argPe-margin')).value);
     const countryValues = FindSatPlugin.readMultiSelect_('fbl-country');
     // Country option values are already pipe-joined code groups, so joining selections keeps the searchSats_ format
-    const countryCode = countryValues.length === 0 || countryValues.includes('All') ? 'All' : countryValues.join('|');
+    const countryCode = FindSatPlugin.joinSelectionOrAll_(countryValues);
     const bus = (<HTMLInputElement>getEl('fbl-bus')).value;
     const payload = (<HTMLInputElement>getEl('fbl-payload')).value;
     const shape = (<HTMLInputElement>getEl('fbl-shape')).value;
     const source = (<HTMLInputElement>getEl('fbl-source')).value;
     const tleAge = parseFloat((<HTMLInputElement>getEl('fbl-tleAge')).value);
     const tleAgeMarg = parseFloat((<HTMLInputElement>getEl('fbl-tleAge-margin')).value);
-    const perigee = parseFloat((<HTMLInputElement | null>getEl('fbl-perigee', true))?.value ?? '');
-    const perigeeMarg = parseFloat((<HTMLInputElement | null>getEl('fbl-perigee-margin', true))?.value ?? '');
-    const apogee = parseFloat((<HTMLInputElement | null>getEl('fbl-apogee', true))?.value ?? '');
-    const apogeeMarg = parseFloat((<HTMLInputElement | null>getEl('fbl-apogee-margin', true))?.value ?? '');
+    const perigee = FindSatPlugin.readOptionalNumber_('fbl-perigee');
+    const perigeeMarg = FindSatPlugin.readOptionalNumber_('fbl-perigee-margin');
+    const apogee = FindSatPlugin.readOptionalNumber_('fbl-apogee');
+    const apogeeMarg = FindSatPlugin.readOptionalNumber_('fbl-apogee-margin');
     const statusValues = FindSatPlugin.readMultiSelect_('fbl-status');
-    const opStatus = statusValues.length === 0 || statusValues.includes('All') ? 'All' : statusValues.join('|');
+    const opStatus = FindSatPlugin.joinSelectionOrAll_(statusValues);
 
     const searchParams = {
       az,
@@ -900,8 +910,13 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
       const pos = dotsManagerInstance.getCurrentPosition(Number(sat.id));
 
-      return pos?.x === 0 && pos?.y === 0 && pos?.z === 0;
+      return FindSatPlugin.isAtOrigin_(pos);
     };
+  }
+
+  /** True when a propagated position is exactly 0,0,0 (a decayed object). */
+  private static isAtOrigin_(pos: { x: number; y: number; z: number } | null | undefined): boolean {
+    return pos?.x === 0 && pos?.y === 0 && pos?.z === 0;
   }
 
   protected static limitPossibles_(possibles: Satellite[], limit: number): Satellite[] {
@@ -954,18 +969,19 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
   /** True when no search criteria of any kind were supplied. */
   private static hasNoCriteria_(flags: SearchValidityFlags): boolean {
+    return FindSatPlugin.hasNoLookAndOrbitCriteria_(flags) && FindSatPlugin.hasNoElementCriteria_(flags) && FindSatPlugin.hasNoSpecificCriteria_(flags);
+  }
+
+  private static hasNoLookAndOrbitCriteria_(flags: SearchValidityFlags): boolean {
+    return !flags.isValidEl && !flags.isValidRange && !flags.isValidAz && !flags.isValidInc && !flags.isValidPeriod;
+  }
+
+  private static hasNoElementCriteria_(flags: SearchValidityFlags): boolean {
+    return !flags.isValidTleAge && !flags.isValidRcs && !flags.isValidArgPe && !flags.isValidRaan && !flags.isValidPerigee && !flags.isValidApogee;
+  }
+
+  private static hasNoSpecificCriteria_(flags: SearchValidityFlags): boolean {
     return (
-      !flags.isValidEl &&
-      !flags.isValidRange &&
-      !flags.isValidAz &&
-      !flags.isValidInc &&
-      !flags.isValidPeriod &&
-      !flags.isValidTleAge &&
-      !flags.isValidRcs &&
-      !flags.isValidArgPe &&
-      !flags.isValidRaan &&
-      !flags.isValidPerigee &&
-      !flags.isValidApogee &&
       !flags.isSpecificOpStatus &&
       !flags.isSpecificCountry &&
       !flags.isSpecificBus &&
@@ -1043,19 +1059,8 @@ export class FindSatPlugin extends KeepTrackPlugin {
   private static applyCategoricalFilters_(res: Satellite[], params: SearchSatParams): Satellite[] {
     let filtered = res;
 
-    if (typeof params.opStatus === 'string' && params.opStatus !== '' && params.opStatus !== 'All') {
-      const statuses = params.opStatus.split('|').filter((status): status is OperationalStatus => (OPERATIONAL_STATUSES as readonly string[]).includes(status));
-
-      filtered = filterByOperationalStatus(filtered, statuses, FindSatPlugin.buildDecayedPredicate_());
-    }
-
-    if (params.countryCode !== 'All') {
-      let country = params.countryCode.split('|');
-      // Remove duplicates and undefined
-
-      country = country.filter((item, index) => item && country.indexOf(item) === index);
-      filtered = filtered.filter((obj: BaseObject) => country.includes((obj as Satellite).country));
-    }
+    filtered = FindSatPlugin.applyOpStatusFilter_(filtered, params);
+    filtered = FindSatPlugin.applyCountryFilter_(filtered, params);
     if (params.bus !== 'All') {
       const buses = params.bus.split('|');
 
@@ -1069,10 +1074,39 @@ export class FindSatPlugin extends KeepTrackPlugin {
     if (params.source !== 'All') {
       filtered = filtered.filter((obj: BaseObject) => (obj as Satellite).source === params.source);
     }
+    filtered = FindSatPlugin.applyPayloadFilter_(filtered, params);
+
+    return filtered;
+  }
+
+  private static applyOpStatusFilter_(res: Satellite[], params: SearchSatParams): Satellite[] {
+    if (typeof params.opStatus === 'string' && params.opStatus !== '' && params.opStatus !== 'All') {
+      const statuses = params.opStatus.split('|').filter((status): status is OperationalStatus => (OPERATIONAL_STATUSES as readonly string[]).includes(status));
+
+      return filterByOperationalStatus(res, statuses, FindSatPlugin.buildDecayedPredicate_());
+    }
+
+    return res;
+  }
+
+  private static applyCountryFilter_(res: Satellite[], params: SearchSatParams): Satellite[] {
+    if (params.countryCode !== 'All') {
+      let country = params.countryCode.split('|');
+      // Remove duplicates and undefined
+
+      country = country.filter((item, index) => item && country.indexOf(item) === index);
+
+      return res.filter((obj: BaseObject) => country.includes((obj as Satellite).country));
+    }
+
+    return res;
+  }
+
+  private static applyPayloadFilter_(res: Satellite[], params: SearchSatParams): Satellite[] {
     if (params.payload !== 'All') {
       const payloads = params.payload.split('|');
 
-      filtered = filtered.filter((obj: BaseObject) => {
+      return res.filter((obj: BaseObject) => {
         const partial = (obj as Satellite).payload
           ?.split(' ')[0]
           ?.split('-')[0]
@@ -1082,7 +1116,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
       });
     }
 
-    return filtered;
+    return res;
   }
 
   /** Pushes the matched SCC numbers into the global search box and runs the search. */
@@ -1099,14 +1133,9 @@ export class FindSatPlugin extends KeepTrackPlugin {
     uiManagerInstance.doSearch((<HTMLInputElement>getEl('search')).value);
   }
 
-  protected searchSats_(searchParams: SearchSatParams): Satellite[] {
-    const flags = FindSatPlugin.buildValidityFlags_(searchParams);
-
-    if (FindSatPlugin.hasNoCriteria_(flags)) {
-      throw new Error('No Search Criteria Entered');
-    }
-
-    const margins: SearchMargins = {
+  /** Resolves every margin, falling back to the default when none was supplied. */
+  private static buildSearchMargins_(searchParams: SearchSatParams): SearchMargins {
+    return {
       azMarg: FindSatPlugin.marginOrDefault_(searchParams.azMarg, 5),
       elMarg: FindSatPlugin.marginOrDefault_(searchParams.elMarg, 5),
       rngMarg: FindSatPlugin.marginOrDefault_(searchParams.rngMarg, 200),
@@ -1119,10 +1148,25 @@ export class FindSatPlugin extends KeepTrackPlugin {
       perigeeMarg: FindSatPlugin.marginOrDefault_(searchParams.perigeeMarg ?? NaN, 50),
       apogeeMarg: FindSatPlugin.marginOrDefault_(searchParams.apogeeMarg ?? NaN, 50),
     };
+  }
+
+  /** Look-angle-only searches pre-filter to objects currently in view. */
+  private static needsInviewCheck_(flags: SearchValidityFlags): boolean {
+    return !flags.isValidInc && !flags.isValidPeriod && !flags.isValidTleAge && (flags.isValidAz || flags.isValidEl || flags.isValidRange);
+  }
+
+  protected searchSats_(searchParams: SearchSatParams): Satellite[] {
+    const flags = FindSatPlugin.buildValidityFlags_(searchParams);
+
+    if (FindSatPlugin.hasNoCriteria_(flags)) {
+      throw new Error('No Search Criteria Entered');
+    }
+
+    const margins = FindSatPlugin.buildSearchMargins_(searchParams);
 
     let res = ServiceLocator.getCatalogManager().getSats();
 
-    res = !flags.isValidInc && !flags.isValidPeriod && !flags.isValidTleAge && (flags.isValidAz || flags.isValidEl || flags.isValidRange) ? FindSatPlugin.checkInview_(res) : res;
+    res = FindSatPlugin.needsInviewCheck_(flags) ? FindSatPlugin.checkInview_(res) : res;
 
     const objTypes = FindSatPlugin.objTypesOf_(searchParams);
 

@@ -1,3 +1,4 @@
+import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
@@ -542,5 +543,103 @@ describe('SelectSatManager zoom floor', () => {
   it('missile floor is the equatorial radius, never inside the ellipsoid', () => {
     expect(floor(true)).toBe(WGS84_A);
     expect(floor(true)).toBeGreaterThanOrEqual(WGS84_A);
+  });
+});
+
+describe('SelectSatManager selectSatChange_', () => {
+  let manager: SelectSatManager;
+  let sound: { play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
+  const change = (obj: unknown) => (manager as any).selectSatChange_(obj);
+
+  beforeEach(() => {
+    setupStandardEnvironment([TopMenu]);
+    manager = new SelectSatManager();
+    sound = { play: vi.fn(), stop: vi.fn() };
+    vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue(sound as never);
+    vi.spyOn(SelectSatManager as any, 'updateCruncher_').mockImplementation(() => undefined);
+    vi.spyOn(manager as any, 'updateDotSizeAndColor_').mockImplementation(() => undefined);
+    vi.spyOn(manager as any, 'setSelectedSat_').mockImplementation(() => undefined);
+    settingsManager.centerBody = SolarBody.Earth;
+    settingsManager.minZoomDistance = 1 as Kilometers;
+  });
+
+  afterEach(() => {
+    settingsManager.centerBody = SolarBody.Earth;
+    vi.restoreAllMocks();
+  });
+
+  it('plays the whoosh and the station chatter for NORAD 25544', () => {
+    change({ id: 3, sccNum: '25544', isMissile: () => false });
+
+    expect(sound.play).toHaveBeenCalledWith('whoosh');
+    expect(sound.play).toHaveBeenCalledWith('chatter');
+    expect(sound.stop).not.toHaveBeenCalled();
+  });
+
+  it('stops the chatter for any other object and forwards the id', () => {
+    change({ id: 3, sccNum: '25545', isMissile: () => false });
+
+    expect(sound.play).toHaveBeenCalledTimes(1);
+    expect(sound.stop).toHaveBeenCalledWith('chatter');
+    expect((SelectSatManager as any).updateCruncher_).toHaveBeenCalledWith(3);
+    expect((manager as any).updateDotSizeAndColor_).toHaveBeenCalledWith(3);
+    expect((manager as any).setSelectedSat_).toHaveBeenCalledWith(3);
+  });
+
+  it('uses -1 for a null object', () => {
+    change(null);
+
+    expect((manager as any).setSelectedSat_).toHaveBeenCalledWith(-1);
+    expect(sound.stop).toHaveBeenCalledWith('chatter');
+  });
+
+  it('clears the selected orbit and restores the satellite zoom floor when deselecting', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    (manager as any).lastSelectedSat_ = 5;
+    settingsManager.centerBody = SolarBody.Jupiter;
+    change(null);
+
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+    // The deselect branch leaves the centre body alone.
+    expect(settingsManager.centerBody).toBe(SolarBody.Jupiter);
+  });
+
+  it('centres on Earth with the satellite zoom floor for a satellite', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    change({ id: 3, sccNum: '1', isMissile: () => false });
+
+    expect(settingsManager.centerBody).toBe(SolarBody.Earth);
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+    expect(clearSpy).not.toHaveBeenCalled();
+  });
+
+  it('drops the zoom floor to the equatorial radius for a missile', () => {
+    change({ id: 3, isMissile: () => true });
+
+    expect(settingsManager.minZoomDistance).toBe(WGS84_A);
+  });
+
+  it('treats a deselect with nothing previously selected like a fresh Earth-centred pick', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    (manager as any).lastSelectedSat_ = -1;
+    change(null);
+
+    expect(clearSpy).not.toHaveBeenCalled();
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+  });
+
+  it('leaves the centre body and zoom floor alone for an OEM satellite', () => {
+    const oem = Object.create(OemSatellite.prototype) as OemSatellite;
+
+    Object.assign(oem, { id: 7 });
+    settingsManager.centerBody = SolarBody.Moon;
+    change(oem);
+
+    expect(settingsManager.centerBody).toBe(SolarBody.Moon);
+    expect(settingsManager.minZoomDistance).toBe(1);
   });
 });

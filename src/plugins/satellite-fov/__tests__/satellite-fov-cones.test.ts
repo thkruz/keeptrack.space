@@ -308,6 +308,64 @@ describe('SatelliteFov cone management', () => {
       expect(getEl('sat-fov-s2s-active-cones')!.innerHTML).toContain('ISS');
       expect(getEl('sat-fov-s2s-active-cones')!.innerHTML).toContain('HST');
     });
+
+    describe('renderSatToSatConeRow_', () => {
+      const render = (mesh: ReturnType<typeof mkCone>) => {
+        const host = document.createElement('div');
+
+        host.innerHTML = p().constructor.renderSatToSatConeRow_(mesh);
+
+        return host;
+      };
+
+      it('writes the source and target ids and an arrow label', () => {
+        const host = render(mkCone(3, 'ISS', { id: 9, name: 'HST' }));
+        const cone = host.querySelector('.active-s2s-cone-sensor') as HTMLElement;
+        const remove = host.querySelector('.remove-s2s-sensor') as HTMLElement;
+
+        expect(cone.dataset.id).toBe('3');
+        expect(cone.dataset.targetId).toBe('9');
+        expect(remove.dataset.id).toBe('3');
+        expect(remove.dataset.targetId).toBe('9');
+        expect(cone.textContent!.replace(/\s+/gu, ' ').trim()).toBe('ISS → HST');
+      });
+
+      it('highlights the row of the selected satellite only', () => {
+        const selected = render(mkCone(defaultSat.id, 'SEL', { id: 9, name: 'HST' }));
+        const other = render(mkCone(defaultSat.id + 1, 'OTH', { id: 9, name: 'HST' }));
+
+        expect(selected.querySelector('span')!.getAttribute('style')).toContain('--color-dark-text-accent');
+        expect(other.querySelector('span')!.getAttribute('style')).toBeNull();
+      });
+
+      it('has no highlight when nothing is selected', () => {
+        sm.getSelectedSat = () => null as never;
+
+        expect(
+          render(mkCone(defaultSat.id, 'SEL', { id: 9, name: 'HST' }))
+            .querySelector('span')!
+            .getAttribute('style')
+        ).toBeNull();
+      });
+
+      it('uses -1 and the unknown label when the target is missing', () => {
+        const host = render(mkCone(3, 'ISS'));
+        const cone = host.querySelector('.active-s2s-cone-sensor') as HTMLElement;
+
+        expect(cone.dataset.targetId).toBe('-1');
+        expect(host.querySelector('.remove-s2s-sensor')!.getAttribute('data-target-id')).toBe('-1');
+        expect(cone.textContent).toContain('ISS →');
+        expect(cone.textContent).not.toContain('undefined');
+      });
+
+      it('escapes both names', () => {
+        const host = render(mkCone(3, '<i>a</i>', { id: 9, name: '<u>b</u>' }));
+
+        expect(host.querySelector('i')).toBeNull();
+        expect(host.querySelector('u')).toBeNull();
+        expect(host.querySelector('.active-s2s-cone-sensor')!.textContent).toContain('<i>a</i> → <u>b</u>');
+      });
+    });
   });
 
   describe('getKeyboardShortcuts', () => {

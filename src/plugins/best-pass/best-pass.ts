@@ -33,10 +33,19 @@ import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { showLoading } from '@app/engine/utils/showLoading';
 import { t7e } from '@app/locales/keys';
-import { Kilometers } from '@ootk/src/main';
+import { Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
 import eventNotePng from '@public/img/icons/event-note.png';
 import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, trackRaeFailure } from './best-pass-calculator';
 import './best-pass.css';
+
+/** Inputs and running result shared by the per-satellite search steps. */
+interface BestPassSearchContext {
+  sensors: DetailedSensor[];
+  options: BestPassOptions;
+  deps: BestPassDeps;
+  passes: lookanglesRow[];
+  truncated: boolean;
+}
 
 export class BestPassPlugin extends KeepTrackPlugin {
   readonly id = 'BestPassPlugin';
@@ -300,8 +309,12 @@ export class BestPassPlugin extends KeepTrackPlugin {
   /** Ids of objects that hit the per-satellite result cap in the most recent synchronous search. */
   protected lastTruncatedIds_: string[] = [];
 
+  private static isUsableSensor_(s: DetailedSensor): boolean {
+    return s && typeof s.minAz !== 'undefined';
+  }
+
   protected findBestPasses_(sats: string, sensor: DetailedSensor | null): lookanglesRow[] {
-    const sensors = this.getSearchSensors_(sensor).filter((s) => s && typeof s.minAz !== 'undefined');
+    const sensors = this.getSearchSensors_(sensor).filter(BestPassPlugin.isUsableSensor_);
 
     if (sensors.length === 0) {
       ServiceLocator.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorFormatError' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
@@ -314,7 +327,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
     const deps = this.buildBestPassDeps_();
     const options: BestPassOptions = { lengthDays: this.looksLength_, intervalSec: this.looksInterval_, includeClippedPasses: true };
     const passes: lookanglesRow[] = [];
-    let truncated = false;
+    const ctx: BestPassSearchContext = { sensors, options, deps, passes, truncated: false };
 
     this.lastFailedIds_ = [];
     this.lastTruncatedIds_ = [];
@@ -337,37 +350,42 @@ export class BestPassPlugin extends KeepTrackPlugin {
         }
         currentId = sat.sccNum;
         const satrec = catalogManager.calcSatrec(sat);
-        let satTruncated = false;
-        const tracker = trackRaeFailure(deps.getRae);
-        const satDeps: BestPassDeps = { ...deps, getRae: tracker.getRae };
-
-        for (const searchSensor of sensors) {
-          // Use the canonical sccNum on the Satellite, not satrec.satnum: for alpha-5
-          // sats satnum is the 6-digit numeric equivalent, not the "T0001" the user typed.
-          const result = findPassesForSat(sat.sccNum, satrec, searchSensor, options, satDeps, BestPassPlugin.sensorDisplayName_(searchSensor));
-
-          passes.push(...result.passes);
-          truncated = truncated || result.truncated;
-          satTruncated = satTruncated || result.truncated;
-        }
-        if (tracker.failed()) {
-          // Decayed or rejected TLE: every sample is null and no exception is raised.
-          this.lastFailedIds_.push(sat.sccNum);
-        }
-        if (satTruncated) {
-          this.lastTruncatedIds_.push(sat.sccNum);
-        }
+        this.searchSatAgainstSensors_(sat, satrec, ctx);
       } catch (e) {
         this.lastFailedIds_.push(currentId);
         errorManagerInstance.debug(`Error finding best passes for ${satId}: ${e}`);
       }
     }
 
-    this.lastResultTruncated_ = truncated;
+    this.lastResultTruncated_ = ctx.truncated;
     passes.sort((a, b) => (a.START_DTG as number) - (b.START_DTG as number));
     normalizePassRows(passes);
 
     return passes;
+  }
+
+  /** Searches one satellite against every sensor, accumulating passes and truncation into ctx. */
+  private searchSatAgainstSensors_(sat: Satellite, satrec: SatelliteRecord, ctx: BestPassSearchContext): void {
+    let satTruncated = false;
+    const tracker = trackRaeFailure(ctx.deps.getRae);
+    const satDeps: BestPassDeps = { ...ctx.deps, getRae: tracker.getRae };
+
+    for (const searchSensor of ctx.sensors) {
+      // Use the canonical sccNum on the Satellite, not satrec.satnum: for alpha-5
+      // sats satnum is the 6-digit numeric equivalent, not the "T0001" the user typed.
+      const result = findPassesForSat(sat.sccNum, satrec, searchSensor, ctx.options, satDeps, BestPassPlugin.sensorDisplayName_(searchSensor));
+
+      ctx.passes.push(...result.passes);
+      ctx.truncated = ctx.truncated || result.truncated;
+      satTruncated = satTruncated || result.truncated;
+    }
+    if (tracker.failed()) {
+      // Decayed or rejected TLE: every sample is null and no exception is raised.
+      this.lastFailedIds_.push(sat.sccNum);
+    }
+    if (satTruncated) {
+      this.lastTruncatedIds_.push(sat.sccNum);
+    }
   }
 
   /**

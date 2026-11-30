@@ -1,6 +1,7 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BestPassPlugin } from '@app/plugins/best-pass/best-pass';
+import * as calculator from '@app/plugins/best-pass/best-pass-calculator';
 import { type PassRae, trackRaeFailure } from '@app/plugins/best-pass/best-pass-calculator';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -65,6 +66,48 @@ describe('BestPassPlugin sync search records a never-propagating object as faile
 
     expect(passes).toStrictEqual([]);
     expect(plugin.lastFailedIds_).toEqual([defaultSat.sccNum]);
+  });
+
+  it('records the resolved sccNum as failed and keeps going when the satrec cannot be built', () => {
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue(defaultSat);
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'calcSatrec').mockImplementation(() => {
+      throw new Error('bad tle');
+    });
+
+    const passes = plugin.findBestPasses_('25544', defaultSensor);
+
+    expect(passes).toStrictEqual([]);
+    expect(plugin.lastFailedIds_).toEqual([defaultSat.sccNum]);
+    expect(plugin.lastTruncatedIds_).toEqual([]);
+  });
+
+  it('skips a typed id the catalog cannot resolve without recording a failure', () => {
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue(null as never);
+    const search = vi.spyOn(calculator, 'findPassesForSat');
+
+    expect(plugin.findBestPasses_('99999', defaultSensor)).toStrictEqual([]);
+    expect(search).not.toHaveBeenCalled();
+    expect(plugin.lastFailedIds_).toEqual([]);
+  });
+
+  it('records a satellite whose search hit the result cap as truncated', () => {
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue(defaultSat);
+    vi.spyOn(calculator, 'findPassesForSat').mockReturnValue({ passes: [], truncated: true });
+
+    plugin.findBestPasses_('25544', defaultSensor);
+
+    expect(plugin.lastTruncatedIds_).toEqual([defaultSat.sccNum]);
+    expect(plugin.lastResultTruncated_).toBe(true);
+  });
+
+  it('leaves the truncation state clear when no search hit the cap', () => {
+    vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue(defaultSat);
+    vi.spyOn(calculator, 'findPassesForSat').mockReturnValue({ passes: [], truncated: false });
+
+    plugin.findBestPasses_('25544', defaultSensor);
+
+    expect(plugin.lastTruncatedIds_).toEqual([]);
+    expect(plugin.lastResultTruncated_).toBe(false);
   });
 });
 

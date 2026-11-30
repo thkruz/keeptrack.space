@@ -1,5 +1,7 @@
 import { GroupType } from '@app/app/data/object-group';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SatConstellations } from '@app/plugins/sat-constellations/sat-constellations';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -271,6 +273,40 @@ describe('SatConstellations filtering and wiring', () => {
 
       expect(apply).toHaveBeenCalledTimes(1);
       expect(reset).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('searchUpdated handling', () => {
+    const search = (text: string) => EventBus.getInstance().emit(EventBusEvent.searchUpdated, text, 0, 0);
+
+    it('forgets the constellation when the search text changes', () => {
+      p().selectedGroupName_ = 'starlink';
+      p().lastSearchString_ = '1,2';
+      PersistenceManager.getInstance().saveItem(StorageKey.LAST_CONSTELLATION, 'starlink');
+
+      search('something else');
+
+      expect(p().selectedGroupName_).toBeNull();
+      expect(p().lastSearchString_).toBeNull();
+      expect(PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION)).toBeFalsy();
+    });
+
+    it('keeps the constellation when the search text is the one it produced', () => {
+      p().selectedGroupName_ = 'starlink';
+      p().lastSearchString_ = '1,2';
+
+      search('1,2');
+
+      expect(p().selectedGroupName_).toBe('starlink');
+    });
+
+    it('does nothing without a selected constellation', () => {
+      p().selectedGroupName_ = null;
+      p().lastSearchString_ = 'keep';
+
+      search('different');
+
+      expect(p().lastSearchString_).toBe('keep');
     });
   });
 });

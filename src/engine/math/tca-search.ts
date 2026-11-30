@@ -29,21 +29,8 @@ export interface TcaResult {
  */
 export const goldenSectionMin = (fn: DistanceFn, a: number, b: number, tolMs = 50): number => GoldenSection.searchMin(fn, Math.min(a, b), Math.max(a, b), tolMs);
 
-/**
- * Finds the time of closest approach inside [startMs, endMs].
- *
- * A coarse scan with step coarseStepMs locates the smallest sampled
- * separation; a golden-section refinement over the bracketing interval
- * (one coarse step on each side, clamped to the window) then converges on
- * the true minimum. Non-finite samples (failed propagations) are skipped.
- *
- * Returns null when every sample is non-finite.
- */
-export const findTca = (distFn: DistanceFn, startMs: number, endMs: number, coarseStepMs: number, tolMs = 50): TcaResult | null => {
-  if (endMs <= startMs || coarseStepMs <= 0) {
-    return null;
-  }
-
+/** Coarse scan over the window plus its end sample; returns the smallest finite sample (bestT is NaN if none). */
+const coarseScan = (distFn: DistanceFn, startMs: number, endMs: number, coarseStepMs: number): { bestT: number; bestD: number } => {
   let bestT = NaN;
   let bestD = Infinity;
 
@@ -63,6 +50,26 @@ export const findTca = (distFn: DistanceFn, startMs: number, endMs: number, coar
     bestD = dEnd;
     bestT = endMs;
   }
+
+  return { bestT, bestD };
+};
+
+/**
+ * Finds the time of closest approach inside [startMs, endMs].
+ *
+ * A coarse scan with step coarseStepMs locates the smallest sampled
+ * separation; a golden-section refinement over the bracketing interval
+ * (one coarse step on each side, clamped to the window) then converges on
+ * the true minimum. Non-finite samples (failed propagations) are skipped.
+ *
+ * Returns null when every sample is non-finite.
+ */
+export const findTca = (distFn: DistanceFn, startMs: number, endMs: number, coarseStepMs: number, tolMs = 50): TcaResult | null => {
+  if (endMs <= startMs || coarseStepMs <= 0) {
+    return null;
+  }
+
+  const { bestT, bestD } = coarseScan(distFn, startMs, endMs, coarseStepMs);
 
   if (isNaN(bestT)) {
     return null;

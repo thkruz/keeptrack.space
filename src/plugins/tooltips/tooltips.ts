@@ -59,6 +59,24 @@ export const computeSideTooltipPlacement = ({ menu, target, tip, viewport, scrol
   return { left: clampLeft(margin), top: clampTop(top) };
 };
 
+interface TooltipHandlerState {
+  isHovered: boolean;
+  handledByTouch: boolean;
+}
+
+interface TooltipPosition {
+  left: number;
+  top: number;
+}
+
+interface TooltipPlacementContext {
+  targetEl: HTMLElement;
+  tooltipRect: DOMRect;
+  targetRect: DOMRect;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
 export class TooltipsPlugin extends KeepTrackPlugin {
   readonly id = 'TooltipsPlugin';
   dependencies_ = [];
@@ -103,12 +121,7 @@ export class TooltipsPlugin extends KeepTrackPlugin {
      * Wire them on first pointer contact; capture phase so the listeners exist before the target's own phase.
      */
     const wireLate = (e: Event) => {
-      const target = e.target as Element | null;
-      const el = typeof target?.closest === 'function' ? (target.closest(`[${this.tooltipTag}]`) as HTMLElement | null) : null;
-
-      if (el && !this.wired_.has(el) && el.getAttribute(this.tooltipTag)) {
-        this.createTooltip(el);
-      }
+      this.wireLate_(e);
     };
 
     document.addEventListener(
@@ -133,20 +146,7 @@ export class TooltipsPlugin extends KeepTrackPlugin {
     document.addEventListener(
       'mouseout',
       (e: MouseEvent) => {
-        const target = this.activeTarget_;
-
-        if (!target || target === this.shownFor_ || !this.isVisible_) {
-          return;
-        }
-        const to = e.relatedTarget as Node | null;
-
-        if (to && (target.contains(to) || document.getElementById('tooltip')?.contains(to))) {
-          return;
-        }
-        if (e.target instanceof Node && target.contains(e.target)) {
-          this.hideTooltip();
-          this.isVisible_ = false;
-        }
+        this.onDocumentMouseOut_(e);
       },
       true
     );
@@ -154,12 +154,45 @@ export class TooltipsPlugin extends KeepTrackPlugin {
 
     // A tap-shown tooltip stays until the next tap elsewhere
     document.addEventListener('pointerdown', (e: PointerEvent) => {
-      if (this.shownFor_ && !this.shownFor_.contains(e.target as Node | null)) {
-        this.hideTooltip();
-        this.isVisible_ = false;
-        this.shownFor_ = null;
-      }
+      this.onTapAway_(e);
     });
+  }
+
+  private wireLate_(e: Event): void {
+    const target = e.target as Element | null;
+    const el = typeof target?.closest === 'function' ? (target.closest(`[${this.tooltipTag}]`) as HTMLElement | null) : null;
+
+    if (el && !this.wired_.has(el) && el.getAttribute(this.tooltipTag)) {
+      this.createTooltip(el);
+    }
+  }
+
+  private onDocumentMouseOut_(e: MouseEvent): void {
+    const target = this.activeTarget_;
+
+    if (!target || target === this.shownFor_ || !this.isVisible_) {
+      return;
+    }
+    if (this.isPointerMovingWithin_(target, e.relatedTarget as Node | null)) {
+      return;
+    }
+    if (e.target instanceof Node && target.contains(e.target)) {
+      this.hideTooltip();
+      this.isVisible_ = false;
+    }
+  }
+
+  /** True when the pointer went to the target itself, one of its children, or the bubble. */
+  private isPointerMovingWithin_(target: HTMLElement, to: Node | null): boolean {
+    return !!to && (target.contains(to) || !!document.getElementById('tooltip')?.contains(to));
+  }
+
+  private onTapAway_(e: PointerEvent): void {
+    if (this.shownFor_ && !this.shownFor_.contains(e.target as Node | null)) {
+      this.hideTooltip();
+      this.isVisible_ = false;
+      this.shownFor_ = null;
+    }
   }
 
   initTooltips(): void {
@@ -195,80 +228,24 @@ export class TooltipsPlugin extends KeepTrackPlugin {
     }
     this.wired_.add(el);
 
-    let isHovered = false;
-
-    const dismiss = () => {
-      if (this.showTimer_) {
-        clearTimeout(this.showTimer_);
-        this.showTimer_ = null;
-      }
-      this.hideTooltip();
-      this.isVisible_ = false;
-      this.shownFor_ = null;
-    };
+    const state: TooltipHandlerState = { isHovered: false, handledByTouch: false };
 
     el.addEventListener('mouseenter', () => {
-      // Touch screens emulate mouseenter after a tap; hover tooltips would then stick over neighbouring labels (#217).
-      if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches && !el.hasAttribute(this.tapAttr)) {
-        return;
-      }
-
-      isHovered = true;
-
-      // A pending show for another element would otherwise leak through the shared timer
-      if (this.showTimer_) {
-        clearTimeout(this.showTimer_);
-        this.showTimer_ = null;
-      }
-
-      if (this.isVisible_) {
-        return;
-      }
-
-      const text = (el as HTMLElement).getAttribute(this.tooltipTag) ?? '';
-
-      // Targets may drop their tooltip text while registered (e.g. a summary that only needs one when truncated).
-      if (!text) {
-        return;
-      }
-
-      // Delay showing tooltip to avoid flicker on fast mouse movement
-      this.showTimer_ = setTimeout(() => {
-        this.showTimer_ = null;
-
-        // The target may be gone or no longer hovered by the time the delay elapses
-        if (!isHovered || !(el as HTMLElement).isConnected) {
-          return;
-        }
-        // Read the text again: the selection may have changed during the delay (#354)
-        const currentText = (el as HTMLElement).getAttribute(this.tooltipTag) ?? '';
-
-        if (!currentText) {
-          return;
-        }
-
-        this.showTooltip(el as HTMLElement, currentText);
-        this.isVisible_ = true;
-      }, TooltipsPlugin.SHOW_DELAY_);
+      this.onMouseEnter_(el, state);
     });
 
     el.addEventListener('mouseleave', () => {
-      isHovered = false;
-      dismiss();
+      state.isHovered = false;
+      this.dismiss_();
     });
 
     // Keyboard users reach tooltipped controls with Tab: show on keyboard focus, hide on blur.
     el.addEventListener('focus', () => {
-      const text = (el as HTMLElement).getAttribute(this.tooltipTag) ?? '';
-
-      if (!text || !(el as HTMLElement).matches(':focus-visible')) {
-        return;
-      }
-
-      this.showTooltip(el as HTMLElement, text);
-      this.isVisible_ = true;
+      this.onFocus_(el);
     });
-    el.addEventListener('blur', dismiss);
+    el.addEventListener('blur', () => {
+      this.dismiss_();
+    });
 
     /*
      * Clicking a tooltipped control usually toggles UI that hides or replaces the
@@ -280,54 +257,127 @@ export class TooltipsPlugin extends KeepTrackPlugin {
      * The toggle runs on pointerup so it does not depend on the emulated mouse events a touch screen sends afterwards
      * (mouseenter would otherwise race the click); the click that follows is swallowed.
      */
-    let handledByTouch = false;
-    const toggleForTouch = () => {
-      const wasShownHere = this.isVisible_ && this.shownFor_ === el;
-
-      dismiss();
-
-      if (wasShownHere) {
-        return;
-      }
-
-      const text = (el as HTMLElement).getAttribute(this.tooltipTag) ?? '';
-
-      if (text) {
-        this.showTooltip(el as HTMLElement, text);
-        this.isVisible_ = true;
-        this.shownFor_ = el as HTMLElement;
-      }
-    };
-
     el.addEventListener('pointerup', (e: PointerEvent) => {
-      if (e.pointerType === 'touch' && (el as HTMLElement).hasAttribute(this.tapAttr)) {
-        handledByTouch = true;
-        toggleForTouch();
+      if (e.pointerType === 'touch' && el.hasAttribute(this.tapAttr)) {
+        state.handledByTouch = true;
+        this.toggleForTouch_(el);
       }
     });
     // Tap-to-toggle targets toggle on click for any pointer type (phone harnesses and hybrid devices send mouse events)
     el.addEventListener('click', (e: MouseEvent) => {
-      // A label forwards its tap to its input as a second click; that echo must not toggle the tooltip again (#488)
-      if (e.target !== el && (e.target as HTMLElement | null)?.tagName === 'INPUT' && el.tagName === 'LABEL') {
-        return;
-      }
-
-      if (handledByTouch) {
-        handledByTouch = false;
-
-        return;
-      }
-
-      if ((el as HTMLElement).hasAttribute(this.tapAttr)) {
-        toggleForTouch();
-
-        return;
-      }
-
-      dismiss();
+      this.onClick_(el, state, e);
     });
 
     el.style.cursor = 'pointer';
+  }
+
+  private dismiss_(): void {
+    if (this.showTimer_) {
+      clearTimeout(this.showTimer_);
+      this.showTimer_ = null;
+    }
+    this.hideTooltip();
+    this.isVisible_ = false;
+    this.shownFor_ = null;
+  }
+
+  private onMouseEnter_(el: HTMLElement, state: TooltipHandlerState): void {
+    // Touch screens emulate mouseenter after a tap; hover tooltips would then stick over neighbouring labels (#217).
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches && !el.hasAttribute(this.tapAttr)) {
+      return;
+    }
+
+    state.isHovered = true;
+
+    // A pending show for another element would otherwise leak through the shared timer
+    if (this.showTimer_) {
+      clearTimeout(this.showTimer_);
+      this.showTimer_ = null;
+    }
+
+    if (this.isVisible_) {
+      return;
+    }
+
+    const text = el.getAttribute(this.tooltipTag) ?? '';
+
+    // Targets may drop their tooltip text while registered (e.g. a summary that only needs one when truncated).
+    if (!text) {
+      return;
+    }
+
+    // Delay showing tooltip to avoid flicker on fast mouse movement
+    this.showTimer_ = setTimeout(() => {
+      this.onShowDelayElapsed_(el, state);
+    }, TooltipsPlugin.SHOW_DELAY_);
+  }
+
+  private onShowDelayElapsed_(el: HTMLElement, state: TooltipHandlerState): void {
+    this.showTimer_ = null;
+
+    // The target may be gone or no longer hovered by the time the delay elapses
+    if (!state.isHovered || !el.isConnected) {
+      return;
+    }
+    // Read the text again: the selection may have changed during the delay (#354)
+    const currentText = el.getAttribute(this.tooltipTag) ?? '';
+
+    if (!currentText) {
+      return;
+    }
+
+    this.showTooltip(el, currentText);
+    this.isVisible_ = true;
+  }
+
+  private onFocus_(el: HTMLElement): void {
+    const text = el.getAttribute(this.tooltipTag) ?? '';
+
+    if (!text || !el.matches(':focus-visible')) {
+      return;
+    }
+
+    this.showTooltip(el, text);
+    this.isVisible_ = true;
+  }
+
+  private toggleForTouch_(el: HTMLElement): void {
+    const wasShownHere = this.isVisible_ && this.shownFor_ === el;
+
+    this.dismiss_();
+
+    if (wasShownHere) {
+      return;
+    }
+
+    const text = el.getAttribute(this.tooltipTag) ?? '';
+
+    if (text) {
+      this.showTooltip(el, text);
+      this.isVisible_ = true;
+      this.shownFor_ = el;
+    }
+  }
+
+  private onClick_(el: HTMLElement, state: TooltipHandlerState, e: MouseEvent): void {
+    // A label forwards its tap to its input as a second click; that echo must not toggle the tooltip again (#488)
+    if (e.target !== el && (e.target as HTMLElement | null)?.tagName === 'INPUT' && el.tagName === 'LABEL') {
+      return;
+    }
+
+    if (state.handledByTouch) {
+      state.handledByTouch = false;
+
+      return;
+    }
+
+    if (el.hasAttribute(this.tapAttr)) {
+      this.toggleForTouch_(el);
+
+      return;
+    }
+
+    this.dismiss_();
   }
 
   /** Re-renders the visible tooltip when it belongs to `el` and the element's text changed while it was showing (#274). */
@@ -446,8 +496,30 @@ export class TooltipsPlugin extends KeepTrackPlugin {
 
     tooltipDiv.classList.remove('kt-tooltip-measuring');
 
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    const ctx: TooltipPlacementContext = { targetEl, tooltipRect, targetRect, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+    const pos = TooltipsPlugin.defaultPosition_(ctx);
+
+    if (!TooltipsPlugin.placeBesideDrawer_(ctx, pos)) {
+      return;
+    }
+    TooltipsPlugin.placeBesideInfoBox_(ctx, pos);
+    TooltipsPlugin.placeBesideProbabilityMenu_(ctx, pos);
+    TooltipsPlugin.placeBesideCustomMenu_(ctx, pos);
+    TooltipsPlugin.keepOverPassLane_(ctx, pos);
+
+    tooltipDiv.style.left = `${pos.left}px`;
+    tooltipDiv.style.top = `${pos.top}px`;
+    tooltipDiv.classList.add('kt-tooltip-visible');
+    // startWatchdog_ clears activeTarget_ (via stopWatchdog_), so assign it afterwards or the watchdog hides the
+    // bubble at its first tick (#277) and refreshTooltip never matches (#274).
+    this.startWatchdog_();
+    this.activeTarget_ = targetEl;
+    this.observeTarget_(targetEl);
+  }
+
+  /** Above the element and centered, flipped below when there is no room above, then clamped to the viewport. */
+  private static defaultPosition_(ctx: TooltipPlacementContext): TooltipPosition {
+    const { tooltipRect, targetRect, viewportWidth, viewportHeight } = ctx;
 
     // Default: position above the element, centered horizontally
     let top = targetRect.top + window.scrollY - tooltipRect.height - 8;
@@ -464,6 +536,13 @@ export class TooltipsPlugin extends KeepTrackPlugin {
     // Clamp vertically to viewport
     top = Math.max(8, Math.min(top, viewportHeight + window.scrollY - tooltipRect.height - 8));
 
+    return { left, top };
+  }
+
+  /** Returns false when the tooltip must not be shown at all (no room beside the drawer). */
+  private static placeBesideDrawer_(ctx: TooltipPlacementContext, pos: TooltipPosition): boolean {
+    const { targetEl, tooltipRect, targetRect, viewportWidth, viewportHeight } = ctx;
+
     // Left drawer rows: open beside the drawer so the popup never covers a neighbouring row's label or shortcut (#298).
     const drawerEl = targetEl.closest<HTMLElement>('.plugin-drawer');
 
@@ -473,14 +552,23 @@ export class TooltipsPlugin extends KeepTrackPlugin {
 
       if (sideLeft + tooltipRect.width + 8 > viewportWidth) {
         // No room beside the drawer (phone): the row label is already on screen, so show nothing.
-        return;
+        return false;
       }
-      left = sideLeft;
+      pos.left = sideLeft;
       // Never rise above the drawer's top edge: the strip over it (Access Timeline chip, nav bar) is not part of the drawer (#434)
       const minTop = Math.max(8, drawerRect.top + window.scrollY + 4);
 
-      top = Math.max(minTop, Math.min(targetRect.top + window.scrollY + targetRect.height / 2 - tooltipRect.height / 2, viewportHeight + window.scrollY - tooltipRect.height - 8));
+      pos.top = Math.max(
+        minTop,
+        Math.min(targetRect.top + window.scrollY + targetRect.height / 2 - tooltipRect.height / 2, viewportHeight + window.scrollY - tooltipRect.height - 8)
+      );
     }
+
+    return true;
+  }
+
+  private static placeBesideInfoBox_(ctx: TooltipPlacementContext, pos: TooltipPosition): void {
+    const { targetEl, tooltipRect, targetRect, viewportWidth, viewportHeight } = ctx;
 
     // Info box rows: open beside the box (left, else right) so the popup never hides the neighbouring values (#273)
     const infoBoxEl = targetEl.closest<HTMLElement>('#sat-infobox');
@@ -493,13 +581,17 @@ export class TooltipsPlugin extends KeepTrackPlugin {
       );
 
       if (boxRect.left - 8 - tooltipRect.width >= 8) {
-        left = boxRect.left - 8 - tooltipRect.width;
-        top = sideTop;
+        pos.left = boxRect.left - 8 - tooltipRect.width;
+        pos.top = sideTop;
       } else if (boxRect.right + 8 + tooltipRect.width + 8 <= viewportWidth) {
-        left = boxRect.right + 8;
-        top = sideTop;
+        pos.left = boxRect.right + 8;
+        pos.top = sideTop;
       }
     }
+  }
+
+  private static placeBesideProbabilityMenu_(ctx: TooltipPlacementContext, pos: TooltipPosition): void {
+    const { targetEl, tooltipRect, targetRect, viewportWidth, viewportHeight } = ctx;
 
     // Collisions probability badge: open beside the side menu so the long probability text never covers the Export
     // buttons or the neighbouring cards (#356)
@@ -513,12 +605,16 @@ export class TooltipsPlugin extends KeepTrackPlugin {
       const maxTop = viewportHeight + window.scrollY - pillBand - tooltipRect.height - 8;
 
       if (menuRight + 8 + tooltipRect.width + 8 <= viewportWidth) {
-        left = menuRight + 8;
-        top = Math.max(8, Math.min(targetRect.top + window.scrollY + targetRect.height / 2 - tooltipRect.height / 2, maxTop));
+        pos.left = menuRight + 8;
+        pos.top = Math.max(8, Math.min(targetRect.top + window.scrollY + targetRect.height / 2 - tooltipRect.height / 2, maxTop));
       } else {
-        top = Math.max(8, Math.min(top, maxTop));
+        pos.top = Math.max(8, Math.min(pos.top, maxTop));
       }
     }
+  }
+
+  private static placeBesideCustomMenu_(ctx: TooltipPlacementContext, pos: TooltipPosition): void {
+    const { targetEl, tooltipRect, targetRect, viewportWidth, viewportHeight } = ctx;
 
     // Custom Sensor form fields: open beside the side menu so the bubble never covers the field's own label or the row
     // above it (#495, #496) and Settings rows (#488)
@@ -534,24 +630,19 @@ export class TooltipsPlugin extends KeepTrackPlugin {
         scrollY: window.scrollY,
       });
 
-      left = placed.left;
-      top = placed.top;
+      pos.left = placed.left;
+      pos.top = placed.top;
     }
+  }
+
+  private static keepOverPassLane_(ctx: TooltipPlacementContext, pos: TooltipPosition): void {
+    const { targetEl } = ctx;
 
     // Access Timeline pass bars: keep the bubble over the lane so a long bar's centred tooltip never covers the row's sensor name (#431)
     const passLaneEl = targetEl.matches('.access-timeline__pass') ? targetEl.closest<HTMLElement>('.access-timeline__lane') : null;
 
     if (passLaneEl) {
-      left = Math.max(left, passLaneEl.getBoundingClientRect().left + 4);
+      pos.left = Math.max(pos.left, passLaneEl.getBoundingClientRect().left + 4);
     }
-
-    tooltipDiv.style.left = `${left}px`;
-    tooltipDiv.style.top = `${top}px`;
-    tooltipDiv.classList.add('kt-tooltip-visible');
-    // startWatchdog_ clears activeTarget_ (via stopWatchdog_), so assign it afterwards or the watchdog hides the
-    // bubble at its first tick (#277) and refreshTooltip never matches (#274).
-    this.startWatchdog_();
-    this.activeTarget_ = targetEl;
-    this.observeTarget_(targetEl);
   }
 }

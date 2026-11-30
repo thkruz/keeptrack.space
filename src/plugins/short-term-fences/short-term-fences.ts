@@ -199,67 +199,82 @@ export class ShortTermFences extends KeepTrackPlugin {
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-      getEl(`${this.sideMenuElementName}-secondary`, true)?.classList.add('kt-ui-v13');
-
-      getEl('stf-menu-form')?.addEventListener('submit', (e: Event) => {
-        e.preventDefault();
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        this.onSubmit_();
-      });
-      getEl('stf-remove-last')?.addEventListener('click', () => {
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        ServiceLocator.getSensorManager().removeStf();
-        this.refreshActiveFences_();
-      });
-      getEl('stf-clear-all')?.addEventListener('click', () => {
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        ServiceLocator.getSensorManager().clearStf();
-        this.refreshActiveFences_();
-      });
-
-      // Per-row remove inside the Active Fences list (one delegated listener
-      // against the stable container; rows are rebuilt on every change).
-      getEl('stf-active-list', true)?.addEventListener('click', (e: Event) => {
-        const removeBtn = (e.target as HTMLElement)?.closest('.remove-fence') as HTMLElement | null;
-
-        if (!removeBtn) {
-          return;
-        }
-        const sensorManager = ServiceLocator.getSensorManager();
-        const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
-
-        if (fence) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-          sensorManager.removeStf(fence);
-          this.refreshActiveFences_();
-        }
-      });
-
-      // Recompute the km extents whenever any input the formula depends on
-      // changes (not just the extent fields), and clamp over-wide extents.
-      for (const id of ['stf-az', 'stf-el', 'stf-rng', 'stf-azExt', 'stf-elExt']) {
-        getEl(id)?.addEventListener('change', () => this.updateExtentKmFields_());
-        getEl(id)?.addEventListener('blur', () => this.updateExtentKmFields_());
-      }
-
-      // Render the (likely empty-state) list once so the panel is never blank.
-      this.refreshActiveFences_();
+      this.bindMenuListeners_();
     });
 
     EventBus.getInstance().on(EventBusEvent.resetSensor, this.closeAndDisable_.bind(this));
 
     EventBus.getInstance().on(EventBusEvent.setSensor, (sensor, id): void => {
-      if (sensor === null && id === null) {
-        const wasOpen = this.isMenuButtonActive;
-
-        this.closeAndDisable_();
-        if (wasOpen) {
-          slideOutLeft(getEl(this.sideMenuElementName), 300);
-        }
-      } else {
-        this.setBottomIconToEnabled();
-      }
+      this.onSetSensor_(sensor, id);
     });
+  }
+
+  private bindMenuListeners_(): void {
+    getEl(`${this.sideMenuElementName}-secondary`, true)?.classList.add('kt-ui-v13');
+
+    this.bindButtonListeners_();
+
+    // Per-row remove inside the Active Fences list (one delegated listener
+    // against the stable container; rows are rebuilt on every change).
+    getEl('stf-active-list', true)?.addEventListener('click', (e: Event) => this.onActiveListClick_(e));
+
+    // Recompute the km extents whenever any input the formula depends on
+    // changes (not just the extent fields), and clamp over-wide extents.
+    for (const id of ['stf-az', 'stf-el', 'stf-rng', 'stf-azExt', 'stf-elExt']) {
+      getEl(id)?.addEventListener('change', () => this.updateExtentKmFields_());
+      getEl(id)?.addEventListener('blur', () => this.updateExtentKmFields_());
+    }
+
+    // Render the (likely empty-state) list once so the panel is never blank.
+    this.refreshActiveFences_();
+  }
+
+  private bindButtonListeners_(): void {
+    getEl('stf-menu-form')?.addEventListener('submit', (e: Event) => {
+      e.preventDefault();
+      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      this.onSubmit_();
+    });
+    getEl('stf-remove-last')?.addEventListener('click', () => {
+      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      ServiceLocator.getSensorManager().removeStf();
+      this.refreshActiveFences_();
+    });
+    getEl('stf-clear-all')?.addEventListener('click', () => {
+      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      ServiceLocator.getSensorManager().clearStf();
+      this.refreshActiveFences_();
+    });
+  }
+
+  /** Delegated click on the Active Fences list: removes the fence whose row button was hit. */
+  private onActiveListClick_(e: Event): void {
+    const removeBtn = (e.target as HTMLElement)?.closest('.remove-fence') as HTMLElement | null;
+
+    if (!removeBtn) {
+      return;
+    }
+    const sensorManager = ServiceLocator.getSensorManager();
+    const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
+
+    if (fence) {
+      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      sensorManager.removeStf(fence);
+      this.refreshActiveFences_();
+    }
+  }
+
+  private onSetSensor_(sensor: unknown, id: unknown): void {
+    if (sensor === null && id === null) {
+      const wasOpen = this.isMenuButtonActive;
+
+      this.closeAndDisable_();
+      if (wasOpen) {
+        slideOutLeft(getEl(this.sideMenuElementName), 300);
+      }
+    } else {
+      this.setBottomIconToEnabled();
+    }
   }
 
   private closeAndDisable_(): void {

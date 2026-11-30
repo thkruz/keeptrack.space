@@ -52,6 +52,82 @@
     border: 2px solid transparent;
 }
 
+/* Visible checkboxes: materialize 2.4.0 draws the input itself (inline-grid, 2px border,
+   an svg check in ::before); 2.3.3 draws it with a ::before box and a clip-path ::after.
+   Reproduce the 2.4.0 look so the menu baselines match. The :where() keeps the 2.4.0
+   specificity, so plugin rules that size a checkbox (e.g. 14px) still win; switch inputs
+   and inputs inside .input-field (border: none there) keep their own rules.
+   Remove when materialize is unpinned. */
+input[type='checkbox']:where(:not(.switch input, .input-field input)) {
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    display: inline-grid;
+    place-content: center;
+    border: 2px solid var(--md-sys-color-on-surface-variant);
+    border-radius: var(--checkbox-shape);
+    background-color: transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input))::before {
+    position: static;
+    display: inline;
+    opacity: 1;
+    border: 0;
+    border-radius: 0;
+    content: '';
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    transform: scale(0);
+    transition: transform 0.12s ease-in-out;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 70%;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input))::after {
+    content: none;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):not(:disabled):hover {
+    border-color: var(--md-sys-color-primary);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):checked,
+input[type='checkbox']:where(:not(.switch input, .input-field input)):indeterminate {
+    background-color: var(--md-sys-color-primary);
+    border-color: var(--md-sys-color-primary);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):checked::before {
+    transform: scale(1);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):indeterminate::before {
+    transform: scale(1);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='5' y1='12' x2='19' y2='12'%3E%3C/line%3E%3C/svg%3E");
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):focus {
+    outline: none;
+    border-radius: var(--checkbox-shape);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):focus-visible {
+    outline: 3px solid var(--md-sys-color-secondary);
+    outline-offset: 2px;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):disabled::before {
+    filter: none;
+}
+
 /* Text inputs */
 input:not([type]),
 input[type='text']:not(.browser-default),

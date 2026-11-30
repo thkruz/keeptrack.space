@@ -29,6 +29,14 @@
     background-color: rgb(255, 255, 255) !important;
 }
 
+/* Switch geometry: pinning materialize to 2.3.3 (to fix select lists) changed
+   `.switch label .lever` from `margin: 0` (2.4.0) to `margin: 0 16px` plus
+   `margin-right: 10px`, shifting every side-menu toggle and the menu baselines.
+   Restore the 2.4.0 value. Remove when materialize is unpinned. */
+.switch label .lever {
+    margin: 0;
+}
+
 /* Text inputs */
 input:not([type]),
 input[type='text']:not(.browser-default),

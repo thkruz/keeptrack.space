@@ -145,6 +145,17 @@ export function inputHasVelocity(frame: CoordFrame, values: FrameInputValues): b
   return frame === CoordFrame.CLASSICAL || (CARTESIAN_FRAMES.includes(frame) && 'vx' in values);
 }
 
+function cartesianVelocity(hasVelocity: boolean, values: FrameInputValues): Vector3D<KilometersPerSecond> {
+  return hasVelocity ? new Vector3D<KilometersPerSecond>(values.vx as KilometersPerSecond, values.vy as KilometersPerSecond, values.vz as KilometersPerSecond) : ZERO_VEL;
+}
+
+function radecInputToJ2000(values: FrameInputValues, epoch: EpochUTC): J2000 {
+  const range = values.range as Kilometers;
+  const radec = RadecGeocentric.fromDegrees(epoch, values.ra as Degrees, values.dec as Degrees, range);
+
+  return new J2000(epoch, radec.position(range), ZERO_VEL);
+}
+
 function raeInputToJ2000(values: FrameInputValues, ctx: ConversionContext): J2000 {
   const { epoch } = ctx;
 
@@ -181,8 +192,7 @@ function classicalInputToJ2000(values: FrameInputValues, epoch: ConversionContex
 export function frameInputToJ2000(frame: CoordFrame, values: FrameInputValues, ctx: ConversionContext): J2000 {
   const { epoch } = ctx;
   const hasVelocity = inputHasVelocity(frame, values);
-  const cartesianVel = (): Vector3D<KilometersPerSecond> =>
-    hasVelocity ? new Vector3D<KilometersPerSecond>(values.vx as KilometersPerSecond, values.vy as KilometersPerSecond, values.vz as KilometersPerSecond) : ZERO_VEL;
+  const cartesianVel = (): Vector3D<KilometersPerSecond> => cartesianVelocity(hasVelocity, values);
 
   switch (frame) {
     case CoordFrame.J2000:
@@ -202,12 +212,8 @@ export function frameInputToJ2000(frame: CoordFrame, values: FrameInputValues, c
       );
     case CoordFrame.RAE:
       return raeInputToJ2000(values, ctx);
-    case CoordFrame.RADEC: {
-      const range = values.range as Kilometers;
-      const radec = RadecGeocentric.fromDegrees(epoch, values.ra as Degrees, values.dec as Degrees, range);
-
-      return new J2000(epoch, radec.position(range), ZERO_VEL);
-    }
+    case CoordFrame.RADEC:
+      return radecInputToJ2000(values, epoch);
     case CoordFrame.CLASSICAL:
       return classicalInputToJ2000(values, epoch);
     default:

@@ -756,24 +756,31 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     this.updateSectionHeader_(obj);
   }
 
+  private static finiteText_(value: number, digits: number, suffix = ''): string {
+    return Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : notAvailableText();
+  }
+
+  private static apsisAvailable_(isElliptic: boolean, obj: OemSatellite): boolean {
+    return isElliptic && !(obj instanceof PhasedOrbitSatellite && obj.isInAscent());
+  }
+
   private writeOemElements_(obj: OemSatellite): void {
     const elements = obj.toClassicalElements();
 
-    const finite = (value: number, digits: number, suffix = ''): string => (Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : notAvailableText());
     const isElliptic = elements.eccentricity >= 0 && elements.eccentricity < 1;
     /*
      * During a powered ascent the osculating elements are not an orbit yet (at liftoff they read apogee 0 km and
      * perigee about -6367 km), so apogee and perigee are not shown until insertion.
      */
-    const isApsisAvailable = isElliptic && !(obj instanceof PhasedOrbitSatellite && obj.isInAscent());
+    const isApsisAvailable = SatInfoBoxOrbital.apsisAvailable_(isElliptic, obj);
 
-    setInnerHtml(EL.APOGEE, isApsisAvailable ? finite(elements.apogee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
+    setInnerHtml(EL.APOGEE, isApsisAvailable ? SatInfoBoxOrbital.finiteText_(elements.apogee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
     // Earth-centered elements of an escape or heliocentric trajectory are not an orbit, so do not show them as one.
-    setInnerHtml(EL.PERIGEE, isApsisAvailable ? finite(elements.perigee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
-    setInnerHtml(EL.INCLINATION, finite(elements.inclinationDegrees, 2, '°'));
+    setInnerHtml(EL.PERIGEE, isApsisAvailable ? SatInfoBoxOrbital.finiteText_(elements.perigee, 0, ` ${t7e('SatInfoBoxOrbital.kilometer')}`) : notAvailableText());
+    setInnerHtml(EL.INCLINATION, SatInfoBoxOrbital.finiteText_(elements.inclinationDegrees, 2, '°'));
     setInnerHtml(EL.ECCENTRICITY, isElliptic && Number.isFinite(elements.eccentricity) ? formatEccentricity_(elements.eccentricity) : notAvailableText());
-    setInnerHtml(EL.RAAN, finite(elements.rightAscensionDegrees, 2, '°'));
-    setInnerHtml(EL.ARG_PE, finite(elements.argPerigeeDegrees, 2, '°'));
+    setInnerHtml(EL.RAAN, SatInfoBoxOrbital.finiteText_(elements.rightAscensionDegrees, 2, '°'));
+    setInnerHtml(EL.ARG_PE, SatInfoBoxOrbital.finiteText_(elements.argPerigeeDegrees, 2, '°'));
 
     this.updatePeriodElement_(isElliptic ? elements.period : Number.NaN);
     this.updateRegimeElement_(isApsisAvailable ? elements.perigee : Number.NaN, elements.apogee, elements.eccentricity);

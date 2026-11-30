@@ -101,20 +101,28 @@ const missionText = (launch: LaunchResult, key: 'description' | 'name' | 'type' 
 
 const rocketText = (launch: LaunchResult, key: 'full_name' | 'name' | 'family' | 'wiki_url'): string => text(launch?.rocket?.configuration?.[key]);
 
+const missionFields = (launch: LaunchResult): Pick<LaunchInfoObject, 'mission' | 'missionName' | 'missionType' | 'missionURL'> => ({
+  mission: missionText(launch, 'description'),
+  missionName: missionText(launch, 'name'),
+  missionType: missionText(launch, 'type'),
+  missionURL: missionText(launch, 'wiki_url'),
+});
+
+const windowFields = (launch: LaunchResult): Pick<LaunchInfoObject, 'updated' | 'windowStart' | 'windowEnd'> => ({
+  updated: typeof launch?.last_updated === 'undefined' ? (null as unknown as Date) : toDate(launch.last_updated),
+  windowStart: toDate(launch?.window_start),
+  windowEnd: toDate(launch?.window_end),
+});
+
 const toLaunchInfo = (launchLibResult: LaunchResult, unknown: string): LaunchInfoObject => ({
   name: text(launchLibResult?.name, unknown),
-  updated: typeof launchLibResult?.last_updated === 'undefined' ? (null as unknown as Date) : toDate(launchLibResult.last_updated),
-  windowStart: toDate(launchLibResult?.window_start),
-  windowEnd: toDate(launchLibResult?.window_end),
+  ...windowFields(launchLibResult),
   location: launchLocation(launchLibResult, unknown),
   locationURL: text(launchLibResult?.pad?.wiki_url),
   agency: launchAgency(launchLibResult, unknown),
   agencyURL: text(launchLibResult?.launch_service_provider?.wiki_url),
   country: launchCountry(launchLibResult, unknown),
-  mission: missionText(launchLibResult, 'description'),
-  missionName: missionText(launchLibResult, 'name'),
-  missionType: missionText(launchLibResult, 'type'),
-  missionURL: missionText(launchLibResult, 'wiki_url'),
+  ...missionFields(launchLibResult),
   rocket: rocketText(launchLibResult, 'full_name'),
   rocketConfig: rocketText(launchLibResult, 'name'),
   rocketFamily: rocketText(launchLibResult, 'family'),

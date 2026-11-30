@@ -239,7 +239,6 @@ export class KeepTrack {
     }
   }
 
-  /* istanbul ignore next */
   static async initCss(): Promise<void> {
     try {
       if (!isThisNode()) {

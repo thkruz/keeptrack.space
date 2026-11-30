@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -12,6 +13,13 @@ import { vi } from 'vitest';
 const mockCtx = () =>
   new Proxy({} as Record<string, unknown>, {
     get: (_t, prop) => (prop === 'canvas' ? { width: 800, height: 400 } : vi.fn()),
+    set: () => true,
+  });
+
+// Same double, but measureText reports a width so tooltip drawing can run.
+const measuringCtx = () =>
+  new Proxy({} as Record<string, unknown>, {
+    get: (_t, prop) => (prop === 'measureText' ? () => ({ width: 50 }) : vi.fn()),
     set: () => true,
   });
 
@@ -131,6 +139,126 @@ describe('SatelliteTimeline drawing and canvas interactions', () => {
       p().resizeCanvas_();
 
       expect(update).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('SatelliteTimeline pass drawing helpers', () => {
+  let plugin: SatelliteTimeline;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = () => plugin as any;
+  const HOUR = 3_600_000;
+
+  beforeEach(() => {
+    setupStandardEnvironment([SelectSatManager, WatchlistPlugin]);
+    plugin = new SatelliteTimeline();
+    websiteInit(plugin);
+
+    const clone = document.createElement('canvas');
+
+    clone.getContext = vi.fn(() => mockCtx()) as never;
+    p().canvas_.cloneNode = vi.fn(() => clone) as never;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (p().canvasStatic_ as any).getContext = vi.fn(() => mockCtx());
+
+    (ServiceLocator.getTimeManager() as unknown as { simulationTimeObj: Date }).simulationTimeObj = new Date(NOW);
+    p().lengthOfLookAngles_ = 6;
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('passColor_ maps the pass length to red, yellow or green', () => {
+    p().lengthOfBadPass_ = 120;
+    p().lengthOfAvgPass_ = 240;
+
+    expect(p().passColor_(60)).toBe('rgb(255, 42, 4)');
+    expect(p().passColor_(120)).toBe('rgb(252, 232, 58)');
+    expect(p().passColor_(239)).toBe('rgb(252, 232, 58)');
+    expect(p().passColor_(240)).toBe('rgb(86, 240, 0)');
+  });
+
+  it('a pass draw-event is true only inside the pass bar and turns the cursor to a pointer', () => {
+    p().drawTimeline_([satPass('25544', 1, [{ start: new Date(NOW + HOUR), end: new Date(NOW + 2 * HOUR) }])]);
+    p().ctx_ = measuringCtx();
+    const [drawEvent] = Object.values(p().drawEvents_) as ((x: number, y: number) => boolean)[];
+
+    p().canvas_.style.cursor = 'default';
+    expect(drawEvent(200, 63)).toBe(false);
+    expect(drawEvent(100, 5)).toBe(false);
+    expect(p().canvas_.style.cursor).toBe('default');
+    expect(drawEvent(100, 63)).toBe(true);
+    expect(p().canvas_.style.cursor).toBe('pointer');
+  });
+
+  it('clicking a pass jumps to its start and selects the satellite; clicking elsewhere does nothing', () => {
+    const tm = ServiceLocator.getTimeManager();
+    const change = vi.spyOn(tm, 'changeSimulationTime').mockImplementation(() => undefined);
+    const calc = vi.spyOn(tm, 'calculateSimulationTime').mockImplementation(() => undefined);
+    const select = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+
+    p().drawTimeline_([satPass('25544', 9, [{ start: new Date(NOW + HOUR), end: new Date(NOW + 2 * HOUR) }])]);
+    p().ctx_ = measuringCtx();
+    p().canvas_.getBoundingClientRect = () => ({ left: 0, top: 0 });
+
+    p().canvas_.dispatchEvent(new MouseEvent('click', { clientX: 200, clientY: 63 }));
+    expect(change).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+
+    p().canvas_.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 63 }));
+    expect(change).toHaveBeenCalledWith(NOW + HOUR);
+    expect(calc).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledWith(9);
+  });
+
+  it('the no-passes bar draw-event covers the whole timeline width', () => {
+    p().drawTimeline_([satPass('25544', 7, [])]);
+    p().ctx_ = measuringCtx();
+    const key = Object.keys(p().drawEvents_).find((k) => k.endsWith('-no-passes'))!;
+    const drawEvent = p().drawEvents_[key] as (x: number, y: number) => boolean;
+
+    p().canvas_.style.cursor = 'default';
+    expect(drawEvent(10, 63)).toBe(false);
+    expect(drawEvent(100, 5)).toBe(false);
+    expect(drawEvent(280, 63)).toBe(false);
+    expect(p().canvas_.style.cursor).toBe('default');
+    expect(drawEvent(100, 63)).toBe(true);
+    expect(p().canvas_.style.cursor).toBe('pointer');
+  });
+
+  describe('findPasses_', () => {
+    const SECOND = 1000;
+    const run = (inViewFrom: number, inViewUntil: number) => {
+      p().lengthOfLookAngles_ = 1;
+      p().angleCalculationInterval_ = 600;
+      vi.spyOn(ServiceLocator.getTimeManager(), 'getOffsetTimeObj').mockImplementation(((offset: number) => new Date(NOW + offset)) as never);
+      vi.spyOn(SatelliteTimeline, 'propagateMultiSite').mockImplementation(((now: Date) => ({
+        time: now.getTime() >= NOW + inViewFrom * SECOND && now.getTime() < NOW + inViewUntil * SECOND ? now : null,
+      })) as never);
+      const sensorPass = { satellite: { satrec: {}, period: 0 }, passes: [] as { start: Date; end: Date }[] };
+
+      p().findPasses_(sensorPass.satellite, {}, sensorPass);
+
+      return sensorPass.passes;
+    };
+
+    it('records a pass from the step it enters view to the step it leaves', () => {
+      const passes = run(600, 1500);
+
+      expect(passes).toHaveLength(1);
+      expect(passes[0].start.getTime()).toBe(NOW + 600 * SECOND);
+      expect(passes[0].end.getTime()).toBe(NOW + 1800 * SECOND);
+    });
+
+    it('closes a pass still in view on the last step at that step', () => {
+      const passes = run(2400, 99999);
+
+      expect(passes).toHaveLength(1);
+      expect(passes[0].start.getTime()).toBe(NOW + 2400 * SECOND);
+      expect(passes[0].end.getTime()).toBe(NOW + 3000 * SECOND);
+    });
+
+    it('records nothing for a satellite that never enters view', () => {
+      expect(run(99998, 99999)).toHaveLength(0);
     });
   });
 });

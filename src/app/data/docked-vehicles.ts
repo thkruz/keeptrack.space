@@ -141,18 +141,7 @@ export interface DockCandidate {
  * are never docked, and objects with no usable elset are skipped.
  */
 export function findDockedVehicles(objects: readonly DockCandidate[], tol: Readonly<DockTolerance> = DEFAULT_DOCK_TOLERANCE): Map<number, string> {
-  const hostElsets = new Map<string, ElsetSummary>();
-
-  for (const obj of objects) {
-    if (obj && typeof obj.sccNum === 'string' && Object.hasOwn(DOCK_HOSTS, obj.sccNum)) {
-      const elset = parseElset(obj.tle1, obj.tle2);
-
-      if (elset) {
-        hostElsets.set(obj.sccNum, elset);
-      }
-    }
-  }
-
+  const hostElsets = collectHostElsets_(objects);
   const docked = new Map<number, string>();
 
   if (hostElsets.size === 0) {
@@ -168,15 +157,42 @@ export function findDockedVehicles(objects: readonly DockCandidate[], tol: Reado
     if (!elset) {
       continue;
     }
-    for (const [host, hostElset] of hostElsets) {
-      if (elsetsMatch(elset, hostElset, tol)) {
-        docked.set(obj.id, host);
-        break;
-      }
+    const host = findMatchingHost_(elset, hostElsets, tol);
+
+    if (host !== null) {
+      docked.set(obj.id, host);
     }
   }
 
   return docked;
+}
+
+/** Elsets of the host stations present in the catalog, keyed by NORAD id. */
+function collectHostElsets_(objects: readonly DockCandidate[]): Map<string, ElsetSummary> {
+  const hostElsets = new Map<string, ElsetSummary>();
+
+  for (const obj of objects) {
+    if (obj && typeof obj.sccNum === 'string' && Object.hasOwn(DOCK_HOSTS, obj.sccNum)) {
+      const elset = parseElset(obj.tle1, obj.tle2);
+
+      if (elset) {
+        hostElsets.set(obj.sccNum, elset);
+      }
+    }
+  }
+
+  return hostElsets;
+}
+
+/** NORAD id of the first host whose elset matches, or null. */
+function findMatchingHost_(elset: ElsetSummary, hostElsets: Map<string, ElsetSummary>, tol: Readonly<DockTolerance>): string | null {
+  for (const [host, hostElset] of hostElsets) {
+    if (elsetsMatch(elset, hostElset, tol)) {
+      return host;
+    }
+  }
+
+  return null;
 }
 
 let dockedVehicles_ = new Map<number, string>();

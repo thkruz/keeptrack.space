@@ -146,6 +146,13 @@ export interface KeepTrackTLEFile {
   id?: number;
 }
 
+interface AdditionalCatalogs_ {
+  extraSats: Promise<ExtraSat[]> | null;
+  asciiCatalog: Promise<AsciiTleSat[]> | null;
+  jsCatalog: Promise<JsSat[]> | null;
+  externalCatalog: Promise<AsciiTleSat[] | null> | null;
+}
+
 export class CatalogLoader {
   static filterTLEDatabase(resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null): void {
     let tempObjData: Satellite[] = [];
@@ -159,34 +166,62 @@ export class CatalogLoader {
     for (let i = 0; i < resp.length; i++) {
       CatalogLoader.addSccNum_(resp, i);
 
-      // Check if first digit is a letter. Bad upstream data (e.g. Unicode
-      // lookalikes in the SCC column) can throw here — skip the row so one
-      // corrupt entry doesn't abort the whole catalog load.
-      try {
-        resp[i].sccNum = Tle.convertA5to6Digit(resp[i]?.sccNum ?? '');
-      } catch (err) {
-        errorManagerInstance.info(`Skipping catalog entry ${i} with malformed SCC: ${JSON.stringify(resp[i]?.sccNum)} — ${(err as Error).message}`);
+      if (!CatalogLoader.convertSccNum_(resp, i)) {
         continue;
       }
 
       CatalogLoader.processAllSats_(resp, i, catalogManagerInstance, tempObjData, notionalSatNum);
     }
 
-    if ((extraSats?.length ?? 0) > 0) {
-      CatalogLoader.processExtraSats_(extraSats as ExtraSat[], catalogManagerInstance, tempObjData);
-    }
-
-    if (asciiCatalog && asciiCatalog?.length > 0) {
-      tempObjData = CatalogLoader.processAsciiCatalog_(asciiCatalog, catalogManagerInstance, tempObjData);
-    }
-
-    if ((jsCatalog?.length ?? 0) > 0) {
-      CatalogLoader.processJsCatalog_(jsCatalog as JsSat[], catalogManagerInstance, tempObjData);
-    }
+    tempObjData = CatalogLoader.mergeSecondaryCatalogs_(extraSats, asciiCatalog, jsCatalog, catalogManagerInstance, tempObjData);
 
     CatalogLoader.addNonSatelliteObjects_(catalogManagerInstance, tempObjData);
 
     catalogManagerInstance.objectCache = tempObjData;
+  }
+
+  /** Converts the SCC number of one row to 6 digits; returns false when the row is malformed and must be skipped. */
+  private static convertSccNum_(resp: KeepTrackTLEFile[], i: number): boolean {
+    // Check if first digit is a letter. Bad upstream data (e.g. Unicode
+    // lookalikes in the SCC column) can throw here — skip the row so one
+    // corrupt entry doesn't abort the whole catalog load.
+    try {
+      resp[i].sccNum = Tle.convertA5to6Digit(resp[i]?.sccNum ?? '');
+    } catch (err) {
+      errorManagerInstance.info(`Skipping catalog entry ${i} with malformed SCC: ${JSON.stringify(resp[i]?.sccNum)} — ${(err as Error).message}`);
+
+      return false;
+    }
+
+    return true;
+  }
+
+  /** True when the list exists and is not empty. */
+  private static hasEntries_(list: unknown[] | null | undefined): boolean {
+    return (list?.length ?? 0) > 0;
+  }
+
+  /** Merges the extra, ASCII and JS catalogs into the object list; returns the (possibly replaced) list. */
+  private static mergeSecondaryCatalogs_(
+    extraSats: ExtraSat[] | null,
+    asciiCatalog: AsciiTleSat[] | null,
+    jsCatalog: JsSat[] | null,
+    catalogManagerInstance: CatalogManager,
+    tempObjData: Satellite[]
+  ): Satellite[] {
+    if (CatalogLoader.hasEntries_(extraSats)) {
+      CatalogLoader.processExtraSats_(extraSats as ExtraSat[], catalogManagerInstance, tempObjData);
+    }
+
+    if (CatalogLoader.hasEntries_(asciiCatalog)) {
+      tempObjData = CatalogLoader.processAsciiCatalog_(asciiCatalog, catalogManagerInstance, tempObjData);
+    }
+
+    if (CatalogLoader.hasEntries_(jsCatalog)) {
+      CatalogLoader.processJsCatalog_(jsCatalog as JsSat[], catalogManagerInstance, tempObjData);
+    }
+
+    return tempObjData;
   }
 
   /**
@@ -242,95 +277,116 @@ export class CatalogLoader {
       }
 
       const { extraSats, asciiCatalog, jsCatalog, externalCatalog } = CatalogLoader.getAdditionalCatalogs_(settingsManager);
+      const catalogs = { extraSats, asciiCatalog, jsCatalog, externalCatalog };
 
       if (settingsManager.dataSources.externalTLEsOnly) {
-        if (settingsManager.dataSources.isSupplementExternal) {
-          // Load our database for the extra information - the satellites will be filtered out
-          await apiFetch(settingsManager.dataSources.tle)
-            .then((response) => response.json())
-            .then((data) =>
-              CatalogLoader.parse({
-                keepTrackTle: data,
-                externalCatalog,
-              })
-            )
-            .catch((error) => {
-              errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
-            });
-        } else {
-          // Load the external TLEs only
-          await CatalogLoader.parse({
-            externalCatalog,
-          });
-        }
+        await CatalogLoader.loadExternalOnly_(settingsManager, catalogs);
       } else if (settingsManager.isUseDebrisCatalog) {
-        // Load the debris catalog
-        await apiFetch(settingsManager.dataSources.tleDebris)
-          .then((response) => response.json())
-          .then((data) =>
-            CatalogLoader.parse({
-              keepTrackTle: data,
-              keepTrackExtra: extraSats,
-              keepTrackAscii: asciiCatalog,
-              vimpelCatalog: jsCatalog,
-            })
-          )
-          .catch((error) => {
-            errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
-          });
+        await CatalogLoader.loadDebris_(settingsManager, catalogs);
       } else if (settingsManager.offlineMode) {
-        await fetch(`${settingsManager.installDirectory}tle/tle.json`)
-          .then((response) => response.json())
-          .then((data) =>
-            CatalogLoader.parse({
-              keepTrackTle: data,
-              keepTrackExtra: extraSats,
-              keepTrackAscii: asciiCatalog,
-              externalCatalog,
-              vimpelCatalog: jsCatalog,
-            })
-          );
+        await CatalogLoader.loadOffline_(settingsManager, catalogs);
       } else {
-        // Load the primary catalog
-        await apiFetch(settingsManager.dataSources.tle)
-          .then((response) => {
-            if (response.status === 401) {
-              throw new Error('Failed to fetch');
-            }
-
-            return response.json();
-          })
-          .then((data) =>
-            CatalogLoader.parse({
-              keepTrackTle: data,
-              keepTrackExtra: extraSats,
-              keepTrackAscii: asciiCatalog,
-              externalCatalog,
-              vimpelCatalog: jsCatalog,
-            })
-          )
-          .catch(async (error) => {
-            if (error.message === 'Failed to fetch') {
-              errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.usingOfflineCatalog'));
-              await fetch(`${settingsManager.installDirectory}tle/tle.json`)
-                .then((response) => response.json())
-                .then((data) =>
-                  CatalogLoader.parse({
-                    keepTrackTle: data,
-                    keepTrackExtra: extraSats,
-                    keepTrackAscii: asciiCatalog,
-                    externalCatalog,
-                    vimpelCatalog: jsCatalog,
-                  })
-                );
-            } else {
-              errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
-            }
-          });
+        await CatalogLoader.loadPrimary_(settingsManager, catalogs);
       }
     } catch {
       errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.catalogsLoadFailed'));
     }
+  }
+
+  /** Loads the external-only configuration (optionally supplemented by our database). */
+  private static async loadExternalOnly_(settingsManager: SettingsManager, { externalCatalog }: AdditionalCatalogs_): Promise<void> {
+    if (settingsManager.dataSources.isSupplementExternal) {
+      // Load our database for the extra information - the satellites will be filtered out
+      await apiFetch(settingsManager.dataSources.tle)
+        .then((response) => response.json())
+        .then((data) =>
+          CatalogLoader.parse({
+            keepTrackTle: data,
+            externalCatalog,
+          })
+        )
+        .catch((error) => {
+          errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
+        });
+    } else {
+      // Load the external TLEs only
+      await CatalogLoader.parse({
+        externalCatalog,
+      });
+    }
+  }
+
+  /** Loads the debris catalog. */
+  private static async loadDebris_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog }: AdditionalCatalogs_): Promise<void> {
+    // Load the debris catalog
+    await apiFetch(settingsManager.dataSources.tleDebris)
+      .then((response) => response.json())
+      .then((data) =>
+        CatalogLoader.parse({
+          keepTrackTle: data,
+          keepTrackExtra: extraSats,
+          keepTrackAscii: asciiCatalog,
+          vimpelCatalog: jsCatalog,
+        })
+      )
+      .catch((error) => {
+        errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
+      });
+  }
+
+  /** Loads the bundled offline catalog. */
+  private static async loadOffline_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog, externalCatalog }: AdditionalCatalogs_): Promise<void> {
+    await fetch(`${settingsManager.installDirectory}tle/tle.json`)
+      .then((response) => response.json())
+      .then((data) =>
+        CatalogLoader.parse({
+          keepTrackTle: data,
+          keepTrackExtra: extraSats,
+          keepTrackAscii: asciiCatalog,
+          externalCatalog,
+          vimpelCatalog: jsCatalog,
+        })
+      );
+  }
+
+  /** Loads the primary catalog, falling back to the offline catalog on failure. */
+  private static async loadPrimary_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog, externalCatalog }: AdditionalCatalogs_): Promise<void> {
+    // Load the primary catalog
+    await apiFetch(settingsManager.dataSources.tle)
+      .then((response) => {
+        if (response.status === 401) {
+          throw new Error('Failed to fetch');
+        }
+
+        return response.json();
+      })
+      .then((data) =>
+        CatalogLoader.parse({
+          keepTrackTle: data,
+          keepTrackExtra: extraSats,
+          keepTrackAscii: asciiCatalog,
+          externalCatalog,
+          vimpelCatalog: jsCatalog,
+        })
+      )
+      .catch(async (error) => {
+        if (error.message === 'Failed to fetch') {
+          errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.usingOfflineCatalog'));
+          await fetch(`${settingsManager.installDirectory}tle/tle.json`)
+            .then((response) => response.json())
+            .then((data) =>
+              CatalogLoader.parse({
+                keepTrackTle: data,
+                keepTrackExtra: extraSats,
+                keepTrackAscii: asciiCatalog,
+                externalCatalog,
+                vimpelCatalog: jsCatalog,
+              })
+            );
+        } else {
+          errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
+        }
+      });
   }
 
   /**
@@ -581,6 +637,94 @@ export class CatalogLoader {
     }
   }
 
+  /** Builds a lookup map of 6-digit SCC to incoming TLE entry, skipping malformed SCCs. */
+  private static buildIncomingMap_(asciiCatalog: AsciiTleSat[]): Map<string, AsciiTleSat> {
+    const incomingMap = new Map<string, AsciiTleSat>();
+
+    for (const entry of asciiCatalog) {
+      let scc6: string;
+
+      try {
+        scc6 = Tle.convertA5to6Digit(entry.SCC);
+      } catch (err) {
+        errorManagerInstance.info(`Skipping incoming TLE entry with malformed SCC: ${JSON.stringify(entry.SCC)} — ${(err as Error).message}`);
+        continue;
+      }
+
+      incomingMap.set(scc6, entry);
+    }
+
+    return incomingMap;
+  }
+
+  /** Keeps the metadata of catalog satellites that appear in the incoming TLEs and swaps in the new TLE lines. */
+  private static mergeExistingSats_(catalogManager: CatalogManager, incomingMap: Map<string, AsciiTleSat>, matchedSccs: Set<string>, merged: KeepTrackTLEFile[]): void {
+    for (const obj of catalogManager.objectCache) {
+      if (!obj.isSatellite()) {
+        continue;
+      }
+      const sat = obj as Satellite;
+      const incoming = incomingMap.get(sat.sccNum);
+
+      if (!incoming) {
+        continue; // satellite not in new TLE → remove it
+      }
+
+      matchedSccs.add(sat.sccNum);
+
+      // Preserve metadata, update TLE lines
+      merged.push({
+        tle1: incoming.TLE1,
+        tle2: incoming.TLE2,
+        name: sat.name,
+        altName: sat.altName,
+        country: sat.country,
+        owner: sat.owner,
+        mission: sat.mission,
+        purpose: sat.purpose,
+        type: sat.type,
+        bus: sat.bus,
+        configuration: sat.configuration,
+        dryMass: sat.dryMass,
+        equipment: sat.equipment,
+        lifetime: sat.lifetime,
+        manufacturer: sat.manufacturer,
+        motor: sat.motor,
+        payload: sat.payload,
+        power: sat.power,
+        shape: sat.shape,
+        span: sat.span,
+        launchDate: sat.launchDate,
+        launchMass: sat.launchMass,
+        launchSite: sat.launchSite,
+        launchPad: sat.launchPad,
+        launchVehicle: sat.launchVehicle,
+        length: sat.length,
+        diameter: sat.diameter,
+        rcs: typeof sat.rcs === 'number' ? sat.rcs.toString() : null,
+        vmag: sat.vmag ?? null,
+        status: sat.status,
+        altId: sat.altId,
+      });
+    }
+  }
+
+  /** Adds incoming satellites that were not found in the current catalog. */
+  private static appendUnmatchedSats_(incomingMap: Map<string, AsciiTleSat>, matchedSccs: Set<string>, merged: KeepTrackTLEFile[]): void {
+    // Add incoming satellites not found in the current catalog
+    for (const [scc6, entry] of incomingMap) {
+      if (matchedSccs.has(scc6)) {
+        continue;
+      }
+      merged.push({
+        tle1: entry.TLE1,
+        tle2: entry.TLE2,
+        name: entry.ON ?? 'Unknown',
+        type: entry.OT,
+      });
+    }
+  }
+
   /**
    * Merges incoming TLE data into the existing catalog, preserving satellite
    * metadata (name, country, mission, etc.) for satellites that appear in both
@@ -629,87 +773,17 @@ export class CatalogLoader {
       }
 
       // Build lookup map: 6-digit SCC → AsciiTleSat
-      const incomingMap = new Map<string, AsciiTleSat>();
-
-      for (const entry of asciiCatalog) {
-        let scc6: string;
-
-        try {
-          scc6 = Tle.convertA5to6Digit(entry.SCC);
-        } catch (err) {
-          errorManagerInstance.info(`Skipping incoming TLE entry with malformed SCC: ${JSON.stringify(entry.SCC)} — ${(err as Error).message}`);
-          continue;
-        }
-
-        incomingMap.set(scc6, entry);
-      }
+      const incomingMap = CatalogLoader.buildIncomingMap_(asciiCatalog);
 
       // Snapshot existing satellite metadata and merge with new TLEs
       const catalogManager = ServiceLocator.getCatalogManager();
       const merged: KeepTrackTLEFile[] = [];
       const matchedSccs = new Set<string>();
 
-      for (const obj of catalogManager.objectCache) {
-        if (!obj.isSatellite()) {
-          continue;
-        }
-        const sat = obj as Satellite;
-        const incoming = incomingMap.get(sat.sccNum);
-
-        if (!incoming) {
-          continue; // satellite not in new TLE → remove it
-        }
-
-        matchedSccs.add(sat.sccNum);
-
-        // Preserve metadata, update TLE lines
-        merged.push({
-          tle1: incoming.TLE1,
-          tle2: incoming.TLE2,
-          name: sat.name,
-          altName: sat.altName,
-          country: sat.country,
-          owner: sat.owner,
-          mission: sat.mission,
-          purpose: sat.purpose,
-          type: sat.type,
-          bus: sat.bus,
-          configuration: sat.configuration,
-          dryMass: sat.dryMass,
-          equipment: sat.equipment,
-          lifetime: sat.lifetime,
-          manufacturer: sat.manufacturer,
-          motor: sat.motor,
-          payload: sat.payload,
-          power: sat.power,
-          shape: sat.shape,
-          span: sat.span,
-          launchDate: sat.launchDate,
-          launchMass: sat.launchMass,
-          launchSite: sat.launchSite,
-          launchPad: sat.launchPad,
-          launchVehicle: sat.launchVehicle,
-          length: sat.length,
-          diameter: sat.diameter,
-          rcs: typeof sat.rcs === 'number' ? sat.rcs.toString() : null,
-          vmag: sat.vmag ?? null,
-          status: sat.status,
-          altId: sat.altId,
-        });
-      }
+      CatalogLoader.mergeExistingSats_(catalogManager, incomingMap, matchedSccs, merged);
 
       // Add incoming satellites not found in the current catalog
-      for (const [scc6, entry] of incomingMap) {
-        if (matchedSccs.has(scc6)) {
-          continue;
-        }
-        merged.push({
-          tle1: entry.TLE1,
-          tle2: entry.TLE2,
-          name: entry.ON ?? 'Unknown',
-          type: entry.OT,
-        });
-      }
+      CatalogLoader.appendUnmatchedSats_(incomingMap, matchedSccs, merged);
 
       // Reset rendering subsystems
       const dotsManager = ServiceLocator.getDotsManager();
@@ -834,6 +908,60 @@ export class CatalogLoader {
     dotsManagerInstance.starIndex1 = catalogManagerInstance.starIndex1 + catalogManagerInstance.orbitalSats;
     dotsManagerInstance.starIndex2 = catalogManagerInstance.starIndex2 + catalogManagerInstance.orbitalSats;
 
+    CatalogLoader.addStaticAndAnalystObjects_(catalogManagerInstance, tempObjData);
+
+    catalogManagerInstance.numSatellites = tempObjData.length;
+
+    CatalogLoader.reserveOemSlots_(catalogManagerInstance, tempObjData);
+
+    dotsManagerInstance.planetDot1 = tempObjData.length;
+
+    const planetList = ServiceLocator.getScene().planets;
+    const dwarfPlanetList = ServiceLocator.getScene().dwarfPlanets;
+
+    if (planetList) {
+      CatalogLoader.addPlanetDots_(planetList, tempObjData);
+    }
+
+    if (dwarfPlanetList) {
+      CatalogLoader.addDwarfPlanetDots_(dwarfPlanetList, tempObjData);
+    }
+
+    CatalogLoader.addAsteroidDots_(tempObjData);
+
+    CatalogLoader.addMoonDots_(tempObjData);
+
+    CatalogLoader.addDeepSpaceDots_(tempObjData);
+
+    dotsManagerInstance.planetDot2 = tempObjData.length;
+
+    /*
+     * Tell the dot shaders what each body in the block actually is, so the solar-system-scale
+     * marker can be a rock for an asteroid and a spacecraft for Voyager instead of Saturn's
+     * rings for all of them.
+     */
+    dotsManagerInstance.setBodyGlyphs(
+      tempObjData.slice(dotsManagerInstance.planetDot1, dotsManagerInstance.planetDot2).map((obj) => ({ name: obj.name, glyph: bodyGlyphFor(obj.type, obj.name) }))
+    );
+
+    for (const missileObj of catalogManagerInstance.missileSet) {
+      tempObjData.push(missileObj);
+    }
+
+    catalogManagerInstance.missileSats = tempObjData.length; // This is the end of the missiles index
+
+    // FOV Markers must go last!!!
+
+    for (const fieldOfViewMarker of catalogManagerInstance.fieldOfViewSet) {
+      fieldOfViewMarker.id = tempObjData.length;
+      const marker = new Marker(fieldOfViewMarker);
+
+      tempObjData.push(marker);
+    }
+  }
+
+  /** Adds the static set (sensors, launch sites, stars, land objects) and the analyst satellites. */
+  private static addStaticAndAnalystObjects_(catalogManagerInstance: CatalogManager, tempObjData: BaseObject[]) {
     let i = 0;
 
     for (const staticSat of catalogManagerInstance.staticSet) {
@@ -872,9 +1000,10 @@ export class CatalogLoader {
       analSat.id = tempObjData.length;
       tempObjData.push(analSat);
     }
+  }
 
-    catalogManagerInstance.numSatellites = tempObjData.length;
-
+  /** Reserves the OEM satellite slots as unoccupied Planet placeholders. */
+  private static reserveOemSlots_(catalogManagerInstance: CatalogManager, tempObjData: BaseObject[]) {
     // Reserved OEM slots start as Planet placeholders (unoccupied); reset the occupied-id
     // set so it matches this fresh reservation.
     catalogManagerInstance.oemSatelliteIds.clear();
@@ -887,67 +1016,67 @@ export class CatalogLoader {
         })
       );
     }
+  }
 
-    dotsManagerInstance.planetDot1 = tempObjData.length;
-
-    const planetList = ServiceLocator.getScene().planets;
-    const dwarfPlanetList = ServiceLocator.getScene().dwarfPlanets;
-
-    if (planetList) {
-      Object.keys(planetList).forEach((planet) => {
-        const planetDot = new Planet({
-          id: tempObjData.length,
-          name: planet,
-          type: planetList[planet]?.type ?? SpaceObjectType.UNKNOWN,
-        });
-
-        planetDot.color = planetList[planet]?.color ?? ([1.0, 1.0, 1.0, 1.0] as rgbaArray);
-        if (planetList[planet]) {
-          (planetList[planet] as CelestialBody).planetObject = planetDot;
-        }
-
-        tempObjData.push(planetDot);
-      });
-
-      // Add the Moon if Earth is present
-      const earthDot = new Planet({
+  /** Adds a dot for every planet plus the Earth dot. */
+  private static addPlanetDots_(planetList: NonNullable<ReturnType<typeof ServiceLocator.getScene>['planets']>, tempObjData: BaseObject[]) {
+    Object.keys(planetList).forEach((planet) => {
+      const planetDot = new Planet({
         id: tempObjData.length,
-        name: SolarBody.Earth,
-        type: SpaceObjectType.TERRESTRIAL_PLANET,
+        name: planet,
+        type: planetList[planet]?.type ?? SpaceObjectType.UNKNOWN,
       });
 
-      earthDot.color = (planetList[SolarBody.Earth]?.color ?? [0.0, 0.5, 1.0, 1.0]) as rgbaArray;
-      ServiceLocator.getScene().earth.planetObject = earthDot;
-      tempObjData.push(earthDot);
+      planetDot.color = planetList[planet]?.color ?? ([1.0, 1.0, 1.0, 1.0] as rgbaArray);
+      if (planetList[planet]) {
+        (planetList[planet] as CelestialBody).planetObject = planetDot;
+      }
 
-      // const moonDot = new Planet({
-      //   id: tempObjData.length,
-      //   name: SolarBody.Moon,
-      // });
+      tempObjData.push(planetDot);
+    });
 
-      // moonDot.color = (planetList[SolarBody.Moon]?.color ?? [1.0, 1.0, 1.0, 1.0]);
-      // ServiceLocator.getScene().planets.Moon.planetObject = moonDot;
+    // Add the Moon if Earth is present
+    const earthDot = new Planet({
+      id: tempObjData.length,
+      name: SolarBody.Earth,
+      type: SpaceObjectType.TERRESTRIAL_PLANET,
+    });
 
-      // tempObjData.push(moonDot);
-    }
+    earthDot.color = (planetList[SolarBody.Earth]?.color ?? [0.0, 0.5, 1.0, 1.0]) as rgbaArray;
+    ServiceLocator.getScene().earth.planetObject = earthDot;
+    tempObjData.push(earthDot);
 
-    if (dwarfPlanetList) {
-      Object.keys(dwarfPlanetList).forEach((dwarfPlanet) => {
-        const dwarfPlanetDot = new Planet({
-          id: tempObjData.length,
-          name: dwarfPlanet,
-          type: dwarfPlanetList[dwarfPlanet]?.type ?? SpaceObjectType.UNKNOWN,
-        });
+    // const moonDot = new Planet({
+    //   id: tempObjData.length,
+    //   name: SolarBody.Moon,
+    // });
 
-        dwarfPlanetDot.color = dwarfPlanetList[dwarfPlanet]?.color ?? ([1.0, 1.0, 1.0, 1.0] as rgbaArray);
-        if (dwarfPlanetList[dwarfPlanet]) {
-          (dwarfPlanetList[dwarfPlanet] as CelestialBody).planetObject = dwarfPlanetDot;
-        }
+    // moonDot.color = (planetList[SolarBody.Moon]?.color ?? [1.0, 1.0, 1.0, 1.0]);
+    // ServiceLocator.getScene().planets.Moon.planetObject = moonDot;
 
-        tempObjData.push(dwarfPlanetDot);
+    // tempObjData.push(moonDot);
+  }
+
+  /** Adds a dot for every dwarf planet. */
+  private static addDwarfPlanetDots_(dwarfPlanetList: NonNullable<ReturnType<typeof ServiceLocator.getScene>['dwarfPlanets']>, tempObjData: BaseObject[]) {
+    Object.keys(dwarfPlanetList).forEach((dwarfPlanet) => {
+      const dwarfPlanetDot = new Planet({
+        id: tempObjData.length,
+        name: dwarfPlanet,
+        type: dwarfPlanetList[dwarfPlanet]?.type ?? SpaceObjectType.UNKNOWN,
       });
-    }
 
+      dwarfPlanetDot.color = dwarfPlanetList[dwarfPlanet]?.color ?? ([1.0, 1.0, 1.0, 1.0] as rgbaArray);
+      if (dwarfPlanetList[dwarfPlanet]) {
+        (dwarfPlanetList[dwarfPlanet] as CelestialBody).planetObject = dwarfPlanetDot;
+      }
+
+      tempObjData.push(dwarfPlanetDot);
+    });
+  }
+
+  /** Adds a dot for each of the main-belt asteroids. */
+  private static addAsteroidDots_(tempObjData: BaseObject[]) {
     /*
      * The four largest main-belt asteroids. Same reasoning as the moons below: 250-520 km
      * across at 2-3 AU is a fraction of a pixel, so the dot is the only way to find or click
@@ -973,7 +1102,10 @@ export class CatalogLoader {
 
       tempObjData.push(asteroidDot);
     }
+  }
 
+  /** Adds a dot for each moon of the other planets. */
+  private static addMoonDots_(tempObjData: BaseObject[]) {
     /*
      * Moons of the other planets. Earth's Moon is deliberately left out: it is drawn as a
      * mesh whenever it is on screen and never needs a dot to stand in for it, whereas these
@@ -1001,7 +1133,10 @@ export class CatalogLoader {
 
       tempObjData.push(moonDot);
     }
+  }
 
+  /** Adds a dot for each deep-space probe. */
+  private static addDeepSpaceDots_(tempObjData: BaseObject[]) {
     /*
      * Deep-space probes share the planet dot block but are spacecraft, not planets. They come
      * last so the block stays "every body, then every probe", but nothing keys off the
@@ -1026,32 +1161,6 @@ export class CatalogLoader {
 
         tempObjData.push(satDot);
       });
-    }
-
-    dotsManagerInstance.planetDot2 = tempObjData.length;
-
-    /*
-     * Tell the dot shaders what each body in the block actually is, so the solar-system-scale
-     * marker can be a rock for an asteroid and a spacecraft for Voyager instead of Saturn's
-     * rings for all of them.
-     */
-    dotsManagerInstance.setBodyGlyphs(
-      tempObjData.slice(dotsManagerInstance.planetDot1, dotsManagerInstance.planetDot2).map((obj) => ({ name: obj.name, glyph: bodyGlyphFor(obj.type, obj.name) }))
-    );
-
-    for (const missileObj of catalogManagerInstance.missileSet) {
-      tempObjData.push(missileObj);
-    }
-
-    catalogManagerInstance.missileSats = tempObjData.length; // This is the end of the missiles index
-
-    // FOV Markers must go last!!!
-
-    for (const fieldOfViewMarker of catalogManagerInstance.fieldOfViewSet) {
-      fieldOfViewMarker.id = tempObjData.length;
-      const marker = new Marker(fieldOfViewMarker);
-
-      tempObjData.push(marker);
     }
   }
 
@@ -1411,149 +1520,205 @@ export class CatalogLoader {
     return `${year}-${rest}`;
   }
 
+  /** Debris-only mode keeps just rocket bodies and debris. */
+  private static isRowIncluded_(row: KeepTrackTLEFile): boolean {
+    return !settingsManager.isDebrisOnly || row.type === SpaceObjectType.ROCKET_BODY || row.type === SpaceObjectType.DEBRIS;
+  }
+
   private static processAllSats_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogManager, tempObjData: BaseObject[], notionalSatNum: number): void {
-    if (typeof resp[i]?.name !== 'string') {
-      errorManagerInstance.debug(`Catalog entry ${i} (SCC ${resp[i]?.sccNum ?? 'unknown'}) is missing 'name'; using placeholder`);
-      resp[i].name = `Unknown ${resp[i]?.sccNum ?? i}`;
-    }
-    if (settingsManager.isStarlinkOnly && resp[i].name.indexOf('STARLINK') === -1) {
+    if (!CatalogLoader.prepareSatRow_(resp, i)) {
       return;
     }
+    if (CatalogLoader.isRowIncluded_(resp[i])) {
+      resp[i].tle1 = CatalogLoader.applyConfidence_(resp[i].tle1, resp[i].source);
 
-    if (CatalogLoader.shouldSkipRegime_(resp[i].tle2)) {
-      return;
+      const rcs = CatalogLoader.parseRcs_(resp[i].rcs);
+
+      if (!CatalogLoader.addSatToCatalog_(resp, i, catalogManagerInstance, tempObjData, rcs)) {
+        return;
+      }
     }
 
-    // Attached station modules (Unity, Zvezda, ...) are merged into their host object (#459).
-    if (isStationModule(resp[i].sccNum)) {
-      return;
+    if (settingsManager.isNotionalDebris && resp[i].type === SpaceObjectType.DEBRIS) {
+      CatalogLoader.addNotionalDebris_(resp[i], tempObjData, notionalSatNum);
+    }
+  }
+
+  /** Validates and normalizes one catalog row; returns false when the row must be skipped. */
+  private static prepareSatRow_(resp: KeepTrackTLEFile[], i: number): boolean {
+    CatalogLoader.ensureRowName_(resp, i);
+    if (CatalogLoader.isRowFiltered_(resp, i)) {
+      return false;
     }
 
-    // If pulling from celestrak.org directly or TLE source is the celestrak endpoint of our API, assume Celestrak source
-    if (settingsManager.dataSources.externalTLEs.includes('celestrak.org') || settingsManager.dataSources.tle.includes('sats/celestrak')) {
-      resp[i].source = CatalogSource.CELESTRAK;
-    } else if (!resp[i].source) {
-      resp[i].source = CatalogSource.UNKNOWN;
-    }
+    CatalogLoader.resolveRowSource_(resp[i]);
 
     // Synthetic JSC Vimpel rows carry the Vimpel id in the designator field.
     const intlDes = isSyntheticVimpel(resp[i]) ? '' : CatalogLoader.parseIntlDes_(resp[i].tle1);
 
     resp[i].intlDes = intlDes;
     resp[i].active = true;
-    if (!settingsManager.isDebrisOnly || (settingsManager.isDebrisOnly && (resp[i].type === SpaceObjectType.ROCKET_BODY || resp[i].type === SpaceObjectType.DEBRIS))) {
-      resp[i].tle1 = CatalogLoader.applyConfidence_(resp[i].tle1, resp[i].source);
 
-      let rcs: number | null = null;
+    return true;
+  }
 
-      // TODO: Celestrak does not include these rough estimates, so we need to get them from somewhere else
-      rcs = resp[i].rcs === 'LARGE' ? 5 : rcs;
-      rcs = resp[i].rcs === 'MEDIUM' ? 0.5 : rcs;
-      rcs = resp[i].rcs === 'SMALL' ? 0.05 : rcs;
-      rcs = resp[i].rcs && !Number.isNaN(Number.parseFloat(resp[i].rcs)) ? Number.parseFloat(resp[i].rcs) : rcs;
+  /** Gives a nameless catalog row a placeholder name. */
+  private static ensureRowName_(resp: KeepTrackTLEFile[], i: number): void {
+    if (typeof resp[i]?.name !== 'string') {
+      errorManagerInstance.debug(`Catalog entry ${i} (SCC ${resp[i]?.sccNum ?? 'unknown'}) is missing 'name'; using placeholder`);
+      resp[i].name = `Unknown ${resp[i]?.sccNum ?? i}`;
+    }
+  }
 
-      // Never fail just because of one bad satellite
-      let isAddedToCatalog = false;
+  /** True when the row is excluded by the Starlink-only setting, the regime filter or because it is a station module. */
+  private static isRowFiltered_(resp: KeepTrackTLEFile[], i: number): boolean {
+    if (settingsManager.isStarlinkOnly && resp[i].name.indexOf('STARLINK') === -1) {
+      return true;
+    }
 
-      // Canonicalize so the keepTrack-bundled TLE catalog and external
-      // CelesTrak updates share a single sccIndex entry per satellite.
-      const key = CatalogLoader.canonicalSccKey(resp[i].sccNum) ?? resp[i].sccNum;
+    if (CatalogLoader.shouldSkipRegime_(resp[i].tle2)) {
+      return true;
+    }
 
-      // Enforce one object per NORAD id within a single payload. The API already
-      // dedupes by source priority, but a stale cached response (browser/service
-      // worker holding a pre-dedup blob) can still deliver the same NORAD twice —
-      // once from the primary catalog (e.g. USSF) and once from the tle_sources
-      // fallback (e.g. SatNOGS). Without this guard both rows are pushed and render
-      // as two dots for one satellite. Collapse into the existing slot, keeping the
-      // higher-priority source (USSF > CelesTrak > CelesTrak-Sup > Vimpel > SatNOGS).
-      const existingIdx = catalogManagerInstance.sccIndex[key];
-      const existingSat = typeof existingIdx === 'number' ? tempObjData[existingIdx] : undefined;
+    // Attached station modules (Unity, Zvezda, ...) are merged into their host object (#459).
+    return isStationModule(resp[i].sccNum);
+  }
 
-      if (existingSat?.isSatellite()) {
-        if (CatalogLoader.sourcePriority_(resp[i].source) < CatalogLoader.sourcePriority_((existingSat as Satellite).source)) {
-          // Incoming source outranks the stored one: overwrite in place so the id
-          // and array position stay stable instead of appending a second object.
-          try {
-            tempObjData[existingIdx] = CatalogLoader.createSatellite_({
-              ...resp[i],
-              id: existingIdx,
-              tle1: resp[i].tle1,
-              tle2: resp[i].tle2,
-              rcs,
-            });
-          } catch (e) {
-            errorManagerInstance.log(e);
-          }
-        }
+  /** Sets the catalog source of a row from the configured data sources. */
+  private static resolveRowSource_(row: KeepTrackTLEFile): void {
+    // If pulling from celestrak.org directly or TLE source is the celestrak endpoint of our API, assume Celestrak source
+    if (settingsManager.dataSources.externalTLEs.includes('celestrak.org') || settingsManager.dataSources.tle.includes('sats/celestrak')) {
+      row.source = CatalogSource.CELESTRAK;
+    } else if (!row.source) {
+      row.source = CatalogSource.UNKNOWN;
+    }
+  }
 
-        // Lower or equal priority: drop the duplicate row entirely.
-        return;
+  /** Converts the catalog RCS field (size label or numeric string) to square meters. */
+  private static parseRcs_(rcsField: string): number | null {
+    let rcs: number | null = null;
+
+    // TODO: Celestrak does not include these rough estimates, so we need to get them from somewhere else
+    rcs = rcsField === 'LARGE' ? 5 : rcs;
+    rcs = rcsField === 'MEDIUM' ? 0.5 : rcs;
+    rcs = rcsField === 'SMALL' ? 0.05 : rcs;
+    rcs = rcsField && !Number.isNaN(Number.parseFloat(rcsField)) ? Number.parseFloat(rcsField) : rcs;
+
+    return rcs;
+  }
+
+  /** Adds one row to the catalog; returns false when the row was a duplicate of an existing satellite. */
+  private static addSatToCatalog_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogManager, tempObjData: BaseObject[], rcs: number | null): boolean {
+    // Never fail just because of one bad satellite
+    let isAddedToCatalog = false;
+
+    // Canonicalize so the keepTrack-bundled TLE catalog and external
+    // CelesTrak updates share a single sccIndex entry per satellite.
+    const key = CatalogLoader.canonicalSccKey(resp[i].sccNum) ?? resp[i].sccNum;
+
+    // Enforce one object per NORAD id within a single payload. The API already
+    // dedupes by source priority, but a stale cached response (browser/service
+    // worker holding a pre-dedup blob) can still deliver the same NORAD twice —
+    // once from the primary catalog (e.g. USSF) and once from the tle_sources
+    // fallback (e.g. SatNOGS). Without this guard both rows are pushed and render
+    // as two dots for one satellite. Collapse into the existing slot, keeping the
+    // higher-priority source (USSF > CelesTrak > CelesTrak-Sup > Vimpel > SatNOGS).
+
+    const existingIdx = catalogManagerInstance.sccIndex[key];
+    const existingSat = typeof existingIdx === 'number' ? tempObjData[existingIdx] : undefined;
+
+    if (existingSat?.isSatellite()) {
+      CatalogLoader.replaceDuplicateSat_(resp, i, existingIdx, existingSat as Satellite, rcs, tempObjData);
+
+      // Lower or equal priority: drop the duplicate row entirely.
+      return false;
+    }
+
+    try {
+      const satellite = CatalogLoader.createSatellite_({
+        ...resp[i],
+        id: tempObjData.length,
+        tle1: resp[i].tle1,
+        tle2: resp[i].tle2,
+        rcs,
+      });
+
+      tempObjData.push(satellite);
+      isAddedToCatalog = true;
+    } catch (e) {
+      errorManagerInstance.log(e);
+    }
+
+    if (isAddedToCatalog) {
+      catalogManagerInstance.sccIndex[key] = tempObjData.length - 1;
+      if (resp[i].intlDes) {
+        catalogManagerInstance.cosparIndex[`${resp[i].intlDes}`] = tempObjData.length - 1;
       }
+    }
 
+    return true;
+  }
+
+  /** Overwrites an existing satellite in place when the incoming source outranks the stored one. */
+  private static replaceDuplicateSat_(resp: KeepTrackTLEFile[], i: number, existingIdx: number, existingSat: Satellite, rcs: number | null, tempObjData: BaseObject[]): void {
+    if (CatalogLoader.sourcePriority_(resp[i].source) < CatalogLoader.sourcePriority_(existingSat.source)) {
+      // Incoming source outranks the stored one: overwrite in place so the id
+      // and array position stay stable instead of appending a second object.
       try {
-        const satellite = CatalogLoader.createSatellite_({
+        tempObjData[existingIdx] = CatalogLoader.createSatellite_({
           ...resp[i],
-          id: tempObjData.length,
+          id: existingIdx,
           tle1: resp[i].tle1,
           tle2: resp[i].tle2,
           rcs,
         });
-
-        tempObjData.push(satellite);
-        isAddedToCatalog = true;
       } catch (e) {
         errorManagerInstance.log(e);
       }
-
-      if (isAddedToCatalog) {
-        catalogManagerInstance.sccIndex[key] = tempObjData.length - 1;
-        if (resp[i].intlDes) {
-          catalogManagerInstance.cosparIndex[`${resp[i].intlDes}`] = tempObjData.length - 1;
-        }
-      }
     }
+  }
 
-    if (settingsManager.isNotionalDebris && resp[i].type === SpaceObjectType.DEBRIS) {
-      const notionalDebris = new Satellite({
-        id: 0,
-        name: `${resp[i].name} (1cm Notional)`,
-        tle1: resp[i].tle1,
-        tle2: resp[i].tle2,
-        sccNum: '',
-        type: SpaceObjectType.NOTIONAL,
-        source: 'Notional',
-        active: true,
-      });
+  /** Adds the 1 cm notional debris cloud for one debris row. */
+  private static addNotionalDebris_(row: KeepTrackTLEFile, tempObjData: BaseObject[], notionalSatNum: number): void {
+    const notionalDebris = new Satellite({
+      id: 0,
+      name: `${row.name} (1cm Notional)`,
+      tle1: row.tle1,
+      tle2: row.tle2,
+      sccNum: '',
+      type: SpaceObjectType.NOTIONAL,
+      source: 'Notional',
+      active: true,
+    });
 
-      for (let i = 0; i < 8; i++) {
-        if (tempObjData.length > settingsManager.maxNotionalDebris) {
-          break;
-        }
-        CatalogLoader.makeDebris(notionalDebris, 15 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -15 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 30 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -30 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 45 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -45 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 60 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -60 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 75 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -75 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 90 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -90 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 105 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -105 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 120 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -120 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 135 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -135 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 150 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -150 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 165 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -165 - Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, 180 + Math.random() * 15, notionalSatNum, tempObjData);
-        CatalogLoader.makeDebris(notionalDebris, -180 - Math.random() * 15, notionalSatNum, tempObjData);
+    for (let i = 0; i < 8; i++) {
+      if (tempObjData.length > settingsManager.maxNotionalDebris) {
+        break;
       }
+      CatalogLoader.makeDebris(notionalDebris, 15 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -15 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 30 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -30 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 45 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -45 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 60 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -60 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 75 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -75 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 90 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -90 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 105 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -105 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 120 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -120 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 135 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -135 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 150 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -150 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 165 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -165 - Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, 180 + Math.random() * 15, notionalSatNum, tempObjData);
+      CatalogLoader.makeDebris(notionalDebris, -180 - Math.random() * 15, notionalSatNum, tempObjData);
     }
   }
 
@@ -1634,34 +1799,7 @@ export class CatalogLoader {
 
       return;
     }
-    const asciiSatInfo = {
-      static: false,
-      missile: false,
-      active: true,
-      // Analyst-slot detection is by the legacy 90000-99999 numeric range.
-      // sccNum is already the canonical numeric form so parseInt works for
-      // alpha-5 inputs too (alpha-5 sats that land in the analyst range get
-      // labeled accordingly). Extended (7+ digit) IDs parse to large numbers
-      // and fall through to element.ON.
-      name: Number.parseInt(sccNum) >= 90000 && Number.parseInt(sccNum) <= 99999 ? `Analyst ${sccNum}` : element.ON,
-      type: element.OT,
-      country: 'Unknown',
-      rocket: 'Unknown',
-      site: 'Unknown',
-      sccNum,
-      tle1: element.TLE1,
-      tle2: element.TLE2,
-      source: settingsManager.dataSources.externalTLEs ? settingsManager.dataSources.externalTLEs.split('/')[2] : CatalogSource.TLE_TXT,
-      intlDes,
-      typ: 'sat', // TODO: What is this?
-      id: tempSatData.length,
-    };
-
-    if (settingsManager.dataSources.externalTLEs === 'https://storage.keeptrack.space/data/celestrak.txt') {
-      asciiSatInfo.source = CatalogSource.CELESTRAK;
-    }
-
-    asciiSatInfo.tle1 = CatalogLoader.applyConfidence_(asciiSatInfo.tle1, asciiSatInfo.source);
+    const asciiSatInfo = CatalogLoader.buildAsciiSatInfo_(element, sccNum, intlDes, tempSatData.length);
 
     catalogManagerInstance.sccIndex[sccNum] = tempSatData.length;
     catalogManagerInstance.cosparIndex[`${intlDes}`] = tempSatData.length;
@@ -1682,14 +1820,42 @@ export class CatalogLoader {
     }
   }
 
-  private static processAsciiCatalog_(asciiCatalog: AsciiTleSat[], catalogManagerInstance: CatalogManager, tempSatData: Satellite[]) {
-    if (settingsManager.dataSources.externalTLEs) {
-      if (settingsManager.dataSources.externalTLEs !== 'https://storage.keeptrack.space/data/celestrak.txt') {
-        errorManagerInstance.log(`Processing ${settingsManager.dataSources.externalTLEs}`);
-      }
-    } else {
-      errorManagerInstance.log('Processing ASCII Catalog');
+  /** Builds the satellite parameters for an ASCII catalog entry that is not yet in the catalog. */
+  private static buildAsciiSatInfo_(element: AsciiTleSat, sccNum: string, intlDes: string, id: number) {
+    const asciiSatInfo = {
+      static: false,
+      missile: false,
+      active: true,
+      // Analyst-slot detection is by the legacy 90000-99999 numeric range.
+      // sccNum is already the canonical numeric form so parseInt works for
+      // alpha-5 inputs too (alpha-5 sats that land in the analyst range get
+      // labeled accordingly). Extended (7+ digit) IDs parse to large numbers
+      // and fall through to element.ON.
+      name: Number.parseInt(sccNum) >= 90000 && Number.parseInt(sccNum) <= 99999 ? `Analyst ${sccNum}` : element.ON,
+      type: element.OT,
+      country: 'Unknown',
+      rocket: 'Unknown',
+      site: 'Unknown',
+      sccNum,
+      tle1: element.TLE1,
+      tle2: element.TLE2,
+      source: settingsManager.dataSources.externalTLEs ? settingsManager.dataSources.externalTLEs.split('/')[2] : CatalogSource.TLE_TXT,
+      intlDes,
+      typ: 'sat', // TODO: What is this?
+      id,
+    };
+
+    if (settingsManager.dataSources.externalTLEs === 'https://storage.keeptrack.space/data/celestrak.txt') {
+      asciiSatInfo.source = CatalogSource.CELESTRAK;
     }
+
+    asciiSatInfo.tle1 = CatalogLoader.applyConfidence_(asciiSatInfo.tle1, asciiSatInfo.source);
+
+    return asciiSatInfo;
+  }
+
+  private static processAsciiCatalog_(asciiCatalog: AsciiTleSat[], catalogManagerInstance: CatalogManager, tempSatData: Satellite[]) {
+    CatalogLoader.logAsciiCatalogSource_();
 
     // If asciiCatalog catalogue
     for (const element of asciiCatalog) {
@@ -1705,6 +1871,24 @@ export class CatalogLoader {
       CatalogLoader.processAsciiCatalogKnown_(catalogManagerInstance, element, tempSatData);
     }
 
+    tempSatData = CatalogLoader.reindexAfterExternal_(catalogManagerInstance, tempSatData);
+
+    return tempSatData;
+  }
+
+  /** Logs which ASCII catalog source is being processed. */
+  private static logAsciiCatalogSource_(): void {
+    if (settingsManager.dataSources.externalTLEs) {
+      if (settingsManager.dataSources.externalTLEs !== 'https://storage.keeptrack.space/data/celestrak.txt') {
+        errorManagerInstance.log(`Processing ${settingsManager.dataSources.externalTLEs}`);
+      }
+    } else {
+      errorManagerInstance.log('Processing ASCII Catalog');
+    }
+  }
+
+  /** Rebuilds the id and index tables after an external TLE source was merged; returns the (possibly filtered) list. */
+  private static reindexAfterExternal_(catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): Satellite[] {
     if (settingsManager.dataSources.externalTLEs) {
       if (settingsManager.dataSources.externalTLEsOnly) {
         tempSatData = tempSatData.filter((sat) => {
@@ -1746,53 +1930,63 @@ export class CatalogLoader {
       const canonicalKey = CatalogLoader.canonicalSccKey(element.SCC) ?? element.SCC.toString();
 
       if (typeof catalogManagerInstance.sccIndex[canonicalKey] !== 'undefined') {
-        const i = catalogManagerInstance.sccIndex[canonicalKey];
-
-        if (typeof tempSatData[i] === 'undefined') {
-          continue;
-        }
-        tempSatData[i].tle1 = CatalogLoader.applyConfidence_(element.TLE1, CatalogSource.EXTRA_JSON);
-        tempSatData[i].tle2 = element.TLE2 as TleLine2;
-        tempSatData[i].source = CatalogSource.EXTRA_JSON;
+        CatalogLoader.updateExtraSat_(element, canonicalKey, catalogManagerInstance, tempSatData);
       } else {
-        if (CatalogLoader.shouldSkipRegime_(element.TLE2)) {
-          continue;
-        }
-
-        const intlDes = CatalogLoader.parseIntlDes_(element.TLE1);
-        const extrasSatInfo = {
-          static: false,
-          missile: false,
-          active: true,
-          name: element.ON ?? 'Unknown',
-          type: element.OT ?? SpaceObjectType.UNKNOWN,
-          country: 'Unknown',
-          rocket: 'Unknown',
-          site: 'Unknown',
-          sccNum: element.SCC.toString(),
-          tle1: CatalogLoader.applyConfidence_(element.TLE1, CatalogSource.EXTRA_JSON),
-          tle2: element.TLE2 as TleLine2,
-          source: 'extra.json',
-          intlDes,
-          typ: 'sat', // TODO: What is this?
-          id: tempSatData.length,
-          vmag: element.vmag,
-        };
-
-        catalogManagerInstance.sccIndex[canonicalKey] = tempSatData.length;
-        catalogManagerInstance.cosparIndex[`${intlDes}`] = tempSatData.length;
-
-        const satellite = new Satellite({
-          ...extrasSatInfo,
-          tle1: extrasSatInfo.tle1,
-          tle2: extrasSatInfo.tle2,
-        });
-
-        satellite.id = tempSatData.length;
-
-        tempSatData.push(satellite);
+        CatalogLoader.addExtraSat_(element, canonicalKey, catalogManagerInstance, tempSatData);
       }
     }
+  }
+
+  /** Applies an extra.json entry to a satellite that is already in the catalog. */
+  private static updateExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): void {
+    const i = catalogManagerInstance.sccIndex[canonicalKey];
+
+    if (typeof tempSatData[i] === 'undefined') {
+      return;
+    }
+    tempSatData[i].tle1 = CatalogLoader.applyConfidence_(element.TLE1, CatalogSource.EXTRA_JSON);
+    tempSatData[i].tle2 = element.TLE2 as TleLine2;
+    tempSatData[i].source = CatalogSource.EXTRA_JSON;
+  }
+
+  /** Adds a satellite that only exists in extra.json. */
+  private static addExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): void {
+    if (CatalogLoader.shouldSkipRegime_(element.TLE2)) {
+      return;
+    }
+
+    const intlDes = CatalogLoader.parseIntlDes_(element.TLE1);
+    const extrasSatInfo = {
+      static: false,
+      missile: false,
+      active: true,
+      name: element.ON ?? 'Unknown',
+      type: element.OT ?? SpaceObjectType.UNKNOWN,
+      country: 'Unknown',
+      rocket: 'Unknown',
+      site: 'Unknown',
+      sccNum: element.SCC.toString(),
+      tle1: CatalogLoader.applyConfidence_(element.TLE1, CatalogSource.EXTRA_JSON),
+      tle2: element.TLE2 as TleLine2,
+      source: 'extra.json',
+      intlDes,
+      typ: 'sat', // TODO: What is this?
+      id: tempSatData.length,
+      vmag: element.vmag,
+    };
+
+    catalogManagerInstance.sccIndex[canonicalKey] = tempSatData.length;
+    catalogManagerInstance.cosparIndex[`${intlDes}`] = tempSatData.length;
+
+    const satellite = new Satellite({
+      ...extrasSatInfo,
+      tle1: extrasSatInfo.tle1,
+      tle2: extrasSatInfo.tle2,
+    });
+
+    satellite.id = tempSatData.length;
+
+    tempSatData.push(satellite);
   }
 
   private static processJsCatalog_(jsCatalog: JsSat[], catalogManagerInstance: CatalogManager, tempObjData: BaseObject[]) {
@@ -1821,52 +2015,57 @@ export class CatalogLoader {
         // The catalog elset wins unless it is stale and Vimpel's is newer.
         CatalogLoader.applyVimpelOverride_(tempObjData[existingIdx], element);
       } else {
-        // Check if the 8th character is 'V' for Vimpel
-        const isVimpel = element.TLE1[7] === 'V';
-
-        if (isVimpel) {
-          if (CatalogLoader.shouldSkipRegime_(element.TLE2)) {
-            continue;
-          }
-
-          const altId = element.TLE1.substring(9, 17).trim();
-          const jsSatInfo = {
-            static: false,
-            missile: false,
-            active: true,
-            name: `JSC Vimpel ${altId}`,
-            type: SpaceObjectType.DEBRIS,
-            country: 'Unknown',
-            rocket: 'Unknown',
-            site: 'Unknown',
-            sccNum: '',
-            TLE1: element.TLE1,
-            TLE2: element.TLE2,
-            source: CatalogSource.VIMPEL,
-            altId,
-            intlDes: '',
-            id: tempObjData.length,
-          };
-
-          try {
-            const satellite = new Satellite({
-              tle1: CatalogLoader.applyConfidence_(jsSatInfo.TLE1, CatalogSource.VIMPEL),
-              tle2: jsSatInfo.TLE2 as TleLine2,
-              ...jsSatInfo,
-            });
-
-            satellite.id = tempObjData.length;
-            // Never indexed into cosparIndex: the designator field holds the Vimpel id.
-            CatalogLoader.clearSyntheticVimpelIntlDes_(satellite);
-
-            tempObjData.push(satellite);
-          } catch (err) {
-            errorManagerInstance.info(`Skipping jsCatalog Vimpel entry (altId ${altId}): ${(err as Error).message}`);
-          }
-        } else {
-          errorManagerInstance.debug('Skipping non-Vimpel satellite in JSC Vimpel catalog');
-        }
+        CatalogLoader.addVimpelSat_(element, tempObjData);
       }
+    }
+  }
+
+  /** Adds a synthetic JSC Vimpel satellite (skipped when it is not a Vimpel row or its regime is filtered). */
+  private static addVimpelSat_(element: JsSat, tempObjData: BaseObject[]): void {
+    // Check if the 8th character is 'V' for Vimpel
+    const isVimpel = element.TLE1[7] === 'V';
+
+    if (isVimpel) {
+      if (CatalogLoader.shouldSkipRegime_(element.TLE2)) {
+        return;
+      }
+
+      const altId = element.TLE1.substring(9, 17).trim();
+      const jsSatInfo = {
+        static: false,
+        missile: false,
+        active: true,
+        name: `JSC Vimpel ${altId}`,
+        type: SpaceObjectType.DEBRIS,
+        country: 'Unknown',
+        rocket: 'Unknown',
+        site: 'Unknown',
+        sccNum: '',
+        TLE1: element.TLE1,
+        TLE2: element.TLE2,
+        source: CatalogSource.VIMPEL,
+        altId,
+        intlDes: '',
+        id: tempObjData.length,
+      };
+
+      try {
+        const satellite = new Satellite({
+          tle1: CatalogLoader.applyConfidence_(jsSatInfo.TLE1, CatalogSource.VIMPEL),
+          tle2: jsSatInfo.TLE2 as TleLine2,
+          ...jsSatInfo,
+        });
+
+        satellite.id = tempObjData.length;
+        // Never indexed into cosparIndex: the designator field holds the Vimpel id.
+        CatalogLoader.clearSyntheticVimpelIntlDes_(satellite);
+
+        tempObjData.push(satellite);
+      } catch (err) {
+        errorManagerInstance.info(`Skipping jsCatalog Vimpel entry (altId ${altId}): ${(err as Error).message}`);
+      }
+    } else {
+      errorManagerInstance.debug('Skipping non-Vimpel satellite in JSC Vimpel catalog');
     }
   }
 
@@ -1963,18 +2162,35 @@ export class CatalogLoader {
     const sma = CatalogLoader.EARTH_GM_ ** (1 / 3) / ((CatalogLoader.TAU_ * n) / CatalogLoader.SECONDS_PER_DAY_) ** (2 / 3);
     const apogee = sma * (1 + ecc) - CatalogLoader.EARTH_RADIUS_;
 
+    return CatalogLoader.classifyRegime_(apogee, ecc);
+  }
+
+  /** Maps apogee altitude (km) and eccentricity to a regime label. */
+  private static classifyRegime_(apogee: number, ecc: number): string {
     if (apogee < 400) {
       return 'vleo';
     }
     if (apogee < 6000) {
       return 'leo';
     }
+
+    return CatalogLoader.classifyBelowGeo_(apogee, ecc) ?? CatalogLoader.classifyGeoAndAbove_(apogee, ecc);
+  }
+
+  /** Classifies HEO and MEO; returns null when neither applies. */
+  private static classifyBelowGeo_(apogee: number, ecc: number): string | null {
     if (ecc >= 0.1 && apogee <= 39786) {
       return 'heo';
     }
     if (ecc < 0.1 && apogee >= 6000 && apogee < 34786) {
       return 'meo';
     }
+
+    return null;
+  }
+
+  /** Classifies GEO and above; falls back to 'unknown'. */
+  private static classifyGeoAndAbove_(apogee: number, ecc: number): string {
     if (ecc < 0.1 && apogee >= 34786 && apogee < 36786) {
       return 'geo';
     }

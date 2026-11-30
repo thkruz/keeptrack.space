@@ -68,25 +68,50 @@ export const getCountryDisplayName = (id: string): string => {
   }
 
   const codes = (countryCodeList as Record<string, string>)[id]?.split('|') ?? [];
+  const byCode = findLocalizedByCode_(id, codes, localized);
 
+  if (byCode !== null) {
+    return byCode;
+  }
+
+  return intlDisplayName_(id, codes);
+};
+
+/** Intl.DisplayNames name for an ISO alias or two-letter code, in the UI language; `id` when there is none. */
+const intlDisplayName_ = (id: string, codes: string[]): string => {
+  const lang = i18next.language || 'en';
+  const isoAlias = ISO_ALIASES_[id];
+
+  if (isoAlias) {
+    return regionNameInLanguage_(isoAlias, lang) ?? id;
+  }
+
+  return findIntlRegionName_([...codes, id], id, lang) ?? id;
+};
+
+/** The localized name of the code whose English label is `id`, or null when none matches. */
+const findLocalizedByCode_ = (id: string, codes: string[], localized: Record<string, string>): string | null => {
   for (const code of codes) {
     if (Object.hasOwn(localized, code) && t7e(`countries.${code}` as Parameters<typeof t7e>[0], { lng: 'en' }) === id) {
       return localized[code];
     }
   }
 
-  const lang = i18next.language || 'en';
-  const isoAlias = ISO_ALIASES_[id];
+  return null;
+};
 
-  if (isoAlias) {
-    try {
-      return new Intl.DisplayNames([lang], { type: 'region' }).of(isoAlias) ?? id;
-    } catch {
-      return id;
-    }
+/** Region name from Intl.DisplayNames, or null when it has none or Intl cannot resolve it. */
+const regionNameInLanguage_ = (code: string, lang: string): string | null => {
+  try {
+    return new Intl.DisplayNames([lang], { type: 'region' }).of(code) ?? null;
+  } catch {
+    return null;
   }
+};
 
-  for (const code of [...codes, id]) {
+/** First two-letter code that Intl names the same as `id` in English (or equals `id`), in the UI language. */
+const findIntlRegionName_ = (codes: string[], id: string, lang: string): string | null => {
+  for (const code of codes) {
     if (!/^[A-Z]{2}$/u.test(code)) {
       continue;
     }
@@ -99,7 +124,7 @@ export const getCountryDisplayName = (id: string): string => {
     }
   }
 
-  return id;
+  return null;
 };
 
 /**

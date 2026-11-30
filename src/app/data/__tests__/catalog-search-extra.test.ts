@@ -145,3 +145,24 @@ describe('CatalogSearch.findReentryObjects identity', () => {
     expect(CatalogSearch.findReentryObjects(objects, 2)).toEqual([objects[4], objects[3]]);
   });
 });
+
+describe('CatalogSearch.launchYearOf_', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const launchYearOf = (sat: unknown) => (CatalogSearch as any).launchYearOf_(sat);
+
+  it('reads the two-digit year from the launch date', () => {
+    expect(launchYearOf({ launchDate: '2018-05-01', tle1: '1 25544U 98067A   24001' })).toBe(18);
+  });
+
+  it('falls back to the TLE designator when the launch date is empty', () => {
+    expect(launchYearOf({ launchDate: '', tle1: '1 25544U 98067A   24001' })).toBe(98);
+  });
+
+  it('falls back to the TLE designator when the launch date is missing', () => {
+    expect(launchYearOf({ tle1: '1 25544U 98067A   24001' })).toBe(98);
+  });
+
+  it('returns -1 when the satellite is missing', () => {
+    expect(launchYearOf(undefined)).toBe(-1);
+  });
+});

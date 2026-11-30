@@ -135,27 +135,7 @@ export class CatalogExporter {
 
       satOnlyData.sort((a, b) => a.sccNum.localeCompare(b.sccNum, 'en', { numeric: true }));
       warnIfExtendedInTleTextExport_(satOnlyData);
-      for (const sat of satOnlyData) {
-        if (typeof sat.tle1 === 'undefined' || typeof sat.tle2 === 'undefined') {
-          continue;
-        }
-        if (isDeleteAnalysts && sat.country === 'ANALSAT') {
-          continue;
-        }
-        if (numberOfLines === 3) {
-          catalogTLE2.push(sat.name);
-        }
-
-        if (sat.tle1.includes('NO TLE')) {
-          errorManagerInstance.log(sat.sccNum);
-        }
-        if (sat.tle2.includes('NO TLE')) {
-          errorManagerInstance.log(sat.sccNum);
-        }
-
-        catalogTLE2.push(sat.tle1);
-        catalogTLE2.push(sat.tle2);
-      }
+      CatalogExporter.collectTle2Lines_(satOnlyData, catalogTLE2, numberOfLines, isDeleteAnalysts);
       const catalogTLE2Str = catalogTLE2.join('\n');
       const blob = new Blob([catalogTLE2Str], {
         type: 'text/plain;charset=utf-8',
@@ -183,20 +163,7 @@ export class CatalogExporter {
 
       satOnlyData.sort((a, b) => a.sccNum.localeCompare(b.sccNum, 'en', { numeric: true }));
       warnIfExtendedInTleTextExport_(satOnlyData);
-      for (const sat of satOnlyData) {
-        if (typeof sat.tle1 === 'undefined' || typeof sat.tle2 === 'undefined') {
-          continue;
-        }
-        if (isDeleteAnalysts && sat.country === 'ANALSAT') {
-          continue;
-        }
-        if (sat.tle1.includes('NO TLE') || sat.tle2.includes('NO TLE')) {
-          continue;
-        }
-
-        tleLines.push(sat.tle1);
-        tleLines.push(sat.tle2);
-      }
+      CatalogExporter.collectTceLines_(satOnlyData, tleLines, isDeleteAnalysts);
 
       const blob = new Blob([tleLines.join('\n')], {
         type: 'text/plain;charset=utf-8',
@@ -205,6 +172,47 @@ export class CatalogExporter {
       saveAs(blob, 'stkSatDb.tce');
     } catch {
       // intentionally empty
+    }
+  }
+
+  private static collectTle2Lines_(satOnlyData: Satellite[], catalogTLE2: string[], numberOfLines: number, isDeleteAnalysts: boolean) {
+    for (const sat of satOnlyData) {
+      if (typeof sat.tle1 === 'undefined' || typeof sat.tle2 === 'undefined') {
+        continue;
+      }
+      if (isDeleteAnalysts && sat.country === 'ANALSAT') {
+        continue;
+      }
+      if (numberOfLines === 3) {
+        catalogTLE2.push(sat.name);
+      }
+
+      if (sat.tle1.includes('NO TLE')) {
+        errorManagerInstance.log(sat.sccNum);
+      }
+      if (sat.tle2.includes('NO TLE')) {
+        errorManagerInstance.log(sat.sccNum);
+      }
+
+      catalogTLE2.push(sat.tle1);
+      catalogTLE2.push(sat.tle2);
+    }
+  }
+
+  private static collectTceLines_(satOnlyData: Satellite[], tleLines: string[], isDeleteAnalysts: boolean) {
+    for (const sat of satOnlyData) {
+      if (typeof sat.tle1 === 'undefined' || typeof sat.tle2 === 'undefined') {
+        continue;
+      }
+      if (isDeleteAnalysts && sat.country === 'ANALSAT') {
+        continue;
+      }
+      if (sat.tle1.includes('NO TLE') || sat.tle2.includes('NO TLE')) {
+        continue;
+      }
+
+      tleLines.push(sat.tle1);
+      tleLines.push(sat.tle2);
     }
   }
 }

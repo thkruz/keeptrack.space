@@ -48,6 +48,28 @@ import { isSyntheticVimpel } from './synthetic-vimpel';
  * // Filtering by 'shape'
  * const filteredByShape = CatalogSearch.shape(satData, 'shapeValue');
  */
+/** Fragments of these breakups count as launched in the breakup year (two digits). */
+const BREAKUPS_ = [
+  // 2007 Fengyun 1C ASAT Event
+  { designators: ['1999-025'], parents: ['1999-025A'], fromYear: 7 },
+  // 2009 Cosmos Iridium Collision
+  { designators: ['1993-036', '1997-051'], parents: ['1993-036A', '1997-051A'], fromYear: 9 },
+  // 2021 Cosmos 2542 ASAT Event
+  { designators: ['1982-092'], parents: ['1982-092A', '1982-092B'], fromYear: 21 },
+];
+
+interface OrbitBounds_ {
+  now: Date;
+  normalizedSatRaan: number;
+  raanMargin: number;
+  minRaan: number;
+  maxRaan: number;
+  minInclination: number;
+  maxInclination: number;
+  minPeriod: number;
+  maxPeriod: number;
+}
+
 export class CatalogSearch {
   /**
    * Filters the given array of Satellite based on the 'bus' property.
@@ -110,33 +132,37 @@ export class CatalogSearch {
     }
 
     return satData
-      .filter((s) => {
-        // Skip static objects
-        if (s.isStatic()) {
-          return false;
-        }
-
-        // Check inclination bounds
-        if (s.inclination < minInclination || s.inclination > maxInclination) {
-          return false;
-        }
-
-        // Check period bounds
-        if (s.period < minPeriod || s.period > maxPeriod) {
-          return false;
-        }
-
-        const normalizedSearchRaan = s.normalizeRaan(now);
-
-        // Handle RAAN wraparound case
-        if (normalizedSatRaan > 360 - RAAN_MARGIN || normalizedSatRaan < RAAN_MARGIN) {
-          return normalizedSearchRaan > minRaan || normalizedSearchRaan < maxRaan;
-        }
-
-        // Check RAAN bounds (normal case)
-        return !(normalizedSearchRaan < minRaan || normalizedSearchRaan > maxRaan);
-      })
+      .filter((s) => CatalogSearch.matchesOrbit_(s, { now, normalizedSatRaan, raanMargin: RAAN_MARGIN, minRaan, maxRaan, minInclination, maxInclination, minPeriod, maxPeriod }))
       .map((s) => s.id);
+  }
+
+  private static matchesOrbit_(s: Satellite, b: OrbitBounds_): boolean {
+    // Skip static objects
+    if (s.isStatic()) {
+      return false;
+    }
+
+    // Check inclination bounds
+    if (s.inclination < b.minInclination || s.inclination > b.maxInclination) {
+      return false;
+    }
+
+    // Check period bounds
+    if (s.period < b.minPeriod || s.period > b.maxPeriod) {
+      return false;
+    }
+
+    return CatalogSearch.raanInRange_(s.normalizeRaan(b.now), b);
+  }
+
+  private static raanInRange_(normalizedSearchRaan: number, b: OrbitBounds_): boolean {
+    // Handle RAAN wraparound case
+    if (b.normalizedSatRaan > 360 - b.raanMargin || b.normalizedSatRaan < b.raanMargin) {
+      return normalizedSearchRaan > b.minRaan || normalizedSearchRaan < b.maxRaan;
+    }
+
+    // Check RAAN bounds (normal case)
+    return !(normalizedSearchRaan < b.minRaan || normalizedSearchRaan > b.maxRaan);
   }
 
   /**
@@ -235,48 +261,52 @@ export class CatalogSearch {
         return false;
       }
 
-      // 2007 Fengyun 1C ASAT Event
-      if (sat.intlDes?.includes('1999-025')) {
-        if (sat.intlDes !== '1999-025A') {
-          if (yr >= 7 && yr < 57) {
-            return true;
-          }
+      const breakup = CatalogSearch.breakupVerdict_(sat, yr);
 
-          return false;
-        }
+      if (breakup !== null) {
+        return breakup;
       }
 
-      // 2009 Cosmos Iridium Collision
-      if (sat.intlDes?.includes('1993-036') || sat.intlDes?.includes('1997-051')) {
-        if (sat.intlDes !== '1993-036A' && sat.intlDes !== '1997-051A') {
-          if (yr >= 9 && yr < 57) {
-            return true;
-          }
-
-          return false;
-        }
-      }
-
-      // 2021 Cosmos 2542 ASAT Event
-      if (sat.intlDes?.includes('1982-092')) {
-        if (sat.intlDes !== '1982-092A' && sat.intlDes !== '1982-092B') {
-          if (yr >= 21 && yr < 57) {
-            return true;
-          }
-
-          return false;
-        }
-      }
-
-      const launchDate = sat?.launchDate !== '' ? sat?.launchDate : null;
-      const launchYear = launchDate?.slice(2, 4) ?? sat?.tle1.slice(9, 11) ?? '-1';
-
-      if (yr >= 57 && yr < 100) {
-        return Number.parseInt(launchYear) <= yr && Number.parseInt(launchYear) >= 57;
-      }
-
-      return Number.parseInt(launchYear) <= yr || Number.parseInt(launchYear) >= 57;
+      return CatalogSearch.launchedByYear_(sat, yr);
     });
+  }
+
+  /** Two-digit launch year from the launch date, falling back to the TLE designator, or -1 when neither exists. */
+  private static launchYearOf_(sat: Satellite): number {
+    const launchDate = sat?.launchDate !== '' ? sat?.launchDate : null;
+
+    return Number.parseInt(launchDate?.slice(2, 4) ?? sat?.tle1.slice(9, 11) ?? '-1');
+  }
+
+  /** True when the satellite's launch year (two digits) is at or before `yr`, with 57 to 99 read as 1957 to 1999. */
+  private static launchedByYear_(sat: Satellite, yr: number): boolean {
+    const launchYear = CatalogSearch.launchYearOf_(sat);
+
+    if (yr >= 57 && yr < 100) {
+      return launchYear <= yr && launchYear >= 57;
+    }
+
+    return launchYear <= yr || launchYear >= 57;
+  }
+
+  /**
+   * Fragments of the three known breakups count as launched in the breakup year. Returns that
+   * verdict, or null when the object is not a breakup fragment and the launch year applies.
+   */
+  private static breakupVerdict_(sat: Satellite, yr: number): boolean | null {
+    const des = sat.intlDes;
+
+    if (!des) {
+      return null;
+    }
+
+    for (const breakup of BREAKUPS_) {
+      if (breakup.designators.some((d) => des.includes(d)) && !breakup.parents.includes(des)) {
+        return yr >= breakup.fromYear && yr < 57;
+      }
+    }
+
+    return null;
   }
 
   /**

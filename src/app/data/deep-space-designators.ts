@@ -66,16 +66,8 @@ export abstract class DeepSpaceDesignators {
       return;
     }
 
-    const existing = (scc ? this.bySccNum_.get(scc) : null) ?? (intlDes ? this.byIntlDes_.get(intlDes) : null) ?? null;
-
-    if (existing) {
-      if (existing.kind === 'knownObject' && entry.kind !== 'knownObject') {
-        this.remove_(existing);
-      } else {
-        errorManagerInstance.log(`DeepSpaceDesignators: duplicate designator for "${entry.displayName}", ignoring`);
-
-        return;
-      }
+    if (!this.resolveExisting_(entry, scc, intlDes)) {
+      return;
     }
 
     if (scc) {
@@ -84,6 +76,28 @@ export abstract class DeepSpaceDesignators {
     if (intlDes) {
       this.byIntlDes_.set(intlDes, entry);
     }
+  }
+
+  /**
+   * Handles an already-registered designator. Returns false when the new entry must be
+   * rejected as a duplicate; a knownObject that the new entry replaces is removed and true returned.
+   */
+  private static resolveExisting_(entry: DeepSpaceDesignatorEntry, scc: string | null, intlDes: string | null): boolean {
+    const existing = (scc ? this.bySccNum_.get(scc) : null) ?? (intlDes ? this.byIntlDes_.get(intlDes) : null) ?? null;
+
+    if (!existing) {
+      return true;
+    }
+
+    if (existing.kind === 'knownObject' && entry.kind !== 'knownObject') {
+      this.remove_(existing);
+
+      return true;
+    }
+
+    errorManagerInstance.log(`DeepSpaceDesignators: duplicate designator for "${entry.displayName}", ignoring`);
+
+    return false;
   }
 
   /** Removes an entry from both indexes (used when upgrading a knownObject). */

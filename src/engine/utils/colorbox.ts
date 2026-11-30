@@ -41,6 +41,16 @@ export const openColorbox = (url: string, options: ColorboxOptions = {}): void =
   // A previous viewer may still be listening if it was closed without a click or Escape
   disposeListeners();
 
+  attachDismissListeners_(colorboxDom, colorboxHeader, options);
+  showColorboxContent_(colorboxDom, url, options);
+
+  if (options.title) {
+    setColorboxTitle(options.title);
+  }
+};
+
+/** Click outside the image and Escape close the viewer; both are removed again by disposeListeners. */
+const attachDismissListeners_ = (colorboxDom: HTMLElement, colorboxHeader: HTMLElement | null, options: ColorboxOptions): void => {
   const dismiss = (): void => {
     closeColorbox();
     if (options.callback) {
@@ -69,7 +79,10 @@ export const openColorbox = (url: string, options: ColorboxOptions = {}): void =
     colorboxDom.removeEventListener('click', handleClick);
     document.removeEventListener('keydown', handleKeydown, true);
   };
+};
 
+/** Shows the viewer and loads the image or iframe, sliding it in when ready. */
+const showColorboxContent_ = (colorboxDom: HTMLElement, url: string, options: ColorboxOptions): void => {
   showLoading(() => {
     colorboxDom.style.display = 'block';
     if (options.image) {
@@ -88,10 +101,6 @@ export const openColorbox = (url: string, options: ColorboxOptions = {}): void =
       });
     }
   }, -1);
-
-  if (options.title) {
-    setColorboxTitle(options.title);
-  }
 };
 
 export const closeColorbox = (): void => {

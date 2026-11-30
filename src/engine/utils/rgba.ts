@@ -26,6 +26,9 @@ export const hex2rgba = (hex: string): rgbaType => {
   return [r, g, b, 1];
 };
 
+/** True for a number from 0 to 1 (NaN fails both comparisons and is excluded explicitly). */
+const isUnitChannel_ = (value: number): boolean => !(value < 0 || value > 1 || isNaN(value));
+
 /**
  * Parses a string representation of an RGBA color code and returns an array of RGBA values.
  * @param str - The string representation of an RGBA color code to parse.
@@ -44,7 +47,7 @@ export const parseRgba = (str: string): [number, number, number, number] => {
   g = parseFloat(<string>g) / 255;
   b = parseFloat(<string>b) / 255;
   a = parseFloat(<string>a);
-  if (r < 0 || r > 1 || g < 0 || g > 1 || b < 0 || b > 1 || a < 0 || a > 1 || isNaN(r) || isNaN(g) || isNaN(b) || isNaN(a)) {
+  if ([r, g, b, a].some((channel) => !isUnitChannel_(channel as number))) {
     throw new Error('Invalid rgba input');
   }
 

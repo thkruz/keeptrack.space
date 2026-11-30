@@ -142,12 +142,17 @@ export const initialFramingDistanceKm = (radiusKm: Kilometers): Kilometers => Ma
  * (km) wins whenever it is larger. Objects without a model keep the catalog-derived floors, and the
  * result is never below them, so a CubeSat mesh can still be approached closely.
  */
+const isPositiveFinite_ = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const isUsableView_ = (view: { fovRad: number; aspect: number } | undefined): view is { fovRad: number; aspect: number } =>
+  !!view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect);
+
 export const modelAwareStandoffKm = (
   catalogRadiusKm: Kilometers | null,
   modelRadiusKm: number | null | undefined,
   view?: { fovRad: number; aspect: number }
 ): { minStandoff: Kilometers; framing: Kilometers } | null => {
-  const hasModel = typeof modelRadiusKm === 'number' && Number.isFinite(modelRadiusKm) && modelRadiusKm > 0;
+  const hasModel = isPositiveFinite_(modelRadiusKm);
 
   if (!hasModel && catalogRadiusKm === null) {
     return null;
@@ -157,7 +162,7 @@ export const modelAwareStandoffKm = (
   let framing = initialFramingDistanceKm(radiusKm);
 
   // Keep the whole bounding sphere inside the narrower of the vertical and horizontal FOV (aspect-aware).
-  if (hasModel && view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect)) {
+  if (hasModel && isUsableView_(view)) {
     const halfV = view.fovRad / 2;
     const halfH = Math.atan(Math.tan(halfV) * view.aspect);
     const halfMin = Math.min(halfV, halfH);
@@ -183,34 +188,28 @@ const isLeapYear_ = (dateIn: Date) => {
   return year % 100 !== 0 || year % 400 === 0;
 };
 
+const assertJdayInputs_ = (year: number, month: number, day: number, hour: number, minute: number, second: number): void => {
+  // Checked in order; the first failing rule throws.
+  const rules: [boolean, string][] = [
+    [year < 0 || month < 1 || day < 0 || hour < 0 || minute < 0 || second < 0, 'Invalid negative value'],
+    [month > 12, 'Invalid month value'],
+    [day > 31, 'Invalid day value'],
+    [hour > 23, 'Invalid hour value'],
+    [minute > 59, 'Invalid minute value'],
+    [second > 60, 'Invalid second value'],
+  ];
+  const failed = rules.find(([isInvalid]) => isInvalid);
+
+  if (failed) {
+    throw new Error(failed[1]);
+  }
+};
+
 /**
  * Calculate the julian day from a calendar date.
  */
 export const jday = (year: number, month: number, day: number, hour: number, minute: number, second: number): number => {
-  // Any negative values throw an error
-  if (year < 0 || month < 1 || day < 0 || hour < 0 || minute < 0 || second < 0) {
-    throw new Error('Invalid negative value');
-  }
-  // Validate month
-  if (month > 12) {
-    throw new Error('Invalid month value');
-  }
-  // Validate day
-  if (day > 31) {
-    throw new Error('Invalid day value');
-  }
-  // Validate hour
-  if (hour > 23) {
-    throw new Error('Invalid hour value');
-  }
-  // Validate minute
-  if (minute > 59) {
-    throw new Error('Invalid minute value');
-  }
-  // Validate second
-  if (second > 60) {
-    throw new Error('Invalid second value');
-  }
+  assertJdayInputs_(year, month, day, hour, minute, second);
 
   return (
     367.0 * year -

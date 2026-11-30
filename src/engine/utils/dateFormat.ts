@@ -201,6 +201,72 @@ const timezoneClip = /[^-+\dA-Z]/gu;
  */
 const pad = (num: number, length: number): string => String(num).padStart(length, '0');
 
+/** English ordinal suffix for a day of the month (1st, 2nd, 3rd, 4th, 11th ...). */
+const ordinalSuffix_ = (d: number): string => ['th', 'st', 'nd', 'rd'][d % 10 > 3 || (d % 100) - (d % 10) === 10 ? 0 : d % 10];
+
+/** Flags for the date part: day, month and year. */
+const dateFlags_ = (d: number, D: number, m: number, y: number): Partial<DateFormatFlags> => ({
+  d,
+  dd: pad(d, 2),
+  ddd: formats.i18n.dayNames[D],
+  dddd: formats.i18n.dayNames[D + 7],
+  m: m + 1,
+  mm: pad(m + 1, 2),
+  mmm: formats.i18n.monthNames[m],
+  mmmm: formats.i18n.monthNames[m + 12],
+  yy: String(y).slice(2),
+  yyyy: y,
+  S: ordinalSuffix_(d),
+});
+
+/** Flags for the time part: hours, minutes, seconds and milliseconds. */
+const timeFlags_ = (H: number, M: number, s: number, L: number): Partial<DateFormatFlags> => ({
+  h: H % 12 || 12,
+  hh: pad(H % 12 || 12, 2),
+  H,
+  HH: pad(H, 2),
+  M,
+  MM: pad(M, 2),
+  s,
+  ss: pad(s, 2),
+  l: pad(L, 3),
+  L: pad(L > 99 ? Math.round(L / 10) : L, 2),
+});
+
+/** Flags for am/pm markers. */
+const meridiemFlags_ = (H: number): Partial<DateFormatFlags> => ({
+  t: H < 12 ? 'a' : 'p',
+  tt: H < 12 ? 'am' : 'pm',
+  T: H < 12 ? 'A' : 'P',
+  TT: H < 12 ? 'AM' : 'PM',
+});
+
+/** Flags for the time zone name and offset. */
+const zoneFlags_ = (date: string | Date, utc: boolean, offsetMinutes: number): Partial<DateFormatFlags> => ({
+  Z: utc ? 'UTC' : ((String(date).match(timezone) || ['']).pop() ?? '').replace(timezoneClip, ''),
+  o: (offsetMinutes > 0 ? '-' : '+') + pad(Math.floor(Math.abs(offsetMinutes) / 60) * 100 + (Math.abs(offsetMinutes) % 60), 4),
+});
+
+const buildFlags_ = (dateObj: Date, date: string | Date, utc: boolean): DateFormatFlags => {
+  const getFunctionPrefix = utc ? 'getUTC' : 'get';
+  const d = dateObj[`${getFunctionPrefix}Date`]();
+  const D = dateObj[`${getFunctionPrefix}Day`]();
+  const m = dateObj[`${getFunctionPrefix}Month`]();
+  const y = dateObj[`${getFunctionPrefix}FullYear`]();
+  const H = dateObj[`${getFunctionPrefix}Hours`]();
+  const M = dateObj[`${getFunctionPrefix}Minutes`]();
+  const s = dateObj[`${getFunctionPrefix}Seconds`]();
+  const L = dateObj[`${getFunctionPrefix}Milliseconds`]();
+  const o = utc ? 0 : dateObj.getTimezoneOffset();
+
+  return {
+    ...dateFlags_(d, D, m, y),
+    ...timeFlags_(H, M, s, L),
+    ...meridiemFlags_(H),
+    ...zoneFlags_(date, utc, o),
+  } as DateFormatFlags;
+};
+
 /**
  * Formats a given date according to a specified mask.
  * @param date - The date to format. Can be a string or a Date object.
@@ -231,45 +297,7 @@ export const dateFormat = (date: string | Date, mask: string, utc = false) => {
     utc = true;
   }
 
-  const getFunctionPrefix = utc ? 'getUTC' : 'get';
-  const d = dateObj[`${getFunctionPrefix}Date`]();
-  const D = dateObj[`${getFunctionPrefix}Day`]();
-  const m = dateObj[`${getFunctionPrefix}Month`]();
-  const y = dateObj[`${getFunctionPrefix}FullYear`]();
-  const H = dateObj[`${getFunctionPrefix}Hours`]();
-  const M = dateObj[`${getFunctionPrefix}Minutes`]();
-  const s = dateObj[`${getFunctionPrefix}Seconds`]();
-  const L = dateObj[`${getFunctionPrefix}Milliseconds`]();
-  const o = utc ? 0 : dateObj.getTimezoneOffset();
-  const flags: DateFormatFlags = {
-    d,
-    dd: pad(d, 2),
-    ddd: formats.i18n.dayNames[D],
-    dddd: formats.i18n.dayNames[D + 7],
-    m: m + 1,
-    mm: pad(m + 1, 2),
-    mmm: formats.i18n.monthNames[m],
-    mmmm: formats.i18n.monthNames[m + 12],
-    yy: String(y).slice(2),
-    yyyy: y,
-    h: H % 12 || 12,
-    hh: pad(H % 12 || 12, 2),
-    H,
-    HH: pad(H, 2),
-    M,
-    MM: pad(M, 2),
-    s,
-    ss: pad(s, 2),
-    l: pad(L, 3),
-    L: pad(L > 99 ? Math.round(L / 10) : L, 2),
-    t: H < 12 ? 'a' : 'p',
-    tt: H < 12 ? 'am' : 'pm',
-    T: H < 12 ? 'A' : 'P',
-    TT: H < 12 ? 'AM' : 'PM',
-    Z: utc ? 'UTC' : ((String(date).match(timezone) || ['']).pop() ?? '').replace(timezoneClip, ''),
-    o: (o > 0 ? '-' : '+') + pad(Math.floor(Math.abs(o) / 60) * 100 + (Math.abs(o) % 60), 4),
-    S: ['th', 'st', 'nd', 'rd'][d % 10 > 3 || (d % 100) - (d % 10) === 10 ? 0 : d % 10],
-  };
+  const flags = buildFlags_(dateObj, date, utc);
 
   return mask.replace(token, ($0) => ($0 in flags ? flags[$0] : $0.slice(1, $0.length - 1)));
 };

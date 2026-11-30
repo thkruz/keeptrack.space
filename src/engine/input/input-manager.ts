@@ -187,7 +187,6 @@ export class InputManager {
    * WebGL Functions that we can't unit test for yet
    * *********************************************************************************************************************
    */
-  /* istanbul ignore next */
   public static clientWaitAsync(gl: WebGL2RenderingContext, sync: WebGLSync, flags: number, intervalMs: Milliseconds): Promise<string> {
     return new Promise((resolve, reject) => {
       // eslint-disable-next-line no-sync
@@ -209,7 +208,6 @@ export class InputManager {
     });
   }
 
-  /* istanbul ignore next */
   public static async getBufferSubDataAsync(
     gl: WebGL2RenderingContext,
     target: WebGL2RenderingContextBase['PIXEL_PACK_BUFFER'] | WebGLRenderingContextBase['ARRAY_BUFFER'],

@@ -312,6 +312,11 @@ export class SoundManager {
       return;
     }
 
+    this.stopWebAudio_(soundName, isFadeout);
+    this.stopHtmlAudio_(soundName, isFadeout);
+  }
+
+  private stopWebAudio_(soundName: SoundNames, isFadeout: boolean): void {
     // Stop Web Audio API sounds
     const playingSounds = this.playingSounds.get(soundName);
 
@@ -337,8 +342,9 @@ export class SoundManager {
       });
       this.playingSounds.set(soundName, []);
     }
+  }
 
-    // Stop HTML5 Audio sounds
+  private stopHtmlAudio_(soundName: SoundNames, isFadeout: boolean): void {
     const htmlAudio = this.htmlAudioElements.get(soundName);
 
     if (htmlAudio) {
@@ -399,16 +405,74 @@ export class SoundManager {
     }, interval);
   }
 
-  play(soundName: SoundNames) {
+  private canPlay_(): boolean {
     if (navigator.userActivation?.hasBeenActive === false) {
-      return;
+      return false;
     }
 
     if (this.isMute) {
-      return;
+      return false;
     }
 
     if (getEl('loading-screen', true)?.classList.contains('fullscreen')) {
+      return false;
+    }
+
+    return true;
+  }
+
+  private playChatter_(): void {
+    let random = Math.floor(Math.random() * 8) + 1;
+
+    if (random === this.currentChatterClip_) {
+      random++;
+      if (random > 8) {
+        random = 1;
+      }
+    }
+    const soundKey = `chatter${random}`;
+
+    this.stop(SoundNames.CHATTER, false);
+
+    // Use HTML5 Audio for chatter (better for longer sounds)
+    if (this.playWithHtmlAudio(soundKey)) {
+      const audio = this.htmlAudioElements.get(soundKey)!;
+
+      audio.addEventListener(
+        'ended',
+        () => {
+          this.nextChatter = setTimeout(() => {
+            this.play(SoundNames.CHATTER);
+          }, this.CHATTER_REPEAT_DELAY_MS);
+        },
+        { once: true }
+      );
+    }
+  }
+
+  /** Pick the clip for a sound name; null when the sound is rate limited. */
+  private resolveSoundKey_(soundName: SoundNames): string | null {
+    switch (soundName) {
+      case SoundNames.BEEP:
+        return `genericBeep${Math.floor(Math.random() * 3) + 1}`;
+      case SoundNames.WHOOSH:
+        return `whoosh${Math.floor(Math.random() * 8) + 1}`;
+      case SoundNames.ERROR:
+        if (this.lastLongAudioTime + this.LONG_AUDIO_COOLDOWN_MS > Date.now()) {
+          return null;
+        }
+        this.lastLongAudioTime = Date.now();
+
+        return `error${Math.floor(Math.random() * 2) + 1}`;
+      case SoundNames.CLICK:
+        return `click${Math.floor(Math.random() * this.maxClickClip_) + 1}`;
+      default:
+        return soundName;
+    }
+  }
+
+  play(soundName: SoundNames) {
+    if (!this.canPlay_()) {
       return;
     }
 
@@ -417,72 +481,18 @@ export class SoundManager {
       this.audioContext.resume();
     }
 
-    let random = 1;
-    let soundKey: string;
-    let volume: number;
+    if (soundName === SoundNames.CHATTER) {
+      this.playChatter_();
 
-    switch (soundName) {
-      case SoundNames.BEEP:
-        random = Math.floor(Math.random() * 3) + 1;
-        soundKey = `genericBeep${random}`;
-        volume = this.getVolumeForSound(soundKey);
-        break;
-
-      case SoundNames.WHOOSH:
-        random = Math.floor(Math.random() * 8) + 1;
-        soundKey = `whoosh${random}`;
-        volume = this.getVolumeForSound(soundKey);
-        break;
-
-      case SoundNames.ERROR:
-        if (this.lastLongAudioTime + this.LONG_AUDIO_COOLDOWN_MS > Date.now()) {
-          return;
-        }
-        this.lastLongAudioTime = Date.now();
-        random = Math.floor(Math.random() * 2) + 1;
-        soundKey = `error${random}`;
-        volume = this.getVolumeForSound(soundKey);
-        break;
-
-      case SoundNames.CLICK:
-        random = Math.floor(Math.random() * this.maxClickClip_) + 1;
-        soundKey = `click${random}`;
-        volume = this.getVolumeForSound(soundKey);
-        break;
-
-      case SoundNames.CHATTER:
-        random = Math.floor(Math.random() * 8) + 1;
-        if (random === this.currentChatterClip_) {
-          random++;
-          if (random > 8) {
-            random = 1;
-          }
-        }
-        soundKey = `chatter${random}`;
-
-        this.stop(SoundNames.CHATTER, false);
-
-        // Use HTML5 Audio for chatter (better for longer sounds)
-        if (this.playWithHtmlAudio(soundKey)) {
-          const audio = this.htmlAudioElements.get(soundKey)!;
-
-          audio.addEventListener(
-            'ended',
-            () => {
-              this.nextChatter = setTimeout(() => {
-                this.play(SoundNames.CHATTER);
-              }, this.CHATTER_REPEAT_DELAY_MS);
-            },
-            { once: true }
-          );
-        }
-
-        return;
-
-      default:
-        soundKey = soundName;
-        volume = this.getVolumeForSound(soundKey);
+      return;
     }
+
+    const soundKey = this.resolveSoundKey_(soundName);
+
+    if (soundKey === null) {
+      return;
+    }
+    const volume = this.getVolumeForSound(soundKey);
 
     // Try Web Audio API first, fallback to HTML5 Audio
     if (!this.playWithWebAudio(soundKey, volume)) {

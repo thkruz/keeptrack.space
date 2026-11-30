@@ -51,6 +51,40 @@ export interface PreparedEmbed {
   install: () => KeepTrackEmbed;
 }
 
+/** Logs when the host requested a different major API version than this build provides. */
+function warnOnApiMismatch(config: EmbedConfig | null): void {
+  if (config?.apiVersion !== undefined && String(config.apiVersion).split('.')[0] !== EMBED_API_VERSION.split('.')[0]) {
+    // eslint-disable-next-line no-console
+    console.error(`[keepTrackEmbed] host requested API ${String(config.apiVersion)} but this build provides ${EMBED_API_VERSION}; booting anyway.`);
+  }
+}
+
+/** Starts license verification; returns the verifier's own promise (no extra wrapper tick). */
+function requestVerification(config: EmbedConfig, deps: PrepareEmbedDeps, isProBuild: boolean): Promise<LicenseVerification> {
+  return (deps.verify ?? verifyLicense)(config.licenseKey, {
+    hostname: deps.hostname ?? window.location.hostname,
+    isProBuild,
+  });
+}
+
+/** Applies a verification result: strips Pro content for non-pro licenses and warns. Returns the stored status. */
+function applyLicenseResult(result: LicenseVerification, isProBuild: boolean, deps: PrepareEmbedDeps): EmbedLicenseStatus {
+  const { reason: _reason, ...status } = result;
+
+  if (status.edition !== 'pro' && isProBuild) {
+    stripProPlugins(deps.manifest ?? pluginManifest);
+    // The hero-mesh and solar-system packs load outside the manifest; gate them the same way
+    (deps.setProContent ?? setProContentAllowed)(false);
+  }
+  const warning = licenseWarning(result);
+
+  if (warning) {
+    (deps.warn ?? ((m: string) => console.warn(m)))(warning); // eslint-disable-line no-console
+  }
+
+  return status;
+}
+
 /**
  * Called from main.ts before KeepTrack.init(). Returns the settings override to boot with (the input
  * unchanged when not embedded).
@@ -61,10 +95,7 @@ export function prepareEmbed(baseOverride: SettingsOverrideLike | undefined, dep
   const isProBuild = deps.isProBuild ?? __IS_PRO__;
   let license: EmbedLicenseStatus = { state: 'missing', edition: isProBuild ? 'pro' : 'open' };
 
-  if (config?.apiVersion !== undefined && String(config.apiVersion).split('.')[0] !== EMBED_API_VERSION.split('.')[0]) {
-    // eslint-disable-next-line no-console
-    console.error(`[keepTrackEmbed] host requested API ${String(config.apiVersion)} but this build provides ${EMBED_API_VERSION}; booting anyway.`);
-  }
+  warnOnApiMismatch(config);
 
   const resolveLicense = async (): Promise<EmbedLicenseStatus> => {
     if (!config) {
@@ -73,26 +104,11 @@ export function prepareEmbed(baseOverride: SettingsOverrideLike | undefined, dep
     let result: LicenseVerification;
 
     try {
-      result = await (deps.verify ?? verifyLicense)(config.licenseKey, {
-        hostname: deps.hostname ?? window.location.hostname,
-        isProBuild,
-      });
+      result = await requestVerification(config, deps, isProBuild);
     } catch {
       result = { state: 'invalid', edition: 'open', reason: 'license verification failed' };
     }
-    const { reason: _reason, ...status } = result;
-
-    license = status;
-    if (status.edition !== 'pro' && isProBuild) {
-      stripProPlugins(deps.manifest ?? pluginManifest);
-      // The hero-mesh and solar-system packs load outside the manifest; gate them the same way
-      (deps.setProContent ?? setProContentAllowed)(false);
-    }
-    const warning = licenseWarning(result);
-
-    if (warning) {
-      (deps.warn ?? ((m: string) => console.warn(m)))(warning); // eslint-disable-line no-console
-    }
+    license = applyLicenseResult(result, isProBuild, deps);
 
     return license;
   };

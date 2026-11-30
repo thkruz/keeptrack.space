@@ -813,155 +813,21 @@ export class SearchManager {
 
     htmlStr += results.reduce((html, result) => {
       const obj = <Satellite | OemSatellite | MissileObject>satData[result.id];
-      const pos = dotsManagerInstance.positionData ? dotsManagerInstance.getCurrentPosition(Number(obj.id)) : null;
-      // OEM objects are placed on the main thread; a (0, 0, 0) slot between a cruncher message and the next frame is not a decay.
-      const isDecayed = !isNeverDecayed(obj) && pos?.x === 0 && pos?.y === 0 && pos?.z === 0;
-      const decayedClass = isDecayed ? ' search-result-decayed' : '';
 
-      html += `<div class="search-result${decayedClass}" data-obj-id="${obj.id}">`;
-      html += `<span class="search-type-badge">${searchTypeBadgeLabel(result.searchType)}</span>`;
-      // A module row carries a note that has to be readable in full, so it wraps instead of truncating.
-      html += result.searchType === SearchResultType.MODULE || isDocked(obj.id) ? '<div class="truncate-search search-module-row">' : '<div class="truncate-search">';
-
-      // Left half of search results. Every catalog string is escaped: names and ids can come from an external catalog (?tle=).
-      if (obj.isMissile()) {
-        html += escapeHtml(obj.name);
-      } else if (SearchManager.isNameHighlightType_(result.searchType)) {
-        // If the name matched - highlight it
-        html += SearchManager.highlightHtml_(obj.name, result.strIndex, result.patlen);
-      } else if (obj.isSatellite() && result.searchType === SearchResultType.ALT_NAME) {
-        // If the alternate name matched - highlight it
-        html += SearchManager.highlightHtml_((obj as Satellite).altName, result.strIndex, result.patlen);
-      } else if (result.searchType === SearchResultType.ALIAS) {
-        const alias = getSearchAlias(obj.id) ?? '';
-
-        // An alias matched: show the name, then the alias with the match highlighted
-        html += `${escapeHtml(obj.name)} (${SearchManager.highlightHtml_(alias, result.strIndex, result.patlen)})`;
-      } else if (result.searchType === SearchResultType.MODULE) {
-        // A merged station module matched: show the host row with a hint that the module is part of it
-        const hostLabel = getHostLabel(String((obj as Satellite).sccNum));
-        const hint = t7e('searchManager.moduleOf' as TranslationKey)
-          .replace('{module}', escapeHtml(`${result.moduleName ?? ''} ${result.moduleScc ?? ''}`.trim()))
-          .replace('{host}', escapeHtml(hostLabel));
-
-        html += `${escapeHtml(obj.name)} <span class="search-partial-badge search-module-note">${hint}</span>`;
-      } else {
-        // If not, just write the name
-        html += escapeHtml(obj.name);
-      }
-      html += SearchManager.dockedNoteHtml_(obj.id, result.searchType);
-      html += '</div>';
-      html += '<div class="search-result-scc">';
-
-      // Right half of search results
-      switch (result.searchType) {
-        case SearchResultType.NORAD_ID:
-          {
-            const sat = obj as Satellite;
-
-            // If the object number matched
-            result.strIndex = result.strIndex || 0;
-            result.patlen = result.patlen || 5;
-
-            html += SearchManager.highlightHtml_(sat.sccNum, result.strIndex, result.patlen);
-            if (result.partial) {
-              html += `<span class="search-partial-badge">${t7e('searchManager.partialMatch' as TranslationKey)}</span>`;
-            }
-          }
-          break;
-        case SearchResultType.NORAD_ID_A5:
-          {
-            const sat = obj as Satellite;
-            // strIndex/patlen refer to sccNum5, so render the alpha-5 form the user typed
-            const a5 = sat.sccNum5 ?? sat.sccNum;
-
-            result.strIndex = result.strIndex || 0;
-            result.patlen = result.patlen || 5;
-
-            html += SearchManager.highlightHtml_(a5, result.strIndex, result.patlen);
-            if (result.partial) {
-              html += `<span class="search-partial-badge">${t7e('searchManager.partialMatch' as TranslationKey)}</span>`;
-            }
-          }
-          break;
-        case SearchResultType.INTLDES:
-          {
-            const sat = obj as Satellite;
-            // If the international designator matched (synthetic JSC Vimpel objects have none)
-            const intlDes = sat.intlDes ?? '';
-
-            result.strIndex = result.strIndex || 0;
-            result.patlen = result.patlen || 5;
-
-            html += SearchManager.highlightHtml_(intlDes, result.strIndex, result.patlen);
-          }
-          break;
-        case SearchResultType.BUS:
-          {
-            const sat = obj as Satellite;
-            // If the object number matched
-
-            result.strIndex = result.strIndex || 0;
-            result.patlen = result.patlen || 5;
-
-            html += SearchManager.highlightHtml_(sat.bus, result.strIndex, result.patlen);
-          }
-          break;
-        case SearchResultType.LAUNCH_VEHICLE:
-          {
-            const sat = obj as Satellite;
-
-            result.strIndex = result.strIndex || 0;
-            result.patlen = result.patlen || 5;
-
-            html += SearchManager.highlightHtml_(sat.launchVehicle, result.strIndex, result.patlen);
-          }
-          break;
-        case SearchResultType.MISSILE:
-          {
-            const misl = obj as MissileObject;
-
-            html += escapeHtml(misl.desc);
-          }
-          break;
-        case SearchResultType.STAR:
-          html += t7e('searchManager.typeStar' as TranslationKey);
-          break;
-        case SearchResultType.SENSOR:
-          html += escapeHtml((obj as unknown as DetailedSensor).country ?? t7e('searchManager.typeSensor' as TranslationKey));
-          break;
-        case SearchResultType.LAUNCH_SITE:
-          html += escapeHtml((obj as unknown as LaunchSite).country ?? t7e('searchManager.typeLaunchSite' as TranslationKey));
-          break;
-        case SearchResultType.PLANET:
-          html += t7e('searchManager.typePlanet' as TranslationKey);
-          break;
-        default:
-          if (obj instanceof MissileObject) {
-            html += escapeHtml(obj.desc);
-          } else if (obj instanceof Star) {
-            html += t7e('searchManager.typeStar' as TranslationKey);
-          } else if (obj instanceof OemSatellite) {
-            // A NORAD id (mission catalog or OEM comment) is shown like any catalog row; otherwise the OEM OBJECT_ID.
-            html += escapeHtml((obj as OemSatellite).sccNum || ((obj as OemSatellite).OemDataBlocks[0]?.metadata.OBJECT_ID ?? ''));
-          } else {
-            html += escapeHtml((obj as Satellite).sccNum);
-          }
-          break;
-      }
-
-      html += '</div>';
-      if (isDecayed) {
-        html += `<div class="search-result-decayed-badge">${t7e('searchManager.decayed' as TranslationKey)}</div>`;
-      }
-      html += '</div>';
-
-      return html;
+      return html + SearchManager.resultRowHtml_(result, obj, dotsManagerInstance);
     }, '');
 
     if (resultsBox) {
       resultsBox.innerHTML = htmlStr;
     }
+    this.showResultsList_();
+
+    colorSchemeManagerInstance.isUseGroupColorScheme = true;
+    colorSchemeManagerInstance.calculateColorBuffers(true);
+  }
+
+  /** Keeps the info box positioned, slides the list in once, and folds the phone drawer away. */
+  private showResultsList_() {
     const satInfoboxDom = getEl('sat-infobox', true);
     const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox);
 
@@ -983,9 +849,167 @@ export class SearchManager {
     if (settingsManager.isMobileModeEnabled) {
       ServiceLocator.getUiManager()?.pluginDrawer?.close();
     }
+  }
 
-    colorSchemeManagerInstance.isUseGroupColorScheme = true;
-    colorSchemeManagerInstance.calculateColorBuffers(true);
+  private static isDecayed_(obj: Satellite | OemSatellite | MissileObject, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>): boolean {
+    const pos = dotsManagerInstance.positionData ? dotsManagerInstance.getCurrentPosition(Number(obj.id)) : null;
+
+    // OEM objects are placed on the main thread; a (0, 0, 0) slot between a cruncher message and the next frame is not a decay.
+    return !isNeverDecayed(obj) && pos?.x === 0 && pos?.y === 0 && pos?.z === 0;
+  }
+
+  /** One result row: type badge, name column and the right-hand column. */
+  private static resultRowHtml_(
+    result: SearchResult,
+    obj: Satellite | OemSatellite | MissileObject,
+    dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>
+  ): string {
+    const isDecayed = SearchManager.isDecayed_(obj, dotsManagerInstance);
+    const decayedClass = isDecayed ? ' search-result-decayed' : '';
+    let html = '';
+
+    html += `<div class="search-result${decayedClass}" data-obj-id="${obj.id}">`;
+    html += `<span class="search-type-badge">${searchTypeBadgeLabel(result.searchType)}</span>`;
+    // A module row carries a note that has to be readable in full, so it wraps instead of truncating.
+    html += result.searchType === SearchResultType.MODULE || isDocked(obj.id) ? '<div class="truncate-search search-module-row">' : '<div class="truncate-search">';
+
+    // Left half of search results. Every catalog string is escaped: names and ids can come from an external catalog (?tle=).
+    html += SearchManager.leftHalfHtml_(result, obj);
+    html += SearchManager.dockedNoteHtml_(obj.id, result.searchType);
+    html += '</div>';
+    html += '<div class="search-result-scc">';
+
+    // Right half of search results
+    html += SearchManager.rightHalfHtml_(result, obj);
+
+    html += '</div>';
+    if (isDecayed) {
+      html += `<div class="search-result-decayed-badge">${t7e('searchManager.decayed' as TranslationKey)}</div>`;
+    }
+    html += '</div>';
+
+    return html;
+  }
+
+  /** Name column of a result row, with the matched slice highlighted when the name (or alias) matched. */
+  private static leftHalfHtml_(result: SearchResult, obj: Satellite | OemSatellite | MissileObject): string {
+    if (obj.isMissile()) {
+      return escapeHtml(obj.name);
+    }
+    if (SearchManager.isNameHighlightType_(result.searchType)) {
+      // If the name matched - highlight it
+      return SearchManager.highlightHtml_(obj.name, result.strIndex, result.patlen);
+    }
+    if (obj.isSatellite() && result.searchType === SearchResultType.ALT_NAME) {
+      // If the alternate name matched - highlight it
+      return SearchManager.highlightHtml_((obj as Satellite).altName, result.strIndex, result.patlen);
+    }
+    if (result.searchType === SearchResultType.ALIAS) {
+      return SearchManager.aliasNameHtml_(result, obj);
+    }
+    if (result.searchType === SearchResultType.MODULE) {
+      return SearchManager.moduleNameHtml_(result, obj);
+    }
+
+    // If not, just write the name
+    return escapeHtml(obj.name);
+  }
+
+  private static aliasNameHtml_(result: SearchResult, obj: Satellite | OemSatellite | MissileObject): string {
+    const alias = getSearchAlias(obj.id) ?? '';
+
+    // An alias matched: show the name, then the alias with the match highlighted
+    return `${escapeHtml(obj.name)} (${SearchManager.highlightHtml_(alias, result.strIndex, result.patlen)})`;
+  }
+
+  private static moduleNameHtml_(result: SearchResult, obj: Satellite | OemSatellite | MissileObject): string {
+    // A merged station module matched: show the host row with a hint that the module is part of it
+    const hostLabel = getHostLabel(String((obj as Satellite).sccNum));
+    const hint = t7e('searchManager.moduleOf' as TranslationKey)
+      .replace('{module}', escapeHtml(`${result.moduleName ?? ''} ${result.moduleScc ?? ''}`.trim()))
+      .replace('{host}', escapeHtml(hostLabel));
+
+    return `${escapeHtml(obj.name)} <span class="search-partial-badge search-module-note">${hint}</span>`;
+  }
+
+  /** Right-hand column of a result row: the field that matched, or the type label. */
+  private static rightHalfHtml_(result: SearchResult, obj: Satellite | OemSatellite | MissileObject): string {
+    switch (result.searchType) {
+      case SearchResultType.NORAD_ID:
+      case SearchResultType.NORAD_ID_A5:
+      case SearchResultType.INTLDES:
+      case SearchResultType.BUS:
+      case SearchResultType.LAUNCH_VEHICLE:
+        return SearchManager.matchedFieldHtml_(result, obj as Satellite);
+      default:
+        return SearchManager.typeLabelHtml_(result.searchType, obj);
+    }
+  }
+
+  /** The text the search matched against for the id, designator, bus and launch-vehicle result types. */
+  private static matchedFieldText_(searchType: SearchResultType, sat: Satellite): string {
+    switch (searchType) {
+      case SearchResultType.NORAD_ID_A5:
+        // strIndex/patlen refer to sccNum5, so render the alpha-5 form the user typed
+        return sat.sccNum5 ?? sat.sccNum;
+      case SearchResultType.INTLDES:
+        // If the international designator matched (synthetic JSC Vimpel objects have none)
+        return sat.intlDes ?? '';
+      case SearchResultType.BUS:
+        return sat.bus;
+      case SearchResultType.LAUNCH_VEHICLE:
+        return sat.launchVehicle;
+      default:
+        // If the object number matched
+        return sat.sccNum;
+    }
+  }
+
+  private static matchedFieldHtml_(result: SearchResult, sat: Satellite): string {
+    const text = SearchManager.matchedFieldText_(result.searchType, sat);
+
+    result.strIndex = result.strIndex || 0;
+    result.patlen = result.patlen || 5;
+
+    let html = SearchManager.highlightHtml_(text, result.strIndex, result.patlen);
+
+    if ((result.searchType === SearchResultType.NORAD_ID || result.searchType === SearchResultType.NORAD_ID_A5) && result.partial) {
+      html += `<span class="search-partial-badge">${t7e('searchManager.partialMatch' as TranslationKey)}</span>`;
+    }
+
+    return html;
+  }
+
+  private static typeLabelHtml_(searchType: SearchResultType, obj: Satellite | OemSatellite | MissileObject): string {
+    switch (searchType) {
+      case SearchResultType.MISSILE:
+        return escapeHtml((obj as MissileObject).desc);
+      case SearchResultType.STAR:
+        return t7e('searchManager.typeStar' as TranslationKey);
+      case SearchResultType.SENSOR:
+        return escapeHtml((obj as unknown as DetailedSensor).country ?? t7e('searchManager.typeSensor' as TranslationKey));
+      case SearchResultType.LAUNCH_SITE:
+        return escapeHtml((obj as unknown as LaunchSite).country ?? t7e('searchManager.typeLaunchSite' as TranslationKey));
+      case SearchResultType.PLANET:
+        return t7e('searchManager.typePlanet' as TranslationKey);
+      default:
+        return SearchManager.defaultRightHtml_(obj);
+    }
+  }
+
+  private static defaultRightHtml_(obj: Satellite | OemSatellite | MissileObject): string {
+    if (obj instanceof MissileObject) {
+      return escapeHtml(obj.desc);
+    }
+    if (obj instanceof Star) {
+      return t7e('searchManager.typeStar' as TranslationKey);
+    }
+    if (obj instanceof OemSatellite) {
+      // A NORAD id (mission catalog or OEM comment) is shown like any catalog row; otherwise the OEM OBJECT_ID.
+      return escapeHtml((obj as OemSatellite).sccNum || ((obj as OemSatellite).OemDataBlocks[0]?.metadata.OBJECT_ID ?? ''));
+    }
+
+    return escapeHtml((obj as Satellite).sccNum);
   }
 
   toggleSearch() {

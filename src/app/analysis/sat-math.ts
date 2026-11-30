@@ -416,20 +416,32 @@ export abstract class SatMath {
 
   /** Legacy az/el/range box test (primary and secondary face), without the horizon mask. */
   private static isInSectorBox_(sensor: DetailedSensor, az: Degrees, el: Degrees, rng: Kilometers): boolean {
-    // Each face decides for itself whether its azimuth window runs through north (min > max)
-    const inAz = (min: number, max: number) => (min > max ? az >= min || az <= max : az >= min && az <= max);
+    const primary = { minAz: sensor.minAz, maxAz: sensor.maxAz, minEl: sensor.minEl, maxEl: sensor.maxEl, minRng: sensor.minRng, maxRng: sensor.maxRng };
 
-    if (inAz(sensor.minAz, sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) {
+    if (SatMath.isInFace_(primary, az, el, rng)) {
       return true;
     }
 
-    return (
-      inAz(sensor.minAz2 as number, sensor.maxAz2 as number) &&
-      el >= (sensor.minEl2 as number) &&
-      el <= (sensor.maxEl2 as number) &&
-      rng <= (sensor.maxRng2 as number) &&
-      rng >= (sensor.minRng2 as number)
-    );
+    const secondary = {
+      minAz: sensor.minAz2 as number,
+      maxAz: sensor.maxAz2 as number,
+      minEl: sensor.minEl2 as number,
+      maxEl: sensor.maxEl2 as number,
+      minRng: sensor.minRng2 as number,
+      maxRng: sensor.maxRng2 as number,
+    };
+
+    return SatMath.isInFace_(secondary, az, el, rng);
+  }
+
+  /** Azimuth window test; a window whose min is above its max runs through north. */
+  private static isAzInWindow_(az: number, min: number, max: number): boolean {
+    return min > max ? az >= min || az <= max : az >= min && az <= max;
+  }
+
+  /** One face of the az/el/range box. A face whose azimuth min is above its max runs through north. */
+  private static isInFace_(face: { minAz: number; maxAz: number; minEl: number; maxEl: number; minRng: number; maxRng: number }, az: number, el: number, rng: number): boolean {
+    return SatMath.isAzInWindow_(az, face.minAz, face.maxAz) && el >= face.minEl && el <= face.maxEl && rng <= face.maxRng && rng >= face.minRng;
   }
 
   /**

@@ -36,7 +36,7 @@ import {
   PLANETS,
   satellitesOf,
 } from './planets-bodies';
-import { getBodyViewConfig } from './planets-core';
+import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
@@ -320,6 +320,10 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // guards so rejected/unloaded bodies never count.
     EventBus.getInstance().emit(EventBusEvent.celestialBodySelected, planetName);
 
+    this.applyBodyView_(planetName, view, selectedBody);
+  }
+
+  private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBody | null): void {
     if (view.clearLines) {
       ServiceLocator.getLineManager().clear();
     }
@@ -424,6 +428,26 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     this.updateActiveBody_();
   }
 
+  private static collectParentsOfMatches_(matches: Set<HTMLElement>): Set<string> {
+    const parentsOfMatches = new Set<string>();
+
+    for (const row of matches) {
+      if (row.dataset.parent) {
+        parentsOfMatches.add(row.dataset.parent);
+      }
+    }
+
+    return parentsOfMatches;
+  }
+
+  private static showMatchingRows_(rows: HTMLElement[], matches: Set<HTMLElement>, parentsOfMatches: Set<string>): void {
+    for (const row of rows) {
+      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
+
+      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
+    }
+  }
+
   /**
    * Filter the body rows by display name; hide sections that end up empty. A moon that matches
    * keeps its planet's row visible too ("Titan" alone does not say where it is), and an empty
@@ -439,19 +463,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const q = query.trim().toLowerCase();
     const rows = Array.from(contentEl.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));
     const matches = new Set(rows.filter((row) => q === '' || (row.dataset.planetName ?? '').includes(q)));
-    const parentsOfMatches = new Set<string>();
 
-    for (const row of matches) {
-      if (row.dataset.parent) {
-        parentsOfMatches.add(row.dataset.parent);
-      }
-    }
-
-    for (const row of rows) {
-      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
-
-      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
-    }
+    PlanetsMenuPlugin.showMatchingRows_(rows, matches, PlanetsMenuPlugin.collectParentsOfMatches_(matches));
 
     contentEl.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
       const sectionRows = Array.from(section.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));

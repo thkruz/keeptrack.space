@@ -326,27 +326,34 @@ export class TourEngine {
         return;
       }
       // Let the triggering interaction settle before moving the spotlight
-      setTimeout(() => {
-        if (verify && !verify()) {
-          return;
-        }
-        if (!this.isActive || this.currentStep !== step || this.isDwelling_) {
-          return;
-        }
-
-        this.options_.onStepActionDone?.(step, this.assistedStep_ === step);
-
-        const dwellMs = step.advanceOn?.dwellMs ?? 0;
-
-        if (dwellMs > 0) {
-          this.beginDwell_(step, dwellMs);
-        } else {
-          this.next('action');
-        }
-      }, ADVANCE_SETTLE_MS);
+      setTimeout(() => this.completeAdvance_(step, verify), ADVANCE_SETTLE_MS);
     };
     this.advanceEvent_ = event;
     EventBus.getInstance().on(event, this.advanceCb_);
+  }
+
+  private canCompleteAdvance_(step: TourStep, verify: (() => boolean) | undefined): boolean {
+    if (verify && !verify()) {
+      return false;
+    }
+
+    return this.isActive && this.currentStep === step && !this.isDwelling_;
+  }
+
+  private completeAdvance_(step: TourStep, verify: (() => boolean) | undefined): void {
+    if (!this.canCompleteAdvance_(step, verify)) {
+      return;
+    }
+
+    this.options_.onStepActionDone?.(step, this.assistedStep_ === step);
+
+    const dwellMs = step.advanceOn?.dwellMs ?? 0;
+
+    if (dwellMs > 0) {
+      this.beginDwell_(step, dwellMs);
+    } else {
+      this.next('action');
+    }
   }
 
   private clearAdvanceSubscription_(): void {
@@ -477,6 +484,22 @@ export class TourEngine {
       return;
     }
 
+    this.popoverEl_.innerHTML = this.buildPopoverHtml_(step);
+
+    this.popoverEl_.setAttribute('aria-labelledby', 'kt-tour-title');
+    this.popoverEl_.setAttribute('aria-describedby', 'kt-tour-body');
+    this.rootEl_.classList.toggle('kt-tour-card-mode', this.isCardStep_(step));
+    this.popoverEl_.setAttribute('aria-modal', String(this.isCardStep_(step)));
+    if (this.isCardStep_(step)) {
+      ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
+    }
+    this.wireButtons_(step);
+    this.position_(step, true);
+    this.popoverEl_.focus({ preventScroll: true });
+    step.onRender?.(this.popoverEl_);
+  }
+
+  private buildPopoverHtml_(step: TourStep): string {
     const total = this.steps_.length;
     const dots = Array.from({ length: total }, (_, i) => {
       const cls = i === this.index_ ? 'kt-tour-dot kt-tour-dot-active' : 'kt-tour-dot';
@@ -485,32 +508,10 @@ export class TourEngine {
     }).join('');
 
     const stepLabel = this.options_.texts.stepLabel.replace('{current}', String(this.index_ + 1)).replace('{total}', String(total));
-
-    // A hint-deferred action button starts hidden; scheduleHintReveal_ shows it
-    const actionHiddenCls = step.advanceOn?.timeoutHintMs ? ' start-hidden' : '';
-    const actionHtml = step.actionButton
-      ? `<button type="button" class="kt-tour-btn kt-tour-btn-action${actionHiddenCls}" data-tour-action="do-it">${step.actionButton.label}</button>`
-      : '';
-
-    let buttonsHtml: string;
-
-    if (step.buttons) {
-      buttonsHtml = step.buttons
-        .map((btn) => {
-          const cls = btn.isPrimary ? 'kt-tour-btn kt-tour-btn-primary' : 'kt-tour-btn';
-
-          return `<button type="button" class="${cls}" data-tour-button="${btn.id}">${btn.label}</button>`;
-        })
-        .join('');
-    } else {
-      const backHtml = this.index_ > 0 ? `<button type="button" class="kt-tour-btn" data-tour-action="back">${this.options_.texts.back}</button>` : '';
-
-      buttonsHtml = `${backHtml}${actionHtml}<button type="button" class="kt-tour-btn kt-tour-btn-primary" data-tour-action="next">${this.options_.texts.next}</button>`;
-    }
-
+    const buttonsHtml = this.buildButtonsHtml_(step);
     const skipHtml = step.buttons ? '' : `<button type="button" class="kt-tour-skip-link" data-tour-action="skip">${this.options_.texts.skip}</button>`;
 
-    this.popoverEl_.innerHTML =
+    return (
       '<div class="kt-tour-popover-header">' +
       `<span class="kt-tour-popover-title" id="kt-tour-title">${step.title}</span>${step.buttons ? '' : `<span class="kt-tour-step-label">${stepLabel}</span>`}</div>` +
       `<div class="kt-tour-popover-body" id="kt-tour-body">${step.body}</div>${step.extraHtml ?? ''}<div class="kt-tour-confirm-skip start-hidden">` +
@@ -520,19 +521,29 @@ export class TourEngine {
       '</div>' +
       `<div class="kt-tour-popover-footer"><div class="kt-tour-dots">${step.buttons ? '' : dots}</div>` +
       `<div class="kt-tour-buttons">${buttonsHtml}</div></div>` +
-      `<div class="kt-tour-skip-row">${skipHtml}</div>`;
+      `<div class="kt-tour-skip-row">${skipHtml}</div>`
+    );
+  }
 
-    this.popoverEl_.setAttribute('aria-labelledby', 'kt-tour-title');
-    this.popoverEl_.setAttribute('aria-describedby', 'kt-tour-body');
-    this.rootEl_.classList.toggle('kt-tour-card-mode', step.kind === 'card' || !step.target);
-    this.popoverEl_.setAttribute('aria-modal', String(step.kind === 'card' || !step.target));
-    if (step.kind === 'card' || !step.target) {
-      ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
+  private buildButtonsHtml_(step: TourStep): string {
+    if (step.buttons) {
+      return step.buttons
+        .map((btn) => {
+          const cls = btn.isPrimary ? 'kt-tour-btn kt-tour-btn-primary' : 'kt-tour-btn';
+
+          return `<button type="button" class="${cls}" data-tour-button="${btn.id}">${btn.label}</button>`;
+        })
+        .join('');
     }
-    this.wireButtons_(step);
-    this.position_(step, true);
-    this.popoverEl_.focus({ preventScroll: true });
-    step.onRender?.(this.popoverEl_);
+
+    // A hint-deferred action button starts hidden; scheduleHintReveal_ shows it
+    const actionHiddenCls = step.advanceOn?.timeoutHintMs ? ' start-hidden' : '';
+    const actionHtml = step.actionButton
+      ? `<button type="button" class="kt-tour-btn kt-tour-btn-action${actionHiddenCls}" data-tour-action="do-it">${step.actionButton.label}</button>`
+      : '';
+    const backHtml = this.index_ > 0 ? `<button type="button" class="kt-tour-btn" data-tour-action="back">${this.options_.texts.back}</button>` : '';
+
+    return `${backHtml}${actionHtml}<button type="button" class="kt-tour-btn kt-tour-btn-primary" data-tour-action="next">${this.options_.texts.next}</button>`;
   }
 
   private wireButtons_(step: TourStep): void {
@@ -542,31 +553,7 @@ export class TourEngine {
 
     this.popoverEl_.querySelectorAll('[data-tour-action]').forEach((el) => {
       el.addEventListener('click', () => {
-        const action = (el as HTMLElement).dataset.tourAction;
-
-        switch (action) {
-          case 'next':
-            this.next();
-            break;
-          case 'back':
-            this.back();
-            break;
-          case 'skip':
-            this.toggleSkipConfirm_(true);
-            break;
-          case 'confirm-skip':
-            this.skipTour();
-            break;
-          case 'cancel-skip':
-            this.toggleSkipConfirm_(false);
-            break;
-          case 'do-it':
-            this.assistedStep_ = step;
-            step.actionButton?.action();
-            break;
-          default:
-            break;
-        }
+        this.runTourAction_((el as HTMLElement).dataset.tourAction, step);
       });
     });
 
@@ -579,6 +566,32 @@ export class TourEngine {
         }
       });
     });
+  }
+
+  private runTourAction_(action: string | undefined, step: TourStep): void {
+    switch (action) {
+      case 'next':
+        this.next();
+        break;
+      case 'back':
+        this.back();
+        break;
+      case 'skip':
+        this.toggleSkipConfirm_(true);
+        break;
+      case 'confirm-skip':
+        this.skipTour();
+        break;
+      case 'cancel-skip':
+        this.toggleSkipConfirm_(false);
+        break;
+      case 'do-it':
+        this.assistedStep_ = step;
+        step.actionButton?.action();
+        break;
+      default:
+        break;
+    }
   }
 
   private toggleSkipConfirm_(show: boolean): void {
@@ -635,24 +648,20 @@ export class TourEngine {
   }
 
   private position_(step: TourStep, isForce: boolean): void {
-    if (!this.rootEl_ || !this.popoverEl_ || !this.ringEl_) {
+    if (!this.hasLayoutEls_()) {
       return;
     }
 
     const targetEl = step.target?.() ?? null;
 
-    if (step.kind === 'card' || !step.target) {
+    if (this.isCardStep_(step)) {
       this.applyCardLayout_();
 
       return;
     }
 
     if (!targetEl?.isConnected) {
-      // While dwelling the step is already advancing; a target hidden behind
-      // the just-opened result must not trigger the missing-target skip.
-      if (!this.isDwelling_) {
-        this.handleMissingTarget_(step);
-      }
+      this.handleDetachedTarget_(step);
 
       return;
     }
@@ -661,19 +670,39 @@ export class TourEngine {
 
     const rect = targetEl.getBoundingClientRect();
 
-    if (
-      !isForce &&
-      this.lastRect_ &&
-      rect.top === this.lastRect_.top &&
-      rect.left === this.lastRect_.left &&
-      rect.width === this.lastRect_.width &&
-      rect.height === this.lastRect_.height
-    ) {
+    if (this.isRectUnchanged_(rect, isForce)) {
       return;
     }
 
     this.lastRect_ = rect;
     this.applySpotlightLayout_(rect, step);
+  }
+
+  private hasLayoutEls_(): boolean {
+    return !!this.rootEl_ && !!this.popoverEl_ && !!this.ringEl_;
+  }
+
+  private isCardStep_(step: TourStep | null): boolean {
+    return step?.kind === 'card' || !step?.target;
+  }
+
+  private handleDetachedTarget_(step: TourStep): void {
+    // While dwelling the step is already advancing; a target hidden behind
+    // the just-opened result must not trigger the missing-target skip.
+    if (!this.isDwelling_) {
+      this.handleMissingTarget_(step);
+    }
+  }
+
+  private isRectUnchanged_(rect: DOMRect, isForce: boolean): boolean {
+    return (
+      !isForce &&
+      !!this.lastRect_ &&
+      rect.top === this.lastRect_.top &&
+      rect.left === this.lastRect_.left &&
+      rect.width === this.lastRect_.width &&
+      rect.height === this.lastRect_.height
+    );
   }
 
   private handleMissingTarget_(step: TourStep): void {
@@ -744,6 +773,20 @@ export class TourEngine {
     this.positionPopover_(rect, step.placement ?? 'auto');
   }
 
+  private anchorPopover_(side: 'top' | 'bottom' | 'left' | 'right' | 'auto', rect: DOMRect, popRect: DOMRect): { left: number; top: number } {
+    switch (side) {
+      case 'right':
+        return { left: rect.right + POPOVER_GAP_PX, top: rect.top + rect.height / 2 - popRect.height / 2 };
+      case 'left':
+        return { left: rect.left - POPOVER_GAP_PX - popRect.width, top: rect.top + rect.height / 2 - popRect.height / 2 };
+      case 'top':
+        return { left: rect.left + rect.width / 2 - popRect.width / 2, top: rect.top - POPOVER_GAP_PX - popRect.height };
+      case 'bottom':
+      default:
+        return { left: rect.left + rect.width / 2 - popRect.width / 2, top: rect.bottom + POPOVER_GAP_PX };
+    }
+  }
+
   private positionPopover_(rect: DOMRect, placement: 'top' | 'bottom' | 'left' | 'right' | 'auto'): void {
     if (!this.popoverEl_) {
       return;
@@ -771,28 +814,7 @@ export class TourEngine {
       side = (['right', 'bottom', 'left', 'top'] as const).find((s) => fits[s]) ?? 'bottom';
     }
 
-    let left: number;
-    let top: number;
-
-    switch (side) {
-      case 'right':
-        left = rect.right + POPOVER_GAP_PX;
-        top = rect.top + rect.height / 2 - popRect.height / 2;
-        break;
-      case 'left':
-        left = rect.left - POPOVER_GAP_PX - popRect.width;
-        top = rect.top + rect.height / 2 - popRect.height / 2;
-        break;
-      case 'top':
-        left = rect.left + rect.width / 2 - popRect.width / 2;
-        top = rect.top - POPOVER_GAP_PX - popRect.height;
-        break;
-      case 'bottom':
-      default:
-        left = rect.left + rect.width / 2 - popRect.width / 2;
-        top = rect.bottom + POPOVER_GAP_PX;
-        break;
-    }
+    let { left, top } = this.anchorPopover_(side, rect, popRect);
 
     left = Math.min(Math.max(left, VIEWPORT_MARGIN_PX), window.innerWidth - popRect.width - VIEWPORT_MARGIN_PX);
     top = Math.min(Math.max(top, VIEWPORT_MARGIN_PX), window.innerHeight - popRect.height - VIEWPORT_MARGIN_PX);
@@ -806,61 +828,90 @@ export class TourEngine {
   // ---------------------------------------------------------------------------
 
   private onKeyDown_(evt: KeyboardEvent): void {
-    if (!this.isActive || this.hasForegroundHelp_()) {
-      return;
-    }
-    // An Escape already handled in front of the tour (the command palette closes on it) is not a tour skip.
-    if (evt.key === 'Escape' && evt.defaultPrevented) {
+    if (this.shouldIgnoreKey_(evt)) {
       return;
     }
 
     const step = this.currentStep;
-    const centered = step?.kind === 'card' || !step?.target;
-    const withinPopover = this.popoverEl_?.contains(evt.target as Node);
+    const centered = this.isCardStep_(step);
 
     if (evt.key === 'Tab' && centered && this.popoverEl_) {
-      const focusable = Array.from(this.popoverEl_.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex="0"]')).filter(
-        (element) => !element.closest('.start-hidden') && !(element as HTMLButtonElement).disabled
-      );
-      const first = focusable[0];
-      const last = focusable.at(-1);
-
-      if (!first || (evt.shiftKey && (document.activeElement === first || document.activeElement === this.popoverEl_)) || (!evt.shiftKey && document.activeElement === last)) {
-        evt.preventDefault();
-        (evt.shiftKey ? last : first)?.focus();
-      } else if (!withinPopover) {
-        evt.preventDefault();
-        first.focus();
-      }
-      evt.stopImmediatePropagation();
+      this.trapTab_(evt, this.popoverEl_, this.isWithinPopover_(evt));
 
       return;
     }
-    // The spotlight target keeps its normal controls; keys owned by the card
-    // or its popover must never also move the underlying camera/time/drawer.
-    if (centered || withinPopover) {
-      evt.stopImmediatePropagation();
-    }
+
+    this.stopOwnedKey_(evt, centered || this.isWithinPopover_(evt));
 
     if (evt.key === 'Escape') {
-      evt.preventDefault();
-      evt.stopPropagation();
-
-      if (step?.buttons) {
-        const escId = step.escButtonId ?? step.buttons.at(-1)?.id;
-
-        if (escId) {
-          this.options_.onCustomButton?.(step.id, escId);
-        }
-      } else if (this.isConfirmingSkip_) {
-        this.skipTour();
-      } else {
-        this.toggleSkipConfirm_(true);
-      }
+      this.handleEscape_(evt, step);
 
       return;
     }
 
+    this.handleArrowKey_(evt, step);
+  }
+
+  private isWithinPopover_(evt: KeyboardEvent): boolean {
+    return !!this.popoverEl_?.contains(evt.target as Node);
+  }
+
+  private shouldIgnoreKey_(evt: KeyboardEvent): boolean {
+    // An Escape already handled in front of the tour (the command palette closes on it) is not a tour skip.
+    return !this.isActive || this.hasForegroundHelp_() || (evt.key === 'Escape' && evt.defaultPrevented);
+  }
+
+  private stopOwnedKey_(evt: KeyboardEvent, isOwned: boolean): void {
+    // The spotlight target keeps its normal controls; keys owned by the card
+    // or its popover must never also move the underlying camera/time/drawer.
+    if (isOwned) {
+      evt.stopImmediatePropagation();
+    }
+  }
+
+  private trapTab_(evt: KeyboardEvent, popover: HTMLElement, withinPopover: boolean): void {
+    const focusable = Array.from(popover.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex="0"]')).filter(
+      (element) => !element.closest('.start-hidden') && !(element as HTMLButtonElement).disabled
+    );
+    const first = focusable[0];
+    const last = focusable.at(-1);
+
+    if (!first || this.isFocusAtEdge_(evt, first, last)) {
+      evt.preventDefault();
+      (evt.shiftKey ? last : first)?.focus();
+    } else if (!withinPopover) {
+      evt.preventDefault();
+      first.focus();
+    }
+    evt.stopImmediatePropagation();
+  }
+
+  private isFocusAtEdge_(evt: KeyboardEvent, first: HTMLElement, last: HTMLElement | undefined): boolean {
+    return (evt.shiftKey && (document.activeElement === first || document.activeElement === this.popoverEl_)) || (!evt.shiftKey && document.activeElement === last);
+  }
+
+  private handleEscape_(evt: KeyboardEvent, step: TourStep | null): void {
+    evt.preventDefault();
+    evt.stopPropagation();
+
+    if (step?.buttons) {
+      this.fireEscButton_(step, step.buttons);
+    } else if (this.isConfirmingSkip_) {
+      this.skipTour();
+    } else {
+      this.toggleSkipConfirm_(true);
+    }
+  }
+
+  private fireEscButton_(step: TourStep, buttons: NonNullable<TourStep['buttons']>): void {
+    const escId = step.escButtonId ?? buttons.at(-1)?.id;
+
+    if (escId) {
+      this.options_.onCustomButton?.(step.id, escId);
+    }
+  }
+
+  private handleArrowKey_(evt: KeyboardEvent, step: TourStep | null): void {
     // Only handle arrow navigation for default-nav coachmarks
     if (step?.buttons) {
       return;

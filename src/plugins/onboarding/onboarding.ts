@@ -197,19 +197,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   private onReady_(): void {
     const tourParam = new URLSearchParams(globalThis.location?.search ?? '').get('tour');
 
-    if (tourParam === 'off') {
-      return;
-    }
-
-    if (tourParam === 'start') {
-      this.afterSplash_(() => this.startWelcome_());
-
-      return;
-    }
-
-    if (tourParam === 'power') {
-      this.afterSplash_(() => this.startPowerTour(true));
-
+    if (this.handleTourParam_(tourParam)) {
       return;
     }
 
@@ -217,6 +205,31 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
+    this.startFromStoredState_();
+  }
+
+  /** Returns true when the ?tour= query parameter decided the outcome. */
+  private handleTourParam_(tourParam: string | null): boolean {
+    if (tourParam === 'off') {
+      return true;
+    }
+
+    if (tourParam === 'start') {
+      this.afterSplash_(() => this.startWelcome_());
+
+      return true;
+    }
+
+    if (tourParam === 'power') {
+      this.afterSplash_(() => this.startPowerTour(true));
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private startFromStoredState_(): void {
     if (this.state_.status === 'done' && this.state_.accountPrompt === 'later') {
       // Returning visitor who said "Maybe later" at tour end: one more (last) offer
       this.afterSplash_(() => this.showAccount_(true));
@@ -612,61 +625,22 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     // #457: on a phone the card covers the globe and zoom buttons and stacks with the "Tour complete" toast seconds
     // after the tour. Defer the one offer to the next visit instead (the 'later' state already does that).
     if (isOfferable && !isNextVisit && settingsManager.isMobileModeEnabled) {
-      this.state_.accountPrompt = 'later';
-      this.saveState_();
-      this.track_('onboarding_account_deferred', { source: 'phone-tour-end' });
-      this.finishTour_(true);
+      this.deferAccountOnPhone_();
 
       return;
     }
 
     if (!isOfferable) {
-      if (!isNextVisit) {
-        this.finishTour_(true);
-      } else if (document.body.classList.contains('user-logged-in')) {
-        // Signed in since the tour: nothing left to offer, drop the prompt for good
-        this.state_.accountPrompt = 'shown';
-        this.saveState_();
-      }
+      this.declineAccountOffer_(isNextVisit);
 
       return;
     }
 
-    const close = (outcome: 'later' | 'acted'): void => {
-      this.clearAccountLoginCb_();
-      this.teardownEngine_();
-      this.state_.accountPrompt = outcome === 'later' && !isNextVisit ? 'later' : 'shown';
-      this.saveState_();
+    const close = (outcome: 'later' | 'acted'): void => this.closeAccount_(outcome, isNextVisit);
 
-      if (!isNextVisit) {
-        this.finishTour_(true);
-      }
-    };
+    this.markAccountShown_(isNextVisit);
 
-    if (isNextVisit) {
-      // Second and last showing: a reload while it is up does not bring it back
-      this.state_.accountPrompt = 'shown';
-    } else {
-      this.state_.stage = 'account';
-      this.state_.stepId = null;
-    }
-    this.saveState_();
-    this.track_('onboarding_account_shown', { source: isNextVisit ? 'next-visit' : 'tour-end' });
-
-    const isPowerDone = this.state_.tiers.power === 'done';
-
-    const accountStep: TourStep = {
-      id: 'account',
-      kind: 'card',
-      title: l('account.title'),
-      body: isPowerDone ? l('account.bodyPower') : l('account.body'),
-      extraHtml: `<ul class="kt-tour-recap kt-tour-account-recap"><li>${l('account.benefit1')}</li><li>${l('account.benefit2')}</li><li>${l('account.benefit3')}</li></ul>`,
-      buttons: [
-        { id: 'create', label: l('buttons.createAccount'), isPrimary: true },
-        { id: 'later', label: l('buttons.maybeLater') },
-      ],
-      escButtonId: 'later',
-    };
+    const accountStep = this.buildAccountStep_();
 
     this.accountLoginCb_ = () => {
       keepTrackApi.toast(l('toasts.accountCreated'), ToastMsgType.normal);
@@ -687,6 +661,63 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       },
       { isKeepOpenOn: ['create'] }
     );
+  }
+
+  private deferAccountOnPhone_(): void {
+    this.state_.accountPrompt = 'later';
+    this.saveState_();
+    this.track_('onboarding_account_deferred', { source: 'phone-tour-end' });
+    this.finishTour_(true);
+  }
+
+  private declineAccountOffer_(isNextVisit: boolean): void {
+    if (!isNextVisit) {
+      this.finishTour_(true);
+    } else if (document.body.classList.contains('user-logged-in')) {
+      // Signed in since the tour: nothing left to offer, drop the prompt for good
+      this.state_.accountPrompt = 'shown';
+      this.saveState_();
+    }
+  }
+
+  private closeAccount_(outcome: 'later' | 'acted', isNextVisit: boolean): void {
+    this.clearAccountLoginCb_();
+    this.teardownEngine_();
+    this.state_.accountPrompt = outcome === 'later' && !isNextVisit ? 'later' : 'shown';
+    this.saveState_();
+
+    if (!isNextVisit) {
+      this.finishTour_(true);
+    }
+  }
+
+  private markAccountShown_(isNextVisit: boolean): void {
+    if (isNextVisit) {
+      // Second and last showing: a reload while it is up does not bring it back
+      this.state_.accountPrompt = 'shown';
+    } else {
+      this.state_.stage = 'account';
+      this.state_.stepId = null;
+    }
+    this.saveState_();
+    this.track_('onboarding_account_shown', { source: isNextVisit ? 'next-visit' : 'tour-end' });
+  }
+
+  private buildAccountStep_(): TourStep {
+    const isPowerDone = this.state_.tiers.power === 'done';
+
+    return {
+      id: 'account',
+      kind: 'card',
+      title: l('account.title'),
+      body: isPowerDone ? l('account.bodyPower') : l('account.body'),
+      extraHtml: `<ul class="kt-tour-recap kt-tour-account-recap"><li>${l('account.benefit1')}</li><li>${l('account.benefit2')}</li><li>${l('account.benefit3')}</li></ul>`,
+      buttons: [
+        { id: 'create', label: l('buttons.createAccount'), isPrimary: true },
+        { id: 'later', label: l('buttons.maybeLater') },
+      ],
+      escButtonId: 'later',
+    };
   }
 
   private clearAccountLoginCb_(): void {
@@ -828,7 +859,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
     ServiceLocator.getUiManager()?.pluginDrawer?.close();
 
-    if (mission.gatedBy && isPluginLocked(mission.gatedBy) && this.isAccountStepAvailable_()) {
+    if (this.needsMissionLogin_(mission)) {
       this.showMissionLogin_(mission);
 
       return;
@@ -843,6 +874,14 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
+    this.startMissionEngine_(steps, missionId);
+  }
+
+  private needsMissionLogin_(mission: ChecklistMission): boolean {
+    return !!mission.gatedBy && isPluginLocked(mission.gatedBy) && this.isAccountStepAvailable_();
+  }
+
+  private startMissionEngine_(steps: TourStep[], missionId: string): void {
     this.teardownEngine_();
     this.track_('onboarding_mission_started', { missionId });
     this.engine_ = new TourEngine({

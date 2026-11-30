@@ -1,9 +1,12 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { hasSettingsContribution, ISettingSelectControl, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { KeepTrack } from '@app/keeptrack';
+import { t7e } from '@app/locales/keys';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
@@ -235,6 +238,169 @@ describe('WatchlistPlugin list operations', () => {
     plugin.clear();
 
     expect(plugin.getSatellites()).toHaveLength(0);
+  });
+
+  describe('updateWatchlist branches', () => {
+    // epoch 2023-02-01 00:00 UTC
+    const mkSat = (id: number, extra: Record<string, unknown> = {}) => ({ id, sccNum: String(40000 + id), name: `SAT ${id}`, epochYear: 23, epochDay: 32, ...extra });
+    const setSats = (sats: Record<number, unknown>) => {
+      ServiceLocator.getCatalogManager().getSat = vi.fn((id: number) => sats[id] ?? null) as never;
+    };
+    const list = () => getEl('watchlist-list')!;
+    const doSearch = () => vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
+
+    beforeEach(() => {
+      ServiceLocator.getTimeManager().simulationTimeObj = new Date(Date.UTC(2023, 1, 1, 1, 0, 0));
+      document.body.insertAdjacentHTML('beforeend', '<li id="top-menu-watchlist-li"></li>');
+    });
+
+    it('returns without side effects when there is no list', () => {
+      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+
+      plugin.watchlistList = undefined as never;
+      plugin.updateWatchlist();
+
+      expect(emit).not.toHaveBeenCalled();
+      expect(plugin.isWatchlistChanged).toBeNull();
+    });
+
+    it('treats the first update as unchanged and later ones as changed', () => {
+      setSats({ 0: mkSat(0) });
+      doSearch();
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+      expect(plugin.isWatchlistChanged).toBe(false);
+
+      plugin.updateWatchlist();
+      expect(plugin.isWatchlistChanged).toBe(true);
+    });
+
+    it('drops entries whose satellite left the catalog without skipping the next one', () => {
+      setSats({ 0: mkSat(0), 2: mkSat(2), 3: mkSat(3) });
+      doSearch();
+
+      plugin.updateWatchlist({
+        updateWatchlistList: [
+          { id: 0, inView: false },
+          { id: 1, inView: false },
+          { id: 2, inView: false },
+          { id: 3, inView: false },
+        ],
+      });
+
+      expect(plugin.watchlistList.map((e) => e.id)).toEqual([0, 2, 3]);
+      expect(list().querySelectorAll('.watchlist-remove')).toHaveLength(3);
+    });
+
+    it('renders number, name and a fresh age without the stale marker', () => {
+      setSats({ 0: mkSat(0) });
+      doSearch();
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+
+      expect(list().querySelector('.sat-sccnum')!.textContent).toBe('40000');
+      expect(list().querySelector('.sat-name')!.textContent).toBe('SAT 0');
+      const age = list().querySelector('.watchlist-age') as HTMLElement;
+
+      expect(age.textContent).toBe('1.0');
+      expect(age.classList.contains('watchlist-age-stale')).toBe(false);
+      expect(age.hasAttribute('kt-tooltip')).toBe(false);
+    });
+
+    it('marks an old element set as stale with a tooltip', () => {
+      setSats({ 0: mkSat(0, { epochYear: 22, epochDay: 1 }) });
+      doSearch();
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+      const age = list().querySelector('.watchlist-age') as HTMLElement;
+
+      expect(age.classList.contains('watchlist-age-stale')).toBe(true);
+      expect(age.getAttribute('kt-tooltip')).toContain('72');
+      expect(age.textContent).toBe(`9505.0 ${t7e('plugins.WatchlistPlugin.stale.marker')}`);
+      expect(age.textContent).toMatch(/^\d+\.\d /u);
+    });
+
+    it('leaves the age empty when the element set has no epoch', () => {
+      setSats({ 0: mkSat(0, { epochYear: undefined, epochDay: undefined }) });
+      doSearch();
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+      const age = list().querySelector('.watchlist-age') as HTMLElement;
+
+      expect(age.textContent).toBe('');
+      expect(age.classList.contains('watchlist-age-stale')).toBe(false);
+    });
+
+    it('escapes names, and falls back to the unknown label and an empty number', () => {
+      setSats({ 0: mkSat(0, { name: '<b>x</b>' }), 1: mkSat(1, { name: '', sccNum: undefined }) });
+      doSearch();
+
+      plugin.updateWatchlist({
+        updateWatchlistList: [
+          { id: 0, inView: false },
+          { id: 1, inView: false },
+        ],
+      });
+      const names = list().querySelectorAll('.sat-name');
+
+      expect(names[0].textContent).toBe('<b>x</b>');
+      expect(names[0].querySelector('b')).toBeNull();
+      expect(names[1].textContent).not.toBe('');
+      expect(list().querySelectorAll('.sat-sccnum')[1].textContent).toBe('');
+    });
+
+    it('emits the updated list and recolours the catalog', () => {
+      setSats({ 0: mkSat(0) });
+      doSearch();
+      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+      const recolor = vi.spyOn(ServiceLocator.getColorSchemeManager(), 'calculateColorBuffers').mockImplementation(() => undefined);
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+
+      expect(emit).toHaveBeenCalledWith(EventBusEvent.onWatchlistUpdated, plugin.watchlistList);
+      expect(recolor).toHaveBeenCalledWith(true);
+    });
+
+    it('persists the serialized list', () => {
+      setSats({ 0: mkSat(0) });
+      doSearch();
+      const save = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+
+      expect(save).toHaveBeenCalledWith(StorageKey.WATCHLIST_LIST, plugin.serialize());
+    });
+
+    it('shows the top menu entry for a non-empty list and hides it for an empty one', () => {
+      setSats({ 0: mkSat(0) });
+      doSearch();
+
+      plugin.updateWatchlist({ updateWatchlistList: [{ id: 0, inView: false }] });
+      expect(getEl('top-menu-watchlist-li')!.style.display).toBe('block');
+
+      plugin.updateWatchlist({ updateWatchlistList: [] });
+      expect(getEl('top-menu-watchlist-li')!.style.display).toBe('none');
+    });
+
+    it('searches the joined sccNums unless skipped, but still when the filter is active', () => {
+      setSats({ 0: mkSat(0), 1: mkSat(1) });
+      const search = doSearch();
+      const entries = [
+        { id: 0, inView: false },
+        { id: 1, inView: false },
+      ];
+
+      plugin.updateWatchlist({ updateWatchlistList: entries });
+      expect(search).toHaveBeenCalledWith('40000,40001', true);
+
+      search.mockClear();
+      plugin.updateWatchlist({ updateWatchlistList: entries, isSkipSearch: true });
+      expect(search).not.toHaveBeenCalled();
+
+      plugin.isFilterActive = true;
+      plugin.updateWatchlist({ updateWatchlistList: entries, isSkipSearch: true });
+      expect(search).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('setFilterActive', () => {

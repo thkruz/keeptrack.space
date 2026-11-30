@@ -326,13 +326,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   private selectSatChange_(obj = null as Satellite | MissileObject | null) {
     const id = obj?.id ?? -1;
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.WHOOSH);
-
-    if ((obj as Satellite)?.sccNum === '25544') {
-      ServiceLocator.getSoundManager()?.play(SoundNames.CHATTER);
-    } else {
-      ServiceLocator.getSoundManager()?.stop(SoundNames.CHATTER);
-    }
+    SelectSatManager.playSelectSounds_(obj);
 
     SelectSatManager.updateCruncher_(id);
     this.updateDotSizeAndColor_(id);
@@ -344,35 +338,49 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       // Restore the free-camera zoom floor (a selected missile drops it to the surface).
       settingsManager.minZoomDistance = SelectSatManager.zoomFloorFor_(false);
     } else if (!(obj instanceof OemSatellite)) {
-      // Currently Satellites and Missiles assume Earth center
-      const wasOffEarth = settingsManager.centerBody !== SolarBody.Earth;
-
-      settingsManager.centerBody = SolarBody.Earth;
-      // Missiles fly from the surface up, so drop the zoom-in floor to the surface
-      // so the camera can close in on the mesh at ANY point in the flight, including
-      // the low-altitude boost phase. The per-target mesh standoff
-      // (minDistanceFromTarget) still keeps the camera off the model, and because the
-      // floor equals the largest ellipsoid radius the camera never dips below the surface. Satellites keep the
-      // 50 km floor. Previously both used +50 km, which held the camera above a
-      // boosting missile and blocked close inspection of the mesh early in flight.
-      settingsManager.minZoomDistance = SelectSatManager.zoomFloorFor_(!!obj?.isMissile());
-      // Restore the Earth-orbit zoom ceiling ONLY when returning from a planet view
-      // (which shrinks/widens it per body). An Earth-centered selection must not
-      // stomp a deployment's configured maxZoomDistance (e.g. the companion embed
-      // caps it at the GEO belt).
-      if (wasOffEarth) {
-        settingsManager.maxZoomDistance = 1.2e6 as Kilometers; // 1.2 million km
-        // The heliocentric orbit rings belong to the planet/probe view we just
-        // left; centering back on Earth has to drop them the same way pressing
-        // Home does, or they stay drawn around the selected satellite.
-        PluginRegistry.getPlugin(PlanetsMenuPlugin)?.clearHeliocentricOrbits();
-        // The color schemes blank the GP/TLE catalog while maxZoomDistance is above 2e6 km
-        // and only re-read it on a forced recolour, so without this every other satellite
-        // stays hidden at Earth scale. Home runs the same recolour.
-        ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
-      }
-      PluginRegistry.getPlugin(PlanetsMenuPlugin)?.setAllPlanetsDotSize(0);
+      SelectSatManager.centerOnEarthForSelection_(obj);
     }
+  }
+
+  private static playSelectSounds_(obj: Satellite | MissileObject | null): void {
+    ServiceLocator.getSoundManager()?.play(SoundNames.WHOOSH);
+
+    if ((obj as Satellite)?.sccNum === '25544') {
+      ServiceLocator.getSoundManager()?.play(SoundNames.CHATTER);
+    } else {
+      ServiceLocator.getSoundManager()?.stop(SoundNames.CHATTER);
+    }
+  }
+
+  private static centerOnEarthForSelection_(obj: Satellite | MissileObject | null): void {
+    // Currently Satellites and Missiles assume Earth center
+    const wasOffEarth = settingsManager.centerBody !== SolarBody.Earth;
+
+    settingsManager.centerBody = SolarBody.Earth;
+    // Missiles fly from the surface up, so drop the zoom-in floor to the surface
+    // so the camera can close in on the mesh at ANY point in the flight, including
+    // the low-altitude boost phase. The per-target mesh standoff
+    // (minDistanceFromTarget) still keeps the camera off the model, and because the
+    // floor equals the largest ellipsoid radius the camera never dips below the surface. Satellites keep the
+    // 50 km floor. Previously both used +50 km, which held the camera above a
+    // boosting missile and blocked close inspection of the mesh early in flight.
+    settingsManager.minZoomDistance = SelectSatManager.zoomFloorFor_(!!obj?.isMissile());
+    // Restore the Earth-orbit zoom ceiling ONLY when returning from a planet view
+    // (which shrinks/widens it per body). An Earth-centered selection must not
+    // stomp a deployment's configured maxZoomDistance (e.g. the companion embed
+    // caps it at the GEO belt).
+    if (wasOffEarth) {
+      settingsManager.maxZoomDistance = 1.2e6 as Kilometers; // 1.2 million km
+      // The heliocentric orbit rings belong to the planet/probe view we just
+      // left; centering back on Earth has to drop them the same way pressing
+      // Home does, or they stay drawn around the selected satellite.
+      PluginRegistry.getPlugin(PlanetsMenuPlugin)?.clearHeliocentricOrbits();
+      // The color schemes blank the GP/TLE catalog while maxZoomDistance is above 2e6 km
+      // and only re-read it on a forced recolour, so without this every other satellite
+      // stays hidden at Earth scale. Home runs the same recolour.
+      ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
+    }
+    PluginRegistry.getPlugin(PlanetsMenuPlugin)?.setAllPlanetsDotSize(0);
   }
 
   private beginCameraTransition_(): void {

@@ -626,13 +626,25 @@ export class SatInfoBox extends KeepTrackPlugin {
       return;
     }
 
-    const isShowAltName = settingsManager.plugins.SatInfoBoxObject?.isShowAltName !== false;
-    const isHasAltName: boolean = isShowAltName && !!((obj as Satellite)?.altName && (obj as Satellite).altName !== '');
-    const isHasAltId: boolean = !!((obj as Satellite)?.altId && (obj as Satellite).altId !== '');
-
     // Catalog strings can come from an external catalog (?tle=, OEM files): escape before they reach innerHTML.
     setInnerHtml(EL.NAME, escapeHtml(obj.name ?? ''));
 
+    SatInfoBox.restoreSatOnlyRows_(obj);
+    SatInfoBox.updateFlag_(obj);
+    SatInfoBox.updateAltFields_(obj);
+
+    /*
+     * TODO:
+     * getEl('edit-satinfo-link').innerHTML = "<a class='iframe' href='editor.htm?scc=" + sat.sccNum + "&popup=true'>Edit Satellite Info</a>";
+     */
+
+    const notAvailable = t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0]);
+
+    SatInfoBox.resetConfidenceForNonSatellite_(obj, notAvailable);
+    this.updateIdentifierRows_(obj, notAvailable);
+  }
+
+  private static restoreSatOnlyRows_(obj: BaseObject): void {
     if (obj instanceof Satellite || obj instanceof OemSatellite) {
       /*
        * Restore only the rows the mission plugin hid for a non-satellite. Rows that decide their own
@@ -645,7 +657,9 @@ export class SatInfoBox extends KeepTrackPlugin {
           showEl(el, 'flex');
         });
     }
+  }
 
+  private static updateFlag_(obj: BaseObject): void {
     const flagEl = getEl(EL.FLAG, true);
 
     if (flagEl) {
@@ -658,17 +672,18 @@ export class SatInfoBox extends KeepTrackPlugin {
         flagEl.classList.value = flagClasses;
       }
     }
+  }
+
+  private static updateAltFields_(obj: BaseObject): void {
+    const isShowAltName = settingsManager.plugins.SatInfoBoxObject?.isShowAltName !== false;
+    const isHasAltName: boolean = isShowAltName && !!((obj as Satellite)?.altName && (obj as Satellite).altName !== '');
+    const isHasAltId: boolean = !!((obj as Satellite)?.altId && (obj as Satellite).altId !== '');
 
     SatInfoBox.updateAltField_(EL.ALT_NAME, isHasAltName, (obj as Satellite).altName);
     SatInfoBox.updateAltField_(EL.ALT_ID, isHasAltId, (obj as Satellite).altId);
+  }
 
-    /*
-     * TODO:
-     * getEl('edit-satinfo-link').innerHTML = "<a class='iframe' href='editor.htm?scc=" + sat.sccNum + "&popup=true'>Edit Satellite Info</a>";
-     */
-
-    const notAvailable = t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0]);
-
+  private static resetConfidenceForNonSatellite_(obj: BaseObject, notAvailable: string): void {
     if (!(obj instanceof Satellite)) {
       setInnerHtml(EL.CONFIDENCE, notAvailable);
       const confidence = getEl(EL.CONFIDENCE, true);
@@ -677,37 +692,45 @@ export class SatInfoBox extends KeepTrackPlugin {
         confidence.style.color = '';
       }
     }
+  }
 
+  private updateIdentifierRows_(obj: BaseObject, notAvailable: string): void {
     if (obj.isMissile()) {
       setInnerHtml(EL.INTL_DES, notAvailable);
       setInnerHtml(EL.OBJNUM, notAvailable);
       setInnerHtml(EL.SOURCE, notAvailable);
     } else if (obj instanceof OemSatellite) {
-      const oemSat = obj as OemSatellite;
-
-      setInnerHtml(EL.INTL_DES, oemSat.intlDes ? escapeHtml(oemSat.intlDes) : notAvailable);
-      setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
-      setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
+      SatInfoBox.updateOemIdentifierRows_(obj, notAvailable);
     } else {
-      const sat = obj as Satellite;
-
-      setInnerHtml(EL.INTL_DES, !sat.intlDes || sat.intlDes === 'none' || isPlaceholderIntlDes(sat) ? notAvailable : escapeHtml(sat.intlDes));
-      // Synthetic JSC objects have no NORAD number or COSPAR ID; real ones served
-      // from a newer Vimpel elset keep theirs.
-      if (isSyntheticVimpel(sat)) {
-        const notAvailableJsc = t7e('satInfoBox.notAvailableJscVimpel' as Parameters<typeof t7e>[0]);
-
-        setInnerHtml(EL.OBJNUM, notAvailableJsc);
-        setInnerHtml(EL.INTL_DES, notAvailableJsc);
-      } else {
-        setInnerHtml(EL.OBJNUM, escapeHtml(sat.sccNum ?? ''));
-        // satObjNumDom.setAttribute('data-tooltip', `${FormatTle.convert6DigitToA5(sat.sccNum)}`);
-      }
-
-      setInnerHtml(EL.SOURCE, escapeHtml(SatInfoBox.formatSourceName(sat.source ?? CatalogSource.CELESTRAK)));
-
-      this.updateConfidenceDom_(sat);
+      this.updateCatalogIdentifierRows_(obj as Satellite, notAvailable);
     }
+  }
+
+  private static updateOemIdentifierRows_(obj: OemSatellite, notAvailable: string): void {
+    const oemSat = obj as OemSatellite;
+
+    setInnerHtml(EL.INTL_DES, oemSat.intlDes ? escapeHtml(oemSat.intlDes) : notAvailable);
+    setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
+    setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
+  }
+
+  private updateCatalogIdentifierRows_(sat: Satellite, notAvailable: string): void {
+    setInnerHtml(EL.INTL_DES, !sat.intlDes || sat.intlDes === 'none' || isPlaceholderIntlDes(sat) ? notAvailable : escapeHtml(sat.intlDes));
+    // Synthetic JSC objects have no NORAD number or COSPAR ID; real ones served
+    // from a newer Vimpel elset keep theirs.
+    if (isSyntheticVimpel(sat)) {
+      const notAvailableJsc = t7e('satInfoBox.notAvailableJscVimpel' as Parameters<typeof t7e>[0]);
+
+      setInnerHtml(EL.OBJNUM, notAvailableJsc);
+      setInnerHtml(EL.INTL_DES, notAvailableJsc);
+    } else {
+      setInnerHtml(EL.OBJNUM, escapeHtml(sat.sccNum ?? ''));
+      // satObjNumDom.setAttribute('data-tooltip', `${FormatTle.convert6DigitToA5(sat.sccNum)}`);
+    }
+
+    setInnerHtml(EL.SOURCE, escapeHtml(SatInfoBox.formatSourceName(sat.source ?? CatalogSource.CELESTRAK)));
+
+    this.updateConfidenceDom_(sat);
   }
 
   private static readonly SOURCE_DISPLAY_NAMES_: Record<string, string> = {

@@ -308,25 +308,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       return;
     }
 
-    // Delete any old charts and start fresh
-    if (this.chart) {
-      echarts.dispose(this.chart);
-    }
-    this.chart = echarts.init(chartDom);
-    this.chart.on('click', (event) => {
-      const eventData = event.data as { id?: number };
-
-      if (eventData?.id) {
-        this.selectSatManager_.selectSat(eventData.id);
-      }
-    });
-
-    // Setup resize handler
-    if (this.resizeHandler_) {
-      window.removeEventListener('resize', this.resizeHandler_);
-    }
-    this.resizeHandler_ = () => this.chart?.resize();
-    window.addEventListener('resize', this.resizeHandler_);
+    this.initChart_(chartDom);
 
     /*
      * With no points echarts has no extent to scale from and stops drawing the axes. Pin them to
@@ -352,38 +334,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
           },
         },
         tooltip: {
-          formatter: (params) => {
-            const d = params.data as {
-              name: string;
-              value: number[];
-              constellation: string;
-              country: string;
-              raan: number;
-              ecc: number;
-            };
-
-            if (!d?.value) {
-              return '';
-            }
-
-            const color = params.color;
-
-            return `
-            <div style="text-align: left;">
-              <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                <div style="width: 10px; height: 10px; background-color: ${color}; border-radius: 50%; margin-right: 5px;"></div>
-                <span style="font-weight: bold;">${escapeHtml(d.name)}</span>
-              </div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.constellation')}:</b> ${d.constellation === 'Other' ? t7e('plugins.Inc2AltPlots.chart.other') : d.constellation}</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.country')}:</b> ${d.country ? escapeHtml(d.country) : t7e('plugins.Inc2AltPlots.chart.unknown')}</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.altitude')}:</b> ${d.value[0].toFixed(0)} km</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.inclination')}:</b> ${d.value[1].toFixed(2)}°</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.period')}:</b> ${d.value[2].toFixed(1)} min</div>
-              <div><b>RAAN:</b> ${d.raan?.toFixed(1) ?? 'N/A'}°</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.eccentricity')}:</b> ${d.ecc?.toFixed(5) ?? 'N/A'}</div>
-            </div>
-          `;
-          },
+          formatter: (params) => Inc2AltPlots.formatTooltip_(params),
         },
         xAxis: {
           name: t7e('plugins.Inc2AltPlots.chart.xAxis'),
@@ -464,32 +415,91 @@ export class Inc2AltPlots extends KeepTrackPlugin {
             },
           },
         ],
-        series: data.map((group) => ({
-          type: 'scatter',
-          name: group.name,
-          data: group.value?.map((item) => ({
-            name: item[3],
-            id: item[4],
-            value: [item[1], item[0], item[2]],
-            raan: item[5],
-            ecc: item[6],
-            country: item[7],
-            constellation: group.name,
-          })),
-          symbolSize: 12,
-          itemStyle: {
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.8)',
-          },
-          emphasis: {
-            itemStyle: {
-              color: '#fff',
-            },
-          },
-        })),
+        series: Inc2AltPlots.buildSeries_(data),
       },
       true
     );
+  }
+
+  private initChart_(chartDom: HTMLElement): void {
+    // Delete any old charts and start fresh
+    if (this.chart) {
+      echarts.dispose(this.chart);
+    }
+    this.chart = echarts.init(chartDom);
+    this.chart.on('click', (event) => {
+      const eventData = event.data as { id?: number };
+
+      if (eventData?.id) {
+        this.selectSatManager_.selectSat(eventData.id);
+      }
+    });
+
+    // Setup resize handler
+    if (this.resizeHandler_) {
+      window.removeEventListener('resize', this.resizeHandler_);
+    }
+    this.resizeHandler_ = () => this.chart?.resize();
+    window.addEventListener('resize', this.resizeHandler_);
+  }
+
+  private static formatTooltip_(params: { data?: unknown; color?: unknown }): string {
+    const d = params.data as {
+      name: string;
+      value: number[];
+      constellation: string;
+      country: string;
+      raan: number;
+      ecc: number;
+    };
+
+    if (!d?.value) {
+      return '';
+    }
+
+    const color = params.color;
+
+    return `
+            <div style="text-align: left;">
+              <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                <div style="width: 10px; height: 10px; background-color: ${color}; border-radius: 50%; margin-right: 5px;"></div>
+                <span style="font-weight: bold;">${escapeHtml(d.name)}</span>
+              </div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.constellation')}:</b> ${d.constellation === 'Other' ? t7e('plugins.Inc2AltPlots.chart.other') : d.constellation}</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.country')}:</b> ${d.country ? escapeHtml(d.country) : t7e('plugins.Inc2AltPlots.chart.unknown')}</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.altitude')}:</b> ${d.value[0].toFixed(0)} km</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.inclination')}:</b> ${d.value[1].toFixed(2)}°</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.period')}:</b> ${d.value[2].toFixed(1)} min</div>
+              <div><b>RAAN:</b> ${d.raan?.toFixed(1) ?? 'N/A'}°</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.eccentricity')}:</b> ${d.ecc?.toFixed(5) ?? 'N/A'}</div>
+            </div>
+          `;
+  }
+
+  private static buildSeries_(data: Inc2AltConstellationData[]) {
+    return data.map((group) => ({
+      type: 'scatter',
+      name: group.name,
+      data: group.value?.map((item) => ({
+        name: item[3],
+        id: item[4],
+        value: [item[1], item[0], item[2]],
+        raan: item[5],
+        ecc: item[6],
+        country: item[7],
+        constellation: group.name,
+      })),
+      symbolSize: 12,
+      itemStyle: {
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.8)',
+      },
+      emphasis: {
+        itemStyle: {
+          color: '#fff',
+        },
+      },
+    }));
   }
 
   getPlotData(): Inc2AltConstellationData[] {

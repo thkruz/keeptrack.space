@@ -193,17 +193,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
     // Mutually-exclusive opposite direction: turning one on turns its opposite off.
     if (isCheckbox) {
-      const oppositeId = getOppositeToDisable(elementId, target!.checked);
-
-      if (oppositeId) {
-        const opposite = getEl(oppositeId) as HTMLInputElement | null;
-
-        if (opposite) {
-          opposite.checked = false;
-        }
-      }
-
-      ServiceLocator.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+      this.onCheckboxChanged_(target!, elementId);
     }
 
     this.applySpeeds_();
@@ -211,6 +201,21 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
     this.applySelectedDot_(elementId === 'video-director-selectedColor');
     this.applySceneToggle_(elementId);
   };
+
+  /** Turning a direction toggle on turns its opposite off, then plays the toggle sound. */
+  private onCheckboxChanged_(target: HTMLInputElement, elementId: string): void {
+    const oppositeId = getOppositeToDisable(elementId, target.checked);
+
+    if (oppositeId) {
+      const opposite = getEl(oppositeId) as HTMLInputElement | null;
+
+      if (opposite) {
+        opposite.checked = false;
+      }
+    }
+
+    ServiceLocator.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+  }
 
   /** Parse, clamp and store the three speed fields (NaN-safe). */
   private applySpeeds_(): void {
@@ -268,6 +273,10 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       scene?.earth?.init?.();
     }
 
+    this.applyMilkyWay_(elementId, scene);
+  }
+
+  private applyMilkyWay_(elementId: string, scene: ReturnType<typeof ServiceLocator.getScene>): void {
     if (elementId === 'video-director-milkyWay') {
       settingsManager.isDrawMilkyWay = (getEl('video-director-milkyWay') as HTMLInputElement).checked;
       scene?.skybox?.init?.(ServiceLocator.getRenderer()?.gl);

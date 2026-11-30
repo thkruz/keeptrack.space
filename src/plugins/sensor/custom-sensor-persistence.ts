@@ -110,6 +110,14 @@ export function toCustomSensorRecord(sensor: CustomSensorSource): CustomSensorRe
   return record;
 }
 
+function isStorableSensor_(sensor: CustomSensorSource, seen: Set<string>): boolean {
+  return isCustomSensor(sensor) && !!sensor.objName && !seen.has(sensor.objName);
+}
+
+function candidateSensors_(isPrimaryCustom: boolean, primary: CustomSensorSource | null | undefined, secondaries: CustomSensorSource[]): CustomSensorSource[] {
+  return [...(isPrimaryCustom && primary ? [primary] : []), ...secondaries];
+}
+
 /**
  * Build the store document from the sensor manager's current state. Only custom
  * sensors are kept; catalog sensors are already persisted by
@@ -120,8 +128,8 @@ export function buildCustomSensorStore(primary: CustomSensorSource | null | unde
   const seen = new Set<string>();
   const sensors: CustomSensorRecord[] = [];
 
-  for (const sensor of [...(isPrimaryCustom && primary ? [primary] : []), ...secondaries]) {
-    if (!isCustomSensor(sensor) || !sensor.objName || seen.has(sensor.objName)) {
+  for (const sensor of candidateSensors_(isPrimaryCustom, primary, secondaries)) {
+    if (!isStorableSensor_(sensor, seen)) {
       continue;
     }
     seen.add(sensor.objName);

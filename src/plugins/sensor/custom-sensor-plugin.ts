@@ -694,6 +694,18 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     );
   }
 
+  private static isRepeatSubmit_(last: { key: string; at: number } | null | undefined, submitKey: string, now: number): boolean {
+    return !!last && last.key === submitKey && now - last.at < DUPLICATE_SUBMIT_WINDOW_MS;
+  }
+
+  private static addedToastKey_(isReplaceSensor: boolean, isPrimary: boolean): string {
+    if (isReplaceSensor) {
+      return 'replaced';
+    }
+
+    return isPrimary ? 'addedPrimary' : 'addedSecondary';
+  }
+
   private static processCustomSensorSubmit_(isReplaceSensor = false): 'added' | 'rejected' | 'duplicate' {
     const sensorManagerInstance = ServiceLocator.getSensorManager();
     const values = CustomSensorPlugin.readForm_();
@@ -701,7 +713,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     const now = Date.now();
     const last = CustomSensorPlugin.lastSubmit_;
 
-    if (last && last.key === submitKey && now - last.at < DUPLICATE_SUBMIT_WINDOW_MS) {
+    if (CustomSensorPlugin.isRepeatSubmit_(last, submitKey, now)) {
       return 'duplicate';
     }
 
@@ -749,13 +761,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.saveCustomSensors();
     CustomSensorPlugin.showFovLayerForLimitedSensor_(values);
 
-    let toastKey = 'addedSecondary';
-
-    if (isReplaceSensor) {
-      toastKey = 'replaced';
-    } else if (isPrimary) {
-      toastKey = 'addedPrimary';
-    }
+    const toastKey = CustomSensorPlugin.addedToastKey_(isReplaceSensor, isPrimary);
     ServiceLocator.getUiManager().toast(
       t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }),
       ToastMsgType.normal

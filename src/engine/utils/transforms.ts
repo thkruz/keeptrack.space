@@ -67,7 +67,14 @@ export const alt2zoom = (alt: Kilometers, minZoomDistance: Kilometers, maxZoomDi
 
   // Clamp so low-altitude satellites (below minZoomDistance) return 0 instead of NaN
   const distanceFromCenter = Math.max(alt + RADIUS_OF_EARTH + minDistanceFromSatellite, minZoomDistance);
-  const zoomLevel = ((distanceFromCenter - minZoomDistance) / (maxZoomDistance - minZoomDistance)) ** (1 / ZOOM_EXP);
+  const range = maxZoomDistance - minZoomDistance;
+
+  // Equal limits leave no range to interpolate over; avoid 0 / 0 = NaN
+  if (range <= 0) {
+    return distanceFromCenter > minZoomDistance ? 1 : 0;
+  }
+
+  const zoomLevel = ((distanceFromCenter - minZoomDistance) / range) ** (1 / ZOOM_EXP);
 
   return Math.min(Math.max(zoomLevel, 0), 1);
 };

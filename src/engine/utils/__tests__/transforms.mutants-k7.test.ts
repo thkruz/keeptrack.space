@@ -54,8 +54,8 @@ describe('alt2zoom bounds', () => {
   });
 
   it('accepts equal limits (only a strictly greater minimum is an error)', () => {
-    // 0 / 0 below the limit is NaN today (pinned); above it the ratio is Infinity, clamped to 1.
-    expect(alt2zoom(100 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).toBeNaN();
+    // Zero range: below the limit clamps to 0 (never NaN); above it clamps to 1.
+    expect(alt2zoom(100 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).toBe(0);
     expect(alt2zoom(5000 as Kilometers, 10000 as Kilometers, 10000 as Kilometers, 0 as Kilometers)).toBe(1);
   });
 });

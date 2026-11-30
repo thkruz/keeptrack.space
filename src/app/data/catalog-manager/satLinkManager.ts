@@ -119,7 +119,7 @@ export class SatLinkManager {
     try {
       this.idToSatnum_();
 
-      for (const controlSite of Object.keys(controlSiteList)) {
+      for (const controlSite of Object.keys(controlSiteList ?? {})) {
         this.registerLinkUser_(controlSiteList[controlSite], controlSiteList[controlSite].id);
       }
     } catch {
@@ -128,7 +128,7 @@ export class SatLinkManager {
 
     const staticSet = ServiceLocator.getCatalogManager().staticSet;
 
-    for (const sensor of Object.keys(staticSet)) {
+    for (const sensor of Object.keys(staticSet ?? {})) {
       this.registerLinkUser_(staticSet[sensor], staticSet[sensor].name);
     }
   }

@@ -136,17 +136,17 @@ export const targetStandoffDistanceKm = (radiusKm: Kilometers): Kilometers => Ma
  */
 export const initialFramingDistanceKm = (radiusKm: Kilometers): Kilometers => Math.max(6 * radiusKm, 0.03) as Kilometers;
 
+const isPositiveFinite_ = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const isUsableView_ = (view: { fovRad: number; aspect: number } | undefined): view is { fovRad: number; aspect: number } =>
+  !!view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect);
+
 /**
  * Camera floors for an object whose 3D model is loaded (#389). The catalog size estimate can be far
  * smaller than the drawn mesh (the ISS has no span in most catalogs), so the model's own bounding radius
  * (km) wins whenever it is larger. Objects without a model keep the catalog-derived floors, and the
  * result is never below them, so a CubeSat mesh can still be approached closely.
  */
-const isPositiveFinite_ = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
-
-const isUsableView_ = (view: { fovRad: number; aspect: number } | undefined): view is { fovRad: number; aspect: number } =>
-  !!view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect);
-
 export const modelAwareStandoffKm = (
   catalogRadiusKm: Kilometers | null,
   modelRadiusKm: number | null | undefined,

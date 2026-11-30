@@ -30,6 +30,16 @@ import { escapeHtml } from '@app/engine/utils/escape-html';
 /** Sorts right after the title header (order 0) and before the Actions section and every other section. */
 const SUMMARY_ORDER_ = 0.5;
 
+const PAYLOAD_STATUS_KEYS = {
+  [PayloadStatus.OPERATIONAL]: 'SatInfoBoxObject.Status.operational',
+  [PayloadStatus.NONOPERATIONAL]: 'SatInfoBoxObject.Status.nonOperational',
+  [PayloadStatus.PARTIALLY_OPERATIONAL]: 'SatInfoBoxObject.Status.partiallyOperational',
+  [PayloadStatus.EXTENDED_MISSION]: 'SatInfoBoxObject.Status.extendedMission',
+  [PayloadStatus.BACKUP_STANDBY]: 'SatInfoBoxObject.Status.backupStandby',
+  [PayloadStatus.SPARE]: 'SatInfoBoxObject.Status.spare',
+  [PayloadStatus.UNKNOWN]: 'SatInfoBoxObject.Status.unknown',
+} as const;
+
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
   readonly id = 'SatInfoBoxObject';
   dependencies_: string[] = [SatInfoBox.name];
@@ -350,6 +360,13 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     const sat = satMisl as Satellite;
 
+    this.updateMagnitudesAndConfiguration_(sat);
+
+    // RCS belongs to this selection snapshot; an idle callback may outlive it.
+    this.updateRcsData_(sat);
+  }
+
+  private updateMagnitudesAndConfiguration_(sat: Satellite): void {
     if (settingsManager.plugins.SatInfoBoxObject?.isShowStdMag !== false) {
       this.updateStdMag_(sat);
     }
@@ -359,15 +376,16 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     if (settingsManager.plugins.SatInfoBoxObject?.isShowConfiguration !== false) {
-      const satConfigurationElement = getEl(EL.CONFIGURATION);
-
-      if (satConfigurationElement) {
-        satConfigurationElement.innerHTML = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
-      }
+      this.updateConfiguration_(sat);
     }
+  }
 
-    // RCS belongs to this selection snapshot; an idle callback may outlive it.
-    this.updateRcsData_(sat);
+  private updateConfiguration_(sat: Satellite): void {
+    const satConfigurationElement = getEl(EL.CONFIGURATION);
+
+    if (satConfigurationElement) {
+      satConfigurationElement.innerHTML = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
+    }
   }
 
   private updateStdMag_(sat: Satellite) {
@@ -506,38 +524,46 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
   }
 
-  private updateLaunchSiteCorrelationTable_(obj: BaseObject) {
-    let siteArr: string[] = [];
+  private resolveLaunchSite_(obj: BaseObject): { site: string; launchPad: string; wikiUrl: string | null } {
     const site = {
       site: t7e('SatInfoBoxObject.unknown'),
       launchPad: t7e('SatInfoBoxObject.unknown'),
       wikiUrl: null as string | null,
     };
-    let missileOrigin: string;
 
     if (obj.isMissile()) {
-      const misl = obj as MissileObject;
-
-      siteArr = misl.desc?.split('(') ?? [];
-      missileOrigin = siteArr[0]?.slice(0, -1)?.trim() || t7e('SatInfoBoxObject.unknown');
-
-      site.site = missileOrigin;
-      site.launchPad = t7e('SatInfoBoxObject.unknown');
+      this.fillMissileSite_(site, obj as MissileObject);
     } else {
-      const sat = obj as Satellite;
-
-      // Enhanced Catalog uses full names
-      if (sat.launchSite?.length > 6) {
-        site.site = sat.launchSite;
-      } else {
-        const launchData = StringExtractor.extractLaunchSite(sat.launchSite);
-
-        site.site = launchData.site;
-        site.wikiUrl = launchData.wikiUrl;
-      }
-
-      site.launchPad = sat.launchPad;
+      this.fillSatelliteSite_(site, obj as Satellite);
     }
+
+    return site;
+  }
+
+  private fillMissileSite_(site: { site: string; launchPad: string }, misl: MissileObject): void {
+    const siteArr = misl.desc?.split('(') ?? [];
+    const missileOrigin = siteArr[0]?.slice(0, -1)?.trim() || t7e('SatInfoBoxObject.unknown');
+
+    site.site = missileOrigin;
+    site.launchPad = t7e('SatInfoBoxObject.unknown');
+  }
+
+  private fillSatelliteSite_(site: { site: string; launchPad: string; wikiUrl: string | null }, sat: Satellite): void {
+    // Enhanced Catalog uses full names
+    if (sat.launchSite?.length > 6) {
+      site.site = sat.launchSite;
+    } else {
+      const launchData = StringExtractor.extractLaunchSite(sat.launchSite);
+
+      site.site = launchData.site;
+      site.wikiUrl = launchData.wikiUrl;
+    }
+
+    site.launchPad = sat.launchPad;
+  }
+
+  private updateLaunchSiteCorrelationTable_(obj: BaseObject) {
+    const site = this.resolveLaunchSite_(obj);
 
     const launchSiteElement = getEl(EL.LAUNCH_SITE);
     const launchPadElement = getEl(EL.LAUNCH_PAD);
@@ -662,29 +688,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     const sat = obj as Satellite;
 
-    switch (sat.status) {
-      case PayloadStatus.OPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.operational');
-        break;
-      case PayloadStatus.NONOPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.nonOperational');
-        break;
-      case PayloadStatus.PARTIALLY_OPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.partiallyOperational');
-        break;
-      case PayloadStatus.EXTENDED_MISSION:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.extendedMission');
-        break;
-      case PayloadStatus.BACKUP_STANDBY:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.backupStandby');
-        break;
-      case PayloadStatus.SPARE:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.spare');
-        break;
-      case PayloadStatus.UNKNOWN:
-      default:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.unknown');
-    }
+    satStatusElement.innerHTML = t7e(PAYLOAD_STATUS_KEYS[sat.status] ?? 'SatInfoBoxObject.Status.unknown');
   }
 
   /** Catalog RCS means, rebuilt only when the catalog is reloaded; a full-catalog pass per selection cost ~5 ms. */

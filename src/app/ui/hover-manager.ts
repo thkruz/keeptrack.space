@@ -287,33 +287,12 @@ export class HoverManager {
     if (!settingsManager.enableHoverOverlay) {
       return;
     }
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
 
     // Use this as a default if no UI
     if (settingsManager.disableUI || settingsManager.isEPFL) {
       this.updateSatObjMinimal_(sat);
     } else {
-      let confidenceScoreString = '';
-      let color: string = 'black';
-
-      if (settingsManager.isShowConfidenceLevels) {
-        const confidenceScore = Number.parseInt(sat.tle1.substring(64, 65)) || 0;
-
-        if (confidenceScore >= 7) {
-          color = 'green';
-        } else if (confidenceScore >= 4) {
-          color = 'orange';
-        } else {
-          color = 'red';
-        }
-
-        confidenceScoreString = ` (${confidenceScore.toString()})`;
-
-        if (settingsManager.dataSources.externalTLEsOnly) {
-          confidenceScoreString = ` (${t7e('hoverManager.external')})`;
-          color = 'gray';
-        }
-      }
+      const { confidenceScoreString, color } = HoverManager.confidenceDisplay_(sat);
 
       this.satHoverBoxNode1.innerHTML = html`
         <span id="hoverbox-fi"></span>
@@ -330,17 +309,51 @@ export class HoverManager {
         this.satHoverBoxNode2.textContent = HoverManager.getLaunchYear(sat);
       }
 
-      if (sensorManagerInstance.isSensorSelected() && settingsManager.isShowNextPass) {
-        this.satHoverBoxNode3.textContent = SensorMath.nextpass(sat);
-      } else if (settingsManager.isEciOnHover) {
-        this.showEciVel_(sat);
-      } else if (!isSyntheticVimpel(sat) && sat.sccNum) {
-        // Without an sccNum, line 2 already shows the launch line; repeating it read "Launched: Planned" twice.
-        this.satHoverBoxNode3.textContent = HoverManager.getLaunchYear(sat);
+      this.updateSatNode3_(sat);
+    }
+  }
+
+  /** The "(score)" text and its colour for the hover card name line; blank and black when confidence levels are off. */
+  private static confidenceDisplay_(sat: Satellite): { confidenceScoreString: string; color: string } {
+    let confidenceScoreString = '';
+    let color: string = 'black';
+
+    if (settingsManager.isShowConfidenceLevels) {
+      const confidenceScore = Number.parseInt(sat.tle1.substring(64, 65)) || 0;
+
+      if (confidenceScore >= 7) {
+        color = 'green';
+      } else if (confidenceScore >= 4) {
+        color = 'orange';
       } else {
-        this.satHoverBoxNode3.textContent = '';
-        this.satHoverBoxNode3.style.display = 'none';
+        color = 'red';
       }
+
+      confidenceScoreString = ` (${confidenceScore.toString()})`;
+
+      if (settingsManager.dataSources.externalTLEsOnly) {
+        confidenceScoreString = ` (${t7e('hoverManager.external')})`;
+        color = 'gray';
+      }
+    }
+
+    return { confidenceScoreString, color };
+  }
+
+  /** Third line of the hover card: next pass, ECI state, launch year, or hidden. */
+  private updateSatNode3_(sat: Satellite) {
+    const sensorManagerInstance = ServiceLocator.getSensorManager();
+
+    if (sensorManagerInstance.isSensorSelected() && settingsManager.isShowNextPass) {
+      this.satHoverBoxNode3.textContent = SensorMath.nextpass(sat);
+    } else if (settingsManager.isEciOnHover) {
+      this.showEciVel_(sat);
+    } else if (!isSyntheticVimpel(sat) && sat.sccNum) {
+      // Without an sccNum, line 2 already shows the launch line; repeating it read "Launched: Planned" twice.
+      this.satHoverBoxNode3.textContent = HoverManager.getLaunchYear(sat);
+    } else {
+      this.satHoverBoxNode3.textContent = '';
+      this.satHoverBoxNode3.style.display = 'none';
     }
   }
 

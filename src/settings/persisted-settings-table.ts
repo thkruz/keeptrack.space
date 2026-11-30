@@ -27,7 +27,13 @@ export interface PersistedSettingEntry {
 
 const bool = (raw: string): boolean => raw === 'true';
 /** A saved 0..1 number, or the fallback when missing or corrupt. */
-const unit01 = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
+const unit01 = (v: unknown, fallback: number): number => clampedOr_(v, 0, 1, fallback);
+/** A saved number clamped into [min, max], or the fallback when missing or corrupt. */
+function clampedOr_<T extends number | null>(v: unknown, min: number, max: number, fallback: T): number | T {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+/** The saved string when it is one of the allowed values, else null. */
+const oneOfOrNull_ = <T extends string>(v: unknown, allowed: readonly T[]): T | null => (allowed.includes(v as T) ? (v as T) : null);
 
 const heldValues_ = new Map<StorageKey, string>();
 
@@ -160,15 +166,15 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         sm.hqOceanGlint = v.oceanGlint === true;
         sm.hqSoftTerminator = v.softTerminator === true;
         sm.hqFilmicTonemap = v.filmicTonemap === true;
-        sm.hqClouds = v.clouds === 'painted' || v.clouds === 'volumetric' ? v.clouds : null;
-        sm.hqCloudAmount = typeof v.cloudAmount === 'number' && Number.isFinite(v.cloudAmount) ? Math.min(1, Math.max(0, v.cloudAmount)) : null;
-        sm.cloudEvolutionStrength = typeof v.cloudEvolution === 'number' && Number.isFinite(v.cloudEvolution) ? Math.min(1, Math.max(0, v.cloudEvolution)) : 0.5;
+        sm.hqClouds = oneOfOrNull_(v.clouds, ['painted', 'volumetric'] as const);
+        sm.hqCloudAmount = clampedOr_(v.cloudAmount, 0, 1, null);
+        sm.cloudEvolutionStrength = unit01(v.cloudEvolution, 0.5);
         // Same range as CLOUD_MAX_OPACITY in cloud-visibility.ts.
-        sm.cloudMaxOpacity = typeof v.cloudMaxOpacity === 'number' && Number.isFinite(v.cloudMaxOpacity) ? Math.min(1, Math.max(0.3, v.cloudMaxOpacity)) : 0.95;
+        sm.cloudMaxOpacity = clampedOr_(v.cloudMaxOpacity, 0.3, 1, 0.95);
         sm.cloudLayer2d = v.cloudLayer2d !== false;
         sm.cloudLayer2dShadowStrength = unit01(v.cloudLayer2dShadow, 0.5);
         sm.cloudLayer2dShadingStrength = unit01(v.cloudLayer2dShading, 1);
-        sm.hqAtmosphere = v.atmosphere === 'shell' || v.atmosphere === 'scattering' ? v.atmosphere : null;
+        sm.hqAtmosphere = oneOfOrNull_(v.atmosphere, ['shell', 'scattering'] as const);
       } catch {
         // Corrupt value: keep the defaults (all off).
       }

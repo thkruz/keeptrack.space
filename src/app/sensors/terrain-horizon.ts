@@ -114,11 +114,8 @@ const normaliseLonDeg = (lon: number): number => {
   return l;
 };
 
-/**
- * Scans the terrain around a site and returns the highest terrain elevation angle per azimuth.
- * Each ray takes one sample every `rangeStepM` from `max(clearRadiusM, step)` out to `maxRangeM`.
- */
-export const computeHorizonMask = (provider: ElevationProvider, site: HorizonSite, options: HorizonOptions = {}): HorizonProfile => {
+/** Fills every horizon option from its default, then rejects values that cannot be scanned. */
+const resolveHorizonOptions_ = (provider: ElevationProvider, options: HorizonOptions): Required<HorizonOptions> => {
   const opts: Required<HorizonOptions> = {
     maxRangeM: options.maxRangeM ?? 150_000,
     azimuthStepDeg: options.azimuthStepDeg ?? 0.5,
@@ -128,9 +125,23 @@ export const computeHorizonMask = (provider: ElevationProvider, site: HorizonSit
     earthRadiusM: options.earthRadiusM ?? EARTH_RADIUS_M,
   };
 
+  assertScannable_(opts);
+
+  return opts;
+};
+
+const assertScannable_ = (opts: Required<HorizonOptions>): void => {
   if (!(opts.azimuthStepDeg > 0) || !(opts.rangeStepM > 0) || !(opts.maxRangeM > 0) || !(opts.refractionK > 0)) {
     throw new Error('computeHorizonMask: azimuthStepDeg, rangeStepM, maxRangeM and refractionK must be positive');
   }
+};
+
+/**
+ * Scans the terrain around a site and returns the highest terrain elevation angle per azimuth.
+ * Each ray takes one sample every `rangeStepM` from `max(clearRadiusM, step)` out to `maxRangeM`.
+ */
+export const computeHorizonMask = (provider: ElevationProvider, site: HorizonSite, options: HorizonOptions = {}): HorizonProfile => {
+  const opts = resolveHorizonOptions_(provider, options);
 
   const ground = site.groundHeightM ?? provider.heightAt(site.latDeg, site.lonDeg);
   const h0 = ground + site.mountHeightM;
@@ -245,6 +256,151 @@ export const interpolateMaskEl = (vertices: readonly MaskVertex[], azDeg: number
   return prev.minEl + ((next.minEl - prev.minEl) * offset) / span;
 };
 
+/** Index of the first sorted vertex index that is above `i` (binary search). */
+const upperBound_ = (sorted: readonly number[], i: number): number => {
+  let lo = 0;
+  let hi = sorted.length;
+
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+
+    if (sorted[mid] <= i) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+
+  return lo;
+};
+
+/** The vertices (as positions in `sorted`) on either side of ray `i`, and the ray span between them, wrapping at `n`. */
+const segmentAt_ = (sorted: readonly number[], i: number, n: number): { ia: number; ib: number; a: number; span: number } => {
+  const lo = upperBound_(sorted, i);
+  const ia = (lo - 1 + sorted.length) % sorted.length;
+  const ib = lo % sorted.length;
+  const a = sorted[ia];
+  let span = sorted[ib] - a;
+
+  if (span <= 0) {
+    span += n;
+  }
+
+  return { ia, ib, a, span };
+};
+
+/** Mask elevation at ray `i` for the straight lines through the selected rays. */
+const polyAt_ = (sorted: readonly number[], y: Float64Array, i: number, n: number): number => {
+  const { ia, ib, a, span } = segmentAt_(sorted, i, n);
+
+  // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
+  const off = i - a;
+
+  return y[sorted[ia]] + ((y[sorted[ib]] - y[sorted[ia]]) * off) / span;
+};
+
+/** Largest gap below the profile (`under`) and above it (`over`) for the selected rays, with the rays where they occur. */
+const profileErrors_ = (sorted: readonly number[], y: Float64Array, n: number): { under: number; underIdx: number; over: number; overIdx: number } => {
+  let under = 0;
+  let underIdx = -1;
+  let over = 0;
+  let overIdx = -1;
+
+  for (let i = 0; i < n; i++) {
+    const d = polyAt_(sorted, y, i, n) - y[i];
+
+    if (-d > under) {
+      under = -d;
+      underIdx = i;
+    }
+
+    if (d > over) {
+      over = d;
+      overIdx = i;
+    }
+  }
+
+  return { under, underIdx, over, overIdx };
+};
+
+/** Seeds three evenly spaced rays plus the highest one, then adds the worst under-error and over-error rays until the limits hold. */
+const selectVertexRays_ = (y: Float64Array, n: number, maxVertices: number, maxUnder: number, targetOver: number): number[] => {
+  const selected = new Set<number>([0, Math.floor(n / 3), Math.floor((2 * n) / 3)]);
+  // Seed with the highest ray as well, so the biggest peak is a vertex from the start.
+  let top = 0;
+
+  for (let i = 1; i < n; i++) {
+    if (y[i] > y[top]) {
+      top = i;
+    }
+  }
+
+  if (selected.size < maxVertices) {
+    selected.add(top);
+  }
+
+  let sorted = [...selected].sort((a, b) => a - b);
+
+  while (sorted.length < maxVertices) {
+    const e = profileErrors_(sorted, y, n);
+    let add = -1;
+
+    if (e.under > maxUnder) {
+      add = e.underIdx;
+    } else if (e.over > targetOver) {
+      add = e.overIdx;
+    }
+
+    if (add < 0 || selected.has(add)) {
+      break;
+    }
+
+    selected.add(add);
+    sorted = [...selected].sort((a, b) => a - b);
+  }
+
+  return sorted;
+};
+
+/** Budget exhausted before the under-error bound held: lift both ends of each offending segment. Returns the vertex elevations. */
+const liftVertexElevations_ = (sorted: readonly number[], y: Float64Array, n: number, maxUnder: number): number[] => {
+  const vy = sorted.map((i) => y[i]);
+
+  for (let i = 0; i < n; i++) {
+    const { ia, ib, a, span } = segmentAt_(sorted, i, n);
+
+    // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
+    const off = i - a;
+
+    const p = vy[ia] + ((vy[ib] - vy[ia]) * off) / span;
+    const gap = y[i] - p - maxUnder;
+
+    if (gap > 0) {
+      vy[ia] = Math.min(MASK_MAX_EL_DEG, vy[ia] + gap);
+      vy[ib] = Math.min(MASK_MAX_EL_DEG, vy[ib] + gap);
+    }
+  }
+
+  return vy;
+};
+
+/** Worst under-error, worst over-error and RMS difference between the final mask and the clamped profile. */
+const measureMask_ = (vertices: readonly MaskVertex[], azimuthsDeg: ArrayLike<number>, y: Float64Array, n: number): { under: number; over: number; rms: number } => {
+  let under = 0;
+  let over = 0;
+  let sumSq = 0;
+
+  for (let i = 0; i < n; i++) {
+    const d = interpolateMaskEl(vertices, azimuthsDeg[i]) - y[i];
+
+    under = Math.max(under, -d);
+    over = Math.max(over, d);
+    sumSq += d * d;
+  }
+
+  return { under, over, rms: Math.sqrt(sumSq / n) };
+};
+
 /**
  * Reduces a dense horizon profile to at most `maxVertices` mask vertices.
  *
@@ -272,129 +428,8 @@ export const reduceHorizonMask = (azimuthsDeg: ArrayLike<number>, elevationDeg: 
     y[i] = Math.min(MASK_MAX_EL_DEG, Math.max(0, elevationDeg[i]));
   }
 
-  const selected = new Set<number>([0, Math.floor(n / 3), Math.floor((2 * n) / 3)]);
-  // Seed with the highest ray as well, so the biggest peak is a vertex from the start.
-  let top = 0;
-
-  for (let i = 1; i < n; i++) {
-    if (y[i] > y[top]) {
-      top = i;
-    }
-  }
-
-  if (selected.size < maxVertices) {
-    selected.add(top);
-  }
-
-  const polyAt = (sorted: number[], i: number): number => {
-    let lo = 0;
-    let hi = sorted.length;
-
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-
-      if (sorted[mid] <= i) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-
-    const a = sorted[(lo - 1 + sorted.length) % sorted.length];
-    const b = sorted[lo % sorted.length];
-    let span = b - a;
-
-    if (span <= 0) {
-      span += n;
-    }
-
-    // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
-    const off = i - a;
-
-    return y[a] + ((y[b] - y[a]) * off) / span;
-  };
-
-  const errors = (sorted: number[]): { under: number; underIdx: number; over: number; overIdx: number } => {
-    let under = 0;
-    let underIdx = -1;
-    let over = 0;
-    let overIdx = -1;
-
-    for (let i = 0; i < n; i++) {
-      const d = polyAt(sorted, i) - y[i];
-
-      if (-d > under) {
-        under = -d;
-        underIdx = i;
-      }
-
-      if (d > over) {
-        over = d;
-        overIdx = i;
-      }
-    }
-
-    return { under, underIdx, over, overIdx };
-  };
-
-  let sorted = [...selected].sort((a, b) => a - b);
-
-  while (sorted.length < maxVertices) {
-    const e = errors(sorted);
-    let add = -1;
-
-    if (e.under > maxUnder) {
-      add = e.underIdx;
-    } else if (e.over > targetOver) {
-      add = e.overIdx;
-    }
-
-    if (add < 0 || selected.has(add)) {
-      break;
-    }
-
-    selected.add(add);
-    sorted = [...selected].sort((a, b) => a - b);
-  }
-
-  const vy = sorted.map((i) => y[i]);
-
-  // Budget exhausted before the under-error bound held: lift both ends of each offending segment.
-  for (let i = 0; i < n; i++) {
-    let lo = 0;
-    let hi = sorted.length;
-
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-
-      if (sorted[mid] <= i) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-
-    const ia = (lo - 1 + sorted.length) % sorted.length;
-    const ib = lo % sorted.length;
-    const a = sorted[ia];
-    const b = sorted[ib];
-    let span = b - a;
-
-    if (span <= 0) {
-      span += n;
-    }
-
-    // Never negative: index 0 is always a vertex, so `a` (the last vertex at or before `i`) is at most `i`.
-    const off = i - a;
-
-    const p = vy[ia] + ((vy[ib] - vy[ia]) * off) / span;
-    const gap = y[i] - p - maxUnder;
-
-    if (gap > 0) {
-      vy[ia] = Math.min(MASK_MAX_EL_DEG, vy[ia] + gap);
-      vy[ib] = Math.min(MASK_MAX_EL_DEG, vy[ib] + gap);
-    }
-  }
+  const sorted = selectVertexRays_(y, n, maxVertices, maxUnder, targetOver);
+  const vy = liftVertexElevations_(sorted, y, n, maxUnder);
 
   const vertices: MaskVertex[] = sorted.map((idx, k) => ({
     startAz: Number(azimuthsDeg[idx].toFixed(3)),
@@ -402,18 +437,7 @@ export const reduceHorizonMask = (azimuthsDeg: ArrayLike<number>, elevationDeg: 
     // Round up to 0.001 degree so rounding never moves the mask below the profile.
     minEl: Math.min(MASK_MAX_EL_DEG, Math.ceil(vy[k] * 1000) / 1000),
   }));
+  const { under, over, rms } = measureMask_(vertices, azimuthsDeg, y, n);
 
-  let under = 0;
-  let over = 0;
-  let sumSq = 0;
-
-  for (let i = 0; i < n; i++) {
-    const d = interpolateMaskEl(vertices, azimuthsDeg[i]) - y[i];
-
-    under = Math.max(under, -d);
-    over = Math.max(over, d);
-    sumSq += d * d;
-  }
-
-  return { vertices, maxUnderDeg: under, maxOverDeg: over, rmsDeg: Math.sqrt(sumSq / n) };
+  return { vertices, maxUnderDeg: under, maxOverDeg: over, rmsDeg: rms };
 };

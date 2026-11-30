@@ -416,20 +416,32 @@ export abstract class SatMath {
 
   /** Legacy az/el/range box test (primary and secondary face), without the horizon mask. */
   private static isInSectorBox_(sensor: DetailedSensor, az: Degrees, el: Degrees, rng: Kilometers): boolean {
-    // Each face decides for itself whether its azimuth window runs through north (min > max)
-    const inAz = (min: number, max: number) => (min > max ? az >= min || az <= max : az >= min && az <= max);
-
-    if (inAz(sensor.minAz, sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) {
+    if (SatMath.isInFace_(az, el, rng, sensor.minAz, sensor.maxAz, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng)) {
       return true;
     }
 
-    return (
-      inAz(sensor.minAz2 as number, sensor.maxAz2 as number) &&
-      el >= (sensor.minEl2 as number) &&
-      el <= (sensor.maxEl2 as number) &&
-      rng <= (sensor.maxRng2 as number) &&
-      rng >= (sensor.minRng2 as number)
+    return SatMath.isInFace_(
+      az,
+      el,
+      rng,
+      sensor.minAz2 as number,
+      sensor.maxAz2 as number,
+      sensor.minEl2 as number,
+      sensor.maxEl2 as number,
+      sensor.minRng2 as number,
+      sensor.maxRng2 as number
     );
+  }
+
+  /** Azimuth window test; a window whose min is above its max runs through north. */
+  private static isAzInWindow_(az: number, min: number, max: number): boolean {
+    return min > max ? az >= min || az <= max : az >= min && az <= max;
+  }
+
+  /** One face of the az/el/range box. A face whose azimuth min is above its max runs through north. */
+  // biome-ignore lint/complexity/useMaxParams: plain numbers keep this allocation free; it runs inside pass-prediction loops
+  private static isInFace_(az: number, el: number, rng: number, minAz: number, maxAz: number, minEl: number, maxEl: number, minRng: number, maxRng: number): boolean {
+    return SatMath.isAzInWindow_(az, minAz, maxAz) && el >= minEl && el <= maxEl && rng <= maxRng && rng >= minRng;
   }
 
   /**

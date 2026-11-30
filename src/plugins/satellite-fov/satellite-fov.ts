@@ -317,25 +317,36 @@ export class SatelliteFov extends KeepTrackPlugin {
 
   private bindEarthCenterListeners_(): void {
     // Earth Center tab listeners
-    getEl('sat-fov-settings-form')?.addEventListener('change', this.handleFormChange_.bind(this));
-    getEl('sat-fov-settings-form')?.addEventListener('submit', this.handleFormChange_.bind(this));
-
-    getEl('sat-fov-settings-default-form')?.addEventListener('change', this.handleDefaultFormChange_.bind(this));
-    getEl('sat-fov-settings-default-form')?.addEventListener('submit', this.handleDefaultFormChange_.bind(this));
-
-    getEl('reset-sat-fov-cones-button')?.addEventListener('click', () => {
-      this.resetEarthCenterCones_();
-    });
+    this.bindTabListeners_(
+      [
+        ['sat-fov-settings-form', this.handleFormChange_.bind(this), ['change', 'submit']],
+        ['sat-fov-settings-default-form', this.handleDefaultFormChange_.bind(this), ['change', 'submit']],
+      ],
+      'reset-sat-fov-cones-button',
+      () => this.resetEarthCenterCones_()
+    );
   }
 
   private bindSatToSatListeners_(): void {
     // Sat-to-Sat tab listeners
-    getEl('sat-fov-s2s-use-secondary-btn')?.addEventListener('click', this.handleUseSecondarySat_.bind(this));
-    getEl('sat-fov-s2s-create-btn')?.addEventListener('click', this.handleCreateSatToSat_.bind(this));
+    this.bindTabListeners_(
+      [
+        ['sat-fov-s2s-use-secondary-btn', this.handleUseSecondarySat_.bind(this), ['click']],
+        ['sat-fov-s2s-create-btn', this.handleCreateSatToSat_.bind(this), ['click']],
+      ],
+      'reset-sat-fov-s2s-cones-button',
+      () => this.resetSatToSatCones_()
+    );
+  }
 
-    getEl('reset-sat-fov-s2s-cones-button')?.addEventListener('click', () => {
-      this.resetSatToSatCones_();
-    });
+  private bindTabListeners_(bindings: [string, EventListener, string[]][], resetId: string, onReset: () => void): void {
+    for (const [id, handler, events] of bindings) {
+      for (const evt of events) {
+        getEl(id)?.addEventListener(evt, handler);
+      }
+    }
+
+    getEl(resetId)?.addEventListener('click', onReset);
   }
 
   private resetEarthCenterCones_(): void {

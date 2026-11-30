@@ -18,6 +18,7 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from '@ootk/src/main';
 import sputnickPng from '@public/img/icons/sputnick.png';
+import { unwrapApiDetail } from '../../app/data/catalogs/sat-detail-service';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './reentries.css';
 
@@ -955,7 +956,7 @@ export class Reentries extends KeepTrackPlugin {
         return false;
       }
 
-      const data = Reentries.unwrapTipDetail_(await response.json());
+      const data = unwrapApiDetail(await response.json());
 
       if (!data || typeof data !== 'object') {
         return false;
@@ -967,20 +968,6 @@ export class Reentries extends KeepTrackPlugin {
     } catch {
       return false;
     }
-  }
-
-  private static unwrapTipDetail_(payload: unknown): unknown {
-    if (Array.isArray(payload)) {
-      return payload[0];
-    }
-
-    const inner = (payload as { data?: unknown } | null | undefined)?.data;
-
-    if (inner && typeof inner === 'object') {
-      return inner;
-    }
-
-    return payload;
   }
 
   private static mergeTipDetail_(sat: Satellite, data: Record<string, unknown>): boolean {

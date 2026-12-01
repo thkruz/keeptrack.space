@@ -346,7 +346,7 @@ vi.mock('draggabilly', () => {
 });
 
 /** Setup catalog, webgl, and other standard environment */
-import('./environment/standard-env').then((module) => {
+const standardEnvReady_ = import('./environment/standard-env').then((module) => {
   module.setupStandardEnvironment();
 });
 
@@ -569,3 +569,6 @@ window.requestAnimationFrame = requestAnimationFrameMock.requestAnimationFrame.b
 window.cancelAnimationFrame = requestAnimationFrameMock.cancelAnimationFrame.bind(requestAnimationFrameMock);
 
 window.scrollTo = vi.fn();
+
+// Settle the standard-env import before test files run, so their vi.mock calls cannot race its module load.
+await standardEnvReady_;

@@ -1197,7 +1197,14 @@ export class InputManager {
 
     if (id === null) {
       this.asyncHoverPickStats.dropped++;
-      this.lastUpdateTime = 0;
+      /*
+       * Reopen the 100 ms gate only when the cursor moved since the read: re-reading the same
+       * pixel gives the same answer (the top row and right column sit just outside their pick
+       * box), and reissuing it would spin a read every few frames.
+       */
+      if (this.hasCursorMovedSince_(gl, meta.pickBox)) {
+        this.lastUpdateTime = 0;
+      }
 
       return;
     }
@@ -1238,6 +1245,15 @@ export class InputManager {
 
     // Cursor keeps outrunning the read: report what was under it when the read was taken
     return this.decodePickBox_(pickBox);
+  }
+
+  /** True when the hover cursor's pick-box centre differs from the one a read was issued for. */
+  private hasCursorMovedSince_(gl: WebGL2RenderingContext, readBox: PickBox): boolean {
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+    const cursorBox = dotsManagerInstance.getPickBox(gl, inputCamera.state.mouseX, inputCamera.state.mouseY);
+
+    return cursorBox.cx !== readBox.cx || cursorBox.cy !== readBox.cy;
   }
 
   /** Drops the in-flight hover read and its GL objects (they died with the context); the next pick recreates them. */

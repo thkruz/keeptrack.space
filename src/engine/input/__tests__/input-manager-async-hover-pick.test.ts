@@ -332,6 +332,20 @@ describe('InputManager asynchronous hover pick', () => {
     expect(imAny.mouse.mouseSat).toBe(-1);
   });
 
+  it('keeps the 100 ms gate after a drop when the cursor has not moved since the read', () => {
+    gl.state.status = ALREADY_SIGNALED;
+    // Draw box elsewhere, cursor parked: the result is dropped but re-reading would not help
+    dots.lastPickDrawBox = dots.getPickBox(null, 90, 40);
+    frame();
+    const gate = imAny.lastUpdateTime;
+
+    frame();
+
+    expect(im.asyncHoverPickStats.dropped).toBe(1);
+    expect(imAny.lastUpdateTime).toBe(gate);
+    expect(gl.readPixels).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores a result when the pointer has left the canvas', () => {
     gl.state.pixelId = 5;
     imAny.mouse.mouseSat = -1;

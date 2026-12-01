@@ -231,8 +231,18 @@ export class SceneryTarget {
   private down_: ProgramInfo | null = null;
   private up_: ProgramInfo | null = null;
   private resolve_: (ProgramInfo & { source: string }) | null = null;
+  /** Set by the canvas `webglcontextrestored` event: every object held above belongs to the lost context. */
+  private isContextRestored_ = false;
+  private readonly onContextRestored_ = (): void => {
+    this.isContextRestored_ = true;
+  };
 
-  constructor(private readonly gl_: WebGL2RenderingContext) {}
+  constructor(private readonly gl_: WebGL2RenderingContext) {
+    // The event replaces a per-frame isTexture/isProgram probe (each a synchronous GPU round trip).
+    const canvas = gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
+
+    canvas?.addEventListener?.('webglcontextrestored', this.onContextRestored_);
+  }
 
   /** The framebuffer the scenery renders into, or null when the target is not allocated. */
   get framebuffer(): WebGLFramebuffer | null {
@@ -317,7 +327,8 @@ export class SceneryTarget {
 
   /**
    * Run the bloom chain and the hook's resolve, writing colour and depth to the default
-   * framebuffer. Draw state that the chain touches is restored.
+   * framebuffer. Draw state that the chain touches is restored; depth write, depth function and
+   * blend factors go back to the engine baseline (see saveState_).
    */
   resolve(hook: SceneryTargetHook): void {
     const gl = this.gl_;
@@ -359,6 +370,7 @@ export class SceneryTarget {
   }
 
   dispose(): void {
+    (this.gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
     this.release_();
     for (const info of [this.down_, this.up_, this.resolve_]) {
       if (info) {
@@ -422,8 +434,10 @@ export class SceneryTarget {
   }
 
   private dropObjectsIfContextRestored_(): void {
-    if (this.res_ && !this.gl_.isTexture(this.res_.color)) {
-      // The context was lost and restored: every object we held is gone.
+    if (this.isContextRestored_) {
+      // The context was lost and restored: every object we held is gone. begin() recreates the
+      // target, the resolve and bloom programs and the vertex array because all of them are null here.
+      this.isContextRestored_ = false;
       this.release_();
       this.down_ = null;
       this.up_ = null;
@@ -468,6 +482,14 @@ export class SceneryTarget {
     }
   }
 
+  /**
+   * Reads back only the state the browser answers without a GPU round trip (viewport, enable flags,
+   * active unit). Depth write, depth function and blend factors are not read (each read was a
+   * synchronous round trip of 45 to 85 us per frame); restoreState_ puts back the engine baseline
+   * instead, which is what the Earth passes that run last before the resolve leave behind
+   * (surface, atmosphere and aurora end with blendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA) and
+   * depthMask(true); DepthManager keeps depthFunc at LEQUAL and every other setter restores it).
+   */
   private saveState_() {
     const gl = this.gl_;
 
@@ -477,12 +499,6 @@ export class SceneryTarget {
       blend: gl.isEnabled(gl.BLEND),
       depthTest: gl.isEnabled(gl.DEPTH_TEST),
       cull: gl.isEnabled(gl.CULL_FACE),
-      depthMask: gl.getParameter(gl.DEPTH_WRITEMASK) as boolean,
-      depthFunc: gl.getParameter(gl.DEPTH_FUNC) as number,
-      blendSrcRgb: gl.getParameter(gl.BLEND_SRC_RGB) as number,
-      blendDstRgb: gl.getParameter(gl.BLEND_DST_RGB) as number,
-      blendSrcAlpha: gl.getParameter(gl.BLEND_SRC_ALPHA) as number,
-      blendDstAlpha: gl.getParameter(gl.BLEND_DST_ALPHA) as number,
       activeTexture: gl.getParameter(gl.ACTIVE_TEXTURE) as number,
     };
   }
@@ -497,9 +513,9 @@ export class SceneryTarget {
     toggle(gl.BLEND, s.blend);
     toggle(gl.DEPTH_TEST, s.depthTest);
     toggle(gl.CULL_FACE, s.cull);
-    gl.depthMask(s.depthMask);
-    gl.depthFunc(s.depthFunc);
-    gl.blendFuncSeparate(s.blendSrcRgb, s.blendDstRgb, s.blendSrcAlpha, s.blendDstAlpha);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LEQUAL);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(s.activeTexture);
     gl.bindVertexArray(null);
     gl.useProgram(null);
@@ -667,7 +683,8 @@ export class SceneryTarget {
   }
 
   private ensureResolveProgram_(hook: SceneryTargetHook): (ProgramInfo & { source: string }) | null {
-    if (this.resolve_ && this.resolve_.source === hook.resolveSource && this.gl_.isProgram(this.resolve_.program)) {
+    // No isProgram probe: a restored context nulls resolve_ in dropObjectsIfContextRestored_ first.
+    if (this.resolve_ && this.resolve_.source === hook.resolveSource) {
       return this.resolve_;
     }
     if (this.resolve_) {

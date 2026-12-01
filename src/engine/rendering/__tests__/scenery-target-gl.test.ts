@@ -43,6 +43,10 @@ const CONSTS = {
   BLEND_SRC_ALPHA: 42,
   BLEND_DST_ALPHA: 43,
   ACTIVE_TEXTURE: 44,
+  LEQUAL: 45,
+  SRC_ALPHA: 46,
+  ONE_MINUS_SRC_ALPHA: 47,
+  COLOR_CLEAR_VALUE: 48,
 };
 
 interface FakeOpts {
@@ -54,22 +58,24 @@ interface FakeOpts {
   glError?: number;
   compileOk?: boolean;
   linkOk?: boolean;
-  textureValid?: boolean;
+  /** Caps that isEnabled reports as on. */
+  enabled?: number[];
   throwOnStorage?: unknown;
 }
 
 const makeGl = (opts: FakeOpts = {}) => {
-  const o = { width: 64, height: 32, ext: true, lost: false, fbStatus: CONSTS.FRAMEBUFFER_COMPLETE, glError: 0, compileOk: true, linkOk: true, textureValid: true, ...opts };
+  const o = { width: 64, height: 32, ext: true, lost: false, fbStatus: CONSTS.FRAMEBUFFER_COMPLETE, glError: 0, compileOk: true, linkOk: true, enabled: [] as number[], ...opts };
   let id = 0;
   let errCalls = 0;
   const obj = (kind: string) => ({ kind, id: ++id });
   const gl: Record<string, unknown> = {
     ...CONSTS,
+    canvas: new EventTarget(),
     drawingBufferWidth: o.width,
     drawingBufferHeight: o.height,
     isContextLost: vi.fn(() => o.lost),
     getExtension: vi.fn(() => (o.ext ? {} : null)),
-    isTexture: vi.fn(() => o.textureValid),
+    isTexture: vi.fn(() => true),
     isProgram: vi.fn(() => true),
     getParameter: vi.fn((p: number) => {
       if (p === CONSTS.VIEWPORT) {
@@ -80,9 +86,26 @@ const makeGl = (opts: FakeOpts = {}) => {
         return true;
       }
 
+      if (p === CONSTS.ACTIVE_TEXTURE) {
+        return CONSTS.TEXTURE2;
+      }
+
+      // The engine baseline the Earth passes leave before the resolve.
+      if (p === CONSTS.DEPTH_FUNC) {
+        return CONSTS.LEQUAL;
+      }
+
+      if (p === CONSTS.BLEND_SRC_RGB || p === CONSTS.BLEND_SRC_ALPHA) {
+        return CONSTS.SRC_ALPHA;
+      }
+
+      if (p === CONSTS.BLEND_DST_RGB || p === CONSTS.BLEND_DST_ALPHA) {
+        return CONSTS.ONE_MINUS_SRC_ALPHA;
+      }
+
       return null;
     }),
-    isEnabled: vi.fn(() => false),
+    isEnabled: vi.fn((cap: number) => o.enabled.includes(cap)),
     getError: vi.fn(() => (++errCalls > 1 ? o.glError : 0)),
     createTexture: vi.fn(() => obj('tex')),
     createFramebuffer: vi.fn(() => obj('fb')),
@@ -276,12 +299,42 @@ describe('SceneryTarget', () => {
     const hook = makeHook();
 
     t.begin(hook, CLEAR);
-    o.textureValid = false;
+    (gl.canvas as EventTarget).dispatchEvent(new Event('webglcontextrestored'));
 
     expect(t.begin(hook, CLEAR)).toBe(true);
     expect(raw.createTexture).toHaveBeenCalledTimes(14);
     expect(raw.createProgram).toHaveBeenCalledTimes(6);
     expect(raw.createVertexArray).toHaveBeenCalledTimes(2);
+  });
+
+  it('rebuilds only once per restore event', () => {
+    const { gl, raw } = makeGl();
+    const t = new SceneryTarget(gl);
+    const hook = makeHook();
+
+    t.begin(hook, CLEAR);
+    (gl.canvas as EventTarget).dispatchEvent(new Event('webglcontextrestored'));
+    t.begin(hook, CLEAR);
+    t.begin(hook, CLEAR);
+
+    expect(raw.createTexture).toHaveBeenCalledTimes(14);
+    expect(raw.createProgram).toHaveBeenCalledTimes(6);
+  });
+
+  it('does not probe objects with isTexture or isProgram on a steady frame', () => {
+    const { gl, raw } = makeGl();
+    const t = new SceneryTarget(gl);
+    const hook = makeHook();
+
+    t.begin(hook, CLEAR);
+    t.resolve(hook);
+    raw.isTexture.mockClear();
+    raw.isProgram.mockClear();
+    t.begin(hook, CLEAR);
+    t.resolve(hook);
+
+    expect(raw.isTexture).not.toHaveBeenCalled();
+    expect(raw.isProgram).not.toHaveBeenCalled();
   });
 
   it('recompiles the resolve program when the hook source changes', () => {
@@ -431,6 +484,41 @@ describe('SceneryTarget', () => {
       expect(raw.bindVertexArray).toHaveBeenLastCalledWith(null);
     });
 
+    it('puts back the enable flags and active unit it read, and the engine baseline for depth and blend', () => {
+      const { gl, raw } = makeGl({ enabled: [CONSTS.BLEND, CONSTS.DEPTH_TEST] });
+      const t = new SceneryTarget(gl);
+      const hook = makeHook();
+
+      t.begin(hook, CLEAR);
+      for (const fn of [raw.enable, raw.disable, raw.depthMask, raw.depthFunc, raw.blendFunc, raw.activeTexture]) {
+        fn.mockClear();
+      }
+      t.resolve(hook);
+
+      expect(raw.enable).toHaveBeenCalledWith(CONSTS.BLEND);
+      expect(raw.enable).toHaveBeenCalledWith(CONSTS.DEPTH_TEST);
+      expect(raw.disable).toHaveBeenLastCalledWith(CONSTS.CULL_FACE);
+      expect(raw.depthMask).toHaveBeenLastCalledWith(true);
+      expect(raw.depthFunc).toHaveBeenLastCalledWith(CONSTS.LEQUAL);
+      expect(raw.blendFunc).toHaveBeenLastCalledWith(CONSTS.SRC_ALPHA, CONSTS.ONE_MINUS_SRC_ALPHA);
+      expect(raw.activeTexture).toHaveBeenLastCalledWith(CONSTS.TEXTURE2);
+      expect(raw.bindFramebuffer).toHaveBeenLastCalledWith(CONSTS.FRAMEBUFFER, null);
+    });
+
+    it('reads back only the viewport and active unit with getParameter', () => {
+      const { gl, raw } = makeGl();
+      const t = new SceneryTarget(gl);
+      const hook = makeHook();
+
+      t.begin(hook, CLEAR);
+      raw.getParameter.mockClear();
+      t.resolve(hook);
+
+      const pnames = raw.getParameter.mock.calls.map((c) => c[0]);
+
+      expect(pnames.sort()).toEqual([CONSTS.VIEWPORT, CONSTS.ACTIVE_TEXTURE].sort());
+    });
+
     it('binds the canvas and draws nothing when the program fails to compile', () => {
       const { gl, raw, o } = makeGl();
       const t = new SceneryTarget(gl);
@@ -473,6 +561,19 @@ describe('SceneryTarget', () => {
       expect(raw.deleteTexture).toHaveBeenCalledTimes(7);
       expect(raw.deleteFramebuffer).toHaveBeenCalledTimes(6);
       expect(t.framebuffer).toBeNull();
+    });
+
+    it('stops listening for context restores', () => {
+      const { gl } = makeGl();
+      const canvas = gl.canvas as EventTarget;
+      const add = vi.spyOn(canvas, 'addEventListener');
+      const remove = vi.spyOn(canvas, 'removeEventListener');
+      const t = new SceneryTarget(gl);
+
+      t.dispose();
+
+      expect(add).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function));
+      expect(remove).toHaveBeenCalledWith('webglcontextrestored', add.mock.calls[0][1]);
     });
 
     it('is safe on a target that never allocated', () => {

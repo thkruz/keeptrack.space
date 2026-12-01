@@ -139,6 +139,25 @@ export class AsyncPickReader<TMeta = unknown> {
   }
 
   /**
+   * Abandons the read in flight (deletes its fence) and keeps the pixel-pack buffer for the
+   * next read. Used when the fence is taking too long or the framebuffer changed size.
+   */
+  cancel(gl: WebGL2RenderingContext): void {
+    if (gl !== this.gl_) {
+      this.sync_ = null;
+      this.meta_ = null;
+
+      return;
+    }
+    try {
+      this.endRead_(gl);
+    } catch {
+      this.sync_ = null;
+      this.meta_ = null;
+    }
+  }
+
+  /**
    * Forgets the fence, the pending read and the pixel-pack buffer without touching GL.
    * Used on context loss, where every GL object is already gone.
    */

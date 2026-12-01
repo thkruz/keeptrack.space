@@ -357,4 +357,88 @@ describe('InputManager asynchronous hover pick', () => {
     expect(imAny.mouse.mouseSat).toBe(-1);
     expect(im.asyncHoverPickStats.delivered).toBe(0);
   });
+
+  it('clears the hover when the cursor sits outside its own pick box (top row under the old mapping)', () => {
+    // The pre-fix getPickBox put a top-row cursor on GL row height (50), outside its clamped box
+    const realGetPickBox = dots.getPickBox;
+
+    dots.getPickBox = (_gl: unknown, x: number) => ({ x0: x - 1, y0: 47, size: 3, cx: x, cy: 50 });
+    try {
+      imAny.mouse.mouseSat = 7;
+      gl.state.pixelId = 7;
+      frame();
+      gl.state.status = ALREADY_SIGNALED;
+      frame();
+
+      expect(imAny.mouse.mouseSat).toBe(-1);
+      expect(imAny.asyncHoverPick_.isPending).toBe(false);
+    } finally {
+      dots.getPickBox = realGetPickBox;
+    }
+  });
+
+  it('abandons a read whose fence never signals after 120 polls, reads synchronously and keeps using async reads', () => {
+    const sync = vi.spyOn(im, 'getSatIdFromCoord').mockReturnValue(11);
+
+    imAny.mouse.mouseSat = -1;
+    frame();
+    for (let i = 0; i < 119; i++) {
+      frame();
+    }
+    expect(imAny.asyncHoverPick_.isPending).toBe(true);
+    expect(sync).not.toHaveBeenCalled();
+
+    frame();
+    expect(imAny.asyncHoverPick_.isPending).toBe(false);
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledWith(10, 10);
+    expect(imAny.mouse.mouseSat).toBe(11);
+    expect(im.asyncHoverPickStats.timeouts).toBe(1);
+    expect(imAny.isAsyncHoverPickBroken_).toBe(false);
+
+    // Next pick past the gate goes back to the fenced read
+    imAny.lastUpdateTime = 0;
+    frame();
+    expect(gl.fenceSync).toHaveBeenCalledTimes(2);
+    expect(imAny.asyncHoverPick_.isPending).toBe(true);
+  });
+
+  it('discards a pending read when the drawing buffer is resized', () => {
+    gl.state.pixelId = 5;
+    imAny.mouse.mouseSat = -1;
+    frame();
+    gl.drawingBufferHeight = 60;
+    gl.state.status = ALREADY_SIGNALED;
+    frame();
+
+    expect(gl.getBufferSubData).not.toHaveBeenCalled();
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    expect(im.asyncHoverPickStats.dropped).toBe(1);
+    expect(imAny.mouse.mouseSat).toBe(-1);
+    // The gate reopened, so a fresh read at the new size started in the same frame
+    expect(gl.fenceSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards a pending read when the picking framebuffer is replaced', () => {
+    const scene = { frameBuffers: { gpuPicking: { kind: 'fb' } as object } };
+
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(scene as never);
+    frame();
+    scene.frameBuffers.gpuPicking = { kind: 'fb2' };
+    gl.state.status = ALREADY_SIGNALED;
+    frame();
+
+    expect(gl.getBufferSubData).not.toHaveBeenCalled();
+    expect(im.asyncHoverPickStats.dropped).toBe(1);
+  });
+
+  it('uses the synchronous read once the cached async read has failed (isAsyncWorking false)', () => {
+    im.isAsyncWorking = false;
+    const sync = vi.spyOn(im, 'getSatIdFromCoord').mockReturnValue(3);
+
+    frame();
+
+    expect(sync).toHaveBeenCalled();
+    expect(gl.fenceSync).not.toHaveBeenCalled();
+  });
 });

@@ -103,6 +103,18 @@ export class DotsManager {
   lastPickDrawBox: PickBox | null = null;
 
   /**
+   * Drawing-buffer pixels per CSS pixel on each axis (settingsManager.canvasPixelRatio, hi-res
+   * screenshots). Measured from the canvas's client size only when the drawing buffer changes
+   * size (or the picking framebuffer is rebuilt), never per frame, because clientWidth forces a
+   * layout when the DOM was written earlier in the frame.
+   */
+  private pickScaleX_ = 0;
+  private pickScaleY_ = 0;
+  /** The drawing-buffer size the pick scale was measured for. */
+  private pickScaleBufferWidth_ = -1;
+  private pickScaleBufferHeight_ = -1;
+
+  /**
    * Distance from Earth's center (km) below which the dots shader rotates a dot by
    * (currentGmst - cruncherGmst) to un-lag worker-updated ground objects. MUST match the
    * `6421.0` literal in the dots vertex shaders (base + symbology); missile positions are
@@ -669,19 +681,48 @@ export class DotsManager {
    * actual cursor rather than the box centre.
    */
   getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): PickBox {
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
     // A canvas smaller than the box (unit tests, tiny embeds) would push readPixels out of range
-    const size = Math.max(1, Math.min(this.PICKING_READ_PIXEL_BUFFER_SIZE, gl.drawingBufferWidth, gl.drawingBufferHeight));
+    const size = Math.max(1, Math.min(this.PICKING_READ_PIXEL_BUFFER_SIZE, width, height));
     const half = size >> 1;
-    const cx = Math.round(mouseX);
-    const cy = Math.round(gl.drawingBufferHeight - mouseY);
+
+    if (this.pickScaleBufferWidth_ !== width || this.pickScaleBufferHeight_ !== height || this.pickScaleX_ <= 0) {
+      this.measurePickScale_(gl);
+    }
+    /*
+     * mouseX/mouseY are CSS pixels from the canvas's top-left corner; the picking buffer is
+     * drawing-buffer pixels with row 0 at the BOTTOM. CSS pixel column k covers [k, k + 1), so
+     * floor (not round) picks the pixel the cursor is in, and CSS row k from the top is GL row
+     * height - 1 - k. Clamping keeps a cursor on the last column or row (or a hair outside the
+     * canvas) inside the buffer, and therefore inside its own box.
+     */
+    const cx = Math.max(0, Math.min(width - 1, Math.floor(mouseX * this.pickScaleX_)));
+    const cy = Math.max(0, Math.min(height - 1, height - 1 - Math.floor(mouseY * this.pickScaleY_)));
 
     return {
-      x0: Math.max(0, Math.min(gl.drawingBufferWidth - size, cx - half)),
-      y0: Math.max(0, Math.min(gl.drawingBufferHeight - size, cy - half)),
+      x0: Math.max(0, Math.min(width - size, cx - half)),
+      y0: Math.max(0, Math.min(height - size, cy - half)),
       size,
       cx,
       cy,
     };
+  }
+
+  /**
+   * Measures drawing-buffer pixels per CSS pixel from the canvas's client size. A canvas with no
+   * layout (hidden, OffscreenCanvas, unit tests) maps 1:1 and is measured again on the next call.
+   */
+  private measurePickScale_(gl: WebGL2RenderingContext): void {
+    const canvas = gl.canvas as Partial<HTMLCanvasElement> | undefined;
+    const cssWidth = canvas?.clientWidth ?? 0;
+    const cssHeight = canvas?.clientHeight ?? 0;
+    const isMeasured = cssWidth > 0 && cssHeight > 0;
+
+    this.pickScaleX_ = isMeasured ? gl.drawingBufferWidth / cssWidth : 1;
+    this.pickScaleY_ = isMeasured ? gl.drawingBufferHeight / cssHeight : 1;
+    this.pickScaleBufferWidth_ = isMeasured ? gl.drawingBufferWidth : -1;
+    this.pickScaleBufferHeight_ = isMeasured ? gl.drawingBufferHeight : -1;
   }
 
   /**
@@ -974,6 +1015,9 @@ export class DotsManager {
   resizePickingFramebuffer() {
     const gl = ServiceLocator.getRenderer().gl;
     const scene = ServiceLocator.getScene();
+
+    // The canvas's CSS size may have changed with it; measure the pick scale again on the next pick
+    this.pickScaleBufferWidth_ = -1;
 
     if (scene.frameBuffers.gpuPicking) {
       gl.deleteFramebuffer(scene.frameBuffers.gpuPicking);

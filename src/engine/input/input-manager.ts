@@ -92,6 +92,11 @@ interface AsyncHoverPickMeta {
   drawBox: PickBox | null;
   /** InputManager.hoverFrame_ when the read was issued. */
   frame: number;
+  /** Drawing-buffer size at issue time; a resize while pending makes the bytes describe other pixels. */
+  bufferWidth: number;
+  bufferHeight: number;
+  /** The picking framebuffer read from; resizePickingFramebuffer replaces it. */
+  framebuffer: WebGLFramebuffer | null;
 }
 
 export class InputManager {
@@ -146,6 +151,12 @@ export class InputManager {
    * also reports), so a fast-moving cursor cannot leave the hover id stuck.
    */
   private static readonly ASYNC_HOVER_MAX_STALE_DROPS_ = 2;
+  /**
+   * Polls (frames) a fenced read may stay pending before it is abandoned for a synchronous
+   * read. The slowest read measured took 18; a fence that never signals would otherwise
+   * freeze hover for the rest of the session.
+   */
+  private static readonly ASYNC_HOVER_MAX_PENDING_POLLS_ = 120;
   /** Count of update() calls, used to measure how many frames a hover read takes to arrive. */
   private hoverFrame_ = 0;
   /** Delivery counters for the asynchronous hover pick (read by the perf bench and tests). */
@@ -154,6 +165,8 @@ export class InputManager {
     delivered: 0,
     dropped: 0,
     fallbacks: 0,
+    /** Reads abandoned after ASYNC_HOVER_MAX_PENDING_POLLS_ polls without the fence signalling. */
+    timeouts: 0,
     delayFramesTotal: 0,
     delayFramesMax: 0,
   };
@@ -1119,7 +1132,8 @@ export class InputManager {
 
   /** True when hover picks should use the fenced read-back instead of the synchronous readPixels. */
   private isAsyncHoverPickActive_(): boolean {
-    return settingsManager.isAsyncHoverPickEnabled && !settingsManager.isDisableAsyncReadPixels && !this.isAsyncHoverPickBroken_ && !isThisNode();
+    // isAsyncWorking goes false when the cached async read (same fence + pixel-pack calls) failed on this device
+    return settingsManager.isAsyncHoverPickEnabled && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels && !this.isAsyncHoverPickBroken_ && !isThisNode();
   }
 
   /**
@@ -1142,7 +1156,14 @@ export class InputManager {
     // Same one-shot refresh as getSatIdFromCoord: the next read needs a current picking buffer
     this.forcePickRender_ = true;
     const pickBox = dotsManagerInstance.getPickBox(gl, x, y);
-    const meta: AsyncHoverPickMeta = { pickBox, drawBox: dotsManagerInstance.lastPickDrawBox, frame: this.hoverFrame_ };
+    const meta: AsyncHoverPickMeta = {
+      pickBox,
+      drawBox: dotsManagerInstance.lastPickDrawBox,
+      frame: this.hoverFrame_,
+      bufferWidth: gl.drawingBufferWidth,
+      bufferHeight: gl.drawingBufferHeight,
+      framebuffer: scene.frameBuffers.gpuPicking,
+    };
     const profiler = FrameProfiler.getInstance();
 
     profiler.beginCpu(CpuStage.pickRead);
@@ -1170,8 +1191,22 @@ export class InputManager {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
     const meta = this.asyncHoverPick_.pendingMeta;
     const { gl } = renderer;
+
+    if (meta && this.hasPickTargetChanged_(gl, meta)) {
+      // Old-size pixels decoded at new-size positions would report the wrong object
+      this.asyncHoverPick_.cancel(gl);
+      this.asyncHoverPickStats.dropped++;
+      this.lastUpdateTime = 0;
+
+      return;
+    }
     const result = this.asyncHoverPick_.poll(gl, dotsManagerInstance.pickReadPixelBuffer);
 
+    if (result === 'pending' && meta && this.hoverFrame_ - meta.frame >= InputManager.ASYNC_HOVER_MAX_PENDING_POLLS_) {
+      this.abandonAsyncHoverPick_(gl);
+
+      return;
+    }
     if (result === 'pending' || result === 'idle' || !meta) {
       return;
     }
@@ -1212,24 +1247,60 @@ export class InputManager {
     this.mouse.mouseSat = id;
   }
 
-  /** Decodes the delivered hover read for the cursor's current position, or null when the result no longer applies. */
-  private decodeAsyncHoverPick_(gl: WebGL2RenderingContext, meta: AsyncHoverPickMeta): number | null {
-    const uiManagerInstance = ServiceLocator.getUiManager();
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
+  /** True when the drawing buffer or the picking framebuffer changed since the read was issued. */
+  private hasPickTargetChanged_(gl: WebGL2RenderingContext, meta: AsyncHoverPickMeta): boolean {
+    return gl.drawingBufferWidth !== meta.bufferWidth || gl.drawingBufferHeight !== meta.bufferHeight || ServiceLocator.getScene().frameBuffers.gpuPicking !== meta.framebuffer;
+  }
+
+  /** Gives up on a read whose fence never signalled and answers this pick synchronously instead. */
+  private abandonAsyncHoverPick_(gl: WebGL2RenderingContext): void {
+    this.asyncHoverPick_.cancel(gl);
+    this.asyncHoverPickStats.timeouts++;
+    if (!this.canDeliverHoverPick_()) {
+      // updateMouseSat_ handles the pointer leaving the canvas or a menu hover itself
+      this.lastUpdateTime = 0;
+
+      return;
+    }
     const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
 
-    if (
+    this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
+    this.lastUpdateTime = Date.now();
+  }
+
+  /** False when a hover result must not be written now (pointer off the canvas, drag, menu hover, picking off). */
+  private canDeliverHoverPick_(): boolean {
+    const uiManagerInstance = ServiceLocator.getUiManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    return !(
       !this.isPointerOverCanvas ||
       inputCamera.state.isDragging ||
       settingsManager.isMobileModeEnabled ||
       uiManagerInstance.searchHoverSatId >= 0 ||
       !this.isPickingSupported ||
       settingsManager.isDisableGpuPicking
-    ) {
+    );
+  }
+
+  /** Decodes the delivered hover read for the cursor's current position, or null when the result no longer applies. */
+  private decodeAsyncHoverPick_(gl: WebGL2RenderingContext, meta: AsyncHoverPickMeta): number | null {
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    if (!this.canDeliverHoverPick_()) {
       return null;
     }
     const cursorBox = dotsManagerInstance.getPickBox(gl, inputCamera.state.mouseX, inputCamera.state.mouseY);
 
+    if (!InputManager.boxContains_(cursorBox, cursorBox.cx, cursorBox.cy)) {
+      /*
+       * No read or picking pass can ever cover a cursor outside its own box, so waiting would
+       * leave mouseSat on whatever was hovered before. Report nothing under the cursor, as the
+       * synchronous decode does when the box holds no id.
+       */
+      return -1;
+    }
     if (this.isPixelBuffered_(cursorBox)) {
       this.asyncHoverStaleDrops_ = 0;
 

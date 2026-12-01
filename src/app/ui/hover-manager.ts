@@ -303,12 +303,12 @@ export class HoverManager {
     HoverManager.setColor_(parts.extraSpan, color ?? '');
   }
 
-  /** Line 2 as one string, with an optional second string after a line break. */
+  /** Line 2 as one string, with an optional second string after a line break (no break when either is empty). */
   private setLine2_(text: string, range = ''): void {
     const parts = this.ensureParts_();
 
     HoverManager.setText_(parts.text2, text);
-    HoverManager.setDisplay_(parts.br2, range ? '' : 'none');
+    HoverManager.setDisplay_(parts.br2, text && range ? '' : 'none');
     HoverManager.setText_(parts.range2, range);
   }
 
@@ -367,10 +367,17 @@ export class HoverManager {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     this.setLine1Plain_(obj.name);
-    this.setLine2_(
-      obj.country ?? '',
-      HoverManager.rangeText_(SensorMath.distanceString(obj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor))
+    const country = obj.country ?? '';
+    const range = HoverManager.rangeText_(
+      SensorMath.distanceString(obj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor)
     );
+
+    // No country: the range (if any) takes the line on its own; with neither the line is hidden
+    if (country || range) {
+      this.setLine2_(country, range);
+    } else {
+      this.hideLine2_();
+    }
     this.hideLine3_();
   }
 

@@ -1,4 +1,5 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive the private hover renderer directly. */
+import { SensorMath } from '@app/app/sensors/sensor-math';
 import { HoverManager } from '@app/app/ui/hover-manager';
 import { getEl } from '@app/engine/utils/get-el';
 import { Satellite } from '@ootk/src/main';
@@ -77,6 +78,35 @@ describe('HoverManager keeps a stable DOM', () => {
 
     expect(br.style.display).toBe('none');
     expect(getEl('sat-hoverbox2')!.textContent).toBe('USA');
+  });
+
+  it('hides the control-facility country line when there is no country and no range', () => {
+    vi.spyOn(SensorMath, 'distanceString').mockReturnValue('');
+    hoverManager['controlFacility_']({ name: 'Radar' } as never);
+    const line2 = getEl('sat-hoverbox2')!;
+
+    expect(line2.style.display).toBe('none');
+    expect(line2.textContent).toBe('');
+    expect(line2.textContent).not.toContain('undefined');
+  });
+
+  it('shows only the range, with no blank line above it, when the control facility has no country', () => {
+    vi.spyOn(SensorMath, 'distanceString').mockReturnValue('<br />Range: 1234 km');
+    hoverManager['controlFacility_']({ name: 'Radar' } as never);
+    const line2 = getEl('sat-hoverbox2')!;
+
+    expect(line2.style.display).not.toBe('none');
+    expect(line2.querySelector('br')!.style.display).toBe('none');
+    expect(line2.textContent).toBe('Range: 1234 km');
+  });
+
+  it('keeps the line break between country and range when both exist', () => {
+    vi.spyOn(SensorMath, 'distanceString').mockReturnValue('<br />Range: 1234 km');
+    hoverManager['controlFacility_']({ name: 'Radar', country: 'USA' } as never);
+    const line2 = getEl('sat-hoverbox2')!;
+
+    expect(line2.querySelector('br')!.style.display).toBe('');
+    expect(line2.textContent).toBe('USARange: 1234 km');
   });
 
   it('rebuilds the fixed tree when something else replaced the lines', () => {

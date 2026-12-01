@@ -241,11 +241,11 @@ describe('HoverManager static-object helpers (j2)', () => {
   it('sensor_ shows system and band for radars and unknown fallbacks', () => {
     p().sensor_({ name: 'S', type: SpaceObjectType.PHASED_ARRAY_RADAR, country: 'US', system: 'Cobra', freqBand: 'L' });
     expect(p().satHoverBoxNode2.textContent).toBe('US');
-    expect(p().satHoverBoxNode3.innerHTML).toBe('Cobra (L)');
+    expect(p().satHoverBoxNode3.textContent).toBe('Cobra (L)');
     p().sensor_({ name: 'T', type: SpaceObjectType.OPTICAL, system: 'Tele', freqBand: 'L' });
-    expect(p().satHoverBoxNode3.innerHTML).toBe('Tele');
+    expect(p().satHoverBoxNode3.textContent).toBe('Tele');
     p().sensor_({ name: 'U', type: SpaceObjectType.OPTICAL });
-    expect(p().satHoverBoxNode3.innerHTML).not.toBe('');
+    expect(p().satHoverBoxNode3.textContent).not.toBe('');
   });
 
   it('isScreenPosUnusable_ flags errors, gaps and off-screen points', () => {

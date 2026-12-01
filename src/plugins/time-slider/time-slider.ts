@@ -30,6 +30,8 @@ export class TimeSlider extends KeepTrackPlugin {
   static readonly BAND_MAX_SAMPLES = 20000;
   /** Sun.eci is evaluated on this grid and linearly interpolated between nodes. */
   private static readonly SUN_NODE_MS_ = 30 * 60e3;
+  /** Class on the root element while the slider bar exists; the CSS reserves the bar height under it. */
+  static readonly ROOT_CLASS = 'kt-has-time-slider';
   static readonly BAND_LAYER_ID = 'time-slider-bands';
 
   private bandTimer_: ReturnType<typeof setTimeout> | null = null;
@@ -59,6 +61,7 @@ export class TimeSlider extends KeepTrackPlugin {
             </div>
           `
         );
+        document.documentElement.classList.add(TimeSlider.ROOT_CLASS);
       }
     });
   }

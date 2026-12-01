@@ -191,9 +191,9 @@ describe('HoverManager.updateSatObjMinimal_ branches', () => {
   it('shows the extracted country and flag, escaping the text', () => {
     hoverManager['updateSatObjMinimal_'](makeSat({ country: 'US' }));
 
-    expect(node(3).querySelector('#hoverbox-fi')).not.toBeNull();
+    expect(node(3).querySelector('[data-hoverbox-flag]')).not.toBeNull();
     expect(node(3).textContent!.trim()).not.toBe('');
-    expect(getEl('hoverbox-fi')!.classList.value).toMatch(/^fi /u);
+    expect(node(3).querySelector('[data-hoverbox-flag]')!.classList.value).toMatch(/^fi /u);
   });
 
   it('falls back to the unknown label when the country cannot be extracted', () => {

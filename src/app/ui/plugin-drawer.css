@@ -1873,7 +1873,8 @@ body.is-mobile-mode {
 
   /* #381: the stray "(" beside the expanded search was the rounded outline of the #datetime-zone select peeking out
      next to the holder. Hide the select only while the search is expanded; collapsed, it stays visible. */
-  body.drawer-mode:has(#search-holder:focus-within) #datetime-zone {
+  /* The repeated id and class keep the specificity the old :has() selector had, so the phone-clearance display rules still lose. */
+  body.drawer-mode.kt-search-focused #datetime-zone#datetime-zone {
     display: none;
   }
 
@@ -2015,7 +2016,7 @@ body.is-mobile-mode {
      visible between the rail and the open menu. Start menus at the rail's real edge. */
   /* Round 16: the phone block (max-width 639px, ~1579) sets left, width and max-width with !important, which beat the
      plain `left: 44px`. Match it with !important and recompute the width so the menu fills to the right edge. */
-  body.drawer-mode:not(.is-mobile-mode):has(.plugin-drawer.rail-mode) .side-menu-parent:not([id$='-secondary']) {
+  body.drawer-mode.kt-drawer-rail.kt-drawer-rail:not(.is-mobile-mode) .side-menu-parent:not([id$='-secondary']) {
     --drawer-offset: 44px;
     left: 44px !important;
     width: calc(100vw - 44px) !important;

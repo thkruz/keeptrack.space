@@ -9,13 +9,11 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
-import { html } from '@app/engine/utils/development/formatter';
 import { t7e } from '@app/locales/keys';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { BaseObject, KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
 import i18next from 'i18next';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
-import { escapeHtml } from '../../engine/utils/escape-html';
 import { getEl } from '../../engine/utils/get-el';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
 import { MissileObject } from '../data/catalog-manager/MissileObject';
@@ -34,7 +32,38 @@ const PLANETARY_TYPES_: ReadonlySet<SpaceObjectType> = new Set([
   SpaceObjectType.MOON,
 ]);
 
+/**
+ * The fixed element tree inside the three hover box lines. Built once and then only updated through
+ * `nodeValue` and `style.display`, because every DOM node insertion makes the browser re-run the
+ * `:has()` invalidation walk over the whole document (about 2.5 ms per hover hit on a full page).
+ */
+interface HoverParts {
+  n1: HTMLElement;
+  n2: HTMLElement;
+  n3: HTMLElement;
+  /** Line 1: flag icon, name, extra (confidence score or missile description). */
+  flag1: HTMLSpanElement;
+  sep1a: Text;
+  name: Text;
+  sep1b: Text;
+  extraSpan: HTMLSpanElement;
+  extra: Text;
+  /** Line 2: text, optional line break, range text. */
+  text2: Text;
+  br2: HTMLBRElement;
+  range2: Text;
+  /** Line 3: text, flag row, ECI state vectors. */
+  text3: Text;
+  flagRow3: HTMLSpanElement;
+  flag3: HTMLSpanElement;
+  flagSep3: Text;
+  country3: Text;
+  eciDiv: HTMLDivElement;
+  eciTexts: Text[];
+}
+
 export class HoverManager {
+  private parts_: HoverParts | null = null;
   /** The id of the object currently being hovered */
   private currentHoverId = -1;
   /** This is used to track how many orbit buffers have been updated this draw cycle */
@@ -71,15 +100,19 @@ export class HoverManager {
     }
   }
 
-  init() {
-    /*
-     * NOTE: Reusing these cached value causes the hover menu to get stuck on or off
-     * when the user clicks on a satellite. You need to getElementById every time.
-     */
+  /**
+   * NOTE: Reusing these cached value causes the hover menu to get stuck on or off
+   * when the user clicks on a satellite. You need to getElementById every time.
+   */
+  private refreshNodes_(): void {
     this.satHoverBoxNode1 = <HTMLDivElement>(<unknown>getEl('sat-hoverbox1'));
     this.satHoverBoxNode2 = <HTMLDivElement>(<unknown>getEl('sat-hoverbox2'));
     this.satHoverBoxNode3 = <HTMLDivElement>(<unknown>getEl('sat-hoverbox3'));
     this.satHoverBoxDOM = <HTMLDivElement>(<unknown>getEl('sat-hoverbox'));
+  }
+
+  init() {
+    this.refreshNodes_();
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, () => this.clearHover());
     EventBus.getInstance().on(EventBusEvent.highPerformanceRender, () => {
@@ -104,22 +137,241 @@ export class HoverManager {
     }
     if (settingsManager.enableHoverOverlay) {
       if (this.satHoverBoxNode2) {
-        this.satHoverBoxNode2.style.display = 'block';
+        HoverManager.setDisplay_(this.satHoverBoxNode2, 'block');
       }
       if (this.satHoverBoxNode3) {
-        this.satHoverBoxNode3.style.display = 'block';
+        HoverManager.setDisplay_(this.satHoverBoxNode3, 'block');
       }
       this.showHoverDetails_(id, mouseX, mouseY);
     }
   }
 
+  private static setText_(node: Text, value: string): void {
+    if (node.nodeValue !== value) {
+      node.nodeValue = value;
+    }
+  }
+
+  private static setDisplay_(el: HTMLElement, value: string): void {
+    if (el.style.display !== value) {
+      el.style.display = value;
+    }
+  }
+
+  private static setColor_(el: HTMLElement, value: string): void {
+    if (el.style.color !== value) {
+      el.style.color = value;
+    }
+  }
+
+  private static setFlagClass_(el: HTMLElement, countryClass: string): void {
+    const value = `fi ${countryClass}`;
+
+    if (el.className !== value) {
+      el.className = value;
+    }
+  }
+
+  private static buildText_(parent: Node, value = ''): Text {
+    const text = document.createTextNode(value);
+
+    parent.appendChild(text);
+
+    return text;
+  }
+
+  private static buildSpan_(parent: Node): HTMLSpanElement {
+    const span = document.createElement('span');
+
+    parent.appendChild(span);
+
+    return span;
+  }
+
+  /** Builds the ECI position and velocity block (hidden until the ECI line is shown). */
+  private static buildEci_(parent: HTMLElement): { eciDiv: HTMLDivElement; eciTexts: Text[] } {
+    const eciDiv = document.createElement('div');
+    const eciTexts: Text[] = [];
+
+    eciDiv.style.display = 'none';
+    eciDiv.style.gap = '32px';
+    for (let column = 0; column < 2; column++) {
+      const columnDiv = document.createElement('div');
+      const strong = document.createElement('strong');
+      const list = document.createElement('ul');
+
+      list.style.margin = '0';
+      list.style.paddingLeft = '16px';
+      eciTexts.push(HoverManager.buildText_(strong));
+      columnDiv.append(strong, list);
+      for (let row = 0; row < 3; row++) {
+        const item = document.createElement('li');
+
+        eciTexts.push(HoverManager.buildText_(item));
+        list.appendChild(item);
+      }
+      eciDiv.appendChild(columnDiv);
+    }
+    parent.appendChild(eciDiv);
+
+    return { eciDiv, eciTexts };
+  }
+
+  /**
+   * Returns the fixed element tree for the three hover lines, building it the first time (or when
+   * the lines were replaced, e.g. by a re-created hover box). Every later update only changes
+   * `nodeValue` or `style`, so the document gets no node insertions while hovering.
+   */
+  private ensureParts_(): HoverParts {
+    const { satHoverBoxNode1: n1, satHoverBoxNode2: n2, satHoverBoxNode3: n3 } = this;
+    const existing = this.parts_;
+
+    if (
+      existing &&
+      existing.n1 === n1 &&
+      existing.n2 === n2 &&
+      existing.n3 === n3 &&
+      n1.firstChild === existing.flag1 &&
+      n2.firstChild === existing.text2 &&
+      n3.firstChild === existing.text3
+    ) {
+      return existing;
+    }
+
+    n1.replaceChildren();
+    n2.replaceChildren();
+    n3.replaceChildren();
+
+    const flag1 = HoverManager.buildSpan_(n1);
+
+    flag1.id = 'hoverbox-fi';
+    const sep1a = HoverManager.buildText_(n1);
+    const name = HoverManager.buildText_(HoverManager.buildSpan_(n1));
+    const sep1b = HoverManager.buildText_(n1);
+    const extraSpan = HoverManager.buildSpan_(n1);
+    const extra = HoverManager.buildText_(extraSpan);
+
+    const text2 = HoverManager.buildText_(n2);
+    const br2 = document.createElement('br');
+
+    br2.style.display = 'none';
+    n2.appendChild(br2);
+    const range2 = HoverManager.buildText_(n2);
+
+    const text3 = HoverManager.buildText_(n3);
+    const flagRow3 = HoverManager.buildSpan_(n3);
+
+    flagRow3.style.display = 'none';
+    const flag3 = HoverManager.buildSpan_(flagRow3);
+
+    flag3.dataset.hoverboxFlag = '';
+    const flagSep3 = HoverManager.buildText_(flagRow3);
+    const country3 = HoverManager.buildText_(HoverManager.buildSpan_(flagRow3));
+    const { eciDiv, eciTexts } = HoverManager.buildEci_(n3);
+
+    this.parts_ = { n1, n2, n3, flag1, sep1a, name, sep1b, extraSpan, extra, text2, br2, range2, text3, flagRow3, flag3, flagSep3, country3, eciDiv, eciTexts };
+
+    return this.parts_;
+  }
+
+  /** Line 1 as a single plain string. */
+  private setLine1Plain_(name: string): void {
+    const parts = this.ensureParts_();
+
+    HoverManager.setDisplay_(parts.flag1, 'none');
+    HoverManager.setText_(parts.sep1a, '');
+    HoverManager.setText_(parts.name, name);
+    HoverManager.setText_(parts.sep1b, '');
+    HoverManager.setText_(parts.extra, '');
+  }
+
+  /** Line 1 as a name plus a second span, with an optional flag icon in front and a colour for the second span. */
+  private setLine1Pair_(name: string, extra: string, options: { flagClass?: string; color?: string; spaced: boolean }): void {
+    const parts = this.ensureParts_();
+    const { flagClass, color, spaced } = options;
+
+    if (typeof flagClass === 'string') {
+      HoverManager.setFlagClass_(parts.flag1, flagClass);
+      HoverManager.setDisplay_(parts.flag1, '');
+    } else {
+      HoverManager.setDisplay_(parts.flag1, 'none');
+    }
+    HoverManager.setText_(parts.sep1a, spaced ? ' ' : '');
+    HoverManager.setText_(parts.name, name);
+    HoverManager.setText_(parts.sep1b, spaced ? ' ' : '');
+    HoverManager.setText_(parts.extra, extra);
+    HoverManager.setColor_(parts.extraSpan, color ?? '');
+  }
+
+  /** Line 2 as one string, with an optional second string after a line break. */
+  private setLine2_(text: string, range = ''): void {
+    const parts = this.ensureParts_();
+
+    HoverManager.setText_(parts.text2, text);
+    HoverManager.setDisplay_(parts.br2, range ? '' : 'none');
+    HoverManager.setText_(parts.range2, range);
+  }
+
+  /** Empties the flag row and the ECI block so only the plain text of line 3 is left. */
+  private clearLine3Extras_(parts: HoverParts): void {
+    HoverManager.setDisplay_(parts.flagRow3, 'none');
+    HoverManager.setText_(parts.flagSep3, '');
+    HoverManager.setText_(parts.country3, '');
+    HoverManager.setDisplay_(parts.eciDiv, 'none');
+    for (const text of parts.eciTexts) {
+      HoverManager.setText_(text, '');
+    }
+  }
+
+  /** Line 3 as one string. */
+  private setLine3Text_(text: string): void {
+    const parts = this.ensureParts_();
+
+    this.clearLine3Extras_(parts);
+    HoverManager.setText_(parts.text3, text);
+  }
+
+  /** Line 3 as a flag icon followed by a country name. */
+  private setLine3Flag_(country: string, flagClass: string): void {
+    const parts = this.ensureParts_();
+
+    HoverManager.setText_(parts.text3, '');
+    HoverManager.setDisplay_(parts.eciDiv, 'none');
+    for (const text of parts.eciTexts) {
+      HoverManager.setText_(text, '');
+    }
+    HoverManager.setFlagClass_(parts.flag3, flagClass);
+    HoverManager.setText_(parts.flagSep3, ' ');
+    HoverManager.setText_(parts.country3, country);
+    HoverManager.setDisplay_(parts.flagRow3, '');
+  }
+
+  /** Line 3 hidden: no text and no display. */
+  private hideLine3_(): void {
+    this.setLine3Text_('');
+    HoverManager.setDisplay_(this.satHoverBoxNode3, 'none');
+  }
+
+  /** Line 2 hidden: no text and no display. */
+  private hideLine2_(): void {
+    this.setLine2_('');
+    HoverManager.setDisplay_(this.satHoverBoxNode2, 'none');
+  }
+
+  /** The text of a SensorMath range string without its leading line break tag. */
+  private static rangeText_(distanceString: string): string {
+    return distanceString.startsWith('<br />') ? distanceString.slice('<br />'.length) : distanceString;
+  }
+
   private controlFacility_(obj: LandObject | LaunchSite) {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
-    this.satHoverBoxNode1.textContent = obj.name;
-    this.satHoverBoxNode2.innerHTML = `${obj.country + SensorMath.distanceString(obj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor)}`;
-    this.satHoverBoxNode3.textContent = '';
-    this.satHoverBoxNode3.style.display = 'none';
+    this.setLine1Plain_(obj.name);
+    this.setLine2_(
+      obj.country ?? '',
+      HoverManager.rangeText_(SensorMath.distanceString(obj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor))
+    );
+    this.hideLine3_();
   }
 
   private planet_(planetDot: PlanetDot) {
@@ -132,17 +384,18 @@ export class HoverManager {
     const orbitInSeconds = planetEntity.orbitalPeriod;
     const orbitPeriodInEarthDays = orbitInSeconds / 86400;
 
-    this.satHoverBoxNode1.textContent = `${planetDot.name} - (${planetEntity.typeToString()})`;
-    this.satHoverBoxNode2.textContent = HoverManager.bodyDistanceText_(planetEntity);
-    this.satHoverBoxNode2.style.display = this.satHoverBoxNode2.textContent ? 'block' : 'none';
+    this.setLine1Plain_(`${planetDot.name} - (${planetEntity.typeToString()})`);
+    const distanceText = HoverManager.bodyDistanceText_(planetEntity);
+
+    this.setLine2_(distanceText);
+    HoverManager.setDisplay_(this.satHoverBoxNode2, distanceText ? 'block' : 'none');
 
     if (!Number.isFinite(orbitPeriodInEarthDays)) {
-      this.satHoverBoxNode3.textContent = '';
-      this.satHoverBoxNode3.style.display = 'none';
+      this.hideLine3_();
     } else if (orbitPeriodInEarthDays < 1_000) {
-      this.satHoverBoxNode3.textContent = t7e('hoverManager.orbitPeriodDays').replace('{days}', orbitPeriodInEarthDays.toFixed(1));
+      this.setLine3Text_(t7e('hoverManager.orbitPeriodDays').replace('{days}', orbitPeriodInEarthDays.toFixed(1)));
     } else {
-      this.satHoverBoxNode3.textContent = t7e('hoverManager.orbitPeriodYears').replace('{years}', (orbitPeriodInEarthDays / 365.25).toFixed(2));
+      this.setLine3Text_(t7e('hoverManager.orbitPeriodYears').replace('{years}', (orbitPeriodInEarthDays / 365.25).toFixed(2)));
     }
   }
 
@@ -191,9 +444,9 @@ export class HoverManager {
     const name = HoverManager.starName_(star);
     const magText = star.vmag?.toFixed(2) ?? '?';
 
-    this.satHoverBoxNode1.textContent = name;
-    this.satHoverBoxNode2.textContent = star.constellation ? `${star.constellation} · Mag ${magText}` : `Mag ${magText}`;
-    this.satHoverBoxNode3.textContent = star.colorTemp ? `${star.colorTemp.toLocaleString()}K` : '';
+    this.setLine1Plain_(name);
+    this.setLine2_(star.constellation ? `${star.constellation} · Mag ${magText}` : `Mag ${magText}`);
+    this.setLine3Text_(star.colorTemp ? `${star.colorTemp.toLocaleString()}K` : '');
   }
 
   private hoverOverNothing_() {
@@ -278,7 +531,7 @@ export class HoverManager {
         return;
       }
 
-      this.init();
+      this.refreshNodes_();
 
       this.fillHoverBox_(obj);
 
@@ -295,9 +548,9 @@ export class HoverManager {
   }
 
   private launchSite_(launchSite: LaunchSite) {
-    this.satHoverBoxNode1.textContent = launchSite.name ?? t7e('hoverManager.unknownLaunchSite');
-    this.satHoverBoxNode2.textContent = launchSite.site ?? t7e('hoverManager.unknownSite');
-    this.satHoverBoxNode3.textContent = launchSite.country ?? t7e('hoverManager.unknownCountry');
+    this.setLine1Plain_(launchSite.name ?? t7e('hoverManager.unknownLaunchSite'));
+    this.setLine2_(launchSite.site ?? t7e('hoverManager.unknownSite'));
+    this.setLine3Text_(launchSite.country ?? t7e('hoverManager.unknownCountry'));
   }
 
   private launchFacility_(landObj: LandObject | LaunchSite) {
@@ -305,21 +558,18 @@ export class HoverManager {
 
     const launchSite = StringExtractor.extractLaunchSite(landObj.name);
 
-    this.satHoverBoxNode1.textContent = `${launchSite.site}, ${launchSite.country}`;
-    this.satHoverBoxNode2.innerHTML = `${
-      spaceObjType2Str(landObj.type) +
-      SensorMath.distanceString(landObj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor)
-    }`;
-    this.satHoverBoxNode3.textContent = '';
-    this.satHoverBoxNode3.style.display = 'none';
+    this.setLine1Plain_(`${launchSite.site}, ${launchSite.country}`);
+    this.setLine2_(
+      spaceObjType2Str(landObj.type),
+      HoverManager.rangeText_(SensorMath.distanceString(landObj, catalogManagerInstance.getObject(ServiceLocator.getSensorManager().currentSensors[0]?.id) as DetailedSensor))
+    );
+    this.hideLine3_();
   }
 
   private missile_(missile: MissileObject) {
-    this.satHoverBoxNode1.innerHTML = `<span>${escapeHtml(missile.name)}</span><span>${escapeHtml(missile.desc)}</span>`;
-    this.satHoverBoxNode2.textContent = '';
-    this.satHoverBoxNode2.style.display = 'none';
-    this.satHoverBoxNode3.textContent = '';
-    this.satHoverBoxNode3.style.display = 'none';
+    this.setLine1Pair_(missile.name, missile.desc, { spaced: false });
+    this.hideLine2_();
+    this.hideLine3_();
   }
 
   private satObj_(sat: Satellite) {
@@ -333,19 +583,13 @@ export class HoverManager {
     } else {
       const { confidenceScoreString, color } = HoverManager.confidenceDisplay_(sat);
 
-      this.satHoverBoxNode1.innerHTML = html`
-        <span id="hoverbox-fi"></span>
-        <span>${escapeHtml(sat.name)}</span>
-        <span style='color:${color};'>${confidenceScoreString}</span>
-      `;
-
-      getEl('hoverbox-fi')!.classList.value = `fi ${country2flagIcon(sat.country)}`;
+      this.setLine1Pair_(sat.name, confidenceScoreString, { flagClass: country2flagIcon(sat.country), color, spaced: true });
 
       // Synthetic JSC Vimpel objects carry a placeholder catalog number ("0").
       if (sat.sccNum && !isSyntheticVimpel(sat)) {
-        this.satHoverBoxNode2.textContent = `NORAD: ${sat.sccNum}`;
+        this.setLine2_(`NORAD: ${sat.sccNum}`);
       } else {
-        this.satHoverBoxNode2.textContent = HoverManager.getLaunchYear(sat);
+        this.setLine2_(HoverManager.getLaunchYear(sat));
       }
 
       this.updateSatNode3_(sat);
@@ -384,32 +628,24 @@ export class HoverManager {
     const sensorManagerInstance = ServiceLocator.getSensorManager();
 
     if (sensorManagerInstance.isSensorSelected() && settingsManager.isShowNextPass) {
-      this.satHoverBoxNode3.textContent = SensorMath.nextpass(sat);
+      this.setLine3Text_(SensorMath.nextpass(sat));
     } else if (settingsManager.isEciOnHover) {
       this.showEciVel_(sat);
     } else if (!isSyntheticVimpel(sat) && sat.sccNum) {
       // Without an sccNum, line 2 already shows the launch line; repeating it read "Launched: Planned" twice.
-      this.satHoverBoxNode3.textContent = HoverManager.getLaunchYear(sat);
+      this.setLine3Text_(HoverManager.getLaunchYear(sat));
     } else {
-      this.satHoverBoxNode3.textContent = '';
-      this.satHoverBoxNode3.style.display = 'none';
+      this.hideLine3_();
     }
   }
 
   private updateSatObjMinimal_(sat: Satellite) {
-    this.satHoverBoxNode1.textContent = sat.name;
-    this.satHoverBoxNode2.textContent = settingsManager.isEPFL ? HoverManager.getLaunchYear(sat) : sat.sccNum;
+    this.setLine1Plain_(sat.name);
+    this.setLine2_(settingsManager.isEPFL ? HoverManager.getLaunchYear(sat) : sat.sccNum);
     let country = StringExtractor.extractCountry(sat.country);
 
     country = country.length > 0 ? country : t7e('Common.unknown');
-    this.satHoverBoxNode3.textContent = country;
-
-    this.satHoverBoxNode3.innerHTML = html`
-        <span id="hoverbox-fi"></span>
-        <span>${escapeHtml(country)}</span>
-      `;
-
-    getEl('hoverbox-fi')!.classList.value = `fi ${country2flagIcon(sat.country)}`;
+    this.setLine3Flag_(country, country2flagIcon(sat.country));
   }
 
   private static getLaunchYear(sat: Satellite) {
@@ -453,26 +689,23 @@ export class HoverManager {
   }
 
   private showEciVel_(sat: Satellite) {
-    this.satHoverBoxNode3.innerHTML = `
-      <div style="display: flex; gap: 32px;">
-        <div>
-          <strong>${t7e('hoverManager.position')}</strong>
-          <ul style="margin:0; padding-left:16px;">
-          <li>X: ${sat.position.x.toFixed(2)} km</li>
-          <li>Y: ${sat.position.y.toFixed(2)} km</li>
-          <li>Z: ${sat.position.z.toFixed(2)} km</li>
-          </ul>
-        </div>
-        <div>
-          <strong>${t7e('hoverManager.velocity')}</strong>
-          <ul style="margin:0; padding-left:16px;">
-          <li>Ẋ: ${sat.velocity.x.toFixed(2)} km/s</li>
-          <li>Ẏ: ${sat.velocity.y.toFixed(2)} km/s</li>
-          <li>Ż: ${sat.velocity.z.toFixed(2)} km/s</li>
-          </ul>
-        </div>
-      </div>
-    `;
+    const parts = this.ensureParts_();
+    const { position, velocity } = sat;
+    const texts = parts.eciTexts;
+
+    HoverManager.setText_(parts.text3, '');
+    HoverManager.setDisplay_(parts.flagRow3, 'none');
+    HoverManager.setText_(parts.flagSep3, '');
+    HoverManager.setText_(parts.country3, '');
+    HoverManager.setText_(texts[0], t7e('hoverManager.position'));
+    HoverManager.setText_(texts[1], `X: ${position.x.toFixed(2)} km`);
+    HoverManager.setText_(texts[2], `Y: ${position.y.toFixed(2)} km`);
+    HoverManager.setText_(texts[3], `Z: ${position.z.toFixed(2)} km`);
+    HoverManager.setText_(texts[4], t7e('hoverManager.velocity'));
+    HoverManager.setText_(texts[5], `Ẋ: ${velocity.x.toFixed(2)} km/s`);
+    HoverManager.setText_(texts[6], `Ẏ: ${velocity.y.toFixed(2)} km/s`);
+    HoverManager.setText_(texts[7], `Ż: ${velocity.z.toFixed(2)} km/s`);
+    HoverManager.setDisplay_(parts.eciDiv, 'flex');
   }
 
   private showHoverDetails_(id: number, satX?: number, satY?: number) {
@@ -509,11 +742,11 @@ export class HoverManager {
   }
 
   private sensor_(sensor: DetailedSensor) {
-    this.satHoverBoxNode1.textContent = sensor.name;
     const isTelescope = sensor.type === SpaceObjectType.OPTICAL;
 
-    this.satHoverBoxNode2.textContent = sensor.country ?? t7e('Common.unknown');
-    this.satHoverBoxNode3.innerHTML = !isTelescope && sensor.freqBand ? `${sensor.system} (${sensor.freqBand})` : (sensor.system ?? t7e('Common.unknown'));
+    this.setLine1Plain_(sensor.name);
+    this.setLine2_(sensor.country ?? t7e('Common.unknown'));
+    this.setLine3Text_(!isTelescope && sensor.freqBand ? `${sensor.system} (${sensor.freqBand})` : (sensor.system ?? t7e('Common.unknown')));
   }
 
   /**

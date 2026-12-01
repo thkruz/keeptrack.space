@@ -300,6 +300,20 @@ export class SearchManager {
     ServiceLocator.getUiManager().searchHoverSatId = satId;
   }
 
+  /** Body class that mirrors the focus-within state of the search holder; CSS uses it to hide the datetime zone select. */
+  static readonly FOCUS_CLASS = 'kt-search-focused';
+
+  /**
+   * Sets or clears the body focus class.
+   * @param focusTarget the element that has (or is gaining) focus; only the  subtree counts
+   * @param isTargetCandidate false forces the class off
+   */
+  private static syncFocusClass_(focusTarget: Element | null, isTargetCandidate: boolean): void {
+    const isFocused = isTargetCandidate && Boolean(focusTarget?.closest?.('#search-holder'));
+
+    document.body.classList.toggle(SearchManager.FOCUS_CLASS, isFocused);
+  }
+
   private addSearchInputListeners_() {
     getEl('search')?.addEventListener('input', () => {
       const searchStr = (<HTMLInputElement>getEl('search')).value;
@@ -312,6 +326,15 @@ export class SearchManager {
     });
     getEl('search')?.addEventListener('blur', () => {
       this.onSearchBlur_();
+    });
+    // Mirrors #search-holder:focus-within onto the body (CSS used a root-level :has(), which re-ran on every DOM insertion).
+    document.addEventListener('focusin', (evt: FocusEvent) => {
+      SearchManager.syncFocusClass_(evt.target as Element | null, true);
+    });
+    document.addEventListener('focusout', (evt: FocusEvent) => {
+      const next = evt.relatedTarget as Element | null;
+
+      SearchManager.syncFocusClass_(next, Boolean(next?.closest?.('#search-holder')));
     });
     // Phone: a tap on the map (anywhere outside the search box and its list) folds the list away with the
     // keyboard, so the list never stays open without a visible query. The query is kept; refocusing restores it.

@@ -82,6 +82,8 @@ export class PluginDrawer {
    * click only "expanded the drawer". With the delay, an aimed click activates the icon it was
    * aimed at, and resting on the rail still expands it to show labels.
    */
+  /** Body class mirroring the drawer rail-mode class, so CSS does not need a root-level :has(). */
+  static readonly RAIL_BODY_CLASS = 'kt-drawer-rail';
   private static readonly RAIL_HOVER_INTENT_MS = 150;
   /** A press older than this is not used to resolve a click. */
   private static readonly PRESS_MEMORY_MS = 1000;
@@ -1238,10 +1240,13 @@ export class PluginDrawer {
     const loginRequiredText = t7e('errorMsgs.LoginRequired' as TranslationKey);
     const shortcutBadge = item.shortcutHint ? `<span class="drawer-item-shortcut">${item.shortcutHint}</span>` : '';
 
+    // Lets favorites-menu.css right-align the star without a :has() rule (it re-ran on every DOM insertion).
+    const shortcutClass = item.shortcutHint ? ' drawer-item--has-shortcut' : '';
+
     const hintId = `drawer-hint-${sanitizeDrawerIdToken(`${key}-${item.id}`)}`;
     const hintAttr = proClass ? ` aria-describedby="${hintId}"` : '';
 
-    let html = `<div class="drawer-item${disabledClass}${proClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${item.label}">`;
+    let html = `<div class="drawer-item${disabledClass}${proClass}${shortcutClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${item.label}">`;
     html += `<img class="drawer-item-icon" src="${item.imgSrc}" alt="${item.label}" />`;
     html += `<span class="drawer-item-label">${item.label}</span>`;
     html += '<span class="drawer-item-badge"></span>';
@@ -1414,6 +1419,9 @@ export class PluginDrawer {
     hideDrawerTooltips();
     this.drawerEl_?.classList.remove('rail-hover');
     this.drawerEl_?.classList.add('rail-mode');
+    if (this.drawerEl_) {
+      document.body.classList.add(PluginDrawer.RAIL_BODY_CLASS);
+    }
     document.documentElement.style.setProperty('--drawer-offset', '60px');
     this.updateRailToggleIcon_(true);
   }
@@ -1421,6 +1429,7 @@ export class PluginDrawer {
   private exitRailMode_(): void {
     this.cancelRailHoverTimer_();
     this.drawerEl_?.classList.remove('rail-hover', 'rail-mode');
+    document.body.classList.remove(PluginDrawer.RAIL_BODY_CLASS);
     document.documentElement.style.setProperty('--drawer-offset', '0px');
     this.updateRailToggleIcon_(false);
   }

@@ -1228,13 +1228,16 @@ export class InputManager {
 
       return this.decodePickBox_({ ...meta.pickBox, cx: cursorBox.cx, cy: cursorBox.cy });
     }
-    if (++this.asyncHoverStaleDrops_ <= InputManager.ASYNC_HOVER_MAX_STALE_DROPS_) {
+    // Only bytes the picking pass had drawn when the read was taken can stand in for the cursor
+    const { pickBox } = meta;
+
+    if (++this.asyncHoverStaleDrops_ <= InputManager.ASYNC_HOVER_MAX_STALE_DROPS_ || !InputManager.boxContains_(meta.drawBox, pickBox.cx, pickBox.cy)) {
       return null;
     }
     this.asyncHoverStaleDrops_ = 0;
 
     // Cursor keeps outrunning the read: report what was under it when the read was taken
-    return this.decodePickBox_(meta.pickBox);
+    return this.decodePickBox_(pickBox);
   }
 
   /** Drops the in-flight hover read and its GL objects (they died with the context); the next pick recreates them. */

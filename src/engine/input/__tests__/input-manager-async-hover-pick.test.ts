@@ -306,7 +306,9 @@ describe('InputManager asynchronous hover pick', () => {
     // The gate reopened, so the same frame issued a fresh read at the new position
     expect(gl.readPixels).toHaveBeenLastCalledWith(29, 9, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, 0);
 
+    // The picking pass follows the cursor, so the next reads cover drawn pixels
     cam.state.mouseX = 50;
+    dots.lastPickDrawBox = dots.getPickBox(null, 50, 10);
     frame();
     expect(im.asyncHoverPickStats.dropped).toBe(2);
 
@@ -314,6 +316,20 @@ describe('InputManager asynchronous hover pick', () => {
     frame();
     expect(imAny.mouse.mouseSat).toBe(5);
     expect(im.asyncHoverPickStats.delivered).toBe(1);
+  });
+
+  it('never delivers an issue-time result from pixels the picking pass had not drawn', () => {
+    gl.state.status = ALREADY_SIGNALED;
+    imAny.mouse.mouseSat = -1;
+    // Draw box stuck far from every read: all three results are dropped
+    dots.lastPickDrawBox = dots.getPickBox(null, 90, 40);
+    for (const x of [20, 40, 60, 80]) {
+      cam.state.mouseX = x;
+      frame();
+    }
+
+    expect(im.asyncHoverPickStats.delivered).toBe(0);
+    expect(imAny.mouse.mouseSat).toBe(-1);
   });
 
   it('ignores a result when the pointer has left the canvas', () => {

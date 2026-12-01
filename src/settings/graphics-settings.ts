@@ -484,6 +484,14 @@ export class GraphicsSettings {
 
   // Advanced Graphics
   isDisableAsyncReadPixels = false;
+  /**
+   * Read the hover pick back without stalling the GPU: the picking pixels go into a
+   * pixel-pack buffer behind a fence and the hovered id is delivered a frame or more
+   * later, once the fence has signalled. Clicks and touch picks stay synchronous.
+   * Turn off (URL `?syncpick`, or settingsOverride `isAsyncHoverPickEnabled: false`)
+   * for the old synchronous hover read. Ignored while isDisableAsyncReadPixels is set.
+   */
+  isAsyncHoverPickEnabled = true;
 
   // Debug
   debugMobilePicking = false;

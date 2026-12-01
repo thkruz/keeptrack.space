@@ -130,6 +130,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   flagDecalScale: 'graphics',
   flagDecalAlpha: 'graphics',
   isDisableAsyncReadPixels: 'graphics',
+  isAsyncHoverPickEnabled: 'graphics',
   debugMobilePicking: 'graphics',
 
   // UI

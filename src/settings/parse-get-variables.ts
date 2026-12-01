@@ -104,6 +104,12 @@ const GET_VARIABLE_HANDLERS = new Map<string, (val: string, settingsManager: Set
     },
   ],
   [
+    'syncpick',
+    (_val, settingsManager) => {
+      settingsManager.isAsyncHoverPickEnabled = false;
+    },
+  ],
+  [
     'nocatalog',
     (_val, settingsManager) => {
       settingsManager.noCatalogOnLoad = true;

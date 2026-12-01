@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';

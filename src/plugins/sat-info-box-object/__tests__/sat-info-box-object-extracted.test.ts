@@ -8,7 +8,6 @@ import { vi } from 'vitest';
 
 describe('SatInfoBoxObject extracted helpers', () => {
   let plugin: SatInfoBoxObject;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
   const byId = (id: string) => document.getElementById(id) as HTMLElement;
 

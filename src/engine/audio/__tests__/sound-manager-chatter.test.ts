@@ -5,7 +5,6 @@ import { vi } from 'vitest';
 
 describe('SoundManager chatter playback', () => {
   let sm: SoundManager;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => sm as any;
 
   beforeEach(() => {

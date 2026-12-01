@@ -21,7 +21,6 @@ const sensorOf = (objName: string, sensorId: number, type?: SpaceObjectType) =>
 
 describe('SensorTimeline drawing helpers', () => {
   let plugin: SensorTimeline;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
 
   beforeEach(() => {

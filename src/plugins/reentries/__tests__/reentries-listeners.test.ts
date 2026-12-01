@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Reentries } from '@app/plugins/reentries/reentries';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

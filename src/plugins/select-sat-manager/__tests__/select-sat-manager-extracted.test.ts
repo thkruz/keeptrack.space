@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Planet } from '@app/app/objects/planet';
 import * as deepSpaceFocus from '@app/app/ui/deep-space-focus';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';

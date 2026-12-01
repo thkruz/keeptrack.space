@@ -1,4 +1,3 @@
-/* eslint-disable dot-notation */
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { getEl } from '@app/engine/utils/get-el';
@@ -10,7 +9,6 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const anyPlugin = () => plugin as any;
 let plugin: Calculator;
 

@@ -183,7 +183,7 @@ describe('material-select windowed list', () => {
 
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(windowSize());
-    expect(spacers.length).toBe(2);
+    expect(spacers.length).toBe(3);
     // The spacers keep the full scroll height: rendered rows + spacers = 1300 rows of 50 px.
     const spacerPx = Array.from(spacers, (li) => parseFloat((li as HTMLElement).style.height)).reduce((a, b) => a + b, 0);
 
@@ -383,5 +383,369 @@ describe('material-select array-backed options', () => {
     open(select);
     expect(Array.from(control(select).list.children, (li) => li.textContent)).toEqual(['G1', 'A', 'B', 'G2', 'C']);
     expect(getMaterialSelectItems(select)[2]).toEqual({ value: 'c', label: 'C', group: 'G2' });
+  });
+});
+
+interface FakeLayout {
+  scrollTop: number;
+  viewport: number;
+  rowPx: number;
+  groupPx: number;
+  /** getBoundingClientRect calls on list rows (row measurements). */
+  rectCalls: number;
+}
+
+/**
+ * jsdom has no layout. Give the list a viewport and a scrollTop, give rows a height through getBoundingClientRect
+ * (group headers one px taller, like Materialize's border-top) and give canvas text a width of 8 px per character.
+ */
+const stubLayout = (select: HTMLSelectElement, opts: Partial<FakeLayout> = {}): FakeLayout => {
+  const layout: FakeLayout = { scrollTop: 0, viewport: 400, rowPx: 60, groupPx: 61, rectCalls: 0, ...opts };
+  const list = control(select).list;
+  const view = document.defaultView as Window & typeof globalThis;
+  const originalRect = view.Element.prototype.getBoundingClientRect;
+
+  Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => layout.viewport });
+  Object.defineProperty(list, 'scrollTop', {
+    configurable: true,
+    get: () => layout.scrollTop,
+    set: (v: number) => {
+      layout.scrollTop = Math.max(0, v);
+    },
+  });
+  vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+    if (this.tagName === 'LI' && !this.classList.contains('kt-select-spacer')) {
+      layout.rectCalls += 1;
+      const height = this.classList.contains('optgroup') ? layout.groupPx : layout.rowPx;
+
+      return { x: 0, y: 0, top: 0, left: 0, right: 300, bottom: height, width: 300, height, toJSON: () => ({}) } as DOMRect;
+    }
+
+    return originalRect.call(this);
+  });
+  vi.spyOn(view.HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    font: '',
+    measureText: (text: string) => ({ width: text.length * 8 }),
+  } as unknown as RenderingContext);
+
+  return layout;
+};
+
+const spacerHeights = (select: HTMLSelectElement): number[] =>
+  Array.from(control(select).list.querySelectorAll<HTMLElement>('li.kt-select-spacer'), (li) => parseFloat(li.style.height) || 0);
+
+const scrollList = (select: HTMLSelectElement, layout: FakeLayout, top: number): void => {
+  layout.scrollTop = top;
+  control(select).list.dispatchEvent(new Event('scroll'));
+};
+
+describe('material-select review fixes (X4)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+    document.body.className = '';
+  });
+
+  it('F1: indents grouped rows by their own class, also when the group header is out of the window', () => {
+    const select = mountSelect('<select id="sel"></select>');
+
+    setMaterialSelectItems(
+      select,
+      makeItems(400).map((item, i) => ({ ...item, label: `row${i}`, group: 'Only group' }))
+    );
+    refreshMaterialSelect(select);
+    open(select);
+    // Jump deep into the group so its header (row 0) leaves the window.
+    for (const ch of 'row300') {
+      key(select, ch);
+    }
+    const list = control(select).list;
+
+    expect(list.querySelector('li.optgroup')).toBeNull();
+    expect(optionRows(select).every((li) => li.classList.contains('optgroup-option'))).toBe(true);
+  });
+
+  it('F3: scroll events render the window at most once per animation frame', () => {
+    const select = mountLarge(1300);
+
+    refreshMaterialSelect(select);
+    const layout = stubLayout(select);
+
+    open(select);
+    const raf = vi.spyOn(globalThis, 'requestAnimationFrame');
+
+    for (let i = 1; i <= 5; i++) {
+      scrollList(select, layout, i * 1000);
+    }
+    expect(raf).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(20);
+    expect(optionRows(select).some((li) => rowIndex(li) === Math.floor(5000 / 60))).toBe(true);
+  });
+
+  it('F3/F7: measures row heights once per open (fractional px), not while scrolling, and again after a resize', () => {
+    const select = mountLarge(1300);
+
+    refreshMaterialSelect(select);
+    const layout = stubLayout(select, { rowPx: 60.5 });
+
+    open(select);
+    const afterOpen = layout.rectCalls;
+
+    expect(afterOpen).toBeGreaterThan(0);
+    // Rendered rows + spacers add up to 1300 rows of 60.5 px, with no 50 px fallback left anywhere.
+    const total = spacerHeights(select).reduce((a, b) => a + b, 0) + optionRows(select).length * 60.5;
+
+    expect(total).toBeCloseTo(1300 * 60.5, 3);
+
+    for (let i = 1; i <= 10; i++) {
+      scrollList(select, layout, i * 700);
+      vi.advanceTimersByTime(20);
+    }
+    expect(layout.rectCalls).toBe(afterOpen);
+
+    layout.rowPx = 70;
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(20);
+    expect(layout.rectCalls).toBeGreaterThan(afterOpen);
+    const resized = spacerHeights(select).reduce((a, b) => a + b, 0) + optionRows(select).length * 70;
+
+    expect(resized).toBeCloseTo(1300 * 70, 3);
+  });
+
+  it('F4: a resize that changes row height keeps the first visible row in place', () => {
+    const select = mountLarge(1300);
+
+    refreshMaterialSelect(select);
+    const layout = stubLayout(select, { rowPx: 50 });
+
+    open(select);
+    scrollList(select, layout, 5000 + 20);
+    vi.advanceTimersByTime(20);
+    layout.rowPx = 60;
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(20);
+    // Row 100 was at the top, 20 px scrolled into it; it still is.
+    expect(layout.scrollTop).toBe(100 * 60 + 20);
+    expect(control(select).list.style.overflowAnchor).toBe('none');
+  });
+
+  it('F5: an option disabled while the list is open is not picked', async () => {
+    const select = mountSelect('<select id="sel"><option value="a">A</option><option value="b">B</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    const onChange = vi.fn();
+
+    select.addEventListener('change', onChange);
+    (select.options[1] as HTMLOptionElement).disabled = true;
+    // Before the observer runs, the click reads the live option.
+    optionRows(select)[1].click();
+    expect(select.value).toBe('a');
+    expect(onChange).not.toHaveBeenCalled();
+    await flushObserver();
+    expect(optionRows(select)[1].classList.contains('disabled')).toBe(true);
+  });
+
+  it('F6: a group header in a windowed list owns only rendered rows', () => {
+    const select = mountSelect('<select id="sel"></select>');
+    const items = makeItems(900).map((item, i) => ({ ...item, group: `G${Math.floor(i / 300)}` }));
+
+    setMaterialSelectItems(select, items);
+    refreshMaterialSelect(select);
+    open(select);
+    const check = (): number => {
+      const groups = Array.from(control(select).list.querySelectorAll('li.optgroup'));
+
+      for (const group of groups) {
+        const ids = (group.getAttribute('aria-owns') ?? '').split(' ').filter(Boolean);
+
+        expect(ids.length).toBeGreaterThan(0);
+        for (const id of ids) {
+          expect(document.getElementById(id)).not.toBeNull();
+        }
+      }
+
+      return groups.length;
+    };
+
+    expect(check()).toBe(1);
+    // Jump to the start of the second group: its header and its first rows are rendered.
+    for (const ch of 'g1') {
+      key(select, ch);
+    }
+    expect(check()).toBeGreaterThan(0);
+    expect(control(select).input.getAttribute('aria-activedescendant')).toBeNull();
+  });
+
+  it('F8: a .value write that keeps the label does not rewrite the trigger', () => {
+    const select = mountSelect('<select id="sel"><option value="a">A</option><option value="b">B</option></select>');
+
+    refreshMaterialSelect(select);
+    const input = control(select).input;
+    const view = document.defaultView as Window & typeof globalThis;
+    const native = Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value') as PropertyDescriptor;
+    let writes = 0;
+
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get() {
+        return native.get?.call(input);
+      },
+      set(v: string) {
+        writes += 1;
+        native.set?.call(input, v);
+      },
+    });
+    select.value = 'a';
+    select.selectedIndex = 0;
+    expect(writes).toBe(0);
+    select.value = 'b';
+    expect(writes).toBe(1);
+    expect(input.value).toBe('B');
+  });
+
+  it('F9: form.reset() restores the default of an array-backed select and its label', () => {
+    document.body.innerHTML = '<form id="f"><div class="input-field"><select id="sel" name="pick"></select></div></form>';
+    const select = document.getElementById('sel') as HTMLSelectElement;
+
+    setMaterialSelectItems(select, makeItems(300), 'v3');
+    refreshMaterialSelect(select);
+    select.value = 'v200';
+    expect(select.value).toBe('v200');
+    (document.getElementById('f') as HTMLFormElement).reset();
+    expect(select.value).toBe('v3');
+    vi.advanceTimersByTime(1);
+    expect(control(select).input.value).toBe('Option 0003');
+  });
+
+  it('F10: type-ahead takes any letter, and the buffer clears 1 s after the first key of a run', () => {
+    const select = mountSelect('<select id="sel"><option>ab</option><option>b</option><option>Émile</option><option>Érable</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    key(select, 'é');
+    key(select, 'r');
+    expect(rowIndex(document.activeElement)).toBe(3);
+    vi.advanceTimersByTime(1100);
+
+    key(select, 'a');
+    expect(rowIndex(document.activeElement)).toBe(0);
+    vi.advanceTimersByTime(900);
+    key(select, 'b');
+    // "ab" still matches row 0.
+    expect(rowIndex(document.activeElement)).toBe(0);
+    // 1 s after "a" (not after "b") the buffer clears, so the next "b" starts a new search, as in Materialize.
+    vi.advanceTimersByTime(200);
+    key(select, 'b');
+    expect(rowIndex(document.activeElement)).toBe(1);
+  });
+
+  it('E: End is not prevented and types "end" into the buffer, as Materialize did', () => {
+    const select = mountSelect('<select id="sel"><option>Alpha</option><option>Endurosat</option><option>Zulu</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    const target = document.activeElement as HTMLElement;
+    const event = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    let preventedByList: boolean | null = null;
+
+    // App-wide window listeners in the test setup may prevent it later; the list itself must not.
+    control(select).list.addEventListener('keydown', (ev) => {
+      preventedByList = ev.defaultPrevented;
+    });
+    target.dispatchEvent(event);
+    expect(preventedByList).toBe(false);
+    expect(rowIndex(document.activeElement)).toBe(1);
+  });
+
+  it('E: opens with the selected row in the DOM at its true offset, focused, without moving the window', () => {
+    const select = mountLarge(1300);
+
+    select.value = 'v900';
+    refreshMaterialSelect(select);
+    const layout = stubLayout(select);
+
+    open(select);
+    const li = control(select).list.querySelector<HTMLLIElement>('li[data-kt-row="900"]');
+
+    expect(li).not.toBeNull();
+    expect(document.activeElement).toBe(li);
+    expect(document.body.classList.contains('keyboard-focused')).toBe(true);
+    // The window stays at the top; a middle spacer fills the gap up to the selected row.
+    const [top, mid, bottom] = spacerHeights(select);
+
+    expect(top).toBe(0);
+    expect(mid).toBeGreaterThan(0);
+    const rendered = optionRows(select).length;
+
+    expect(top + mid + bottom + rendered * 60).toBe(1300 * 60);
+    expect(layout.scrollTop).toBe(0);
+  });
+
+  it('E: a windowed list reopens at the scroll position it closed at, and at the top after an option change', async () => {
+    const select = mountLarge(1300);
+
+    refreshMaterialSelect(select);
+    const layout = stubLayout(select);
+
+    open(select);
+    scrollList(select, layout, 3000);
+    vi.advanceTimersByTime(20);
+    close(select);
+    layout.scrollTop = 0;
+    control(select).list.dispatchEvent(new Event('scroll'));
+    open(select);
+    expect(layout.scrollTop).toBe(3000);
+    expect(optionRows(select).some((li) => rowIndex(li) === 50)).toBe(true);
+    close(select);
+
+    select.append(new Option('extra', 'extra'));
+    await flushObserver();
+    open(select);
+    expect(layout.scrollTop).toBe(0);
+  });
+
+  it('E: a windowed list as wide as its widest row gets an inert strut row', () => {
+    const items = makeItems(300);
+
+    items[123] = { value: 'wide', label: 'A much, much longer option label than the rest' };
+    const select = mountSelect('<select id="sel"></select>');
+
+    setMaterialSelectItems(select, items);
+    refreshMaterialSelect(select);
+    stubLayout(select);
+    open(select);
+    const list = control(select).list;
+    const strut = list.firstElementChild as HTMLLIElement;
+
+    expect(strut.classList.contains('kt-select-strut')).toBe(true);
+    expect(strut.textContent).toBe(items[123].label);
+    expect(strut.getAttribute('aria-hidden')).toBe('true');
+    expect(strut.hasAttribute('data-kt-row')).toBe(false);
+    expect(strut.getAttribute('role')).toBeNull();
+    expect(strut.style.height).toBe('0px');
+    expect(strut.style.visibility).toBe('hidden');
+    close(select);
+    expect(list.children.length).toBe(0);
+  });
+
+  it('destroying an open control runs the close hook (no leaked open classes)', () => {
+    document.body.innerHTML = '<section class="kt-section"><div class="input-field"><select id="sel"><option>a</option><option>b</option></select></div></section>';
+    const select = document.getElementById('sel') as HTMLSelectElement;
+
+    refreshMaterialSelect(select);
+    open(select);
+    const section = document.querySelector('.kt-section') as HTMLElement;
+
+    expect(section.classList.contains('kt-dropdown-open')).toBe(true);
+    refreshMaterialSelect(select);
+    expect(section.classList.contains('kt-dropdown-open')).toBe(false);
+    expect(document.querySelector('.kt-select-open')).toBeNull();
+    vi.advanceTimersByTime(500);
+    expect(section.classList.contains('kt-dropdown-open')).toBe(false);
   });
 });

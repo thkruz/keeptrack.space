@@ -401,6 +401,17 @@ body.keyboard-focused .dropdown-content li:focus {
 }
 
 /*
+ * Grouped rows of a styled select. Materialize indents them with
+ * `.select-dropdown li.optgroup ~ li.optgroup-option`, which needs the group
+ * header in the DOM before the row; a windowed list (material-select.ts) drops
+ * a header scrolled out of view, so the indent keys off the row's own class.
+ * Every `optgroup-option` row belongs to a group, so the result is the same.
+ */
+.select-dropdown li.optgroup-option:not(.optgroup) {
+    padding-left: 1rem;
+}
+
+/*
  * Multi-select dropdown options. v2 renders them as checkbox labels inside the
  * select wrapper, which carries the input-field class — so generic field-input
  * rules bleed onto the checkbox: width 100% stretches it across the row (turning

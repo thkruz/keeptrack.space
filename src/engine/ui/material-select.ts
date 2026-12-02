@@ -37,6 +37,8 @@ const TYPE_AHEAD_RESET_MS = 1000;
 interface ItemStore {
   items: MaterialSelectItem[];
   byValue: Map<string, MaterialSelectItem>;
+  /** The selection when the items were set: what `form.reset()` restores. */
+  defaults: string[];
 }
 
 interface Row {
@@ -60,9 +62,31 @@ interface SelectHooks {
   onCloseEnd?: () => void;
 }
 
+/** Materialize's type-ahead test (`/[a-zA-Z0-9-_]/` on the lower-cased key name), widened to every letter and digit. */
+const TYPE_AHEAD_CHAR_ = /[\p{L}\p{N}_-]/u;
+/** Keys Materialize's type-ahead skipped (its `Utils.keys` arrow, Enter, Escape and Tab names). */
+const TYPE_AHEAD_SKIP_KEYS_ = new Set(['ArrowDown', 'Down', 'ArrowUp', 'Up', 'Enter', 'Escape', 'Esc', 'Tab']);
+
+/** A row's text as Materialize's type-ahead read it (`li.innerText`, lower-cased). */
+const rowText_ = (row: Row): string => row.label.replace(/\s+/gu, ' ').trim().toLowerCase();
+
+let measureContext_: CanvasRenderingContext2D | null | undefined;
+
+/** A 2D context for text metrics; null where canvas is unavailable. */
+function getMeasureContext_(): CanvasRenderingContext2D | null {
+  if (measureContext_ === undefined) {
+    const ctx = document.createElement('canvas').getContext('2d');
+
+    measureContext_ = ctx && typeof ctx.measureText === 'function' ? ctx : null;
+  }
+
+  return measureContext_;
+}
+
 const itemStores_ = new WeakMap<HTMLSelectElement, ItemStore>();
 const instances_ = new WeakMap<HTMLSelectElement, KtMaterialSelect>();
 const hookedSelects_ = new WeakSet<HTMLSelectElement>();
+const resetDocuments_ = new WeakSet<Document>();
 let idCounter_ = 0;
 
 const nativeValue_ = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') as PropertyDescriptor;
@@ -93,6 +117,7 @@ function hookSelectProps_(select: HTMLSelectElement): void {
     return;
   }
   hookedSelects_.add(select);
+  listenForFormReset_(select.ownerDocument);
 
   Object.defineProperty(select, 'value', {
     configurable: true,
@@ -123,6 +148,40 @@ function hookSelectProps_(select: HTMLSelectElement): void {
       nativeSelectedIndex_.set?.call(this, v);
       instances_.get(this)?.syncTrigger();
     },
+  });
+}
+
+/**
+ * `form.reset()` resets each option to its `defaultSelected`, but an array-backed select holds only the options of its
+ * current selection. Before the reset runs, put back the options of the selection the items were set with; after it,
+ * let every styled trigger in the form show the reset selection.
+ */
+function listenForFormReset_(doc: Document): void {
+  if (resetDocuments_.has(doc)) {
+    return;
+  }
+  resetDocuments_.add(doc);
+  doc.addEventListener('reset', (e: Event) => {
+    const form = e.target as HTMLFormElement | null;
+
+    if (e.defaultPrevented || form?.tagName !== 'FORM') {
+      return;
+    }
+    const selects = Array.from(form.elements).filter((el): el is HTMLSelectElement => el.tagName === 'SELECT');
+
+    for (const select of selects) {
+      const store = itemStores_.get(select);
+
+      if (store) {
+        writeSelectedValues_(select, store, store.defaults);
+      }
+    }
+    // The reset itself runs after this event's listeners.
+    setTimeout(() => {
+      for (const select of selects) {
+        instances_.get(select)?.syncFromSelect();
+      }
+    }, 0);
   });
 }
 
@@ -158,7 +217,7 @@ function writeSelectedValues_(select: HTMLSelectElement, store: ItemStore, value
  * like a native select. Writing `select.value` later works for any item value. Call again to replace the items.
  */
 export function setMaterialSelectItems(select: HTMLSelectElement, items: readonly MaterialSelectItem[], value?: string | readonly string[]): void {
-  const store: ItemStore = { items: [...items], byValue: new Map(items.map((item) => [item.value, item])) };
+  const store: ItemStore = { items: [...items], byValue: new Map(items.map((item) => [item.value, item])), defaults: [] };
   const current = value ?? (select.multiple ? Array.from(select.selectedOptions, (option) => option.value) : select.value);
   const wanted = (typeof current === 'string' ? [current] : [...current]).filter((v) => store.byValue.has(v));
 
@@ -170,6 +229,7 @@ export function setMaterialSelectItems(select: HTMLSelectElement, items: readonl
     }
   }
 
+  store.defaults = [...wanted];
   itemStores_.set(select, store);
   hookSelectProps_(select);
   writeSelectedValues_(select, store, wanted);
@@ -271,16 +331,29 @@ class KtMaterialSelect {
   private isWindowed_ = false;
   private heights_: number[] = [];
   private offsets_: number[] = [0];
+  /** Measured height of one row of each kind ({@link rowKind_}): read once per open and again after a resize. */
+  private readonly kindHeights_ = new Map<string, number>();
   private readonly rendered_ = new Map<number, HTMLLIElement>();
-  private first_ = -1;
-  private last_ = -1;
   private topSpacer_: HTMLLIElement | null = null;
+  /** Fills the gap between the visible window and a focused row rendered outside it. */
+  private midSpacer_: HTMLLIElement | null = null;
   private bottomSpacer_: HTMLLIElement | null = null;
+  /** Hidden copy of the widest row, so a windowed list is as wide (and has the same horizontal scrollbar) as a full one. */
+  private strut_: HTMLLIElement | null = null;
   /** Scroll position asked for while the list has no layout (jsdom); the real scrollTop wins whenever it exists. */
   private viewTop_ = 0;
+  /** The list's clientHeight, read on open, at the end of the open animation and after a resize; 0 without layout. */
+  private viewportPx_ = 0;
+  /**
+   * Scroll position of a windowed list when it last closed. Materialize kept every row in a list that was only hidden,
+   * and Chrome keeps the scroll offset of an element across display:none, so its list reopened where it was left.
+   */
+  private savedScrollTop_ = 0;
+  private frame_: number | null = null;
+  private needsMeasure_ = false;
   private focused_ = -1;
   private typeQuery_ = '';
-  private typeTimer_: ReturnType<typeof setTimeout> | null = null;
+  private readonly typeTimers_ = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(select: HTMLSelectElement, hooks: SelectHooks) {
     this.el = select;
@@ -363,6 +436,7 @@ class KtMaterialSelect {
       closeOnClick: false,
       onOpenStart: this.onOpenStart_,
       onOpenEnd: this.onOpenEnd_,
+      onCloseStart: this.onCloseStart_,
       onCloseEnd: this.onCloseEnd_,
     });
     // Arrow keys, Enter, Escape, Tab and type-ahead run over the row model, not over the rendered rows.
@@ -396,15 +470,27 @@ class KtMaterialSelect {
   }
 
   destroy(): void {
+    // A control destroyed while open (a change listener that re-inits its select) never reaches onCloseEnd.
+    const wasOpen = this.rows_ !== null;
+
     this.isDestroyed_ = true;
     this.observer_?.disconnect();
     this.el.removeEventListener('change', this.onSelectChange_);
-    window.removeEventListener('resize', this.onListScroll_);
-    if (this.typeTimer_) {
-      clearTimeout(this.typeTimer_);
+    window.removeEventListener('resize', this.onWindowResize_);
+    this.cancelFrame_();
+    for (const timer of this.typeTimers_) {
+      clearTimeout(timer);
+    }
+    this.typeTimers_.clear();
+    if (this.dropdown_?.isOpen) {
+      // Dropdown.destroy() leaves the document click, list keydown and resize listeners of an open dropdown attached.
+      this.dropdown_._removeTemporaryEventHandlers();
     }
     this.dropdown_?.destroy();
     this.dropdown_ = null;
+    if (wasOpen) {
+      this.hooks_.onCloseEnd?.();
+    }
     this.wrapper.querySelector('.caret')?.remove();
     this.input.remove();
     this.list.remove();
@@ -414,6 +500,15 @@ class KtMaterialSelect {
 
   /** Show the selected option label(s) in the closed trigger (Materialize's `_setValueToInput`). */
   syncTrigger(): void {
+    const text = this.triggerText_();
+
+    // `.value` writes that keep the label (most of them) leave the input alone.
+    if (this.input.value !== text) {
+      this.input.value = text;
+    }
+  }
+
+  private triggerText_(): string {
     const selected = Array.from(this.el.selectedOptions).filter((option) => !option.disabled);
 
     if (selected.length === 0) {
@@ -423,17 +518,14 @@ class KtMaterialSelect {
       const placeholderOption = store ? null : this.el.querySelector<HTMLOptionElement>('option:disabled');
 
       if (placeholderItem?.value === '') {
-        this.input.value = placeholderItem.label;
-
-        return;
+        return placeholderItem.label;
       }
       if (placeholderOption?.value === '') {
-        this.input.value = placeholderOption.text;
-
-        return;
+        return placeholderOption.text;
       }
     }
-    this.input.value = selected.map((option) => option.text.trim()).join(', ');
+
+    return selected.map((option) => option.text.trim()).join(', ');
   }
 
   /** Re-read the select's selection into the trigger and the rendered rows (keeps an open list open). */
@@ -442,13 +534,37 @@ class KtMaterialSelect {
     this.refreshRenderedState_();
   }
 
-  /** The option source changed (items replaced, options added or removed). */
+  /** The option source changed (items replaced, options added or removed, an option enabled or disabled). */
   onSourceChanged(): void {
     this.syncTrigger();
-    if (this.rows_) {
-      this.buildRows_();
-      this.resetRendered_();
-      this.render_();
+    if (!this.rows_) {
+      // Materialize's lists were rebuilt (scrolled to the top) by the re-init that followed an option change.
+      this.savedScrollTop_ = 0;
+
+      return;
+    }
+    const hadFocus = this.list.contains(document.activeElement);
+    const wasWindowed = this.isWindowed_;
+
+    this.buildRows_();
+    if (this.focused_ >= (this.rows_ as Row[]).length) {
+      this.focused_ = -1;
+    }
+    this.resetRendered_();
+    if (this.isWindowed_) {
+      // New rows may hold a new widest row (the strut) or a row kind not measured yet.
+      this.list.style.overflowAnchor = 'none';
+      this.measureKinds_();
+    } else if (wasWindowed) {
+      this.strut_?.remove();
+      this.strut_ = null;
+      this.list.style.overflowAnchor = '';
+    }
+    this.render_();
+    if (hadFocus) {
+      const li = this.rendered_.get(this.focused_);
+
+      (li ?? this.list).focus({ preventScroll: true });
     }
   }
 
@@ -459,57 +575,90 @@ class KtMaterialSelect {
   private readonly onOpenStart_ = (): void => {
     this.hooks_.onOpenStart?.();
     this.focused_ = -1;
+    this.cancelFrame_();
+    this.needsMeasure_ = false;
     this.buildRows_();
-    this.setScrollTop_(0);
+    this.resetRendered_();
     if (this.isWindowed_) {
       // Dropdown.open() sets display:block right after this callback; show it now so rows can be measured.
       this.list.style.display = 'block';
       this.list.style.width = `${this.input.getBoundingClientRect().width}px`;
-      this.estimateHeights_();
+      // The spacers change height as the window moves; the window keeps the scroll position, not the browser.
+      this.list.style.overflowAnchor = 'none';
+      this.measureKinds_();
+      this.viewTop_ = this.savedScrollTop_;
+      this.render_(this.savedScrollTop_);
+      this.viewportPx_ = this.list.clientHeight;
+      if (this.viewportPx_ > 0) {
+        this.list.scrollTop = this.savedScrollTop_;
+      }
+    } else {
+      // A full list keeps its rows' scroll offset across opens the way Materialize's did; it is not touched here.
+      this.render_();
     }
-    this.resetRendered_();
-    this.render_();
-    window.addEventListener('resize', this.onListScroll_);
+    window.addEventListener('resize', this.onWindowResize_);
   };
 
+  /** Materialize FormSelect's `onOpenEnd`, step for step, on a list that holds the selected row at its true offset. */
   private readonly onOpenEnd_ = (): void => {
     if (!this.rows_ || this.isDestroyed_) {
       return;
     }
     if (this.isWindowed_) {
-      // The list has its final width now; re-measure the rendered rows.
-      this.render_();
+      // Placement may have cut the list's height; read it now that the open animation is over.
+      this.viewportPx_ = this.list.clientHeight;
     }
     const selected = this.firstSelectedRow_();
 
     if (selected >= 0) {
-      if (this.isWindowed_ && this.dropdown_?.isScrollable) {
-        this.setScrollTop_(this.offsets_[selected] - this.list.clientHeight / 2);
+      this.focused_ = selected;
+      if (this.isWindowed_) {
         this.render_();
       }
-      this.focusRow_(selected);
-      // Materialize set Utils.keyDown around this focus, which made its focus listener add this class.
-      document.body.classList.add('keyboard-focused');
       const li = this.rendered_.get(selected);
 
-      if (!this.isWindowed_ && li && this.dropdown_?.isScrollable) {
-        let scrollOffset = li.getBoundingClientRect().top - this.list.getBoundingClientRect().top;
+      if (li) {
+        // Materialize set Utils.keyDown around this focus, which made its focus listener add this class.
+        li.focus({ preventScroll: true });
+        document.body.classList.add('keyboard-focused');
+        li.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        if (this.dropdown_?.isScrollable) {
+          // Materialize's arithmetic: a rect difference (relative to the current scroll) assigned as an absolute scrollTop.
+          let scrollOffset = li.getBoundingClientRect().top - this.list.getBoundingClientRect().top;
 
-        scrollOffset -= this.list.clientHeight / 2;
-        this.list.scrollTop = scrollOffset;
+          scrollOffset -= this.list.clientHeight / 2;
+          this.setScrollTop_(scrollOffset);
+          if (this.isWindowed_) {
+            this.scheduleRender_();
+          }
+        }
       }
     }
     this.input.setAttribute('aria-expanded', 'true');
   };
 
+  private readonly onCloseStart_ = (): void => {
+    if (this.isWindowed_ && this.rows_) {
+      this.savedScrollTop_ = this.scrollTop_();
+    }
+  };
+
   private readonly onCloseEnd_ = (): void => {
+    if (this.isDestroyed_) {
+      // destroy() already ran the close hook.
+      return;
+    }
     this.input.setAttribute('aria-expanded', 'false');
-    window.removeEventListener('resize', this.onListScroll_);
-    if (!this.isDestroyed_ && !this.dropdown_?.isOpen) {
+    window.removeEventListener('resize', this.onWindowResize_);
+    this.cancelFrame_();
+    if (!this.dropdown_?.isOpen) {
       // Drop the rows: the idle page holds none, and the next open reads the current options.
       this.rows_ = null;
       this.resetRendered_();
+      this.strut_ = null;
+      this.viewportPx_ = 0;
       this.list.replaceChildren();
+      this.list.style.overflowAnchor = '';
     }
     this.hooks_.onCloseEnd?.();
   };
@@ -584,32 +733,123 @@ class KtMaterialSelect {
     this.rows_ = rows;
     this.optionCount_ = pos;
     this.isWindowed_ = rows.length >= MATERIAL_SELECT_WINDOW_THRESHOLD;
-    if (this.heights_.length !== rows.length) {
-      this.heights_ = rows.map(() => FALLBACK_ROW_PX);
+    this.applyKindHeights_();
+  }
+
+  /** Rows of one kind have one height (Materialize's rows do not wrap: `.dropdown-content` is `white-space: nowrap`). */
+  private rowKind_(row: Row): string {
+    if (row.isGroup) {
+      return 'group';
     }
+    if (row.icon) {
+      return 'icon';
+    }
+
+    return this.isMultiple_ && !row.disabled ? 'checkbox' : 'option';
+  }
+
+  private applyKindHeights_(): void {
+    const rows = this.rows_ ?? [];
+
+    this.heights_ = rows.map((row) => this.kindHeights_.get(this.rowKind_(row)) ?? FALLBACK_ROW_PX);
     this.rebuildOffsets_();
   }
 
-  private estimateHeights_(): void {
+  /**
+   * Measure one row of each kind (fractional px, so 1,000 rows do not drift by rounding) and rebuild the strut.
+   * Runs once per open and once after a resize; nothing is measured while scrolling.
+   */
+  private measureKinds_(): void {
     const rows = this.rows_ ?? [];
-    const measure = (index: number): number => {
-      if (index < 0) {
-        return FALLBACK_ROW_PX;
+    const selectedValues = this.selectedValueSet_();
+    const samples = new Map<string, HTMLLIElement>();
+
+    for (let i = 0; i < rows.length && samples.size < 4; i++) {
+      const kind = this.rowKind_(rows[i]);
+
+      if (!samples.has(kind)) {
+        const li = this.createRow_(i, selectedValues);
+
+        li.removeAttribute('id');
+        samples.set(kind, li);
       }
-      const li = this.createRow_(index);
+    }
+    this.list.append(...samples.values());
+    samples.forEach((li, kind) => {
+      const h = li.getBoundingClientRect().height;
 
-      this.list.append(li);
-      const h = li.offsetHeight;
+      if (h > 0) {
+        this.kindHeights_.set(kind, h);
+      }
+    });
+    const textSample = samples.get('option') ?? samples.get('checkbox') ?? null;
 
+    this.buildStrut_(textSample?.querySelector('span') ?? null);
+    for (const li of samples.values()) {
       li.remove();
+    }
+    this.applyKindHeights_();
+  }
 
-      return h > 0 ? h : FALLBACK_ROW_PX;
-    };
-    const optionH = measure(rows.findIndex((row) => !row.isGroup));
-    const groupH = measure(rows.findIndex((row) => row.isGroup));
+  /** Index of the row whose text is widest, by canvas text metrics in the rows' font; -1 without layout. */
+  private widestRow_(textSpan: HTMLElement): number {
+    const ctx = getMeasureContext_();
 
-    this.heights_ = rows.map((row) => (row.isGroup ? groupH : optionH));
-    this.rebuildOffsets_();
+    if (!ctx) {
+      return -1;
+    }
+    const style = getComputedStyle(textSpan);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+    ctx.font = style.font || `${style.fontSize} ${style.fontFamily}`;
+    let widest = -1;
+    let widestPx = -1;
+
+    (this.rows_ ?? []).forEach((row, index) => {
+      // Grouped rows are indented 1rem (Materialize's `li.optgroup ~ li.optgroup-option`).
+      const px = ctx.measureText(row.label).width + (row.inGroup ? rem : 0);
+
+      if (px > widestPx) {
+        widestPx = px;
+        widest = index;
+      }
+    });
+
+    return widest;
+  }
+
+  /**
+   * Materialize rendered every row in a `white-space: nowrap` list, so its widest row set the list's scroll width and,
+   * when wider than the list, a horizontal scrollbar that took height from the viewport. A windowed list renders a
+   * few rows; this invisible, zero-height copy of the widest row gives it the same scroll width.
+   */
+  private buildStrut_(textSpan: HTMLElement | null): void {
+    this.strut_?.remove();
+    this.strut_ = null;
+    if (!this.isWindowed_ || !textSpan || this.list.clientHeight === 0) {
+      return;
+    }
+    const index = this.widestRow_(textSpan);
+
+    if (index < 0) {
+      return;
+    }
+    const li = this.createRow_(index);
+
+    for (const attr of Array.from(li.attributes)) {
+      if (attr.name !== 'class') {
+        li.removeAttribute(attr.name);
+      }
+    }
+    for (const el of Array.from(li.querySelectorAll('[id]'))) {
+      el.removeAttribute('id');
+    }
+    li.classList.add('kt-select-strut');
+    li.setAttribute('aria-hidden', 'true');
+    li.setAttribute('inert', '');
+    li.style.cssText = 'visibility:hidden;height:0;min-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-top:0;border-bottom:0;pointer-events:none;';
+    this.list.prepend(li);
+    this.strut_ = li;
   }
 
   private rebuildOffsets_(): void {
@@ -660,11 +900,11 @@ class KtMaterialSelect {
   // -------------------------------------------------------------------------
 
   private viewport_(): number {
-    return this.list.clientHeight || Math.round(window.innerHeight * 0.4);
+    return this.viewportPx_ || Math.round(window.innerHeight * 0.4);
   }
 
   private scrollTop_(): number {
-    return this.list.clientHeight > 0 ? this.list.scrollTop : this.viewTop_;
+    return this.viewportPx_ > 0 ? this.list.scrollTop : this.viewTop_;
   }
 
   private setScrollTop_(y: number): void {
@@ -686,7 +926,8 @@ class KtMaterialSelect {
     if (row.isGroup) {
       const childIds: string[] = [];
 
-      for (let i = index + 1; i < rows.length && rows[i].inGroup; i++) {
+      // A windowed list fills this in with the rendered rows only (updateGroupOwns_).
+      for (let i = index + 1; !this.isWindowed_ && i < rows.length && rows[i].inGroup; i++) {
         childIds.push(this.rowId_(i));
       }
       const groupId = `${this.listId_}-g${index}`;
@@ -787,9 +1028,8 @@ class KtMaterialSelect {
 
   private resetRendered_(): void {
     this.rendered_.clear();
-    this.first_ = -1;
-    this.last_ = -1;
     this.topSpacer_ = null;
+    this.midSpacer_ = null;
     this.bottomSpacer_ = null;
   }
 
@@ -806,7 +1046,7 @@ class KtMaterialSelect {
     return li;
   }
 
-  private render_(): void {
+  private render_(top?: number): void {
     const rows = this.rows_;
 
     if (!rows) {
@@ -827,114 +1067,161 @@ class KtMaterialSelect {
           frag.append(li);
         }
         this.list.replaceChildren(frag);
-        this.first_ = 0;
-        this.last_ = n - 1;
       }
 
       return;
     }
 
-    if (!this.topSpacer_ || !this.bottomSpacer_ || this.topSpacer_.parentElement !== this.list) {
+    if (!this.topSpacer_ || !this.midSpacer_ || !this.bottomSpacer_ || this.topSpacer_.parentElement !== this.list) {
       this.topSpacer_ = this.createSpacer_();
+      this.midSpacer_ = this.createSpacer_();
       this.bottomSpacer_ = this.createSpacer_();
       this.rendered_.clear();
-      this.first_ = -1;
-      this.last_ = -1;
-      this.list.replaceChildren(this.topSpacer_, this.bottomSpacer_);
+      this.list.replaceChildren(...(this.strut_ ? [this.strut_] : []), this.topSpacer_, this.midSpacer_, this.bottomSpacer_);
     }
-    const top = this.scrollTop_();
-    const first = Math.max(0, this.indexAt_(top) - MATERIAL_SELECT_OVERSCAN);
-    const last = Math.min(n - 1, this.indexAt_(top + this.viewport_()) + MATERIAL_SELECT_OVERSCAN);
+    const y = top ?? this.scrollTop_();
+    const first = Math.max(0, this.indexAt_(y) - MATERIAL_SELECT_OVERSCAN);
+    const last = Math.min(n - 1, this.indexAt_(y + this.viewport_()) + MATERIAL_SELECT_OVERSCAN);
+    // The focused row stays in the DOM at its true offset (as every row did in Materialize's list), so focus,
+    // scrollIntoView and the arrow keys work on it while the visible window is elsewhere.
+    const pin = this.focused_ >= 0 && this.focused_ < n && (this.focused_ < first || this.focused_ > last) ? this.focused_ : -1;
 
-    this.updateWindow_(first, last);
-    this.setSpacerHeights_();
-    this.measureRendered_();
+    this.reconcile_(first, last, pin);
+    this.setSpacerHeights_(first, last, pin);
+    this.updateGroupOwns_(Math.max(last, pin));
   }
 
-  private setSpacerHeights_(): void {
-    if (this.topSpacer_ && this.bottomSpacer_ && this.rows_ && this.first_ >= 0) {
-      this.topSpacer_.style.height = `${this.offsets_[this.first_]}px`;
-      this.bottomSpacer_.style.height = `${this.offsets_[this.rows_.length] - this.offsets_[this.last_ + 1]}px`;
-    }
-  }
-
-  /** Move the rendered range to [first, last] without moving rows that stay, so a focused row keeps focus. */
-  private updateWindow_(first: number, last: number): void {
-    const selectedValues = this.selectedValueSet_();
-    const prevFirst = this.first_;
-    const prevLast = this.last_;
+  /**
+   * Make the list hold exactly rows [first, last] plus `pin`, in index order between the spacers. Rendered rows are
+   * never moved (moving an element drops its focus); new rows and the spacers are inserted around them.
+   */
+  private reconcile_(first: number, last: number, pin: number): void {
+    const top = this.topSpacer_ as HTMLLIElement;
+    const mid = this.midSpacer_ as HTMLLIElement;
+    const bottom = this.bottomSpacer_ as HTMLLIElement;
+    const isWanted = (i: number): boolean => (i >= first && i <= last) || i === pin;
     let lostFocus = false;
-    const removeRow = (i: number): void => {
-      const li = this.rendered_.get(i);
 
-      if (li) {
+    this.rendered_.forEach((li, i) => {
+      if (!isWanted(i)) {
         lostFocus ||= document.activeElement === li;
         li.remove();
         this.rendered_.delete(i);
       }
-    };
-    const build = (from: number, to: number): DocumentFragment => {
-      const frag = document.createDocumentFragment();
+    });
 
+    const order: (number | HTMLLIElement)[] = [top];
+    const pushRange = (from: number, to: number): void => {
       for (let i = from; i <= to; i++) {
-        const li = this.createRow_(i, selectedValues);
-
-        this.rendered_.set(i, li);
-        frag.append(li);
+        order.push(i);
       }
-
-      return frag;
     };
-    const overlaps = prevFirst >= 0 && first <= prevLast && last >= prevFirst;
 
-    if (overlaps) {
-      for (let i = prevFirst; i < first; i++) {
-        removeRow(i);
-      }
-      for (let i = last + 1; i <= prevLast; i++) {
-        removeRow(i);
-      }
-      if (first < prevFirst) {
-        this.rendered_.get(prevFirst)?.before(build(first, prevFirst - 1));
-      }
-      if (last > prevLast) {
-        this.bottomSpacer_?.before(build(prevLast + 1, last));
-      }
+    if (pin >= 0 && pin < first) {
+      order.push(pin, mid);
+      pushRange(first, last);
     } else {
-      for (let i = prevFirst; i >= 0 && i <= prevLast; i++) {
-        removeRow(i);
+      pushRange(first, last);
+      order.push(mid);
+      if (pin > last) {
+        order.push(pin);
       }
-      this.bottomSpacer_?.before(build(first, last));
     }
-    this.first_ = first;
-    this.last_ = last;
+    order.push(bottom);
+
+    const isFiller = (node: ChildNode): boolean => node === top || node === mid || node === bottom || node === this.strut_;
+    let selectedValues: Set<string> | null | undefined;
+    let cursor: ChildNode | null = this.list.firstChild;
+
+    if (cursor && cursor === this.strut_) {
+      cursor = cursor.nextSibling;
+    }
+    for (const item of order) {
+      if (typeof item === 'number') {
+        const existing = this.rendered_.get(item);
+
+        if (!existing) {
+          selectedValues ??= this.selectedValueSet_();
+          const li = this.createRow_(item, selectedValues);
+
+          this.rendered_.set(item, li);
+          this.list.insertBefore(li, cursor);
+          continue;
+        }
+        // Spacers sitting before a kept row are put back in place when their own turn in `order` comes.
+        while (cursor && cursor !== existing && isFiller(cursor)) {
+          cursor = cursor.nextSibling;
+        }
+        if (cursor === existing) {
+          cursor = existing.nextSibling;
+        }
+      } else if (cursor === item) {
+        cursor = item.nextSibling;
+      } else {
+        this.list.insertBefore(item, cursor);
+      }
+    }
     if (lostFocus) {
-      // Keep keyboard events on the list (its keydown handler) when the focused row scrolls out of the window.
+      // Keep keyboard events on the list (its keydown handler) when the focused row leaves the DOM.
       this.list.focus({ preventScroll: true });
     }
   }
 
-  /** Replace estimated heights with measured ones for the rendered rows. */
-  private measureRendered_(): void {
-    let changed = false;
+  private setSpacerHeights_(first: number, last: number, pin: number): void {
+    const offsets = this.offsets_;
+    const total = offsets[offsets.length - 1];
+    let top = offsets[first];
+    let mid = 0;
+    let bottom = total - offsets[last + 1];
 
-    this.rendered_.forEach((li, index) => {
-      const h = li.offsetHeight;
-
-      if (h > 0 && Math.abs(h - this.heights_[index]) > 0.5) {
-        this.heights_[index] = h;
-        changed = true;
-      }
-    });
-    if (changed) {
-      this.rebuildOffsets_();
-      this.setSpacerHeights_();
+    if (pin >= 0 && pin < first) {
+      top = offsets[pin];
+      mid = offsets[first] - offsets[pin + 1];
+    } else if (pin > last) {
+      mid = offsets[pin] - offsets[last + 1];
+      bottom = total - offsets[pin + 1];
     }
+    const set = (spacer: HTMLLIElement | null, px: number): void => {
+      const height = `${px}px`;
+
+      if (spacer && spacer.style.height !== height) {
+        spacer.style.height = height;
+      }
+    };
+
+    set(this.topSpacer_, top);
+    set(this.midSpacer_, mid);
+    set(this.bottomSpacer_, bottom);
   }
 
-  /** Focus a row and scroll it into view, rendering it first when the window does not hold it. */
+  /** A rendered group header owns only the rendered rows of its group, so `aria-owns` never names a missing id. */
+  private updateGroupOwns_(lastRendered: number): void {
+    const rows = this.rows_ as Row[];
+
+    this.rendered_.forEach((li, g) => {
+      if (!rows[g].isGroup) {
+        return;
+      }
+      const ids: string[] = [];
+
+      for (let i = g + 1; i <= lastRendered && i < rows.length && rows[i].inGroup; i++) {
+        if (this.rendered_.has(i)) {
+          ids.push(this.rowId_(i));
+        }
+      }
+      const owns = ids.join(' ');
+
+      if (li.getAttribute('aria-owns') !== owns) {
+        li.setAttribute('aria-owns', owns);
+      }
+    });
+  }
+
+  /** Focus a row and scroll it into view (Materialize's `_focusFocusedItem`), rendering it first when needed. */
   private focusRow_(index: number): void {
-    if (this.isWindowed_ && !this.rendered_.has(index)) {
+    this.focused_ = index;
+    if (this.isWindowed_ && this.viewportPx_ === 0) {
+      // No layout (jsdom): move the window the way scrollIntoView({ block: 'nearest' }) would.
       const top = this.offsets_[index];
       const bottom = this.offsets_[index + 1];
       const scrollTop = this.scrollTop_();
@@ -945,6 +1232,8 @@ class KtMaterialSelect {
       } else if (bottom > scrollTop + viewport) {
         this.setScrollTop_(bottom - viewport);
       }
+    }
+    if (this.isWindowed_) {
       this.render_();
     }
     const li = this.rendered_.get(index);
@@ -952,10 +1241,49 @@ class KtMaterialSelect {
     if (!li) {
       return;
     }
-    this.focused_ = index;
     li.focus({ preventScroll: true });
     li.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }
+
+  /** Scroll and resize render the window at most once per animation frame. */
+  private scheduleRender_(): void {
+    if (this.frame_ === null) {
+      this.frame_ = requestAnimationFrame(this.onFrame_);
+    }
+  }
+
+  private cancelFrame_(): void {
+    if (this.frame_ !== null) {
+      cancelAnimationFrame(this.frame_);
+      this.frame_ = null;
+    }
+  }
+
+  private readonly onFrame_ = (): void => {
+    this.frame_ = null;
+    if (!this.rows_ || !this.isWindowed_ || this.isDestroyed_) {
+      return;
+    }
+    if (!this.needsMeasure_) {
+      this.render_();
+
+      return;
+    }
+    // After a resize: re-measure, and keep the first visible row where it was.
+    this.needsMeasure_ = false;
+    const top = this.scrollTop_();
+    const anchor = this.indexAt_(top);
+    const within = top - this.offsets_[anchor];
+
+    this.measureKinds_();
+    this.viewportPx_ = this.list.clientHeight;
+    const nextTop = this.offsets_[anchor] + Math.min(within, this.heights_[anchor] ?? within);
+
+    if (Math.abs(nextTop - top) > 0.5) {
+      this.setScrollTop_(nextTop);
+    }
+    this.render_(nextTop);
+  };
 
   // -------------------------------------------------------------------------
   // Selection and input
@@ -973,7 +1301,10 @@ class KtMaterialSelect {
       return;
     }
     e?.preventDefault();
-    if (!row.disabled) {
+    // The live option, so an option disabled while the list is open is not picked.
+    const isDisabled = row.option ? row.option.disabled : row.disabled;
+
+    if (!isDisabled) {
       const before = this.selectedKey_();
       const store = itemStores_.get(this.el);
 
@@ -1011,7 +1342,14 @@ class KtMaterialSelect {
 
   private readonly onListScroll_ = (): void => {
     if (this.rows_ && this.isWindowed_) {
-      this.render_();
+      this.scheduleRender_();
+    }
+  };
+
+  private readonly onWindowResize_ = (): void => {
+    if (this.rows_ && this.isWindowed_) {
+      this.needsMeasure_ = true;
+      this.scheduleRender_();
     }
   };
 
@@ -1031,7 +1369,8 @@ class KtMaterialSelect {
         if (isDisabled && this.isOpen) {
           this.close();
         }
-      } else if (mutation.type === 'childList' && !itemStores_.has(this.el)) {
+      } else if (!itemStores_.has(this.el)) {
+        // Options added or removed, or an option or group enabled or disabled.
         sourceChanged = true;
       }
     }
@@ -1042,7 +1381,10 @@ class KtMaterialSelect {
     }
   };
 
-  /** Replaces Dropdown's `_handleDropdownKeydown` (which Dropdown attaches to the list while it is open). */
+  /**
+   * Replaces Dropdown's `_handleDropdownKeydown` (which Dropdown attaches to the list while it is open) and keeps its
+   * behaviour, over the row model instead of the rendered rows.
+   */
   private readonly onListKeydown_ = (e: KeyboardEvent): void => {
     const rows = this.rows_;
 
@@ -1067,6 +1409,7 @@ class KtMaterialSelect {
       e.preventDefault();
       const direction = e.key === 'ArrowDown' || e.key === 'Down' ? 1 : -1;
 
+      // Group headers have tabindex -1, which Materialize's arrow keys skip; disabled rows are visited.
       for (let i = this.focused_ + direction; i >= 0 && i < rows.length; i += direction) {
         if (!rows[i].isGroup) {
           this.rendered_.get(this.focused_)?.classList.remove('active');
@@ -1082,23 +1425,31 @@ class KtMaterialSelect {
       e.preventDefault();
       this.close();
     }
+    // Home, End, PageUp and PageDown are not handled (nor prevented): the browser scrolls the list, as before.
 
-    // Type-ahead: jump to the first option whose label starts with the typed characters.
-    if (e.key.length === 1 && /[a-z0-9_-]/iu.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      this.typeQuery_ += e.key.toLowerCase();
+    /*
+     * Type-ahead, as Materialize did it: the lower-cased key NAME is appended when it contains a letter, digit, `-` or
+     * `_` and is not an arrow, Enter, Escape or Tab, so "End" adds "end" and "Shift" adds "shift". The first row
+     * (group headers and disabled rows included) whose text starts with the buffer is focused, not picked. Every
+     * keydown starts its own 1 s timer that clears the buffer; earlier timers are not cancelled.
+     */
+    const keyText = e.key.toLowerCase();
+
+    if (TYPE_AHEAD_CHAR_.test(keyText) && !TYPE_AHEAD_SKIP_KEYS_.has(e.key)) {
+      this.typeQuery_ += keyText;
       const query = this.typeQuery_;
-      const match = rows.findIndex((row) => !row.isGroup && row.label.trim().toLowerCase().startsWith(query));
+      const match = rows.findIndex((row) => rowText_(row).startsWith(query));
 
       if (match >= 0) {
         this.focusRow_(match);
       }
-      if (this.typeTimer_) {
-        clearTimeout(this.typeTimer_);
-      }
-      this.typeTimer_ = setTimeout(() => {
-        this.typeQuery_ = '';
-      }, TYPE_AHEAD_RESET_MS);
     }
+    const timer = setTimeout(() => {
+      this.typeTimers_.delete(timer);
+      this.typeQuery_ = '';
+    }, TYPE_AHEAD_RESET_MS);
+
+    this.typeTimers_.add(timer);
   };
 }
 

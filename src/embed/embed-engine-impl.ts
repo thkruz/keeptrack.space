@@ -201,6 +201,8 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       }
     }
     cat.seedDotPositions(items.map((i) => i.id));
+    // The edit renamed satellites in place and the colour estimators read the name.
+    this.notifyObjectsChanged();
   }
 
   releaseSlots(ids: number[]): void {
@@ -243,6 +245,8 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       obj.name = tle.name;
     }
     cat.seedDotPosition(id);
+    // The edit renamed the satellite in place and the colour estimators read the name.
+    this.notifyObjectsChanged();
   }
 
   releaseSlot(id: number): void {

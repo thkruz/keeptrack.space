@@ -138,6 +138,42 @@ describe('KeepTrackEmbedEngine adapter', () => {
       expect(seedDotPositions).toHaveBeenCalledWith([1, 2]);
     });
 
+    it('editObjects notifies the colour schemes once, after the names were written', () => {
+      const obj1 = { editTle: vi.fn(), name: 'OBJECT A' };
+      const obj2 = { editTle: vi.fn(), name: 'OBJECT B' };
+      const cat = { satCruncherThread: { sendSatEditBatch: vi.fn() }, objectCache: { 1: obj1, 2: obj2 }, seedDotPositions: vi.fn() };
+      const namesAtNotify: string[][] = [];
+      const notify = vi.spyOn(engine, 'notifyObjectsChanged').mockImplementation(() => {
+        namesAtNotify.push([obj1.name, obj2.name]);
+      });
+
+      sl('getCatalogManager', cat);
+      sl('getOrbitManager', { changeOrbitBuffersFor: vi.fn() });
+      engine.editObjects([
+        { id: 1, tle: { tle1: 'a1', tle2: 'a2', name: 'STARLINK-1' } as never },
+        { id: 2, tle: { tle1: 'b1', tle2: 'b2', name: 'ISS (ZARYA)' } as never },
+      ]);
+
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(namesAtNotify).toEqual([['STARLINK-1', 'ISS (ZARYA)']]);
+    });
+
+    it('editObject notifies the colour schemes after the name was written', () => {
+      const obj = { editTle: vi.fn(), name: 'OBJECT A' };
+      const cat = { satCruncherThread: { sendSatEdit: vi.fn() }, objectCache: { 1: obj }, seedDotPosition: vi.fn() };
+      const namesAtNotify: string[] = [];
+      const notify = vi.spyOn(engine, 'notifyObjectsChanged').mockImplementation(() => {
+        namesAtNotify.push(obj.name);
+      });
+
+      sl('getCatalogManager', cat);
+      sl('getOrbitManager', { changeOrbitBufferData: vi.fn() });
+      engine.editObject(1, { tle1: 'a1', tle2: 'a2', name: 'STARLINK-1' } as never);
+
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(namesAtNotify).toEqual(['STARLINK-1']);
+    });
+
     it('releaseSlots ignores empty input', () => {
       const getCatalogManager = sl('getCatalogManager', {});
 

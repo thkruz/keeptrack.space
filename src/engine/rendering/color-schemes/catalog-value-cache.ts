@@ -29,9 +29,14 @@ export class CatalogValueCache {
   private numSatellites_ = -1;
   private isValid_ = false;
 
-  /** Drops the cached scan; the next `isFresh` returns false. */
+  /** Drops the cached scan and releases the catalog and object references; the next `isFresh` returns false. */
   invalidate(): void {
     this.isValid_ = false;
+    this.values_ = new Float64Array(0);
+    this.isNull_ = new Uint8Array(0);
+    this.objects_ = [];
+    this.objectCacheRef_ = null;
+    this.numSatellites_ = -1;
   }
 
   /**

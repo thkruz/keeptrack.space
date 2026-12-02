@@ -3,6 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
+import { CatalogValueCache } from '@app/engine/rendering/color-schemes/catalog-value-cache';
 import { RcsColorScheme } from '@app/engine/rendering/color-schemes/rcs-color-scheme';
 import { VisualMagnitudeColorScheme } from '@app/engine/rendering/color-schemes/visual-magnitude-color-scheme';
 import { Satellite } from '@ootk/src/main';
@@ -146,6 +147,42 @@ describe.each([
     expect(catalog.getSats).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the old colour after an in-place edit until the cache is invalidated, then recolours', () => {
+    scheme.calculateParams();
+    const target = sats[20];
+    const before = scheme.update(target).color;
+
+    (target as any)[field] = field === 'rcs' ? 1000 : -5;
+    (target as any).name = 'ISS (ZARYA)';
+    scheme.calculateParams();
+    // Event-driven: no per-frame field check, so the cached value still answers
+    expect(scheme.update(target).color).toEqual(before);
+
+    scheme.invalidateCache();
+    scheme.calculateParams();
+    const recomputed = create();
+
+    recomputed.calculateParams();
+
+    expect(scheme.update(target).color).toEqual(recomputed.update(target).color);
+    expect(scheme.update(target).color).not.toEqual(before);
+  });
+
+  it('releases the catalog and object references on invalidateCache', () => {
+    scheme.calculateParams();
+    const cache = (scheme as any).rcsCache_ ?? (scheme as any).magCache_ ?? Object.values(scheme).find((v) => v instanceof CatalogValueCache);
+
+    expect(cache).toBeInstanceOf(CatalogValueCache);
+    expect(cache.objectCacheRef_).toBe(catalog.objectCache);
+
+    scheme.invalidateCache();
+
+    expect(cache.objectCacheRef_).toBeNull();
+    expect(cache.objects_).toHaveLength(0);
+    expect(cache.values_).toHaveLength(0);
+    expect(cache.isFresh(catalog)).toBe(false);
+  });
+
   it('does not change colours when simulated time advances (values depend on catalog data only)', () => {
     const timeManager = { simulationTimeObj: new Date(Date.UTC(2026, 0, 1, 2)) };
 
@@ -182,6 +219,15 @@ describe('ColorSchemeManager scheme cache invalidation', () => {
     csm.setColorScheme(scheme);
 
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates the scheme being left when another is selected', () => {
+    csm.setColorScheme(csm.colorSchemeInstances.RcsColorScheme);
+    const leaving = vi.spyOn(csm.colorSchemeInstances.RcsColorScheme, 'invalidateCache');
+
+    csm.setColorScheme(csm.colorSchemeInstances.VisualMagnitudeColorScheme);
+
+    expect(leaving).toHaveBeenCalledTimes(1);
   });
 
   it('invalidates every scheme on catalogReloaded and notifyObjectsChanged', () => {

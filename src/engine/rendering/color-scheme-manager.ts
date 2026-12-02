@@ -725,7 +725,13 @@ export class ColorSchemeManager {
       scheme ??= this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
 
       if (scheme instanceof ColorScheme) {
+        const previousScheme = this.currentColorScheme;
+
         this.currentColorScheme = this.colorSchemeInstances[scheme.id];
+        // The scheme being left keeps no catalog scan (and no references into the catalog) while unselected
+        if (previousScheme && previousScheme !== this.currentColorScheme) {
+          previousScheme.invalidateCache?.();
+        }
         // Selecting a scheme (again) rebuilds whatever it caches from the catalog
         this.currentColorScheme.invalidateCache();
         this.currentColorSchemeUpdate = this.colorSchemeInstances[scheme.id].update;

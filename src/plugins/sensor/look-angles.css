@@ -66,7 +66,7 @@
   display: inline-block;
   margin-left: 4px;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   border-radius: 3px;
   color: var(--color-dark-text-muted);
@@ -82,7 +82,7 @@
 
   .la-table { font-size: 12px; table-layout: auto; }
   .la-table td { padding: 5px 2px; }
-  .la-table .la-table-header td { font-size: 10px; letter-spacing: 0; }
+  .la-table .la-table-header td { font-size: 11px; letter-spacing: 0; }
 
   .la-table td:not(:only-child):nth-child(3),
   .la-table td:not(:only-child):nth-child(n+7) { display: none; }

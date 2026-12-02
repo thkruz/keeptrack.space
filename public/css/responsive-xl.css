@@ -54,7 +54,8 @@
   }
 
   #search {
-    height: 28px;
+    height: 32px;
+    font-size: 14px;
     margin: 0;
     padding-top: 0;
     padding-bottom: 0;

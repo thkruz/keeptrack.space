@@ -114,7 +114,7 @@
 
   & .ds-parent-tag {
     display: block;
-    font-size: 10px;
+    font-size: 11px;
     font-style: italic;
     color: var(--color-dark-text-muted, #9e9e9e);
   }
@@ -125,7 +125,7 @@
   padding: 2px 6px;
   border-radius: 4px;
   font-weight: bold;
-  font-size: 10px;
+  font-size: 11px;
 
   &.risk-critical {
     background-color: #d32f2f;

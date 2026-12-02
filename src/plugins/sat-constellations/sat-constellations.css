@@ -35,7 +35,7 @@
 }
 
 .sc-results-table {
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   width: 100%;
 }
 

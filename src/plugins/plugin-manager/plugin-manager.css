@@ -65,7 +65,7 @@
 #plugin-manager-menu .pm-lock {
   margin-left: 6px;
   opacity: 0.6;
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
 }
 
 /* External-plugin row metadata line */
@@ -74,14 +74,14 @@
   align-items: center;
   gap: 8px;
   margin-top: 2px;
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
   color: var(--kt-text-secondary, #b0b6be);
 }
 
 #plugin-manager-menu .pm-badge {
   padding: 1px 6px;
   border-radius: 3px;
-  font-size: 0.7rem;
+  font-size: max(12px, 0.7rem);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -104,7 +104,7 @@
 #plugin-manager-menu .pm-install-hint {
   margin: 6px;
   color: var(--kt-text-secondary, #b0b6be);
-  font-size: 0.82rem;
+  font-size: max(12px, 0.82rem);
   line-height: 1.4;
 }
 
@@ -145,7 +145,7 @@
   margin: 4px 0 10px;
   padding-left: 18px;
   color: var(--kt-text-secondary, #b0b6be);
-  font-size: 0.82rem;
+  font-size: max(12px, 0.82rem);
   line-height: 1.4;
 }
 
@@ -179,7 +179,7 @@
   white-space: nowrap;
   color: var(--kt-text-primary, #f5f7fa);
   font-family: monospace;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
 }
 
 #plugin-manager-menu .pm-copy-btn {
@@ -206,13 +206,13 @@
 #plugin-manager-menu .pm-card-author {
   margin-top: 1px;
   color: var(--kt-text-secondary, #b0b6be);
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
 }
 
 #plugin-manager-menu .pm-card-desc {
   margin: 6px 0 8px;
   color: var(--kt-text-secondary, #b0b6be);
-  font-size: 0.82rem;
+  font-size: max(12px, 0.82rem);
   line-height: 1.4;
 }
 
@@ -229,7 +229,7 @@
   background: rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   color: var(--kt-text-secondary, #b0b6be);
-  font-size: 0.68rem;
+  font-size: max(12px, 0.68rem);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -238,7 +238,7 @@
   margin-left: auto;
   color: var(--kt-text-secondary, #b0b6be);
   font-family: monospace;
-  font-size: 0.68rem;
+  font-size: max(12px, 0.68rem);
 }
 
 #plugin-manager-menu .pm-card .kt-action {

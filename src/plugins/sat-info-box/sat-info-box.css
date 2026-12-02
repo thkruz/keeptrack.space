@@ -254,7 +254,7 @@
   width: 24px;
   height: 24px;
   margin: -6px -6px -6px -2px;
-  font-size: 9px;
+  font-size: 11px;
   font-style: italic;
   line-height: 1;
   vertical-align: middle;
@@ -473,7 +473,7 @@
     box-sizing: border-box;
     border: 1px solid rgba(255, 255, 255, 0.55);
     border-radius: 50%;
-    font-size: 9px;
+    font-size: 11px;
     font-style: normal;
     line-height: 1;
     color: rgba(255, 255, 255, 0.8);

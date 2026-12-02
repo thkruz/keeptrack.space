@@ -226,7 +226,7 @@ body.drawer-mode {
   .drawer-top-actions .drawer-search {
     flex: 1;
     min-width: 0;
-    margin-right: 0;
+    margin-right: 12px;
   }
 
   /* ---- App Launcher Button ---- */
@@ -237,7 +237,7 @@ body.drawer-mode {
     flex-shrink: 0;
     width: 40px;
     height: 40px;
-    margin: 10px 12px 10px 8px;
+    margin: 10px 12px 10px -4px;
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: var(--kt-radius-sm, 4px);
     cursor: pointer;
@@ -303,7 +303,7 @@ body.drawer-mode {
   .drawer-group-count {
     margin-left: auto;
     margin-right: 8px;
-    font-size: 10px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.4);
   }
 
@@ -358,7 +358,7 @@ body.drawer-mode {
   }
 
   .drawer-item:not(.disabled):active .drawer-item-icon {
-    filter: hue-rotate(275deg) brightness(1.2);
+    filter: var(--filter-icon-blue-hover);
   }
 
   .drawer-item:active .drawer-item-label {
@@ -394,11 +394,16 @@ body.drawer-mode {
   }
 
   .drawer-item.active .drawer-item-icon {
-    filter: hue-rotate(275deg) brightness(1.2);
+    filter: var(--filter-icon-blue-hover);
+  }
+
+  .drawer-item.active {
+    background: rgba(224, 26, 14, 0.2);
+    box-shadow: inset 3px 0 0 var(--kt-accent-light);
   }
 
   .drawer-item.active .drawer-item-label {
-    color: var(--color-dark-text-accent);
+    color: var(--kt-text-primary);
   }
 
   /*
@@ -494,7 +499,7 @@ body.drawer-mode {
     border-radius: 9px;
     background: var(--color-primary, #1976d2);
     color: white;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     padding: 0 5px;
     margin-left: 8px;
@@ -595,7 +600,7 @@ body.drawer-mode {
     justify-content: center;
     background-color: #aeaeae;
     font-weight: 600;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--color-dark-background);
   }
 
@@ -750,7 +755,7 @@ body.drawer-mode {
     left: var(--drawer-footer-left, 50%);
     transform: translateX(-50%);
     z-index: 10000;
-    background: rgba(30, 30, 30, 0.75);
+    background: rgba(31, 31, 31, 0.85);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -888,12 +893,16 @@ body.drawer-mode {
   }
 
   .drawer-utility-icon:active img {
-    filter: hue-rotate(275deg) brightness(1.2);
+    filter: var(--filter-icon-blue-hover);
     opacity: 1;
   }
 
+  .drawer-utility-icon.bmenu-item-selected {
+    background: rgba(224, 26, 14, 0.32);
+  }
+
   .drawer-utility-icon.bmenu-item-selected img {
-    filter: hue-rotate(275deg) brightness(1.2);
+    filter: var(--filter-icon-blue-hover);
     opacity: 1;
   }
 
@@ -995,8 +1004,7 @@ body.drawer-mode:not(.is-mobile-mode) {
 
   #search-holder.search-slide-up {
     width: 420px !important;
-    border-left: 5px solid var(--color-dark-border);
-
+    border-left: 0;
   }
 
   /* #353: the SIMULATED clock label widens the center group (min-width max-content), and the search box shrank to
@@ -1116,7 +1124,7 @@ body.drawer-mode:not(.is-mobile-mode) {
 
   .plugin-drawer.rail-mode.rail-hover .drawer-app-launcher {
     max-width: 40px;
-    margin: 10px 12px 10px 8px;
+    margin: 10px 12px 10px -4px;
     border: 1px solid rgba(255, 255, 255, 0.15);
     opacity: 1;
   }
@@ -1312,7 +1320,7 @@ body.drawer-mode:not(.is-mobile-mode) {
   }
 
   .plugin-drawer.rail-mode.rail-hover .drawer-item-badge--count {
-    font-size: 10px;
+    font-size: 11px;
     min-width: 18px;
     height: 18px;
     border-radius: 9px;

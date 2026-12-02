@@ -48,7 +48,7 @@ describe('phone floating clearance CSS', () => {
   });
 
   it('keeps header icon buttons 32px and the title text shrinkable', () => {
-    expect(css).toMatch(/\.side-menu-title-right \.icon-btn \{[^}]*width: 32px/u);
+    expect(css).toMatch(/\.side-menu-title-right \.icon-btn \{[^}]*width: 44px/u);
     expect(css).toMatch(/\.side-menu-title-text \{[^}]*min-width: 0 !important/u);
     expect(css).toMatch(/\.secondary-title-bar \{[^}]*flex: 0 0 auto/u);
   });

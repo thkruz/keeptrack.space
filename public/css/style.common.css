@@ -2591,7 +2591,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 
 .bmenu-item-selected img {
   transition: filter var(--kt-duration-normal, 200ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
-  filter: hue-rotate(275deg) brightness(1.2);
+  filter: brightness(0) invert(1);
 }
 
 .bmenu-item-selected:hover .status-icon {
@@ -2601,7 +2601,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 
 .bmenu-item-selected:hover img {
   transition: filter var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
-  filter: hue-rotate(275deg) brightness(1.8);
+  filter: brightness(0) invert(1);
 }
 
 .bmenu-item:hover,
@@ -2835,7 +2835,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
   flex: 1 1 auto;
   min-width: 0;
   margin-left: 1rem;
-  text-align: center;
+  text-align: left;
   width: auto;
   overflow-wrap: anywhere;
 }
@@ -2852,6 +2852,15 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
   cursor: pointer;
   border-radius: var(--kt-radius-sm, 4px);
   transition: background-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.side-menu-title-right .icon-btn:not([disabled]) {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.side-menu-title-right .icon-btn:hover {
+  background-color: var(--kt-bg-active);
 }
 
 .icon-btn:hover {
@@ -2876,8 +2885,8 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 /* Phone: touch targets of at least 40 px (watchlist toolbar, menu title-bar buttons) */
 @media (max-width: 639px) {
   .icon-btn {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: var(--kt-control-touch);
+    min-height: var(--kt-control-touch);
   }
 
   .icon-btn[hidden] {
@@ -3124,11 +3133,13 @@ nav a.sidenav-trigger i {
 /* ========== Search Components ========== */
 
 #search {
-  height: 25px;
+  box-sizing: border-box !important;
+  height: 32px;
   margin: 3px;
   display: block;
-  border-radius: 0;
-  background: var(--color-dark-background);
+  border-radius: var(--kt-radius-md);
+  background: var(--kt-bg-elevated);
+  /* 16px: anything smaller makes iOS zoom the page on focus */
   font-size: 16px;
   color: #f5f5f5;
   outline: none;
@@ -3783,6 +3794,26 @@ body.search-results-open #search-results {
 
 .vcr-container {
   display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.vcr-container .vcr-btn {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--kt-radius-sm);
+}
+
+.vcr-container .vcr-btn:hover {
+  background: var(--kt-bg-hover);
+}
+
+.vcr-container .vcr-btn img {
+  width: 24px;
+  height: 24px;
+  margin: 0;
 }
 
 .vertcenter {
@@ -3883,7 +3914,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
 }
 
 .utility-section-header {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: rgba(255, 255, 255, 0.5);
@@ -4000,7 +4031,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
   bottom: 12px;
   width: 100%;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   color: white;
   pointer-events: none;
   background: none;
@@ -4039,6 +4070,7 @@ input:focus {
 #datetime-text {
   font-family: 'Roboto Mono', monospace;
   font-size: 20px;
+  line-height: 28px;
   cursor: pointer;
   border-width: 0px;
 }
@@ -4308,7 +4340,8 @@ input:focus {
 
 #jday {
   font-family: 'Roboto Mono', monospace;
-  font-size: 20px;
+  font-size: 14px;
+  color: var(--kt-text-muted);
   padding: 0px 10px;
   display: none;
 }

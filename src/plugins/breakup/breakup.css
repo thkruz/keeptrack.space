@@ -77,7 +77,7 @@
   align-items: flex-end;
   min-height: 2.4em;
   margin-bottom: 2px;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   line-height: 1.2;
   white-space: normal;
 }

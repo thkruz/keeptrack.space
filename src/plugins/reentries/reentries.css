@@ -161,6 +161,9 @@
 
 .reentries-attribution {
   display: block;
+  /* <sub> has line-height 0, so wrapped lines overlapped */
+  line-height: 1.4;
+  vertical-align: baseline;
   margin-top: 10px;
   text-align: center;
   color: var(--color-dark-text-muted);

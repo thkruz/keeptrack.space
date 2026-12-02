@@ -82,7 +82,7 @@
 }
 
 .kt-tour-step-label {
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
   color: rgba(255, 255, 255, 0.55);
   white-space: nowrap;
 }
@@ -129,7 +129,7 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 6px;
   color: rgba(255, 255, 255, 0.9);
-  font-size: 0.82rem;
+  font-size: max(12px, 0.82rem);
   padding: 6px 14px;
   cursor: pointer;
 }
@@ -161,7 +161,7 @@
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.45);
-  font-size: 0.75rem;
+  font-size: max(12px, 0.75rem);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -175,7 +175,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 10px;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -194,7 +194,7 @@
 
 .kt-tour-persona-label {
   margin: 12px 0 6px;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -209,7 +209,7 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 16px;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 0.78rem;
+  font-size: max(12px, 0.78rem);
   padding: 5px 12px;
   cursor: pointer;
 }
@@ -231,7 +231,7 @@
 /* ---- Bridge recap: "Done" (checked off) and "Try next" groups ---- */
 .kt-tour-recap-label {
   margin: 12px 0 0;
-  font-size: 0.72rem;
+  font-size: max(12px, 0.72rem);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -314,7 +314,7 @@
 
 .kt-get-started-title {
   flex: 1;
-  font-size: 0.82rem;
+  font-size: max(12px, 0.82rem);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
 }
@@ -346,7 +346,7 @@
 }
 
 .kt-get-started-percent {
-  font-size: 0.72rem;
+  font-size: max(12px, 0.72rem);
   color: rgba(255, 255, 255, 0.65);
 }
 
@@ -355,7 +355,7 @@
   border: none;
   color: rgba(255, 255, 255, 0.4);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   padding: 2px 4px;
 }
 
@@ -377,7 +377,7 @@
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.8);
-  font-size: 0.78rem;
+  font-size: max(12px, 0.78rem);
   padding: 4px 2px;
   cursor: pointer;
   text-align: left;
@@ -397,7 +397,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.62rem;
+  font-size: max(12px, 0.62rem);
   color: #fff;
 }
 
@@ -424,7 +424,7 @@
   border: none;
   color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   padding: 2px 6px;
 }
 
@@ -489,7 +489,7 @@
 
 .kt-tour-done-note {
   color: #7bd88a;
-  font-size: 0.78rem;
+  font-size: max(12px, 0.78rem);
   font-weight: 600;
 }
 
@@ -518,7 +518,7 @@
 
 .kt-hub-progress {
   margin: 10px 0 6px;
-  font-size: 0.78rem;
+  font-size: max(12px, 0.78rem);
   color: rgba(255, 255, 255, 0.55);
 }
 
@@ -562,7 +562,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
+  font-size: max(12px, 0.68rem);
   color: #fff;
 }
 
@@ -594,7 +594,7 @@
 }
 
 .kt-hub-row-meta {
-  font-size: 0.72rem;
+  font-size: max(12px, 0.72rem);
   color: rgba(255, 255, 255, 0.55);
 }
 
@@ -603,7 +603,7 @@
   border: 1px solid var(--color-primary, #ba160c);
   border-radius: 10px;
   color: rgba(255, 255, 255, 0.92);
-  font-size: 0.62rem;
+  font-size: max(12px, 0.62rem);
   font-weight: 600;
   padding: 1px 8px;
   text-transform: uppercase;

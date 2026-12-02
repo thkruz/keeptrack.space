@@ -21,7 +21,7 @@
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 8px;
-  font-size: 0.65rem;
+  font-size: max(12px, 0.65rem);
   font-weight: 600;
   letter-spacing: 0.3px;
   text-transform: uppercase;

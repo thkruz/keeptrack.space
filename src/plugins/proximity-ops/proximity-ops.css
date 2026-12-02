@@ -106,14 +106,14 @@
 }
 
 #proximity-ops-table td {
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
 }
 
 /* v13 uppercase-muted header (replaces the old per-cell underline). The verbose
  * unit headers are allowed to wrap so each column stays narrow and all 11 fit. */
 #proximity-ops-table thead th {
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: max(12px, 0.7rem);
   letter-spacing: 0.04em;
   opacity: 0.7;
   white-space: normal;

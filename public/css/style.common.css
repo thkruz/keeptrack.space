@@ -3145,7 +3145,7 @@ nav a.sidenav-trigger i {
   outline: none;
   box-shadow: none;
   -webkit-box-shadow: none;
-  border-bottom: none !important;
+  border: 0 !important;
 }
 
 #search-holder {

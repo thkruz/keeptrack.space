@@ -29,6 +29,8 @@
     "test/**/*",
     "src/engine/ootk/examples/**/*",
     "src/engine/ootk/test/**/*",
+    // Scratch harnesses from SGP4 experiments; never part of the build.
+    "src/engine/ootk/sgp4-test/**/*",
     "src/engine/ootk/**/__tests__/**/*",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",

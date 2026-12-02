@@ -112,6 +112,9 @@ const ADVANCE_SETTLE_MS = 350;
  * per-plugin mini-tours later.
  */
 export class TourEngine {
+  /** Body class present exactly while the tour root is in the document; replaces body:has(#kt-tour-root) CSS rules. */
+  static readonly ACTIVE_CLASS = 'kt-tour-active';
+
   private readonly options_: TourEngineOptions;
   private steps_: TourStep[] = [];
   private index_ = -1;
@@ -261,6 +264,7 @@ export class TourEngine {
     window.removeEventListener('keyup', this.keyupCb_, true);
     this.rootEl_?.remove();
     this.rootEl_ = null;
+    document.body.classList.remove(TourEngine.ACTIVE_CLASS);
     this.popoverEl_ = null;
     this.ringEl_ = null;
     this.shadeEls_ = [];
@@ -476,6 +480,7 @@ export class TourEngine {
     this.popoverEl_ = popover;
 
     document.body.appendChild(root);
+    document.body.classList.add(TourEngine.ACTIVE_CLASS);
     this.rootEl_ = root;
   }
 

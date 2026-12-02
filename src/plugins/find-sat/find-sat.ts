@@ -9,7 +9,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, refreshMaterialSelect, syncMaterialSelect } from '@app/engine/ui/material-select';
+import { getMaterialSelectItems, initMaterialSelects, setMaterialSelectItems, syncMaterialSelect } from '@app/engine/ui/material-select';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
@@ -515,12 +515,12 @@ export class FindSatPlugin extends KeepTrackPlugin {
       });
     });
 
-    getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.bus).map((obj) => (obj as Satellite).bus))
-      // Sort using lower case
-      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
-      .forEach((bus) => {
-        getEl('fbl-bus')!.insertAdjacentHTML('beforeend', `<option value="${bus}">${bus}</option>`);
-      });
+    FindSatPlugin.setDataOptions_(
+      'fbl-bus',
+      getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.bus).map((obj) => (obj as Satellite).bus))
+        // Sort using lower case
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+    );
     FindSatPlugin.addSelectFilter_('fbl-bus-filter', 'fbl-bus');
 
     // Values stay the catalog codes; only the option text follows the UI language.
@@ -532,12 +532,12 @@ export class FindSatPlugin extends KeepTrackPlugin {
     FindSatPlugin.wireAllOptionExclusivity_('fbl-country', 'All');
     FindSatPlugin.wireAllOptionExclusivity_('fbl-status', 'All');
 
-    getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.shape).map((obj) => (obj as Satellite).shape))
-      // Sort using lower case
-      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
-      .forEach((shape) => {
-        getEl('fbl-shape')!.insertAdjacentHTML('beforeend', `<option value="${shape}">${shape}</option>`);
-      });
+    FindSatPlugin.setDataOptions_(
+      'fbl-shape',
+      getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.shape).map((obj) => (obj as Satellite).shape))
+        // Sort using lower case
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+    );
 
     getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.source).map((obj) => (obj as Satellite).source))
       .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
@@ -555,16 +555,12 @@ export class FindSatPlugin extends KeepTrackPlugin {
       )
       .filter((obj) => obj.length >= 3);
 
-    getUnique(payloadPartials)
-      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
-      .forEach((payload) => {
-        if (payload === '') {
-          return;
-        }
-        if (payload.length > 3) {
-          getEl('fbl-payload')!.insertAdjacentHTML('beforeend', `<option value="${payload}">${payload}</option>`);
-        }
-      });
+    FindSatPlugin.setDataOptions_(
+      'fbl-payload',
+      getUnique(payloadPartials)
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+        .filter((payload) => payload.length > 3)
+    );
     FindSatPlugin.addSelectFilter_('fbl-payload-filter', 'fbl-payload');
 
     getEl('findByLooks-export', true)?.addEventListener('click', () => {
@@ -589,6 +585,21 @@ export class FindSatPlugin extends KeepTrackPlugin {
     return buildCountryCodeGroups().map(({ label, codes }) => ({ code: codes.join('|'), label }));
   }
 
+  /**
+   * Give a large catalog-derived select its options as data: the markup's own options (the "All" entry) first, then
+   * one per value. The select keeps only the selected `<option>` in the DOM (#652: bus and payload had over 1,200).
+   */
+  protected static setDataOptions_(selectId: string, values: readonly string[]): void {
+    const select = getEl(selectId, true) as HTMLSelectElement | null;
+
+    if (!select) {
+      return;
+    }
+
+    setMaterialSelectItems(select, [...getMaterialSelectItems(select), ...values.map((value) => ({ value, label: value }))]);
+  }
+
+  /** Narrow a select's options to those whose label contains the filter input's text; "All" always stays. */
   protected static addSelectFilter_(filterInputId: string, selectId: string): void {
     const filterInput = getEl(filterInputId) as HTMLInputElement | null;
     const select = getEl(selectId) as HTMLSelectElement | null;
@@ -597,24 +608,15 @@ export class FindSatPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const allOptions = Array.from(select.options).map((option) => ({
-      text: option.text,
-      value: option.value,
-    }));
+    const allOptions = [...getMaterialSelectItems(select)];
 
     filterInput.addEventListener('input', () => {
       const selectedValue = select.value;
       const filterText = filterInput.value.trim().toLowerCase();
-      const filteredOptions = allOptions.filter((option) => option.value === 'All' || option.text.toLowerCase().includes(filterText));
+      const filteredOptions = allOptions.filter((option) => option.value === 'All' || option.label.toLowerCase().includes(filterText));
 
-      select.replaceChildren(...filteredOptions.map((option) => new Option(option.text, option.value)));
-      select.value = filteredOptions.some((option) => option.value === selectedValue) ? selectedValue : 'All';
-      FindSatPlugin.refreshMaterializeSelect_(select);
+      setMaterialSelectItems(select, filteredOptions, filteredOptions.some((option) => option.value === selectedValue) ? selectedValue : 'All');
     });
-  }
-
-  protected static refreshMaterializeSelect_(select: HTMLSelectElement): void {
-    refreshMaterialSelect(select);
   }
 
   /**

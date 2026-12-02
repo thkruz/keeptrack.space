@@ -4,7 +4,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
+import { initMaterialSelects, type MaterialSelectItem, setMaterialSelectItems } from '@app/engine/ui/material-select';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
@@ -139,32 +139,20 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     return out;
   }
 
-  /** Build the grouped target `<option>` markup from the arsenal registry (custom impact is ungrouped). */
-  private static buildTargetOptionsHtml_(): string {
-    let out = '';
-    let currentGroup = '';
+  /**
+   * The target list as data (custom impact first, ungrouped): the select holds only the chosen `<option>` (#652:
+   * the list has over 300 targets).
+   */
+  private static buildTargetItems_(): MaterialSelectItem[] {
+    return TARGET_OPTIONS.map((target) => {
+      const item: MaterialSelectItem = { value: target.id.toString(), label: target.label ?? l(`targets.${target.labelKey}`) };
 
-    for (const target of TARGET_OPTIONS) {
-      const group = target.groupKey ?? '';
-
-      if (group !== currentGroup) {
-        if (currentGroup) {
-          out += '</optgroup>';
-        }
-        currentGroup = group;
-        if (group) {
-          out += `<optgroup label="${l(`groups.${group}`)}">`;
-        }
+      if (target.groupKey) {
+        item.group = l(`groups.${target.groupKey}`);
       }
-      const label = target.label ?? l(`targets.${target.labelKey}`);
 
-      out += `<option value="${target.id}">${label}</option>`;
-    }
-    if (currentGroup) {
-      out += '</optgroup>';
-    }
-
-    return out;
+      return item;
+    });
   }
 
   private buildSideMenuHtml_(): string {
@@ -218,7 +206,6 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
                 <div class="kt-field-row">
                   <div class="input-field col s12">
                     <select id="ms-target">
-                      ${MissileSimulatorPlugin.buildTargetOptionsHtml_()}
                     </select>
                     <label>${l('labels.targetLocation')}</label>
                   </div>
@@ -509,6 +496,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
 
     const scenario = getSessionDefaultScenario();
 
+    setMaterialSelectItems(getEl('ms-target') as HTMLSelectElement, MissileSimulatorPlugin.buildTargetItems_());
     (getEl('ms-attacker') as HTMLSelectElement).value = scenario.attackerId.toString();
     (getEl('ms-target') as HTMLSelectElement).value = scenario.targetId.toString();
 

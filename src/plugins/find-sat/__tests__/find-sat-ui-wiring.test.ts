@@ -2,6 +2,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { getMaterialSelectItems } from '@app/engine/ui/material-select';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { FindSatPlugin, SearchSatParams } from '@app/plugins/find-sat/find-sat';
@@ -20,7 +21,7 @@ const makeSat = (id: number, over: Partial<Satellite>): Satellite => {
   return sat;
 };
 
-const optionValues = (id: string) => Array.from((getEl(id) as HTMLSelectElement).options).map((o) => o.value);
+const optionValues = (id: string) => getMaterialSelectItems(getEl(id) as HTMLSelectElement).map((o) => o.value);
 
 describe('FindSatPlugin uiManagerFinal_ wiring', () => {
   let plugin: FindSatPlugin;

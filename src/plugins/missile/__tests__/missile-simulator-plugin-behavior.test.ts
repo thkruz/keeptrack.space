@@ -1,4 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { getMaterialSelectItems, isMaterialSelectArrayBacked } from '@app/engine/ui/material-select';
 import { getEl } from '@app/engine/utils/get-el';
 import { missileManager } from '@app/plugins/missile/missile-manager';
 import { MissileSimulatorPlugin } from '@app/plugins/missile/missile-simulator-plugin';
@@ -47,6 +48,21 @@ describe('MissileSimulatorPlugin behavior', () => {
     setVal('ms-target', '0');
     p().msTargetChange_();
     expect(getEl('ms-tgt-holder-lat')!.style.display).toBe('none');
+  });
+
+  it('keeps the target list as data with only the chosen option in the DOM', () => {
+    const target = getEl('ms-target') as HTMLSelectElement;
+    const items = getMaterialSelectItems(target);
+
+    expect(isMaterialSelectArrayBacked(target)).toBe(true);
+    expect(target.options).toHaveLength(1);
+    expect(items.length).toBeGreaterThan(300);
+    expect(items.find((item) => item.value === '-1')?.group).toBeUndefined();
+    expect(items.find((item) => item.value === '0')?.group).toBeTruthy();
+
+    setVal('ms-target', '-1');
+    expect(target.value).toBe('-1');
+    expect(target.options).toHaveLength(1);
   });
 
   it('msAttackerChange_ flags submarine launch sites and reveals launch fields', () => {

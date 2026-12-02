@@ -155,6 +155,15 @@ export abstract class ColorScheme {
     catalogManagerInstance.satCruncherThread.sendSunlightViewToggle(false);
   }
 
+  /**
+   * Drops anything the scheme derived from the catalog and cached across
+   * recolors. The manager calls it when the scheme is selected, when the
+   * catalog reloads and when objects change in place. No-op by default.
+   */
+  invalidateCache(): void {
+    // Nothing cached by default.
+  }
+
   calculateParams(): {
     year?: number;
     jday?: number;

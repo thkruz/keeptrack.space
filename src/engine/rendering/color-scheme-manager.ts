@@ -381,6 +381,9 @@ export class ColorSchemeManager {
       this.currentColorScheme = possibleColorScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
       this.lastColorScheme = this.currentColorScheme;
 
+      // A new or reloaded catalog invalidates anything a scheme derived from the old one
+      this.invalidateSchemeCaches_();
+
       // Generate some buffers
       this.colorData = new Float32Array(catalogManagerInstance.numObjects * 4);
       this.pickableData = new Int8Array(catalogManagerInstance.numObjects);
@@ -502,6 +505,10 @@ export class ColorSchemeManager {
       if (this.useWorkerMode_ && this.colorCruncher_) {
         this.forwardSettingsToWorker_();
       }
+    });
+
+    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
+      this.invalidateSchemeCaches_();
     });
 
     EventBus.getInstance().on(EventBusEvent.update, () => {
@@ -719,6 +726,8 @@ export class ColorSchemeManager {
 
       if (scheme instanceof ColorScheme) {
         this.currentColorScheme = this.colorSchemeInstances[scheme.id];
+        // Selecting a scheme (again) rebuilds whatever it caches from the catalog
+        this.currentColorScheme.invalidateCache();
         this.currentColorSchemeUpdate = this.colorSchemeInstances[scheme.id].update;
       } else {
         throw new Error('Color scheme is not a valid color scheme');
@@ -1425,9 +1434,19 @@ export class ColorSchemeManager {
    * frame and will pick up the change automatically).
    */
   notifyObjectsChanged(): void {
+    // Main-thread schemes may cache values derived from objects; drop them so the next recolor re-reads objectCache.
+    this.invalidateSchemeCaches_();
+
     if (this.useWorkerMode_ && this.colorCruncher_ && this.workerReady_) {
       this.sendCatalogToWorker_();
       this.colorCruncher_.sendForceRecolor();
+    }
+  }
+
+  /** Drops every scheme's catalog-derived cache (catalog loaded, reloaded or edited in place). */
+  private invalidateSchemeCaches_(): void {
+    for (const scheme of Object.values(this.colorSchemeInstances)) {
+      (scheme as ColorScheme).invalidateCache?.();
     }
   }
 

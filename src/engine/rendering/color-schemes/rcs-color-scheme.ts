@@ -6,6 +6,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { html } from '@app/engine/utils/development/formatter';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite } from '@ootk/src/main';
+import { CatalogValueCache } from './catalog-value-cache';
 import { ColorScheme } from './color-scheme';
 import { legendLabel } from './legend-label';
 
@@ -91,6 +92,13 @@ export class RcsColorScheme extends ColorScheme {
    */
   private catalogStats_: CatalogRcsStats = EMPTY_CATALOG_RCS_STATS;
 
+  /**
+   * Per-satellite RCS estimates from the last catalog scan. RCS depends only on
+   * static catalog data, so the scan runs once per catalog instead of on every
+   * recolor window (the manager calls `calculateParams` every frame).
+   */
+  private readonly rcsCache_ = new CatalogValueCache();
+
   constructor() {
     super(RcsColorScheme.uniqueColorTheme);
     this.objectTypeFlags = {
@@ -102,19 +110,16 @@ export class RcsColorScheme extends ColorScheme {
   override calculateParams() {
     // NOSONAR: S3516 - returns null by design; results are stored in this.thresholds_ and the manager treats null as "no params"
     const catalog = ServiceLocator.getCatalogManager();
+
+    if (this.rcsCache_.isFresh(catalog)) {
+      return null;
+    }
+
     const sats = catalog?.getSats() ?? [];
 
     this.catalogStats_ = buildCatalogRcsStats(sats);
 
-    const rcsValues: number[] = [];
-
-    for (const sat of sats) {
-      const rcs = estimateRcs(sat, this.catalogStats_);
-
-      if (rcs !== null && isFinite(rcs) && rcs > 0) {
-        rcsValues.push(rcs);
-      }
-    }
+    const rcsValues = this.rcsCache_.rebuild(catalog, sats, (sat) => estimateRcs(sat, this.catalogStats_)).filter((rcs) => isFinite(rcs) && rcs > 0);
 
     if (rcsValues.length < RcsColorScheme.BUCKET_SLUGS.length) {
       return null;
@@ -164,13 +169,17 @@ export class RcsColorScheme extends ColorScheme {
     return null;
   }
 
+  override invalidateCache(): void {
+    this.rcsCache_.invalidate();
+  }
+
   update(obj: BaseObject): ColorInformation {
     if (!obj.isSatellite()) {
       return { color: this.colorTheme.transparent, pickable: Pickable.No };
     }
 
     const sat = obj as Satellite;
-    const rcs = estimateRcs(sat, this.catalogStats_);
+    const rcs = this.rcsCache_.get(sat, (s) => estimateRcs(s, this.catalogStats_));
 
     if (rcs === null || !isFinite(rcs) || rcs <= 0) {
       if (this.objectTypeFlags.rcsUnknown) {

@@ -4,6 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { html } from '@app/engine/utils/development/formatter';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite } from '@ootk/src/main';
+import { CatalogValueCache } from './catalog-value-cache';
 import { ColorScheme } from './color-scheme';
 import { legendLabel } from './legend-label';
 
@@ -71,6 +72,14 @@ export class VisualMagnitudeColorScheme extends ColorScheme {
 
   private thresholds_: readonly number[] = VisualMagnitudeColorScheme.FALLBACK_THRESHOLDS;
 
+  /**
+   * Per-satellite standard magnitudes from the last catalog scan. The value is
+   * the standard (fixed-geometry) magnitude, which depends only on static
+   * catalog data and not on sim time, so the scan runs once per catalog instead
+   * of on every recolor window (the manager calls `calculateParams` every frame).
+   */
+  private readonly magCache_ = new CatalogValueCache();
+
   constructor() {
     super(VisualMagnitudeColorScheme.uniqueColorTheme);
     this.objectTypeFlags = {
@@ -82,16 +91,13 @@ export class VisualMagnitudeColorScheme extends ColorScheme {
   override calculateParams() {
     // NOSONAR: S3516 - returns null by design; results are stored in this.thresholds_ and the manager treats null as "no params"
     const catalog = ServiceLocator.getCatalogManager();
-    const sats = catalog?.getSats() ?? [];
-    const mags: number[] = [];
 
-    for (const sat of sats) {
-      const v = VisualMagnitudeColorScheme.resolveMag_(sat);
-
-      if (v !== null && isFinite(v)) {
-        mags.push(v);
-      }
+    if (this.magCache_.isFresh(catalog)) {
+      return null;
     }
+
+    const sats = catalog?.getSats() ?? [];
+    const mags = this.magCache_.rebuild(catalog, sats, VisualMagnitudeColorScheme.resolveMag_).filter((v) => isFinite(v));
 
     // Need at least one value per bucket boundary to compute quantiles. With
     // fewer points the previous thresholds remain in effect — better than
@@ -142,13 +148,17 @@ export class VisualMagnitudeColorScheme extends ColorScheme {
     return null;
   }
 
+  override invalidateCache(): void {
+    this.magCache_.invalidate();
+  }
+
   update(obj: BaseObject): ColorInformation {
     if (!obj.isSatellite()) {
       return { color: this.colorTheme.transparent, pickable: Pickable.No };
     }
 
     const sat = obj as Satellite;
-    const mag = VisualMagnitudeColorScheme.resolveMag_(sat);
+    const mag = this.magCache_.get(sat, VisualMagnitudeColorScheme.resolveMag_);
 
     if (mag === null) {
       if (this.objectTypeFlags.vmagUnknown) {

@@ -621,10 +621,12 @@ export class LineManager {
     });
   }
 
-  setAttribsAndDrawLineStrip(buffer: WebGLBuffer, segments: number) {
+  setAttribsAndDrawLineStrip(buffer: WebGLBuffer, segments: number, isBufferBound = false) {
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    if (!isBufferBound) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    }
     gl.vertexAttribPointer(this.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(this.attribs.a_position.location);
 
@@ -641,7 +643,45 @@ export class LineManager {
     gl.disableVertexAttribArray(this.attribs.a_position.location);
   }
 
+  private isOrbitBatch_ = false;
+  private batchColorValid_ = false;
+  private readonly batchColor_ = [0, 0, 0, 0];
+  private batchEcf_ = -1;
+  private batchAnchorMode_ = false;
+  /** True in the flat map and polar views, the only passes whose shader reads the raw anchor uniforms. */
+  private needsRawAnchors_ = true;
+
+  /**
+   * Start a run of orbit-strip draws (one per object of a group overlay). Inside the run only the orbit setters
+   * write this program's uniforms, so a uniform whose value did not change since the previous strip is not written
+   * again (a group overlay of 100+ strips repeated the same colour, ECF flag and anchor-mode writes per strip).
+   * Every other path writes unconditionally. Always pair with {@link endOrbitBatch}.
+   */
+  beginOrbitBatch() {
+    this.isOrbitBatch_ = true;
+    this.batchColorValid_ = false;
+    this.batchEcf_ = -1;
+    this.batchAnchorMode_ = false;
+  }
+
+  endOrbitBatch() {
+    this.isOrbitBatch_ = false;
+  }
+
   setColorUniforms(color: vec4) {
+    if (this.isOrbitBatch_) {
+      const last = this.batchColor_;
+
+      if (this.batchColorValid_ && last[0] === color[0] && last[1] === color[1] && last[2] === color[2] && last[3] === color[3]) {
+        return;
+      }
+      last[0] = color[0];
+      last[1] = color[1];
+      last[2] = color[2];
+      last[3] = color[3];
+      this.batchColorValid_ = true;
+    }
+
     const gl = ServiceLocator.getRenderer().gl;
 
     gl.uniform4fv(this.uniforms_.u_color, color);
@@ -654,9 +694,18 @@ export class LineManager {
    * frame (following the ground) while ECI satellite orbits in the same pass do not.
    */
   setEcfMode(isEcf: boolean) {
+    const value = isEcf ? 1 : 0;
+
+    if (this.isOrbitBatch_) {
+      if (this.batchEcf_ === value) {
+        return;
+      }
+      this.batchEcf_ = value;
+    }
+
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.uniform1i(this.uniforms_.u_ecfMode, isEcf ? 1 : 0);
+    gl.uniform1i(this.uniforms_.u_ecfMode, value);
   }
 
   /**
@@ -673,10 +722,16 @@ export class LineManager {
   setAnchorUniforms(local: [number, number, number], rawBuf: [number, number, number], rawEci: [number, number, number]) {
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.uniform1i(this.uniforms_.u_anchorMode, 1);
+    if (!this.isOrbitBatch_ || !this.batchAnchorMode_) {
+      gl.uniform1i(this.uniforms_.u_anchorMode, 1);
+      this.batchAnchorMode_ = true;
+    }
     gl.uniform3fv(this.uniforms_.u_anchorLocal, local);
-    gl.uniform3fv(this.uniforms_.u_anchorRawBuf, rawBuf);
-    gl.uniform3fv(this.uniforms_.u_anchorRawEci, rawEci);
+    // The vertex shader reads the two full-magnitude anchors only to reproject in the flat map and polar views.
+    if (this.needsRawAnchors_) {
+      gl.uniform3fv(this.uniforms_.u_anchorRawBuf, rawBuf);
+      gl.uniform3fv(this.uniforms_.u_anchorRawEci, rawEci);
+    }
   }
 
   setWorldUniforms(modelViewMatrix: mat4, projectionCameraMatrix: mat4) {
@@ -688,6 +743,10 @@ export class LineManager {
 
     const isFlatMap = mainCamera.cameraType === CameraType.FLAT_MAP;
     const isPolarView = mainCamera.cameraType === CameraType.POLAR_VIEW;
+
+    this.needsRawAnchors_ = isFlatMap || isPolarView;
+    // A pass always starts outside an orbit batch, whatever happened to the last one.
+    this.isOrbitBatch_ = false;
 
     // 2D projections reproject raw ECI in-shader; zero the world offset for them
     const worldShift = isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]);

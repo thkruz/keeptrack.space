@@ -12,6 +12,8 @@ const fakeLineManager = () => ({
   program: {},
   setWorldUniforms: vi.fn(),
   setColorUniforms: vi.fn(),
+  beginOrbitBatch: vi.fn(),
+  endOrbitBatch: vi.fn(),
   setAttribsAndDrawLineStrip: vi.fn(),
 });
 

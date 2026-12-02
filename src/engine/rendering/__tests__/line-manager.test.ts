@@ -336,6 +336,7 @@ describe('LineManager', () => {
       uniform3.mockClear();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cam = ServiceLocator.getMainCamera() as any;
+      const previousType = cam.cameraType;
 
       cam.flatMapPanX = 0;
       cam.cameraType = CameraType.DEFAULT;
@@ -349,6 +350,25 @@ describe('LineManager', () => {
       uniform3.mockClear();
       lm.setAnchorUniforms(...anchors());
       expect(uniform3).toHaveBeenCalledTimes(3);
+      cam.cameraType = previousType;
+    });
+
+    it('sends the raw anchors in polar view', () => {
+      const gl = ServiceLocator.getRenderer().gl;
+      const uniform3 = vi.spyOn(gl, 'uniform3fv');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cam = ServiceLocator.getMainCamera() as any;
+      const previousType = cam.cameraType;
+
+      try {
+        cam.cameraType = CameraType.POLAR_VIEW;
+        p().setWorldUniforms(mat4.create(), mat4.create());
+        uniform3.mockClear();
+        lm.setAnchorUniforms(...anchors());
+        expect(uniform3).toHaveBeenCalledTimes(3);
+      } finally {
+        cam.cameraType = previousType;
+      }
     });
 
     it('skips the buffer bind when the caller already bound it', () => {

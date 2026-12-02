@@ -68,10 +68,13 @@ const close = (select: HTMLSelectElement): void => {
   control(select).close();
   vi.advanceTimersByTime(300);
 };
-const key = (select: HTMLSelectElement, k: string): void => {
+const key = (select: HTMLSelectElement, k: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const target = (document.activeElement && control(select).list.contains(document.activeElement) ? document.activeElement : control(select).list) as HTMLElement;
+  const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
 
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  target.dispatchEvent(event);
+
+  return event;
 };
 const flushObserver = async (): Promise<void> => {
   await Promise.resolve();
@@ -622,7 +625,7 @@ describe('material-select review fixes (X4)', () => {
     expect(control(select).input.value).toBe('Option 0003');
   });
 
-  it('F10: type-ahead takes any letter, and the buffer clears 1 s after the first key of a run', () => {
+  it('type-ahead takes any letter and the buffer clears 1 s after the last character', () => {
     const select = mountSelect('<select id="sel"><option>ab</option><option>b</option><option>Émile</option><option>Érable</option></select>');
 
     refreshMaterialSelect(select);
@@ -636,15 +639,100 @@ describe('material-select review fixes (X4)', () => {
     expect(rowIndex(document.activeElement)).toBe(0);
     vi.advanceTimersByTime(900);
     key(select, 'b');
-    // "ab" still matches row 0.
     expect(rowIndex(document.activeElement)).toBe(0);
-    // 1 s after "a" (not after "b") the buffer clears, so the next "b" starts a new search, as in Materialize.
-    vi.advanceTimersByTime(200);
+    // The second character restarted the 1 s window: 900 ms later the query is still "ab".
+    vi.advanceTimersByTime(900);
+    key(select, 'c');
+    expect(rowIndex(document.activeElement)).toBe(0);
+    vi.advanceTimersByTime(1100);
     key(select, 'b');
     expect(rowIndex(document.activeElement)).toBe(1);
   });
 
-  it('E: End is not prevented and types "end" into the buffer, as Materialize did', () => {
+  it('type-ahead ignores key names and modifier keys: Shift then "s" jumps to an "S" row', () => {
+    const select = mountSelect('<select id="sel"><option>Alpha</option><option>Shift row</option><option>Star</option><option>Control</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    key(select, 'Shift');
+    key(select, 'Control');
+    key(select, 'Alt');
+    key(select, 'Meta');
+    key(select, 'CapsLock');
+    key(select, 'ArrowLeft');
+    key(select, 'F5');
+    expect(rowIndex(document.activeElement)).not.toBe(1);
+    key(select, 'S', { shiftKey: true });
+    expect(rowIndex(document.activeElement)).toBe(1);
+    key(select, 't');
+    expect(rowIndex(document.activeElement)).toBe(2);
+  });
+
+  it('type-ahead matches non-Latin letters case-insensitively', () => {
+    const select = mountSelect('<select id="sel"><option>Alpha</option><option>Éclair</option><option>Яблоко</option><option>日本</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    for (const [k, row] of [
+      ['é', 1],
+      ['я', 2],
+      ['日', 3],
+      ['É', 1],
+      ['Я', 2],
+    ] as const) {
+      vi.advanceTimersByTime(1100);
+      key(select, k);
+      expect(rowIndex(document.activeElement)).toBe(row);
+    }
+  });
+
+  it('type-ahead ignores Ctrl and Meta shortcuts but accepts AltGr characters', () => {
+    const select = mountSelect('<select id="sel"><option>Alpha</option><option>Beta</option><option>Łódź</option></select>');
+
+    refreshMaterialSelect(select);
+    open(select);
+    key(select, 'b');
+    expect(rowIndex(document.activeElement)).toBe(1);
+    vi.advanceTimersByTime(1100);
+    key(select, 'a', { ctrlKey: true });
+    key(select, 'a', { metaKey: true });
+    key(select, 'a', { altKey: true });
+    expect(rowIndex(document.activeElement)).toBe(1);
+    // AltGr reports Ctrl+Alt and the AltGraph modifier state.
+    const altGr = new KeyboardEvent('keydown', { key: 'Ł', ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+
+    altGr.getModifierState = (m: string) => m === 'AltGraph';
+    (document.activeElement as HTMLElement).dispatchEvent(altGr);
+    expect(rowIndex(document.activeElement)).toBe(2);
+  });
+
+  it('type-ahead builds a multi-character query and Space joins it instead of picking', () => {
+    const select = mountSelect('<select id="sel"><option>Star</option><option>Stardust</option><option>Star ship</option><option>Stop</option></select>');
+
+    refreshMaterialSelect(select);
+    const onChange = vi.fn();
+
+    select.addEventListener('change', onChange);
+    open(select);
+    key(select, 's');
+    key(select, 't');
+    key(select, 'o');
+    expect(rowIndex(document.activeElement)).toBe(3);
+    vi.advanceTimersByTime(1100);
+    key(select, 's');
+    key(select, 't');
+    key(select, 'a');
+    key(select, 'r');
+    key(select, ' ');
+    expect(rowIndex(document.activeElement)).toBe(2);
+    expect(onChange).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1100);
+    // No query in progress: Space picks the focused row.
+    key(select, ' ');
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('E: End is not prevented and is not typed into the query', () => {
     const select = mountSelect('<select id="sel"><option>Alpha</option><option>Endurosat</option><option>Zulu</option></select>');
 
     refreshMaterialSelect(select);
@@ -659,7 +747,7 @@ describe('material-select review fixes (X4)', () => {
     });
     target.dispatchEvent(event);
     expect(preventedByList).toBe(false);
-    expect(rowIndex(document.activeElement)).toBe(1);
+    expect(rowIndex(document.activeElement)).toBe(0);
   });
 
   it('E: opens with the selected row in the DOM at its true offset, focused, without moving the window', () => {

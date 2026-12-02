@@ -31,7 +31,7 @@ export const MATERIAL_SELECT_WINDOW_THRESHOLD = 50;
 export const MATERIAL_SELECT_OVERSCAN = 6;
 /** Row height used before a row has been measured (Materialize's `.dropdown-content li` min-height). */
 const FALLBACK_ROW_PX = 50;
-/** Materialize's type-ahead buffer reset. */
+/** Type-ahead buffer reset: one second after the last typed character. */
 const TYPE_AHEAD_RESET_MS = 1000;
 
 interface ItemStore {
@@ -62,13 +62,11 @@ interface SelectHooks {
   onCloseEnd?: () => void;
 }
 
-/** Materialize's type-ahead test (`/[a-zA-Z0-9-_]/` on the lower-cased key name), widened to every letter and digit. */
-const TYPE_AHEAD_CHAR_ = /[\p{L}\p{N}_-]/u;
-/** Keys Materialize's type-ahead skipped (its `Utils.keys` arrow, Enter, Escape and Tab names). */
-const TYPE_AHEAD_SKIP_KEYS_ = new Set(['ArrowDown', 'Down', 'ArrowUp', 'Up', 'Enter', 'Escape', 'Esc', 'Tab']);
+/** A typed character: one letter, digit, punctuation mark or symbol (any script). Space is handled apart. */
+const TYPE_AHEAD_CHAR_ = /^[\p{L}\p{N}\p{P}\p{S}]$/u;
 
 /** A row's text as Materialize's type-ahead read it (`li.innerText`, lower-cased). */
-const rowText_ = (row: Row): string => row.label.replace(/\s+/gu, ' ').trim().toLowerCase();
+const rowText_ = (row: Row): string => row.label.replace(/\s+/gu, ' ').trim().toLocaleLowerCase();
 
 let measureContext_: CanvasRenderingContext2D | null | undefined;
 
@@ -1396,7 +1394,10 @@ class KtMaterialSelect {
     const rowIndex = rowLi && this.list.contains(rowLi) && typeof rowLi.dataset.ktRow === 'string' ? Number(rowLi.dataset.ktRow) : -1;
 
     // Materialize bound Space/Enter on each option row and stopped the event there.
-    if ((e.key === ' ' || e.key === 'Enter') && rowIndex >= 0 && !rows[rowIndex].isGroup) {
+    // While a type-ahead query is in progress Space is part of it, not a pick.
+    const isQuerySpace = e.key === ' ' && this.typeQuery_ !== '' && !e.ctrlKey && !e.metaKey && !e.altKey;
+
+    if ((e.key === ' ' || e.key === 'Enter') && !isQuerySpace && rowIndex >= 0 && !rows[rowIndex].isGroup) {
       this.activateRow_(rowIndex, e);
 
       return;
@@ -1428,29 +1429,48 @@ class KtMaterialSelect {
     // Home, End, PageUp and PageDown are not handled (nor prevented): the browser scrolls the list, as before.
 
     /*
-     * Type-ahead, as Materialize did it: the lower-cased key NAME is appended when it contains a letter, digit, `-` or
-     * `_` and is not an arrow, Enter, Escape or Tab, so "End" adds "end" and "Shift" adds "shift". The first row
-     * (group headers and disabled rows included) whose text starts with the buffer is focused, not picked. Every
-     * keydown starts its own 1 s timer that clears the buffer; earlier timers are not cancelled.
+     * Type-ahead: a single printable character (any script; not a key name such as "Shift" or "F5", not with Ctrl,
+     * Meta or Alt unless AltGr produced it) is appended to the query, which is cleared one second after the last
+     * character. The first row (group headers and disabled rows included) whose text starts with the query,
+     * compared with `toLocaleLowerCase()`, is focused, not picked.
      */
-    const keyText = e.key.toLowerCase();
-
-    if (TYPE_AHEAD_CHAR_.test(keyText) && !TYPE_AHEAD_SKIP_KEYS_.has(e.key)) {
-      this.typeQuery_ += keyText;
+    if (this.isTypeAheadKey_(e, isQuerySpace)) {
+      if (isQuerySpace) {
+        e.preventDefault();
+      }
+      this.typeQuery_ += e.key.toLocaleLowerCase();
       const query = this.typeQuery_;
       const match = rows.findIndex((row) => rowText_(row).startsWith(query));
 
       if (match >= 0) {
         this.focusRow_(match);
       }
-    }
-    const timer = setTimeout(() => {
-      this.typeTimers_.delete(timer);
-      this.typeQuery_ = '';
-    }, TYPE_AHEAD_RESET_MS);
+      this.typeTimers_.forEach((t) => clearTimeout(t));
+      this.typeTimers_.clear();
+      const timer = setTimeout(() => {
+        this.typeTimers_.delete(timer);
+        this.typeQuery_ = '';
+      }, TYPE_AHEAD_RESET_MS);
 
-    this.typeTimers_.add(timer);
+      this.typeTimers_.add(timer);
+    }
   };
+
+  private isTypeAheadKey_(e: KeyboardEvent, isQuerySpace: boolean): boolean {
+    if (e.isComposing || e.metaKey) {
+      return false;
+    }
+    const isAltGr = typeof e.getModifierState === 'function' && e.getModifierState('AltGraph');
+
+    if ((e.ctrlKey || e.altKey) && !isAltGr) {
+      return false;
+    }
+    if (isQuerySpace) {
+      return true;
+    }
+
+    return [...e.key].length === 1 && TYPE_AHEAD_CHAR_.test(e.key);
+  }
 }
 
 /**

@@ -68,12 +68,14 @@ export class AsyncPickReader<TMeta = unknown> {
         if (!this.pbo_) {
           return false;
         }
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo_);
-        gl.bufferData(gl.PIXEL_PACK_BUFFER, byteLength, gl.STREAM_READ);
         this.pboByteLength_ = byteLength;
-      } else {
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo_);
       }
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo_);
+      // Orphan the storage before every read. Reusing it as-is makes the d3d11 driver log
+      // "READ-usage buffer was written, then fenced, but written again before being read back"
+      // once per read (hundreds per session, then "too many errors"), even though the previous
+      // result was fetched with getBufferSubData. A fresh bufferData also never stalls on the old contents.
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, this.pboByteLength_, gl.STREAM_READ);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       gl.readPixels(x0, y0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, 0);

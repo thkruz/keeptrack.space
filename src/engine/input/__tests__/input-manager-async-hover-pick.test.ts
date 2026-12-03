@@ -96,6 +96,26 @@ describe('AsyncPickReader', () => {
     expect(gl.createBuffer).toHaveBeenCalledTimes(1);
   });
 
+  it('orphans the pixel-pack storage before every reused read so the driver sees no write-fence-write', () => {
+    const gl = makeGl();
+    const reader = new AsyncPickReader();
+    const calls: string[] = [];
+
+    gl.bufferData.mockImplementation(() => calls.push('bufferData'));
+    gl.readPixels.mockImplementation(() => calls.push('readPixels'));
+    gl.getBufferSubData.mockImplementation(() => calls.push('getBufferSubData'));
+
+    reader.start(gl as never, null, 0, 0, 3, null);
+    gl.state.status = ALREADY_SIGNALED;
+    reader.poll(gl as never, new Uint8Array(36));
+    reader.start(gl as never, null, 0, 0, 3, null);
+    reader.poll(gl as never, new Uint8Array(36));
+    reader.start(gl as never, null, 0, 0, 2, null);
+
+    expect(gl.createBuffer).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['bufferData', 'readPixels', 'getBufferSubData', 'bufferData', 'readPixels', 'getBufferSubData', 'bufferData', 'readPixels']);
+  });
+
   it('drops the pending read on context loss and recreates the buffer afterwards', () => {
     const gl = makeGl();
     const reader = new AsyncPickReader();

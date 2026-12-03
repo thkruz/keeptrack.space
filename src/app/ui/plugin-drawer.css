@@ -354,7 +354,7 @@ body.drawer-mode {
   }
 
   .drawer-item:not(.disabled):active {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--kt-accent);
   }
 
   .drawer-item:not(.disabled):active .drawer-item-icon {
@@ -362,7 +362,7 @@ body.drawer-mode {
   }
 
   .drawer-item:active .drawer-item-label {
-    color: var(--color-dark-text-accent);
+    color: var(--kt-text-primary);
   }
 
   .drawer-item-icon {
@@ -398,8 +398,8 @@ body.drawer-mode {
   }
 
   .drawer-item.active {
-    background: rgba(224, 26, 14, 0.2);
-    box-shadow: inset 3px 0 0 var(--kt-accent-light);
+    background: var(--kt-accent);
+    box-shadow: none;
   }
 
   .drawer-item.active .drawer-item-label {
@@ -755,7 +755,7 @@ body.drawer-mode {
     left: var(--drawer-footer-left, 50%);
     transform: translateX(-50%);
     z-index: 10000;
-    background: rgba(31, 31, 31, 0.85);
+    background: rgba(22, 25, 29, 0.85);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -898,7 +898,7 @@ body.drawer-mode {
   }
 
   .drawer-utility-icon.bmenu-item-selected {
-    background: rgba(224, 26, 14, 0.32);
+    background: var(--kt-accent);
   }
 
   .drawer-utility-icon.bmenu-item-selected img {

@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   font-size: 0.85rem;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
 }
 
 /* Results table (inside a v13 section card) */

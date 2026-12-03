@@ -70,7 +70,7 @@
 #calculator-menu .calc-output-value {
   font-size: 12px;
   font-family: 'Consolas', 'Courier New', monospace;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-primary, #fff);
   word-break: break-all;
   cursor: pointer;
   user-select: all;

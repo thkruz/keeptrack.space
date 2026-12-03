@@ -89,9 +89,20 @@
 }
 
 .sat-infobox-links {
-  font-size: 11px;
-  padding: 1px 6px;
-  color: var(--color-dark-text-accent);
+  font-size: var(--kt-font-xs, 12px);
+  line-height: 1.4;
+  padding: 2px 8px;
+  border-radius: var(--kt-radius-sm, 4px);
+  color: var(--kt-text-primary, #fff);
+  cursor: pointer;
+}
+
+.sat-infobox-links:hover {
+  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+}
+
+.sat-infobox-links:active {
+  background: var(--kt-accent);
 }
 
 .section-collapse {

@@ -80,13 +80,13 @@
   /* #318: size the chip to the active zone's label, not to the longest option in the list */
   field-sizing: content;
   height: auto;
-  padding: 0 4px;
+  padding: 1px 6px;
   font-size: max(12px, 0.75rem);
   line-height: 1.2;
   color: inherit;
   background: transparent;
-  border: 1px solid currentcolor;
-  border-radius: 8px;
+  border: 1px solid var(--kt-border-strong, rgba(255, 255, 255, 0.3));
+  border-radius: var(--kt-radius-sm, 4px);
   opacity: 0.85;
   cursor: pointer;
   appearance: auto;

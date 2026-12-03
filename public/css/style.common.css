@@ -2716,7 +2716,12 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .right-btn-menu ul li:active {
-  background-color: var(--kt-bg-active, rgba(255, 255, 255, 0.12));
+  background-color: var(--kt-accent);
+}
+
+/* Entries without the rmb-menu-item class (Reset Camera, Clear Screen) inherited the global accent link colour. */
+.right-btn-menu ul li a {
+  color: var(--kt-text-primary, #fff) !important;
 }
 
 .right-btn-menu ul li:hover a {
@@ -3186,7 +3191,7 @@ nav a.sidenav-trigger i {
 .search-result-limit {
   padding: 4px 10px;
   font-size: 0.8em;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
   text-align: center;
   border-bottom: 1px solid var(--color-dark-border);
 }

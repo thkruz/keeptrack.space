@@ -39,7 +39,7 @@
   border-radius: 10px;
   padding: 1px 7px;
   font-size: max(12px, 0.8em);
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
   min-width: 20px;
   text-align: center;
 }

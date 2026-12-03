@@ -1,0 +1,39 @@
+{
+  "plugins": {
+    "Layouts": {
+      "statusBar": {
+        "name": "レイアウト",
+        "text": "レイアウト",
+        "tooltip": "保存したレイアウト: クリックで切り替え"
+      },
+      "panel": {
+        "title": "レイアウト",
+        "builtIn": "組み込み",
+        "namePlaceholder": "レイアウト名",
+        "save": "保存"
+      },
+      "commands": {
+        "save": "レイアウト: 現在の状態を名前を付けて保存…",
+        "apply": "レイアウト: 適用",
+        "delete": "レイアウト: 削除"
+      },
+      "toasts": {
+        "saved": "レイアウト「{name}」を保存しました。",
+        "applied": "レイアウト「{name}」を適用しました。",
+        "skipped": "復元できませんでした: {items}。"
+      },
+      "parts": {
+        "theme": "テーマ",
+        "statusBar": "ステータスバー",
+        "colorScheme": "カラースキーム {name}",
+        "sensor": "センサー {name}",
+        "menu": "メニュー {name}"
+      },
+      "builtIn": {
+        "explorer": "エクスプローラー",
+        "student": "教育",
+        "operator": "センサーオペレーター"
+      }
+    }
+  }
+}

@@ -112,6 +112,7 @@ describe('storage-scope registry', () => {
         StorageKey.DRAWER_RECENT_PLUGINS,
         StorageKey.STATUS_BAR_VISIBLE,
         StorageKey.STATUS_BAR_HIDDEN_ITEMS,
+        StorageKey.SAVED_LAYOUTS,
         StorageKey.MULTI_VIEW_SETTINGS,
         StorageKey.STARS_SETTINGS,
         StorageKey.STEREO_MAP_SETTINGS,

@@ -1,0 +1,39 @@
+{
+  "plugins": {
+    "Layouts": {
+      "statusBar": {
+        "name": "Rozvržení",
+        "text": "Rozvržení",
+        "tooltip": "Uložená rozvržení: kliknutím přepnete"
+      },
+      "panel": {
+        "title": "Rozvržení",
+        "builtIn": "vestavěné",
+        "namePlaceholder": "Název rozvržení",
+        "save": "Uložit"
+      },
+      "commands": {
+        "save": "Rozvržení: Uložit aktuální jako…",
+        "apply": "Rozvržení: Použít",
+        "delete": "Rozvržení: Smazat"
+      },
+      "toasts": {
+        "saved": "Rozvržení „{name}“ uloženo.",
+        "applied": "Rozvržení „{name}“ použito.",
+        "skipped": "Nelze obnovit: {items}."
+      },
+      "parts": {
+        "theme": "motiv",
+        "statusBar": "stavový řádek",
+        "colorScheme": "barevné schéma {name}",
+        "sensor": "senzor {name}",
+        "menu": "nabídka {name}"
+      },
+      "builtIn": {
+        "explorer": "Průzkumník",
+        "student": "Výuka",
+        "operator": "Operátor senzoru"
+      }
+    }
+  }
+}

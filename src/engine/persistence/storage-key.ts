@@ -136,6 +136,9 @@ export enum StorageKey {
   STATUS_BAR_VISIBLE = 'v2-keepTrack-statusBarVisible',
   STATUS_BAR_HIDDEN_ITEMS = 'v2-keepTrack-statusBarHiddenItems',
 
+  // Saved layouts
+  SAVED_LAYOUTS = 'v2-keepTrack-savedLayouts',
+
   VERSION = 'v2-version',
 
   // Doppler

@@ -605,6 +605,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 310 },
   },
   {
+    configKey: 'Layouts',
+    ossImport: () => import('./layouts/layouts'),
+    ossClassName: 'Layouts',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
     configKey: 'ShortcutEditor',
     ossImport: () => import('./shortcut-editor/shortcut-editor'),
     ossClassName: 'ShortcutEditor',

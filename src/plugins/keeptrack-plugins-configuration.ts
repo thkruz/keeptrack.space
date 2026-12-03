@@ -107,6 +107,7 @@ export type KeepTrackPluginsConfiguration = {
   StatusBar?: PluginConfiguration;
   NotificationHistory?: PluginConfiguration;
   ThemeSwitcher?: PluginConfiguration;
+  Layouts?: PluginConfiguration;
   ShortcutEditor?: PluginConfiguration;
   TerminatorToggle?: PluginConfiguration;
   ResetToStart?: PluginConfiguration;

@@ -1,0 +1,115 @@
+/* Layouts menu, anchored above the status bar at the right edge. */
+.kt-layouts-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 26px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  background: var(--kt-bg-elevated);
+  border: 1px solid var(--kt-border-strong);
+  border-radius: var(--kt-radius-sm);
+  box-shadow: 0 6px 20px var(--kt-shadow-lg);
+  color: var(--kt-text-primary);
+  font-size: 13px;
+}
+
+.kt-layouts-title {
+  padding: 6px 12px;
+  font-weight: 600;
+  color: var(--kt-text-strong);
+  border-bottom: 1px solid var(--kt-border-default);
+}
+
+.kt-layouts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(50vh, 320px);
+  overflow-y: auto;
+}
+
+.kt-layouts-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--kt-border-default);
+}
+
+.kt-layouts-apply {
+  flex: 1;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kt-layouts-apply[aria-current='true'] {
+  color: var(--kt-text-strong);
+  font-weight: 600;
+}
+
+.kt-layouts-apply:hover,
+.kt-layouts-delete:hover,
+.kt-layouts-save:hover {
+  background: var(--kt-bg-hover);
+}
+
+.kt-layouts-tag {
+  padding: 0 10px;
+  color: var(--kt-text-secondary);
+  font-size: 11px;
+}
+
+.kt-layouts-delete {
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: var(--kt-text-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.kt-layouts-form {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+}
+
+.kt-layouts-name {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--kt-border-default);
+  border-radius: var(--kt-radius-sm);
+  background: transparent;
+  color: var(--kt-text-primary);
+  font: inherit;
+}
+
+.kt-layouts-name.kt-layouts-invalid {
+  border-color: var(--kt-text-strong);
+}
+
+.kt-layouts-save {
+  padding: 3px 10px;
+  border: 1px solid var(--kt-border-default);
+  border-radius: var(--kt-radius-sm);
+  background: none;
+  color: var(--kt-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kt-layouts-apply:focus-visible,
+.kt-layouts-delete:focus-visible,
+.kt-layouts-save:focus-visible,
+.kt-layouts-name:focus-visible {
+  outline: 1px solid var(--kt-text-primary);
+  outline-offset: -1px;
+}

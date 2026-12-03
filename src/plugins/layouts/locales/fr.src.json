@@ -1,0 +1,39 @@
+{
+  "plugins": {
+    "Layouts": {
+      "statusBar": {
+        "name": "Dispositions",
+        "text": "Dispositions",
+        "tooltip": "Dispositions enregistrées : cliquez pour changer"
+      },
+      "panel": {
+        "title": "Dispositions",
+        "builtIn": "intégrée",
+        "namePlaceholder": "Nom de la disposition",
+        "save": "Enregistrer"
+      },
+      "commands": {
+        "save": "Dispositions : Enregistrer l’actuelle sous…",
+        "apply": "Dispositions : Appliquer",
+        "delete": "Dispositions : Supprimer"
+      },
+      "toasts": {
+        "saved": "Disposition « {name} » enregistrée.",
+        "applied": "Disposition « {name} » appliquée.",
+        "skipped": "Impossible de restaurer : {items}."
+      },
+      "parts": {
+        "theme": "thème",
+        "statusBar": "barre d’état",
+        "colorScheme": "schéma de couleurs {name}",
+        "sensor": "capteur {name}",
+        "menu": "menu {name}"
+      },
+      "builtIn": {
+        "explorer": "Explorateur",
+        "student": "Éducation",
+        "operator": "Opérateur de capteurs"
+      }
+    }
+  }
+}

@@ -160,6 +160,11 @@ export class StatusBar extends KeepTrackPlugin {
     return this.isVisible_;
   }
 
+  /** Ids of the items the user hid (a copy). */
+  get hiddenItemIds(): string[] {
+    return [...this.hiddenItemIds_];
+  }
+
   addHtml(): void {
     super.addHtml();
 

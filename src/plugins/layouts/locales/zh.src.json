@@ -1,0 +1,39 @@
+{
+  "plugins": {
+    "Layouts": {
+      "statusBar": {
+        "name": "布局",
+        "text": "布局",
+        "tooltip": "已保存的布局：点击切换"
+      },
+      "panel": {
+        "title": "布局",
+        "builtIn": "内置",
+        "namePlaceholder": "布局名称",
+        "save": "保存"
+      },
+      "commands": {
+        "save": "布局：将当前状态另存为…",
+        "apply": "布局：应用",
+        "delete": "布局：删除"
+      },
+      "toasts": {
+        "saved": "布局“{name}”已保存。",
+        "applied": "布局“{name}”已应用。",
+        "skipped": "无法恢复：{items}。"
+      },
+      "parts": {
+        "theme": "主题",
+        "statusBar": "状态栏",
+        "colorScheme": "配色方案 {name}",
+        "sensor": "传感器 {name}",
+        "menu": "菜单 {name}"
+      },
+      "builtIn": {
+        "explorer": "探索者",
+        "student": "教育",
+        "operator": "传感器操作员"
+      }
+    }
+  }
+}

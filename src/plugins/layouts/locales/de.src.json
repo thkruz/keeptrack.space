@@ -1,0 +1,39 @@
+{
+  "plugins": {
+    "Layouts": {
+      "statusBar": {
+        "name": "Layouts",
+        "text": "Layouts",
+        "tooltip": "Gespeicherte Layouts: Klicken zum Wechseln"
+      },
+      "panel": {
+        "title": "Layouts",
+        "builtIn": "integriert",
+        "namePlaceholder": "Layout-Name",
+        "save": "Speichern"
+      },
+      "commands": {
+        "save": "Layouts: Aktuelles speichern unter…",
+        "apply": "Layouts: Anwenden",
+        "delete": "Layouts: Löschen"
+      },
+      "toasts": {
+        "saved": "Layout „{name}“ gespeichert.",
+        "applied": "Layout „{name}“ angewendet.",
+        "skipped": "Nicht wiederherstellbar: {items}."
+      },
+      "parts": {
+        "theme": "Design",
+        "statusBar": "Statusleiste",
+        "colorScheme": "Farbschema {name}",
+        "sensor": "Sensor {name}",
+        "menu": "Menü {name}"
+      },
+      "builtIn": {
+        "explorer": "Entdecker",
+        "student": "Bildung",
+        "operator": "Sensorbediener"
+      }
+    }
+  }
+}

@@ -259,3 +259,14 @@ html[data-kt-theme="night-vision"] img,
 html[data-kt-theme="night-vision"] #plugin-drawer .drawer-item-icon {
   filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"r\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.6 1.18 0.22 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#r") !important;
 }
+
+/*
+ * Night vision, account avatar only: the generic red-luminance filter above flattens a photo into one
+ * red blob. Same red-only output (G = B = 0), but with a contrast stretch (R = 1.5 x luminance - 0.15)
+ * so the face and edges keep their tonal range.
+ */
+html[data-kt-theme="night-vision"] img.drawer-user-account__avatar,
+html[data-kt-theme="night-vision"] .user-account__profile-btn img,
+html[data-kt-theme="night-vision"] #top-menu-user-account-icon img {
+  filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"a\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.9 1.77 0.33 0 -0.15  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#a") !important;
+}

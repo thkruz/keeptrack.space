@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Scorciatoie da tastiera",
+      "searchPlaceholder": "Cerca per nome, tasto o plugin",
+      "resetAll": "Reimposta tutto",
+      "reset": "Ripristina predefinito",
+      "pressKey": "Premi la nuova combinazione di tasti, o Esc per annullare",
+      "capturing": "Premi un tasto...",
+      "conflict": "{{combo}} è già usato da \"{{owner}}\". Scegli un altro tasto.",
+      "noResults": "Nessuna scorciatoia corrisponde alla ricerca.",
+      "count": "{{shown}} di {{total}} scorciatoie",
+      "fixedTooltip": "Integrato nell'app; questo tasto non può essere cambiato",
+      "changedTooltip": "Modificato da {{default}}. Clicca per riassegnare",
+      "rebindTooltip": "Clicca, poi premi il nuovo tasto",
+      "commandPalette": {
+        "open": "Scorciatoie da tastiera: apri l'editor"
+      }
+    }
+  }
+}

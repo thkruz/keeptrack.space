@@ -180,6 +180,9 @@ export enum StorageKey {
   // Scenario Management Pro (saved scenario library: name -> { savedAt, data })
   SCENARIO_LIBRARY = 'v2-keepTrack-scenarioLibrary',
 
+  // Keyboard shortcut editor (JSON map of shortcut id -> rebound key combo)
+  SHORTCUT_OVERRIDES = 'v2-keepTrack-shortcutOverrides',
+
   // Stars Pro (vmag limit, constellation label toggle)
   STARS_SETTINGS = 'v2-keepTrack-starsSettings',
 

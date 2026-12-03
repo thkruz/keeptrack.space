@@ -1,0 +1,112 @@
+/* Keyboard shortcut editor: search box, list of rows, combo chips. Colours come from --kt-* theme tokens. */
+#shortcut-editor-menu .se-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: var(--kt-bg-primary, #15191d);
+  color: var(--kt-text-strong, #f1f3f5);
+  border: 1px solid var(--kt-border-default, #313840);
+  border-radius: var(--kt-radius-sm, 4px);
+  font: inherit;
+}
+
+#shortcut-editor-menu .se-search:focus {
+  outline: none;
+  border-color: var(--kt-accent, #f26a1b);
+}
+
+#shortcut-editor-menu .se-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--kt-text-tertiary, #8b949e);
+  font-size: 12px;
+}
+
+#shortcut-editor-menu .se-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--kt-border-default, #313840);
+}
+
+#shortcut-editor-menu .se-name {
+  color: var(--kt-text-strong, #f1f3f5);
+}
+
+#shortcut-editor-menu .se-plugin {
+  grid-column: 1;
+  color: var(--kt-text-tertiary, #8b949e);
+  font-size: 11px;
+}
+
+#shortcut-editor-menu .se-controls {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#shortcut-editor-menu .se-combo {
+  min-width: 56px;
+  padding: 3px 10px;
+  background: var(--kt-bg-elevated, #20262c);
+  color: var(--kt-text-primary, #e2e6ea);
+  border: 1px solid var(--kt-border-default, #313840);
+  border-radius: var(--kt-radius-sm, 4px);
+  font: inherit;
+  font-family: monospace;
+  cursor: pointer;
+  text-align: center;
+}
+
+#shortcut-editor-menu .se-combo:hover:not([disabled]) {
+  background: var(--kt-bg-hover, #2a3138);
+}
+
+#shortcut-editor-menu .se-combo[disabled] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+#shortcut-editor-menu .se-combo.se-changed {
+  border-color: var(--kt-accent, #f26a1b);
+  color: var(--kt-text-strong, #f1f3f5);
+  font-weight: bold;
+  box-shadow: inset 3px 0 0 var(--kt-accent, #f26a1b);
+}
+
+#shortcut-editor-menu .se-combo.se-capturing {
+  background: var(--kt-accent, #f26a1b);
+  color: var(--kt-on-accent, #111);
+  border-color: var(--kt-accent, #f26a1b);
+}
+
+#shortcut-editor-menu .se-reset {
+  padding: 2px 6px;
+  background: none;
+  color: var(--kt-text-secondary, #c4cad1);
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#shortcut-editor-menu .se-message {
+  min-height: 18px;
+  margin-bottom: 6px;
+  color: var(--kt-accent, #f26a1b);
+  font-size: 12px;
+}
+
+#shortcut-editor-menu .se-empty {
+  padding: 12px 0;
+  color: var(--kt-text-tertiary, #8b949e);
+}

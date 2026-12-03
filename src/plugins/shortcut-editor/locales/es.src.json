@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Atajos de teclado",
+      "searchPlaceholder": "Buscar por nombre, tecla o plugin",
+      "resetAll": "Restablecer todo",
+      "reset": "Restablecer valor predeterminado",
+      "pressKey": "Pulsa la nueva combinación de teclas, o Esc para cancelar",
+      "capturing": "Pulsa una tecla...",
+      "conflict": "{{combo}} ya lo usa \"{{owner}}\". Elige otra tecla.",
+      "noResults": "Ningún atajo coincide con la búsqueda.",
+      "count": "{{shown}} de {{total}} atajos",
+      "fixedTooltip": "Integrado en la aplicación; esta tecla no se puede cambiar",
+      "changedTooltip": "Cambiado desde {{default}}. Haz clic para reasignar",
+      "rebindTooltip": "Haz clic y pulsa la nueva tecla",
+      "commandPalette": {
+        "open": "Atajos de teclado: Abrir editor"
+      }
+    }
+  }
+}

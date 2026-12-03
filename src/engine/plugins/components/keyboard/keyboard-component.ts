@@ -112,13 +112,16 @@ export class KeyboardComponent {
    * Run the first shortcut matching the key event (subject to the login gate).
    */
   private dispatchShortcut_(validShortcuts: IKeyboardShortcut[], key: string, code: string, isShift: boolean, isCtrl: boolean, isAlt: boolean): void {
-    for (const shortcut of validShortcuts) {
+    for (const registered of validShortcuts) {
+      // The user may have rebound this shortcut in the shortcut editor; match the effective combo.
+      const shortcut = KeyboardShortcutRegistry.getEffective(this.pluginId_, registered);
+
       if (this.matchesShortcut_(shortcut, key, code, isShift, isCtrl, isAlt)) {
         if (this.loginGateCheck_ && !this.loginGateCheck_()) {
           this.onLoginGateRejected_?.();
           break;
         }
-        shortcut.callback();
+        registered.callback();
         // Usage signal for telemetry: shortcut activations never pass through
         // bottomMenuClick, so without this they are invisible to feature-usage stats.
         EventBus.getInstance().emit(EventBusEvent.keyboardShortcutUsed, this.pluginId_, shortcut.key ?? shortcut.code ?? '');

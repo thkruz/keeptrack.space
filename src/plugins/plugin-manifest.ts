@@ -599,6 +599,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 310 },
   },
   {
+    configKey: 'ShortcutEditor',
+    ossImport: () => import('./shortcut-editor/shortcut-editor'),
+    ossClassName: 'ShortcutEditor',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
     configKey: 'GraticuleToggle',
     ossImport: () => import('./graticule-toggle/graticule-toggle'),
     ossClassName: 'GraticuleToggle',

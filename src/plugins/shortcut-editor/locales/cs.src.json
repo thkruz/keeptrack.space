@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Klávesové zkratky",
+      "searchPlaceholder": "Hledat podle názvu, klávesy nebo pluginu",
+      "resetAll": "Obnovit vše",
+      "reset": "Obnovit výchozí",
+      "pressKey": "Stiskněte novou kombinaci kláves, nebo Esc pro zrušení",
+      "capturing": "Stiskněte klávesu...",
+      "conflict": "{{combo}} už používá \"{{owner}}\". Zvolte jinou klávesu.",
+      "noResults": "Hledání nic nenašlo.",
+      "count": "{{shown}} z {{total}} zkratek",
+      "fixedTooltip": "Součást aplikace; tuto klávesu nelze změnit",
+      "changedTooltip": "Změněno z {{default}}. Kliknutím změníte",
+      "rebindTooltip": "Klikněte a stiskněte novou klávesu",
+      "commandPalette": {
+        "open": "Klávesové zkratky: Otevřít editor"
+      }
+    }
+  }
+}

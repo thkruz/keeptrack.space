@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Tastenkürzel",
+      "searchPlaceholder": "Nach Name, Taste oder Plugin suchen",
+      "resetAll": "Alle zurücksetzen",
+      "reset": "Auf Standard zurücksetzen",
+      "pressKey": "Neue Tastenkombination drücken oder Esc zum Abbrechen",
+      "capturing": "Taste drücken...",
+      "conflict": "{{combo}} wird bereits von \"{{owner}}\" verwendet. Wähle eine andere Taste.",
+      "noResults": "Keine Tastenkürzel gefunden.",
+      "count": "{{shown}} von {{total}} Tastenkürzeln",
+      "fixedTooltip": "Fest in der App; diese Taste lässt sich nicht ändern",
+      "changedTooltip": "Geändert von {{default}}. Klicken zum Neuzuweisen",
+      "rebindTooltip": "Klicken, dann die neue Taste drücken",
+      "commandPalette": {
+        "open": "Tastenkürzel: Editor öffnen"
+      }
+    }
+  }
+}

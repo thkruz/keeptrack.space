@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "キーボードショートカット",
+      "searchPlaceholder": "名前、キー、プラグインで検索",
+      "resetAll": "すべてリセット",
+      "reset": "既定に戻す",
+      "pressKey": "新しいキーの組み合わせを押してください（Escでキャンセル）",
+      "capturing": "キーを押してください...",
+      "conflict": "{{combo}} は「{{owner}}」で使用中です。別のキーを選んでください。",
+      "noResults": "一致するショートカットがありません。",
+      "count": "{{total}} 件中 {{shown}} 件",
+      "fixedTooltip": "アプリに組み込み済みのため、このキーは変更できません",
+      "changedTooltip": "{{default}} から変更済み。クリックして再割り当て",
+      "rebindTooltip": "クリックしてから新しいキーを押す",
+      "commandPalette": {
+        "open": "キーボードショートカット: エディターを開く"
+      }
+    }
+  }
+}

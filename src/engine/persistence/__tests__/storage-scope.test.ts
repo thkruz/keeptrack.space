@@ -69,6 +69,7 @@ describe('storage-scope registry', () => {
         StorageKey.SETTINGS_DRAW_ECF,
         StorageKey.SETTINGS_DRAW_IN_COVERAGE_LINES,
         StorageKey.SETTINGS_THEME,
+        StorageKey.SHORTCUT_OVERRIDES,
         StorageKey.SETTINGS_DRAW_BLACK_EARTH,
         StorageKey.SETTINGS_DRAW_ATMOSPHERE,
         StorageKey.SETTINGS_DRAW_MILKY_WAY,

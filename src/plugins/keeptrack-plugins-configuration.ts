@@ -106,6 +106,7 @@ export type KeepTrackPluginsConfiguration = {
   GraticuleToggle?: PluginConfiguration;
   StatusBar?: PluginConfiguration;
   ThemeSwitcher?: PluginConfiguration;
+  ShortcutEditor?: PluginConfiguration;
   TerminatorToggle?: PluginConfiguration;
   ResetToStart?: PluginConfiguration;
   OfflineBundle?: PluginConfiguration;

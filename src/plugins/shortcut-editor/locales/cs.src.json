@@ -15,7 +15,9 @@
       "rebindTooltip": "Klikněte a stiskněte novou klávesu",
       "commandPalette": {
         "open": "Klávesové zkratky: Otevřít editor"
-      }
+      },
+      "bottomIconLabel": "Klávesové zkratky",
+      "shortcutDescription": "Otevřít klávesové zkratky"
     }
   }
 }

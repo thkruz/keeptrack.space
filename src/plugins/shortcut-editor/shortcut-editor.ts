@@ -1,12 +1,14 @@
+import { MenuMode } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry, RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
 import { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { ICommandPaletteCommand, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
+import keyboardPng from '@public/img/icons/key-visualizer.png';
 import './shortcut-editor.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -55,6 +57,27 @@ export class ShortcutEditor extends KeepTrackPlugin {
   private message_ = '';
   private readonly onCaptureKey_ = (event: KeyboardEvent): void => this.handleCaptureKey(event);
 
+  /** Window blur or a hidden tab ends a capture: the key would otherwise be swallowed on return. */
+  private readonly onCaptureAbort_ = (event: Event): void => {
+    if (event.type === 'blur' || document.visibilityState === 'hidden') {
+      this.cancelCapture_();
+    }
+  };
+
+  getBottomIconConfig(): IBottomIconConfig {
+    return {
+      elementName: 'shortcut-editor-bottom-icon',
+      label: l('bottomIconLabel'),
+      image: keyboardPng,
+      menuMode: [MenuMode.SETTINGS, MenuMode.ALL],
+    };
+  }
+
+  getKeyboardShortcuts(): IKeyboardShortcut[] {
+    // Ctrl+Alt+K ("keyboard"): no other plugin binds an Alt chord, and Shift+K is KTOC notices.
+    return [{ key: 'k', code: 'KeyK', ctrl: true, alt: true, shift: false, description: l('shortcutDescription'), callback: () => this.bottomMenuClicked() }];
+  }
+
   getSideMenuConfig(): ISideMenuConfig {
     return {
       elementName: 'shortcut-editor-menu',
@@ -99,6 +122,16 @@ export class ShortcutEditor extends KeepTrackPlugin {
     this.render_();
   }
 
+  /** Closing the menu (close button, another menu, the palette) ends a key capture in progress. */
+  onBottomIconDeselect(): void {
+    this.cancelCapture_();
+  }
+
+  closeSideMenu(): void {
+    this.cancelCapture_();
+    super.closeSideMenu();
+  }
+
   addJs(): void {
     super.addJs();
     this.bindUi_();
@@ -110,6 +143,8 @@ export class ShortcutEditor extends KeepTrackPlugin {
     this.capturingId_ = id;
     this.setMessage_(l('pressKey'));
     window.addEventListener('keydown', this.onCaptureKey_, true);
+    window.addEventListener('blur', this.onCaptureAbort_);
+    document.addEventListener('visibilitychange', this.onCaptureAbort_);
     this.render_();
   }
 
@@ -214,7 +249,15 @@ export class ShortcutEditor extends KeepTrackPlugin {
 
   private cancelCapture_(): void {
     window.removeEventListener('keydown', this.onCaptureKey_, true);
+    window.removeEventListener('blur', this.onCaptureAbort_);
+    document.removeEventListener('visibilitychange', this.onCaptureAbort_);
+    const wasCapturing = this.capturingId_ !== null;
+
     this.capturingId_ = null;
+    if (wasCapturing) {
+      this.setMessage_('');
+      this.render_();
+    }
   }
 
   private setMessage_(text: string): void {

@@ -15,7 +15,9 @@
       "rebindTooltip": "Нажмите, затем новую клавишу",
       "commandPalette": {
         "open": "Горячие клавиши: открыть редактор"
-      }
+      },
+      "bottomIconLabel": "Горячие клавиши",
+      "shortcutDescription": "Открыть горячие клавиши"
     }
   }
 }

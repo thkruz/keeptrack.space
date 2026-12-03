@@ -15,7 +15,9 @@
       "rebindTooltip": "クリックしてから新しいキーを押す",
       "commandPalette": {
         "open": "キーボードショートカット: エディターを開く"
-      }
+      },
+      "bottomIconLabel": "キーボードショートカット",
+      "shortcutDescription": "キーボードショートカットを開く"
     }
   }
 }

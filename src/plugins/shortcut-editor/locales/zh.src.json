@@ -15,7 +15,9 @@
       "rebindTooltip": "点击后按下新按键",
       "commandPalette": {
         "open": "键盘快捷键：打开编辑器"
-      }
+      },
+      "bottomIconLabel": "键盘快捷键",
+      "shortcutDescription": "打开键盘快捷键"
     }
   }
 }

@@ -15,7 +15,9 @@
       "rebindTooltip": "Cliquez, puis appuyez sur la nouvelle touche",
       "commandPalette": {
         "open": "Raccourcis clavier : ouvrir l'éditeur"
-      }
+      },
+      "bottomIconLabel": "Raccourcis clavier",
+      "shortcutDescription": "Ouvrir les raccourcis clavier"
     }
   }
 }

@@ -2,6 +2,7 @@ import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-reg
 import { ShortcutOverrides, shortcutId } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { filterShortcuts, prettyPluginName, ShortcutEditor } from '@app/plugins/shortcut-editor/shortcut-editor';
@@ -114,5 +115,62 @@ describe('ShortcutEditor behaviour', () => {
 
   it('offers an open-editor palette command', () => {
     expect(editor.getCommandPaletteCommands().map((c) => c.id)).toContain('ShortcutEditor.open');
+  });
+
+  describe('key capture lifecycle', () => {
+    // Whether the capture handler still sees a key press on window.
+    const swallowed = () => {
+      const spy = vi.spyOn(editor, 'handleCaptureKey').mockImplementation(() => undefined);
+
+      window.dispatchEvent(press('q'));
+      const wasCalled = spy.mock.calls.length > 0;
+
+      spy.mockRestore();
+
+      return wasCalled;
+    };
+
+    it('swallows keys while capturing', () => {
+      editor.startCapture(alphaId());
+      expect(swallowed()).toBe(true);
+      editor.onBottomIconDeselect();
+    });
+
+    it('stops capturing when the bottom icon is deselected (menu closed)', () => {
+      editor.startCapture(alphaId());
+      editor.onBottomIconDeselect();
+      expect(swallowed()).toBe(false);
+      expect(ShortcutOverrides.get(alphaId())).toBeUndefined();
+    });
+
+    it('stops capturing when the side menu closes', () => {
+      vi.spyOn(KeepTrackPlugin.prototype, 'closeSideMenu').mockImplementation(() => undefined);
+      editor.startCapture(alphaId());
+      editor.closeSideMenu();
+      expect(swallowed()).toBe(false);
+    });
+
+    it('stops capturing on window blur', () => {
+      editor.startCapture(alphaId());
+      window.dispatchEvent(new Event('blur'));
+      expect(swallowed()).toBe(false);
+    });
+
+    it('stops capturing when the tab becomes hidden', () => {
+      editor.startCapture(alphaId());
+      const spy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      spy.mockRestore();
+      expect(swallowed()).toBe(false);
+    });
+  });
+
+  it('is reachable in OSS: bottom icon in the settings group and a Ctrl+Alt+K shortcut', () => {
+    expect(editor.getBottomIconConfig().elementName).toBe('shortcut-editor-bottom-icon');
+    expect(editor.getKeyboardShortcuts()[0]).toMatchObject({ key: 'k', ctrl: true, alt: true });
+    const owner = KeyboardShortcutRegistry.findOwner({ ...editor.getKeyboardShortcuts()[0] });
+
+    expect(owner).toBeNull();
   });
 });

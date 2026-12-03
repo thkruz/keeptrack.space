@@ -15,7 +15,9 @@
       "rebindTooltip": "Натисніть, потім нову клавішу",
       "commandPalette": {
         "open": "Гарячі клавіші: відкрити редактор"
-      }
+      },
+      "bottomIconLabel": "Гарячі клавіші",
+      "shortcutDescription": "Відкрити гарячі клавіші"
     }
   }
 }

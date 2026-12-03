@@ -15,7 +15,9 @@
       "rebindTooltip": "Clicca, poi premi il nuovo tasto",
       "commandPalette": {
         "open": "Scorciatoie da tastiera: apri l'editor"
-      }
+      },
+      "bottomIconLabel": "Scorciatoie da tastiera",
+      "shortcutDescription": "Apri le scorciatoie da tastiera"
     }
   }
 }

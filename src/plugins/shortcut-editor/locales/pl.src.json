@@ -15,7 +15,9 @@
       "rebindTooltip": "Kliknij, a potem naciśnij nowy klawisz",
       "commandPalette": {
         "open": "Skróty klawiszowe: otwórz edytor"
-      }
+      },
+      "bottomIconLabel": "Skróty klawiszowe",
+      "shortcutDescription": "Otwórz skróty klawiszowe"
     }
   }
 }

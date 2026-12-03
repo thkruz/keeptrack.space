@@ -15,7 +15,9 @@
       "rebindTooltip": "Klicken, dann die neue Taste drücken",
       "commandPalette": {
         "open": "Tastenkürzel: Editor öffnen"
-      }
+      },
+      "bottomIconLabel": "Tastenkürzel",
+      "shortcutDescription": "Tastenkürzel öffnen"
     }
   }
 }

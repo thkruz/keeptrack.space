@@ -15,7 +15,9 @@
       "rebindTooltip": "Haz clic y pulsa la nueva tecla",
       "commandPalette": {
         "open": "Atajos de teclado: Abrir editor"
-      }
+      },
+      "bottomIconLabel": "Atajos de teclado",
+      "shortcutDescription": "Abrir atajos de teclado"
     }
   }
 }

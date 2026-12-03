@@ -15,7 +15,9 @@
       "rebindTooltip": "Click, then press the new key",
       "commandPalette": {
         "open": "Keyboard shortcuts: Open editor"
-      }
+      },
+      "bottomIconLabel": "Keyboard shortcuts",
+      "shortcutDescription": "Open keyboard shortcuts"
     }
   }
 }

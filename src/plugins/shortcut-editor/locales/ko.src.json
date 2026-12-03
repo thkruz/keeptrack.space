@@ -15,7 +15,9 @@
       "rebindTooltip": "클릭한 다음 새 키를 누르세요",
       "commandPalette": {
         "open": "키보드 단축키: 편집기 열기"
-      }
+      },
+      "bottomIconLabel": "키보드 단축키",
+      "shortcutDescription": "키보드 단축키 열기"
     }
   }
 }

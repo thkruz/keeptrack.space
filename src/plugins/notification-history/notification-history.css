@@ -1,0 +1,111 @@
+/* Notification history panel, anchored above the status bar at the right edge. */
+.kt-notification-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 26px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: min(60vh, 440px);
+  background: var(--kt-bg-elevated, #16191d);
+  border: 1px solid var(--kt-border-strong, #4a535e);
+  border-radius: var(--kt-radius-sm, 4px);
+  box-shadow: 0 6px 20px var(--kt-shadow-lg, rgba(0, 0, 0, 0.45));
+  color: var(--kt-text-primary, #f5f5f5);
+  font-size: 13px;
+}
+
+.kt-notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--kt-border-default, #313840);
+}
+
+.kt-notification-title {
+  font-weight: 600;
+  color: var(--kt-text-strong, #fff);
+}
+
+.kt-notification-clear {
+  padding: 2px 10px;
+  border: 1px solid var(--kt-border-default, #313840);
+  border-radius: var(--kt-radius-sm, 4px);
+  background: none;
+  color: var(--kt-text-secondary, #c4cad1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kt-notification-clear:hover {
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
+  color: var(--kt-text-primary, #fff);
+}
+
+.kt-notification-clear:focus-visible {
+  outline: 1px solid var(--kt-text-primary, #fff);
+  outline-offset: 1px;
+}
+
+.kt-notification-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.kt-notification-row,
+.kt-notification-empty {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 6px 9px;
+  border-left: 3px solid var(--kt-border-strong, #4a535e);
+  border-bottom: 1px solid var(--kt-border-default, #313840);
+}
+
+.kt-notification-empty {
+  border-left-color: transparent;
+  color: var(--kt-text-secondary, #c4cad1);
+}
+
+.kt-notification-row:last-child {
+  border-bottom: 0;
+}
+
+.kt-notification-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kt-notification-time {
+  flex: none;
+  color: var(--kt-text-secondary, #c4cad1);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.kt-notification-row[data-level='normal'] {
+  border-left-color: var(--kt-text-secondary, #c4cad1);
+}
+
+.kt-notification-row[data-level='standby'] {
+  border-left-color: var(--kt-border-strong, #4a535e);
+}
+
+.kt-notification-row[data-level='caution'] {
+  border-left-color: var(--kt-warning, #f2b84a);
+}
+
+.kt-notification-row[data-level='serious'] {
+  border-left-color: var(--kt-accent-light, #e01a0e);
+}
+
+.kt-notification-row[data-level='critical'],
+.kt-notification-row[data-level='error'] {
+  border-left-color: var(--kt-accent, #ba160c);
+}

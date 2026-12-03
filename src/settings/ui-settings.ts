@@ -54,6 +54,8 @@ export class UiSettings {
    * or the command palette) is saved and wins over this default.
    */
   isShowStatusBar = true;
+  /** How many recent toasts the notification history keeps for the session (the status-bar bell panel). */
+  notificationHistoryLimit = 50;
   /**
    * Colour theme of the interface (the globe is not themed). Saved with the user's other settings;
    * the theme-switcher plugin applies it as html[data-kt-theme].

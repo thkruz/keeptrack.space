@@ -140,6 +140,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isDisableBottomMenu: 'ui',
   isEmbedMode: 'ui',
   isShowStatusBar: 'ui',
+  notificationHistoryLimit: 'ui',
   theme: 'ui',
   isShowSplashScreen: 'ui',
   splashScreenList: 'ui',

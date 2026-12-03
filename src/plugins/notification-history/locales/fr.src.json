@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "NotificationHistory": {
+      "commandPalette": {
+        "show": "Notifications : Afficher l'historique",
+        "clear": "Notifications : Effacer l'historique"
+      },
+      "statusBar": {
+        "name": "Notifications",
+        "text": "Notifications",
+        "textUnread": "Notifications ({count})",
+        "tooltip": "Notifications récentes. Cliquez pour ouvrir l'historique."
+      },
+      "panel": {
+        "title": "Notifications",
+        "clear": "Effacer",
+        "empty": "Aucune notification pour l'instant"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "NotificationHistory": {
+      "commandPalette": {
+        "show": "Notifications: Show history",
+        "clear": "Notifications: Clear history"
+      },
+      "statusBar": {
+        "name": "Notifications",
+        "text": "Notifications",
+        "textUnread": "Notifications ({count})",
+        "tooltip": "Recent notifications. Click to open the history."
+      },
+      "panel": {
+        "title": "Notifications",
+        "clear": "Clear",
+        "empty": "No notifications yet"
+      }
+    }
+  }
+}

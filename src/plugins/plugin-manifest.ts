@@ -593,6 +593,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 310 },
   },
   {
+    configKey: 'NotificationHistory',
+    ossImport: () => import('./notification-history/notification-history'),
+    ossClassName: 'NotificationHistory',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
     configKey: 'ThemeSwitcher',
     ossImport: () => import('./theme-switcher/theme-switcher'),
     ossClassName: 'ThemeSwitcher',

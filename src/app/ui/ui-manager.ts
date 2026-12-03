@@ -31,6 +31,7 @@ import { EngineEventMap, EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
+import { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { Dropdown, Toast } from '@materializecss/materialize';
@@ -658,6 +659,7 @@ export class UiManager {
       if (this.recentToastAt_.size > 50) {
         this.recentToastAt_.clear();
       }
+      NotificationHistoryStore.record(toastText, type);
       const toastMsg = this.makeToast_(toastText, type, isLong, action);
 
       if (toastMsg) {

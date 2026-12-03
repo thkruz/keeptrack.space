@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "NotificationHistory": {
+      "commandPalette": {
+        "show": "通知: 履歴を表示",
+        "clear": "通知: 履歴を消去"
+      },
+      "statusBar": {
+        "name": "通知",
+        "text": "通知",
+        "textUnread": "通知 ({count})",
+        "tooltip": "最近の通知。クリックで履歴を開きます。"
+      },
+      "panel": {
+        "title": "通知",
+        "clear": "消去",
+        "empty": "通知はまだありません"
+      }
+    }
+  }
+}

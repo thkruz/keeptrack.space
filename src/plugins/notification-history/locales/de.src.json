@@ -1,0 +1,21 @@
+{
+  "plugins": {
+    "NotificationHistory": {
+      "commandPalette": {
+        "show": "Meldungen: Verlauf anzeigen",
+        "clear": "Meldungen: Verlauf löschen"
+      },
+      "statusBar": {
+        "name": "Meldungen",
+        "text": "Meldungen",
+        "textUnread": "Meldungen ({count})",
+        "tooltip": "Letzte Meldungen. Klicken, um den Verlauf zu öffnen."
+      },
+      "panel": {
+        "title": "Meldungen",
+        "clear": "Löschen",
+        "empty": "Noch keine Meldungen"
+      }
+    }
+  }
+}

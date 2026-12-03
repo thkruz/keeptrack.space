@@ -105,6 +105,7 @@ export type KeepTrackPluginsConfiguration = {
   OpticalSimulation?: PluginConfiguration;
   GraticuleToggle?: PluginConfiguration;
   StatusBar?: PluginConfiguration;
+  NotificationHistory?: PluginConfiguration;
   ThemeSwitcher?: PluginConfiguration;
   ShortcutEditor?: PluginConfiguration;
   TerminatorToggle?: PluginConfiguration;

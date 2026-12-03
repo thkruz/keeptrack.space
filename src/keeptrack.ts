@@ -205,10 +205,6 @@ export class KeepTrack {
             <aside id="left-menus"></aside>
           </div>
         </div>
-        <figcaption id="info-overlays">
-          <div id="camera-status-box" class="start-hidden status-box">${t7e('toasts.cameraEarthCentered')}</div>
-          <div id="propRate-status-box" class="start-hidden status-box">${t7e('toasts.propagationRate').replace('{rate}', '1.00')}</div>
-        </figcaption>
       </main>
       <footer id="nav-footer" class="page-footer resizable">
         <div id="footer-handle" class="ui-resizable-handle ui-resizable-n"></div>

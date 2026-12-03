@@ -3734,19 +3734,6 @@ body.search-results-open #search-results {
   display: none;
 }
 
-.status-box {
-  background: rgba(0, 0, 0, 0);
-  color: var(--kt-text-strong);
-  font-family: 'Open Sans', Times, serif;
-  font-size: 28px;
-  position: absolute;
-  height: 100px !important;
-  bottom: 50px;
-  z-index: 10002;
-  width: 100%;
-  text-align: center;
-}
-
 .text-select {
   -webkit-touch-callout: default;
   -webkit-user-select: text;
@@ -3968,11 +3955,6 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
 #calendar-time-prop-rate {
   width: 4em;
   margin-left: 1em;
-}
-
-#camera-status-box {
-  z-index: 10003;
-  bottom: 100px;
 }
 
 #canvas-holder {

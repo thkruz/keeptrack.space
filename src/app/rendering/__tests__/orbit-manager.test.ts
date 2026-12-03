@@ -12,6 +12,8 @@ const fakeLineManager = () => ({
   program: {},
   setWorldUniforms: vi.fn(),
   setColorUniforms: vi.fn(),
+  beginOrbitBatch: vi.fn(),
+  endOrbitBatch: vi.fn(),
   setAttribsAndDrawLineStrip: vi.fn(),
 });
 
@@ -408,6 +410,51 @@ describe('OrbitManager', () => {
 
       expect(useProgram).toHaveBeenCalledWith(lineMgr.program);
       expect(lineMgr.setWorldUniforms).toHaveBeenCalled();
+    });
+  });
+
+  describe('orbit batching', () => {
+    it('runs the group overlay strips between the begin and end batch calls', () => {
+      initialized();
+      const order: string[] = [];
+
+      lineMgr.beginOrbitBatch.mockImplementation(() => order.push('begin'));
+      lineMgr.endOrbitBatch.mockImplementation(() => order.push('end'));
+      vi.spyOn(om as never, 'writePathToGpu_' as never).mockImplementation(((id: number) => order.push(`path${id}`)) as never);
+      catalog.getObject = vi.fn(() => ({ active: true }));
+      vi.spyOn(ServiceLocator, 'getGroupsManager').mockReturnValue({ selectedGroup: { ids: [1, 2], isOverlayHidden: false } } as never);
+      settingsManager.isGroupOverlayDisabled = false;
+
+      o().drawGroupObjectOrbit({ getHoverId: () => -1 }, { colorData: new Float32Array([0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]) });
+
+      expect(order).toEqual(['begin', 'path1', 'path2', 'end']);
+    });
+
+    describe('buffer-already-bound flag', () => {
+      const drawPath = (isStatic: boolean) => {
+        initialized();
+        catalog.getObject = vi.fn(() => ({ isStatic: () => isStatic, isMissile: () => false }));
+        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => [7000, 0, 0] } as never);
+        vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 0 } as never);
+        vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: [0, 0, 0] } as never);
+        lineMgr.setEcfMode = vi.fn();
+        lineMgr.setAnchorUniforms = vi.fn();
+        o().writePathToGpu_(1);
+      };
+
+      it('is true for a strip that had the head vertex uploaded', () => {
+        drawPath(false);
+
+        expect(lineMgr.setAttribsAndDrawLineStrip).toHaveBeenCalledTimes(1);
+        expect(lineMgr.setAttribsAndDrawLineStrip.mock.calls[0][2]).toBe(true);
+      });
+
+      it('is false for a static strip with no head upload', () => {
+        drawPath(true);
+
+        expect(lineMgr.setAttribsAndDrawLineStrip).toHaveBeenCalledTimes(1);
+        expect(lineMgr.setAttribsAndDrawLineStrip.mock.calls[0][2]).toBe(false);
+      });
     });
   });
 

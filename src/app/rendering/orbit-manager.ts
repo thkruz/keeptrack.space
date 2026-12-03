@@ -634,6 +634,8 @@ export class OrbitManager {
     const colorData = colorSchemeManagerInstance.colorData;
 
     if (groupManagerInstance.selectedGroup !== null && !groupManagerInstance.selectedGroup.isOverlayHidden && !settingsManager.isGroupOverlayDisabled) {
+      // One overlay strip per result: colour, ECF flag and anchor mode rarely change between strips, so skip their repeat writes.
+      this.lineManagerInstance_.beginOrbitBatch();
       groupManagerInstance.selectedGroup.ids.forEach((id: number) => {
         if (id === hoverManagerInstance.getHoverId() || id === this.currentSelectId_) {
           return;
@@ -687,6 +689,7 @@ export class OrbitManager {
         this.lineManagerInstance_.setColorUniforms([colorData[id * 4], colorData[id * 4 + 1], colorData[id * 4 + 2], colorData[id * 4 + 3] * settingsManager.orbitGroupAlpha]);
         this.writePathToGpu_(id);
       });
+      this.lineManagerInstance_.endOrbitBatch();
     }
   }
 
@@ -889,6 +892,8 @@ export class OrbitManager {
     // negative alpha flags the shader to skip the ECEF->ECI rotation for it. This
     // is what alignOrbitSelectedObject used to approximate with a whole-buffer
     // shift + GPU readback; anchored buffers make the head patch exact instead.
+    let isBufferBound = false;
+
     if (!obj.isStatic() && (!variableLengthPath || variableLengthPath.length >= 4)) {
       // The RENDERED dot position (dots-shader ground rotation applied below the
       // 6421 km band; identical to the stored value above it, i.e. all satellites).
@@ -907,6 +912,7 @@ export class OrbitManager {
 
         gl.bindBuffer(gl.ARRAY_BUFFER, this.glBuffers_[id]);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
+        isBufferBound = true;
       }
     }
 
@@ -914,9 +920,9 @@ export class OrbitManager {
     FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
 
     if (variableLengthPath) {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], variableLengthPath.length / 4);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], variableLengthPath.length / 4, isBufferBound);
     } else {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], settingsManager.orbitSegments + 1);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], settingsManager.orbitSegments + 1, isBufferBound);
     }
   }
 

@@ -1,4 +1,7 @@
 import '../ui/shortcut-hint.css';
+import { EventBus } from '../events/event-bus';
+import { EventBusEvent } from '../events/event-bus-events';
+import { StorageKey } from '../persistence/storage-key';
 import { KeyboardShortcutRegistry } from './keyboard-shortcut-registry';
 import { ShortcutOverrides } from './shortcut-overrides';
 
@@ -66,6 +69,15 @@ export const bindShortcutTooltip = (el: HTMLElement, label: string, pluginId: st
   el.setAttribute('kt-tooltip', tooltipWithShortcut(label, pluginId));
 };
 
+/** Refresh hints after an account sync rewrites the overrides. Exported so tests can re-subscribe after the bus is cleared. */
+export const subscribeRemoteShortcutRefresh = (): void => {
+  EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
+    if (changedKeys.includes(StorageKey.SHORTCUT_OVERRIDES)) {
+      refreshShortcutHints();
+    }
+  });
+};
+
 /** Subscribes the document to binding changes once; safe to call repeatedly. */
 let isWired_ = false;
 
@@ -75,6 +87,13 @@ export const wireShortcutHintRefresh = (): void => {
   }
   isWired_ = true;
   ShortcutOverrides.onChange(() => refreshShortcutHints());
+  // Overrides can also change from outside the editor: an account sync, or another tab's storage write.
+  subscribeRemoteShortcutRefresh();
+  globalThis.addEventListener?.('storage', (e: StorageEvent) => {
+    if (e.key === null || e.key === StorageKey.SHORTCUT_OVERRIDES) {
+      refreshShortcutHints();
+    }
+  });
 };
 
 wireShortcutHintRefresh();

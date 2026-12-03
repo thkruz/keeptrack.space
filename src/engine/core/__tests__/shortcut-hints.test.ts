@@ -1,6 +1,15 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
-import { bindShortcutTooltip, getPluginShortcutText, refreshShortcutHints, shortcutHintHtml, tooltipWithShortcut } from '@app/engine/core/shortcut-hints';
+import {
+  bindShortcutTooltip,
+  getPluginShortcutText,
+  refreshShortcutHints,
+  shortcutHintHtml,
+  subscribeRemoteShortcutRefresh,
+  tooltipWithShortcut,
+} from '@app/engine/core/shortcut-hints';
 import { ShortcutOverrides, shortcutId } from '@app/engine/core/shortcut-overrides';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -65,5 +74,22 @@ describe('shortcut hints', () => {
     off();
     ShortcutOverrides.resetAll();
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes rendered hints when overrides change from outside the editor', () => {
+    document.body.innerHTML = `<div id="host">${shortcutHintHtml('NightToggle')}</div>`;
+    const hint = document.querySelector('kbd') as HTMLElement;
+    const override = { key: 'q', code: 'KeyQ', ctrl: true, shift: false, alt: false };
+
+    subscribeRemoteShortcutRefresh(); // the standard environment clears the bus
+    // An account sync writes storage directly, then reports the keys it changed.
+    PersistenceManager.getInstance().saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify({ [id()]: override }));
+    EventBus.getInstance().emit(EventBusEvent.remoteSettingsApplied, [StorageKey.SHORTCUT_OVERRIDES]);
+    expect(hint.textContent).toBe('Ctrl+Q');
+
+    // Another tab writes: a storage event for the key.
+    PersistenceManager.getInstance().removeItem(StorageKey.SHORTCUT_OVERRIDES);
+    globalThis.dispatchEvent(new StorageEvent('storage', { key: StorageKey.SHORTCUT_OVERRIDES }));
+    expect(hint.textContent).toBe('Shift+N');
   });
 });

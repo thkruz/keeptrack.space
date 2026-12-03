@@ -20,6 +20,7 @@ const GLOBE_CAMERA_TYPES: ReadonlySet<CameraType> = new Set([CameraType.FIXED_TO
 
 /** Body class while the bar is shown; CSS uses it to lift bottom-anchored UI above the bar. */
 export const STATUS_BAR_BODY_CLASS = 'kt-status-bar-on';
+const PHONE_QUERY = '(max-width: 639px)';
 
 interface RegisteredItem_ {
   config: IStatusBarItem;
@@ -302,7 +303,10 @@ export class StatusBar extends KeepTrackPlugin {
     this.barEl_.hidden = !this.isVisible_;
     document.body.classList.toggle(STATUS_BAR_BODY_CLASS, this.isVisible_);
 
-    if (this.isVisible_) {
+    this.watchPhoneQuery_();
+
+    // On phones the bar is display:none by CSS, so its 1 s polling and cursor work would be wasted.
+    if (this.isVisible_ && !this.isPhone_()) {
       this.runUpdates_();
       this.updateTimer_ ??= setInterval(() => this.runUpdates_(), 1000);
     } else if (this.updateTimer_ !== null) {
@@ -310,6 +314,29 @@ export class StatusBar extends KeepTrackPlugin {
       this.updateTimer_ = null;
     }
   }
+
+  private phoneQuery_: MediaQueryList | undefined;
+
+  /** True while the viewport is phone-sized (the CSS hides the bar there). */
+  private isPhone_(): boolean {
+    if (!this.phoneQuery_ && typeof window.matchMedia === 'function') {
+      this.phoneQuery_ = window.matchMedia(PHONE_QUERY);
+    }
+
+    return this.phoneQuery_?.matches === true;
+  }
+
+  /** Re-evaluate the timers when the viewport crosses the phone breakpoint. */
+  private watchPhoneQuery_(): void {
+    this.isPhone_();
+    if (this.isPhoneWatched_ || !this.phoneQuery_ || typeof this.phoneQuery_.addEventListener !== 'function') {
+      return;
+    }
+    this.isPhoneWatched_ = true;
+    this.phoneQuery_.addEventListener('change', () => this.applyVisibility_());
+  }
+
+  private isPhoneWatched_ = false;
 
   private runUpdates_(): void {
     for (const { config, handle } of StatusBar.items_.values()) {
@@ -409,7 +436,7 @@ export class StatusBar extends KeepTrackPlugin {
     canvas.addEventListener(
       'pointermove',
       () => {
-        if (!this.isVisible_) {
+        if (!this.isVisible_ || this.isPhone_()) {
           return;
         }
         const now = performance.now();
@@ -535,11 +562,13 @@ export class StatusBar extends KeepTrackPlugin {
     };
 
     // Next tick, so the right-click that opened the menu does not close it.
-    setTimeout(() => {
+    const listenTimer = setTimeout(() => {
       document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('keydown', onKeyDown, true);
     }, 0);
+
     this.menuCleanup_ = () => {
+      clearTimeout(listenTimer);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };

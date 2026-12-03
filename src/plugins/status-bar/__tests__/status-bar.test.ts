@@ -89,4 +89,48 @@ describe('StatusBar behaviour', () => {
     expect(StatusBar.formatLatLon(38.2149, -71.031)).toBe('38.21°N 71.03°W');
     expect(StatusBar.formatLatLon(-10, 190)).toBe('10.00°S 170.00°W');
   });
+
+  it('does not start the 1 s update timer on phones and starts it when the viewport grows', () => {
+    const listeners: Array<() => void> = [];
+    const query = { matches: true, addEventListener: (_: string, fn: () => void) => listeners.push(fn) };
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => query)
+    );
+    window.matchMedia = globalThis.matchMedia;
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    const phone = plugin;
+
+    // The standard environment may already have cached its own media query.
+    Object.assign(phone, { phoneQuery_: undefined, isPhoneWatched_: false });
+
+    phone.setVisible(false);
+    phone.setVisible(true);
+    expect(spy.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(0);
+    expect(listeners.length).toBeGreaterThan(0);
+
+    query.matches = false;
+    listeners.forEach((fn) => fn());
+    expect(spy.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(1);
+
+    query.matches = true;
+    listeners.forEach((fn) => fn());
+    phone.setVisible(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('removes outside-click listeners of a menu closed before its timeout fired', () => {
+    vi.useFakeTimers();
+    const add = vi.spyOn(document, 'addEventListener');
+    const bar = document.getElementById('status-bar')!;
+
+    bar.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 500 }));
+    bar.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 500 }));
+    vi.runAllTimers();
+    const pointerDownListeners = add.mock.calls.filter(([type]) => type === 'pointerdown');
+
+    expect(pointerDownListeners).toHaveLength(1);
+    vi.useRealTimers();
+  });
 });

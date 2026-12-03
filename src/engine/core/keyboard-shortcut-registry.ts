@@ -299,8 +299,13 @@ export class KeyboardShortcutRegistry {
    * Find a conflicting registration for the given shortcut, or null if none.
    */
   private static findConflict_(pluginId: string, shortcut: IKeyboardShortcut): ShortcutConflict | null {
+    // Compare what each side is really bound to (overrides applied), not the plugin defaults.
+    const incomingEffective = KeyboardShortcutRegistry.getEffective(pluginId, shortcut);
+
     for (const existing of KeyboardShortcutRegistry.instance_.registeredShortcuts_) {
-      if (KeyboardShortcutRegistry.shortcutsConflict(existing.shortcut, shortcut)) {
+      const existingEffective = KeyboardShortcutRegistry.getEffective(existing.pluginId, existing.shortcut);
+
+      if (KeyboardShortcutRegistry.shortcutsConflict(existingEffective, incomingEffective)) {
         return {
           existing,
           incoming: { pluginId, shortcut },

@@ -594,8 +594,8 @@ export const pluginManifest: PluginDescriptor[] = [
   },
   {
     configKey: 'NotificationHistory',
-    ossImport: () => import('./notification-history/notification-history'),
-    ossClassName: 'NotificationHistory',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/notification-history/notification-history') : undefined,
+    proClassName: 'NotificationHistory',
     defaultConfig: { enabled: true, order: 310 },
   },
   {
@@ -606,8 +606,8 @@ export const pluginManifest: PluginDescriptor[] = [
   },
   {
     configKey: 'Layouts',
-    ossImport: () => import('./layouts/layouts'),
-    ossClassName: 'Layouts',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/layouts/layouts') : undefined,
+    proClassName: 'Layouts',
     defaultConfig: { enabled: true, order: 310 },
   },
   {

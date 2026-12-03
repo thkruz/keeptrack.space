@@ -138,6 +138,7 @@ export enum StorageKey {
 
   // Saved layouts
   SAVED_LAYOUTS = 'v2-keepTrack-savedLayouts',
+  ACTIVE_LAYOUT = 'v2-keepTrack-activeLayout',
 
   VERSION = 'v2-version',
 

@@ -91,6 +91,8 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.STATUS_BAR_VISIBLE]: StorageScope.Account,
   [StorageKey.STATUS_BAR_HIDDEN_ITEMS]: StorageScope.Account,
   [StorageKey.SAVED_LAYOUTS]: StorageScope.Account,
+  // Device: which layout was applied last on this browser
+  [StorageKey.ACTIVE_LAYOUT]: StorageScope.Device,
   [StorageKey.MULTI_VIEW_SETTINGS]: StorageScope.Account,
   [StorageKey.STARS_SETTINGS]: StorageScope.Account,
   [StorageKey.STEREO_MAP_SETTINGS]: StorageScope.Account,

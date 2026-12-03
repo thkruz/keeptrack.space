@@ -131,6 +131,7 @@ export class EditSat extends KeepTrackPlugin {
           <li id="edit-sat-rmb"><a href="#">${t7e('plugins.EditSat.contextMenu.editSatellite' as T7eKey)}</a></li>
         </ul>`,
       order: 2,
+      shortcutHints: [{ elementId: 'edit-sat-rmb', pluginId: this.id }],
       // Editing element sets only makes sense for actual satellites
       isVisible: (ctx: RmbMenuContext) => ctx.target instanceof Satellite,
     };

@@ -6,6 +6,8 @@
     "clickToResume": "Clicca per riprendere",
     "endOfScenario": "Impossibile riprodurre: il tempo di simulazione è alla fine dello scenario.",
     "clickToRewind": "Clicca per riavvolgere",
-    "clickToFastForward": "Clicca per avanzare velocemente"
+    "clickToFastForward": "Clicca per avanzare velocemente",
+    "cmdFastForward": "Avanti veloce del tempo",
+    "cmdRewind": "Riavvolgi il tempo"
   }
 }

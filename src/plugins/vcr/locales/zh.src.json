@@ -6,6 +6,8 @@
     "clickToResume": "点击继续",
     "endOfScenario": "无法播放：模拟时间已到达场景末端。",
     "clickToRewind": "点击倒退",
-    "clickToFastForward": "点击快进"
+    "clickToFastForward": "点击快进",
+    "cmdFastForward": "快进时间",
+    "cmdRewind": "倒退时间"
   }
 }

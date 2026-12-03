@@ -366,6 +366,12 @@ export interface IContextMenuConfig {
   level2ElementName?: string;
 
   /**
+   * Rows that trigger an action with a registered keyboard shortcut: the element id of the row (in the level 1
+   * or level 2 html) and the plugin that owns the shortcut. The row shows the combo as the user has it bound.
+   */
+  shortcutHints?: { elementId: string; pluginId: string }[];
+
+  /**
    * Display order in the context menu.
    * Lower numbers appear first.
    * @default 100

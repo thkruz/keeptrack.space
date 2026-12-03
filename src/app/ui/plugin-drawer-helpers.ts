@@ -30,6 +30,8 @@ export interface DrawerItemData {
   isLoginRequired?: boolean;
   order: number;
   shortcutHint?: string;
+  /** Plugin whose shortcut `shortcutHint` shows; lets a rebind refresh the badge in place. */
+  shortcutPluginId?: string;
   /** Kept out of the Recent group (see KeepTrackPlugin.isExcludedFromDrawerRecent). */
   isExcludedFromRecent?: boolean;
 }
@@ -352,6 +354,7 @@ function pushMenuItem_(plugin: KeepTrackPlugin, menuGroups: Record<string, Drawe
     isLoginRequired: plugin.isLoginRequired,
     order,
     shortcutHint: getShortcutHint(plugin.id),
+    shortcutPluginId: plugin.id,
     isExcludedFromRecent: plugin.isExcludedFromDrawerRecent,
   });
 }

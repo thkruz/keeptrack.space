@@ -237,7 +237,16 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       },
     }));
 
-    return [...groupCommands, ...sensorCommands, ...savedSiteCommands, ...savedSiteAddCommands];
+    const resetCommand: ICommandPaletteCommand = {
+      id: 'SensorListPlugin.resetSensor',
+      label: t7e('plugins.SensorListPlugin.buttons.resetSensor' as Parameters<typeof t7e>[0]),
+      category,
+      keywords: ['clear', 'deselect', 'sensor'],
+      isAvailable: () => ServiceLocator.getSensorManager().isSensorSelected(),
+      callback: () => ServiceLocator.getSensorManager().resetSensorSelected(),
+    };
+
+    return [resetCommand, ...groupCommands, ...sensorCommands, ...savedSiteCommands, ...savedSiteAddCommands];
   }
 
   addHtml(): void {

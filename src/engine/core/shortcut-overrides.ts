@@ -68,6 +68,14 @@ const isOverride = (value: unknown): value is ShortcutOverride => {
 export class ShortcutOverrides {
   private static cachedRaw_: string | null | undefined;
   private static cachedMap_: ShortcutOverrideMap = {};
+  private static readonly listeners_ = new Set<() => void>();
+
+  /** Run `listener` after any binding is set, reset or cleared. Returns an unsubscribe function. */
+  static onChange(listener: () => void): () => void {
+    ShortcutOverrides.listeners_.add(listener);
+
+    return () => ShortcutOverrides.listeners_.delete(listener);
+  }
 
   static getAll(): Readonly<ShortcutOverrideMap> {
     const raw = PersistenceManager.getInstance().getItem(StorageKey.SHORTCUT_OVERRIDES);
@@ -126,5 +134,8 @@ export class ShortcutOverrides {
       pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify(map));
     }
     ShortcutOverrides.cachedRaw_ = undefined;
+    for (const listener of ShortcutOverrides.listeners_) {
+      listener();
+    }
   }
 }

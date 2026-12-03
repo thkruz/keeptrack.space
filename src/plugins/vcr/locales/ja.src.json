@@ -6,6 +6,8 @@
     "clickToResume": "クリックして再開",
     "endOfScenario": "再生できません：シミュレーション時間がシナリオの終了時点にあります。",
     "clickToRewind": "クリックして巻き戻し",
-    "clickToFastForward": "クリックして早送り"
+    "clickToFastForward": "クリックして早送り",
+    "cmdFastForward": "時間を早送り",
+    "cmdRewind": "時間を巻き戻し"
   }
 }

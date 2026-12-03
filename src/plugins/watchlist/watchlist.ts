@@ -53,7 +53,16 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { IContextMenuConfig, IHelpConfig, IKeyboardShortcut, ISettingsContribution, ISettingsContributor, RmbMenuContext } from '../../engine/plugins/core/plugin-capabilities';
+import {
+  ICommandPaletteCapable,
+  ICommandPaletteCommand,
+  IContextMenuConfig,
+  IHelpConfig,
+  IKeyboardShortcut,
+  ISettingsContribution,
+  ISettingsContributor,
+  RmbMenuContext,
+} from '../../engine/plugins/core/plugin-capabilities';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
@@ -66,7 +75,7 @@ export interface UpdateWatchlistParams {
   isSkipSearch?: boolean;
 }
 
-export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor {
+export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable {
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
 
@@ -200,6 +209,31 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
         },
       ],
     };
+  }
+
+  getCommandPaletteCommands(): ICommandPaletteCommand[] {
+    const label = (key: string) => t7e(`plugins.WatchlistPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
+    const category = t7e('plugins.WatchlistPlugin.title' as Parameters<typeof t7e>[0]);
+    const selectedSat = () => PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+
+    return [
+      {
+        id: 'WatchlistPlugin.addSelected',
+        label: label('addSelectedCmd'),
+        category,
+        keywords: ['watch', 'bookmark', 'track'],
+        isAvailable: () => selectedSat() !== -1,
+        callback: () => this.addSat(selectedSat()),
+      },
+      {
+        id: 'WatchlistPlugin.clear',
+        label: label('clearList'),
+        category,
+        keywords: ['watch', 'remove', 'empty'],
+        isAvailable: () => this.watchlistList.length > 0,
+        callback: () => this.onClearClicked_(),
+      },
+    ];
   }
 
   getKeyboardShortcuts(): IKeyboardShortcut[] {

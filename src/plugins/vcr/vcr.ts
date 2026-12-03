@@ -4,7 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { ICommandPaletteCapable, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
@@ -82,7 +82,7 @@ const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
   }
 };
 
-export class VcrPlugin extends KeepTrackPlugin {
+export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'VcrPlugin';
   dependencies_ = [TopMenu.name];
 
@@ -104,6 +104,31 @@ export class VcrPlugin extends KeepTrackPlugin {
         key: ' ',
         description: t7e('keyboard.descriptions.playPause' as Parameters<typeof t7e>[0]),
         callback: () => this.handlePlayPause(),
+      },
+    ];
+  }
+
+  /** Time controls from the palette: the same handlers the toolbar buttons and the Space key run. */
+  getCommandPaletteCommands(): ICommandPaletteCommand[] {
+    const key = (name: string) => t7e(`VcrPlugin.${name}` as Parameters<typeof t7e>[0]);
+    const d = (name: string) => t7e(`keyboard.descriptions.${name}` as Parameters<typeof t7e>[0]);
+    const category = 'Playback';
+    const keywords = ['time', 'clock', 'simulation', 'playback'];
+
+    return [
+      { id: 'VcrPlugin.playPause', label: d('playPause'), category, keywords, callback: () => this.handlePlayPause() },
+      { id: 'VcrPlugin.fastForward', label: key('cmdFastForward'), category, keywords, callback: () => this.handleFastForward() },
+      { id: 'VcrPlugin.rewind', label: key('cmdRewind'), category, keywords, callback: () => this.handleRewind() },
+      {
+        id: 'VcrPlugin.realTime',
+        label: d('realTime'),
+        category,
+        keywords: [...keywords, 'now'],
+        callback: () => {
+          if (this.verifyTimeControl() && userActionGate.allowTime({ timeMs: Date.now() })) {
+            ServiceLocator.getTimeManager().changeSimulationTime(Date.now());
+          }
+        },
       },
     ];
   }

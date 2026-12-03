@@ -14,6 +14,7 @@ import settingsPng from '@public/img/icons/settings.png';
 import Module from 'module';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
+import { bindShortcutTooltip, getPluginShortcutText } from '../core/shortcut-hints';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { clickAndDragWidth } from '../utils/click-and-drag';
@@ -1310,6 +1311,9 @@ export abstract class KeepTrackPlugin {
           </div>
           <span class="bmenu-title">${this.bottomIconLabel}</span>
           `;
+      if (getPluginShortcutText(this.id)) {
+        bindShortcutTooltip(button, this.bottomIconLabel, this.id);
+      }
       getEl(KeepTrackPlugin.bottomIconsContainerId)?.appendChild(button);
     });
   }

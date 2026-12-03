@@ -2,6 +2,7 @@ import { SoundNames } from '@app/engine/audio/sounds';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SHORTCUT_HINT_ATTR, tooltipWithShortcut } from '@app/engine/core/shortcut-hints';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isKeyboardFocusableTarget } from '@app/engine/input/input-manager/keyboard-native-target';
@@ -1238,15 +1239,19 @@ export class PluginDrawer {
     const dataAttr = item.isTopMenu ? `data-top-menu-id="${item.id}"` : `${pluginAttr}="${item.id}"`;
     const { disabledClass, proAttr, proClass, tabIdx } = PluginDrawer.itemFlagParts_(item);
     const loginRequiredText = t7e('errorMsgs.LoginRequired' as TranslationKey);
-    const shortcutBadge = item.shortcutHint ? `<span class="drawer-item-shortcut">${item.shortcutHint}</span>` : '';
+    const shortcutBadge = item.shortcutHint
+      ? `<span class="drawer-item-shortcut"${item.shortcutPluginId ? ` ${SHORTCUT_HINT_ATTR}="${item.shortcutPluginId}"` : ''}>${item.shortcutHint}</span>`
+      : '';
 
     // Lets favorites-menu.css right-align the star without a :has() rule (it re-ran on every DOM insertion).
     const shortcutClass = item.shortcutHint ? ' drawer-item--has-shortcut' : '';
 
+    const tooltip = item.shortcutPluginId ? tooltipWithShortcut(item.label, item.shortcutPluginId) : item.label;
+    const tooltipAttrs = item.shortcutPluginId ? ` data-shortcut-tooltip-plugin="${item.shortcutPluginId}" data-shortcut-tooltip-base="${item.label}"` : '';
     const hintId = `drawer-hint-${sanitizeDrawerIdToken(`${key}-${item.id}`)}`;
     const hintAttr = proClass ? ` aria-describedby="${hintId}"` : '';
 
-    let html = `<div class="drawer-item${disabledClass}${proClass}${shortcutClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${item.label}">`;
+    let html = `<div class="drawer-item${disabledClass}${proClass}${shortcutClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${tooltip}"${tooltipAttrs}>`;
     html += `<img class="drawer-item-icon" src="${item.imgSrc}" alt="${item.label}" />`;
     html += `<span class="drawer-item-label">${item.label}</span>`;
     html += '<span class="drawer-item-badge"></span>';

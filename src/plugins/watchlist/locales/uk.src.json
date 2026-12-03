@@ -28,7 +28,8 @@
         "actionsHeader": "Дії",
         "displayHeader": "Відображення",
         "labelsHeader": "Мітки",
-        "reportList": "Звіт за списком спостереження"
+        "reportList": "Звіт за списком спостереження",
+        "addSelectedCmd": "Додати вибраний супутник до списку спостереження"
       },
       "msgs": {
         "watchlistLoaded": "Список спостереження завантажено: {count} супутників"

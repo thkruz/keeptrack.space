@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Zobrazit nápovědu",
     "toggleFullscreen": "Přepnout celou obrazovku",
-    "searchPlaceholder": "Hledat..."
+    "searchPlaceholder": "Hledat...",
+    "searchPlaceholderCommands": "Hledat, nebo napište > pro příkazy"
   }
 }

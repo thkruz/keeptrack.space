@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Pokaż pomoc",
     "toggleFullscreen": "Przełącz pełny ekran",
-    "searchPlaceholder": "Szukaj..."
+    "searchPlaceholder": "Szukaj...",
+    "searchPlaceholderCommands": "Szukaj lub wpisz > dla poleceń"
   }
 }

@@ -1,0 +1,551 @@
+import { CameraType } from '@app/engine/camera/camera-type';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { InputManager } from '@app/engine/input/input-manager';
+import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { hasStatusBarItems, ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle, StatusBarTone } from '@app/engine/plugins/core/plugin-capabilities';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
+import { t7e } from '@app/locales/keys';
+import { eci2lla } from '@ootk/src/main';
+import './status-bar.css';
+
+/** Shorthand for this plugin's locale keys. */
+const l = (key: string): string => t7e(`plugins.StatusBar.${key}` as Parameters<typeof t7e>[0]);
+
+/** Camera types whose view is the 3D globe, where the pick ray through the cursor meets the Earth. */
+const GLOBE_CAMERA_TYPES: ReadonlySet<CameraType> = new Set([CameraType.FIXED_TO_EARTH, CameraType.FIXED_TO_SAT_ECI, CameraType.FIXED_TO_SAT_LVLH]);
+
+/** Body class while the bar is shown; CSS uses it to lift bottom-anchored UI above the bar. */
+export const STATUS_BAR_BODY_CLASS = 'kt-status-bar-on';
+
+interface RegisteredItem_ {
+  config: IStatusBarItem;
+  handle: StatusBarItemHandle_;
+}
+
+/** One rendered item. Setters write the DOM only when the value changes. */
+class StatusBarItemHandle_ implements IStatusBarItemHandle {
+  readonly id: string;
+  readonly el: HTMLElement;
+  private text_ = '';
+  private tooltip_ = '';
+  private tone_: StatusBarTone = 'default';
+  private isUserHidden_ = false;
+
+  constructor(config: IStatusBarItem) {
+    this.id = config.id;
+    const el = document.createElement(config.onClick ? 'button' : 'span');
+
+    el.className = 'kt-status-bar-item';
+    el.dataset.itemId = config.id;
+    if (config.onClick) {
+      (el as HTMLButtonElement).type = 'button';
+      const onClick = config.onClick;
+
+      el.addEventListener('click', () => onClick());
+    }
+    this.el = el;
+    this.setText(config.text ?? '');
+    this.setTooltip(config.tooltip ?? '');
+    this.setTone(config.tone ?? 'default');
+  }
+
+  get text(): string {
+    return this.text_;
+  }
+
+  setText(text: string): void {
+    if (text === this.text_ && this.el.textContent === text) {
+      return;
+    }
+    this.text_ = text;
+    this.el.textContent = text;
+    this.syncHidden_();
+  }
+
+  setTooltip(tooltip: string): void {
+    if (tooltip === this.tooltip_) {
+      return;
+    }
+    this.tooltip_ = tooltip;
+    if (tooltip) {
+      this.el.title = tooltip;
+    } else {
+      this.el.removeAttribute('title');
+    }
+  }
+
+  setTone(tone: StatusBarTone): void {
+    if (tone === this.tone_ && this.el.dataset.tone === tone) {
+      return;
+    }
+    this.tone_ = tone;
+    this.el.dataset.tone = tone;
+  }
+
+  setUserHidden(isHidden: boolean): void {
+    this.isUserHidden_ = isHidden;
+    this.syncHidden_();
+  }
+
+  private syncHidden_(): void {
+    this.el.hidden = this.isUserHidden_ || this.text_ === '';
+  }
+}
+
+/**
+ * A thin bar along the bottom of the screen for facts that are not shown anywhere else, in the
+ * spirit of VS Code's status bar. Plugins add items through {@link IStatusBarCapable} or
+ * {@link StatusBar.addItem}. The user hides single items or the whole bar from its right-click
+ * menu or the command palette; both choices are saved. Phones do not show the bar (CSS).
+ */
+export class StatusBar extends KeepTrackPlugin {
+  readonly id = 'StatusBar';
+  dependencies_: string[] = [];
+
+  /** Items registered through {@link StatusBar.addItem} before the bar was built, or by any route after. */
+  private static readonly items_ = new Map<string, RegisteredItem_>();
+  private static instance_: StatusBar | null = null;
+
+  private barEl_: HTMLElement | null = null;
+  private leftEl_: HTMLElement | null = null;
+  private rightEl_: HTMLElement | null = null;
+  private menuEl_: HTMLElement | null = null;
+  private isVisible_ = true;
+  private hiddenItemIds_ = new Set<string>();
+  private updateTimer_: ReturnType<typeof setInterval> | null = null;
+  private framesThisSecond_ = 0;
+  private lastFpsSampleMs_ = 0;
+  private fps_ = 0;
+  private objectCount_ = 0;
+  private lastObjectCountMs_ = -Infinity;
+  private lastCursorUpdateMs_ = 0;
+  private cursorText_ = '';
+
+  /**
+   * Add an item from code that is not a plugin, or from a plugin that prefers to register
+   * imperatively. Safe to call before the bar exists: the item is shown once it does.
+   * Re-adding an id replaces the earlier item.
+   */
+  static addItem(config: IStatusBarItem): IStatusBarItemHandle {
+    StatusBar.removeItem(config.id);
+    const handle = new StatusBarItemHandle_(config);
+
+    StatusBar.items_.set(config.id, { config, handle });
+    StatusBar.instance_?.mountItem_(handle, config);
+
+    return handle;
+  }
+
+  /** Remove an item added earlier. Unknown ids are ignored. */
+  static removeItem(id: string): void {
+    const existing = StatusBar.items_.get(id);
+
+    if (existing) {
+      existing.handle.el.remove();
+      StatusBar.items_.delete(id);
+    }
+  }
+
+  /** Test hook: forget every item and the live instance. */
+  static resetForTests(): void {
+    StatusBar.items_.clear();
+    StatusBar.instance_ = null;
+  }
+
+  get isVisible(): boolean {
+    return this.isVisible_;
+  }
+
+  addHtml(): void {
+    super.addHtml();
+
+    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
+      this.build_();
+    });
+  }
+
+  addJs(): void {
+    super.addJs();
+
+    // Count frames for the frame-rate item: an increment per frame, no DOM work.
+    EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
+      this.framesThisSecond_++;
+    });
+  }
+
+  getCommandPaletteCommands(): ICommandPaletteCommand[] {
+    return [
+      {
+        id: 'StatusBar.hide',
+        label: l('commandPalette.hide'),
+        category: 'View',
+        keywords: ['status bar', 'footer'],
+        callback: () => this.setVisible(false),
+        isAvailable: () => this.isVisible_,
+      },
+      {
+        id: 'StatusBar.show',
+        label: l('commandPalette.show'),
+        category: 'View',
+        keywords: ['status bar', 'footer'],
+        callback: () => this.setVisible(true),
+        isAvailable: () => !this.isVisible_,
+      },
+    ];
+  }
+
+  /** Show or hide the whole bar and save the choice. */
+  setVisible(isVisible: boolean): void {
+    this.isVisible_ = isVisible;
+    PersistenceManager.getInstance().saveItem(StorageKey.STATUS_BAR_VISIBLE, String(isVisible));
+    this.applyVisibility_();
+  }
+
+  /** Hide or show one item and save the choice. */
+  setItemHidden(id: string, isHidden: boolean): void {
+    if (isHidden) {
+      this.hiddenItemIds_.add(id);
+    } else {
+      this.hiddenItemIds_.delete(id);
+    }
+    PersistenceManager.getInstance().saveItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS, JSON.stringify([...this.hiddenItemIds_]));
+    StatusBar.items_.get(id)?.handle.setUserHidden(isHidden);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
+  private build_(): void {
+    if (this.barEl_ || settingsManager.isEmbedMode || settingsManager.disableUI) {
+      return;
+    }
+    this.loadSavedState_();
+
+    const bar = document.createElement('footer');
+
+    bar.id = 'status-bar';
+    bar.className = 'kt-status-bar';
+    bar.setAttribute('aria-label', l('ariaLabel'));
+    this.leftEl_ = document.createElement('div');
+    this.leftEl_.className = 'kt-status-bar-side kt-status-bar-left';
+    this.rightEl_ = document.createElement('div');
+    this.rightEl_.className = 'kt-status-bar-side kt-status-bar-right';
+    bar.append(this.leftEl_, this.rightEl_);
+    bar.addEventListener('contextmenu', (evt: MouseEvent) => {
+      evt.preventDefault();
+      this.openMenu_(evt.clientX, evt.clientY);
+    });
+    document.body.appendChild(bar);
+    this.barEl_ = bar;
+    StatusBar.instance_ = this;
+
+    this.addCoreItems_();
+    for (const plugin of PluginRegistry.plugins) {
+      if (hasStatusBarItems(plugin)) {
+        for (const config of plugin.getStatusBarItems()) {
+          StatusBar.addItem(config);
+        }
+      }
+    }
+    for (const { handle, config } of StatusBar.items_.values()) {
+      this.mountItem_(handle, config);
+    }
+
+    this.applyVisibility_();
+  }
+
+  private loadSavedState_(): void {
+    const persistence = PersistenceManager.getInstance();
+    const savedVisible = persistence.getItem(StorageKey.STATUS_BAR_VISIBLE);
+
+    this.isVisible_ = savedVisible === null ? settingsManager.isShowStatusBar !== false : savedVisible === 'true';
+
+    try {
+      const savedHidden = JSON.parse(persistence.getItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS) ?? '[]') as unknown;
+
+      this.hiddenItemIds_ = new Set(Array.isArray(savedHidden) ? savedHidden.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      this.hiddenItemIds_ = new Set();
+    }
+  }
+
+  /** Place an item on its side, ordered by priority (higher sits further left). */
+  private mountItem_(handle: StatusBarItemHandle_, config: IStatusBarItem): void {
+    const side = (config.alignment ?? 'right') === 'left' ? this.leftEl_ : this.rightEl_;
+
+    if (!side) {
+      return;
+    }
+    const priority = config.priority ?? 0;
+
+    handle.el.dataset.priority = String(priority);
+    handle.setUserHidden(this.hiddenItemIds_.has(config.id));
+    const before = Array.from(side.children).find((child) => Number((child as HTMLElement).dataset.priority ?? 0) < priority);
+
+    side.insertBefore(handle.el, before ?? null);
+  }
+
+  private applyVisibility_(): void {
+    if (!this.barEl_) {
+      return;
+    }
+    this.barEl_.hidden = !this.isVisible_;
+    document.body.classList.toggle(STATUS_BAR_BODY_CLASS, this.isVisible_);
+
+    if (this.isVisible_) {
+      this.runUpdates_();
+      this.updateTimer_ ??= setInterval(() => this.runUpdates_(), 1000);
+    } else if (this.updateTimer_ !== null) {
+      clearInterval(this.updateTimer_);
+      this.updateTimer_ = null;
+    }
+  }
+
+  private runUpdates_(): void {
+    for (const { config, handle } of StatusBar.items_.values()) {
+      if (!config.update) {
+        continue;
+      }
+      try {
+        config.update(handle);
+      } catch (error) {
+        // One broken item must not stop the others from refreshing.
+        errorManagerInstance.debug(`StatusBar item ${config.id} update failed: ${String(error)}`);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Core items: facts the app knows but shows nowhere else
+  // ---------------------------------------------------------------------------
+
+  private addCoreItems_(): void {
+    const cursor = StatusBar.addItem({
+      id: 'StatusBar.cursor',
+      name: l('items.cursor.name'),
+      priority: 300,
+      tooltip: l('items.cursor.tooltip'),
+      onClick: () => this.copyCursor_(),
+    });
+
+    this.watchCursor_(cursor);
+
+    StatusBar.addItem({
+      id: 'StatusBar.objects',
+      name: l('items.objects.name'),
+      priority: 100,
+      tooltip: l('items.objects.tooltip'),
+      update: (item) => {
+        // Counting walks the catalog: refresh it every ten seconds, not every tick.
+        const now = performance.now();
+
+        if (now - this.lastObjectCountMs_ >= 10_000) {
+          this.lastObjectCountMs_ = now;
+          this.objectCount_ = StatusBar.countActiveObjects_();
+        }
+        item.setText(this.objectCount_ > 0 ? l('items.objects.text').replace('{count}', this.objectCount_.toLocaleString()) : '');
+      },
+    });
+
+    StatusBar.addItem({
+      id: 'StatusBar.fps',
+      name: l('items.fps.name'),
+      priority: 0,
+      tooltip: l('items.fps.tooltip'),
+      update: (item) => {
+        const now = performance.now();
+
+        if (this.lastFpsSampleMs_ > 0) {
+          this.fps_ = Math.round((this.framesThisSecond_ * 1000) / (now - this.lastFpsSampleMs_));
+        }
+        this.lastFpsSampleMs_ = now;
+        this.framesThisSecond_ = 0;
+        item.setText(this.fps_ > 0 ? l('items.fps.text').replace('{fps}', String(this.fps_)) : '');
+        item.setTone(this.fps_ > 0 && this.fps_ < 20 ? 'warn' : 'default');
+      },
+    });
+  }
+
+  /** Satellites, debris and other catalog objects that are active, leaving out reserved empty slots. */
+  private static countActiveObjects_(): number {
+    const catalogManager = ServiceLocator.getCatalogManager();
+    const cache = catalogManager?.objectCache;
+
+    if (!cache) {
+      return 0;
+    }
+    const end = Math.min(catalogManager.numSatellites, cache.length);
+    let count = 0;
+
+    for (let i = 0; i < end; i++) {
+      if (cache[i]?.active) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  /**
+   * Latitude and longitude under the cursor on the 3D globe. Pointer moves are throttled to ten
+   * updates a second and only write one text node; nothing here reads layout or the GPU.
+   */
+  private watchCursor_(item: IStatusBarItemHandle): void {
+    const canvas = document.getElementById('keeptrack-canvas');
+
+    if (!canvas) {
+      return;
+    }
+    canvas.addEventListener(
+      'pointermove',
+      () => {
+        if (!this.isVisible_) {
+          return;
+        }
+        const now = performance.now();
+
+        if (now - this.lastCursorUpdateMs_ < 100) {
+          return;
+        }
+        this.lastCursorUpdateMs_ = now;
+        this.cursorText_ = StatusBar.cursorLatLonText_();
+        item.setText(this.cursorText_);
+      },
+      { passive: true }
+    );
+    canvas.addEventListener('pointerleave', () => {
+      this.cursorText_ = '';
+      item.setText('');
+    });
+  }
+
+  private static cursorLatLonText_(): string {
+    const camera = ServiceLocator.getMainCamera();
+
+    if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
+      return '';
+    }
+    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY, camera);
+
+    if (!point || Number.isNaN(point[0])) {
+      return '';
+    }
+    const lla = eci2lla({ x: point[0], y: point[1], z: point[2] }, ServiceLocator.getTimeManager().gmst);
+
+    return StatusBar.formatLatLon(lla.lat, lla.lon);
+  }
+
+  /** '38.21°N 71.03°W'. Longitude is wrapped to -180..180. */
+  static formatLatLon(lat: number, lon: number): string {
+    const wrappedLon = ((((lon + 180) % 360) + 360) % 360) - 180;
+    const latText = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`;
+    const lonText = `${Math.abs(wrappedLon).toFixed(2)}°${wrappedLon >= 0 ? 'E' : 'W'}`;
+
+    return `${latText} ${lonText}`;
+  }
+
+  private copyCursor_(): void {
+    const text = this.cursorText_;
+
+    if (!text) {
+      return;
+    }
+    navigator.clipboard?.writeText(text).then(
+      () => errorManagerInstance.info(l('items.cursor.copied').replace('{coords}', text)),
+      () => {
+        // Clipboard refused (no permission): nothing to undo.
+      }
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Right-click menu: hide single items or the bar
+  // ---------------------------------------------------------------------------
+
+  private openMenu_(x: number, y: number): void {
+    this.closeMenu_();
+    const menu = document.createElement('div');
+
+    menu.className = 'kt-status-bar-menu';
+    menu.setAttribute('role', 'menu');
+
+    for (const { config } of StatusBar.items_.values()) {
+      const row = document.createElement('button');
+
+      row.type = 'button';
+      row.className = 'kt-status-bar-menu-row';
+      row.setAttribute('role', 'menuitemcheckbox');
+      const isShown = !this.hiddenItemIds_.has(config.id);
+
+      row.setAttribute('aria-checked', String(isShown));
+      row.textContent = config.name;
+      row.addEventListener('click', () => {
+        this.setItemHidden(config.id, isShown);
+        this.closeMenu_();
+      });
+      menu.appendChild(row);
+    }
+
+    const divider = document.createElement('div');
+
+    divider.className = 'kt-status-bar-menu-divider';
+    menu.appendChild(divider);
+
+    const hideBar = document.createElement('button');
+
+    hideBar.type = 'button';
+    hideBar.className = 'kt-status-bar-menu-row';
+    hideBar.setAttribute('role', 'menuitem');
+    hideBar.textContent = l('menu.hideBar');
+    hideBar.addEventListener('click', () => {
+      this.setVisible(false);
+      this.closeMenu_();
+    });
+    menu.appendChild(hideBar);
+
+    document.body.appendChild(menu);
+    this.menuEl_ = menu;
+
+    // Open upward from the pointer, kept inside the window.
+    const rect = menu.getBoundingClientRect();
+
+    menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 4))}px`;
+    menu.style.top = `${Math.max(4, y - rect.height)}px`;
+    (menu.querySelector('button') as HTMLButtonElement | null)?.focus();
+
+    const onPointerDown = (evt: PointerEvent): void => {
+      if (!menu.contains(evt.target as Node)) {
+        this.closeMenu_();
+      }
+    };
+    const onKeyDown = (evt: KeyboardEvent): void => {
+      if (evt.key === 'Escape') {
+        this.closeMenu_();
+      }
+    };
+
+    // Next tick, so the right-click that opened the menu does not close it.
+    setTimeout(() => {
+      document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('keydown', onKeyDown, true);
+    }, 0);
+    this.menuCleanup_ = () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }
+
+  private menuCleanup_: (() => void) | null = null;
+
+  private closeMenu_(): void {
+    this.menuCleanup_?.();
+    this.menuCleanup_ = null;
+    this.menuEl_?.remove();
+    this.menuEl_ = null;
+  }
+}

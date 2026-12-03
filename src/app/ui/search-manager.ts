@@ -8,7 +8,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -314,10 +314,57 @@ export class SearchManager {
     document.body.classList.toggle(SearchManager.FOCUS_CLASS, isFocused);
   }
 
+  /** The plugin that owns the command palette, when one is loaded (Pro builds). */
+  private static findPaletteOpener_(): ICommandPaletteOpener | null {
+    return (PluginRegistry.plugins.find((plugin) => canOpenCommandPalette(plugin)) as ICommandPaletteOpener | undefined) ?? null;
+  }
+
+  /**
+   * With a command palette loaded, the search box doubles as its entry point: the placeholder says
+   * so, and typing '>' hands the text to the palette (whose '>' prefix lists commands only).
+   */
+  private setupCommandHandoff_(): void {
+    const searchEl = getEl('search', true) as HTMLInputElement | null;
+
+    if (!searchEl || !SearchManager.findPaletteOpener_()) {
+      return;
+    }
+    const isNarrow = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches;
+
+    if (!isNarrow) {
+      searchEl.placeholder = t7e('TopMenu.searchPlaceholderCommands' as TranslationKey);
+    }
+  }
+
+  /** True when the text was handed to the command palette and must not run as a search. */
+  private static handOffToPalette_(searchStr: string): boolean {
+    if (!searchStr.trimStart().startsWith('>')) {
+      return false;
+    }
+    const opener = SearchManager.findPaletteOpener_();
+
+    if (!opener) {
+      return false;
+    }
+    const searchEl = getEl('search', true) as HTMLInputElement | null;
+
+    if (searchEl) {
+      searchEl.value = '';
+      searchEl.blur();
+    }
+    opener.openCommandPalette(searchStr.trimStart());
+
+    return true;
+  }
+
   private addSearchInputListeners_() {
+    this.setupCommandHandoff_();
     getEl('search')?.addEventListener('input', () => {
       const searchStr = (<HTMLInputElement>getEl('search')).value;
 
+      if (SearchManager.handOffToPalette_(searchStr)) {
+        return;
+      }
       this.doSearch(searchStr);
     });
     // Tapping the box again after a collapse brings the list for the kept query back.

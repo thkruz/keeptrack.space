@@ -131,6 +131,10 @@ export enum StorageKey {
   DRAWER_RECENT_PLUGINS = 'v2-keepTrack-drawerRecentPlugins',
   DRAWER_RAIL_MODE = 'v2-keepTrack-drawerRailMode',
 
+  // Status Bar
+  STATUS_BAR_VISIBLE = 'v2-keepTrack-statusBarVisible',
+  STATUS_BAR_HIDDEN_ITEMS = 'v2-keepTrack-statusBarHiddenItems',
+
   VERSION = 'v2-version',
 
   // Doppler

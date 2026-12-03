@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Mostra aiuto",
     "toggleFullscreen": "Attiva/disattiva schermo intero",
-    "searchPlaceholder": "Cerca..."
+    "searchPlaceholder": "Cerca...",
+    "searchPlaceholderCommands": "Cerca, o digita > per i comandi"
   }
 }

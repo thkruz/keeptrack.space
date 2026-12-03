@@ -139,6 +139,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isMobileModeEnabled: 'ui',
   isDisableBottomMenu: 'ui',
   isEmbedMode: 'ui',
+  isShowStatusBar: 'ui',
   isShowSplashScreen: 'ui',
   splashScreenList: 'ui',
   isShowLoadingHints: 'ui',

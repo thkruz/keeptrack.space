@@ -86,6 +86,8 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SYMBOLOGY_ENABLED]: StorageScope.Account,
   [StorageKey.DRAWER_GROUP_STATES]: StorageScope.Account,
   [StorageKey.DRAWER_RECENT_PLUGINS]: StorageScope.Account,
+  [StorageKey.STATUS_BAR_VISIBLE]: StorageScope.Account,
+  [StorageKey.STATUS_BAR_HIDDEN_ITEMS]: StorageScope.Account,
   [StorageKey.MULTI_VIEW_SETTINGS]: StorageScope.Account,
   [StorageKey.STARS_SETTINGS]: StorageScope.Account,
   [StorageKey.STEREO_MAP_SETTINGS]: StorageScope.Account,

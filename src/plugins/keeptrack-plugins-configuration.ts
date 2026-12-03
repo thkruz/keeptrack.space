@@ -104,6 +104,7 @@ export type KeepTrackPluginsConfiguration = {
   NightToggle?: PluginConfiguration;
   OpticalSimulation?: PluginConfiguration;
   GraticuleToggle?: PluginConfiguration;
+  StatusBar?: PluginConfiguration;
   TerminatorToggle?: PluginConfiguration;
   ResetToStart?: PluginConfiguration;
   OfflineBundle?: PluginConfiguration;

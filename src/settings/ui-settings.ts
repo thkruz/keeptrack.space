@@ -44,6 +44,11 @@ export class UiSettings {
    */
   isDisableBottomMenu = false;
   isEmbedMode = false;
+  /**
+   * Show the thin status bar along the bottom of the screen. The user's own choice (right-click the bar,
+   * or the command palette) is saved and wins over this default.
+   */
+  isShowStatusBar = true;
 
   // Splash Screen
   /**

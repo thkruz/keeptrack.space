@@ -787,6 +787,86 @@ export function hasCommandPaletteCommands(plugin: unknown): plugin is ICommandPa
 }
 
 /**
+ * Implemented by the plugin that owns the command palette, so other UI (the top search box)
+ * can open it with text already typed. The palette is Pro-only; OSS builds have no implementer.
+ */
+export interface ICommandPaletteOpener {
+  /** Open the palette with `query` in its input (e.g. '>' for commands only). */
+  openCommandPalette(query?: string): void;
+}
+
+/**
+ * Type guard to check if a plugin can open the command palette.
+ */
+export function canOpenCommandPalette(plugin: unknown): plugin is ICommandPaletteOpener {
+  return typeof plugin === 'object' && plugin !== null && 'openCommandPalette' in plugin;
+}
+
+// ============================================================================
+// Status Bar Capability
+// ============================================================================
+
+/** Which end of the status bar an item sits at. */
+export type StatusBarAlignment = 'left' | 'right';
+
+/**
+ * Colour role of a status bar item. Use 'warn' and 'ok' only for states the user should act on or
+ * may rely on; 'accent' is the Engineering Orange fill and is meant for at most one item at a time.
+ */
+export type StatusBarTone = 'default' | 'accent' | 'warn' | 'ok';
+
+/**
+ * A status bar item, modelled on VS Code's StatusBarItem. Show only facts that are not already on
+ * screen elsewhere (the clock, the selected sensor and the selected object already are).
+ */
+export interface IStatusBarItem {
+  /** Unique id. Convention: 'PluginId.itemName'. Used to remember the user hiding the item. */
+  id: string;
+  /** Human-readable name, listed in the bar's right-click menu where the user can hide the item. */
+  name: string;
+  /** Side of the bar. Defaults to 'right'. */
+  alignment?: StatusBarAlignment;
+  /** Higher priority sits further left within its side (VS Code semantics). Defaults to 0. */
+  priority?: number;
+  /** Initial text. An item with empty text is not shown. */
+  text?: string;
+  /** Initial tooltip. */
+  tooltip?: string;
+  /** Initial tone. Defaults to 'default'. */
+  tone?: StatusBarTone;
+  /** Makes the item a button. Typically opens the menu that changes the value shown. */
+  onClick?: () => void;
+  /**
+   * Called about once a second while the bar is shown, to refresh polled values. Keep it cheap: no
+   * DOM reads, no WebGL calls. Event-driven items should call the handle's setters instead.
+   */
+  update?: (item: IStatusBarItemHandle) => void;
+}
+
+/** Returned for each registered item; setters only touch the DOM when the value changes. */
+export interface IStatusBarItemHandle {
+  readonly id: string;
+  setText(text: string): void;
+  setTooltip(tooltip: string): void;
+  setTone(tone: StatusBarTone): void;
+}
+
+/**
+ * Interface for plugins that add items to the status bar.
+ */
+export interface IStatusBarCapable {
+  /** Items this plugin adds. Collected once, after every plugin has initialised. */
+  getStatusBarItems(): IStatusBarItem[];
+}
+
+/**
+ * Type guard to check if a plugin adds status bar items.
+ */
+export function hasStatusBarItems(plugin: unknown): plugin is IStatusBarCapable {
+  return typeof plugin === 'object' && plugin !== null && 'getStatusBarItems' in plugin;
+}
+
+/**
  * Type guard to check if a plugin requires a sensor.
  */
 export function requiresSensor(plugin: unknown): plugin is IRequiresSensor {

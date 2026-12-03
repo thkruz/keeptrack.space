@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "Barevné schéma nenalezeno: {name}"
+      },
+      "statusBar": {
+        "name": "Barevné schéma",
+        "tooltip": "Použité barevné schéma. Kliknutím ho změníte."
       }
     }
   }

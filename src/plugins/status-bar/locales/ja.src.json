@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "ステータスバー",
+      "commandPalette": {
+        "hide": "ステータスバーを隠す",
+        "show": "ステータスバーを表示"
+      },
+      "menu": {
+        "hideBar": "ステータスバーを隠す"
+      },
+      "items": {
+        "cursor": {
+          "name": "カーソル位置",
+          "tooltip": "カーソル位置の緯度と経度。クリックでコピー。",
+          "copied": "{coords} をコピーしました"
+        },
+        "objects": {
+          "name": "オブジェクト数",
+          "tooltip": "読み込んだカタログ内の有効なオブジェクト",
+          "text": "{count} 個のオブジェクト"
+        },
+        "fps": {
+          "name": "フレームレート",
+          "tooltip": "1 秒あたりの描画フレーム数",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

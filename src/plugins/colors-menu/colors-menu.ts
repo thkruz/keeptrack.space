@@ -12,6 +12,8 @@ import {
   IHelpConfig,
   IKeyboardShortcut,
   ISideMenuConfig,
+  IStatusBarCapable,
+  IStatusBarItem,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 import { html } from '@app/engine/utils/development/formatter';
@@ -22,7 +24,7 @@ import { settingsManager } from '@app/settings/settings';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
 
-export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable {
+export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable, IStatusBarCapable {
   readonly id = 'ColorMenu';
   dependencies_ = [];
 
@@ -141,6 +143,26 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
         ctrl: false,
         callback: () => {
           this.bottomMenuClicked();
+        },
+      },
+    ];
+  }
+
+  /** The scheme in use is not shown anywhere else on screen; clicking it opens this menu. */
+  getStatusBarItems(): IStatusBarItem[] {
+    return [
+      {
+        id: 'ColorMenu.scheme',
+        name: t7e('plugins.ColorMenu.statusBar.name'),
+        priority: 200,
+        tooltip: t7e('plugins.ColorMenu.statusBar.tooltip'),
+        onClick: () => {
+          if (!this.isMenuButtonActive) {
+            this.bottomMenuClicked();
+          }
+        },
+        update: (item) => {
+          item.setText(ServiceLocator.getColorSchemeManager()?.currentColorScheme?.label ?? '');
         },
       },
     ];

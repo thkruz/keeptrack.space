@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "Barra de estado",
+      "commandPalette": {
+        "hide": "Ocultar barra de estado",
+        "show": "Mostrar barra de estado"
+      },
+      "menu": {
+        "hideBar": "Ocultar barra de estado"
+      },
+      "items": {
+        "cursor": {
+          "name": "Posición del cursor",
+          "tooltip": "Latitud y longitud bajo el cursor. Haz clic para copiar.",
+          "copied": "Copiado {coords}"
+        },
+        "objects": {
+          "name": "Número de objetos",
+          "tooltip": "Objetos activos en el catálogo cargado",
+          "text": "{count} objetos"
+        },
+        "fps": {
+          "name": "Velocidad de fotogramas",
+          "tooltip": "Fotogramas dibujados por segundo",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

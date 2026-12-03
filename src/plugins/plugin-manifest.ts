@@ -587,6 +587,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 310 },
   },
   {
+    configKey: 'StatusBar',
+    ossImport: () => import('./status-bar/status-bar'),
+    ossClassName: 'StatusBar',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
     configKey: 'GraticuleToggle',
     ossImport: () => import('./graticule-toggle/graticule-toggle'),
     ossClassName: 'GraticuleToggle',

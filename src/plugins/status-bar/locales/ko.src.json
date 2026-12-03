@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "상태 표시줄",
+      "commandPalette": {
+        "hide": "상태 표시줄 숨기기",
+        "show": "상태 표시줄 표시"
+      },
+      "menu": {
+        "hideBar": "상태 표시줄 숨기기"
+      },
+      "items": {
+        "cursor": {
+          "name": "커서 위치",
+          "tooltip": "커서 아래의 위도와 경도. 클릭하면 복사됩니다.",
+          "copied": "{coords} 복사됨"
+        },
+        "objects": {
+          "name": "객체 수",
+          "tooltip": "불러온 카탈로그의 활성 객체",
+          "text": "객체 {count}개"
+        },
+        "fps": {
+          "name": "프레임 속도",
+          "tooltip": "초당 그린 프레임 수",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

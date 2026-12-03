@@ -58,11 +58,11 @@
   width: 340px;
   max-width: calc(100vw - 16px);
   background: rgba(24, 24, 26, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 14%, transparent);
   border-left: 3px solid var(--color-primary, #ba160c);
   border-radius: 10px;
   padding: 14px 16px 10px;
-  color: rgba(255, 255, 255, 0.92);
+  color: color-mix(in srgb, var(--kt-text-strong) 92%, transparent);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   pointer-events: auto;
   outline: none;
@@ -83,14 +83,14 @@
 
 .kt-tour-step-label {
   font-size: max(12px, 0.75rem);
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
   white-space: nowrap;
 }
 
 .kt-tour-popover-body {
   font-size: 0.88rem;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.78);
+  color: color-mix(in srgb, var(--kt-text-strong) 78%, transparent);
 }
 
 .kt-tour-popover-footer {
@@ -110,7 +110,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
+  background: color-mix(in srgb, var(--kt-text-strong) 25%, transparent);
 }
 
 .kt-tour-dot-active {
@@ -125,23 +125,23 @@
 }
 
 .kt-tour-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 18%, transparent);
   border-radius: 6px;
-  color: rgba(255, 255, 255, 0.9);
+  color: color-mix(in srgb, var(--kt-text-strong) 90%, transparent);
   font-size: max(12px, 0.82rem);
   padding: 6px 14px;
   cursor: pointer;
 }
 
 .kt-tour-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
 }
 
 .kt-tour-btn-primary {
   background: var(--color-primary, #ba160c);
   border-color: var(--color-primary, #ba160c);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }
 
 .kt-tour-btn-primary:hover {
@@ -160,14 +160,14 @@
 .kt-tour-skip-link {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.45);
+  color: color-mix(in srgb, var(--kt-text-strong) 45%, transparent);
   font-size: max(12px, 0.75rem);
   cursor: pointer;
   text-decoration: underline;
 }
 
 .kt-tour-skip-link:hover {
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--kt-text-strong) 75%, transparent);
 }
 
 .kt-tour-confirm-skip {
@@ -176,7 +176,7 @@
   gap: 8px;
   margin-top: 10px;
   font-size: max(12px, 0.8rem);
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--kt-text-strong) 75%, transparent);
 }
 
 .kt-tour-confirm-skip.start-hidden {
@@ -195,7 +195,7 @@
 .kt-tour-persona-label {
   margin: 12px 0 6px;
   font-size: max(12px, 0.8rem);
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--kt-text-strong) 60%, transparent);
 }
 
 .kt-tour-chips {
@@ -205,10 +205,10 @@
 }
 
 .kt-tour-chip {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   border-radius: 16px;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--kt-text-strong) 85%, transparent);
   font-size: max(12px, 0.78rem);
   padding: 5px 12px;
   cursor: pointer;
@@ -217,7 +217,7 @@
 .kt-tour-chip-selected {
   background: var(--color-primary, #ba160c);
   border-color: var(--color-primary, #ba160c);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }
 
 .kt-tour-recap {
@@ -225,7 +225,7 @@
   padding-left: 20px;
   font-size: 0.84rem;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--kt-text-strong) 75%, transparent);
 }
 
 /* ---- Bridge recap: "Done" (checked off) and "Try next" groups ---- */
@@ -235,7 +235,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
 }
 
 .kt-tour-recap-group .kt-tour-recap {
@@ -245,7 +245,7 @@
 .kt-tour-recap-done .kt-tour-recap {
   list-style: none;
   padding-left: 2px;
-  color: rgba(255, 255, 255, 0.9);
+  color: color-mix(in srgb, var(--kt-text-strong) 90%, transparent);
 }
 
 .kt-tour-recap-check {
@@ -300,8 +300,8 @@
 .kt-get-started-card {
   margin: 8px 10px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--kt-text-strong) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
   border-left: 3px solid var(--color-primary, #ba160c);
   border-radius: 8px;
 }
@@ -316,7 +316,7 @@
   flex: 1;
   font-size: max(12px, 0.82rem);
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
+  color: color-mix(in srgb, var(--kt-text-strong) 92%, transparent);
 }
 
 .kt-get-started-progress {
@@ -347,20 +347,20 @@
 
 .kt-get-started-percent {
   font-size: max(12px, 0.72rem);
-  color: rgba(255, 255, 255, 0.65);
+  color: color-mix(in srgb, var(--kt-text-strong) 65%, transparent);
 }
 
 .kt-get-started-dismiss {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
   cursor: pointer;
   font-size: max(12px, 0.8rem);
   padding: 2px 4px;
 }
 
 .kt-get-started-dismiss:hover {
-  color: rgba(255, 255, 255, 0.8);
+  color: color-mix(in srgb, var(--kt-text-strong) 80%, transparent);
 }
 
 .kt-get-started-rows {
@@ -376,7 +376,7 @@
   gap: 8px;
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.8);
+  color: color-mix(in srgb, var(--kt-text-strong) 80%, transparent);
   font-size: max(12px, 0.78rem);
   padding: 4px 2px;
   cursor: pointer;
@@ -385,20 +385,20 @@
 }
 
 .kt-get-started-row:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--kt-text-strong) 7%, transparent);
 }
 
 .kt-get-started-check {
   width: 15px;
   height: 15px;
   min-width: 15px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: max(12px, 0.62rem);
-  color: #fff;
+  color: var(--kt-text-strong);
 }
 
 .kt-get-started-row-done .kt-get-started-check {
@@ -408,7 +408,7 @@
 
 .kt-get-started-row-done .kt-get-started-row-label {
   text-decoration: line-through;
-  color: rgba(255, 255, 255, 0.45);
+  color: color-mix(in srgb, var(--kt-text-strong) 45%, transparent);
 }
 
 .kt-get-started-complete {
@@ -422,7 +422,7 @@
   display: none;
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--kt-text-strong) 60%, transparent);
   cursor: pointer;
   font-size: max(12px, 0.8rem);
   padding: 2px 6px;
@@ -519,7 +519,7 @@
 .kt-hub-progress {
   margin: 10px 0 6px;
   font-size: max(12px, 0.78rem);
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
 }
 
 .kt-hub-rows {
@@ -536,9 +536,9 @@
   gap: 10px;
   width: 100%;
   background: #232326;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
   border-radius: 8px;
-  color: rgba(255, 255, 255, 0.9);
+  color: color-mix(in srgb, var(--kt-text-strong) 90%, transparent);
   padding: 9px 12px;
   cursor: pointer;
   text-align: left;
@@ -557,13 +557,13 @@
   width: 18px;
   height: 18px;
   min-width: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  border: 2px solid color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: max(12px, 0.68rem);
-  color: #fff;
+  color: var(--kt-text-strong);
 }
 
 .kt-hub-status-half {
@@ -595,14 +595,14 @@
 
 .kt-hub-row-meta {
   font-size: max(12px, 0.72rem);
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
 }
 
 .kt-hub-badge {
   background: rgba(186, 22, 12, 0.25);
   border: 1px solid var(--color-primary, #ba160c);
   border-radius: 10px;
-  color: rgba(255, 255, 255, 0.92);
+  color: color-mix(in srgb, var(--kt-text-strong) 92%, transparent);
   font-size: max(12px, 0.62rem);
   font-weight: 600;
   padding: 1px 8px;
@@ -613,7 +613,7 @@
 
 .kt-hub-chevron {
   font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
 }
 
 /* ---- Reduced motion ---- */

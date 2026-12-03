@@ -195,7 +195,7 @@
   padding: 1px 7px;
   font-size: max(12px, 0.72em);
   letter-spacing: 0.04em;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   text-align: center;
   white-space: nowrap;
 }

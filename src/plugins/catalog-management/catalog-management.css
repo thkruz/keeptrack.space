@@ -15,7 +15,7 @@
   border: 3px dashed var(--color-dark-border);
   border-radius: 4px;
   text-align: center;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   font-size: 1.1rem;
   background-color: rgba(0, 0, 0, 0.85);
   flex-direction: column;

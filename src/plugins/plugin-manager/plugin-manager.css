@@ -20,7 +20,7 @@
   margin: 6px 6px 12px;
   padding: 10px 12px;
   border-left: 3px solid var(--color-primary, #ba160c);
-  background: var(--kt-bg-active, rgba(255, 255, 255, 0.06));
+  background: var(--kt-bg-active, color-mix(in srgb, var(--kt-text-strong) 6%, transparent));
   border-radius: 4px;
 }
 
@@ -46,7 +46,7 @@
 /* Plugin rows */
 #plugin-manager-menu .pm-row {
   padding: 4px 6px;
-  border-bottom: 1px solid var(--kt-divider, rgba(255, 255, 255, 0.06));
+  border-bottom: 1px solid var(--kt-divider, color-mix(in srgb, var(--kt-text-strong) 6%, transparent));
 }
 
 #plugin-manager-menu .pm-row-label {
@@ -169,7 +169,7 @@
   margin-top: 8px;
   padding: 6px 8px;
   background: rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--color-dark-border, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--color-dark-border, color-mix(in srgb, var(--kt-text-strong) 10%, transparent));
   border-radius: 4px;
 }
 
@@ -185,7 +185,7 @@
 #plugin-manager-menu .pm-copy-btn {
   flex: 0 0 auto;
   padding: 2px 8px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
   border: none;
   border-radius: 3px;
   color: var(--kt-text-primary, #f5f7fa);
@@ -193,7 +193,7 @@
 }
 
 #plugin-manager-menu .pm-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--kt-text-strong) 16%, transparent);
 }
 
 /* Browse gallery cards */
@@ -226,7 +226,7 @@
 
 #plugin-manager-menu .pm-tag {
   padding: 1px 7px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
   border-radius: 10px;
   color: var(--kt-text-secondary, #b0b6be);
   font-size: max(12px, 0.68rem);

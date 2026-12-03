@@ -21,7 +21,7 @@
 
 #inc2alt-stats {
   padding: 10px;
-  color: #fff;
+  color: var(--kt-text-strong);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -44,7 +44,7 @@
   padding: 12px 20px;
   border-radius: 6px;
   background: rgb(0 0 0 / 60%);
-  color: #fff;
+  color: var(--kt-text-strong);
   font-size: 16px;
   text-align: center;
   pointer-events: none;

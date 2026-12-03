@@ -89,7 +89,7 @@
     transition: background-color 0.2s ease;
 
     &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
+      background-color: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
     }
   }
 
@@ -129,7 +129,7 @@
 
   &.risk-critical {
     background-color: #d32f2f;
-    color: white;
+    color: var(--kt-text-strong);
   }
 
   &.risk-high {
@@ -144,12 +144,12 @@
 
   &.risk-low {
     background-color: #2e7d32;
-    color: white;
+    color: var(--kt-text-strong);
   }
 
   &.risk-unknown {
     background-color: #757575;
-    color: white;
+    color: var(--kt-text-strong);
   }
 }
 /* #214: the primary NORAD ID is a real value (read-only), not a dim placeholder */

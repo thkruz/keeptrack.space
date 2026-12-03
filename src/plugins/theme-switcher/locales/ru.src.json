@@ -1,0 +1,19 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "Тема"
+      },
+      "themes": {
+        "graphite": "Графит",
+        "light": "Светлая",
+        "highContrast": "Высокий контраст",
+        "nightVision": "Ночное зрение"
+      },
+      "statusBar": {
+        "name": "Тема",
+        "tooltip": "Нажмите, чтобы сменить цветовую тему"
+      }
+    }
+  }
+}

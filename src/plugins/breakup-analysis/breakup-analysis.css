@@ -82,7 +82,7 @@
   font-size: 12px;
   line-height: 1.5;
   margin: 8px 0;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 .breakup-info-grid {
@@ -109,7 +109,7 @@
 .ba-empty-state {
   text-align: center;
   margin-top: 12px;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 /* Dispersion (min/max/mean/spread) table. */

@@ -13,7 +13,7 @@
   justify-content: space-between;
   height: 22px;
   padding: 0 4px;
-  background: var(--kt-gray-950, #0f1215);
+  background: var(--kt-bg-chrome, #0f1215);
   border-top: 1px solid var(--kt-border-default, #313840);
   color: var(--kt-text-secondary, #c4cad1);
   font-family: inherit;
@@ -57,13 +57,13 @@ button.kt-status-bar-item {
 }
 
 button.kt-status-bar-item:hover {
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   color: var(--kt-text-primary, #fff);
 }
 
 button.kt-status-bar-item:active {
   background: var(--kt-accent, #ba160c);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }
 
 button.kt-status-bar-item:focus-visible {
@@ -73,7 +73,7 @@ button.kt-status-bar-item:focus-visible {
 
 .kt-status-bar-item[data-tone='accent'] {
   background: var(--kt-accent, #ba160c);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }
 
 .kt-status-bar-item[data-tone='warn'] {
@@ -90,10 +90,10 @@ button.kt-status-bar-item:focus-visible {
   z-index: 10001;
   min-width: 200px;
   padding: 4px 0;
-  background: var(--kt-gray-900, #16191d);
+  background: var(--kt-bg-elevated, #16191d);
   border: 1px solid var(--kt-border-strong, #4a535e);
   border-radius: var(--kt-radius-sm, 4px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 20px var(--kt-shadow-lg, rgba(0, 0, 0, 0.45));
 }
 
 .kt-status-bar-menu-row {
@@ -120,7 +120,7 @@ button.kt-status-bar-item:focus-visible {
 
 .kt-status-bar-menu-row:hover,
 .kt-status-bar-menu-row:focus-visible {
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   outline: none;
 }
 

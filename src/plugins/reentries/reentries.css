@@ -123,7 +123,7 @@
   z-index: 1;
   box-sizing: border-box;
   background:
-    linear-gradient(var(--re-row-tint), var(--re-row-tint)), linear-gradient(rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.035)),
+    linear-gradient(var(--re-row-tint), var(--re-row-tint)), linear-gradient(color-mix(in srgb, var(--kt-text-strong) 3.5%, transparent), color-mix(in srgb, var(--kt-text-strong) 3.5%, transparent)),
     var(--color-dark-background);
 }
 

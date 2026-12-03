@@ -3,16 +3,6 @@
 
 :root {
   --colorTertiary: #4a4a4a !important;
-  --color-dark-background: #16191d !important;
-  --color-dark-border: #313840 !important;
-  --color-dark-text-accent: #dd382f !important;
-  --color-dark-text-muted: #9a9a9a !important;
-  /* International Orange Engineering */
-  --color-primary: #ba160c !important;
-  /* Brighter version of International Orange Engineering for icons */
+  /* Brighter accent for icons (left as is; not themed) */
   --color-text-accent: #ff2827;
-  /* Lighter shade of International Orange Engineering */
-  --color-primary-light: #e01a0e !important;
-  /* Darker shade of International Orange Engineering */
-  --color-primary-dark: #860f08 !important;
 }

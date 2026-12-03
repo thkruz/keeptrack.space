@@ -1,0 +1,19 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "Motyw"
+      },
+      "themes": {
+        "graphite": "Grafit",
+        "light": "Jasny",
+        "highContrast": "Wysoki kontrast",
+        "nightVision": "Widzenie nocne"
+      },
+      "statusBar": {
+        "name": "Motyw",
+        "tooltip": "Kliknij, aby zmienić motyw kolorystyczny"
+      }
+    }
+  }
+}

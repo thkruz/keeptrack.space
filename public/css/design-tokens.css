@@ -43,6 +43,12 @@
 
   /* ---- Semantic: Interactive ---- */
   /* Engineering Orange (#ba160c): the brand fill for selected and pressed states. Too dark for text on graphite. */
+  --kt-text-strong: #ffffff;
+  --kt-bg-chrome: var(--kt-gray-950);
+  --kt-bg-toast: rgba(32, 34, 37, 0.97);
+  --kt-on-accent: #ffffff;
+  --kt-warning: #f2b84a;
+  --kt-success: #6fd08c;
   --kt-accent: var(--kt-red-500);
   --kt-accent-light: var(--kt-red-400);
   --kt-accent-dark: var(--kt-red-600);
@@ -97,7 +103,151 @@
   --color-dark-border: var(--kt-border-default);
   --color-dark-text-accent: var(--kt-text-accent);
   --color-dark-text-muted: var(--kt-text-muted);
-  --color-primary: var(--kt-red-500);
-  --color-primary-light: var(--kt-red-400);
-  --color-primary-dark: var(--kt-red-600);
+  --color-primary: var(--kt-accent);
+  --color-primary-light: var(--kt-accent-light);
+  --color-primary-dark: var(--kt-accent-dark);
+}
+
+/* ============================================================
+   Themes
+   Selected by html[data-kt-theme="..."] (set by the theme-switcher plugin and,
+   before first paint, by a small script in index.html). Graphite is the :root
+   default above. Themes override only color tokens.
+   ============================================================ */
+
+html[data-kt-theme="graphite"] {
+  color-scheme: dark;
+}
+
+html[data-kt-theme="light"] {
+  color-scheme: light;
+  --kt-bg-primary: #f3f4f6;
+  --kt-bg-elevated: #ffffff;
+  --kt-bg-surface: #e4e7eb;
+  --kt-bg-hover: rgba(22, 25, 29, 0.07);
+  --kt-bg-active: rgba(22, 25, 29, 0.12);
+  --kt-border-default: #c4cad2;
+  --kt-border-subtle: rgba(22, 25, 29, 0.1);
+  --kt-border-strong: #8a929c;
+  --kt-text-primary: #16191d;
+  --kt-text-secondary: rgba(22, 25, 29, 0.78);
+  --kt-text-tertiary: rgba(22, 25, 29, 0.68);
+  --kt-text-accent: #ba160c;
+  --kt-text-muted: #4a535e;
+  --kt-text-strong: #000000;
+  --kt-bg-chrome: #e4e7eb;
+  --kt-bg-toast: rgba(255, 255, 255, 0.98);
+  --kt-warning: #8a5a00;
+  --kt-success: #1d6b36;
+  --kt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --kt-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.16);
+  --kt-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --kt-shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.24);
+}
+
+html[data-kt-theme="high-contrast"] {
+  color-scheme: dark;
+  --kt-bg-primary: #000000;
+  --kt-bg-elevated: #0a0a0a;
+  --kt-bg-surface: #1c1c1c;
+  --kt-bg-hover: rgba(255, 255, 255, 0.2);
+  --kt-bg-active: rgba(255, 255, 255, 0.3);
+  --kt-border-default: #ffffff;
+  --kt-border-subtle: rgba(255, 255, 255, 0.5);
+  --kt-border-strong: #ffffff;
+  --kt-text-primary: #ffffff;
+  --kt-text-secondary: #ffffff;
+  --kt-text-tertiary: #e6e6e6;
+  --kt-text-accent: #ffd60a;
+  --kt-text-muted: #d9d9d9;
+  --kt-text-strong: #ffffff;
+  --kt-bg-chrome: #000000;
+  --kt-bg-toast: #000000;
+  --kt-warning: #ffd60a;
+  --kt-success: #5dff8a;
+  --kt-accent: #0a4fd6;
+  --kt-accent-light: #2f6df0;
+  --kt-accent-dark: #083a9c;
+}
+
+html[data-kt-theme="night-vision"] {
+  color-scheme: dark;
+  --kt-bg-primary: #000000;
+  --kt-bg-elevated: #0d0000;
+  --kt-bg-surface: #1a0000;
+  --kt-bg-hover: rgba(255, 40, 40, 0.14);
+  --kt-bg-active: rgba(255, 40, 40, 0.24);
+  --kt-border-default: #5c0000;
+  --kt-border-subtle: rgba(255, 40, 40, 0.18);
+  --kt-border-strong: #a00000;
+  --kt-text-primary: #ff3b3b;
+  --kt-text-secondary: #e03030;
+  --kt-text-tertiary: #cc2a2a;
+  --kt-text-accent: #ff5a5a;
+  --kt-text-muted: #e03a3a;
+  --kt-text-strong: #ff3b3b;
+  --kt-bg-chrome: #000000;
+  --kt-bg-toast: #140000;
+  --kt-on-accent: #ff9a9a;
+  --kt-warning: #ff7a3a;
+  --kt-success: #e04545;
+  --kt-accent: #7a0000;
+  --kt-accent-light: #a30000;
+  --kt-accent-dark: #4d0000;
+  --kt-shadow-sm: none;
+  --kt-shadow-md: none;
+  --kt-shadow-lg: none;
+  --kt-shadow-xl: none;
+}
+
+/*
+ * Light theme keeps the header and the icon rail dark (as many editors do): the logo and the
+ * rail icons are white artwork. Re-declare the graphite tokens inside them.
+ */
+html[data-kt-theme="light"] #keeptrack-header,
+html[data-kt-theme="light"] #plugin-drawer,
+html[data-kt-theme="light"] #drawer-utility-footer {
+  color-scheme: dark;
+  --kt-bg-primary: var(--kt-gray-900);
+  --kt-bg-elevated: var(--kt-gray-800);
+  --kt-bg-surface: var(--kt-gray-700);
+  --kt-bg-hover: rgba(255, 255, 255, 0.08);
+  --kt-bg-active: rgba(255, 255, 255, 0.12);
+  --kt-bg-chrome: var(--kt-gray-950);
+  --kt-bg-toast: rgba(32, 34, 37, 0.97);
+  --kt-border-default: #313840;
+  --kt-border-subtle: rgba(255, 255, 255, 0.05);
+  --kt-border-strong: var(--kt-gray-600);
+  --kt-text-primary: #f5f5f5;
+  --kt-text-strong: #ffffff;
+  --kt-text-secondary: rgba(255, 255, 255, 0.7);
+  --kt-text-tertiary: rgba(255, 255, 255, 0.6);
+  --kt-text-accent: #dd382f;
+  --kt-text-muted: #a0a8b1;
+  --md-sys-color-surface: var(--kt-bg-elevated);
+  --md-sys-color-on-surface: var(--kt-text-primary);
+  --md-sys-color-background: var(--kt-bg-primary);
+  --md-sys-color-on-background: var(--kt-text-primary);
+  --md-sys-color-surface-variant: var(--kt-bg-elevated);
+  --md-sys-color-on-surface-variant: var(--kt-text-secondary);
+  --md-sys-color-outline: var(--kt-border-strong);
+  --md-sys-color-outline-variant: var(--kt-border-default);
+  --color-dark-background: var(--kt-gray-900);
+  --color-dark-border: #313840;
+  --color-dark-text-accent: #dd382f;
+  --color-dark-text-muted: #a0a8b1;
+}
+
+/* White PNG icons inside the light-theme side menus: darken them. */
+html[data-kt-theme="light"] .side-menu-title-right .icon-btn-img {
+  filter: invert(1);
+}
+
+/*
+ * Night vision: every image (logo, icons, avatars, flags) is reduced to red luminance so no white,
+ * blue or green is emitted. The filter is an inline SVG color matrix: R = luminance, G = B = 0.
+ */
+html[data-kt-theme="night-vision"] img,
+html[data-kt-theme="night-vision"] #plugin-drawer .drawer-item-icon {
+  filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"r\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.6 1.18 0.22 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#r") !important;
 }

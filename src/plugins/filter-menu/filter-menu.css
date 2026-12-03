@@ -19,7 +19,7 @@
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
   font-size: 13px;
 }
 

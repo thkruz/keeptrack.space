@@ -85,7 +85,7 @@
   line-height: 1.2;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--kt-border-strong, rgba(255, 255, 255, 0.3));
+  border: 1px solid var(--kt-border-strong, color-mix(in srgb, var(--kt-text-strong) 30%, transparent));
   border-radius: var(--kt-radius-sm, 4px);
   opacity: 0.85;
   cursor: pointer;

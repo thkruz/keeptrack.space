@@ -1,0 +1,19 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "테마"
+      },
+      "themes": {
+        "graphite": "그래파이트",
+        "light": "라이트",
+        "highContrast": "고대비",
+        "nightVision": "야간 시야"
+      },
+      "statusBar": {
+        "name": "테마",
+        "tooltip": "클릭하여 색상 테마 전환"
+      }
+    }
+  }
+}

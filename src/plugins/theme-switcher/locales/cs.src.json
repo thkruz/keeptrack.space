@@ -1,0 +1,19 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "Motiv"
+      },
+      "themes": {
+        "graphite": "Grafit",
+        "light": "Světlý",
+        "highContrast": "Vysoký kontrast",
+        "nightVision": "Noční vidění"
+      },
+      "statusBar": {
+        "name": "Motiv",
+        "tooltip": "Kliknutím změníte barevný motiv"
+      }
+    }
+  }
+}

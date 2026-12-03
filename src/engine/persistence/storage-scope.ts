@@ -42,6 +42,7 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SETTINGS_DRAW_TRAILING_ORBITS]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_ECF]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_IN_COVERAGE_LINES]: StorageScope.Account,
+  [StorageKey.SETTINGS_THEME]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_BLACK_EARTH]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_ATMOSPHERE]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_MILKY_WAY]: StorageScope.Account,

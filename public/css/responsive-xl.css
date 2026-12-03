@@ -12,7 +12,7 @@
   }
 
   #datetime-input-tb {
-    color: white;
+    color: var(--kt-text-strong);
     font-family: 'Open Sans', sans-serif;
     padding: 10px 10px 11px 10px;
     /* Moves it below screen */
@@ -68,7 +68,7 @@
 
   #time-machine-menu {
     padding-left: 35px;
-    color: white;
+    color: var(--kt-text-strong);
     background: var(--color-dark-background);
     width: 300px;
     top: 25px;
@@ -87,7 +87,7 @@
 
   #layers-hover-menu {
     padding-left: 5px;
-    color: white;
+    color: var(--kt-text-strong);
     background: var(--color-dark-background);
     width: 300px;
     top: var(--top-menu-height);
@@ -104,7 +104,7 @@
     position: absolute;
     inset: 0;
     background: var(--color-dark-background);
-    color: white;
+    color: var(--kt-text-strong);
     overflow-x: hidden;
     overflow-y: auto;
     z-index: 10;

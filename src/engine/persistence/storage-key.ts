@@ -19,6 +19,7 @@ export enum StorageKey {
   SETTINGS_COMPENSATE_EARTH_ROTATION = 'v2-keepTrack-settings-compensateEarthRotation',
   SETTINGS_SHOW_NEXT_PASS = 'v2-keepTrack-settings-showNextPass',
   SETTINGS_DRAW_IN_COVERAGE_LINES = 'v2-keepTrack-settings-drawInCoverageLines',
+  SETTINGS_THEME = 'v2-keepTrack-settings-theme',
   SETTINGS_DRAW_BLACK_EARTH = 'v2-keepTrack-settings-drawBlackEarth',
   SETTINGS_DRAW_ATMOSPHERE = 'v2-keepTrack-settings-drawAtmosphere',
   SETTINGS_DRAW_MILKY_WAY = 'v2-keepTrack-settings-drawMilkyWay',

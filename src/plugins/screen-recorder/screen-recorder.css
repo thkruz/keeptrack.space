@@ -8,7 +8,7 @@
   border: 1px solid var(--kt-border-default, #666);
   border-radius: 6px;
   background: var(--color-dark-background, #181818);
-  color: white;
+  color: var(--kt-text-strong);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }

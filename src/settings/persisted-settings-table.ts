@@ -4,7 +4,7 @@ import { t7e } from '@app/locales/keys';
 import { errorManagerInstance } from '../engine/utils/errorManager';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
 import type { SettingsManager } from './settings';
-import { SatLabelMode } from './ui-settings';
+import { SatLabelMode, UI_THEME_IDS } from './ui-settings';
 
 /**
  * One settings-menu-owned setting that round-trips through PersistenceManager.
@@ -217,6 +217,13 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
     serialize: (sm) => String(sm.isShowEpochAge),
     deserialize: (sm, raw) => {
       sm.isShowEpochAge = bool(raw);
+    },
+  },
+  {
+    key: StorageKey.SETTINGS_THEME,
+    serialize: (sm) => sm.theme,
+    deserialize: (sm, raw) => {
+      sm.theme = oneOfOrNull_(raw, UI_THEME_IDS) ?? 'graphite';
     },
   },
   {

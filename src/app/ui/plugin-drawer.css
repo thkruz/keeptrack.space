@@ -34,7 +34,7 @@ body.drawer-mode {
   }
 
   .drawer-hamburger:active {
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
   }
 
   .drawer-hamburger-bar {
@@ -166,7 +166,7 @@ body.drawer-mode {
   .drawer-title {
     font-size: 18px;
     font-weight: bold;
-    color: white;
+    color: var(--kt-text-strong);
     width: 100%;
     text-align: center;
   }
@@ -178,7 +178,7 @@ body.drawer-mode {
     gap: 8px;
     padding: 10px 12px;
     background: var(--color-dark-background);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     border-radius: var(--kt-radius-sm, 4px);
     margin: 10px 12px;
     cursor: pointer;
@@ -187,8 +187,8 @@ body.drawer-mode {
   }
 
   .drawer-search:hover {
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.06);
+    border-color: color-mix(in srgb, var(--kt-text-strong) 30%, transparent);
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
   }
 
   .drawer-search-icon {
@@ -201,7 +201,7 @@ body.drawer-mode {
 
   .drawer-search-label {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.35);
+    color: color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
     flex: 1;
   }
 
@@ -210,9 +210,9 @@ body.drawer-mode {
     border-radius: var(--kt-radius-sm, 4px);
     font-size: var(--kt-font-xs, 11px);
     font-family: 'Roboto Mono', monospace;
-    color: var(--kt-text-tertiary, rgba(255, 255, 255, 0.45));
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--kt-text-tertiary, color-mix(in srgb, var(--kt-text-strong) 45%, transparent));
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -238,7 +238,7 @@ body.drawer-mode {
     width: 40px;
     height: 40px;
     margin: 10px 12px 10px -4px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     border-radius: var(--kt-radius-sm, 4px);
     cursor: pointer;
     transition: border-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1)),
@@ -246,8 +246,8 @@ body.drawer-mode {
   }
 
   .drawer-app-launcher:hover {
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.06);
+    border-color: color-mix(in srgb, var(--kt-text-strong) 30%, transparent);
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
   }
 
   .drawer-app-launcher-icon {
@@ -278,14 +278,14 @@ body.drawer-mode {
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: white;
+    color: var(--kt-text-strong);
     background: var(--color-dark-border);
     border-bottom: 1px solid var(--color-dark-border);
     transition: background-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .drawer-group-header:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
   }
 
   .drawer-group-label {}
@@ -293,7 +293,7 @@ body.drawer-mode {
   .drawer-group-chevron {
     transition: transform var(--kt-duration-normal, 200ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.4);
+    color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
   }
 
   .drawer-group.collapsed .drawer-group-chevron {
@@ -304,7 +304,7 @@ body.drawer-mode {
     margin-left: auto;
     margin-right: 8px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.4);
+    color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
   }
 
   .plugin-drawer.rail-mode .drawer-group-count {
@@ -343,14 +343,14 @@ body.drawer-mode {
     align-items: center;
     padding: 10px 16px;
     cursor: pointer;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
     transition:
       background-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1)),
       transform var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .drawer-item:not(.disabled):hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
   }
 
   .drawer-item:not(.disabled):active {
@@ -375,7 +375,7 @@ body.drawer-mode {
 
   .drawer-item-label {
     font-size: 14px;
-    color: white;
+    color: var(--kt-text-strong);
     flex: 1;
     min-width: 0;
   }
@@ -386,9 +386,9 @@ body.drawer-mode {
     border-radius: var(--kt-radius-sm, 4px);
     font-size: var(--kt-font-xs, 11px);
     font-family: 'Roboto Mono', monospace;
-    color: var(--kt-text-tertiary, rgba(255, 255, 255, 0.45));
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--kt-text-tertiary, color-mix(in srgb, var(--kt-text-strong) 45%, transparent));
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -432,7 +432,7 @@ body.drawer-mode {
     padding-left: 40px;
     font-size: 11px;
     line-height: 1.3;
-    color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+    color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   }
 
   .drawer-item-reason:empty,
@@ -498,7 +498,7 @@ body.drawer-mode {
     height: 18px;
     border-radius: 9px;
     background: var(--color-primary, #1976d2);
-    color: white;
+    color: var(--kt-on-accent, #fff);
     font-size: 11px;
     font-weight: 600;
     padding: 0 5px;
@@ -564,12 +564,12 @@ body.drawer-mode {
     border-radius: 6px;
     cursor: pointer;
     text-decoration: none;
-    color: white;
+    color: var(--kt-text-strong);
     transition: background-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .drawer-user-account__row:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
   }
 
   /* The logged-out Login / Sign Up row is a link: keep the accent link colour (R20-F7). */
@@ -630,7 +630,7 @@ body.drawer-mode {
     flex-direction: column;
     gap: 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--kt-text-strong) 45%, transparent);
   }
 
   .drawer-status-connectivity {
@@ -662,7 +662,7 @@ body.drawer-mode {
 
   .drawer-status-version {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.35);
+    color: color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
   }
 
   /* About / Data / Terms / Privacy. Muted like the version line. The colours need !important to beat the
@@ -678,19 +678,19 @@ body.drawer-mode {
 
   .drawer-footer-link,
   .drawer-footer-link:visited {
-    color: rgba(255, 255, 255, 0.45) !important;
+    color: color-mix(in srgb, var(--kt-text-strong) 45%, transparent) !important;
     text-decoration: none;
     white-space: nowrap;
   }
 
   .drawer-footer-link:hover,
   .drawer-footer-link:focus-visible {
-    color: rgba(255, 255, 255, 0.85) !important;
+    color: color-mix(in srgb, var(--kt-text-strong) 85%, transparent) !important;
     text-decoration: underline;
   }
 
   .drawer-footer-links__sep {
-    color: rgba(255, 255, 255, 0.25);
+    color: color-mix(in srgb, var(--kt-text-strong) 25%, transparent);
   }
 
   .drawer-phone-link {
@@ -701,7 +701,7 @@ body.drawer-mode {
     width: 40px;
     height: 40px;
     margin-left: auto;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     border-radius: var(--kt-radius-sm, 4px);
     cursor: pointer;
     transition: border-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1)),
@@ -709,8 +709,8 @@ body.drawer-mode {
   }
 
   .drawer-phone-link:hover {
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.06);
+    border-color: color-mix(in srgb, var(--kt-text-strong) 30%, transparent);
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
   }
 
   .drawer-phone-link-icon {
@@ -731,7 +731,7 @@ body.drawer-mode {
   }
 
   .drawer-phone-link--disabled:hover {
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     background: transparent;
   }
 
@@ -758,7 +758,7 @@ body.drawer-mode {
     background: rgba(22, 25, 29, 0.85);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
     border-radius: 14px;
     display: flex;
     flex-direction: row;
@@ -795,7 +795,7 @@ body.drawer-mode {
     width: 28px;
     height: 28px;
     font-size: 18px;
-    color: rgba(255, 255, 255, 0.5);
+    color: color-mix(in srgb, var(--kt-text-strong) 50%, transparent);
     flex-shrink: 0;
     transition: opacity var(--kt-duration-fast, 100ms),
       width var(--kt-duration-slow, 300ms),
@@ -836,7 +836,7 @@ body.drawer-mode {
     display: block;
     width: 1px;
     height: 20px;
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     flex-shrink: 0;
     margin-right: 4px;
   }
@@ -884,7 +884,7 @@ body.drawer-mode {
   }
 
   .drawer-utility-icon:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
     transform: scale(1.15);
   }
 
@@ -1040,15 +1040,15 @@ body.drawer-mode:not(.is-mobile-mode) {
     flex-shrink: 0;
     padding: 10px 16px;
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.4);
+    color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
     border-top: 1px solid var(--color-dark-border);
     font-size: 12px;
     transition: background-color var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .drawer-rail-toggle:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.7);
+    background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
+    color: color-mix(in srgb, var(--kt-text-strong) 70%, transparent);
   }
 
   .drawer-rail-toggle-icon {
@@ -1060,7 +1060,7 @@ body.drawer-mode:not(.is-mobile-mode) {
 
   .drawer-rail-toggle-label {
     flex: 1;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--kt-text-strong) 45%, transparent);
   }
 
   .drawer-rail-toggle-shortcut {
@@ -1068,9 +1068,9 @@ body.drawer-mode:not(.is-mobile-mode) {
     border-radius: var(--kt-radius-sm, 4px);
     font-size: var(--kt-font-xs, 11px);
     font-family: 'Roboto Mono', monospace;
-    color: var(--kt-text-tertiary, rgba(255, 255, 255, 0.45));
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--kt-text-tertiary, color-mix(in srgb, var(--kt-text-strong) 45%, transparent));
+    background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -1125,7 +1125,7 @@ body.drawer-mode:not(.is-mobile-mode) {
   .plugin-drawer.rail-mode.rail-hover .drawer-app-launcher {
     max-width: 40px;
     margin: 10px 12px 10px -4px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     opacity: 1;
   }
 
@@ -1149,7 +1149,7 @@ body.drawer-mode:not(.is-mobile-mode) {
     display: block;
     width: 24px;
     height: 1px;
-    background: rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
     transition: opacity var(--kt-duration-normal, 200ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
@@ -1270,7 +1270,7 @@ body.drawer-mode:not(.is-mobile-mode) {
     max-height: 60px;
     padding: 10px 12px;
     margin: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
     opacity: 1;
   }
 
@@ -1940,7 +1940,7 @@ body.is-mobile-mode {
     height: 48px;
     font-size: 28px;
     line-height: 1;
-    color: white;
+    color: var(--kt-text-strong);
     cursor: pointer;
   }
 
@@ -1983,7 +1983,7 @@ body.is-mobile-mode {
   padding: 20px;
   border: 1px solid var(--color-dark-border);
   background: var(--color-dark-background, #1a1a1a);
-  color: white;
+  color: var(--kt-text-strong);
 }
 
 .drawer-sign-in-prompt__title {

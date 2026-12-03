@@ -5,7 +5,7 @@
 
 #catalog-browser-menu .cb-toggle-label {
   font-size: 0.85rem;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 /* Catalog action rows: let the label grow so the source chip sits next to the

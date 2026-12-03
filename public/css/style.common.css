@@ -1789,7 +1789,7 @@ textarea {
 .ui-state-active a,
 .ui-state-active a:link,
 .ui-state-active a:visited {
-  color: #fff;
+  color: var(--kt-text-strong);
   text-decoration: none;
 }
 
@@ -2196,7 +2196,7 @@ button.ui-button::-moz-focus-inner {
 }
 
 .tabs .tab a {
-  color: rgba(255, 255, 255, 0.7);
+  color: color-mix(in srgb, var(--kt-text-strong) 70%, transparent);
 }
 
 .tabs .tab a:hover,
@@ -2207,7 +2207,7 @@ button.ui-button::-moz-focus-inner {
 
 .tabs .tab a:focus,
 .tabs .tab a:focus.active {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 .tabs .indicator {
@@ -2216,7 +2216,7 @@ button.ui-button::-moz-focus-inner {
 
 .tabs .tab.disabled a,
 .tabs .tab.disabled a:hover {
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--kt-text-strong) 40%, transparent);
 }
 
 
@@ -2248,7 +2248,7 @@ button.ui-button::-moz-focus-inner {
   border-width: 5px;
   border-color: var(--color-dark-border);
   border-style: solid;
-  color: #ffffff;
+  color: var(--kt-text-strong);
   content: attr(data-tooltip);
 }
 
@@ -2310,7 +2310,7 @@ button.ui-button::-moz-focus-inner {
 
 #editor-menu {
   background: var(--color-dark-background);
-  color: white;
+  color: var(--kt-text-strong);
   overflow: auto;
 }
 
@@ -2341,7 +2341,7 @@ button.ui-button::-moz-focus-inner {
 #info-overlay-content {
   position: absolute;
   background: transparent;
-  color: white;
+  color: var(--kt-text-strong);
   width: 230px;
   padding-left: 20px;
   top: 1rem;
@@ -2372,19 +2372,19 @@ button.ui-button::-moz-focus-inner {
   width: 1160px;
   max-height: 100%;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   z-index: 10;
   left: 0;
   top: 60px;
   bottom: 60px;
   overflow: auto;
-  color: white;
+  color: var(--kt-text-strong);
 }
 
 #layers-hover-menu {
   display: none;
   padding: 10px;
-  color: white;
+  color: var(--kt-text-strong);
   background: var(--color-dark-background);
   top: var(--top-menu-height);
   z-index: 100;
@@ -2457,7 +2457,7 @@ button.ui-button::-moz-focus-inner {
 }
 
 #sensor-info-menu a {
-  color: white !important;
+  color: var(--kt-text-strong) !important;
 }
 
 #sensor-timeline-menu,
@@ -2606,7 +2606,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 
 .bmenu-item:hover,
 .bmenu-filter-item:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--kt-text-strong) 15%, transparent);
   border-radius: var(--kt-radius-sm, 4px);
 }
 
@@ -2638,17 +2638,17 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .menu-selectable:hover {
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   cursor: pointer;
 }
 
 .side-menu>ul>li {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  border-bottom: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   text-align: center;
 }
 
 .side-menu>ul>li:first-child {
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
 }
 
 .menu-title {
@@ -2672,12 +2672,12 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 .right-btn-menu {
   display: none;
   background: var(--kt-bg-elevated, #2a2a2e);
-  color: white;
+  color: var(--kt-text-strong);
   position: absolute;
   min-width: 165px;
   width: auto;
   border-radius: var(--kt-radius-md, 6px);
-  border: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   box-shadow: var(--kt-shadow-lg, 0 4px 12px rgba(0, 0, 0, 0.4));
   z-index: 12;
   padding: 4px 0;
@@ -2712,7 +2712,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .right-btn-menu ul li:hover {
-  background-color: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background-color: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
 }
 
 .right-btn-menu ul li:active {
@@ -2730,13 +2730,13 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .rmb-menu-item a {
-  color: white !important;
+  color: var(--kt-text-strong) !important;
   text-decoration: none;
   width: 100%;
 }
 
 .rmb-menu-item:hover {
-  background-color: var(--kt-bg-hover, rgba(255, 255, 255, 0.08)) !important;
+  background-color: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent)) !important;
 }
 
 /*
@@ -2766,7 +2766,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 .rmb-group-entry.rmb-group-divider {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border-top: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
 }
 
 .side-menu {
@@ -2795,9 +2795,9 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
   transform: translateX(-120%);
   background: var(--color-dark-background);
   z-index: 5;
-  border-right: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border-right: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   box-shadow: var(--kt-shadow-lg, 0 4px 12px rgba(0, 0, 0, 0.4));
-  color: white;
+  color: var(--kt-text-strong);
   padding: 0px;
 }
 
@@ -2807,7 +2807,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
   align-items: center;
   flex-wrap: nowrap;
   padding: 0.5rem 0rem;
-  border-bottom: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border-bottom: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   position: sticky;
   top: 0;
@@ -2869,11 +2869,11 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .icon-btn:hover {
-  background-color: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background-color: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
 }
 
 .icon-btn:active {
-  background-color: var(--kt-bg-active, rgba(255, 255, 255, 0.12));
+  background-color: var(--kt-bg-active, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   transform: scale(0.95);
 }
 
@@ -2929,7 +2929,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 }
 
 .side-menu table tbody tr:hover {
-  background-color: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background-color: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
 }
 
 /* Secondary menu panels sit behind their primary side menu (z-index < 5).
@@ -2947,10 +2947,10 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 .side-menu-settings {
   position: relative;
   height: 100%;
-  border-right: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border-right: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   box-shadow: var(--kt-shadow-md, 0 2px 8px rgba(0, 0, 0, 0.3));
   background: var(--color-dark-background);
-  color: white;
+  color: var(--kt-text-strong);
   width: 100%;
   top: 0px;
   bottom: 0px;
@@ -2992,7 +2992,7 @@ body:not(.user-logged-in):not(.login-gate-bypassed) .bmenu-item-pro:hover img {
 .submenu {
   display: none;
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   border-radius: 5px;
   margin: 0;
   overflow: hidden;
@@ -3014,7 +3014,7 @@ nav {
   top: 0;
   left: 0;
   width: 100%;
-  color: #fff;
+  color: var(--kt-text-strong);
   background-color: var(--color-dark-background);
   height: 50px;
   line-height: 50px;
@@ -3038,7 +3038,7 @@ nav a.sidenav-trigger i {
 
 #layers-hover-menu-popup {
   display: none;
-  color: white;
+  color: var(--kt-text-strong);
   background: var(--color-dark-background);
   z-index: 100;
   overflow: auto;
@@ -3058,7 +3058,7 @@ nav a.sidenav-trigger i {
   border-bottom: 0;
 
   background: rgba(0, 0, 0, 0.85);
-  color: white;
+  color: var(--kt-text-strong);
 
   z-index: 99999999;
   padding: 0;
@@ -3098,7 +3098,7 @@ nav a.sidenav-trigger i {
   cursor: pointer;
   border: 0px;
   background: none;
-  color: white;
+  color: var(--kt-text-strong);
 }
 
 .colorPickButton {
@@ -3146,7 +3146,7 @@ nav a.sidenav-trigger i {
   background: var(--kt-bg-elevated);
   /* 16px: anything smaller makes iOS zoom the page on focus */
   font-size: 16px;
-  color: #f5f5f5;
+  color: var(--kt-text-primary);
   outline: none;
   box-shadow: none;
   -webkit-box-shadow: none;
@@ -3165,7 +3165,7 @@ nav a.sidenav-trigger i {
   box-shadow: 0 0 0px 1000px var(--color-dark-border) inset;
   background-color: var(--color-dark-background) !important;
   -webkit-text-fill-color: white !important;
-  color: white !important;
+  color: var(--kt-text-strong) !important;
 }
 
 .search-hilight {
@@ -3184,14 +3184,14 @@ nav a.sidenav-trigger i {
 }
 
 .search-result:hover {
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   cursor: pointer;
 }
 
 .search-result-limit {
   padding: 4px 10px;
   font-size: 0.8em;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   text-align: center;
   border-bottom: 1px solid var(--color-dark-border);
 }
@@ -3501,7 +3501,7 @@ body.search-results-open #search-results {
 }
 
 .ghost-input:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   border-radius: 5px;
 }
 
@@ -3736,7 +3736,7 @@ body.search-results-open #search-results {
 
 .status-box {
   background: rgba(0, 0, 0, 0);
-  color: white;
+  color: var(--kt-text-strong);
   font-family: 'Open Sans', Times, serif;
   font-size: 28px;
   position: absolute;
@@ -3922,7 +3922,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--kt-text-strong) 50%, transparent);
   padding: 4px 0 2px;
   width: 100%;
   flex-shrink: 0;
@@ -3938,7 +3938,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
 
 .utility-section-divider {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   margin: 6px 0;
   width: 100%;
   flex-shrink: 0;
@@ -4037,7 +4037,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
   width: 100%;
   text-align: center;
   font-size: 11px;
-  color: white;
+  color: var(--kt-text-strong);
   pointer-events: none;
   background: none;
   z-index: 1000;
@@ -4060,7 +4060,7 @@ body.drawer-mode:not(.is-mobile-mode) footer#nav-footer {
 }
 
 #datetime-input-tb {
-  color: white;
+  color: var(--kt-text-strong);
   font-family: 'Open Sans', sans-serif;
 
   height: 0px !important;
@@ -4139,7 +4139,7 @@ input:focus {
   top: 5px;
   font-size: 2em;
   background: var(--color-dark-background);
-  color: white;
+  color: var(--kt-text-strong);
   border: 0;
   line-height: 1;
   padding: 4px 8px;
@@ -4295,7 +4295,7 @@ input:focus {
 
 #help-text .help-tips {
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
   border-left: 3px solid var(--color-primary);
   border-radius: 0 4px 4px 0;
 }
@@ -4332,7 +4332,7 @@ input:focus {
   padding: 1px 7px;
   font-family: 'Roboto Mono', monospace;
   font-size: 0.85em;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
   border: 1px solid var(--color-dark-border);
   border-bottom-width: 2px;
   border-radius: 4px;
@@ -4393,11 +4393,11 @@ input:focus {
 #loader {
   background: var(--colorBlack);
   cursor: default;
-  color: white;
+  color: var(--kt-text-strong);
   position: absolute;
   padding: 10px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   width: 250px;
   height: 50px;
   top: 0;
@@ -4473,12 +4473,12 @@ input:focus {
   display: none;
   background: var(--color-dark-background) !important;
   cursor: default;
-  color: white;
+  color: var(--kt-text-strong);
   position: absolute;
   text-align: center;
   padding: 10px;
   border-radius: var(--kt-radius-md, 6px);
-  border: 1px solid var(--kt-border-default, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--kt-border-default, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   box-shadow: var(--kt-shadow-lg, 0 4px 12px rgba(0, 0, 0, 0.4));
   pointer-events: none;
   z-index: 0;
@@ -4512,7 +4512,7 @@ input:focus {
 
 #sensor-selected-container:hover,
 #datetime-text:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 #toast-container {
@@ -4567,7 +4567,7 @@ body.search-results-open #toast-container {
   max-width: calc(100% - 4rem);
   text-align: left;
   font-size: 14px;
-  color: white;
+  color: var(--kt-text-strong);
   pointer-events: none;
   background: none;
   z-index: 1000;
@@ -4582,26 +4582,26 @@ body.search-results-open #toast-container {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--kt-text-strong) 30%, transparent);
   border-radius: var(--kt-radius-full, 9999px);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.55);
+  background: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:active {
-  background: rgba(255, 255, 255, 0.7);
+  background: color-mix(in srgb, var(--kt-text-strong) 70%, transparent);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
   border-radius: var(--kt-radius-full, 9999px);
 }
 
@@ -4670,7 +4670,7 @@ a:hover {
 
 /* Keyboard selected search result */
 .search-result--selected {
-  background: var(--kt-bg-active, rgba(255, 255, 255, 0.12));
+  background: var(--kt-bg-active, color-mix(in srgb, var(--kt-text-strong) 12%, transparent));
   outline: 1px solid var(--kt-border-strong, #616161);
 }
 
@@ -4683,7 +4683,7 @@ a:hover {
   font-weight: 600;
   letter-spacing: 0.5px;
   background: var(--kt-bg-surface, #424242);
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   margin-right: 8px;
   /*
    * Minimum width sized to the field codes ("MISSILE"/"NORAD") so those badges
@@ -4717,7 +4717,7 @@ a:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 0.9em;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 /* Focus-visible for keyboard navigation */
@@ -4733,14 +4733,14 @@ a:hover {
 /* Custom focus for drawer items */
 .drawer-item:focus-visible {
   outline: none;
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   box-shadow: inset 3px 0 0 var(--kt-text-accent, #dd382f);
 }
 
 /* Custom focus for utility icons */
 .drawer-utility-icon:focus-visible {
   outline: none;
-  background: var(--kt-bg-hover, rgba(255, 255, 255, 0.08));
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
   box-shadow: 0 0 0 2px var(--kt-text-accent, #dd382f);
   border-radius: var(--kt-radius-sm, 4px);
 }
@@ -4863,7 +4863,7 @@ ul li {
   text-align: center;
   border-radius: var(--kt-radius-md, 6px);
   box-shadow: var(--kt-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.5));
-  border: 1px solid var(--kt-border-subtle, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--kt-border-subtle, color-mix(in srgb, var(--kt-text-strong) 5%, transparent));
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);

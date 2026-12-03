@@ -16,7 +16,7 @@
 }
 
 .sc-constellation-list .menu-selectable:hover {
-  background-color: rgba(255, 255, 255, 0.09);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 9%, transparent);
 }
 
 /* Stats row (inside a v13 section card) */
@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   font-size: 0.85rem;
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 /* Results table (inside a v13 section card) */

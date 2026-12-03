@@ -593,6 +593,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 310 },
   },
   {
+    configKey: 'ThemeSwitcher',
+    ossImport: () => import('./theme-switcher/theme-switcher'),
+    ossClassName: 'ThemeSwitcher',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
     configKey: 'GraticuleToggle',
     ossImport: () => import('./graticule-toggle/graticule-toggle'),
     ossClassName: 'GraticuleToggle',

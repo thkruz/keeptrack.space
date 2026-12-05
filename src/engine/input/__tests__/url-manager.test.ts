@@ -22,8 +22,8 @@ function mockWindowLocation(url: string) {
 
 describe('UrlManager_class', () => {
   afterEach(() => {
-    window.history.replaceState(null, '', '/');
     vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   // Tests that URL parameters with valid satellite and search values are parsed correctly
@@ -252,14 +252,14 @@ describe('UrlManager_class', () => {
       throw new Error('SelectedSatelliteManager is null');
     }
     selectedSatelliteManager.selectSat = vi.fn();
-    catalogManagerInstance.sccNum2Id = (objNum: number) => objNum;
+    catalogManagerInstance.sccNum2Id = (objNum: number | string) => (Number.isNaN(Number(objNum)) ? null : Number(objNum));
     uiManagerInstance.doSearch = vi.fn();
     uiManagerInstance.searchManager.hideResults = vi.fn();
 
     UrlManager.parseGetVariables(settingsManager);
     EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
 
-    expect(selectedSatelliteManager.selectSat).not.toHaveBeenCalledWith(expectedSelectedSat);
+    expect(selectedSatelliteManager.selectSat).not.toHaveBeenCalled();
     expect(uiManagerInstance.doSearch).toHaveBeenCalledWith(expectedCurrentSearch);
     expect(timeManagerInstance.propRate).toBe(expectedPropRate);
     expect(timeManagerInstance.staticOffset).not.toBe(expectedStaticOffset);

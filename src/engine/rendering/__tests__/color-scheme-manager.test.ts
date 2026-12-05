@@ -692,12 +692,12 @@ describe('ColorSchemeManager Block 2', () => {
   });
 
   // Dealing with color scheme changes during active searches or watchlist views
-  it('should revert to default color scheme when search is empty and watchlist is not active', () => {
+  it('should stop using the group color scheme when search is empty and watchlist is not active', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
     const mockDotsManager = { buffers: { color: null, pickability: null } };
     const mockUiManager = { searchManager: { getCurrentSearch: vi.fn().mockReturnValue('') }, toast: vi.fn() };
-    const mockCatalogManager = { numObjects: 10, satCruncherThread: { worker: { postMessage: vi.fn() } } };
+    const mockCatalogManager = { numObjects: 0, objectCache: [], satCruncherThread: { worker: { postMessage: vi.fn() } } };
     const mockWatchlistMenu = { style: { transform: 'translateX(-100px)' } };
 
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(mockRenderer as unknown as WebGLRenderer);
@@ -714,7 +714,12 @@ describe('ColorSchemeManager Block 2', () => {
     renderer.glInit();
 
     colorSchemeManager.init(renderer);
-    colorSchemeManager.currentColorScheme = 'notDefault' as unknown as ColorScheme;
+    const validScheme = Object.values(colorSchemeManager.colorSchemeInstances)[0];
+    const debugSpy = vi.spyOn(errorManagerInstance, 'debug').mockImplementation(() => undefined);
+    window.settingsManager.dotsOnScreen = 0;
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ hoveringSat: -1 } as never);
+
+    colorSchemeManager.currentColorScheme = validScheme;
     colorSchemeManager.colorData = new Float32Array([1, 2, 3, 4, 5]);
     colorSchemeManager.pickableData = new Int8Array(5);
     colorSchemeManager.isUseGroupColorScheme = true;
@@ -724,7 +729,33 @@ describe('ColorSchemeManager Block 2', () => {
     colorSchemeManager.calculateColorBuffers();
 
     // Assert
+    expect(debugSpy).not.toHaveBeenCalled();
     expect(colorSchemeManager.isUseGroupColorScheme).toBe(false);
+    expect(colorSchemeManager.currentColorScheme).toBe(validScheme);
+  });
+
+  it('should replace an invalid color scheme with the default one', () => {
+    const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
+    const mockCatalogManager = { numObjects: 0, objectCache: [], satCruncherThread: { worker: { postMessage: vi.fn() } } };
+
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ buffers: { color: null, pickability: null } } as unknown as DotsManager);
+    vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(mockCatalogManager as unknown as CatalogManager);
+    const debugSpy = vi.spyOn(errorManagerInstance, 'debug').mockImplementation(() => undefined);
+    window.settingsManager.dotsOnScreen = 0;
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ hoveringSat: -1 } as never);
+
+    const colorSchemeManager = new ColorSchemeManager();
+
+    colorSchemeManager.init(mockRenderer as unknown as WebGLRenderer);
+    colorSchemeManager.currentColorScheme = 'notDefault' as unknown as ColorScheme;
+    colorSchemeManager.colorData = new Float32Array([1, 2, 3, 4, 5]);
+    colorSchemeManager.pickableData = new Int8Array(5);
+    colorSchemeManager.isUseGroupColorScheme = false;
+    colorSchemeManager.setColorScheme = vi.fn();
+
+    colorSchemeManager.calculateColorBuffers();
+
+    expect(debugSpy).not.toHaveBeenCalled();
     expect(colorSchemeManager.currentColorScheme).toBe(Object.values(colorSchemeManager.colorSchemeInstances)[0]);
   });
 

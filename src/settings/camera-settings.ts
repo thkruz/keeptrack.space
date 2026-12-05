@@ -139,10 +139,6 @@ export class CameraSettings {
 
   // Touch-specific settings
   /**
-   * @deprecated Use momentumDamping / touchMomentumDamping instead.
-   */
-  touchCameraDecayFactor = 2;
-  /**
    * Base speed for touch camera rotation. Higher than mouse because
    * touch movements are coarser.
    */

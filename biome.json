@@ -245,5 +245,5 @@
       }
     }
   },
-  "plugins": ["./biome-plugins/require-unicode-regexp.grit", "./biome-plugins/first-party-plugin-api-imports.grit"]
+  "plugins": ["./biome-plugins/require-unicode-regexp.grit", "./biome-plugins/first-party-plugin-api-imports.grit", "./biome-plugins/engine-no-app-imports.grit"]
 }

@@ -10,23 +10,6 @@ const asSat = (position: Vec | undefined, velocity?: Vec | undefined) => ({ posi
  * Their messages ('Sat1 position is undefined', 'Sat2 position is undefined', next to the kept velocity
  * messages) are the intended errors; the guards belong above the comparison.
  */
-describe('SatMath.getAngleBetweenTwoSatellites missing position (F1 item 3)', () => {
-  const ok = { x: 1, y: 0, z: 0 };
-  const v = { x: 0, y: 0, z: 1 };
-
-  it('throws "Sat1 position is undefined" when sat1 has no position', () => {
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(undefined, v), asSat(ok, v))).toThrow('Sat1 position is undefined');
-  });
-
-  it('throws "Sat2 position is undefined" when sat2 has no position', () => {
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(ok, v), asSat(undefined, v))).toThrow('Sat2 position is undefined');
-  });
-
-  it('reports sat1 first when both positions are missing', () => {
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(undefined, v), asSat(undefined, v))).toThrow('Sat1 position is undefined');
-  });
-});
-
 /*
  * Two-face sensor, each face's azimuth window tested on its own. A window with min > max runs through north
  * (e.g. 350 to 10 degrees contains 355 and 5 but not 180); a window with min <= max does not

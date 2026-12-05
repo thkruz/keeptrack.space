@@ -42,6 +42,11 @@ export class PluginRegistry {
     return !!this.instance_.loadedPlugins.find((plugin) => plugin.id === pluginName);
   }
 
+  /** Returns the loaded plugin with this id, or null. Plugins use `requirePlugin_` / `optionalPlugin_` instead. */
+  static getPluginById(id: string): KeepTrackPlugin | null {
+    return this.instance_.loadedPlugins.find((plugin) => plugin.id === id) ?? null;
+  }
+
   /**
    * Retrieves a plugin by its name.
    *

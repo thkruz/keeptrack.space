@@ -57,7 +57,6 @@ export {
   /** Base class every plugin extends. Capabilities are opt-in getters (`getBottomIconConfig()`, `getSideMenuConfig()`, ...). */
   KeepTrackPlugin,
 } from '@app/engine/plugins/base-plugin';
-
 /** Capability config types returned by the plugin's getters. */
 export {
   /** Return type of `getBottomIconConfig()`: the drawer icon. */
@@ -101,6 +100,8 @@ export {
   /** Utility-strip group for icons placed with `IconPlacement.UTILITY_ONLY`. */
   UtilityGroup,
 } from '@app/engine/plugins/core/plugin-capabilities';
+/** Plugin dependencies by id: augment `PluginApiMap` to expose a plugin to `requirePlugin_` / `optionalPlugin_`. */
+export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 
 /** Top-menu plugin base class. */
 export {

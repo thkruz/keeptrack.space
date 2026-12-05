@@ -29,7 +29,7 @@ import { KeepTrackPlugin } from './base-plugin';
 
 export abstract class TopMenuPlugin extends KeepTrackPlugin {
   id: string = '';
-  protected dependencies_ = [TopMenu.name];
+  protected dependencies_ = ['TopMenu'];
 
   protected image: string = ''; // Override in subclass
   protected tooltipText: string = 'Tooltip Text'; // Override in subclass

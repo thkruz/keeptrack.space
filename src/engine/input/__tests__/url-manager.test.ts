@@ -11,44 +11,32 @@ import { BaseObject, CatalogSource } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 /**
- * Mock window.location for testing using vi.stubGlobal
- * Note: These tests may need refactoring as JSDOM's window.location is non-configurable
- * and may not properly reflect the stubbed global.location value.
+ * Point JSDOM's window.location at the given URL. location itself is non-configurable,
+ * but history.replaceState changes search/hash/pathname, which is all UrlManager reads.
  */
 function mockWindowLocation(url: string) {
   const urlObj = new URL(url);
 
-  vi.stubGlobal('location', {
-    href: urlObj.href,
-    origin: urlObj.origin,
-    protocol: urlObj.protocol,
-    host: urlObj.host,
-    hostname: urlObj.hostname,
-    port: urlObj.port,
-    pathname: urlObj.pathname,
-    search: urlObj.search,
-    hash: urlObj.hash,
-    ancestorOrigins: [],
-    assign: vi.fn(),
-    reload: vi.fn(),
-    replace: vi.fn(),
-    toString: () => urlObj.href,
-  });
+  window.history.replaceState(null, '', `${urlObj.pathname}${urlObj.search}${urlObj.hash}`);
 }
 
 describe('UrlManager_class', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   // Tests that URL parameters with valid satellite and search values are parsed correctly
-  // TODO: These tests need refactoring - JSDOM's window.location is non-configurable in Vitest
-  // Consider refactoring UrlManager to accept location as a dependency for better testability
-  it.skip('should_parse_valid_satellite_and_search_params', () => {
+  it('should_parse_valid_satellite_and_search_params', () => {
     const url = 'http://localhost:5544/?sat=25544&search=ISS&rate=1.0&date=1630512000000';
 
     setupStandardEnvironment([SelectSatManager]);
     mockWindowLocation(url);
+    // search= is skipped when the UI is disabled, which the standard environment does
+    settingsManager.disableUI = false;
+    // No cruncher worker to wait for, and a non-empty result list so no 'nothing found' toast
+    ServiceLocator.getCatalogManager().satCruncherThread = null as never;
+    settingsManager.lastSearchResults = [1] as never;
 
     const expectedSelectedSat = 25544;
     const expectedCurrentSearch = 'ISS';
@@ -71,7 +59,7 @@ describe('UrlManager_class', () => {
     }
 
     selectedSatelliteManager.selectSat = vi.fn();
-    catalogManagerInstance.sccNum2Id = (objNum: number) => objNum;
+    catalogManagerInstance.sccNum2Id = ((objNum: string) => Number(objNum)) as never;
     uiManagerInstance.doSearch = vi.fn();
     uiManagerInstance.searchManager.hideResults = vi.fn();
 
@@ -90,8 +78,7 @@ describe('UrlManager_class', () => {
   });
 
   // Tests that intldes parameter with valid value is parsed correctly
-  // TODO: Needs refactoring for Vitest - see test above
-  it.skip('test_parse_valid_params', () => {
+  it('test_parse_valid_params', () => {
     const url = 'http://localhost:5544/?intldes=1988-064A';
 
     setupStandardEnvironment([SelectSatManager]);
@@ -126,8 +113,7 @@ describe('UrlManager_class', () => {
   });
 
   // Tests that URL parameters valid but satellite not found
-  // TODO: Needs refactoring for Vitest - see test above
-  it.skip('test_parse_valid_params_sat_not_found', () => {
+  it('test_parse_valid_params_sat_not_found', () => {
     const url = 'http://localhost:5544/?intldes=1988-064A';
 
     setupStandardEnvironment([SelectSatManager]);
@@ -161,8 +147,7 @@ describe('UrlManager_class', () => {
   });
 
   // Tests that URL parameters valid but satellite not found2
-  // TODO: Needs refactoring for Vitest - see test above
-  it.skip('test_parse_valid_params_sat_not_found2', () => {
+  it('test_parse_valid_params_sat_not_found2', () => {
     const url = 'http://localhost:5544/?sat=99999';
 
     setupStandardEnvironment([SelectSatManager]);
@@ -236,12 +221,16 @@ describe('UrlManager_class', () => {
   });
 
   // Tests that URL parameters with invalid parameters are not parsed
-  // TODO: Needs refactoring for Vitest - see test above
-  it.skip('test_parse_invalid_params', () => {
+  it('test_parse_invalid_params', () => {
     const url = 'http://localhost:5544/?sat=invalid&search=ISS&rate=invalid&date=invalid';
 
     setupStandardEnvironment([SelectSatManager]);
     mockWindowLocation(url);
+    // search= is skipped when the UI is disabled, which the standard environment does
+    settingsManager.disableUI = false;
+    // No cruncher worker to wait for, and a non-empty result list so no 'nothing found' toast
+    ServiceLocator.getCatalogManager().satCruncherThread = null as never;
+    settingsManager.lastSearchResults = [1] as never;
 
     const expectedSelectedSat = 25544;
     const expectedCurrentSearch = 'ISS';
@@ -263,14 +252,14 @@ describe('UrlManager_class', () => {
       throw new Error('SelectedSatelliteManager is null');
     }
     selectedSatelliteManager.selectSat = vi.fn();
-    catalogManagerInstance.sccNum2Id = (objNum: number) => objNum;
+    catalogManagerInstance.sccNum2Id = (objNum: number | string) => (Number.isNaN(Number(objNum)) ? null : Number(objNum));
     uiManagerInstance.doSearch = vi.fn();
     uiManagerInstance.searchManager.hideResults = vi.fn();
 
     UrlManager.parseGetVariables(settingsManager);
     EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
 
-    expect(selectedSatelliteManager.selectSat).not.toHaveBeenCalledWith(expectedSelectedSat);
+    expect(selectedSatelliteManager.selectSat).not.toHaveBeenCalled();
     expect(uiManagerInstance.doSearch).toHaveBeenCalledWith(expectedCurrentSearch);
     expect(timeManagerInstance.propRate).toBe(expectedPropRate);
     expect(timeManagerInstance.staticOffset).not.toBe(expectedStaticOffset);

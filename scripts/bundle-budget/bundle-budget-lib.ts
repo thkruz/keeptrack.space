@@ -70,7 +70,12 @@ export const measureDist = (dist: string): BundleSizes => {
     sizes.totalJsBrotli += br(b);
   }
   sizes.transferGzip = sizes.totalJsGzip;
-  for (const f of [...css, ...html]) {
+  // Shipped JavaScript outside dist/js (Pro auth popup callback, service worker, settings, wasm loaders) counts
+  // toward the transfer estimate; totalJs* stays scoped to dist/js.
+  const jsDir = path.join(dist, 'js') + path.sep;
+  const otherJs = walk(dist).filter((f) => f.endsWith('.js') && !f.startsWith(jsDir));
+
+  for (const f of [...otherJs, ...css, ...html]) {
     const b = fs.readFileSync(f);
 
     sizes.transferGzip += gz(b);

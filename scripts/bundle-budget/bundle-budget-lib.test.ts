@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type BundleSizes, budgetFor, findViolations } from './bundle-budget-lib';
+import { type BundleSizes, budgetFor, findViolations, measureDist } from './bundle-budget-lib';
 
 const base: BundleSizes = {
   entryJsBytes: 6_000_000, entryJsGzip: 1_500_000, entryJsBrotli: 1_200_000,
@@ -25,5 +28,22 @@ describe('bundle budget', () => {
 
   it('fails when css appears from a zero baseline', () => {
     expect(findViolations({ ...base, cssBytes: 1 }, base, 0.02).map((x) => x.metric)).toEqual(['cssBytes']);
+  });
+
+  it('counts shipped JavaScript outside dist/js in the transfer estimate only', () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-'));
+
+    fs.mkdirSync(path.join(dist, 'js'));
+    fs.mkdirSync(path.join(dist, 'auth'));
+    fs.writeFileSync(path.join(dist, 'index.html'), '<script src="./js/main.abc.js"></script>');
+    fs.writeFileSync(path.join(dist, 'js', 'main.abc.js'), 'console.log(1);');
+    const before = measureDist(dist);
+
+    fs.writeFileSync(path.join(dist, 'auth', 'popup-callback.def.js'), 'x'.repeat(5000) + Math.random());
+    const after = measureDist(dist);
+
+    fs.rmSync(dist, { recursive: true, force: true });
+    expect(after.totalJsBytes).toBe(before.totalJsBytes);
+    expect(after.transferGzip).toBeGreaterThan(before.transferGzip);
   });
 });

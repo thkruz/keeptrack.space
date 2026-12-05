@@ -32,9 +32,9 @@ import './engine/ui/menu-v13.css'; // v13+ menu UI standard (opt-in via .kt-ui-v
 import './engine/ui/theme-form-controls.css'; // global brand theming for native form controls
 import 'requestidlecallback-polyfill';
 
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import logoPrimaryPng from '@public/img/logo-primary.png';
 import logoSecondaryPng from '@public/img/logo-secondary.png';
-
 import { CatalogLoader } from './app/data/catalog-loader';
 import { CatalogManager } from './app/data/catalog-manager';
 import { GroupsManager } from './app/data/groups-manager';
@@ -327,9 +327,9 @@ theodore.kruczek at gmail dot com.
 
     let errorHtml = '';
 
-    errorHtml += error?.message ? `${error.message}<br>` : '';
+    errorHtml += error?.message ? `${escapeHtml(error.message)}<br>` : '';
     errorHtml += error?.lineNumber ? `${t7e('errorMsgs.Boot.line').replace('{line}', String(error.lineNumber))}<br>` : '';
-    errorHtml += error?.stack ? `${error.stack}<br>` : '';
+    errorHtml += error?.stack ? `${escapeHtml(error.stack)}<br>` : '';
     const LoaderText = getEl('loader-text');
 
     if (LoaderText) {

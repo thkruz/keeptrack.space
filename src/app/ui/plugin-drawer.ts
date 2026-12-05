@@ -52,6 +52,7 @@ import {
   updatePhoneLinkState,
 } from './plugin-drawer-helpers';
 import './plugin-drawer.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 /** Rect of the visible satellite info box, in viewport px. */
 type FooterInfoBox = { left: number; top: number; right: number };
@@ -234,7 +235,7 @@ export class PluginDrawer {
       logoEl.href = 'https://keeptrack.space';
       logoEl.target = '_blank';
       logoEl.rel = 'noopener noreferrer';
-      logoEl.innerHTML = `<img src="${settingsManager.navBarLogoUrl}" alt="KeepTrack" />`;
+      logoEl.innerHTML = `<img src="${escapeHtml(settingsManager.navBarLogoUrl)}" alt="KeepTrack" />`;
     }
 
     const navWrapper = getEl('nav-wrapper', true);

@@ -17,6 +17,7 @@ import satellitePng from '@public/img/icons/satellite.png';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface DiscvrResponse {
   centroid_coordinates: {
@@ -301,7 +302,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     const listEl = getEl('sat-photo-dscovr-list', true);
 
     if (listEl) {
-      listEl.innerHTML = `<div class="kt-note">${text}</div>`;
+      listEl.innerHTML = `<div class="kt-note">${escapeHtml(text)}</div>`;
     }
   }
 }

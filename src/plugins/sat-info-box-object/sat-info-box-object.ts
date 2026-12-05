@@ -576,10 +576,10 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    launchPadElement.innerHTML = site.launchPad;
+    launchPadElement.innerHTML = escapeHtml(site.launchPad);
 
     if (site.wikiUrl) {
-      launchSiteElement.innerHTML = `<a class="iframe" href="${site.wikiUrl}">${site.site}</a>`;
+      launchSiteElement.innerHTML = `<a class="iframe" href="${escapeHtml(site.wikiUrl)}">${escapeHtml(site.site)}</a>`;
       launchSiteElement.classList.add('pointable');
       launchSiteElement.addEventListener('click', (e) => {
         e.preventDefault();

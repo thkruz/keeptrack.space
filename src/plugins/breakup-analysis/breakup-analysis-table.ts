@@ -283,8 +283,8 @@ export const buildFragmentTable = (sats: Satellite[], opts: FragmentTableOptions
     const tag = isDecayed ? html` <span class="ba-decayed-tag">${labels.likelyDecayedTag}</span>` : '';
 
     rows += html`
-      <tr class="${rowClass}" data-scc="${sat.sccNum}">
-        <td>${sat.sccNum}</td>
+      <tr class="${rowClass}" data-scc="${escapeHtml(sat.sccNum)}">
+        <td>${escapeHtml(sat.sccNum)}</td>
         <td class="ba-cell-left">${escapeHtml(sat.name)}${tag}</td>
         <td>${sat.getTypeString()}</td>
         <td>${sat.perigee.toFixed(0)}</td>

@@ -17,6 +17,7 @@ import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { keepTrackApi } from '@app/keepTrackApi';
+import { toast } from '@app/plugin-api';
 import { settingsManager } from '@app/settings/settings';
 import checkCirclePng from '@public/img/icons/check-circle.png';
 import type { User } from '@supabase/supabase-js';
@@ -392,7 +393,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
         this.saveState_();
         this.track_('onboarding_skipped', { tier: 'welcome', stepId: 'welcome' });
         this.card_?.render();
-        keepTrackApi.toast(l('toasts.restartHint'), ToastMsgType.normal);
+        toast(l('toasts.restartHint'), ToastMsgType.normal);
       }
     });
   }
@@ -596,7 +597,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
     this.state_.tiers.power = 'done';
     this.track_('onboarding_completed', { tier: 'power' });
-    keepTrackApi.toast(l('toasts.allChaptersDone'), ToastMsgType.normal);
+    toast(l('toasts.allChaptersDone'), ToastMsgType.normal);
     this.pulseHamburger_();
   }
 
@@ -643,7 +644,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     const accountStep = this.buildAccountStep_();
 
     this.accountLoginCb_ = () => {
-      keepTrackApi.toast(l('toasts.accountCreated'), ToastMsgType.normal);
+      toast(l('toasts.accountCreated'), ToastMsgType.normal);
       this.track_('onboarding_account_created');
       close('acted');
     };
@@ -747,7 +748,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     this.renderChecklistMenu_();
 
     if (isCelebrate) {
-      keepTrackApi.toast(l('toasts.finished'), ToastMsgType.normal);
+      toast(l('toasts.finished'), ToastMsgType.normal);
       this.pulseHamburger_();
       // Phones: the overlay-free drawer is full width and covers the search magnifier, so leave it closed and
       // let the pulsing hamburger point at it (#383).

@@ -474,7 +474,7 @@ describe('PolarPlotPlugin gate coverage', () => {
       await flush();
 
       expect(write).toHaveBeenCalledTimes(1);
-      expect(toastSpy).toHaveBeenCalledWith(expect.any(String), ToastMsgType.normal);
+      expect(toastSpy).toHaveBeenCalledWith(expect.any(String), ToastMsgType.normal, false, undefined);
     });
 
     it('toasts a caution when the clipboard write is rejected', async () => {
@@ -486,7 +486,7 @@ describe('PolarPlotPlugin gate coverage', () => {
       p().copyImage_();
       await flush();
 
-      expect(toastSpy).toHaveBeenCalledWith(expect.any(String), ToastMsgType.caution);
+      expect(toastSpy).toHaveBeenCalledWith(expect.any(String), ToastMsgType.caution, false, undefined);
     });
   });
 });

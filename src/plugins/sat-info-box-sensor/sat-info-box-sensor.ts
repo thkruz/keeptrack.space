@@ -16,7 +16,6 @@ import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
 import { getEl, hideEl, requestIdleWrite, showEl, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from '@ootk/src/main';
@@ -431,9 +430,11 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const newPosition = SatMath.getEci(obj, timeManagerInstance.simulationTimeObj).position as { x: number; y: number; z: number };
 
     if (!newPosition || (newPosition?.x === 0 && newPosition?.y === 0 && newPosition?.z === 0)) {
-      keepTrackApi
-        .getUiManager()
-        .toast(l('values.notInOrbitToast').replace('{sccNum}', obj.sccNum).replace('{simTime}', timeManagerInstance.simulationTimeObj.toUTCString()), ToastMsgType.error, true);
+      ServiceLocator.getUiManager().toast(
+        l('values.notInOrbitToast').replace('{sccNum}', obj.sccNum).replace('{simTime}', timeManagerInstance.simulationTimeObj.toUTCString()),
+        ToastMsgType.error,
+        true
+      );
       PluginRegistry.getPlugin(SelectSatManager)!.selectSat(-1);
 
       return true;

@@ -1,7 +1,6 @@
 /* eslint-disable max-lines */
 
 import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/app/analysis/rcs-estimator';
-import { SatMath } from '@app/app/analysis/sat-math';
 import { estimateStdMagWithSource, StdMagWithSource } from '@app/app/analysis/std-mag-estimator';
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
@@ -18,7 +17,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import { SettingsManager } from '@app/settings/settings';
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
@@ -26,6 +25,9 @@ import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary'
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
+
+/** RCS (m^2) to dBsm; NaN for non-positive input (ootk throws). */
+const rcsToDbsm_ = (rcs: number): number => (rcs > 0 ? pow2db(rcs) : Number.NaN);
 
 /** Sorts right after the title header (order 0) and before the Actions section and every other section. */
 const SUMMARY_ORDER_ = 0.5;
@@ -722,7 +724,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     if (settingsManager.plugins.SatInfoBoxObject?.isEstimateRcs === false) {
       if (typeof sat.rcs === 'number' && !isNaN(sat.rcs)) {
         satRcsEl.innerHTML = `${sat.rcs} m<sup>2</sup>`;
-        satRcsEl.setAttribute('kt-tooltip', `${SatMath.pow2db(sat.rcs).toFixed(2)} dBsm`);
+        satRcsEl.setAttribute('kt-tooltip', `${rcsToDbsm_(sat.rcs).toFixed(2)} dBsm`);
       } else {
         satRcsEl.innerHTML = t7e('Common.unknown');
         satRcsEl.setAttribute('kt-tooltip', t7e('Common.unknown'));
@@ -745,7 +747,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     const formatted = `${result.rcs.toFixed(4)} m<sup>2</sup>`;
-    const dbsm = `${SatMath.pow2db(result.rcs).toFixed(2)} dBsm`;
+    const dbsm = `${rcsToDbsm_(result.rcs).toFixed(2)} dBsm`;
 
     if (result.source === 'catalog') {
       satRcsEl.innerHTML = formatted;

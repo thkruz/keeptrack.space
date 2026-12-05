@@ -55,48 +55,6 @@ describe('SatMath.checkIsInView secondary face (non-wrapping azimuth)', () => {
   });
 });
 
-describe('SatMath.findClosestApproachTime', () => {
-  const makeSat1 = () => ({
-    findClosestApproach: vi.fn(() => ({
-      offset: 1234,
-      distance: 5.5,
-      ric: { position: { x: 1, y: 2, z: 3 }, velocity: { x: 4, y: 5, z: 6 } },
-    })),
-  });
-
-  it('adapts the ootk result to the legacy shape (arrays in x, y, z order)', () => {
-    const sat1 = makeSat1();
-    const result = SatMath.findClosestApproachTime(sat1 as unknown as Satellite, {} as Satellite);
-
-    expect(result).toEqual({ offset: 1234, dist: 5.5, ric: { position: [1, 2, 3], velocity: [4, 5, 6] } });
-  });
-
-  it('defaults to a 1 day window (86400 s) with a 1 s step starting now', () => {
-    const sat1 = makeSat1();
-    const sat2 = {} as Satellite;
-    const before = Date.now();
-
-    SatMath.findClosestApproachTime(sat1 as unknown as Satellite, sat2);
-
-    const [target, start, length, step] = sat1.findClosestApproach.mock.calls[0] as unknown as [Satellite, Date, number, number];
-
-    expect(target).toBe(sat2);
-    expect(start).toBeInstanceOf(Date);
-    expect(start.getTime()).toBeGreaterThanOrEqual(before);
-    expect(start.getTime()).toBeLessThanOrEqual(Date.now());
-    expect(length).toBe(86400);
-    expect(step).toBe(1);
-  });
-
-  it('passes an explicit propagation length through unchanged', () => {
-    const sat1 = makeSat1();
-
-    SatMath.findClosestApproachTime(sat1 as unknown as Satellite, {} as Satellite, 600);
-
-    expect((sat1.findClosestApproach.mock.calls[0] as unknown as unknown[])[2]).toBe(600);
-  });
-});
-
 describe('SatMath.getAlt', () => {
   const gmst = 0 as GreenwichMeanSiderealTime;
 
@@ -245,55 +203,5 @@ describe('SatMath.estimateRcsUsingHistoricalData', () => {
     const cache = [sat('ALPHA', 'B2', 0), sat('ALPHA', 'B2', undefined), sat('ALPHA', 'B2', -3)];
 
     expect(run({ name: 'ALPHA', bus: 'B1' }, cache)).toBeNull();
-  });
-});
-
-describe('SatMath.getAngleBetweenTwoSatellites identical-position guard', () => {
-  const mk = (p: [number, number, number], v: [number, number, number]) =>
-    ({ position: { x: p[0], y: p[1], z: p[2] }, velocity: { x: v[0], y: v[1], z: v[2] } }) as unknown as Satellite;
-
-  it('returns 0/0 when both positions are identical', () => {
-    expect(SatMath.getAngleBetweenTwoSatellites(mk([1, 2, 3], [1, 0, 0]), mk([1, 2, 3], [0, 1, 0]))).toEqual({ az: 0, el: 0 });
-  });
-
-  // r = pos1 - pos2, v = vel1 - vel2, h = r x v, az = atan2(hy, hx), el = asin(hz / |h|).
-  it('differs only in z: r = (0,0,1), v = (1,0,0), h = (0,1,0) -> az 90, el 0', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([5, 5, 6], [1, 0, 0]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.az).toBeCloseTo(90, 9);
-    expect(out.el).toBeCloseTo(0, 9);
-  });
-
-  it('differs only in y: r = (0,1,0), v = (1,0,0), h = (0,0,-1) -> el -90', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([5, 6, 5], [1, 0, 0]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.el).toBeCloseTo(-90, 9);
-  });
-
-  it('differs only in x: r = (1,0,0), v = (0,1,0), h = (0,0,1) -> el +90', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([6, 5, 5], [0, 1, 0]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.el).toBeCloseTo(90, 9);
-  });
-
-  it('x equal, y and z differ: r = (0,1,1), v = (1,0,0), h = (0,1,-1) -> az 90, el -45', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([5, 6, 6], [1, 0, 0]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.az).toBeCloseTo(90, 9);
-    expect(out.el).toBeCloseTo(-45, 9);
-  });
-
-  it('y equal, x and z differ: r = (1,0,1), v = (0,1,0), h = (-1,0,1) -> az 180, el 45', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([6, 5, 6], [0, 1, 0]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.az).toBeCloseTo(180, 9);
-    expect(out.el).toBeCloseTo(45, 9);
-  });
-
-  it('z equal, x and y differ: r = (1,1,0), v = (0,0,1), h = (1,-1,0) -> az -45, el 0', () => {
-    const out = SatMath.getAngleBetweenTwoSatellites(mk([6, 6, 5], [0, 0, 1]), mk([5, 5, 5], [0, 0, 0]));
-
-    expect(out.az).toBeCloseTo(-45, 9);
-    expect(out.el).toBeCloseTo(0, 9);
   });
 });

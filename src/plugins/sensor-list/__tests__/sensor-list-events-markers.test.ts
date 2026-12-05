@@ -5,7 +5,6 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
@@ -85,7 +84,7 @@ describe('SensorListPlugin context menu, events and markers', () => {
 
     beforeEach(() => {
       lookAt = vi.fn();
-      vi.spyOn(keepTrackApi, 'getMainCamera').mockReturnValue({ lookAtLatLon: lookAt } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ lookAtLatLon: lookAt } as never);
       plugin.addJs();
     });
 

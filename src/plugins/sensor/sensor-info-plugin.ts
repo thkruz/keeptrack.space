@@ -10,7 +10,6 @@ import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-m
 import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { t7e } from '@app/locales/keys';
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
@@ -255,7 +254,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
           return;
         }
 
-        keepTrackApi.getLineManager().createSensorToMoon(ServiceLocator.getSensorManager().currentSensors[0]);
+        ServiceLocator.getLineManager().createSensorToMoon(ServiceLocator.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('removeLineToMoon'));
@@ -296,7 +295,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
           return;
         }
 
-        keepTrackApi.getLineManager().createSensorToSun(ServiceLocator.getSensorManager().currentSensors[0]);
+        ServiceLocator.getLineManager().createSensorToSun(ServiceLocator.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('removeLineToSun'));

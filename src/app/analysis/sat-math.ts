@@ -38,11 +38,9 @@ import {
   geodeticSurfaceNormal,
   Kilometers,
   KilometersPerSecond,
-  linearDistance,
   MILLISECONDS_TO_DAYS,
   MINUTES_PER_DAY,
   Sun as OotkSun,
-  pow2db as ootkPow2db,
   PosVel,
   RAD2DEG,
   Radians,
@@ -61,9 +59,7 @@ import {
 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import numeric from 'numeric';
-import { EciArr3 } from '../../engine/core/interfaces';
 import type { Sun } from '../../engine/rendering/draw-manager/sun';
-import { DISTANCE_TO_SUN } from '../../engine/utils/constants';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { jday, lon2yaw } from '../../engine/utils/transforms';
 
@@ -106,19 +102,6 @@ function isSimilarNameWithRcs_(sat: Satellite, satInput: Satellite): boolean {
 export const GROUND_SITE_MAX_ALT_KM = 10;
 
 export abstract class SatMath {
-  /**
-   * Converts a power-like ratio (e.g. RCS in m^2) to decibels (10 log10).
-   * @param power The power-like quantity to convert.
-   * @deprecated Use pow2db() from ootk instead.
-   */
-  static pow2db(power: number) {
-    if (power <= 0) {
-      return Number.NaN; // KeepTrack returns NaN instead of throwing
-    }
-
-    return ootkPow2db(power);
-  }
-
   /**
    * Calculates the altitude of a satellite at a given time using its TLE and the current time.
    * @param tle1 The first line of the TLE.
@@ -471,52 +454,6 @@ export abstract class SatMath {
   }
 
   /**
-   * Calculates the distance between two objects in ECI coordinates.
-   * @param obj1 The first object's ECI coordinates.
-   * @param obj2 The second object's ECI coordinates.
-   * @returns The distance between the two objects in kilometers.
-   * @deprecated Use linearDistance() from ootk instead.
-   */
-  static distance(obj1: TemeVec3, obj2: TemeVec3): Kilometers {
-    return linearDistance(obj1, obj2);
-  }
-
-  /**
-   * Finds the closest approach time between two satellites based on their positions and velocities.
-   * @param sat1 The first satellite object.
-   * @param sat2 The second satellite object.
-   * @param propLength The length of time to propagate the satellite positions (in seconds). Defaults to 1 day (1440 * 60 seconds).
-   * @returns An object containing the offset time (in milliseconds), the distance between the satellites (in kilometers), and the relative position and velocity vectors in RIC
-   * coordinates.
-   */
-  /**
-   * @deprecated Use sat1.findClosestApproach(sat2, startDate, duration, stepSize) instead.
-   */
-  static findClosestApproachTime(
-    sat1: Satellite,
-    sat2: Satellite,
-    propLength?: number
-  ): {
-    offset: number;
-    dist: number;
-    ric: { position: [number, number, number]; velocity: [number, number, number] };
-  } {
-    propLength ??= 1440 * 60; // 1 Day (in seconds)
-
-    const result = sat1.findClosestApproach(sat2, new Date(), propLength, 1);
-
-    // Adapt result format for backward compatibility
-    return {
-      offset: result.offset,
-      dist: result.distance,
-      ric: {
-        position: [result.ric.position.x, result.ric.position.y, result.ric.position.z],
-        velocity: [result.ric.velocity.x, result.ric.velocity.y, result.ric.velocity.z],
-      },
-    };
-  }
-
-  /**
    * Calculates the altitude of a satellite given its position in ECI coordinates and the Greenwich Mean Sidereal Time (GMST).
    * @param positionEci The position of the satellite in ECI coordinates.
    * @param gmst The Greenwich Mean Sidereal Time (GMST).
@@ -585,49 +522,6 @@ export abstract class SatMath {
   }
 
   /**
-   * Calculates the azimuth and elevation angles between two satellites based on their positions and velocities.
-   * @deprecated Use sat1.angleTo(sat2, date) instead. Note: this method uses pre-propagated positions,
-   * while the ootk method propagates to the specified date.
-   */
-  static getAngleBetweenTwoSatellites(sat1: Satellite, sat2: Satellite): { az: number; el: number } {
-    const { position: pos1, velocity: vel1 } = sat1;
-    const { position: pos2, velocity: vel2 } = sat2;
-
-    if (typeof pos1 === 'undefined') {
-      throw new Error('Sat1 position is undefined');
-    }
-    if (typeof pos2 === 'undefined') {
-      throw new Error('Sat2 position is undefined');
-    }
-
-    // Check if positions are identical
-    if (pos1.x === pos2.x && pos1.y === pos2.y && pos1.z === pos2.z) {
-      return { az: 0, el: 0 };
-    }
-
-    if (typeof vel1 === 'undefined') {
-      throw new Error('Sat1 velocity is undefined');
-    }
-    if (typeof vel2 === 'undefined') {
-      throw new Error('Sat2 velocity is undefined');
-    }
-
-    const r1 = vec3.fromValues(pos1.x, pos1.y, pos1.z);
-    const r2 = vec3.fromValues(pos2.x, pos2.y, pos2.z);
-    const v1 = vec3.fromValues(vel1.x, vel1.y, vel1.z);
-    const v2 = vec3.fromValues(vel2.x, vel2.y, vel2.z);
-    const r = vec3.sub(vec3.create(), r1, r2);
-    const v = vec3.sub(vec3.create(), v1, v2);
-    const rcrossv = vec3.cross(vec3.create(), r, v);
-    const rcrossvmag = vec3.length(rcrossv);
-
-    const az = Math.atan2(rcrossv[1], rcrossv[0]) * RAD2DEG;
-    const el = Math.asin(rcrossv[2] / rcrossvmag) * RAD2DEG;
-
-    return { az, el };
-  }
-
-  /**
    * Angle at sat2 between the direction to the Sun and the direction to sat1, in radians.
    * @deprecated Use sat1.sunAngleTo(sat2, sunPosition, date) instead. Note: this method uses pre-propagated
    * positions, while the ootk method propagates to the specified date.
@@ -653,25 +547,6 @@ export abstract class SatMath {
     const sat2ToSat1 = vec3.fromValues(pos1.x - pos2.x, pos1.y - pos2.y, pos1.z - pos2.z);
 
     return vec3.angle(sat2ToSun, sat2ToSat1);
-  }
-
-  /**
-   * Calculates the direction of a satellite's movement based on its current position and position 5 and 10 seconds in the future.
-   * @param sat The satellite object.
-   * @param simulationTime The current simulation time.
-   * @returns A string indicating the direction of the satellite's movement ('N' for north, 'S' for south, or 'Error' if there was an error in the calculation).
-   */
-  /**
-   * @deprecated Use sat.getDirection() instead.
-   */
-  static getDirection(sat: Satellite, simulationTime: Date): string {
-    try {
-      return sat.getDirection(simulationTime);
-    } catch (e) {
-      errorManagerInstance.log(`Sat Direction Calculation Error: ${e}`);
-
-      return 'Error';
-    }
   }
 
   /**
@@ -858,82 +733,6 @@ export abstract class SatMath {
     const positionEcf = eci2ecef(positionEci, gmst);
 
     return ecefRad2rae(sensor.llaRad(), positionEcf);
-  }
-
-  /**
-   * Calculates the direction of the sun in the sky based on the Julian date.
-   * The function returns an array of three numbers representing the x, y, and z components of the sun's direction vector.
-   * @param jd Julian Day
-   * @returns ECI position of the Sun
-   * @deprecated For new code, use Sun.position(epoch) from ootk which returns a Vector3D.
-   * This function is retained for caching compatibility with KeepTrack's scene.
-   */
-  static getSunDirection(jd: number): EciArr3 {
-    if (!jd) {
-      throw new Error('Julian date is required');
-    }
-
-    // Get the sun from the scene to access the cache
-    const sun = ServiceLocator.getScene().sun;
-
-    if (jd === sun?.sunDirectionCache.jd) {
-      return sun.sunDirectionCache.sunDirection;
-    }
-
-    const n = jd - 2451545;
-    let L = 280.46 + 0.9856474 * n; // mean longitude of sun
-    let g = 357.528 + 0.9856003 * n; // mean anomaly
-
-    L %= 360.0;
-    g %= 360.0;
-
-    const ecLon = L + 1.915 * Math.sin(g * DEG2RAD) + 0.02 * Math.sin(2 * g * DEG2RAD);
-
-    const t = (jd - 2451545) / 3652500;
-
-    const obliq =
-      84381.448 -
-      4680.93 * t -
-      1.55 * t ** 2 +
-      1999.25 * t ** 3 -
-      51.38 * t ** 4 -
-      249.67 * t ** 5 -
-      39.05 * t ** 6 +
-      7.12 * t ** 7 +
-      27.87 * t ** 8 +
-      5.79 * t ** 9 +
-      2.45 * t ** 10;
-
-    const ob = obliq / 3600.0;
-
-    const x = DISTANCE_TO_SUN * Math.cos(ecLon * DEG2RAD);
-    const y = DISTANCE_TO_SUN * Math.cos(ob * DEG2RAD) * Math.sin(ecLon * DEG2RAD);
-    const z = DISTANCE_TO_SUN * Math.sin(ob * DEG2RAD) * Math.sin(ecLon * DEG2RAD);
-
-    // Update cache
-    if (sun) {
-      sun.sunDirectionCache = { jd, sunDirection: [x, y, z] };
-    }
-
-    return [x, y, z];
-  }
-
-  /**
-   * Normalizes the Right Ascension of the Ascending Node (RAAN) for a given satellite.
-   *
-   * This function calculates the normalized RAAN by accounting for the nodal precession rate
-   * and the number of days since the satellite's epoch. The resulting RAAN is adjusted to
-   * ensure it stays within the 0-360 degree range.
-   *
-   * @param sat - The detailed satellite object containing its orbital parameters.
-   * @param now - The current date used to calculate the number of days since the satellite's epoch.
-   * @returns The normalized RAAN value within the 0-360 degree range.
-   */
-  /**
-   * @deprecated Use sat.getNodalPrecessionRate() instead.
-   */
-  static getNodalPrecessionRate(s: Satellite): number {
-    return s.getNodalPrecessionRate();
   }
 
   /**

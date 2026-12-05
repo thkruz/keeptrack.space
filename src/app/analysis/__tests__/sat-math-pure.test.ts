@@ -119,14 +119,3 @@ describe('SatMath.getAlt', () => {
     expect(alt).toBeLessThan(700);
   });
 });
-
-describe('SatMath.pow2db', () => {
-  it('returns NaN for a non-positive magnitude', () => {
-    expect(SatMath.pow2db(0)).toBeNaN();
-    expect(SatMath.pow2db(-5)).toBeNaN();
-  });
-
-  it('returns a finite value for a positive magnitude', () => {
-    expect(Number.isFinite(SatMath.pow2db(10))).toBe(true);
-  });
-});

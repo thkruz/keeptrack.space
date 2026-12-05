@@ -3,7 +3,6 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { RfSensor } from '@app/app/sensors/DetailedSensor';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
@@ -131,7 +130,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
       const selectSat = vi.fn();
 
       vi.spyOn(SatMath, 'getEci').mockReturnValue({ position: { x: 0, y: 0, z: 0 } } as never);
-      vi.spyOn(keepTrackApi, 'getUiManager').mockReturnValue({ toast } as never);
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
       vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
 
       expect(call({ position: undefined, sccNum: '25544' })).toBe(true);
@@ -142,7 +141,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
 
     it('rejects when the recomputed position is missing altogether', () => {
       vi.spyOn(SatMath, 'getEci').mockReturnValue({ position: undefined } as never);
-      vi.spyOn(keepTrackApi, 'getUiManager').mockReturnValue({ toast: vi.fn() } as never);
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast: vi.fn() } as never);
       vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat: vi.fn() } as never);
 
       expect(call({ position: undefined, sccNum: '1' })).toBe(true);

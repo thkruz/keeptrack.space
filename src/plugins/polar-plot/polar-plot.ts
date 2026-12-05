@@ -11,8 +11,8 @@ import { initMaterialSelects } from '@app/engine/ui/material-select';
 import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { t7e } from '@app/locales/keys';
+import { toast } from '@app/plugin-api';
 import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
 import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
@@ -483,8 +483,8 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       }
       navigator.clipboard
         .write([new ClipboardItem({ 'image/png': blob })])
-        .then(() => keepTrackApi.toast(l('labels.copied'), ToastMsgType.normal))
-        .catch(() => keepTrackApi.toast(l('errorMsgs.copyFailed'), ToastMsgType.caution));
+        .then(() => toast(l('labels.copied'), ToastMsgType.normal))
+        .catch(() => toast(l('errorMsgs.copyFailed'), ToastMsgType.caution));
     }, 'image/png');
   }
 

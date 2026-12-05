@@ -12,52 +12,6 @@ const DEG = Math.PI / 180;
 type Vec = { x: number; y: number; z: number };
 const asSat = (position: Vec | undefined, velocity?: Vec | undefined, extra: object = {}) => ({ position, velocity, ...extra }) as never;
 
-describe('SatMath.getAngleBetweenTwoSatellites', () => {
-  it('returns az 0 / el 0 for identical positions', () => {
-    const p = { x: 7000, y: 100, z: 5 };
-
-    expect(SatMath.getAngleBetweenTwoSatellites(asSat(p, { x: 1, y: 2, z: 3 }), asSat({ ...p }, { x: 3, y: 2, z: 1 }))).toEqual({ az: 0, el: 0 });
-  });
-
-  it('computes the direction of r x v for distinct positions', () => {
-    // r = (1,0,0), v = (0,1,0) -> r x v = (0,0,1): az = atan2(0,0) = 0, el = 90
-    const out = SatMath.getAngleBetweenTwoSatellites(asSat({ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }), asSat({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }));
-
-    expect(out.az).toBeCloseTo(0, 9);
-    expect(out.el).toBeCloseTo(90, 9);
-  });
-
-  it('treats positions that differ in only one axis as distinct (x, y, z each)', () => {
-    const v1 = { x: 0, y: 1, z: 2 };
-    const v2 = { x: 1, y: 0, z: 0 };
-    const base = { x: 5, y: 6, z: 7 };
-
-    for (const axis of ['x', 'y', 'z'] as const) {
-      const other = { ...base, [axis]: base[axis] + 1 };
-      const out = SatMath.getAngleBetweenTwoSatellites(asSat(base, v1), asSat(other, v2));
-
-      expect(out).not.toEqual({ az: 0, el: 0 });
-    }
-  });
-
-  it('a missing position throws before the identical-position check (messages asserted in sat-math.bugs-f1.test.ts)', () => {
-    const ok = { x: 1, y: 0, z: 0 };
-    const v = { x: 0, y: 0, z: 1 };
-
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(undefined, v), asSat(ok, v))).toThrow('position is undefined');
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(ok, v), asSat(undefined, v))).toThrow('position is undefined');
-  });
-
-  it('throws for a missing sat1 velocity and a missing sat2 velocity', () => {
-    const p1 = { x: 1, y: 0, z: 0 };
-    const p2 = { x: 0, y: 1, z: 0 };
-    const v = { x: 0, y: 0, z: 1 };
-
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(p1, undefined), asSat(p2, v))).toThrow('Sat1 velocity is undefined');
-    expect(() => SatMath.getAngleBetweenTwoSatellites(asSat(p1, v), asSat(p2, undefined))).toThrow('Sat2 velocity is undefined');
-  });
-});
-
 describe('SatMath.getAngleBetweenSatellitesAndSun', () => {
   const sun = { x: 1e8, y: 0, z: 0 } as TemeVec3;
 
@@ -104,36 +58,8 @@ describe('SatMath.getAngleBetweenSatellitesAndSun', () => {
   });
 });
 
-describe('SatMath.getDirection', () => {
+describe('SatMath.sunAngle', () => {
   afterEach(() => vi.restoreAllMocks());
-
-  it('passes the sat result through', () => {
-    const sat = { getDirection: vi.fn(() => 'N') };
-    const t = new Date(Date.UTC(2024, 0, 1));
-
-    expect(SatMath.getDirection(sat as never, t)).toBe('N');
-    expect(sat.getDirection).toHaveBeenCalledWith(t);
-  });
-
-  it('logs the failure and returns "Error" when the sat throws', () => {
-    const log = vi.spyOn(errorManagerInstance, 'log').mockImplementation(() => undefined);
-    const sat = {
-      getDirection: () => {
-        throw new Error('boom');
-      },
-    };
-
-    expect(SatMath.getDirection(sat as never, new Date())).toBe('Error');
-    expect(log).toHaveBeenCalledWith('Sat Direction Calculation Error: Error: boom');
-  });
-});
-
-describe('SatMath.getNodalPrecessionRate / sunAngle', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('getNodalPrecessionRate returns what the satellite reports', () => {
-    expect(SatMath.getNodalPrecessionRate({ getNodalPrecessionRate: () => -0.0421 } as never)).toBe(-0.0421);
-  });
 
   const payload = (position: Vec, type = SpaceObjectType.PAYLOAD) => asSat(position, undefined, { type });
 
@@ -195,76 +121,6 @@ describe('SatMath.sunSatEarthAngle (mutants)', () => {
 
   it('returns NaN when the satellite sits at the Sun position', () => {
     expect(SatMath.sunSatEarthAngle({ x: 5, y: 6, z: 7 } as TemeVec3<Kilometers>, { x: 5, y: 6, z: 7 } as TemeVec3<Kilometers>)).toBeNaN();
-  });
-});
-
-describe('SatMath.getSunDirection (mutants)', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  // Astronomical Almanac low-precision Sun and the Laskar (1986) obliquity polynomial, t in units of 10 000 Julian years.
-  const laskar = [84381.448, -4680.93, -1.55, 1999.25, -51.38, -249.67, -39.05, 7.12, 27.87, 5.79, 2.45];
-  const reference = (jd: number): number[] => {
-    const n = jd - 2451545;
-    const L = (280.46 + 0.9856474 * n) % 360;
-    const g = (357.528 + 0.9856003 * n) % 360;
-    const lon = (L + 1.915 * Math.sin(g * DEG) + 0.02 * Math.sin(2 * g * DEG)) * DEG;
-    const t = n / 3652500;
-    const ob = (laskar.reduce((s, c, k) => s + c * t ** k, 0) / 3600) * DEG;
-
-    return [DISTANCE_TO_SUN * Math.cos(lon), DISTANCE_TO_SUN * Math.cos(ob) * Math.sin(lon), DISTANCE_TO_SUN * Math.sin(ob) * Math.sin(lon)];
-  };
-  const mockSun = (sun: unknown) => vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ sun } as never);
-
-  it.each([2451545, 2460000.5, 6104045, -1200955, 3277795])('matches the published formulae at JD %d', (jd) => {
-    mockSun({ sunDirectionCache: { jd: 0, sunDirection: [0, 0, 0] } });
-    const got = SatMath.getSunDirection(jd);
-    const ref = reference(jd);
-
-    for (let i = 0; i < 3; i++) {
-      expect(Math.abs(got[i] - ref[i]) / DISTANCE_TO_SUN).toBeLessThan(1e-9);
-    }
-    expect(Math.hypot(got[0], got[1], got[2]) / DISTANCE_TO_SUN).toBeCloseTo(1, 9);
-  });
-
-  it('at J2000 the z/y ratio is tan of the mean obliquity 84381.448 arcsec', () => {
-    mockSun({ sunDirectionCache: { jd: 0, sunDirection: [0, 0, 0] } });
-    const [, y, z] = SatMath.getSunDirection(2451545);
-
-    expect(z / y).toBeCloseTo(Math.tan((84381.448 / 3600) * DEG), 12);
-  });
-
-  it('throws when the Julian date is missing', () => {
-    expect(() => SatMath.getSunDirection(0)).toThrow('Julian date is required');
-    expect(() => SatMath.getSunDirection(null as never)).toThrow('Julian date is required');
-  });
-
-  it('returns the cached direction for the cached Julian date and recomputes for another', () => {
-    const cached = [1, 2, 3];
-
-    mockSun({ sunDirectionCache: { jd: 2460000.5, sunDirection: cached } });
-
-    expect(SatMath.getSunDirection(2460000.5)).toBe(cached);
-    expect(SatMath.getSunDirection(2460001.5)).not.toBe(cached);
-  });
-
-  it('stores the computed direction in the cache (and a second call returns it)', () => {
-    const sun = { sunDirectionCache: { jd: 0, sunDirection: [0, 0, 0] as number[] } };
-
-    mockSun(sun);
-    const first = SatMath.getSunDirection(2460100.5);
-
-    expect(sun.sunDirectionCache.jd).toBe(2460100.5);
-    expect(sun.sunDirectionCache.sunDirection).toEqual(first);
-    expect(first).toHaveLength(3);
-    expect(SatMath.getSunDirection(2460100.5)).toBe(sun.sunDirectionCache.sunDirection);
-  });
-
-  it('still computes when the scene has no sun', () => {
-    mockSun(undefined);
-    const got = SatMath.getSunDirection(2460000.5);
-    const ref = reference(2460000.5);
-
-    expect(Math.abs(got[0] - ref[0]) / DISTANCE_TO_SUN).toBeLessThan(1e-9);
   });
 });
 

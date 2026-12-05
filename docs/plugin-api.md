@@ -120,3 +120,22 @@ describe('MyPlugin', () => {
 ```
 
 Run them with `npm run plugin -- test <name>`.
+
+## v14 removals (migration table)
+
+These deprecated symbols are gone in v14. They were never part of the `@keeptrack/plugin-api` facade, but
+plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) or deep `@app/*` imports.
+
+| Removed | Use instead |
+| --- | --- |
+| `SatMath.pow2db(power)` | `pow2db(power)` from `ootk` (throws for `power <= 0`; the old shim returned `NaN`) |
+| `SatMath.distance(a, b)` | `linearDistance(a, b)` from `ootk` |
+| `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)` |
+| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)` (propagates to `date`; the shim used stored positions) |
+| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` |
+| `SatMath.getSunDirection(jd)` | `Sun.position(epoch)` from `ootk` (returns a `Vector3D`) |
+| `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
+| `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` / `padEnd` |
+| `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | `ServiceLocator.getUiManager()` etc.; `keepTrackApi` itself is unchanged |
+
+`settingsManager.touchCameraDecayFactor` stays deprecated but present: `settingsManager` is re-exported by the facade, so removing it waits for the plugin API 2.0 major release.

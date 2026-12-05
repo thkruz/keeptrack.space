@@ -12,7 +12,6 @@ import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { showLoading } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
@@ -249,18 +248,16 @@ export class DopsPlugin extends KeepTrackPlugin {
     const gpsSatObjects = DopsPlugin.getGpsSats(ServiceLocator.getCatalogManager(), ServiceLocator.getGroupsManager());
     const gpsDOP = DopMath.getDops(ServiceLocator.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
 
-    keepTrackApi
-      .getUiManager()
-      .toast(
-        t7e('plugins.DopsPlugin.toast.dopValues')
-          .replace('{hdop}', gpsDOP.hdop)
-          .replace('{vdop}', gpsDOP.vdop)
-          .replace('{pdop}', gpsDOP.pdop)
-          .replace('{gdop}', gpsDOP.gdop)
-          .replace('{tdop}', gpsDOP.tdop),
-        ToastMsgType.normal,
-        true
-      );
+    ServiceLocator.getUiManager().toast(
+      t7e('plugins.DopsPlugin.toast.dopValues')
+        .replace('{hdop}', gpsDOP.hdop)
+        .replace('{vdop}', gpsDOP.vdop)
+        .replace('{pdop}', gpsDOP.pdop)
+        .replace('{gdop}', gpsDOP.gdop)
+        .replace('{tdop}', gpsDOP.tdop),
+      ToastMsgType.normal,
+      true
+    );
   }
 
   private show24HourDops_(): void {

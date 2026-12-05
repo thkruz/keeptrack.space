@@ -53,155 +53,6 @@ describe('altitudeCheck_method', () => {
   });
 });
 
-describe('getAngleBetweenTwoSatellites_method', () => {
-  // Tests that the method returns the correct azimuth and elevation for two valid satellite objects with position and velocity defined
-  it('test_valid_satellites', () => {
-    const sat1 = {
-      position: { x: -1000, y: -1000, z: -1000 },
-      velocity: { x: -7, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const sat2 = {
-      position: { x: 1000, y: 1000, z: 1000 },
-      velocity: { x: 7, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const result = SatMath.getAngleBetweenTwoSatellites(sat1, sat2);
-
-    expect(result.az).toBeCloseTo(90.0);
-    expect(result.el).toBeCloseTo(-45);
-  });
-
-  // Tests that the method returns 0 for azimuth and elevation for two identical satellite objects
-  it('test_identical_satellites', () => {
-    const sat1 = {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const sat2 = {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const result = SatMath.getAngleBetweenTwoSatellites(sat1, sat2);
-
-    expect(result.az).toBeCloseTo(0.0);
-    expect(result.el).toBeCloseTo(0.0);
-  });
-
-  // Tests that the method returns the correct azimuth and elevation for two satellite objects with same position but different velocities
-  it('test_same_position_different_velocity', () => {
-    const sat1 = {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const sat2 = {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 1000, y: 1000, z: 1000 },
-    } as Ootk.Satellite;
-    const result = SatMath.getAngleBetweenTwoSatellites(sat1, sat2);
-
-    expect(result.az).toBeCloseTo(0);
-    expect(result.el).toBeCloseTo(0);
-  });
-
-  // Tests that the method returns the correct azimuth and elevation for two satellite objects with same velocity but different positions
-  it('test_same_velocity_different_position', () => {
-    const sat1 = {
-      position: { x: -100, y: 2000, z: 5000 },
-      velocity: { x: 20, y: 20, z: 20 },
-    } as Ootk.Satellite;
-    const sat2 = {
-      position: { x: 1000, y: 1000, z: 1000 },
-      velocity: { x: 10, y: 10, z: 10 },
-    } as Ootk.Satellite;
-    const result = SatMath.getAngleBetweenTwoSatellites(sat1, sat2);
-
-    expect(result.az).toBeCloseTo(120.465, 2);
-    expect(result.el).toBeCloseTo(-19.54049, 2);
-  });
-
-  // Tests that the method throws an error when one of the satellite objects has undefined velocity
-  it('test_undefined_velocity', () => {
-    const sat1 = {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-    } as Ootk.Satellite;
-    const sat2 = {
-      position: { x: 1000, y: 1000, z: 1000 },
-    } as Ootk.Satellite;
-
-    expect(() => {
-      SatMath.getAngleBetweenTwoSatellites(sat1, sat2);
-    }).toThrow('Sat2 velocity is undefined');
-  });
-});
-
-describe('getDirection_method', () => {
-  // Tests that the method returns 'N' if the latitude of the satellite is increasing
-  it.skip('test_north_direction', () => {
-    // TODO: Generate a satellite/time pair that is North
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    expect(direction).toBe('N');
-  });
-
-  // Tests that the method returns 'S' if the latitude of the satellite is decreasing
-  it.skip('test_south_direction', () => {
-    // TODO: Generate a satellite/time pair that is South
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    expect(direction).toBe('S');
-  });
-
-  // Tests that the method returns 'Error' if the latitude of the satellite is the same in the current and future positions
-  it.skip('test_same_latitude', () => {
-    // TODO: Generate a satellite/time pair that isn't moving
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-
-    disableConsoleErrors();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    enableConsoleErrors();
-    expect(direction).toBe('Error');
-  });
-
-  // Tests that the method returns 'Error' if there is an error in the calculation
-  it.skip('test_error', () => {
-    // TODO: Generate a satellite/time pair that causes an error
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-
-    disableConsoleErrors();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    enableConsoleErrors();
-    expect(direction).toBe('Error');
-  });
-
-  // Tests that the method handles cases where the satellite is at the North pole
-  it.skip('test_north_pole', () => {
-    // TODO: Generate a satellite/time pair that is very close to North Pole
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    expect(direction).toBe('N');
-  });
-
-  // Tests that the method handles cases where the satellite is at the South pole
-  it.skip('test_south_pole', () => {
-    // TODO: Generate a satellite/time pair that is very close to South Pole
-    const sat = null as unknown as Ootk.Satellite;
-    const simulationTime = new Date();
-    const direction = SatMath.getDirection(sat, simulationTime);
-
-    expect(direction).toBe('S');
-  });
-});
-
 describe('getEcfOfCurrentOrbit_method', () => {
   // Tests that answers remain the same
   it('test_answers_remain_the_same', () => {
@@ -536,39 +387,6 @@ describe('getRae_method', () => {
 
 // Generated by CodiumAI
 
-describe('getSunDirection_method', () => {
-  // Tests that the method returns a valid sun direction vector for a valid Julian date
-  it('test_valid_jd', () => {
-    const jd = 2451545.0;
-    const sunDirection = SatMath.getSunDirection(jd);
-
-    expect(sunDirection).toMatchSnapshot();
-  });
-
-  // Tests that the method returns a valid sun direction vector for a Julian date at the start of the year
-  it('test_jd_start_of_year', () => {
-    const jd = 2458850.5;
-    const sunDirection = SatMath.getSunDirection(jd);
-
-    expect(sunDirection).toMatchSnapshot();
-  });
-
-  // Tests that the method returns a valid sun direction vector for a Julian date at the end of the year
-  it('test_jd_end_of_year', () => {
-    const jd = 2459203.5;
-    const sunDirection = SatMath.getSunDirection(jd);
-
-    expect(sunDirection).toMatchSnapshot();
-  });
-
-  // Tests that the method returns null for a null Julian date
-  it('test_jd_null', () => {
-    const jd = null as unknown as number;
-
-    expect(() => SatMath.getSunDirection(jd)).toThrow();
-  });
-});
-
 describe('calculateIsInSun_method', () => {
   // Tests that SunStatus.SUN is returned when semiDiamEarth is less than semiDiamSun and theta is greater than semiDiamEarth - semiDiamSun
   it('test_happy_path_1', () => {
@@ -650,16 +468,6 @@ describe('calculateIsInSun_method', () => {
 });
 
 // Generated by CodiumAI
-
-describe('distance_method', () => {
-  // Tests that distance method returns correct distance between two TemeVec3 objects with different values
-  it('test_distance_different_values', () => {
-    const obj1 = { x: 1, y: 2, z: 3 } as TemeVec3;
-    const obj2 = { x: 4, y: 5, z: 6 } as TemeVec3;
-
-    expect(SatMath.distance(obj1, obj2)).toBeCloseTo(5.196152, 6);
-  });
-});
 
 // Generated by CodiumAI
 
@@ -783,14 +591,4 @@ describe('calculateVisMag_method', () => {
   });
 
   // Tests that the method returns a valid decibal magnitude when given a rcs in square meters
-  it('test_rcs_in_square_meters', () => {
-    expect(SatMath.pow2db(1)).toBe(0);
-    expect(SatMath.pow2db(0.1)).toBe(-10);
-    expect(SatMath.pow2db(0.01)).toBe(-20);
-    expect(SatMath.pow2db(10)).toBe(10);
-    expect(SatMath.pow2db(100)).toBe(20);
-    expect(SatMath.pow2db(2)).toBeCloseTo(3, 1);
-    expect(SatMath.pow2db(4)).toBeCloseTo(6, 1);
-    expect(SatMath.pow2db(8)).toBeCloseTo(9, 1);
-  });
 });

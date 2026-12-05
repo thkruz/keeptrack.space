@@ -36,6 +36,7 @@ import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { openColorbox } from '@app/engine/utils/colorbox';
 import { PLANETARIUM_DIST } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
@@ -527,7 +528,7 @@ export class SensorManager {
     const sensorInfoTitleDom = getEl('sensor-info-title', true);
 
     if (sensorInfoTitleDom) {
-      sensorInfoTitleDom.innerHTML = `<a href=''>${this.currentSensors[0].name}</a>`;
+      sensorInfoTitleDom.innerHTML = `<a href=''>${escapeHtml(this.currentSensors[0].name)}</a>`;
       const url = this.currentSensors[0].url;
 
       if (url && url.length > 0) {

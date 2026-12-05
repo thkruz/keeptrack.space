@@ -73,7 +73,7 @@ export abstract class StringExtractor {
     const userUrl = userUrls.find((url) => url.user === user);
 
     if (userUrl?.url) {
-      return `<a href="${userUrl.url}" target="_blank">${label}</a>`;
+      return `<a href="${escapeHtml(userUrl.url)}" target="_blank">${escapeHtml(label)}</a>`;
     }
 
     return label;

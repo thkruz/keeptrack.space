@@ -204,7 +204,10 @@ export class SatConstellations extends KeepTrackPlugin {
 
     if (ulEl) {
       // Add additional constellations
-      ulEl.insertAdjacentHTML('beforeend', this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${c.groupSlug}">${c.groupName}</li>`).join(''));
+      ulEl.insertAdjacentHTML(
+        'beforeend',
+        this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${escapeHtml(c.groupSlug)}">${escapeHtml(c.groupName)}</li>`).join('')
+      );
     }
 
     // Wire click handlers on all list items
@@ -624,7 +627,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     for (const sat of displaySats) {
       tableHtml += `<tr class="sc-table-row link" data-sat-id="${sat.id}">`;
-      tableHtml += `<td>${sat.sccNum}</td>`;
+      tableHtml += `<td>${escapeHtml(sat.sccNum)}</td>`;
       tableHtml += `<td>${escapeHtml(sat.name)}</td>`;
       tableHtml += `<td>${sat.inclination.toFixed(1)}</td>`;
       tableHtml += `<td>${sat.rightAscension.toFixed(1)}</td>`;

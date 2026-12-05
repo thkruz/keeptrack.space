@@ -25,6 +25,7 @@ import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { getSavedSite, onSavedSitesChanged, removeSavedSite } from '../sensor/custom-site-registry';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 // TODO: Add a search bar and filter for sensors
 
@@ -648,12 +649,12 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     const missingData = t7e('plugins.SensorListPlugin.labels.missingData' as Parameters<typeof t7e>[0]);
 
     return html`
-      <button type="button" class="kt-action waves-effect menu-selectable sensor-row" data-sensor="${sensor.objName ?? 'Missing Data'}">
+      <button type="button" class="kt-action waves-effect menu-selectable sensor-row" data-sensor="${escapeHtml(sensor.objName ?? 'Missing Data')}">
         <span class="kt-action-label">
-          <span class="sensor-name">${sensor.uiName ?? missingData}</span>
-          <span class="sensor-system">${sensor.system ?? missingData}</span>
+          <span class="sensor-name">${escapeHtml(sensor.uiName ?? missingData)}</span>
+          <span class="sensor-system">${escapeHtml(sensor.system ?? missingData)}</span>
         </span>
-        <span class="sensor-badge">${sensor.operator ?? missingData}</span>
+        <span class="sensor-badge">${escapeHtml(sensor.operator ?? missingData)}</span>
       </button>
     `;
   }

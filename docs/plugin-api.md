@@ -136,5 +136,6 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | `SatMath.getSunDirection(jd)` | `Sun.position(epoch)` from `ootk` (returns a `Vector3D`) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` / `padEnd` |
-| `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` |
 | `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | `ServiceLocator.getUiManager()` etc.; `keepTrackApi` itself is unchanged |
+
+`settingsManager.touchCameraDecayFactor` stays deprecated but present: `settingsManager` is re-exported by the facade, so removing it waits for the plugin API 2.0 major release.

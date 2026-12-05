@@ -637,7 +637,8 @@ export class TourEngine {
     this.tickCancel_?.();
 
     const tick = (): void => {
-      if (!this.isActive) {
+      // Stop once the tour is torn down or the page is gone (test teardown, unload).
+      if (!this.isActive || typeof document === 'undefined' || !this.rootEl_?.isConnected) {
         return;
       }
 

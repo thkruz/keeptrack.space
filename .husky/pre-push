@@ -4,9 +4,8 @@ command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository i
 refs=$(cat)
 printf '%s\n' "$refs" | git lfs pre-push "$@"
 
-# Full local gate before anything reaches GitHub: lint + typecheck are seconds,
-# the unit-test suite is the expensive part but far cheaper than a CI round-trip
-# and a fixup commit. Bypass in an emergency with: git push --no-verify
+# Local gate before anything reaches GitHub: lint + typecheck, then only the unit
+# tests affected by the pushed changes (the full suite takes ~20 min; CI runs it). Bypass in an emergency with: git push --no-verify
 
 onError() {
   echo "" >&2
@@ -40,11 +39,35 @@ pnpm run lint || onError "linting failed."
 echo "pre-push: running typecheck..." >&2
 pnpm run typecheck || onError "type checking failed."
 
+echo "pre-push: running plugins-pro lint..." >&2
+pnpm run lint:pro || onError "plugins-pro linting failed."
+
+# Oldest commit this push is based on: the remote sha being replaced, or for a new
+# branch, where it forks from origin/develop.
+test_base() {
+  printf '%s
+' "$refs" | while read -r _lref lsha _rref rsha; do
+    case "$lsha" in *[!0]*) ;; *) continue ;; esac
+    case "$rsha" in *[!0]*) echo "$rsha"; return ;; esac
+    git merge-base "$lsha" origin/develop 2>/dev/null && return
+  done
+}
+
 if only_clean_merges; then
   echo "pre-push: every new commit is a clean merge of already-pushed commits; skipping unit tests (CI runs them)." >&2
-else
-  echo "pre-push: running unit tests (this takes a few minutes)..." >&2
+elif [ -n "$PREPUSH_FULL_TESTS" ]; then
+  echo "pre-push: PREPUSH_FULL_TESTS set; running the full unit-test suite..." >&2
   pnpm run test || onError "unit tests failed."
+else
+  base=$(test_base | head -n 1)
+  if [ -z "$base" ]; then
+    echo "pre-push: no base commit found; running the full unit-test suite..." >&2
+    pnpm run test || onError "unit tests failed."
+  else
+    # Only tests that import a file changed since $base. CI runs the full suite.
+    echo "pre-push: running unit tests affected by changes since $(git rev-parse --short "$base") (full suite: PREPUSH_FULL_TESTS=1)..." >&2
+    pnpm exec vitest run --changed "$base" --passWithNoTests || onError "unit tests failed."
+  fi
 fi
 
 exit 0

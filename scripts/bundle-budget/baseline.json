@@ -1,0 +1,31 @@
+{
+  "headroom": 0.02,
+  "profiles": {
+    "oss": {
+      "measuredOn": "2026-12-05",
+      "baseline": {
+        "entryJsBytes": 6446223,
+        "entryJsGzip": 1482665,
+        "entryJsBrotli": 1098099,
+        "totalJsBytes": 19209110,
+        "totalJsGzip": 5439579,
+        "totalJsBrotli": 4245376,
+        "cssBytes": 0,
+        "transferGzip": 5448073
+      }
+    },
+    "pro": {
+      "measuredOn": "2026-12-05",
+      "baseline": {
+        "entryJsBytes": 6466248,
+        "entryJsGzip": 1491101,
+        "entryJsBrotli": 1105951,
+        "totalJsBytes": 29843804,
+        "totalJsGzip": 8996671,
+        "totalJsBrotli": 7227854,
+        "cssBytes": 0,
+        "transferGzip": 9005460
+      }
+    }
+  }
+}

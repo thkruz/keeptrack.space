@@ -243,6 +243,9 @@ jobs:
           pnpm exec tsx ./build/build-manager.ts production \
             --profile="$PROFILE" --skip-locales
 
+      - name: Bundle size budget
+        run: pnpm exec tsx scripts/bundle-budget/bundle-budget.ts --profile=${{ matrix.profile }}
+
       - name: Verify output
         run: |
           test -f dist/index.html

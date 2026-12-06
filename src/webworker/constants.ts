@@ -1,5 +1,6 @@
 import { Degrees, Kilometers, Radians, SatelliteRecord, ZoomValue } from '@ootk/src/main';
 import { SensorObjectCruncher } from '../engine/core/interfaces';
+import type { PositionCruncherOutgoingMsg } from '../engine/threads/position-cruncher-outgoing-msg';
 import { MarkerMode, PosCruncherMsgType } from './position-cruncher-messages';
 
 // Typing
@@ -31,15 +32,7 @@ export interface PosCruncherCachedObject {
   isMarker?: boolean;
 }
 
-export type PositionCruncherOutgoingMsg = {
-  satInView?: Int8Array;
-  satInSun?: Int8Array;
-  sensorMarkerArray?: number[];
-  satPos?: Float32Array;
-  satVel?: Float32Array;
-  gmst?: number;
-  seqNum?: number;
-};
+export type { PositionCruncherOutgoingMsg };
 export type oneOrZero = 0 | 1;
 
 // Code

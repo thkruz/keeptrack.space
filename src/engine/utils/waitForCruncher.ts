@@ -1,4 +1,4 @@
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+import { PositionCruncherOutgoingMsg } from '@app/engine/threads/position-cruncher-outgoing-msg';
 import { errorManagerInstance } from './errorManager';
 
 const DEFAULT_ERROR = () => {

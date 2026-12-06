@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+
 /* eslint-disable complexity */
 /* eslint-disable newline-before-return */
 /* eslint-disable max-lines */
@@ -23,17 +24,17 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DensityBin } from '@app/app/data/catalog-manager';
 import { getDockedIds, isDocked } from '@app/app/data/docked-vehicles';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { Planet } from '@app/app/objects/planet';
 import { ColorCruncherThreadManager } from '@app/app/threads/color-cruncher-thread-manager';
 import { LayersManager } from '@app/app/ui/layers-manager';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
+import { DensityBin } from '@app/engine/core/leaf-types';
 import { UrlManager } from '@app/engine/input/url-manager';
+import { PositionCruncherOutgoingMsg } from '@app/engine/threads/position-cruncher-outgoing-msg';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { FeatureProviders } from '../core/feature-providers';
 import { ColorInformation, Pickable, rgbaArray } from '../core/interfaces';

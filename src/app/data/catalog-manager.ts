@@ -31,6 +31,7 @@ import { launchSiteObjects, launchSites } from '@app/app/data/catalogs/launch-si
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { stars } from '@app/app/data/catalogs/stars';
 import { GetSatType, MissileParams } from '@app/engine/core/interfaces';
+import type { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
@@ -83,12 +84,7 @@ declare module '@app/engine/core/interfaces' {
   }
 }
 
-export interface DensityBin {
-  minAltitude: number;
-  maxAltitude: number;
-  count: number;
-  density: number; // spatial density (objects per km³)
-}
+export type { DensityBin };
 
 /**
  * Entry in {@link CatalogManager.staticSet}. The set is a heterogeneous bag of

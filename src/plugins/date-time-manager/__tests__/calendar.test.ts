@@ -1,3 +1,4 @@
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Calendar } from '@app/plugins/date-time-manager/calendar';
@@ -115,10 +116,7 @@ describe('Calendar', () => {
   });
 
   it('after a scenario clamp the Go-to field and calendar show the clamped time, not the typed text', () => {
-    const scenarioPlugin = { scenario: { startTime: new Date('2021-10-16T10:33:08.284Z'), endTime: new Date('2033-04-02T16:33:08.284Z') } };
-    const getPluginSpy = vi
-      .spyOn(PluginRegistry, 'getPlugin')
-      .mockImplementation(((cls: { name?: string }) => (cls?.name === 'ScenarioManagementPlugin' ? scenarioPlugin : null)) as unknown as typeof PluginRegistry.getPlugin);
+    ScenarioWindow.getInstance().attach({ name: 'x', description: '', startTime: new Date('2021-10-16T10:33:08.284Z'), endTime: new Date('2033-04-02T16:33:08.284Z') });
 
     cal.setDate(new Date(Date.UTC(2026, 9, 16, 12)));
     let input = document.getElementById(Calendar.GOTO_INPUT_ID) as HTMLInputElement;
@@ -142,7 +140,7 @@ describe('Calendar', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(cal.getSelectedDate()?.toISOString()).toBe('2025-01-01T00:00:00.000Z');
-    getPluginSpy.mockRestore();
+    ScenarioWindow.reset();
   });
 
   it('clampToScenario leaves the time alone without scenario bounds', () => {

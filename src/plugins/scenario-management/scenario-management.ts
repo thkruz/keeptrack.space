@@ -19,27 +19,15 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { t7e } from '@app/locales/keys';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 
-declare module '@app/engine/core/interfaces' {
-  interface UserSettings {
-    scenarioStartTime: Date | null;
-    scenarioEndTime: Date | null;
-  }
-}
-
-export interface ScenarioData {
-  name: string;
-  description: string;
-  startTime: Date | null;
-  endTime: Date | null;
-}
+export type { ScenarioData };
 
 export class ScenarioManagementPlugin extends KeepTrackPlugin {
   readonly id = 'ScenarioManagementPlugin';
@@ -48,27 +36,41 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   defaultScenarioName = t7e('plugins.ScenarioManagementMenu.defaults.scenarioName');
   defaultScenarioDescription = t7e('plugins.ScenarioManagementMenu.defaults.scenarioDescription');
 
-  scenario: ScenarioData = {
-    name: this.defaultScenarioName,
-    description: this.defaultScenarioDescription,
-    startTime: null,
-    endTime: null,
-  };
+  constructor() {
+    super();
+    // A new plugin instance is a fresh boot: reset the scenario and become the window's editor.
+    ScenarioWindow.getInstance().attach({
+      name: this.defaultScenarioName,
+      description: this.defaultScenarioDescription,
+      startTime: null,
+      endTime: null,
+    });
+  }
+
+  /** The live scenario (owned by ScenarioWindow; kept here for the plugins that still look this one up). */
+  get scenario(): ScenarioData {
+    return ScenarioWindow.getInstance().scenario as ScenarioData;
+  }
+
+  set scenario(value: ScenarioData) {
+    ScenarioWindow.getInstance().setScenario(value);
+  }
 
   addJs(): void {
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.calculateSimulationTime, (simulationTimeObj) => {
       let isOutsideBoundaries = false;
+      const { startTime, endTime } = ScenarioWindow.getInstance();
 
-      if (this.scenario.startTime && simulationTimeObj.getTime() < this.scenario.startTime.getTime()) {
-        simulationTimeObj.setTime(this.scenario.startTime.getTime());
+      if (startTime && simulationTimeObj.getTime() < startTime.getTime()) {
+        simulationTimeObj.setTime(startTime.getTime());
         ServiceLocator.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.beforeStartTime'), ToastMsgType.caution, true);
         isOutsideBoundaries = true;
       }
 
-      if (this.scenario.endTime && simulationTimeObj.getTime() > this.scenario.endTime.getTime()) {
-        simulationTimeObj.setTime(this.scenario.endTime.getTime());
+      if (endTime && simulationTimeObj.getTime() > endTime.getTime()) {
+        simulationTimeObj.setTime(endTime.getTime());
         ServiceLocator.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.afterStopTime'), ToastMsgType.caution, true);
         isOutsideBoundaries = true;
       }
@@ -87,90 +89,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   }
 
   updateScenario(partialScenario: Partial<ScenarioData>): boolean {
-    /*
-     * Distinguish an absent key (keep the current value) from an explicit null
-     * (clear the value). `??` collapses both, so an explicit null (e.g. "clear
-     * time bounds") would validate against the OLD bounds and then be applied
-     * anyway, leaving a half-cleared scenario. Merge on key presence instead,
-     * validate the merged result, and commit that same object.
-     */
-    const merged = this.mergeScenario_(partialScenario);
-
-    if (!this.validateScenario_(merged)) {
-      return false;
-    }
-
-    const oldStart = this.scenario.startTime?.getTime() ?? null;
-    const oldEnd = this.scenario.endTime?.getTime() ?? null;
-
-    this.scenario = merged;
-
-    if (ScenarioManagementPlugin.boundsChanged_(oldStart, oldEnd, this.scenario)) {
-      EventBus.getInstance().emit(EventBusEvent.scenarioBoundsChanged, this.scenario);
-    }
-
-    EventBus.getInstance().emit(EventBusEvent.scenarioUpdated, this.scenario);
-
-    return true;
-  }
-
-  private mergeScenario_(partialScenario: Partial<ScenarioData>): ScenarioData {
-    return {
-      name: partialScenario.name ?? this.scenario.name,
-      description: partialScenario.description ?? this.scenario.description,
-      startTime: 'startTime' in partialScenario ? (partialScenario.startTime ?? null) : this.scenario.startTime,
-      endTime: 'endTime' in partialScenario ? (partialScenario.endTime ?? null) : this.scenario.endTime,
-    };
-  }
-
-  private static boundsChanged_(oldStart: number | null, oldEnd: number | null, scenario: ScenarioData): boolean {
-    const newStart = scenario.startTime?.getTime() ?? null;
-    const newEnd = scenario.endTime?.getTime() ?? null;
-
-    return oldStart !== newStart || oldEnd !== newEnd;
-  }
-
-  private static isStartAfterEnd_(scenario: ScenarioData): boolean {
-    return !!scenario.startTime && !!scenario.endTime && scenario.startTime >= scenario.endTime;
-  }
-
-  private static hasInvalidDate_(scenario: ScenarioData): boolean {
-    return !!((scenario.startTime && isNaN(scenario.startTime.getTime())) || (scenario.endTime && isNaN(scenario.endTime.getTime())));
-  }
-
-  private static hasSingleBound_(scenario: ScenarioData): boolean {
-    return !!((scenario.startTime && !scenario.endTime) || (!scenario.startTime && scenario.endTime));
-  }
-
-  private validateScenario_(scenario: ScenarioData): boolean {
-    if (ScenarioManagementPlugin.isStartAfterEnd_(scenario)) {
-      errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.startAfterEnd'));
-
-      return false;
-    }
-
-    // Must be valid dates or null
-    if (ScenarioManagementPlugin.hasInvalidDate_(scenario)) {
-      errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.invalidDates'));
-
-      return false;
-    }
-
-    // if start or end then there must be both
-    if (ScenarioManagementPlugin.hasSingleBound_(scenario)) {
-      errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.bothBoundsRequired'));
-
-      return false;
-    }
-
-    // Name must be 30 characters or fewer
-    if (scenario.name.length > 30) {
-      errorManagerInstance.warn(t7e('plugins.ScenarioManagementMenu.errorMsgs.nameTooLong'));
-
-      return false;
-    }
-
-    return true;
+    return ScenarioWindow.getInstance().update(partialScenario);
   }
 }
 

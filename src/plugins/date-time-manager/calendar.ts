@@ -1,11 +1,10 @@
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setInnerHtml } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
-import { ScenarioManagementPlugin } from '../scenario-management/scenario-management';
 import './date-time-manager.css';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
@@ -649,7 +648,7 @@ export class Calendar {
 
   /** The scenario start and end times in ms, each undefined when the scenario or bound is absent. */
   private static getScenarioBoundsMs_(): { start: number | undefined; end: number | undefined } {
-    const scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario;
+    const scenario = ScenarioWindow.getInstance().scenario;
 
     return { start: scenario?.startTime?.getTime(), end: scenario?.endTime?.getTime() };
   }

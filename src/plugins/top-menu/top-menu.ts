@@ -7,13 +7,14 @@ import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { TOP_RIGHT_NAV_ID } from '../../engine/plugins/top-menu-plugin';
 
 export class TopMenu extends KeepTrackPlugin {
   readonly id = 'TopMenu';
   dependencies_ = [];
   static readonly SEARCH_RESULT_ID = 'search-results';
   static readonly TOP_CENTER_ID = 'nav-top-center';
-  static readonly TOP_RIGHT_ID = 'nav-top-right';
+  static readonly TOP_RIGHT_ID = TOP_RIGHT_NAV_ID;
   static readonly NAV_WRAPPER_ID = 'nav-wrapper';
 
   navItems: {

@@ -1,12 +1,10 @@
 /* eslint-disable camelcase */
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { glsl } from '@app/engine/utils/development/formatter';
-import { SensorFov } from '@app/plugins/sensor-fov/sensor-fov';
-import { SensorSurvFence } from '@app/plugins/sensor-surv/sensor-surv-fence';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, RADIUS_OF_EARTH, rae2eci } from '@ootk/src/main';
 import { mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
@@ -75,8 +73,8 @@ export class SensorFovMesh extends CustomMesh {
       return;
     }
 
-    const isFovDrawn = PluginRegistry.getPlugin(SensorFov)?.isMenuButtonActive;
-    const isSurvFenceDrawn = PluginRegistry.getPlugin(SensorSurvFence)?.isMenuButtonActive;
+    const isFovDrawn = FeatureProviders.fieldOfView?.isActive() ?? false;
+    const isSurvFenceDrawn = FeatureProviders.surveillanceFence?.isActive() ?? false;
     const isStfCreated = ServiceLocator.getSensorManager().stfSensors.length > 0;
 
     if (!isFovDrawn && !isSurvFenceDrawn && !isStfCreated) {

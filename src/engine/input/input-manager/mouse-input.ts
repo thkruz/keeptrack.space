@@ -1,9 +1,9 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -11,7 +11,6 @@ import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { TimeMachine } from '@app/plugins/time-machine/time-machine';
 import { eci2lla, Kilometers } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { isContextMenuGroupMember } from '../../plugins/components/context-menu/context-menu-groups';
@@ -712,9 +711,7 @@ export class MouseInput {
     uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
     colorSchemeManagerInstance: ReturnType<typeof ServiceLocator.getColorSchemeManager>
   ): void {
-    if (PluginRegistry.getPlugin(TimeMachine)) {
-      PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning = false;
-    }
+    FeatureProviders.timeReplay?.stop();
     uiManagerInstance.doSearch('');
     uiManagerInstance.searchManager.closeSearch();
     uiManagerInstance.hideSideMenus();

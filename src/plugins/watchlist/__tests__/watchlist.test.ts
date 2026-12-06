@@ -1,3 +1,4 @@
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -52,6 +53,15 @@ describe('WatchlistPlugin_form', () => {
 
   it('should be initialized', () => {
     expect(watchlistPlugin).toBeDefined();
+  });
+
+  it('registers the live list as the engine watched-objects provider', () => {
+    const watched = FeatureProviders.watchedObjects!;
+
+    expect(watched).not.toBeNull();
+    watchlistPlugin.watchlistList = [{ id: 7, inView: true }];
+    expect(watched.entries).toBe(watchlistPlugin.watchlistList);
+    expect(watched.hasAnyInView()).toBe(true);
   });
 
   it('should add satellites to watchlist-new element', () => {

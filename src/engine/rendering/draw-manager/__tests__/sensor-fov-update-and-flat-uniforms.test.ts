@@ -1,5 +1,5 @@
 /* eslint-disable dot-notation */
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SensorFovMesh } from '@app/engine/rendering/draw-manager/sensor-fov-mesh';
 import { SensorFovMeshFactory } from '@app/engine/rendering/draw-manager/sensor-fov-mesh-factory';
@@ -27,7 +27,10 @@ describe('SensorFovMeshFactory.updateAll', () => {
       getAllActiveSensors: () => active,
       stfSensors: new Array(opts.stf ?? 0).fill({}),
     } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ isMenuButtonActive: opts.menuActive ?? true } as never);
+    const overlay = { isActive: () => opts.menuActive ?? true, disable: vi.fn() };
+
+    FeatureProviders.setFieldOfView(overlay);
+    FeatureProviders.setSurveillanceFence(overlay);
 
     return factory;
   };
@@ -37,6 +40,7 @@ describe('SensorFovMeshFactory.updateAll', () => {
   });
 
   afterEach(() => {
+    FeatureProviders.clear();
     vi.restoreAllMocks();
   });
 

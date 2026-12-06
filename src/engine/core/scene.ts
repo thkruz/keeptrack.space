@@ -1,7 +1,6 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
-import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { Milliseconds } from '@ootk/src/main';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
@@ -762,11 +761,8 @@ export class Scene {
       // Create a timer that has to expire before the next performance check
       this.updateVisualsBasedOnPerformanceTime_ = Date.now();
 
-      try {
-        SettingsMenuPlugin?.syncOnLoad();
-      } catch (error) {
-        errorManagerInstance.log(error);
-      }
+      // EventBus isolates listener errors and reports them, so no try/catch is needed here.
+      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
     }
   }
 

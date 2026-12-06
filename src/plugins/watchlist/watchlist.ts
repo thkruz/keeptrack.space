@@ -25,6 +25,7 @@
 import { WatchlistDelegate, WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -448,6 +449,17 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
   addJs(): void {
     super.addJs();
+
+    // The engine labels watched objects and draws orbits above the sensor for them. The getter stays live
+    // because setEntries (including the Pro subclass's list switch) replaces the array.
+    const plugin = this;
+
+    FeatureProviders.setWatchedObjects({
+      get entries() {
+        return plugin.watchlistList;
+      },
+      hasAnyInView: () => this.hasAnyInView(),
+    });
 
     const satInfoBoxPlugin = this.optionalPlugin_('SatInfoBox')!;
 

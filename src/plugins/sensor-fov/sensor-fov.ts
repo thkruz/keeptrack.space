@@ -19,6 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -54,6 +55,11 @@ export class SensorFov extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+
+    FeatureProviders.setFieldOfView({
+      isActive: () => this.isMenuButtonActive,
+      disable: () => this.disableFovView(),
+    });
 
     EventBus.getInstance().on(EventBusEvent.sensorDotSelected, (sensor): void => {
       if (sensor) {

@@ -40,6 +40,18 @@ describe('NightToggle methods', () => {
     expect(() => plugin.getCommandPaletteCommands()[0].callback()).not.toThrow();
   });
 
+  it('follows the setting and persists it when Earth presets announce a new look', () => {
+    const preserve = vi.spyOn(SettingsManager, 'preserveSettings').mockImplementation(() => undefined);
+
+    settingsManager.isDrawNightAsDay = true;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(true);
+    settingsManager.isDrawNightAsDay = false;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(false);
+    expect(preserve).toHaveBeenCalledTimes(2);
+  });
+
   it('turns night mode on via toggleNightMode/onBottomIconClick when active', () => {
     plugin.isMenuButtonActive = true;
     plugin.onBottomIconClick();

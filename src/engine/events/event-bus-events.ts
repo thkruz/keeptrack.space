@@ -38,6 +38,11 @@ export enum EventBusEvent {
    */
   earthCenteredForSelection = 'earthCenteredForSelection',
   /**
+   * Emitted by EarthPresets after a preset wrote the night and political-map settings (no parameters).
+   * The Night and Political Map toggles bring their icons in step with the settings.
+   */
+  earthLookApplied = 'earthLookApplied',
+  /**
    * Emitted by SatSelection once when a selected object is deselected (no parameters). The sat info box hides.
    */
   selectionCleared = 'selectionCleared',

@@ -57,6 +57,7 @@ export interface EngineEventMap {
   [EventBusEvent.focusChanged]: [number, number];
   [EventBusEvent.planetSelected]: [SolarBody];
   [EventBusEvent.earthCenteredForSelection]: [boolean];
+  [EventBusEvent.earthLookApplied]: [];
   [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];

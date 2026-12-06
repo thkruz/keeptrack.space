@@ -36,6 +36,13 @@ export class NightToggle extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.syncIconToSetting();
     });
+
+    // Earth presets write the setting directly: follow it, play the matching sound and persist like on()/off().
+    EventBus.getInstance().on(EventBusEvent.earthLookApplied, () => {
+      ServiceLocator.getSoundManager()?.play(settingsManager.isDrawNightAsDay ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+      this.syncIconToSetting();
+      SettingsManager.preserveSettings();
+    });
   }
 
   /** Light or dim the icon to match `settingsManager.isDrawNightAsDay` (no sound, no persist). */

@@ -4,6 +4,8 @@ import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { hasSettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
@@ -25,6 +27,25 @@ describe('SelectSatManager_dots', () => {
   });
 
   standardPluginSuite(SelectSatManager, 'SelectSatManager');
+
+  it('emits focusChanged once per selection, after primarySatObj is set, with no primary==secondary state', () => {
+    const sat = new Satellite(defaultSat);
+
+    sat.position = { x: 10000, y: 10000, z: 10000 } as any;
+    ServiceLocator.getCatalogManager().objectCache = [sat];
+    ServiceLocator.getColorSchemeManager().colorData = new Array(100).fill(0) as unknown as Float32Array<ArrayBuffer>;
+    ServiceLocator.getDotsManager().sizeData = new Array(100).fill(0) as unknown as Int8Array;
+    ServiceLocator.getDotsManager().positionData = new Array(100).fill(0) as unknown as Float32Array;
+    selectSatManager.setSecondarySat(0, true);
+    const seen: [number, number, number | undefined][] = [];
+
+    EventBus.getInstance().on(EventBusEvent.focusChanged, (p: number, s: number) => {
+      seen.push([p, s, selectSatManager.primarySatObj?.id]);
+    });
+    selectSatManager.selectSat(0);
+
+    expect(seen).toEqual([[0, -1, 0]]);
+  });
 
   it('should be able to select a satellite', () => {
     const sat = new Satellite(defaultSat);

@@ -247,6 +247,11 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   }
 
   selectSat(satId: number) {
+    // One focusChanged per selection change, emitted after primarySatObj and selectSatData are set
+    FocusTarget.getInstance().batch(() => this.selectSat_(satId));
+  }
+
+  private selectSat_(satId: number) {
     if (settingsManager.isDisableSelectSat) {
       return;
     }
@@ -784,6 +789,10 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   }
 
   setSecondarySat(id: number, isPreventToast = false): void {
+    FocusTarget.getInstance().batch(() => this.setSecondarySat_(id, isPreventToast));
+  }
+
+  private setSecondarySat_(id: number, isPreventToast: boolean): void {
     if (settingsManager.isDisableSelectSat) {
       return;
     }

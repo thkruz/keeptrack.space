@@ -22,6 +22,7 @@
 
 import { installOfflineBanner } from './app/ui/offline-banner';
 import { prepareEmbed } from './embed/embed-install';
+import { FocusTarget } from './engine/core/focus-target';
 import { KeepTrack } from './keeptrack';
 import { localesReady } from './locales/locales';
 import { registerServiceWorker } from './pwa/service-worker-registration';
@@ -64,6 +65,8 @@ const boot = async (): Promise<void> => {
 
   // Expose to window for debugging
   window.keepTrack = keepTrackInstance;
+  // Dev inspect hook: live checks read window.keepTrackFocus.primaryId / secondaryId
+  window.keepTrackFocus = FocusTarget.getInstance();
 
   // window.keepTrackEmbed: the embed facade (every build, embedded or not)
   embed.install();

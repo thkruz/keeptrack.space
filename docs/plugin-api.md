@@ -71,12 +71,18 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 
 **Version:** `PLUGIN_API_VERSION`.
 
+**Other plugins (1.1.0):** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
+`this.requirePlugin_('Id')` (throws if undeclared or missing) or `this.optionalPlugin_('Id')` (`null` when absent;
+look it up at use time, do not cache it). Lookups are typed through `PluginApiMap`; a plugin that others use adds
+`declare module '@app/engine/plugins/plugin-api-map' { interface PluginApiMap { Id: MyPlugin } }` next to its class.
+Import other plugins' types only, never their values.
+
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `1.0.0`), separate from the app version:
+`PLUGIN_API_VERSION` is semver (currently `1.1.0`), separate from the app version:
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.

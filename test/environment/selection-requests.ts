@@ -1,27 +1,18 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { vi } from 'vitest';
 
 /**
- * Capture the selection requests engine code emits (selectObjectRequested, selectSecondaryRequested)
+ * Capture the selection requests engine code makes (FocusTarget.requestSelect, requestSecondary)
  * instead of handing them to SelectSatManager. Call order across both mocks is kept.
  * Restore with vi.restoreAllMocks().
  */
 export const captureSelectionRequests = () => {
   const selectSat = vi.fn();
   const setSecondarySat = vi.fn();
-  const realEmit = EventBus.getInstance().emit.bind(EventBus.getInstance());
+  const focus = FocusTarget.getInstance();
 
-  vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(((event: EventBusEvent, ...args: unknown[]) => {
-    if (event === EventBusEvent.selectObjectRequested) {
-      selectSat(...args);
-    } else if (event === EventBusEvent.selectSecondaryRequested) {
-      setSecondarySat(...args);
-    } else {
-      (realEmit as (e: EventBusEvent, ...a: unknown[]) => void)(event, ...args);
-    }
-  }) as never);
+  vi.spyOn(focus, 'requestSelect').mockImplementation(((...args: unknown[]) => selectSat(...args)) as never);
+  vi.spyOn(focus, 'requestSecondary').mockImplementation(((...args: unknown[]) => setSecondarySat(...args)) as never);
 
   return { selectSat, setSecondarySat };
 };

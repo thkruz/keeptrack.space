@@ -28,16 +28,6 @@ export enum EventBusEvent {
    * Run when the engine focus ids change (FocusTarget) with parameters (primaryId: number, secondaryId: number)
    */
   focusChanged = 'focusChanged',
-  /**
-   * Request from the engine to select an object as primary with parameters (id: number, -1 clears).
-   * Handled synchronously by the app (SelectSatManager).
-   */
-  selectObjectRequested = 'selectObjectRequested',
-  /**
-   * Request from the engine to set the secondary object with parameters (id: number, isPreventToast?: boolean).
-   * Handled synchronously by the app (SelectSatManager).
-   */
-  selectSecondaryRequested = 'selectSecondaryRequested',
   onKeepTrackReady = 'onKeepTrackReady',
   updateSelectBox = 'updateSelectBox',
   onCruncherReady = 'onCruncherReady',

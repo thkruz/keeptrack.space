@@ -1,5 +1,4 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { FocusTarget } from '@app/engine/core/focus-target';
 /**
  * Shared results-row behaviors for the Conjunctions family.
  *
@@ -63,10 +62,10 @@ export const selectPair = (primaryId: number | null, secondaryId: number | null)
     return false;
   }
 
-  const bus = EventBus.getInstance();
+  const focus = FocusTarget.getInstance();
 
-  bus.emit(EventBusEvent.selectObjectRequested, primaryId);
-  bus.emit(EventBusEvent.selectSecondaryRequested, secondaryId, true);
+  focus.requestSelect(primaryId);
+  focus.requestSecondary(secondaryId, true);
 
   return true;
 };

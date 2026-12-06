@@ -176,9 +176,11 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 
     EventBus.getInstance().on(EventBusEvent.updateLoop, this.checkIfSelectSatVisible.bind(this));
 
-    // Engine code (camera, mouse/touch input, url-manager) asks for selection changes through these events.
-    EventBus.getInstance().on(EventBusEvent.selectObjectRequested, (id: number) => this.selectSat(id));
-    EventBus.getInstance().on(EventBusEvent.selectSecondaryRequested, (id: number, isPreventToast?: boolean) => this.setSecondarySat(id, isPreventToast));
+    // Engine code (camera, mouse/touch input, url-manager) asks for selection changes through FocusTarget.
+    FocusTarget.getInstance().setSelectionHandler({
+      select: (id: number) => this.selectSat(id),
+      selectSecondary: (id: number, isPreventToast?: boolean) => this.setSecondarySat(id, isPreventToast),
+    });
 
     // Refresh the cached viewport width off the render loop so checkIfSelectSatVisible
     // never has to read window.innerWidth (a forced-reflow trigger) each frame.

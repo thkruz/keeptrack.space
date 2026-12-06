@@ -448,7 +448,7 @@ export class MouseInput {
     }
 
     if (FocusTarget.getInstance().primaryId !== -1 && userActionGate.allowSelection(-1)) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, -1);
+      FocusTarget.getInstance().requestSelect(-1);
     }
   }
 
@@ -590,11 +590,11 @@ export class MouseInput {
     // Ctrl + Left Click assigns the clicked object as the secondary (reference)
     // object - a fast alternative to the right-click "Set Secondary Object" menu.
     if (this.keyboard_.getKey('Control') && this.clickedSat !== -1) {
-      EventBus.getInstance().emit(EventBusEvent.selectSecondaryRequested, this.clickedSat);
+      FocusTarget.getInstance().requestSecondary(this.clickedSat);
     } else if (inputCamera.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
       this.selectClickedSatInFirstPerson_(catalogManagerInstance);
     } else if (userActionGate.allowSelection(this.clickedSat)) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, this.clickedSat);
+      FocusTarget.getInstance().requestSelect(this.clickedSat);
     }
   }
 
@@ -602,7 +602,7 @@ export class MouseInput {
     // Left Mouse Button Clicked
     if (this.clickedSat !== -1 && !catalogManagerInstance.getObject(this.clickedSat, GetSatType.EXTRA_ONLY)?.isStatic()) {
       if (userActionGate.allowSelection(this.clickedSat)) {
-        EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, this.clickedSat);
+        FocusTarget.getInstance().requestSelect(this.clickedSat);
       }
     }
   }
@@ -724,9 +724,9 @@ export class MouseInput {
 
     // Clear Screen is a full reset, so drop the secondary (reference) object too -
     // deselecting only the primary left the secondary object and its orbit on screen.
-    EventBus.getInstance().emit(EventBusEvent.selectSecondaryRequested, -1);
+    FocusTarget.getInstance().requestSecondary(-1);
     if (userActionGate.allowSelection(-1)) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, -1);
+      FocusTarget.getInstance().requestSelect(-1);
     }
   }
 }

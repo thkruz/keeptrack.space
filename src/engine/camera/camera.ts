@@ -409,7 +409,7 @@ export class Camera {
       if (focus.primaryId !== -1) {
         focus.lastSatCameraType = this.cameraType;
         this.cameraType = CameraType.FIXED_TO_EARTH;
-        EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, focus.primaryId);
+        FocusTarget.getInstance().requestSelect(focus.primaryId);
       }
     }
   }
@@ -1074,7 +1074,7 @@ export class Camera {
 
       focus.lastSatCameraType = type;
       this.cameraType = CameraType.FIXED_TO_EARTH;
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, focus.primaryId);
+      FocusTarget.getInstance().requestSelect(focus.primaryId);
 
       return;
     }
@@ -1124,7 +1124,7 @@ export class Camera {
 
     if (sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
       ServiceLocator.getUiManager().toast(t7e('toasts.objectInsideEarth'), ToastMsgType.critical);
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, -1);
+      FocusTarget.getInstance().requestSelect(-1);
       this.state.camZoomSnappedOnSat = false;
       this.state.camAngleSnappedOnSat = false;
 

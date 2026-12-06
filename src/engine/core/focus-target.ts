@@ -4,6 +4,12 @@ import { EventBusEvent } from '../events/event-bus-events';
 import { GetSatType } from './interfaces';
 import { ServiceLocator } from './service-locator';
 
+/** Handler the app registers to carry out selection requests made by engine code. */
+export interface SelectionHandler {
+  select(id: number): void;
+  selectSecondary(id: number, isPreventToast?: boolean): void;
+}
+
 /** Id meaning "nothing focused". */
 export const NO_FOCUS_ID = -1;
 
@@ -19,6 +25,7 @@ export class FocusTarget {
   private secondaryId_ = NO_FOCUS_ID;
   /** Camera mode to restore the next time a satellite is selected (camera state, kept here so the app can read it). */
   lastSatCameraType: CameraType = CameraType.FIXED_TO_SAT_ECI;
+  private selectionHandler_: SelectionHandler | null = null;
   private batchDepth_ = 0;
   private batchStart_: [number, number] = [NO_FOCUS_ID, NO_FOCUS_ID];
 
@@ -60,6 +67,21 @@ export class FocusTarget {
     this.emitChanged_();
   }
 
+  /** The app (SelectSatManager) registers who carries out selection requests; null unregisters. */
+  setSelectionHandler(handler: SelectionHandler | null): void {
+    this.selectionHandler_ = handler;
+  }
+
+  /** Ask the app to select id as primary (-1 clears). Runs synchronously, errors propagate to the caller, no-op without a handler. */
+  requestSelect(id: number): void {
+    this.selectionHandler_?.select(id);
+  }
+
+  /** Ask the app to set the secondary object. Runs synchronously, errors propagate to the caller, no-op without a handler. */
+  requestSecondary(id: number, isPreventToast?: boolean): void {
+    this.selectionHandler_?.selectSecondary(id, isPreventToast);
+  }
+
   /** Primary object from the engine catalog, or null when nothing is focused or the id is unknown. */
   getPrimaryObject() {
     if (this.primaryId_ === NO_FOCUS_ID) {
@@ -93,6 +115,8 @@ export class FocusTarget {
     this.primaryId_ = NO_FOCUS_ID;
     this.secondaryId_ = NO_FOCUS_ID;
     this.batchDepth_ = 0;
+    this.lastSatCameraType = CameraType.FIXED_TO_SAT_ECI;
+    this.selectionHandler_ = null;
   }
 
   private emitChanged_(): void {

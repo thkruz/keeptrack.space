@@ -5,6 +5,7 @@ import { t7e } from '@app/locales/keys';
 import { NightToggle } from '@app/plugins/night-toggle/night-toggle';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@ootk/src/main';
+import { FocusTarget } from '../core/focus-target';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -684,7 +685,7 @@ export abstract class UrlManager {
     const urlSatId = catalogManagerInstance.intlDes2id(val.toUpperCase());
 
     if (urlSatId !== null && catalogManagerInstance.getObject(urlSatId)?.active) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, urlSatId);
+      FocusTarget.getInstance().requestSelect(urlSatId);
 
       return;
     }
@@ -749,7 +750,7 @@ export abstract class UrlManager {
       const vimpelSatId = catalogManagerInstance.vimpelId2Id(vimpelId);
 
       if (vimpelSatId !== null) {
-        EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, vimpelSatId);
+        FocusTarget.getInstance().requestSelect(vimpelSatId);
 
         return;
       }
@@ -764,7 +765,7 @@ export abstract class UrlManager {
     const urlSatId = catalogManagerInstance.sccNum2Id(val);
 
     if (urlSatId !== null) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, urlSatId);
+      FocusTarget.getInstance().requestSelect(urlSatId);
 
       return;
     }

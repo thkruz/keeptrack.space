@@ -1,4 +1,5 @@
 import { Camera } from '@app/engine/camera/camera';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -343,7 +344,7 @@ export class TouchInput {
     const satId = inputManager.getSatIdFromCoord(evt.x, evt.y);
 
     if (userActionGate.allowSelection(satId)) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, satId);
+      FocusTarget.getInstance().requestSelect(satId);
     }
   }
 
@@ -402,7 +403,7 @@ export class TouchInput {
 
     // Use rect-corrected ID for selection (fix probe)
     if (userActionGate.allowSelection(rectId)) {
-      EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, rectId);
+      FocusTarget.getInstance().requestSelect(rectId);
     }
   }
 

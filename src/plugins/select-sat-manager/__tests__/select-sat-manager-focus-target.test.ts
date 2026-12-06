@@ -1,7 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { vi } from 'vitest';
 import { SelectSatManager } from '../select-sat-manager';
 
@@ -42,8 +40,8 @@ describe('SelectSatManager focus mirroring', () => {
     const setSecondarySat = vi.spyOn(ssm, 'setSecondarySat').mockImplementation(() => undefined);
 
     ssm.addJs();
-    EventBus.getInstance().emit(EventBusEvent.selectObjectRequested, 9);
-    EventBus.getInstance().emit(EventBusEvent.selectSecondaryRequested, 4, true);
+    FocusTarget.getInstance().requestSelect(9);
+    FocusTarget.getInstance().requestSecondary(4, true);
 
     expect(selectSat).toHaveBeenCalledWith(9);
     expect(setSecondarySat).toHaveBeenCalledWith(4, true);

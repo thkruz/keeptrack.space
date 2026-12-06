@@ -12,6 +12,7 @@ import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
 import Module from 'module';
+import { FocusTarget } from '../core/focus-target';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { bindShortcutTooltip, getPluginShortcutText } from '../core/shortcut-hints';
@@ -1698,7 +1699,7 @@ export abstract class KeepTrackPlugin {
   private isSatelliteSelectionBlocking_(): boolean {
     const selectSatManager = PluginRegistry.getPluginByName('SelectSatManager');
 
-    if (!selectSatManager || (selectSatManager as unknown as { selectedSat: number }).selectedSat === -1) {
+    if (!selectSatManager || FocusTarget.getInstance().primaryId === -1) {
       return true;
     }
 
@@ -1736,7 +1737,7 @@ export abstract class KeepTrackPlugin {
      * const searchDom = getEl('search', true);
      * if (!selectSatManagerInstance || (selectSatManagerInstance?.selectedSat === -1 && (!searchDom || (<HTMLInputElement>searchDom).value === ''))) {
      */
-    if (((PluginRegistry.getPluginByName('SelectSatManager') as unknown as { selectedSat: number } | null)?.selectedSat ?? -1) === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       if (isMakeToast) {
         errorManagerInstance.warnToast(t7e('errorMsgs.SelectSatelliteFirst'));
         this.shakeBottomIcon();

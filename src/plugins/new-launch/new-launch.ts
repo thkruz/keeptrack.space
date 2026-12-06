@@ -640,7 +640,7 @@ export class NewLaunch extends KeepTrackPlugin {
         hideLoading();
 
         // Deseletect the satellite
-        this.requirePlugin_('SelectSatManager')?.selectSat(sat.id);
+        this.requirePlugin_('SelectSatManager').selectSat(sat.id);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.launchNominalCreated' as T7eKey), ToastMsgType.standby);
         uiManagerInstance.searchManager.doSearch(sat.sccNum);

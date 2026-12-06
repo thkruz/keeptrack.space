@@ -193,7 +193,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     if (source.sccNum !== null) {
       const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
 
-      this.requirePlugin_('SelectSatManager')?.selectSat(id);
+      this.requirePlugin_('SelectSatManager').selectSat(id);
     }
 
     if (result.snap) {

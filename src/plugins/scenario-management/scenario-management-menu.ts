@@ -144,7 +144,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
   addHtml(): void {
     super.addHtml();
 
-    this.corePlugin_ = this.requirePlugin_('ScenarioManagementPlugin')!;
+    this.corePlugin_ = this.requirePlugin_('ScenarioManagementPlugin');
 
     const nameInput = getEl(`${this.formPrefix_}-name`) as HTMLInputElement;
     const descriptionInput = getEl(`${this.formPrefix_}-description`) as HTMLInputElement;

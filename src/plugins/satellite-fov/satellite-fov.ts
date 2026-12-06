@@ -395,7 +395,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private toggleFovCone_() {
-    const currentSat = this.requirePlugin_('SelectSatManager')?.getSelectedSat();
+    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
 
     if (currentSat) {
       const coneFactory = ServiceLocator.getScene().coneFactory;
@@ -416,8 +416,8 @@ export class SatelliteFov extends KeepTrackPlugin {
 
   private toggleSatToSatCone_() {
     const selectSatManager = this.requirePlugin_('SelectSatManager');
-    const currentSat = selectSatManager?.getSelectedSat();
-    const secondarySat = selectSatManager?.secondarySatObj;
+    const currentSat = selectSatManager.getSelectedSat();
+    const secondarySat = selectSatManager.secondarySatObj;
 
     if (!currentSat || !secondarySat) {
       return;
@@ -449,7 +449,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private handleUseSecondarySat_() {
-    const secondarySat = this.requirePlugin_('SelectSatManager')?.secondarySatObj;
+    const secondarySat = this.requirePlugin_('SelectSatManager').secondarySatObj;
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
 
     if (!secondarySat) {
@@ -502,7 +502,7 @@ export class SatelliteFov extends KeepTrackPlugin {
 
   private handleCreateSatToSat_() {
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
-    const currentSat = this.requirePlugin_('SelectSatManager')?.getSelectedSat();
+    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
 
     if (!currentSat) {
       toast(l('errorMsgs.selectSourceFirst'), ToastMsgType.caution);
@@ -556,7 +556,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       ] as [number, number, number, number],
     };
 
-    const currentSat = this.requirePlugin_('SelectSatManager')?.getSelectedSat();
+    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
     const coneFactory = ServiceLocator.getScene().coneFactory;
 
     if (currentSat) {

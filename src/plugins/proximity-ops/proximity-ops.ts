@@ -1187,7 +1187,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * fills the NORAD ID, or a "not supported" note for VIMPEL objects.
    */
   private updateNoradId_() {
-    const satellite = this.requirePlugin_('SelectSatManager')!.getSelectedSat() as Satellite;
+    const satellite = this.requirePlugin_('SelectSatManager').getSelectedSat() as Satellite;
 
     if (!satellite?.isSatellite()) {
       return;

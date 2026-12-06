@@ -66,7 +66,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   getSliderValue(date: Date): number {
-    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     // When scenario has no bounds
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       const hours = date.getUTCHours();
@@ -91,7 +91,7 @@ export class TimeSlider extends KeepTrackPlugin {
   addJs() {
     super.addJs();
 
-    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.attachSliderEvents('time-slider-container-slider', (value: number) => this.onSliderValue_(value));
@@ -105,7 +105,7 @@ export class TimeSlider extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.scenarioBoundsChanged, () => {
-      this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
+      this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
       this.updateSliderPosition();
       this.scheduleBandRebuild();
     });
@@ -116,7 +116,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private onSliderValue_(value: number): void {
-    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       this.sliderWithoutBounds(value);
     } else {
@@ -150,7 +150,7 @@ export class TimeSlider extends KeepTrackPlugin {
 
   /** The slider's time window: scenario bounds, or the UTC day the slider maps (00:00..23:59). */
   getSliderWindow(date: Date): { startMs: number; endMs: number } {
-    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     if (this.scenario?.startTime && this.scenario?.endTime) {
       return { startMs: (this.scenario.startTime as Date).getTime(), endMs: (this.scenario.endTime as Date).getTime() };
     }

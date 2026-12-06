@@ -101,9 +101,9 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
-      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createObjectSection_(), order: 7 });
-      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSecondarySection(), order: 9 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createObjectSection_(), order: 7 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createSecondarySection(), order: 9 });
     });
   }
 
@@ -143,7 +143,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox');
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.OBJECT}`), { value: this.isObjectDataSectionCollapsed_ });
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.SECONDARY}`), { value: this.isSecondaryDataSectionCollapsed_ });

@@ -108,7 +108,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   /** True when there is at least one row to draw: a watchlist entry or a selected satellite. */
   private hasSomethingToPlot_(): boolean {
     const watchlistLength = this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length ?? 0;
-    const selectedSat = this.requirePlugin_('SelectSatManager')?.selectedSat ?? -1;
+    const selectedSat = this.requirePlugin_('SelectSatManager').selectedSat ?? -1;
 
     return watchlistLength > 0 || selectedSat !== -1;
   }
@@ -305,7 +305,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private onWatchlistUpdated_(watchlistList: number[]) {
-    if (watchlistList.length === 0 && this.requirePlugin_('SelectSatManager')?.selectedSat === -1) {
+    if (watchlistList.length === 0 && this.requirePlugin_('SelectSatManager').selectedSat === -1) {
       this.setBottomIconToDisabled();
     } else if (this.verifySensorSelected(false)) {
       this.setBottomIconToEnabled();
@@ -563,7 +563,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
         timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
         timeManagerInstance.calculateSimulationTime();
-        this.requirePlugin_('SelectSatManager')?.selectSat(satellitePass.satellite.id);
+        this.requirePlugin_('SelectSatManager').selectSat(satellitePass.satellite.id);
       }
     });
   }

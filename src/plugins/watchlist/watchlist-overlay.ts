@@ -165,7 +165,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
       const watchlist = this.requirePlugin_('WatchlistPlugin');
 
-      if (!watchlist || watchlist.watchlistList.length === 0) {
+      if (watchlist.watchlistList.length === 0) {
         ServiceLocator.getUiManager().toast(tOverlay('addSatellitesToast'), ToastMsgType.caution);
 
         return;

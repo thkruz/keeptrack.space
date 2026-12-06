@@ -73,7 +73,7 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
 
         // Turning an inactive filter "off" would still clear the search box (setFilterActive
         // runs doSearch('')), wiping what the user typed whenever an empty list syncs in.
-        if (watchlistPlugin?.isFilterActive) {
+        if (watchlistPlugin.isFilterActive) {
           watchlistPlugin.setFilterActive(false);
         }
         this.setBottomIconToDisabled();
@@ -88,7 +88,7 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
   onBottomIconClick(): void {
     const watchlistPlugin = this.requirePlugin_('WatchlistPlugin');
 
-    if (!watchlistPlugin || watchlistPlugin.watchlistList.length === 0) {
+    if (watchlistPlugin.watchlistList.length === 0) {
       this.setBottomIconToDisabled();
       ServiceLocator.getUiManager().toast(t7e('plugins.WatchlistFilter.errorMsgs.noSatellitesInList' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 

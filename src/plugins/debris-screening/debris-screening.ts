@@ -748,7 +748,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return false;
     }
 
-    this.requirePlugin_('SelectSatManager')?.setSecondarySat(id);
+    this.requirePlugin_('SelectSatManager').setSecondarySat(id);
 
     return true;
   }

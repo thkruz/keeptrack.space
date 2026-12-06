@@ -456,7 +456,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
 
-    this.requirePlugin_('SelectSatManager')?.selectSat(-1);
+    this.requirePlugin_('SelectSatManager').selectSat(-1);
 
     const sats = groupManagerInstance.groupList[groupName].ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
@@ -643,7 +643,7 @@ export class SatConstellations extends KeepTrackPlugin {
       const satId = tr?.dataset.satId;
 
       if (satId) {
-        this.requirePlugin_('SelectSatManager')?.selectSat(parseInt(satId));
+        this.requirePlugin_('SelectSatManager').selectSat(parseInt(satId));
       }
     });
   }

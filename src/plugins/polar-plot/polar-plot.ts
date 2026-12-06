@@ -195,7 +195,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private togglePolarPlot_(): void {
-    if ((this.requirePlugin_('SelectSatManager')?.selectedSat ?? '-1') === '-1') {
+    if ((this.requirePlugin_('SelectSatManager').selectedSat ?? '-1') === '-1') {
       return;
     }
 

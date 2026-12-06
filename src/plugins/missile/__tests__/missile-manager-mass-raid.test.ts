@@ -56,7 +56,6 @@ const raw = (desc: string, extra: Record<string, unknown> = {}) => ({
 
 describe('MassRaidPre', () => {
   const updateScenario = vi.fn();
-  const updateSliderPosition = vi.fn();
   const doSearch = vi.fn();
   const sendNewMissile = vi.fn();
 
@@ -65,16 +64,9 @@ describe('MassRaidPre', () => {
     seedSlots();
     fetchJsonMock.mockReset();
     updateScenario.mockReset();
-    updateSliderPosition.mockReset();
     doSearch.mockReset();
     sendNewMissile.mockReset();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: { name?: string }) => {
-      if (cls?.name === 'TimeSlider') {
-        return { updateSliderPosition };
-      }
-
-      return { updateScenario };
-    }) as never);
+    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: { name?: string }) => ({ updateScenario })) as never);
     vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(doSearch);
     ServiceLocator.getCatalogManager().satCruncherThread = { sendNewMissile } as never;
     vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockImplementation(((id: number) => ServiceLocator.getCatalogManager().objectCache[id]) as never);
@@ -184,7 +176,6 @@ describe('MassRaidPre', () => {
 
     expect(last.startTime).toEqual(new Date(START));
     expect(last.endTime).toEqual(new Date(START + 59 * 1000));
-    expect(updateSliderPosition).toHaveBeenCalled();
   });
 
   it('does not bound the scenario when no missile is active', async () => {

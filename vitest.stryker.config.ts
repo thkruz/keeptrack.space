@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, mergeConfig } from 'vitest/config';
-import baseConfig from './vitest.config';
+import { baseConfig } from './vitest.config';
 
 /*
  * Narrowed test set for mutation testing. The include list comes from the file named by

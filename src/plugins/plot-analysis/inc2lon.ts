@@ -1,6 +1,5 @@
 import { getCountryMapList } from '@app/app/data/catalogs/countries';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -48,7 +47,9 @@ export class Inc2LonPlots extends KeepTrackPlugin {
   dependencies_: string[] = [SelectSatManager.name];
   isRenderPausedOnOpen = true;
 
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   private readonly plotCanvasId_ = 'plot-analysis-chart-inc2lon';
   chart: echarts.ECharts | null = null;
   private resizeHandler_: (() => void) | null = null;
@@ -74,7 +75,6 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
     this.downloadIconCb = () => this.onDownload_();
   }
 

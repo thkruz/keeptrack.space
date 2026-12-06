@@ -5,7 +5,6 @@ import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 import { refinePeakMs } from '@app/app/sensors/pass-peak';
 import { SensorMath, TearrData, TearrType } from '@app/app/sensors/sensor-math';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -77,11 +76,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   readonly id = 'LookAnglesPlugin';
   private lastActionKey_ = '';
   dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
   }
 
   menuMode: MenuMode[] = [MenuMode.SENSORS, MenuMode.ALL];

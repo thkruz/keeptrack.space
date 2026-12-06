@@ -1,6 +1,5 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -72,7 +71,9 @@ interface BreakupUndoState {
 export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'Breakup';
   dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   private static readonly DEFAULT_START_NUM = 90000;
 
   lastBreakupParams: BreakupParams | null = null;
@@ -82,11 +83,6 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
 
   // =========================================================================
   // Composition-based configuration methods

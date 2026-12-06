@@ -1,6 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -23,11 +22,8 @@ import './ric-plots.css';
 export class RicPlot extends KeepTrackPlugin {
   readonly id = 'RicPlot';
   dependencies_: string[] = [SelectSatManager.name];
-  protected readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
+  protected get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
   }
 
   isIconDisabled = true;

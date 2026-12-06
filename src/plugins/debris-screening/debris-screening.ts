@@ -76,7 +76,9 @@ export interface DebrisScreeningRun {
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
   dependencies_ = ['SelectSatManager'];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
   protected readonly secondaryMenuName_ = 'debris-screening-results';
@@ -146,11 +148,6 @@ export class DebrisScreening extends KeepTrackPlugin {
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
 
   // =========================================================================
   // Composition-based configuration methods

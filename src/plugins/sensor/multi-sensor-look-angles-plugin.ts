@@ -6,7 +6,6 @@ import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -34,7 +33,9 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   readonly id = 'MultiSensorLookAnglesPlugin';
   private lastActionKey_ = '';
   dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   // combine sensorListSsn, sesnorListLeoLabs, and SensorListRus
   private readonly sensorList_: DetailedSensor[] = [];
   isRequireSatelliteSelected = true;
@@ -49,7 +50,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
     this.sensorList_ = sensorGroups
       .map((group) => group.list)
       .flat()

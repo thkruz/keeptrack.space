@@ -85,11 +85,12 @@ export const gridDegreeLabel = (value: number, positive: string, negative: strin
 export class StereoMap extends KeepTrackPlugin {
   readonly id = 'StereoMap';
   dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     this.logo_.src = `${settingsManager.installDirectory}img/logo-primary.png`;
     this.logo_.onerror = () => errorManagerInstance.warn(t7e('plugins.StereoMap.errorMsgs.primaryLogoFailed' as Parameters<typeof t7e>[0]));

@@ -1,7 +1,6 @@
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -27,14 +26,11 @@ const l = (key: string): string => t7e(`plugins.ShortTermFences.${key}` as Param
 export class ShortTermFences extends KeepTrackPlugin {
   readonly id = 'ShortTermFences';
   dependencies_: string[] = ['SatInfoBox', 'SelectSatManager'];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   /** Monotonic counter so each fence gets a stable, unique STF-N name. */
   private stfCounter_ = 0;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
 
   bottomIconImg = wifiFindPng;
   isRequireSensorSelected = true;

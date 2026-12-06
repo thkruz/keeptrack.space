@@ -194,7 +194,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
   dependencies_ = ['SelectSatManager'];
   optionalDependencies_ = ['DebrisScreening', 'WatchlistPlugin'];
-  protected readonly selectSatManager_: SelectSatManager;
+  protected get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
 
   /**
    * Static registry of all available report generators
@@ -255,7 +257,6 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     // Register built-in reports
     this.registerBuiltInReports_();

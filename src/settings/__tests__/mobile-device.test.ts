@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { isMobileDevice } from '../mobile-device';
+import { settingsManager } from '../settings';
 
 // Import settings in a fresh DOM without the normal app fixture.
 vi.mock('@app/keeptrack', () => {
@@ -11,9 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('loads settings without the application bootstrap', async () => {
-  const { settingsManager } = await import('../settings');
-
+it('loads settings without the application bootstrap', () => {
   expect(settingsManager).toBeDefined();
 });
 

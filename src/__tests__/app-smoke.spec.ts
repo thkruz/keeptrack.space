@@ -2,53 +2,45 @@ import { expect, test } from '@test/e2e/coverage';
 import { expectCleanBoot, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('App smoke tests', () => {
-  test('app loads and becomes ready', async ({ page }) => {
+  test('default app boots cleanly and renders the main view', async ({ page }) => {
     await waitForAppReady(page);
 
-    // Loading screen should be gone
-    await expect(page.locator('#loading-screen')).toBeHidden();
+    await test.step('loading screen closes and the app reports ready', async () => {
+      await expect(page.locator('#loading-screen')).toBeHidden();
+      const isReady = await page.evaluate(() => (window as unknown as { keepTrack?: { isReady: boolean } }).keepTrack?.isReady);
 
-    // keepTrack.isReady should be true (already checked by waitForAppReady,
-    // but verify it's still true)
-    const isReady = await page.evaluate(() => (window as any).keepTrack?.isReady);
+      expect(isReady).toBe(true);
+    });
 
-    expect(isReady).toBe(true);
+    await test.step('canvas has non-zero dimensions', async () => {
+      const canvas = page.locator('#keeptrack-canvas');
 
-    // Catches console.warn / console.error / pageerror against the
-    // allowlist in test/e2e/console-listener.ts.
+      await expect(canvas).toBeAttached();
+      const box = await canvas.boundingBox();
+
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThan(0);
+      expect(box!.height).toBeGreaterThan(0);
+    });
+
+    await test.step('bottom menu renders its icons', async () => {
+      const bottomMenu = page.locator('#bottom-icons');
+
+      await expect(bottomMenu).toBeAttached();
+      expect(await bottomMenu.locator('.bmenu-item').count()).toBeGreaterThanOrEqual(3);
+    });
+
+    await test.step('clock displays a date-like string', async () => {
+      const timeDisplay = page.locator('#datetime-text');
+
+      await expect(timeDisplay).toBeAttached();
+      const text = await timeDisplay.textContent();
+
+      expect(text).toBeTruthy();
+      expect(text!.length).toBeGreaterThan(5);
+    });
+
     expectCleanBoot(page);
-  });
-
-  test('app boots without console warnings or errors', async ({ page }) => {
-    await waitForAppReady(page);
-    expectCleanBoot(page);
-  });
-
-  test('canvas exists with non-zero dimensions', async ({ page }) => {
-    await waitForAppReady(page);
-
-    const canvas = page.locator('#keeptrack-canvas');
-
-    await expect(canvas).toBeAttached();
-
-    const box = await canvas.boundingBox();
-
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(0);
-    expect(box!.height).toBeGreaterThan(0);
-  });
-
-  test('bottom menu renders with icons', async ({ page }) => {
-    await waitForAppReady(page);
-
-    const bottomMenu = page.locator('#bottom-icons');
-
-    await expect(bottomMenu).toBeAttached();
-
-    // Should have at least a few bottom icons rendered
-    const iconCount = await bottomMenu.locator('.bmenu-item').count();
-
-    expect(iconCount).toBeGreaterThanOrEqual(3);
   });
 
   test('drawer opens and shows plugin groups', async ({ page }) => {
@@ -103,19 +95,5 @@ test.describe('App smoke tests', () => {
     await expect(sideMenu).toHaveAttribute('inert', '', { timeout: 30_000 });
     await expect(sideMenu).not.toBeInViewport({ timeout: 30_000 });
     await expect(sideMenu).toHaveCSS('display', 'none', { timeout: 30_000 });
-  });
-
-  test('time display is visible', async ({ page }) => {
-    await waitForAppReady(page);
-
-    // The datetime display should exist and show a date-like string
-    const timeDisplay = page.locator('#datetime-text');
-
-    await expect(timeDisplay).toBeAttached();
-
-    const text = await timeDisplay.textContent();
-
-    expect(text).toBeTruthy();
-    expect(text!.length).toBeGreaterThan(5);
   });
 });

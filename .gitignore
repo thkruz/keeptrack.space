@@ -310,3 +310,4 @@ AGENTS.md
 # Stryker mutation testing
 /reports/mutation/
 .stryker-tmp*/
+.smoke-dist-*/

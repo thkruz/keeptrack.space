@@ -3,7 +3,7 @@ import { BottomMenu } from '@app/app/ui/bottom-menu';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { KeepTrack } from '@app/keeptrack';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { BaseObject } from '@ootk/src/main';
@@ -1944,7 +1944,7 @@ export abstract class KeepTrackPlugin {
     slideInRight(getEl(this.sideMenuElementName), 300);
 
     if (this.isRenderPausedOnOpen) {
-      KeepTrack.getInstance().engine.pause();
+      currentKeepTrack!.engine.pause();
     }
 
     // Every open path (bottom icon, palette, shortcut, direct calls) ends here, legacy and
@@ -2127,7 +2127,7 @@ export abstract class KeepTrackPlugin {
   registerHideSideMenu(bottomIconElementName: string, slideCb: () => void): void {
     EventBus.getInstance().on(EventBusEvent.hideSideMenus, (): void => {
       if (this.isRenderPausedOnOpen && this.isMenuButtonActive) {
-        KeepTrack.getInstance().engine.resume();
+        currentKeepTrack!.engine.resume();
       }
       slideCb();
       getEl(bottomIconElementName)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);

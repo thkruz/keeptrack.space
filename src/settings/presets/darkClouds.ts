@@ -1,4 +1,4 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -11,12 +11,11 @@ import {
   EarthSpecTextureQuality,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-import { KeepTrack } from '@app/keeptrack';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { t7e } from '@app/locales/keys';
 import { Degrees, Kilometers, Milliseconds, Radians } from '@ootk/src/main';
 import i18next from 'i18next';
 import { getEl, hideEl, setInnerHtml } from '../../engine/utils/get-el';
-import { TimeMachine } from '../../plugins/time-machine/time-machine';
 import { SettingsManager } from '../settings';
 
 export const darkClouds = (settingsManager: SettingsManager) => {
@@ -129,7 +128,7 @@ export const darkClouds = (settingsManager: SettingsManager) => {
     const textOverlay = document.createElement('div');
 
     textOverlay.id = 'textOverlay';
-    KeepTrack.getInstance().containerRoot.appendChild(textOverlay);
+    currentKeepTrack!.containerRoot.appendChild(textOverlay);
 
     // Update CSS
     const toastCss = `
@@ -169,7 +168,7 @@ export const darkClouds = (settingsManager: SettingsManager) => {
     settingsManager.loopTimeMachine = true; // Loop through the years
 
     const startTimeMachine = () => {
-      SatSelection.getInstance().select(-1); // Deselect Any Satellites
+      FocusTarget.getInstance().requestSelect(-1); // Deselect Any Satellites
       const mainCameraInstance = ServiceLocator.getMainCamera();
 
       mainCameraInstance.state.camPitch = lat2pitch(DEFAULT_LATITUDE);
@@ -182,7 +181,7 @@ export const darkClouds = (settingsManager: SettingsManager) => {
       mainCameraInstance.state.screenDragPoint = [mainCameraInstance.state.mouseX, mainCameraInstance.state.mouseY];
 
       setTimeout(() => {
-        (<TimeMachine>PluginRegistry.getPlugin(TimeMachine)).historyOfSatellitesPlay(); // Start Time Machine
+        PluginRegistry.getPluginById('TimeMachine')!.historyOfSatellitesPlay(); // Start Time Machine
       }, 100);
       setTimeout(() => {
         mainCameraInstance.state.isAutoPitchYawToTarget = false; // Disable Camera Snap Mode
@@ -205,16 +204,16 @@ export const darkClouds = (settingsManager: SettingsManager) => {
       setInterval(() => {
         if (Date.now() - settingsManager.lastInteractionTime > RESTART_ROTATE_TIME * 1000) {
           // If Time Machine is Off
-          if (!(<TimeMachine>PluginRegistry.getPlugin(TimeMachine)).isTimeMachineRunning) {
+          if (!PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning) {
             startTimeMachine();
-          } else if ((<TimeMachine>PluginRegistry.getPlugin(TimeMachine)).historyOfSatellitesRunCount >= 67) {
+          } else if (PluginRegistry.getPluginById('TimeMachine')!.historyOfSatellitesRunCount >= 67) {
             setTimeout(() => {
               startTimeMachine();
             }, settingsManager.timeMachineDelay);
           }
           // If Time Machine is Running
-        } else if ((<TimeMachine>PluginRegistry.getPlugin(TimeMachine)).isTimeMachineRunning) {
-          (<TimeMachine>PluginRegistry.getPlugin(TimeMachine)).isTimeMachineRunning = false; // Stop Time Machine
+        } else if (PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning) {
+          PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning = false; // Stop Time Machine
 
           settingsManager.colors.transparent = ServiceLocator.getOrbitManager().tempTransColor;
 

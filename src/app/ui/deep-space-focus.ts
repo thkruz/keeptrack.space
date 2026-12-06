@@ -3,15 +3,14 @@
  * Used by the URL handler (?sat=10321), SelectSatManager dot clicks, and the
  * pro Deep Space Missions menu, so all three paths behave identically.
  */
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { initialFramingDistanceKm } from '@app/engine/utils/transforms';
-import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { settingsManager } from '@app/settings/settings';
 import { Kilometers } from '@ootk/src/main';
 
@@ -45,7 +44,7 @@ export function focusDeepSpaceSatellite(name: string): boolean {
 
   const camera = ServiceLocator.getMainCamera();
 
-  SatSelection.getInstance().select(-1);
+  FocusTarget.getInstance().requestSelect(-1);
 
   // Blend across to the probe instead of teleporting (see Camera.beginCenterBodyTransition).
   camera.beginCenterBodyTransition();
@@ -77,7 +76,7 @@ export function focusDeepSpaceSatellite(name: string): boolean {
   // there the planet orbit ellipses are the only thing that makes the frame readable - draw
   // the same heliocentric context the planets menu draws (Moon, planets including Earth,
   // dwarf planets), restoring centerBody to the probe.
-  PluginRegistry.getPlugin(PlanetsMenuPlugin)?.drawHeliocentricOrbits(name as SolarBody);
+  PluginRegistry.getPluginById('PlanetsMenuPlugin')?.drawHeliocentricOrbits(name as SolarBody);
 
   ServiceLocator.getUiManager().hideSideMenus();
 

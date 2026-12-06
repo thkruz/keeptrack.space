@@ -181,17 +181,21 @@ if (existsSync(proList)) {
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export default defineConfig({
-  ...baseConfig,
-  test: {
-    ...sharedTestOptions,
-    projects: [
-      { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles } },
-      {
-        extends: true,
-        test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
-      },
-      { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
-    ],
-  },
-});
+export function createHostConfig(nodeExcludes: string[] = []) {
+  return defineConfig({
+    ...baseConfig,
+    test: {
+      ...sharedTestOptions,
+      projects: [
+        { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles, exclude: nodeExcludes } },
+        {
+          extends: true,
+          test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
+        },
+        { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
+      ],
+    },
+  });
+}
+
+export default createHostConfig();

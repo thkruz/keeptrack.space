@@ -15,6 +15,7 @@
   "src/plugins/sat-info-box/__tests__/sat-info-box-search-box-bottom.test.ts",
   "src/plugins/screen-recorder/__tests__/recording-watermark.test.ts",
   "src/plugins/settings-menu/__tests__/settings-control-renderer.test.ts",
+  "src/settings/__tests__/mobile-device.test.ts",
   "src/settings/__tests__/persisted-settings-table.test.ts",
   "src/settings/__tests__/settings-persistence.test.ts",
   "src/settings/presets/__tests__/presets-kiosk.test.ts"

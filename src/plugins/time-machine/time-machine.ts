@@ -208,3 +208,9 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     return Number.isInteger(sccNum) && sccNum >= CatalogManager.ANALYST_START_ID && sccNum < CatalogManager.ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TimeMachine: TimeMachine;
+  }
+}

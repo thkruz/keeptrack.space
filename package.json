@@ -74,7 +74,7 @@
     "start:celestrak": "tsx ./build/dev-server.ts --profile=celestrak",
     "start:solar-system": "tsx ./build/dev-server.ts --profile=solar-system",
     "start:ci": "tsx ./build/dev-server.ts --static",
-    "test": "vitest run",
+    "test": "node scripts/test/local-runner.mjs",
     "test:packages": "npm test --prefix packages/embed-sdk && npm test --prefix packages/embed-client && npm test --prefix packages/embed-relay",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",

@@ -2,7 +2,6 @@ import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/app/data/de
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
-import { NightToggle } from '@app/plugins/night-toggle/night-toggle';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@ootk/src/main';
 import { FocusTarget } from '../core/focus-target';
@@ -1026,7 +1025,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.ON;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPlugin(NightToggle)?.setBottomIconToSelected();
+          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
         });
         break;
       case 'opscenter':
@@ -1040,7 +1039,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.OFF;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPlugin(NightToggle)?.setBottomIconToSelected();
+          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
         });
         break;
       case '90s':
@@ -1054,7 +1053,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.OFF;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPlugin(NightToggle)?.setBottomIconToSelected();
+          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
         });
         break;
       default:

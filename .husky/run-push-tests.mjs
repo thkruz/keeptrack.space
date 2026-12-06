@@ -9,8 +9,11 @@ function gitPaths(...args) {
 }
 
 function modifiedTestFiles() {
-  const changes = gitPaths('diff', '--no-renames', '--name-status', '-z', base, '--');
-  if (!changes.length || gitPaths('ls-files', '--others', '--exclude-standard', '-z').length) return [];
+  // A local edit can mask a production change in the commits about to be pushed.
+  if (gitPaths('status', '--porcelain=v1', '-z').length) return [];
+
+  const changes = gitPaths('diff', '--no-renames', '--name-status', '-z', base, 'HEAD', '--');
+  if (!changes.length) return [];
 
   const files = [];
   for (let i = 0; i < changes.length; i += 2) {

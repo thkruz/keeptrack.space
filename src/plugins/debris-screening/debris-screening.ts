@@ -1,5 +1,7 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { jumpToTca } from '@app/engine/conjunction/conjunction-row-actions';
 import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -30,7 +32,6 @@ import {
 } from '@ootk/src/main';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './debris-screening.css';
 
 interface RiskLevel {
@@ -75,10 +76,7 @@ export interface DebrisScreeningRun {
 
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
-  dependencies_ = ['SelectSatManager'];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
   protected readonly secondaryMenuName_ = 'debris-screening-results';
@@ -748,7 +746,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return false;
     }
 
-    this.requirePlugin_('SelectSatManager').setSecondarySat(id);
+    SatSelection.getInstance().setSecondary(id);
 
     return true;
   }
@@ -941,7 +939,7 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   private updateSccNumInMenu_(): void {
     const catalogManager = ServiceLocator.getCatalogManager();
-    const sat = catalogManager.getObject(this.selectSatManager_.selectedSat, GetSatType.EXTRA_ONLY) as Satellite;
+    const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {
       (<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value = sat.sccNum;

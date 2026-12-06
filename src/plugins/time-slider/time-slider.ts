@@ -1,4 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -17,7 +18,7 @@ import './time-slider.css';
 export class TimeSlider extends KeepTrackPlugin {
   readonly id = 'TimeSlider';
   dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
   sliderTimeValue: number = 0;
   scenario: ScenarioData | null;
 
@@ -161,7 +162,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }

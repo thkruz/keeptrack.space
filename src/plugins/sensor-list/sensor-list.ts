@@ -2,7 +2,8 @@ import { sensors } from '@app/app/data/catalogs/sensors';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { MenuMode } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -18,7 +19,6 @@ import { BaseObject, Satellite, ZoomValue } from '@ootk/src/main';
 import sensorPng from '@public/img/icons/sensor.png';
 import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { getSavedSite, onSavedSitesChanged, removeSavedSite } from '../sensor/custom-site-registry';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
@@ -29,7 +29,7 @@ import { escapeHtml } from '@app/engine/utils/escape-html';
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'SensorListPlugin';
   dependencies_: string[] = ['DateTimeManager'];
-  optionalDependencies_ = ['SatInfoBox', 'SelectSatManager'];
+  optionalDependencies_ = ['SatInfoBox'];
   private readonly sensorGroups_: SensorGroup[] = sensorGroups;
 
   bottomIconCallback: () => void = () => {
@@ -170,7 +170,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
   }
 
   private static lookAtCurrentSensorIfNoSelection_(sm: ReturnType<typeof ServiceLocator.getSensorManager>): void {
-    if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
+    if (FocusTarget.getInstance().primaryId <= -1) {
       try {
         ServiceLocator.getMainCamera().lookAtLatLon(
           sm.currentSensors[0].lat,
@@ -313,15 +313,9 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
   private static showSensorsInFov_(): void {
     ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
 
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
-    if (!selectSatManagerInstance) {
-      return;
-    }
-
-    const sat = selectSatManagerInstance.getSelectedSat();
-
-    if (!sat.isSatellite()) {
+    if (!sat?.isSatellite()) {
       return;
     }
 
@@ -396,7 +390,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
 
     // Deselect any satellites
-    if ((this.optionalPlugin_('SelectSatManager')?.selectedSat ?? -1) <= -1) {
+    if (FocusTarget.getInstance().primaryId <= -1) {
       try {
         ServiceLocator.getMainCamera().lookAtLatLon(
           sensorManagerInstance.currentSensors[0].lat,
@@ -550,7 +544,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     if (!sensor) {
       return false;
     }
-    if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
+    if (FocusTarget.getInstance().primaryId <= -1) {
       try {
         ServiceLocator.getMainCamera().lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO, ServiceLocator.getTimeManager().selectedDate);
       } catch {

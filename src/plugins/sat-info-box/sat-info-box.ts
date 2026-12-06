@@ -2,7 +2,9 @@
 import { country2flagIcon } from '@app/app/data/catalogs/countries';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -22,7 +24,6 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
 import Draggabilly from 'draggabilly';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
 import { watchPhoneHelpIcons } from './phone-help-icons';
 import { isPlaceholderIntlDes } from './placeholder-intl-des';
@@ -97,7 +98,7 @@ export const buildSecondaryText = (obj: BaseObject | null | undefined, heading: 
 
 export class SatInfoBox extends KeepTrackPlugin {
   readonly id = 'SatInfoBox';
-  dependencies_: string[] = ['SelectSatManager'];
+  dependencies_: string[] = [];
 
   /** Maximum number of 500 ms retries while waiting for the info box HTML to be ready. */
   private static readonly MAX_HTML_READY_RETRIES_ = 20;
@@ -129,7 +130,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, (watchlistList: { id: number; inView: boolean }[]) => {
-      const isOnList = watchlistList.some(({ id }) => id === this.requirePlugin_('SelectSatManager').selectedSat);
+      const isOnList = watchlistList.some(({ id }) => id === FocusTarget.getInstance().primaryId);
       const toggleEl = getEl('sat-watchlist-toggle', true) as HTMLImageElement | null;
 
       if (toggleEl) {
@@ -143,6 +144,12 @@ export class SatInfoBox extends KeepTrackPlugin {
       }
     });
 
+    // Deselecting an object resets the search box offset and hides the box.
+    EventBus.getInstance().on(EventBusEvent.selectionCleared, () => {
+      SatInfoBox.setSearchBoxBottom('0px');
+      this.hide();
+    });
+
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj?: BaseObject) => {
       if (!SatInfoBox.isCurrentSelection(obj)) {
         return;
@@ -154,9 +161,10 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   static isCurrentSelection(obj?: BaseObject): boolean {
-    const selection = PluginRegistry.getPlugin(SelectSatManager);
+    const primaryId = FocusTarget.getInstance().primaryId;
 
-    return obj ? selection?.selectedSat === obj.id && selection.primarySatObj === obj : selection?.selectedSat === -1 && selection.primarySatObj.id === -1;
+    // Ids decide; the object identity check drops a stale selectSatData for an object the selection has since replaced.
+    return obj ? primaryId === obj.id && SatSelection.getInstance().primarySatObj === obj : primaryId === NO_FOCUS_ID;
   }
 
   addElement(element: { html: string | null; order: number }): void {
@@ -415,7 +423,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   /** Copies every visible key/value row of the info box, with the object name and UTC time, as plain text. A secondary object, when chosen, is appended as its own block. */
   private copyAllValues_(): void {
     let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), ServiceLocator.getTimeManager().simulationTimeObj);
-    const secondary = this.requirePlugin_('SelectSatManager').secondarySatObj;
+    const secondary = SatSelection.getInstance().secondarySatObj;
 
     if (secondary) {
       text += `\n\n${buildSecondaryText(secondary, t7e('satInfoBox.export.secondary' as Parameters<typeof t7e>[0]))}`;
@@ -913,7 +921,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   show(): void {
-    if (this.requirePlugin_('SelectSatManager').primarySatObj.id === -1) {
+    if (FocusTarget.getInstance().primaryId === NO_FOCUS_ID) {
       return;
     }
     showEl(SatInfoBox.containerId_);

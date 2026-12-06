@@ -4,6 +4,7 @@ import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 import { refinePeakMs } from '@app/app/sensors/pass-peak';
 import { SensorMath, TearrData, TearrType } from '@app/app/sensors/sensor-math';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
@@ -20,7 +21,6 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { ClickDragOptions, fileExcelPng, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
 
@@ -75,10 +75,7 @@ type PassPeak_ = { ms: number; el: number; rng: Kilometers | null | undefined; a
 export class LookAnglesPlugin extends KeepTrackPlugin {
   readonly id = 'LookAnglesPlugin';
   private lastActionKey_ = '';
-  dependencies_ = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
 
   menuMode: MenuMode[] = [MenuMode.SENSORS, MenuMode.ALL];
 
@@ -190,7 +187,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       sensorDisplayName = 'Unknown Sensor';
     }
 
-    const lookAnglesSat = this.selectSatManager_.getSelectedSat() as Satellite;
+    const lookAnglesSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     saveXlsx(
       LookAnglesPlugin.buildExportRows_(this.lastlooksArray_, sensorDisplayName, this.readFramingInput_()),
@@ -383,7 +380,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       getEl('settings-riseset')!.addEventListener('change', this.settingsRisesetChange_.bind(this));
 
-      const sat = this.selectSatManager_.getSelectedSat();
+      const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
       this.checkIfCanBeEnabled_(sat);
     });
@@ -421,7 +418,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private refreshSideMenuData_(): void {
     if (this.isMenuButtonActive) {
       showLoading(() => {
-        const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+        const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
         if (!obj.isSatellite()) {
           return;

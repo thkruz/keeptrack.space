@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -6,6 +7,7 @@ import { t7e } from '@app/locales/keys';
 import { EpochAge } from '@app/plugins/epoch-age/epoch-age';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -47,7 +49,7 @@ describe('EpochAge behavior', () => {
     }
     settingsManager.isShowEpochAge = true;
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation((() => ({ primarySatObj: selected })) as never);
+    mockSelection({ primarySatObj: selected });
     toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 
     plugin = new EpochAge();
@@ -162,6 +164,7 @@ describe('EpochAge behavior', () => {
 
     settingsManager.isShowEpochAge = true;
     selected = null;
+    SatSelection.getInstance().primarySatObj = null as never;
     plugin.refresh();
     expect(badge().style.display).toBe('none');
   });

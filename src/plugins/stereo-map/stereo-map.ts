@@ -44,6 +44,8 @@
 
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { Classification } from '@app/app/ui/classification';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -63,7 +65,6 @@ import redSquare from '@public/img/red-square.png';
 import satellite2 from '@public/img/satellite-2.png';
 import yellowSquare from '@public/img/yellow-square.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './stereo-map.css';
 
 interface GroundTracePoint {
@@ -84,10 +85,7 @@ export const gridDegreeLabel = (value: number, positive: string, negative: strin
 
 export class StereoMap extends KeepTrackPlugin {
   readonly id = 'StereoMap';
-  dependencies_ = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
 
   constructor() {
     super();
@@ -389,7 +387,7 @@ export class StereoMap extends KeepTrackPlugin {
 
   updateMap(): void {
     try {
-      if ((this.selectSatManager_?.selectedSat ?? -1) <= -1) {
+      if (FocusTarget.getInstance().primaryId <= -1) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -456,7 +454,7 @@ export class StereoMap extends KeepTrackPlugin {
     const selectableInterval = Math.ceil(totalPoints / 50);
     let selectableIdx = 1;
 
-    const sat = ServiceLocator.getCatalogManager().getSat(this.selectSatManager_?.selectedSat ?? -1);
+    const sat = ServiceLocator.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
     const sensorList = ServiceLocator.getSensorManager().currentSensors;
 
     if (!sat || !sensorList) {
@@ -521,9 +519,9 @@ export class StereoMap extends KeepTrackPlugin {
    * traces are distinguishable at a glance.
    */
   private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: DetailedSensor[]): void {
-    const secondarySat = this.selectSatManager_?.secondarySatObj;
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
 
-    if (!secondarySat || secondarySat.id === (this.selectSatManager_?.selectedSat ?? -1)) {
+    if (!secondarySat || secondarySat.id === FocusTarget.getInstance().primaryId) {
       return;
     }
 
@@ -611,13 +609,12 @@ export class StereoMap extends KeepTrackPlugin {
 
   private drawTargetLegend_(): void {
     const ctx = this.canvas_.getContext('2d');
-    const selection = this.selectSatManager_;
-    const primary = selection?.primarySatObj;
+    const primary = SatSelection.getInstance().primarySatObj;
 
     if (!ctx || !primary || primary.id < 0) {
       return;
     }
-    const secondary = selection.secondarySatObj;
+    const secondary = SatSelection.getInstance().secondarySatObj;
     const targets = [
       { sat: primary, visible: StereoMap.PRIMARY_IN_VIEW_COLOR_, hidden: StereoMap.PRIMARY_OUT_OF_VIEW_COLOR_ },
       ...(secondary && secondary.id >= 0 && secondary.id !== primary.id
@@ -846,7 +843,7 @@ export class StereoMap extends KeepTrackPlugin {
   private updateSatPosition_() {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
-    const sat = catalogManagerInstance.getObject(this.selectSatManager_?.selectedSat ?? -1);
+    const sat = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat) {
       return;
@@ -1137,14 +1134,14 @@ export class StereoMap extends KeepTrackPlugin {
 
       timeManagerInstance.changeSimulationTime(timeObj.getTime());
       // Jumping to a ground-track pass time is the analyst action that counts as using the plugin
-      const mapSatId = this.selectSatManager_?.selectedSat ?? -1;
+      const mapSatId = FocusTarget.getInstance().primaryId;
 
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, mapSatId > -1 ? { satId: mapSatId } : undefined);
     }
   }
 
   protected getSelectedSatPeriod_(): number {
-    const sat = ServiceLocator.getCatalogManager().getSat(this.selectSatManager_?.selectedSat ?? -1);
+    const sat = ServiceLocator.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
 
     return sat?.period ?? 0;
   }

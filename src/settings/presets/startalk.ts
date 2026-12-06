@@ -1,9 +1,9 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Degrees, Kilometers, Milliseconds } from '@ootk/src/main';
 import { getEl, hideEl, setInnerHtml } from '../../engine/utils/get-el';
 import { lat2pitch, lon2yaw } from '../../engine/utils/transforms';
@@ -129,7 +129,7 @@ export const starTalk = (settingsManager: SettingsManager) => {
     settingsManager.loopTimeMachine = true; // Loop through the years
 
     const startTimeMachine = () => {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1); // Deselect Any Satellites
+      SatSelection.getInstance().select(-1); // Deselect Any Satellites
       setTimeout(() => {
         PluginRegistry.getPlugin(TimeMachine)!.historyOfSatellitesPlay(); // Start Time Machine
         ServiceLocator.getMainCamera().state.zoomTarget = 1; // Reset Zoom to Default

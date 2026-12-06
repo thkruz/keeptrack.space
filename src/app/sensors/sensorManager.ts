@@ -28,6 +28,8 @@ import { sensors } from '@app/app/data/catalogs/sensors';
 import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import type { TearrData } from '@app/app/sensors/sensor-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -44,7 +46,6 @@ import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { t7e } from '@app/locales/keys';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
-import { SelectSatManager } from '../../plugins/select-sat-manager/select-sat-manager';
 import { LookAnglesPlugin } from '../../plugins/sensor/look-angles-plugin';
 import { SensorInfoPlugin } from '../../plugins/sensor/sensor-info-plugin';
 import { SensorFov } from '../../plugins/sensor-fov/sensor-fov';
@@ -560,10 +561,8 @@ export class SensorManager {
     EventBus.getInstance().emit(EventBusEvent.setSensor, selectedSensor, sensorId ?? null);
 
     // Re-fire satellite selection so plugins that need both sensor + satellite can reevaluate
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (selectSatManager && selectSatManager.selectedSat >= 0) {
-      EventBus.getInstance().emit(EventBusEvent.selectSatData, selectSatManager.primarySatObj, selectSatManager.selectedSat);
+    if (FocusTarget.getInstance().primaryId >= 0) {
+      EventBus.getInstance().emit(EventBusEvent.selectSatData, SatSelection.getInstance().primarySatObj, FocusTarget.getInstance().primaryId);
     }
   }
 

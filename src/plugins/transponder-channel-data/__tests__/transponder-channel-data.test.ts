@@ -1,5 +1,8 @@
-/* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { TransponderChannelData } from '@app/plugins/transponder-channel-data/transponder-channel-data';
+/* eslint-disable dot-notation */
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -105,7 +108,7 @@ describe('TransponderChannelData_class', () => {
     const withSelection = async (sat: unknown, selectedSat: number) => {
       const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
 
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectedSat, primarySatObj: sat } as never);
+      mockSelection({ selectedSat, primarySatObj: sat });
     };
 
     it('explains a missing selection', async () => {
@@ -226,7 +229,7 @@ describe('TransponderChannelData_class', () => {
         altName: 'ASTRA-1N',
       };
 
-      vi.spyOn((await import('@app/engine/core/plugin-registry')).PluginRegistry, 'getPluginById').mockReturnValue({ primarySatObj: mockSat } as never);
+      mockSelection({ primarySatObj: mockSat });
 
       await plugin['loadChannelData_']();
 
@@ -246,7 +249,7 @@ describe('TransponderChannelData_class', () => {
         altName: 'ASTRA 1N',
       };
 
-      vi.spyOn((await import('@app/engine/core/plugin-registry')).PluginRegistry, 'getPluginById').mockReturnValue({ primarySatObj: mockSat } as never);
+      mockSelection({ primarySatObj: mockSat });
 
       await plugin['loadChannelData_']();
 
@@ -269,8 +272,8 @@ describe('channel request identity regression', () => {
     const aSat = { id: 1, name: 'ABS2', altName: '', isSatellite: () => true };
     const bSat = { ...aSat, id: 2, name: 'ABS2A' };
     let selected = aSat;
-    const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(() => ({ primarySatObj: selected }) as never);
+    Object.defineProperty(SatSelection.getInstance(), 'primarySatObj', { configurable: true, get: () => selected, set: () => undefined });
+    FocusTarget.getInstance().setPrimaryId(1);
     const finish: ((value: Response) => void)[] = [];
     global.fetch = vi.fn(() => new Promise<Response>((resolve) => finish.push(resolve))) as never;
     const requests = [plugin['loadChannelData_']()];
@@ -292,8 +295,8 @@ describe('channel request identity regression', () => {
     const plugin = new TransponderChannelData();
     websiteInit(plugin);
     let selected = { id: 1, name: 'ABS2', altName: '', isSatellite: () => true };
-    const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(() => ({ primarySatObj: selected }) as never);
+    Object.defineProperty(SatSelection.getInstance(), 'primarySatObj', { configurable: true, get: () => selected, set: () => undefined });
+    FocusTarget.getInstance().setPrimaryId(1);
     let rejectOld!: (error: Error) => void;
     global.fetch = vi
       .fn()
@@ -321,8 +324,8 @@ describe('channel request identity regression', () => {
     const plugin = new TransponderChannelData();
     websiteInit(plugin);
     const selected = { id: 1, name: 'ABS2', altName: '', isSatellite: () => true };
-    const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(() => ({ primarySatObj: selected }) as never);
+    Object.defineProperty(SatSelection.getInstance(), 'primarySatObj', { configurable: true, get: () => selected, set: () => undefined });
+    FocusTarget.getInstance().setPrimaryId(1);
     global.fetch = vi
       .fn()
       .mockRejectedValueOnce(new Error('offline'))

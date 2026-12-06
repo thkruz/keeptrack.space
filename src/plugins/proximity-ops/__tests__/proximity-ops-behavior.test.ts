@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { ProximityOps } from '@app/plugins/proximity-ops/proximity-ops';
@@ -5,6 +6,7 @@ import { findSatsAvAGeo, findSatsAvALeo } from '@app/plugins/proximity-ops/proxi
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -53,7 +55,7 @@ describe('ProximityOps behavior', () => {
   });
 
   it('updateNoradId_ picks the LEO preset (100 km) for a low-Earth satellite', () => {
-    vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(defaultSat as never);
+    mockSelection({ getSelectedSat: () => defaultSat });
 
     p().updateNoradId_();
 
@@ -63,7 +65,7 @@ describe('ProximityOps behavior', () => {
   });
 
   it('updateNoradId_ is a no-op when no satellite is selected', () => {
-    vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue({ isSatellite: () => false } as never);
+    mockSelection({ getSelectedSat: () => ({ isSatellite: () => false }) });
 
     expect(() => p().updateNoradId_()).not.toThrow();
   });
@@ -72,10 +74,10 @@ describe('ProximityOps behavior', () => {
     // onEventClicked_ jumps the clock via the shared jumpToTca helper, which
     // resolves ServiceLocator.getTimeManager() itself - so spy on that instance.
     const offsetSpy = vi.spyOn(ServiceLocator.getTimeManager(), 'changeStaticOffset').mockImplementation(() => undefined);
-    const secondarySpy = vi.spyOn(p().selectSatManagerInstance, 'setSecondarySat').mockImplementation(() => undefined);
-    const selectSpy = vi.spyOn(p().selectSatManagerInstance, 'selectSat').mockImplementation(() => undefined);
+    const secondarySpy = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
+    const selectSpy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
-    p().selectSatManagerInstance.primarySatObj = defaultSat;
+    mockSelection({ primarySatObj: defaultSat });
     vi.spyOn(SettingsMenuPlugin, 'syncOnLoad').mockImplementation(() => undefined);
     const searchSpy = vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
 

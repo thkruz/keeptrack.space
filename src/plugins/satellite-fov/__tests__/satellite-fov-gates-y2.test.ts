@@ -1,9 +1,11 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive private SatelliteFov members. */
+
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { SatelliteFov } from '@app/plugins/satellite-fov/satellite-fov';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -77,7 +79,7 @@ describe('SatelliteFov gates y2', () => {
     it('selects the row satellite when a nested element is clicked, including id 0', () => {
       const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
       bind(vi.fn());
       const labels = document.querySelectorAll('.y2-label');
 
@@ -91,7 +93,7 @@ describe('SatelliteFov gates y2', () => {
     it('ignores a click on a row without a valid id', () => {
       const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
       bind(vi.fn());
       document.querySelectorAll('.y2-label')[2].dispatchEvent(new MouseEvent('click', { bubbles: true }));
 

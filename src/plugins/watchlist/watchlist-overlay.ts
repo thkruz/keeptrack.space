@@ -1,8 +1,8 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { SensorMath } from '@app/app/sensors/sensor-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, SatPassTimes, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +16,6 @@ import { t7e } from '@app/locales/keys';
 import { MILLISECONDS_PER_DAY, Satellite } from '@ootk/src/main';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
 
@@ -196,7 +195,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       const satId = Number.parseInt(entry.dataset.satId ?? '-1');
 
       if (satId >= 0) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+        SatSelection.getInstance().select(satId);
       }
     });
   }

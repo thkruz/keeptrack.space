@@ -1,7 +1,8 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@app/app/data/catalogs/countries';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -17,7 +18,6 @@ import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, Sa
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { OrbitPreview } from '../shared/orbit-preview';
 import { applyOrbitPreset, applySunSyncInclination, buildActivePreviewTle, cloneSelectedSatellite, getFreeAnalystScc, getFreeAnalystSccs } from './create-sat-actions';
 import { warnOnTleChecksumMismatch } from './create-sat-checksum';
@@ -79,7 +79,7 @@ export class CreateSat extends KeepTrackPlugin {
    * (a renumbered NORAD ID) instead of raising a second toast on top of it (#429). Cleared by the importer.
    */
   protected static createdToastNote_ = '';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
   /** The menu button works with no satellite selected */
   isRequireSatelliteSelected = false;
 
@@ -1305,10 +1305,8 @@ export class CreateSat extends KeepTrackPlugin {
 
     // Replacing the selected object puts a new instance in the same slot; re-select it so the
     // object panel shows the new satellite instead of the replaced one.
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (selectSatManager?.selectedSat === satId) {
-      selectSatManager.selectSat(satId);
+    if (FocusTarget.getInstance().primaryId === satId) {
+      SatSelection.getInstance().select(satId);
     }
 
     if (request.quiet) {

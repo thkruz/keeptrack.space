@@ -1,6 +1,7 @@
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -11,7 +12,6 @@ import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keybo
 import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType, Star, ZoomValue } from '@ootk/src/main';
 import searchPng from '@public/img/icons/search.png';
@@ -574,14 +574,14 @@ export class SearchManager {
       camera.lookAtLatLon(ground.lat, ground.lon, ground.zoom ?? ZoomValue.GEO, ServiceLocator.getTimeManager().selectedDate);
       // Sensors carry selection side-effects (menus, FOV); launch sites no-op harmlessly.
       if (userActionGate.allowSelection(satId)) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+        SatSelection.getInstance().select(satId);
       }
 
       return;
     }
 
     if (userActionGate.allowSelection(satId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+      SatSelection.getInstance().select(satId);
     }
   }
 

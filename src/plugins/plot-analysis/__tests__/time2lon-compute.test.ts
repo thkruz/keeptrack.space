@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -219,7 +220,7 @@ describe('Time2LonPlots compute, chart and statistics', () => {
       const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
 
       vi.mocked(echarts.init).mockReturnValue(chart as never);
-      const selectSpy = vi.spyOn(p().selectSatManager_, 'selectSat').mockImplementation(() => undefined);
+      const selectSpy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
       p().initChart_(dom);
       const click = chart.on.mock.calls.find((c) => c[0] === 'click')![1];

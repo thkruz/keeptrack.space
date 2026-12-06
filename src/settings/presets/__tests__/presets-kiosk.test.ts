@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -32,6 +33,7 @@ const installFakes = () => {
   vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ tempTransColor: [9, 9, 9, 9] } as never);
   vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: { name: string }) => (cls.name === 'TimeMachine' ? tm : { selectSat })) as never);
+  vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(((...args: unknown[]) => selectSat(...args)) as never);
   const root = document.createElement('div');
 
   document.body.appendChild(root);

@@ -1,3 +1,4 @@
+import type { BaseObject } from '@ootk/src/main';
 import { CameraType } from '../camera/camera-type';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
@@ -15,7 +16,7 @@ export const NO_FOCUS_ID = -1;
 
 /**
  * The engine's view of what the user is focused on: a primary and a secondary catalog id.
- * The app (SelectSatManager) writes it; camera, dots, scene and Earth read it and derive
+ * The app (SatSelection) writes it; camera, dots, scene and Earth read it and derive
  * positions from the engine catalog. It holds no selection logic.
  */
 export class FocusTarget {
@@ -67,7 +68,7 @@ export class FocusTarget {
     this.emitChanged_();
   }
 
-  /** The app (SelectSatManager) registers who carries out selection requests; null unregisters. */
+  /** The app (SatSelection) registers who carries out selection requests; null unregisters. */
   setSelectionHandler(handler: SelectionHandler | null): void {
     this.selectionHandler_ = handler;
   }
@@ -82,13 +83,25 @@ export class FocusTarget {
     this.selectionHandler_?.selectSecondary(id, isPreventToast);
   }
 
-  /** Primary object from the engine catalog, or null when nothing is focused or the id is unknown. */
-  getPrimaryObject() {
+  /**
+   * Primary object from the engine catalog, or null when nothing is focused or the id is unknown.
+   * type defaults to EXTRA_ONLY (no position update); pass GetSatType.DEFAULT to also refresh position and velocity.
+   */
+  getPrimaryObject<T extends BaseObject = BaseObject>(type: GetSatType = GetSatType.EXTRA_ONLY): T | null {
     if (this.primaryId_ === NO_FOCUS_ID) {
       return null;
     }
 
-    return ServiceLocator.getCatalogManager().getObject(this.primaryId_, GetSatType.EXTRA_ONLY) ?? null;
+    return (ServiceLocator.getCatalogManager().getObject(this.primaryId_, type) as T | null) ?? null;
+  }
+
+  /** Secondary object from the engine catalog, or null when nothing is focused or the id is unknown. */
+  getSecondaryObject<T extends BaseObject = BaseObject>(type: GetSatType = GetSatType.EXTRA_ONLY): T | null {
+    if (this.secondaryId_ === NO_FOCUS_ID) {
+      return null;
+    }
+
+    return (ServiceLocator.getCatalogManager().getObject(this.secondaryId_, type) as T | null) ?? null;
   }
 
   /**

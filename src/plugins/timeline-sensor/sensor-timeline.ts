@@ -6,7 +6,8 @@ import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -87,7 +88,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
   readonly id = 'SensorTimeline';
   private lastActionKey_ = '';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
 
   /** Translated display label for a pass type drawn on the canvas. */
   private static passTypeLabel_(type: PassTypes): string {
@@ -274,7 +275,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     link.href = URL.createObjectURL(blob);
 
-    const timelineSat = this.requirePlugin_('SelectSatManager').getSelectedSat() as Satellite;
+    const timelineSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     link.download = `sat-${timelineSat.sccNum6 ?? timelineSat.sccNum}-timeline.csv`;
     link.click();
@@ -428,7 +429,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
   async updateTimeline(): Promise<void> {
     try {
-      if (this.requirePlugin_('SelectSatManager').selectedSat === -1) {
+      if (FocusTarget.getInstance().primaryId === -1) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -502,7 +503,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   // eslint-disable-next-line complexity
   /** Achievement signal: timeline drawn for the selected sat. Once per sat + enabled-sensor set. */
   private emitActionUsed_(): void {
-    const satId = this.requirePlugin_('SelectSatManager').selectedSat;
+    const satId = FocusTarget.getInstance().primaryId;
     // Prefer the user's chosen sensor when it is enabled in the timeline
     const current = ServiceLocator.getSensorManager().getSensor();
     const shown = this.enabledSensors_.find((s) => s.objName === current?.objName) ?? this.enabledSensors_[0];
@@ -522,7 +523,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     const AllSatinSuns: Passes[] = [];
     const AllSensorNights: Passes[] = [];
     const AllClearSkies: Passes[] = [];
-    const satellite = this.requirePlugin_('SelectSatManager').getSelectedSat() as Satellite;
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
     const startDate = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
     startDate.setMinutes(0, 0, 0);
     /*

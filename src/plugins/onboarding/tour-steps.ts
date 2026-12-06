@@ -1,3 +1,5 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -6,7 +8,6 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { getEl } from '@app/engine/utils/get-el';
 import { keepTrackApi } from '@app/keepTrackApi';
 import { settingsManager } from '@app/settings/settings';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -175,11 +176,7 @@ export const isCatalogLoaded = (): boolean => {
   }
 };
 
-export const isSatSelected = (): boolean => {
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  return (selectSatManager?.selectedSat ?? -1) >= 0;
-};
+export const isSatSelected = (): boolean => FocusTarget.getInstance().primaryId >= 0;
 
 export const isSensorSelected = (): boolean => {
   try {
@@ -204,7 +201,7 @@ export const selectIssForUser = (): void => {
   }
 
   if (typeof id === 'number' && id >= 0) {
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    SatSelection.getInstance().select(id);
   }
 };
 

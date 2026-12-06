@@ -5,6 +5,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SatConstellations } from '@app/plugins/sat-constellations/sat-constellations';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -238,7 +239,7 @@ describe('SatConstellations buildTable_', () => {
   it('selects the satellite of a clicked row and ignores clicks outside rows', () => {
     const selectSat = vi.fn();
 
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as never);
+    mockSelection({ selectSat });
     p().buildTable_([makeSat(7, 'G', 1)]);
 
     const row = document.querySelector('#sc-results-table tbody tr td') as HTMLElement;

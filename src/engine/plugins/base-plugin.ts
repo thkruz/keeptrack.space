@@ -1,7 +1,7 @@
 /* eslint-disable max-lines */
 import { BottomMenu } from '@app/app/ui/bottom-menu';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { KeepTrack } from '@app/keeptrack';
 import { TranslationKey, t7e } from '@app/locales/keys';
@@ -1697,14 +1697,12 @@ export abstract class KeepTrackPlugin {
    * True when no satellite is selected, or the selection is unsupported by this plugin.
    */
   private isSatelliteSelectionBlocking_(): boolean {
-    const selectSatManager = PluginRegistry.getPluginByName('SelectSatManager');
-
-    if (!selectSatManager || FocusTarget.getInstance().primaryId === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       return true;
     }
 
     // An unsupported selection (e.g. an OEM object for a TLE-only plugin) keeps the icon disabled
-    const selectedObj = (selectSatManager as unknown as { getSelectedSat?: () => BaseObject | null }).getSelectedSat?.();
+    const selectedObj = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     return !!selectedObj && !this.isSelectionSupported_(selectedObj);
   }

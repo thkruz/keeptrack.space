@@ -1,6 +1,7 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -17,11 +18,11 @@ describe('WatchlistPlugin palette commands', () => {
     const plugin = new WatchlistPlugin();
     const [add, clear] = plugin.getCommandPaletteCommands();
     const addSat = vi.spyOn(plugin, 'addSat').mockImplementation(() => undefined);
-    const select = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectedSat: -1 } as never);
+    mockSelection({ selectedSat: -1 });
 
     expect(add.id).toBe('WatchlistPlugin.addSelected');
     expect(add.isAvailable?.()).toBe(false);
-    select.mockReturnValue({ selectedSat: 25544 } as never);
+    mockSelection({ selectedSat: 25544 });
     expect(add.isAvailable?.()).toBe(true);
     add.callback();
     expect(addSat).toHaveBeenCalledWith(25544);

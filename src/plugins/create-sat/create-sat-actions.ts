@@ -4,13 +4,14 @@
  * Advanced-tab form fields by id and is shared across the OSS flows (presets,
  * clone, sun-sync, live preview) and the Pro import flows (TLE / OMM).
  */
+
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getActiveTabId, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
 import { getEl } from '@app/engine/utils/get-el';
 import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { computePresetElements, OrbitPresetId, rawIntlDesFromTle, sunSyncInclinationDeg, tleToElementFields } from './create-sat-orbits';
 import { parseEccentricityField } from './create-sat-validation';
 
@@ -169,7 +170,7 @@ function spaceObjectTypeToFormType(type: SpaceObjectType): string {
  * @returns false if there is no selected satellite with a TLE.
  */
 export function cloneSelectedSatellite(prefix: string): boolean {
-  const sat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+  const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
   if (!sat?.isSatellite?.() || !(sat as Satellite).tle1) {
     return false;

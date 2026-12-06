@@ -1,4 +1,6 @@
 /* eslint-disable dot-notation, @typescript-eslint/no-explicit-any */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -7,6 +9,7 @@ import { keepTrackApi } from '@app/keepTrackApi';
 import { PolarPlotPlugin } from '@app/plugins/polar-plot/polar-plot';
 import { PolarPass } from '@app/plugins/polar-plot/polar-plot-pass';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -170,7 +173,7 @@ describe('PolarPlotPlugin gate coverage', () => {
   describe('emitActionUsed_', () => {
     const setup = (sensor: unknown, sat: unknown, passes: PolarPass[] = [fakePass()]) => {
       vi.spyOn(sensorManager(), 'getSensor').mockReturnValue(sensor as never);
-      vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue(sat as never);
+      mockSelection({ getSelectedSat: () => sat });
       p().passes_ = passes;
       p().lastActionKey_ = '';
 
@@ -193,7 +196,7 @@ describe('PolarPlotPlugin gate coverage', () => {
       const emit = setup({ name: 'Fylingdales' }, { id: 7 });
 
       p().emitActionUsed_();
-      vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue({ id: 8 } as never);
+      mockSelection({ getSelectedSat: () => ({ id: 8 }) });
       p().emitActionUsed_();
 
       expect(emit.mock.calls.filter((c) => c[0] === EventBusEvent.pluginActionUsed)).toHaveLength(2);
@@ -218,7 +221,7 @@ describe('PolarPlotPlugin gate coverage', () => {
     const goodSat = { isSatellite: () => true, perigee: 400, apogee: 800, sccNum: '25544' };
     const arrange = (sensor: unknown, sat: unknown) => {
       vi.spyOn(sensorManager(), 'getSensor').mockReturnValue(sensor as never);
-      vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue(sat as never);
+      mockSelection({ getSelectedSat: () => sat });
     };
 
     it('returns nothing without a sensor', () => {

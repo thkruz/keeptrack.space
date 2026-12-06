@@ -6,6 +6,7 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -43,7 +44,7 @@ const PAYLOAD_STATUS_KEYS = {
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
   readonly id = 'SatInfoBoxObject';
   dependencies_: string[] = ['SatInfoBox'];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   private objectDataRevision_ = 0;
   private readonly isObjectDataSectionCollapsed_ = false;
@@ -308,7 +309,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private updateSecondaryVisibility_(): void {
-    if (this.optionalPlugin_('SelectSatManager')!.secondarySat !== -1) {
+    if (FocusTarget.getInstance().secondaryId !== -1) {
       showEl('secondary-sat-info');
       showEl('sec-angle-link');
     } else {

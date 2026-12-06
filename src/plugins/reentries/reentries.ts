@@ -2,8 +2,8 @@ import { SatMath } from '@app/app/analysis/sat-math';
 import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogSearch } from '@app/app/data/catalog-search';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -19,7 +19,6 @@ import { settingsManager } from '@app/settings/settings';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from '@ootk/src/main';
 import sputnickPng from '@public/img/icons/sputnick.png';
 import { unwrapApiDetail } from '../../app/data/catalogs/sat-detail-service';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './reentries.css';
 
 const TABS_ID = 'reentries-tabs';
@@ -270,7 +269,7 @@ export const hasObjectReentered = (sat: Satellite): boolean => {
 export class Reentries extends KeepTrackPlugin {
   readonly id = 'Reentries';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
   private readonly tipDataSrc_ = 'https://r2.keeptrack.space/spacetrack-tip.json';
   protected selectSatIdOnCruncher_: number | null = null;
   /** True when the deferred selection must not recentre the camera (fly-to-corridor mode). */
@@ -485,7 +484,7 @@ export class Reentries extends KeepTrackPlugin {
         if (this.isDeferredSelectWithoutRecenter_) {
           Reentries.selectWithoutRecentering_(this.selectSatIdOnCruncher_);
         } else {
-          this.optionalPlugin_('SelectSatManager')?.selectSat(this.selectSatIdOnCruncher_);
+          SatSelection.getInstance().select(this.selectSatIdOnCruncher_);
         }
 
         this.selectSatIdOnCruncher_ = null;
@@ -762,14 +761,7 @@ export class Reentries extends KeepTrackPlugin {
    * would fight the corridor fly-to.
    */
   private static selectWithoutRecentering_(satId: number): void {
-    const isFocus = settingsManager.isFocusOnSatelliteWhenSelected;
-
-    settingsManager.isFocusOnSatelliteWhenSelected = false;
-    try {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
-    } finally {
-      settingsManager.isFocusOnSatelliteWhenSelected = isFocus;
-    }
+    SatSelection.getInstance().select(satId, { recenter: false });
   }
 
   protected createTipTable_(): void {

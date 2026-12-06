@@ -1,5 +1,7 @@
 /* eslint-disable camelcase */
+
 import { CatalogLoader } from '@app/app/data/catalog-loader';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -11,6 +13,7 @@ import { CatalogBrowserPlugin } from '@app/plugins/catalog-browser/catalog-brows
 import { CatalogEntry } from '@app/plugins/catalog-browser/catalog-browser-data';
 import { CelesTrakNoDataError } from '@app/plugins/catalog-browser/celestrak-no-data-error';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -223,17 +226,14 @@ describe('CatalogBrowserPlugin behavior', () => {
     beforeEach(() => {
       vi.clearAllMocks();
       fakeSelectSat = { secondarySat: -1, selectSat: vi.fn(), setSecondarySat: vi.fn() };
-      const realGetPlugin = PluginRegistry.getPluginById.bind(PluginRegistry);
-
-      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) =>
-        cls === 'SelectSatManager' ? fakeSelectSat : realGetPlugin(cls as never)) as typeof PluginRegistry.getPluginById);
+      mockSelection(fakeSelectSat);
       vi.spyOn(errorManagerInstance, 'error').mockImplementation(() => undefined);
     });
 
     const currentRowIds = () => Array.from(getEl('cb-catalog-list')!.querySelectorAll<HTMLElement>('[aria-current="true"]')).map((row) => row.dataset.id);
 
     it('deselects the primary and secondary object before restoring the default catalog', async () => {
-      fakeSelectSat.secondarySat = 7;
+      FocusTarget.getInstance().setSecondaryId(7);
       const order: string[] = [];
 
       fakeSelectSat.selectSat.mockImplementation(() => order.push('deselect'));
@@ -247,7 +247,7 @@ describe('CatalogBrowserPlugin behavior', () => {
       await p().loadKeepTrackCatalog_('DEFAULT');
 
       expect(fakeSelectSat.selectSat).toHaveBeenCalledWith(-1);
-      expect(fakeSelectSat.setSecondarySat).toHaveBeenCalledWith(-1, true);
+      expect(fakeSelectSat.setSecondarySat).toHaveBeenCalledWith(-1, { silent: true });
       expect(order).toEqual(['deselect', 'load']);
     });
 

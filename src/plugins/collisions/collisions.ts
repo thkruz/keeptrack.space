@@ -1,4 +1,5 @@
 import { apiFetch } from '@app/app/data/api-fetch';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -34,7 +35,7 @@ export interface CollisionEvent {
 export class Collisions extends KeepTrackPlugin {
   readonly id = 'Collisions';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
   requiresInternet = true;
   private readonly collisionDataSrc_ = 'https://api.keeptrack.space/v4/socrates/latest';
   private selectSatIdOnCruncher_: number | null = null;
@@ -174,7 +175,7 @@ export class Collisions extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.onCruncherMessage, () => {
       if (this.selectSatIdOnCruncher_ !== null) {
         // If selectedSatManager is loaded, set the selected sat to the one that was just added
-        this.optionalPlugin_('SelectSatManager')?.selectSat(this.selectSatIdOnCruncher_);
+        SatSelection.getInstance().select(this.selectSatIdOnCruncher_);
 
         this.selectSatIdOnCruncher_ = null;
       }

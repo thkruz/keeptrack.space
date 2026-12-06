@@ -1,5 +1,6 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
@@ -8,6 +9,7 @@ import { CatalogManagementPlugin } from '@app/plugins/catalog-management/catalog
 import { formatStkEpoch } from '@app/plugins/catalog-management/catalog-management-export';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { saveAs } from 'file-saver';
@@ -102,7 +104,7 @@ describe('CatalogManagementPlugin behavior', () => {
   });
 
   it('exportEphemeris_ toasts when no satellite is selected', () => {
-    vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(null as never);
+    mockSelection({ getSelectedSat: () => null });
     const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 
     p().exportEphemeris_();
@@ -112,7 +114,7 @@ describe('CatalogManagementPlugin behavior', () => {
   });
 
   it('exportEphemeris_ propagates the selected satellite and saves a .e file', () => {
-    vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(defaultSat as never);
+    mockSelection({ getSelectedSat: () => defaultSat });
     (getEl('de-ephem-span') as HTMLInputElement).value = '0.05'; // ~3 points
     (getEl('de-ephem-step') as HTMLInputElement).value = '60';
 

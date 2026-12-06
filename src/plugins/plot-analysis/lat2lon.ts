@@ -1,4 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { html } from '@app/engine/utils/development/formatter';
@@ -11,7 +12,6 @@ import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { t7e } from '@app/locales/keys';
 import i18next from 'i18next';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './lat2lon.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
@@ -29,10 +29,7 @@ interface Vec3Like {
 
 export class Lat2LonPlots extends KeepTrackPlugin {
   readonly id = 'Lat2LonPlots';
-  dependencies_: string[] = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_: string[] = [];
 
   private static readonly maxEccentricity_ = 0.1;
   private static readonly minSatellitePeriod_ = 1240;
@@ -103,7 +100,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
         const point = event.data as SatPoint | undefined;
 
         if (point?.satId) {
-          this.selectSatManager_.selectSat(point.satId);
+          SatSelection.getInstance().select(point.satId);
         }
       });
     }

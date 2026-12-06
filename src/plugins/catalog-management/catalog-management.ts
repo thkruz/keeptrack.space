@@ -27,7 +27,8 @@ import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -53,7 +54,7 @@ const l = (key: string): string => t7e(`plugins.CatalogManagementPlugin.${key}` 
 export class CatalogManagementPlugin extends KeepTrackPlugin {
   readonly id = 'CatalogManagementPlugin';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   private isLoading_ = false;
   private docDragEnterCount_ = 0;
@@ -689,7 +690,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * @param noSelectionMsg - Message shown when no satellite is selected.
    */
   protected getSelectedSatellite_(noSelectionMsg = l('toasts.noSatelliteSelected')): Satellite | null {
-    const sat = this.optionalPlugin_('SelectSatManager')?.getSelectedSat();
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!sat || !sat.isSatellite()) {
       ServiceLocator.getUiManager().toast(noSelectionMsg, ToastMsgType.critical);

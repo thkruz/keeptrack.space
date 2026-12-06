@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -33,6 +34,7 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
 
   beforeEach(() => {
     setupDefaultHtml();
+    vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     order = [];
     clear = vi.fn();
     snap = vi.fn(() => order.push('snap'));

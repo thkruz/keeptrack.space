@@ -1,4 +1,5 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -23,7 +24,6 @@ import { showLoading } from '@app/engine/utils/showLoading';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import streamPng from '@public/img/icons/stream.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import {
   BREAKUP_PRESETS,
   BreakupRawForm,
@@ -70,10 +70,7 @@ interface BreakupUndoState {
 
 export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'Breakup';
-  dependencies_ = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
   private static readonly DEFAULT_START_NUM = 90000;
 
   lastBreakupParams: BreakupParams | null = null;
@@ -102,7 +99,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
    * Called when the bottom icon is clicked.
    */
   onBottomIconClick(): void {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     // Reject anything that isn't a true TLE-backed Satellite (e.g. OemSatellite returns
     // true from isSatellite() but has no tle1/tle2/satrec, which would blow up the
@@ -315,7 +312,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
 
   /** Disabled with a selection that has no TLE (OEM object, sensor, launch site...): say what to select. */
   getDisabledReason(): string | null {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     if (obj && !(obj instanceof Satellite)) {
       return t7e('pluginDrawer.reasonSelectTleSatellite');
@@ -385,7 +382,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     if (!this.isMenuButtonActive) {
       return;
     }
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     if (!obj?.isSatellite()) {
       return;

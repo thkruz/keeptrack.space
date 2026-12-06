@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -29,7 +30,7 @@ describe('KtocNoticesPlugin row selection', () => {
 
   it('jumps the clock, selects the satellite and highlights only the clicked row when the object is in the catalog', () => {
     const jump = vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime').mockImplementation(() => undefined);
-    const select = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+    const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     const stale = rowFor(NOTICE_RELOCATION.notice_id);
 
     stale.classList.add('ktoc-notice-row-selected');
@@ -44,7 +45,7 @@ describe('KtocNoticesPlugin row selection', () => {
 
   it('toasts a caution and leaves the clock and selection alone when the NORAD id is not in the catalog', () => {
     const jump = vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime').mockImplementation(() => undefined);
-    const select = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+    const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     const toastSpy = vi.spyOn(keepTrackApi, 'toast').mockImplementation(() => undefined);
 
     rowFor(NOTICE_RELOCATION.notice_id).querySelector('td')!.click();
@@ -58,7 +59,7 @@ describe('KtocNoticesPlugin row selection', () => {
 
   it('still records the selection when the table element is missing', () => {
     vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime').mockImplementation(() => undefined);
-    vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     const table = document.getElementById(KTOC_MENU_IDS.TABLE)!;
 
     table.id = 'ktoc-table-renamed';

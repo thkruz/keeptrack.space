@@ -1,5 +1,6 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -83,12 +84,12 @@ describe('SelectSatManager_dots', () => {
     ServiceLocator.getCatalogManager().getObject = vi.fn((id: number) => (id === 10 ? staleSat : currentSat)) as any;
 
     // Simulate a stale id left over from a larger catalog that has since been reloaded.
-    (selectSatManager as any).lastSelectedSat_ = 10;
+    (SatSelection.getInstance() as any).lastSelectedSat_ = 10;
 
     const gl = ServiceLocator.getRenderer().gl;
     const bufferSubDataSpy = vi.spyOn(gl, 'bufferSubData');
 
-    expect(() => (selectSatManager as any).updateDotSizeAndColor_(0)).not.toThrow();
+    expect(() => (SatSelection.getInstance() as any).updateDotSizeAndColor_(0)).not.toThrow();
 
     // No color-buffer write should target the stale (out-of-range) object's byte offset.
     const colorByteLength = colorData.length * Float32Array.BYTES_PER_ELEMENT;
@@ -134,7 +135,7 @@ describe('SelectSatManager_class', () => {
     selectSatManager.selectSat(1);
     expect(selectSatManager.selectedSat).toBe(1);
 
-    (selectSatManager as any).selectSatReset_();
+    (SatSelection.getInstance() as any).selectSatReset_();
     expect(selectSatManager.selectedSat).toBe(-1);
   });
 
@@ -180,7 +181,7 @@ describe('SelectSatManager_class', () => {
     // The camera refocus happens inside selectSat's full selection path, which the old
     // id-only setSelectedSat_ shortcut skipped. Assert the new primary is routed through
     // selectSat (the previous secondary), not just assigned.
-    const selectSatSpy = vi.spyOn(selectSatManager, 'selectSat');
+    const selectSatSpy = vi.spyOn(SatSelection.getInstance(), 'select');
 
     selectSatManager.switchPrimarySecondary();
 
@@ -212,7 +213,7 @@ describe('SelectSatManager_class', () => {
   });
 
   it('should update dot size and color when a satellite is selected', () => {
-    const updateDotSizeAndColorSpy = vi.spyOn(selectSatManager as any, 'updateDotSizeAndColor_');
+    const updateDotSizeAndColorSpy = vi.spyOn(SatSelection.getInstance() as any, 'updateDotSizeAndColor_');
 
     ServiceLocator.getCatalogManager().objectCache = [new Satellite({ ...defaultSat, ...{ id: 0, type: SpaceObjectType.PAYLOAD } })];
     ServiceLocator.getCatalogManager().objectCache.forEach((sat) => {
@@ -493,6 +494,7 @@ describe('SelectSatManager_planetViewCleanup', () => {
     selectSatManager = new SelectSatManager();
     planetsMenu = new PlanetsMenuPlugin();
     PluginRegistry.addPlugin(planetsMenu);
+    (planetsMenu as unknown as { listenForSelection_: () => void }).listenForSelection_();
     vi.spyOn(planetsMenu, 'setAllPlanetsDotSize').mockImplementation(() => undefined);
 
     ServiceLocator.getCatalogManager().objectCache = [new Satellite(defaultSat)];
@@ -555,7 +557,7 @@ describe('SelectSatManager_planetViewCleanup', () => {
 
 describe('SelectSatManager zoom floor', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const floor = (isMissile: boolean) => (SelectSatManager as any).zoomFloorFor_(isMissile) as number;
+  const floor = (isMissile: boolean) => (SatSelection as any).zoomFloorFor_(isMissile) as number;
 
   it('satellite floor is 50 km above the equatorial radius', () => {
     expect(floor(false)).toBeCloseTo(6428.137, 3);
@@ -570,16 +572,16 @@ describe('SelectSatManager zoom floor', () => {
 describe('SelectSatManager selectSatChange_', () => {
   let manager: SelectSatManager;
   let sound: { play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
-  const change = (obj: unknown) => (manager as any).selectSatChange_(obj);
+  const change = (obj: unknown) => (SatSelection.getInstance() as any).selectSatChange_(obj);
 
   beforeEach(() => {
     setupStandardEnvironment([TopMenu]);
     manager = new SelectSatManager();
     sound = { play: vi.fn(), stop: vi.fn() };
     vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue(sound as never);
-    vi.spyOn(SelectSatManager as any, 'updateCruncher_').mockImplementation(() => undefined);
-    vi.spyOn(manager as any, 'updateDotSizeAndColor_').mockImplementation(() => undefined);
-    vi.spyOn(manager as any, 'setSelectedSat_').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection as any, 'updateCruncher_').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection.getInstance() as any, 'updateDotSizeAndColor_').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection.getInstance() as any, 'setSelectedSat_').mockImplementation(() => undefined);
     settingsManager.centerBody = SolarBody.Earth;
     settingsManager.minZoomDistance = 1 as Kilometers;
   });
@@ -602,22 +604,22 @@ describe('SelectSatManager selectSatChange_', () => {
 
     expect(sound.play).toHaveBeenCalledTimes(1);
     expect(sound.stop).toHaveBeenCalledWith('chatter');
-    expect((SelectSatManager as any).updateCruncher_).toHaveBeenCalledWith(3);
-    expect((manager as any).updateDotSizeAndColor_).toHaveBeenCalledWith(3);
-    expect((manager as any).setSelectedSat_).toHaveBeenCalledWith(3);
+    expect((SatSelection as any).updateCruncher_).toHaveBeenCalledWith(3);
+    expect((SatSelection.getInstance() as any).updateDotSizeAndColor_).toHaveBeenCalledWith(3);
+    expect((SatSelection.getInstance() as any).setSelectedSat_).toHaveBeenCalledWith(3);
   });
 
   it('uses -1 for a null object', () => {
     change(null);
 
-    expect((manager as any).setSelectedSat_).toHaveBeenCalledWith(-1);
+    expect((SatSelection.getInstance() as any).setSelectedSat_).toHaveBeenCalledWith(-1);
     expect(sound.stop).toHaveBeenCalledWith('chatter');
   });
 
   it('clears the selected orbit and restores the satellite zoom floor when deselecting', () => {
     const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
 
-    (manager as any).lastSelectedSat_ = 5;
+    (SatSelection.getInstance() as any).lastSelectedSat_ = 5;
     settingsManager.centerBody = SolarBody.Jupiter;
     change(null);
 
@@ -646,7 +648,7 @@ describe('SelectSatManager selectSatChange_', () => {
   it('treats a deselect with nothing previously selected like a fresh Earth-centred pick', () => {
     const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
 
-    (manager as any).lastSelectedSat_ = -1;
+    (SatSelection.getInstance() as any).lastSelectedSat_ = -1;
     change(null);
 
     expect(clearSpy).not.toHaveBeenCalled();

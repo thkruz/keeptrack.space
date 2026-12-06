@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -300,7 +301,7 @@ describe('KtocNoticesPlugin', () => {
         await flush();
 
         const timeManager = ServiceLocator.getTimeManager();
-        const selectSat = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+        const selectSat = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
         const changeTime = vi.spyOn(timeManager, 'changeSimulationTime');
 
         timeManager.propRate = 0;
@@ -319,7 +320,7 @@ describe('KtocNoticesPlugin', () => {
         init(okResult([NOTICE_IN_CATALOG, second]));
         openMenu();
         await flush();
-        vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+        vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
         rows()[0].cells[1].click();
         expect(rows().map((r) => r.classList.contains('ktoc-notice-row-selected'))).toEqual([true, false]);
@@ -333,7 +334,7 @@ describe('KtocNoticesPlugin', () => {
         await flush();
 
         const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
-        const selectSat = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat');
+        const selectSat = vi.spyOn(SatSelection.getInstance(), 'select');
         const changeTime = vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime');
 
         vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(null);
@@ -405,7 +406,7 @@ describe('KtocNoticesPlugin', () => {
       it('the selected-satellite command is available only with a catalog satellite selected', () => {
         init(okResult([]));
         const command = plugin.getCommandPaletteCommands().find((c) => c.id === 'KtocNoticesPlugin.forSelected')!;
-        const selectSatManager = PluginRegistry.getPlugin(SelectSatManager)!;
+        const selectSatManager = SatSelection.getInstance();
 
         expect(command.isAvailable!()).toBe(false);
         selectSatManager.primarySatObj = ServiceLocator.getCatalogManager().getObject(0) as typeof selectSatManager.primarySatObj;

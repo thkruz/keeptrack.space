@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { vi } from 'vitest';
@@ -36,14 +37,14 @@ describe('SelectSatManager focus mirroring', () => {
 
   it('handles engine selection requests synchronously', () => {
     const ssm = new SelectSatManager();
-    const selectSat = vi.spyOn(ssm, 'selectSat').mockImplementation(() => undefined);
-    const setSecondarySat = vi.spyOn(ssm, 'setSecondarySat').mockImplementation(() => undefined);
+    const selectSat = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
+    const setSecondarySat = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
 
     ssm.addJs();
     FocusTarget.getInstance().requestSelect(9);
     FocusTarget.getInstance().requestSecondary(4, true);
 
     expect(selectSat).toHaveBeenCalledWith(9);
-    expect(setSecondarySat).toHaveBeenCalledWith(4, true);
+    expect(setSecondarySat).toHaveBeenCalledWith(4, { silent: true });
   });
 });

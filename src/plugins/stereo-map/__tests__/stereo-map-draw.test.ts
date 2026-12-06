@@ -1,10 +1,13 @@
 /* eslint-disable dot-notation */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { StereoMap } from '@app/plugins/stereo-map/stereo-map';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -73,7 +76,7 @@ describe('StereoMap draw chain and interactions', () => {
     (p().canvas_ as any).getContext = vi.fn(() => ctx);
 
     p().isMenuButtonActive = true;
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
 
     const catalog = ServiceLocator.getCatalogManager();
 
@@ -113,7 +116,7 @@ describe('StereoMap draw chain and interactions', () => {
     });
 
     it('does nothing when no satellite is selected', () => {
-      p().selectSatManager_.selectedSat = -1;
+      SatSelection.getInstance().selectedSat = -1;
 
       plugin.updateMap();
 
@@ -336,7 +339,7 @@ describe('StereoMap draw chain and interactions', () => {
 
   describe('secondary ground trace', () => {
     it('draws the secondary trace beneath the primary in the blue color family', () => {
-      p().selectSatManager_.secondarySatObj = fakeSat({ id: 5 });
+      mockSelection({ secondarySatObj: fakeSat({ id: 5 }) });
       const strokeSpy = vi.spyOn(plugin as never, 'strokeGroundTrace_' as never);
 
       plugin.updateMap();
@@ -350,7 +353,7 @@ describe('StereoMap draw chain and interactions', () => {
     });
 
     it('skips the secondary trace when no secondary satellite is selected', () => {
-      p().selectSatManager_.secondarySatObj = null;
+      mockSelection({ secondarySatObj: null });
       const strokeSpy = vi.spyOn(plugin as never, 'strokeGroundTrace_' as never);
 
       plugin.updateMap();
@@ -360,7 +363,7 @@ describe('StereoMap draw chain and interactions', () => {
     });
 
     it('skips the secondary trace when it is the same satellite as the primary', () => {
-      p().selectSatManager_.secondarySatObj = fakeSat({ id: 0 });
+      mockSelection({ secondarySatObj: fakeSat({ id: 0 }) });
       const strokeSpy = vi.spyOn(plugin as never, 'strokeGroundTrace_' as never);
 
       plugin.updateMap();
@@ -386,8 +389,8 @@ describe('StereoMap draw chain and interactions', () => {
     });
   });
   it('renders target identities and UTC epoch into the exported canvas layer', () => {
-    p().selectSatManager_.primarySatObj = fakeSat({ name: 'PRIMARY', sccNum: '25544' });
-    p().selectSatManager_.secondarySatObj = fakeSat({ id: 5, name: 'SECONDARY', sccNum: '12345' });
+    mockSelection({ primarySatObj: fakeSat({ name: 'PRIMARY', sccNum: '25544' }) });
+    mockSelection({ secondarySatObj: fakeSat({ id: 5, name: 'SECONDARY', sccNum: '12345' }) });
     p().drawTargetLegend_();
     expect(ctx.fillText).toHaveBeenCalledWith('PRIMARY (25544)', 18, 58, expect.any(Number));
     expect(ctx.fillText).toHaveBeenCalledWith('SECONDARY (12345)', 18, 98, expect.any(Number));
@@ -457,9 +460,8 @@ describe('StereoMap draw chain and interactions', () => {
         currentSensors: [{ lat: 33.817, lon: -106.66 }],
       } as never);
       ctx.measureText.mockImplementation((text: string) => ({ width: text.length * 7 }));
-      p().selectSatManager_.primarySatObj = fakeSat({ name: 'PRIMARY', sccNum: '25544' });
-      p().selectSatManager_.secondarySatObj = null;
-
+      mockSelection({ primarySatObj: fakeSat({ name: 'PRIMARY', sccNum: '25544' }) });
+      mockSelection({ secondarySatObj: null });
       p().drawTargetLegend_();
 
       const nameCall = ctx.fillText.mock.calls.find((call: unknown[]) => call[0] === 'PRIMARY (25544)');

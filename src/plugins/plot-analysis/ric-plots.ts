@@ -1,4 +1,6 @@
 import { SatMath } from '@app/app/analysis/sat-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -14,17 +16,13 @@ import { BaseObject, Satellite } from '@ootk/src/main';
 import scatterPlot3Png from '@public/img/icons/scatter-plot3.png';
 import * as echarts from 'echarts';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { assessRelationship, RicAssessment, RicRelationship } from './ric-plots-assessment';
 import { buildRicChartOption, RicChartLabels, RicPoint } from './ric-plots-chart';
 import './ric-plots.css';
 
 export class RicPlot extends KeepTrackPlugin {
   readonly id = 'RicPlot';
-  dependencies_: string[] = [SelectSatManager.name];
-  protected get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_: string[] = [];
 
   isIconDisabled = true;
   isIconDisabledOnLoad = true;
@@ -33,12 +31,12 @@ export class RicPlot extends KeepTrackPlugin {
 
   bottomIconImg = scatterPlot3Png;
   bottomIconCallback = () => {
-    if (this.selectSatManager_.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.critical);
 
       return;
     }
-    if (!this.selectSatManager_.secondarySatObj) {
+    if (!SatSelection.getInstance().secondarySatObj) {
       ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSecondarySatellite'), ToastMsgType.critical);
 
       return;
@@ -51,10 +49,10 @@ export class RicPlot extends KeepTrackPlugin {
   };
 
   getDisabledReason(): string | null {
-    if (this.selectSatManager_.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       return t7e('pluginDrawer.reasonSelectSatellite' as TranslationKey);
     }
-    if (!this.selectSatManager_.secondarySatObj) {
+    if (!SatSelection.getInstance().secondarySatObj) {
       return t7e('errorMsgs.SelectSecondarySatellite');
     }
 
@@ -120,7 +118,7 @@ export class RicPlot extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => this.uiManagerFinal_());
 
     EventBus.getInstance().on(EventBusEvent.setSecondarySat, (obj: BaseObject | null) => {
-      if (!obj || this.selectSatManager_.selectedSat === -1) {
+      if (!obj || FocusTarget.getInstance().primaryId === -1) {
         this.closeForMissingPair_();
       } else {
         this.setBottomIconToEnabled();
@@ -129,7 +127,7 @@ export class RicPlot extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      if (!obj || this.selectSatManager_.secondarySat === -1) {
+      if (!obj || FocusTarget.getInstance().secondaryId === -1) {
         this.closeForMissingPair_();
       } else {
         this.setBottomIconToEnabled();
@@ -218,10 +216,10 @@ export class RicPlot extends KeepTrackPlugin {
     this.chart.setOption(buildRicChartOption(points, this.getChartLabels_()));
 
     // A RIC plot for a real primary/secondary pair is the analyst result that counts as using the plugin
-    if (points.length > 0 && this.selectSatManager_.selectedSat !== -1 && this.selectSatManager_.secondarySat !== -1) {
+    if (points.length > 0 && FocusTarget.getInstance().primaryId !== -1 && FocusTarget.getInstance().secondaryId !== -1) {
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, {
-        satId: this.selectSatManager_.selectedSat,
-        secondaryId: this.selectSatManager_.secondarySat,
+        satId: FocusTarget.getInstance().primaryId,
+        secondaryId: FocusTarget.getInstance().secondaryId,
       });
     }
   }
@@ -229,8 +227,8 @@ export class RicPlot extends KeepTrackPlugin {
   /** Fill the header with the two satellite numbers and the relationship badge. */
   protected updateInfo_(points: RicPoint[]): void {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const satP = catalogManagerInstance.getObject(this.selectSatManager_.selectedSat) as Satellite | null;
-    const satS = this.selectSatManager_.secondarySatObj;
+    const satP = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId) as Satellite | null;
+    const satS = SatSelection.getInstance().secondarySatObj;
 
     const primaryEl = getEl('ric-sat-primary', true);
     const secondaryEl = getEl('ric-sat-secondary', true);
@@ -306,12 +304,12 @@ export class RicPlot extends KeepTrackPlugin {
     const POINTS_PER_ORBIT = 100;
     const NUMBER_OF_POINTS = POINTS_PER_ORBIT * NUMBER_OF_ORBITS;
 
-    if (this.selectSatManager_.selectedSat === -1 || this.selectSatManager_.secondarySat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1 || FocusTarget.getInstance().secondaryId === -1) {
       return [];
     }
 
-    const satP = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.selectedSat) as Satellite;
-    const satS = this.selectSatManager_.secondarySatObj;
+    const satP = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId) as Satellite;
+    const satS = SatSelection.getInstance().secondarySatObj;
 
     if (!satP || !satS) {
       errorManagerInstance.warn(t7e('plugins.RicPlot.errorMsgs.missingSatData'));

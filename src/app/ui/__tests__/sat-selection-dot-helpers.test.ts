@@ -1,25 +1,25 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
 const ARRAY_BUFFER = 34962;
 
-describe('SelectSatManager dot colour helpers', () => {
-  let manager: SelectSatManager;
+describe('SatSelection dot colour helpers', () => {
+  let manager: SatSelection;
   let gl: { ARRAY_BUFFER: number; bindBuffer: ReturnType<typeof vi.fn>; bufferSubData: ReturnType<typeof vi.fn> };
   let colorData: Float32Array;
   let sizeData: Int8Array;
   const sizeBuffer = { name: 'size' };
   const colorBuffer = { name: 'color' };
   const m = () => manager as any;
-  const statics = () => SelectSatManager as any;
+  const statics = () => SatSelection as any;
 
   beforeEach(() => {
     setupStandardEnvironment([TopMenu]);
-    manager = new SelectSatManager();
+    manager = SatSelection.getInstance();
     gl = { ARRAY_BUFFER, bindBuffer: vi.fn(), bufferSubData: vi.fn() };
     colorData = new Float32Array(4 * 5); // five dots
     sizeData = new Int8Array(5).fill(DotStatus.Selected);

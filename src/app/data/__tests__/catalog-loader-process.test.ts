@@ -3,6 +3,7 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SpaceObjectType } from '@ootk/src/main';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -166,7 +167,7 @@ describe('CatalogLoader processing paths', () => {
       vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(colors as never);
       vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ setHoverId: vi.fn() } as never);
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({} as never);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
 
       return { orbit, dots, selectSat };
     };

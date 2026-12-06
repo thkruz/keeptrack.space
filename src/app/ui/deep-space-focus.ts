@@ -3,6 +3,7 @@
  * Used by the URL handler (?sat=10321), SelectSatManager dot clicks, and the
  * pro Deep Space Missions menu, so all three paths behave identically.
  */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -11,7 +12,6 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { initialFramingDistanceKm } from '@app/engine/utils/transforms';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
 import { Kilometers } from '@ootk/src/main';
 
@@ -45,7 +45,7 @@ export function focusDeepSpaceSatellite(name: string): boolean {
 
   const camera = ServiceLocator.getMainCamera();
 
-  PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+  SatSelection.getInstance().select(-1);
 
   // Blend across to the probe instead of teleporting (see Camera.beginCenterBodyTransition).
   camera.beginCenterBodyTransition();

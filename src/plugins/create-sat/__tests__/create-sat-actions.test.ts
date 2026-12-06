@@ -4,6 +4,7 @@ import { applySunSyncInclination, cloneSelectedSatellite, writeAdvancedFields } 
 import { advancedFieldMessage } from '@app/plugins/create-sat/create-sat-validation';
 import { walkerErrorMessage } from '@app/plugins/create-sat/create-sat-walker';
 import { SpaceObjectType } from '@ootk/src/main';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -116,7 +117,7 @@ describe('cloneSelectedSatellite', () => {
   });
 
   const select = (sat: unknown) => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ getSelectedSat: () => sat } as never);
+    mockSelection({ getSelectedSat: () => sat });
   };
   const sat = (over: Record<string, unknown> = {}) => ({
     isSatellite: () => true,

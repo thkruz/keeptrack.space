@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation, @typescript-eslint/no-explicit-any */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
@@ -162,7 +163,7 @@ describe('BreakupAnalysis action gates', () => {
 
   describe('selectParent_', () => {
     it('selects the parent when it is in the catalog', () => {
-      const select = vi.spyOn(SelectSatManager.prototype, 'selectSat').mockImplementation(() => undefined as never);
+      const select = vi.spyOn(SatSelection.prototype, 'select').mockImplementation(() => undefined as never);
       const lookup = vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(42);
 
       p().selectedEventId_ = event.id;
@@ -173,7 +174,7 @@ describe('BreakupAnalysis action gates', () => {
     });
 
     it('toasts a caution when the parent is missing', () => {
-      const select = vi.spyOn(SelectSatManager.prototype, 'selectSat').mockImplementation(() => undefined as never);
+      const select = vi.spyOn(SatSelection.prototype, 'select').mockImplementation(() => undefined as never);
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
 
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(null);

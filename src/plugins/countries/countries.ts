@@ -1,5 +1,6 @@
 import { buildCountryCodeGroups, countryFlagIconMap, getCountryDisplayName } from '@app/app/data/catalogs/countries';
 import { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { SoundNames } from '@app/engine/audio/sounds';
@@ -42,7 +43,7 @@ import './countries.css';
 export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CountriesMenu';
   dependencies_ = ['TopMenu'];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   /** `data-group` of the country picked from this plugin, or null. Verified against the selected group on refresh. */
   private selectedDataGroup_: string | null = null;
@@ -303,7 +304,7 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
     );
 
     // If a selectSat plugin exists, deselect the selected satellite
-    this.optionalPlugin_('SelectSatManager')?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     this.selectedDataGroup_ = groupName;
 

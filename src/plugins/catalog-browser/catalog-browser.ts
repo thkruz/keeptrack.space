@@ -1,6 +1,8 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -40,7 +42,7 @@ const KEEPTRACK_CATALOGS: Readonly<Record<KeepTrackCatalogMode, { id: string; na
 export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CatalogBrowserPlugin';
   dependencies_: string[] = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   private isLoading_ = false;
   private orbitalDataOnly_ = false;
@@ -407,14 +409,10 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
    * an unrelated object: clear the primary and secondary selection and the search.
    */
   private prepareForSwap_(): void {
-    const selectSatManager = this.optionalPlugin_('SelectSatManager');
-
-    if (selectSatManager) {
-      if (selectSatManager.secondarySat !== -1) {
-        selectSatManager.setSecondarySat(-1, true);
-      }
-      selectSatManager.selectSat(-1);
+    if (FocusTarget.getInstance().secondaryId !== -1) {
+      SatSelection.getInstance().setSecondary(-1, { silent: true });
     }
+    SatSelection.getInstance().select(-1);
 
     this.clearSearch_();
   }

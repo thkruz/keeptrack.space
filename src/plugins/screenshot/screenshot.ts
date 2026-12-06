@@ -23,6 +23,7 @@
  */
 
 import { Classification } from '@app/app/ui/classification';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -42,7 +43,7 @@ type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
 export class Screenshot extends KeepTrackPlugin {
   readonly id = 'Screenshot';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   private t_(key: string): string {
     return t7e(`plugins.Screenshot.${key}` as Parameters<typeof t7e>[0]);
@@ -289,7 +290,7 @@ export class Screenshot extends KeepTrackPlugin {
     const lines: string[] = [];
 
     try {
-      const sat = this.optionalPlugin_('SelectSatManager')?.primarySatObj as CaptionSat_ | undefined;
+      const sat = SatSelection.getInstance().primarySatObj as CaptionSat_ | undefined;
 
       this.pushNoradLine_(lines, sat);
 

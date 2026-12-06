@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -21,7 +22,7 @@ type TranslationKey = Parameters<typeof t7e>[0];
  */
 export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'EpochAge';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
 
   static readonly BADGE_ID = 'epoch-age-badge';
   /** Real-time cadence of the refresh while time is running. */
@@ -102,7 +103,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = this.requirePlugin_('SelectSatManager').primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }

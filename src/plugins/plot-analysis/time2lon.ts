@@ -1,5 +1,7 @@
 import { getCountryMapList } from '@app/app/data/catalogs/countries';
 import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -15,7 +17,6 @@ import type { T2lSatData } from '@app/webworker/time2lon-messages';
 import { Satellite, SpaceObjectType } from '@ootk/src/main';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { PlotWatermark } from './plot-download';
 import { buildChartOption, Time2LonChartLabels } from './time2lon-chart';
 import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSatelliteAllowed, Time2LonFilters, Time2LonSatLine, widenFiltersForSelection } from './time2lon-core';
@@ -34,12 +35,9 @@ interface Time2LonCandidate {
 
 export class Time2LonPlots extends KeepTrackPlugin {
   readonly id = 'Time2LonPlots';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = [];
   isRenderPausedOnOpen = true;
 
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
   private readonly plotCanvasId_ = 'plot-analysis-chart-time2lon';
   chart: echarts.ECharts | null = null;
   private resizeHandler_: (() => void) | null = null;
@@ -202,7 +200,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Catalog id of the user's selected object, or null when nothing is selected. */
   protected getSelectedSatId_(): number | null {
-    const selectedId = this.selectSatManager_?.selectedSat ?? -1;
+    const selectedId = FocusTarget.getInstance().primaryId;
 
     return selectedId >= 0 ? selectedId : null;
   }
@@ -364,7 +362,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       const eventData = event.data as { satId?: number };
 
       if (typeof eventData?.satId === 'number') {
-        this.selectSatManager_.selectSat(eventData.satId);
+        SatSelection.getInstance().select(eventData.satId);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
       }

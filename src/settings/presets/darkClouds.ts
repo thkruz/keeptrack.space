@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -12,7 +13,6 @@ import {
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Degrees, Kilometers, Milliseconds, Radians } from '@ootk/src/main';
 import i18next from 'i18next';
 import { getEl, hideEl, setInnerHtml } from '../../engine/utils/get-el';
@@ -169,7 +169,7 @@ export const darkClouds = (settingsManager: SettingsManager) => {
     settingsManager.loopTimeMachine = true; // Loop through the years
 
     const startTimeMachine = () => {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1); // Deselect Any Satellites
+      SatSelection.getInstance().select(-1); // Deselect Any Satellites
       const mainCameraInstance = ServiceLocator.getMainCamera();
 
       mainCameraInstance.state.camPitch = lat2pitch(DEFAULT_LATITUDE);

@@ -555,10 +555,9 @@ export class CatalogLoader {
    */
   private static async reloadWith_(runParse: () => Promise<void>): Promise<void> {
     const { showLoadingSticky, hideLoading } = await import('../../engine/utils/showLoading');
-    const { SelectSatManager } = await import('../../plugins/select-sat-manager/select-sat-manager');
+    const { SatSelection } = await import('../ui/sat-selection');
     const { EventBus } = await import('../../engine/events/event-bus');
     const { EventBusEvent } = await import('../../engine/events/event-bus-events');
-    const { PluginRegistry } = await import('../../engine/core/plugin-registry');
 
     showLoadingSticky();
 
@@ -567,11 +566,7 @@ export class CatalogLoader {
 
     try {
       // Deselect current satellite
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManager) {
-        selectSatManager.selectSat(-1);
-      }
+      SatSelection.getInstance().select(-1);
 
       // Clear orbits and hover state
       const orbitManager = ServiceLocator.getOrbitManager();
@@ -735,10 +730,9 @@ export class CatalogLoader {
    */
   static async mergeAndReloadCatalog(tceContent: string): Promise<void> {
     const { showLoadingSticky, hideLoading } = await import('../../engine/utils/showLoading');
-    const { SelectSatManager } = await import('../../plugins/select-sat-manager/select-sat-manager');
+    const { SatSelection } = await import('../ui/sat-selection');
     const { EventBus } = await import('../../engine/events/event-bus');
     const { EventBusEvent } = await import('../../engine/events/event-bus-events');
-    const { PluginRegistry } = await import('../../engine/core/plugin-registry');
 
     showLoadingSticky();
 
@@ -747,11 +741,7 @@ export class CatalogLoader {
 
     try {
       // Deselect current satellite
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManager) {
-        selectSatManager.selectSat(-1);
-      }
+      SatSelection.getInstance().select(-1);
 
       // Clear orbits and hover state
       const orbitManager = ServiceLocator.getOrbitManager();
@@ -833,10 +823,9 @@ export class CatalogLoader {
    */
   static async reloadCatalogFromData(data: KeepTrackTLEFile[], vimpelCatalog: JsSat[] = []): Promise<void> {
     const { showLoadingSticky, hideLoading } = await import('../../engine/utils/showLoading');
-    const { SelectSatManager } = await import('../../plugins/select-sat-manager/select-sat-manager');
+    const { SatSelection } = await import('../ui/sat-selection');
     const { EventBus } = await import('../../engine/events/event-bus');
     const { EventBusEvent } = await import('../../engine/events/event-bus-events');
-    const { PluginRegistry } = await import('../../engine/core/plugin-registry');
 
     showLoadingSticky();
 
@@ -845,11 +834,7 @@ export class CatalogLoader {
     settingsManager.catalogReferenceTime = null;
 
     try {
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManager) {
-        selectSatManager.selectSat(-1);
-      }
+      SatSelection.getInstance().select(-1);
 
       const orbitManager = ServiceLocator.getOrbitManager();
 

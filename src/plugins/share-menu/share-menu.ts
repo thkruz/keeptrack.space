@@ -24,6 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -46,7 +47,7 @@ const l = (key: string): string => t7e(`plugins.ShareMenuPlugin.${key}` as T7eKe
 export class ShareMenuPlugin extends KeepTrackPlugin {
   readonly id = 'ShareMenuPlugin';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   static readonly URL_INPUT_ID = 'share-url-input';
   static readonly COPY_BTN_ID = 'share-copy-btn';
@@ -260,7 +261,7 @@ export class ShareMenuPlugin extends KeepTrackPlugin {
 
   /** A link was shared: the subject is the satellite selected at that moment, if any. */
   private emitActionUsed_(): void {
-    const satId = this.optionalPlugin_('SelectSatManager')?.selectedSat ?? -1;
+    const satId = FocusTarget.getInstance().primaryId;
 
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, satId > -1 ? { satId } : undefined);
   }

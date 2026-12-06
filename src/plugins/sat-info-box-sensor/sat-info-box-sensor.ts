@@ -6,6 +6,8 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -24,7 +26,6 @@ import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { missileManager } from '../missile/missile-manager';
 import { infoCircleHtml } from '../sat-info-box/info-value';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { StereoMap } from '../stereo-map/stereo-map';
 
 const SECTIONS = {
@@ -120,7 +121,7 @@ export type FovReasonProvider = (ctx: FovReasonContext) => FovReasonLine[];
 export class SatInfoBoxSensor extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxSensor';
   dependencies_: string[] = ['SatInfoBox'];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   // Starting values of the collapsable sections
   private readonly isSensorSectionCollapsed_ = true;
@@ -219,15 +220,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private updateSensorVisibility_(): void {
-    const selectSatManager = this.optionalPlugin_('SelectSatManager');
-    const hasSatSelected = selectSatManager && selectSatManager.selectedSat >= 0;
+    const hasSatSelected = FocusTarget.getInstance().primaryId >= 0;
     const sensorManagerInstance = ServiceLocator.getSensorManager();
 
     if (hasSatSelected && sensorManagerInstance.isSensorSelected()) {
       showEl(SECTIONS.SENSOR);
 
       // Immediately update sun status so the placeholder is never visible
-      const obj = selectSatManager!.primarySatObj;
+      const obj = SatSelection.getInstance().primarySatObj;
 
       if (obj) {
         this.calculateSunStatus_(obj);
@@ -436,7 +436,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
         ToastMsgType.error,
         true
       );
-      PluginRegistry.getPlugin(SelectSatManager)!.selectSat(-1);
+      SatSelection.getInstance().select(-1);
 
       return true;
     }
@@ -568,7 +568,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   /** The selected object id and first sensor name a Next Pass result belongs to. */
   private static readNextPassKey_(obj: BaseObject, sensorManagerInstance: SensorManager): { satId: number; sensorName: string } {
     return {
-      satId: PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? obj.id,
+      satId: FocusTarget.getInstance().primaryId ?? obj.id,
       sensorName: sensorManagerInstance.currentSensors[0]?.objName ?? '',
     };
   }
@@ -577,7 +577,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   private static isSelectionCurrent_(obj: BaseObject, sensorManagerInstance: SensorManager, job: { satId: number; sensorName: string }): boolean {
     return (
       sensorManagerInstance.isSensorSelected() &&
-      (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? obj.id) === job.satId &&
+      (FocusTarget.getInstance().primaryId ?? obj.id) === job.satId &&
       (sensorManagerInstance.currentSensors[0]?.objName ?? '') === job.sensorName
     );
   }
@@ -765,7 +765,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     const reasonEl = getEl(EL.REASON, true);
     const sensor = ServiceLocator.getSensorManager().currentSensors[0];
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     if (!reasonEl || !sensor || !obj) {
       return;

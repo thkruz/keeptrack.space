@@ -24,7 +24,6 @@
 
 import { Classification } from '@app/app/ui/classification';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -37,13 +36,13 @@ import { t7e } from '@app/locales/keys';
 import cameraPng from '@public/img/icons/camera.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
 
 export class Screenshot extends KeepTrackPlugin {
   readonly id = 'Screenshot';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
 
   private t_(key: string): string {
     return t7e(`plugins.Screenshot.${key}` as Parameters<typeof t7e>[0]);
@@ -290,7 +289,7 @@ export class Screenshot extends KeepTrackPlugin {
     const lines: string[] = [];
 
     try {
-      const sat = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj as CaptionSat_ | undefined;
+      const sat = this.optionalPlugin_('SelectSatManager')?.primarySatObj as CaptionSat_ | undefined;
 
       this.pushNoradLine_(lines, sat);
 

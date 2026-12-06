@@ -27,7 +27,7 @@ describe('ScenarioManagementMenu.addHtml with no form rendered', () => {
     const onSubmit = vi.spyOn(menu as unknown as { onSubmit_: () => void }, 'onSubmit_');
 
     vi.spyOn(base, 'addHtml').mockImplementation(() => undefined);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(core);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(core);
 
     menu.addHtml();
     EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);

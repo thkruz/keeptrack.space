@@ -646,3 +646,9 @@ export class TooltipsPlugin extends KeepTrackPlugin {
     }
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TooltipsPlugin: TooltipsPlugin;
+  }
+}

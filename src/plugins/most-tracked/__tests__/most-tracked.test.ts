@@ -230,7 +230,7 @@ describe('MostTracked fetching and rendering', () => {
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
 
     const row = getEl('most-tracked-top-list')?.querySelector<HTMLButtonElement>('button.most-tracked-row');
 
@@ -277,7 +277,7 @@ describe('MostTracked fetching and rendering', () => {
     await internals(plugin).fetchData_();
     // Mock after rendering so the tooltip lookup during render gets the real registry.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
 
@@ -413,7 +413,7 @@ describe('MostTracked fetching and rendering', () => {
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
     const count = rows[0].querySelector<HTMLElement>('.most-tracked-count');

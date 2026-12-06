@@ -21,7 +21,6 @@
 
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -47,7 +46,6 @@ import { SettingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import {
   applyPreset,
   defaultSwathSettings,
@@ -78,7 +76,7 @@ const PRESET_LABEL_KEYS: Record<SwathPresetId, string> = { 'hr-eo': 'presets.hrE
  */
 export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SatelliteSwath';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
 
@@ -322,7 +320,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   }
 
   private getSelectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const obj = this.requirePlugin_('SelectSatManager')?.getSelectedSat();
 
     return obj instanceof Satellite ? obj : null;
   }

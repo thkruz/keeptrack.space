@@ -173,3 +173,9 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
     return true;
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    ScenarioManagementPlugin: ScenarioManagementPlugin;
+  }
+}

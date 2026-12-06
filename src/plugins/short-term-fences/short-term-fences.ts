@@ -16,7 +16,6 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import wifiFindPng from '@public/img/icons/wifi-find.png';
 import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
@@ -27,7 +26,7 @@ const l = (key: string): string => t7e(`plugins.ShortTermFences.${key}` as Param
 
 export class ShortTermFences extends KeepTrackPlugin {
   readonly id = 'ShortTermFences';
-  dependencies_: string[] = [SatInfoBox.name, SelectSatManager.name];
+  dependencies_: string[] = ['SatInfoBox', 'SelectSatManager'];
   private readonly selectSatManager_: SelectSatManager;
   /** Monotonic counter so each fence gets a stable, unique STF-N name. */
   private stfCounter_ = 0;
@@ -180,7 +179,7 @@ export class ShortTermFences extends KeepTrackPlugin {
 
       // Guard on element presence (not a once-only boolean) so the link is
       // re-created if the sat-info-box DOM is rebuilt under it.
-      if (PluginRegistry.getPlugin(SatInfoBox) && !getEl('stf-on-object-link', true)) {
+      if (this.requirePlugin_('SatInfoBox') && !getEl('stf-on-object-link', true)) {
         getEl('actions-section')?.insertAdjacentHTML(
           'beforeend',
           html`

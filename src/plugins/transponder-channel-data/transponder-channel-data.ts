@@ -1,7 +1,6 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { GroupType } from '@app/app/data/object-group';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { fileExcelPng, KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
@@ -13,8 +12,6 @@ import { saveCsv, saveXlsx } from '@app/engine/utils/saveVariable';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import transponderChannelDataPng from '@public/img/icons/sat-channel-freq.png';
-import { SatConstellations } from '../sat-constellations/sat-constellations';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildExportRows, CHANNEL_COLUMNS, ChannelColumnKey, ChannelInfo, dedupeChannels, filterChannels, SortDirection, sortChannels } from './transponder-channel-data-core';
 import './transponder-channel-data.css';
 import { TV_SATELLITE_SCC_NUMS } from './tv-satellites';
@@ -24,6 +21,7 @@ type StatusKind = 'loading' | 'empty' | 'noMatch' | 'error';
 export class TransponderChannelData extends KeepTrackPlugin {
   readonly id = 'TransponderChannelData';
   dependencies_ = [];
+  optionalDependencies_ = ['SatConstellations', 'SelectSatManager'];
   requiresInternet = true;
   downloadIconSrc = fileExcelPng;
 
@@ -68,7 +66,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
   }
 
   onBottomIconClick(): void {
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const selectedSat = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
 
     if (!selectedSat || selectedSat.id === -1 || !selectedSat.isSatellite() || !this.satsWithChannels_.includes((selectedSat as Satellite).sccNum)) {
       errorManagerInstance.warn(t7e('plugins.TransponderChannelData.errorMsgs.NoChannelInfo' as Parameters<typeof t7e>[0]));
@@ -209,12 +207,12 @@ export class TransponderChannelData extends KeepTrackPlugin {
       // addConstellation now accepts (number | string)[] for SCC_NUM groups,
       // so we can pass the raw sccNum strings - alpha-5 / extended IDs in
       // the list would resolve correctly via sccNum2Id.
-      PluginRegistry.getPlugin(SatConstellations)?.addConstellation(t7e('plugins.TransponderChannelData.constellationName'), GroupType.SCC_NUM, [...this.satsWithChannels_]);
+      this.optionalPlugin_('SatConstellations')?.addConstellation(t7e('plugins.TransponderChannelData.constellationName'), GroupType.SCC_NUM, [...this.satsWithChannels_]);
     });
   }
 
   getDisabledReason(): string | null {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const selectSatManager = this.optionalPlugin_('SelectSatManager');
 
     if (!selectSatManager || selectSatManager.selectedSat === -1) {
       return t7e('pluginDrawer.reasonSelectSatellite' as TranslationKey);
@@ -318,7 +316,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
   }
 
   private async loadChannelData_(): Promise<void> {
-    const selectedObj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const selectedObj = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
 
     if (!selectedObj?.isSatellite()) {
       this.invalidateRequest_();
@@ -340,7 +338,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
     this.showStatus_('loading');
 
     const data = await this.fetchChannels_(selectedSat, controller.signal);
-    const current = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const current = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
 
     if (generation !== this.requestGeneration_ || controller.signal.aborted || current !== selectedObj) {
       return;

@@ -119,7 +119,8 @@ export type FovReasonProvider = (ctx: FovReasonContext) => FovReasonLine[];
 
 export class SatInfoBoxSensor extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxSensor';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
+  optionalDependencies_ = ['SelectSatManager'];
 
   // Starting values of the collapsable sections
   private readonly isSensorSectionCollapsed_ = true;
@@ -139,7 +140,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createSensorSection_(), order: 6 });
+      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSensorSection_(), order: 6 });
     });
   }
 
@@ -162,7 +163,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.SENSOR}`), { value: this.isSensorSectionCollapsed_ });
 
@@ -218,7 +219,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private updateSensorVisibility_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const selectSatManager = this.optionalPlugin_('SelectSatManager');
     const hasSatSelected = selectSatManager && selectSatManager.selectedSat >= 0;
     const sensorManagerInstance = ServiceLocator.getSensorManager();
 

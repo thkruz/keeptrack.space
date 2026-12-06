@@ -85,7 +85,7 @@ interface ProximityOpsSettings {
 
 export class ProximityOps extends KeepTrackPlugin {
   readonly id = 'ProximityOps';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
 
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
@@ -1186,7 +1186,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * fills the NORAD ID, or a "not supported" note for VIMPEL objects.
    */
   private updateNoradId_() {
-    const satellite = PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat() as Satellite;
+    const satellite = this.requirePlugin_('SelectSatManager')!.getSelectedSat() as Satellite;
 
     if (!satellite?.isSatellite()) {
       return;

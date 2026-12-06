@@ -28,7 +28,6 @@ import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-lo
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -43,7 +42,6 @@ import { showLoading } from '@app/engine/utils/showLoading';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import folderCodePng from '@public/img/icons/folder-code.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';
 import './catalog-management.css';
 
@@ -55,6 +53,7 @@ const l = (key: string): string => t7e(`plugins.CatalogManagementPlugin.${key}` 
 export class CatalogManagementPlugin extends KeepTrackPlugin {
   readonly id = 'CatalogManagementPlugin';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
 
   private isLoading_ = false;
   private docDragEnterCount_ = 0;
@@ -690,7 +689,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * @param noSelectionMsg - Message shown when no satellite is selected.
    */
   protected getSelectedSatellite_(noSelectionMsg = l('toasts.noSatelliteSelected')): Satellite | null {
-    const sat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const sat = this.optionalPlugin_('SelectSatManager')?.getSelectedSat();
 
     if (!sat || !sat.isSatellite()) {
       ServiceLocator.getUiManager().toast(noSelectionMsg, ToastMsgType.critical);

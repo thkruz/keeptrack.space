@@ -60,7 +60,7 @@ export interface LaunchParams {
 
 export class NewLaunch extends KeepTrackPlugin {
   readonly id = 'NewLaunch';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
   protected readonly selectSatManager_: SelectSatManager;
   protected facilityPicker_: GroupedPicker | null = null;
   lastLaunchParams: LaunchParams | null = null;
@@ -649,7 +649,7 @@ export class NewLaunch extends KeepTrackPlugin {
         hideLoading();
 
         // Deseletect the satellite
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(sat.id);
+        this.requirePlugin_('SelectSatManager')?.selectSat(sat.id);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.launchNominalCreated' as T7eKey), ToastMsgType.standby);
         uiManagerInstance.searchManager.doSearch(sat.sccNum);

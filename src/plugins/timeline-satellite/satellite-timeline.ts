@@ -35,7 +35,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   readonly id = 'SatelliteTimeline';
   /** Delay that coalesces repeated clock changes into one redraw. */
   private static readonly CLOCK_JUMP_REDRAW_DELAY_MS_ = 150;
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = ['WatchlistPlugin'];
   private canvas_!: HTMLCanvasElement;
   private ctx_!: CanvasRenderingContext2D;
   private canvasStatic_!: HTMLCanvasElement;
@@ -106,8 +107,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   /** True when there is at least one row to draw: a watchlist entry or a selected satellite. */
   private hasSomethingToPlot_(): boolean {
-    const watchlistLength = PluginRegistry.getPlugin(WatchlistPlugin)?.watchlistList.length ?? 0;
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const watchlistLength = this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length ?? 0;
+    const selectedSat = this.requirePlugin_('SelectSatManager')?.selectedSat ?? -1;
 
     return watchlistLength > 0 || selectedSat !== -1;
   }
@@ -263,7 +264,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (sat: BaseObject) => {
-      if (!sat && PluginRegistry.getPlugin(WatchlistPlugin)?.watchlistList.length === 0) {
+      if (!sat && this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length === 0) {
         this.setBottomIconToDisabled();
       } else if (this.verifySensorSelected(false)) {
         this.setBottomIconToEnabled();
@@ -304,7 +305,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private onWatchlistUpdated_(watchlistList: number[]) {
-    if (watchlistList.length === 0 && PluginRegistry.getPlugin(SelectSatManager)?.selectedSat === -1) {
+    if (watchlistList.length === 0 && this.requirePlugin_('SelectSatManager')?.selectedSat === -1) {
       this.setBottomIconToDisabled();
     } else if (this.verifySensorSelected(false)) {
       this.setBottomIconToEnabled();
@@ -562,7 +563,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
         timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
         timeManagerInstance.calculateSimulationTime();
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satellitePass.satellite.id);
+        this.requirePlugin_('SelectSatManager')?.selectSat(satellitePass.satellite.id);
       }
     });
   }

@@ -2,7 +2,6 @@ import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +15,6 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Satellite } from '@ootk/src/main';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
@@ -42,6 +40,7 @@ const KEEPTRACK_CATALOGS: Readonly<Record<KeepTrackCatalogMode, { id: string; na
 export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CatalogBrowserPlugin';
   dependencies_: string[] = [];
+  optionalDependencies_ = ['SelectSatManager'];
 
   private isLoading_ = false;
   private orbitalDataOnly_ = false;
@@ -408,7 +407,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
    * an unrelated object: clear the primary and secondary selection and the search.
    */
   private prepareForSwap_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const selectSatManager = this.optionalPlugin_('SelectSatManager');
 
     if (selectSatManager) {
       if (selectSatManager.secondarySat !== -1) {

@@ -78,3 +78,9 @@ export class GraticuleToggle extends KeepTrackPlugin {
     SettingsManager.preserveSettings();
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    GraticuleToggle: GraticuleToggle;
+  }
+}

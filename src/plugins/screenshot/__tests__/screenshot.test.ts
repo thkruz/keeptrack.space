@@ -191,7 +191,7 @@ describe('Screenshot behavior', () => {
   });
   describe('provenance caption', () => {
     const stubSources = (sat: unknown, time: Date, sensor: unknown) => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: sat } as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ primarySatObj: sat } as never);
       vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ simulationTimeObj: time } as never);
       vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ getSensor: () => sensor } as never);
     };

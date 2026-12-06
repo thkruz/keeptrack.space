@@ -163,7 +163,7 @@ describe('VcrPlugin', () => {
       // The scenario plugin replaces its scenario object after the VCR initialized; the VCR must read the new one.
       const scenarioPlugin = { scenario: { endTime: null as Date | null } };
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === ScenarioManagementPlugin ? scenarioPlugin : null)) as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) => (cls === 'ScenarioManagementPlugin' ? scenarioPlugin : null)) as never);
       scenarioPlugin.scenario = { endTime: new Date(currentTime) };
 
       const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast');

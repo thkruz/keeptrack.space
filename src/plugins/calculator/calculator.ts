@@ -1,6 +1,5 @@
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -15,7 +14,6 @@ import { t7e } from '@app/locales/keys';
 import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from '@ootk/src/main';
 import calculatorPng from '@public/img/icons/calculator.png';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import {
   CARTESIAN_FRAMES,
   ConversionContext,
@@ -82,6 +80,7 @@ const coordFrameLabel = (frame: CoordFrame): string => {
 export class Calculator extends KeepTrackPlugin {
   readonly id = 'Calculator';
   protected dependencies_ = [];
+  protected optionalDependencies_ = ['SelectSatManager'];
   bottomIconImg = calculatorPng;
   bottomIconElementName = 'menu-calculator';
 
@@ -780,7 +779,7 @@ export class Calculator extends KeepTrackPlugin {
   // ── Load Selected Satellite ──
 
   private loadSelectedSatellite_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const selectSatManager = this.optionalPlugin_('SelectSatManager');
 
     if (!selectSatManager || selectSatManager.selectedSat === -1) {
       errorManagerInstance.warn(l('errorMsgs.noSatelliteSelected'));

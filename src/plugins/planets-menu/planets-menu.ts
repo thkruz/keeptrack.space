@@ -1,6 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -22,7 +21,6 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Kilometers, WGS84_A } from '@ootk/src/main';
 import planetPng from '@public/img/icons/planet.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import {
   allBodies,
   asteroids,
@@ -42,6 +40,7 @@ import './planets-menu.css';
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
 
   private t_(key: string): string {
     return t7e(`plugins.PlanetsMenuPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -332,7 +331,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const camera = ServiceLocator.getMainCamera();
 
     ServiceLocator.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    this.optionalPlugin_('SelectSatManager')?.selectSat(-1);
 
     /*
      * Freeze the view that is on screen before the scene re-centers, so the camera blends across
@@ -648,4 +647,10 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // class opens the side menu itself).
     this.updateActiveBody_();
   };
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    PlanetsMenuPlugin: PlanetsMenuPlugin;
+  }
 }

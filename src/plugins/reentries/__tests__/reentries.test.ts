@@ -492,6 +492,7 @@ describe('Reentries_class', () => {
       const selectSat = vi.fn(() => focusAtSelect.push(settingsManager.isFocusOnSatelliteWhenSelected));
 
       vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
 
       plugin['tipEventClicked_'](0);
       expect(selectSat).not.toHaveBeenCalled();
@@ -535,6 +536,7 @@ describe('Reentries_class', () => {
       const selectSat = vi.fn();
 
       vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
 
       plugin['tipEventClicked_'](0);
       EventBus.getInstance().emit(EventBusEvent.onCruncherMessage);

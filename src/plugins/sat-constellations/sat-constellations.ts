@@ -1,7 +1,6 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -14,7 +13,6 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Satellite } from '@ootk/src/main';
 import categoryPng from '@public/img/icons/category.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './sat-constellations.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
@@ -68,7 +66,7 @@ interface FilterCriteria {
 
 export class SatConstellations extends KeepTrackPlugin {
   readonly id = 'SatConstellations';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = ['SelectSatManager'];
 
   private readonly additionalConstellations_: ConstellationDef[] = [];
   private selectedGroupName_: string | null = null;
@@ -458,7 +456,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    this.requirePlugin_('SelectSatManager')?.selectSat(-1);
 
     const sats = groupManagerInstance.groupList[groupName].ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
@@ -645,7 +643,7 @@ export class SatConstellations extends KeepTrackPlugin {
       const satId = tr?.dataset.satId;
 
       if (satId) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(parseInt(satId));
+        this.requirePlugin_('SelectSatManager')?.selectSat(parseInt(satId));
       }
     });
   }
@@ -792,5 +790,11 @@ export class SatConstellations extends KeepTrackPlugin {
 
   private getConstellationLabel_(slug: string): string {
     return t7e(`plugins.SatConstellations.constellations.${slug}` as Parameters<typeof t7e>[0]) || slug;
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SatConstellations: SatConstellations;
   }
 }

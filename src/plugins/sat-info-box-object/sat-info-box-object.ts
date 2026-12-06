@@ -6,7 +6,6 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -20,7 +19,6 @@ import { SettingsManager } from '@app/settings/settings';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
@@ -44,7 +42,8 @@ const PAYLOAD_STATUS_KEYS = {
 
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
   readonly id = 'SatInfoBoxObject';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
+  optionalDependencies_ = ['SelectSatManager'];
 
   private objectDataRevision_ = 0;
   private readonly isObjectDataSectionCollapsed_ = false;
@@ -102,9 +101,9 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createObjectSection_(), order: 7 });
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createSecondarySection(), order: 9 });
+      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
+      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createObjectSection_(), order: 7 });
+      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSecondarySection(), order: 9 });
     });
   }
 
@@ -144,7 +143,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.OBJECT}`), { value: this.isObjectDataSectionCollapsed_ });
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.SECONDARY}`), { value: this.isSecondaryDataSectionCollapsed_ });
@@ -309,7 +308,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private updateSecondaryVisibility_(): void {
-    if (PluginRegistry.getPlugin(SelectSatManager)!.secondarySat !== -1) {
+    if (this.optionalPlugin_('SelectSatManager')!.secondarySat !== -1) {
       showEl('secondary-sat-info');
       showEl('sec-angle-link');
     } else {

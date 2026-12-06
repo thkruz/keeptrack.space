@@ -1,6 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -8,11 +7,10 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
 import { t7e } from '@app/locales/keys';
 import satellitePng from '@public/img/icons/satellite.png';
-import { WatchlistPlugin } from '../watchlist/watchlist';
 
 export class WatchlistFilterPlugin extends KeepTrackPlugin {
   readonly id = 'WatchlistFilterPlugin';
-  dependencies_ = [WatchlistPlugin.name];
+  dependencies_ = ['WatchlistPlugin'];
 
   bottomIconCallback = (): void => {
     this.onBottomIconClick();
@@ -54,7 +52,7 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
   }
 
   getDisabledReason(): string | null {
-    const watchlistPlugin = PluginRegistry.getPlugin(WatchlistPlugin);
+    const watchlistPlugin = this.requirePlugin_('WatchlistPlugin');
 
     return !watchlistPlugin || watchlistPlugin.watchlistList.length === 0 ? t7e('pluginDrawer.reasonAddToWatchlist') : null;
   }
@@ -71,7 +69,7 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
       if (list.length > 0) {
         this.setBottomIconToEnabled();
       } else {
-        const watchlistPlugin = PluginRegistry.getPlugin(WatchlistPlugin);
+        const watchlistPlugin = this.requirePlugin_('WatchlistPlugin');
 
         // Turning an inactive filter "off" would still clear the search box (setFilterActive
         // runs doSearch('')), wiping what the user typed whenever an empty list syncs in.
@@ -88,7 +86,7 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
   }
 
   onBottomIconClick(): void {
-    const watchlistPlugin = PluginRegistry.getPlugin(WatchlistPlugin);
+    const watchlistPlugin = this.requirePlugin_('WatchlistPlugin');
 
     if (!watchlistPlugin || watchlistPlugin.watchlistList.length === 0) {
       this.setBottomIconToDisabled();

@@ -55,7 +55,7 @@ describe('SelectSatManager extracted helpers', () => {
     it('sends celestial types to changePlanet and stops', () => {
       const change = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((c: unknown) => (c === PlanetsMenuPlugin ? { changePlanet: change } : null)) as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((c: unknown) => (c === 'PlanetsMenuPlugin' ? { changePlanet: change } : null)) as never);
 
       expect(m().selectByType_({ type: SpaceObjectType.MOON, name: 'Moon' })).toBe(false);
       expect(change).toHaveBeenCalledWith('Moon');
@@ -91,7 +91,7 @@ describe('SelectSatManager extracted helpers', () => {
       const planet = Object.assign(Object.create(Planet.prototype), { name: 'Voyager 1', type: SpaceObjectType.PAYLOAD });
       const scene = vi.spyOn(ServiceLocator, 'getScene');
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((c: unknown) => (c === PlanetsMenuPlugin ? { changePlanet: change } : null)) as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((c: unknown) => (c === 'PlanetsMenuPlugin' ? { changePlanet: change } : null)) as never);
 
       scene.mockReturnValue({ deepSpaceSatellites: { 'Voyager 1': {} } } as never);
       expect(m().routeActiveObject_(planet)).toBe(false);

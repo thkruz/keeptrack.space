@@ -140,7 +140,7 @@ describe('SatInfoBox gate coverage', () => {
 
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ secondarySatObj: secondary } as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ secondarySatObj: secondary } as never);
 
       return { writeText, toast };
     };

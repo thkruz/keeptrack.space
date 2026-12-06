@@ -1120,6 +1120,9 @@ describe('SearchManager interactions', () => {
 
   it('keyboard ArrowDown selects the first result row', () => {
     document.getElementById('search-results')!.innerHTML = '<div class="search-result" data-obj-id="0"></div><div class="search-result" data-obj-id="1"></div>';
+    const setHoverId = vi.fn();
+
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ setHoverId } as never);
     p().addListeners_();
 
     const evt = new KeyboardEvent('keydown', { key: 'ArrowDown' });
@@ -1127,6 +1130,7 @@ describe('SearchManager interactions', () => {
     document.getElementById('search')!.dispatchEvent(evt);
 
     expect(p().selectedIndex_).toBe(0);
+    expect(setHoverId).toHaveBeenCalledWith(0);
   });
 
   it('Enter on a single result clicks it without ArrowDown', () => {

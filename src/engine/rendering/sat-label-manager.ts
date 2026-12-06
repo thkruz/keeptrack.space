@@ -1,4 +1,4 @@
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { mat4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
 import { PluginRegistry } from '../core/plugin-registry';
@@ -348,11 +348,10 @@ export class SatLabelManager {
     const entries: ObjectLabelEntry[] = [];
 
     if (settingsManager.isShowObjectLabels) {
-      const select = PluginRegistry.getPlugin(SelectSatManager);
       const objectCache = ServiceLocator.getCatalogManager()?.objectCache ?? [];
       const nameOf = (id: number): string => (objectCache[id] as { name?: string } | undefined)?.name ?? '';
-      const primary = Number(select?.selectedSat ?? -1);
-      const secondary = Number(select?.secondarySat ?? -1);
+      const primary = FocusTarget.getInstance().primaryId;
+      const secondary = FocusTarget.getInstance().secondaryId;
       const watch = PluginRegistry.getPluginByName<KeepTrackPlugin & { watchlistList?: { id: number }[] }>('WatchlistPlugin')?.watchlistList ?? [];
 
       entries.push({ satId: primary, name: nameOf(primary), role: 'primary' });

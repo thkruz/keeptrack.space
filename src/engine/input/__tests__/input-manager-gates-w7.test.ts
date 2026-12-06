@@ -5,6 +5,7 @@ import { InputManager } from '@app/engine/input/input-manager';
 import * as groups from '@app/engine/plugins/components/context-menu/context-menu-groups';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Milliseconds } from '@ootk/src/main';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -445,7 +446,7 @@ describe('InputManager gates W7', () => {
 
   describe('buildRmbContext', () => {
     const select = (selectedSat: number | undefined) => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue((selectedSat === undefined ? null : { selectedSat }) as never);
+      mockPrimaryFocus(selectedSat ?? -1);
     };
 
     beforeEach(() => {

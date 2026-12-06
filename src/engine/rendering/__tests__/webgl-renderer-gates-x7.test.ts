@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -286,7 +287,7 @@ describe('WebGLRenderer gates x7', () => {
 
   describe('updateSecondarySatellite_', () => {
     const setup = (plugin: unknown, sat: unknown) => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(plugin as never);
+      vi.spyOn(FocusTarget.getInstance(), 'secondaryId', 'get').mockReturnValue((plugin as { secondarySat: number } | null)?.secondarySat ?? -1);
       const getObject = vi.fn(() => sat);
       const update = vi.fn();
 
@@ -296,7 +297,7 @@ describe('WebGLRenderer gates x7', () => {
       return { getObject, update };
     };
 
-    it('does nothing without the plugin or with no secondary selected', () => {
+    it('does nothing with no secondary selected', () => {
       let m = setup(null, { id: 1 });
 
       internals().updateSecondarySatellite_();

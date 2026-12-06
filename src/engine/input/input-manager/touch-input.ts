@@ -1,11 +1,10 @@
 import { Camera } from '@app/engine/camera/camera';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { normalizeAngle } from '@app/engine/utils/transforms';
 import { KeepTrack } from '@app/keeptrack';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { eci2lla, Radians } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { InputManager } from '../input-manager';
@@ -345,7 +344,7 @@ export class TouchInput {
     const satId = inputManager.getSatIdFromCoord(evt.x, evt.y);
 
     if (userActionGate.allowSelection(satId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+      FocusTarget.getInstance().requestSelect(satId);
     }
   }
 
@@ -404,7 +403,7 @@ export class TouchInput {
 
     // Use rect-corrected ID for selection (fix probe)
     if (userActionGate.allowSelection(rectId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(rectId);
+      FocusTarget.getInstance().requestSelect(rectId);
     }
   }
 

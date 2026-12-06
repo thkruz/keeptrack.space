@@ -1,19 +1,24 @@
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
 /** Stand-in for SelectSatManager with only the fields the camera reads. */
 const mockSelectSat = (selectedSat: number) => {
-  const ssm = { selectedSat, primarySatObj: null, lastSatCameraType: CameraType.FIXED_TO_SAT_ECI, selectSat: vi.fn() };
+  FocusTarget.getInstance().lastSatCameraType = CameraType.FIXED_TO_SAT_ECI;
+  mockPrimaryFocus(selectedSat);
 
-  vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(ssm as never);
-  vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selectedSat);
+  const { selectSat } = captureSelectionRequests();
 
-  return ssm;
+  return {
+    get lastSatCameraType() {
+      return FocusTarget.getInstance().lastSatCameraType;
+    },
+    selectSat,
+  };
 };
 
 describe('Camera FPS gap fixes', () => {

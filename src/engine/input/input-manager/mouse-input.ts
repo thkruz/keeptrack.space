@@ -1,6 +1,7 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -10,7 +11,6 @@ import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TimeMachine } from '@app/plugins/time-machine/time-machine';
 import { eci2lla, Kilometers } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
@@ -447,10 +447,8 @@ export class MouseInput {
       return;
     }
 
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (selectSatManager && selectSatManager.selectedSat !== -1 && userActionGate.allowSelection(-1)) {
-      selectSatManager.selectSat(-1);
+    if (FocusTarget.getInstance().primaryId !== -1 && userActionGate.allowSelection(-1)) {
+      FocusTarget.getInstance().requestSelect(-1);
     }
   }
 
@@ -589,27 +587,22 @@ export class MouseInput {
   private handleLeftClickRelease_(): void {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
     const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
     // Ctrl + Left Click assigns the clicked object as the secondary (reference)
     // object - a fast alternative to the right-click "Set Secondary Object" menu.
     if (this.keyboard_.getKey('Control') && this.clickedSat !== -1) {
-      selectSatManagerInstance?.setSecondarySat(this.clickedSat);
+      FocusTarget.getInstance().requestSecondary(this.clickedSat);
     } else if (inputCamera.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
-      this.selectClickedSatInFirstPerson_(catalogManagerInstance, selectSatManagerInstance);
+      this.selectClickedSatInFirstPerson_(catalogManagerInstance);
     } else if (userActionGate.allowSelection(this.clickedSat)) {
-      selectSatManagerInstance?.selectSat(this.clickedSat);
+      FocusTarget.getInstance().requestSelect(this.clickedSat);
     }
   }
 
-  private selectClickedSatInFirstPerson_(
-    catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>,
-    selectSatManagerInstance: SelectSatManager | undefined
-  ): void {
+  private selectClickedSatInFirstPerson_(catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): void {
     // Left Mouse Button Clicked
     if (this.clickedSat !== -1 && !catalogManagerInstance.getObject(this.clickedSat, GetSatType.EXTRA_ONLY)?.isStatic()) {
       if (userActionGate.allowSelection(this.clickedSat)) {
-        selectSatManagerInstance?.selectSat(this.clickedSat);
+        FocusTarget.getInstance().requestSelect(this.clickedSat);
       }
     }
   }
@@ -694,7 +687,7 @@ export class MouseInput {
   ): void {
     switch (targetId) {
       case 'reset-camera-rmb':
-        if (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat !== -1) {
+        if (FocusTarget.getInstance().primaryId !== -1) {
           ServiceLocator.getMainCamera().resetRotation();
         } else {
           ServiceLocator.getMainCamera().state.reset();
@@ -731,9 +724,9 @@ export class MouseInput {
 
     // Clear Screen is a full reset, so drop the secondary (reference) object too -
     // deselecting only the primary left the secondary object and its orbit on screen.
-    PluginRegistry.getPlugin(SelectSatManager)?.setSecondarySat(-1);
+    FocusTarget.getInstance().requestSecondary(-1);
     if (userActionGate.allowSelection(-1)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+      FocusTarget.getInstance().requestSelect(-1);
     }
   }
 }

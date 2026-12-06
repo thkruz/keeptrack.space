@@ -8,6 +8,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IconPlacement } from '@app/engine/plugins/core/plugin-capabilities';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
+import { mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -361,7 +362,11 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
   });
 
   describe('setBottomIconToEnabledForOnline_', () => {
-    const selectManager = (selectedSat: number, selectedObj: unknown = null) => ({ selectedSat, getSelectedSat: () => selectedObj });
+    const selectManager = (selectedSat: number, selectedObj: unknown = null) => {
+      mockPrimaryFocus(selectedSat);
+
+      return { selectedSat, getSelectedSat: () => selectedObj };
+    };
 
     it('stays disabled while a required sensor is not selected', () => {
       vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ isSensorSelected: () => false } as never);

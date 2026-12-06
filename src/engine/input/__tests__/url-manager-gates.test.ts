@@ -2,6 +2,7 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { UrlManager } from '@app/engine/input/url-manager';
 import { settingsManager } from '@app/settings/settings';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -87,18 +88,17 @@ describe('UrlManager.updateURL gating and writing', () => {
 });
 
 describe('UrlManager.handleIntldesParam_', () => {
-  const selectSat = vi.fn();
+  let selectSat: ReturnType<typeof vi.fn>;
   const toast = vi.fn();
   let catalog: { intlDes2id: ReturnType<typeof vi.fn>; getObject: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     setupStandardEnvironment();
-    selectSat.mockReset();
     toast.mockReset();
     catalog = { intlDes2id: vi.fn(), getObject: vi.fn() };
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+    ({ selectSat } = captureSelectionRequests());
   });
 
   afterEach(() => {

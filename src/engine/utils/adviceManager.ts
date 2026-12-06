@@ -21,7 +21,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
-import { KeepTrack } from '@app/keeptrack';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { TranslationKey, t7e } from '@app/locales/keys';
 import { EventBus } from '../events/event-bus';
 import { buildHelpHtml } from '../plugins/components/help/help-html';
@@ -168,7 +168,7 @@ export class AdviceManager {
       return;
     }
 
-    KeepTrack.getInstance().containerRoot?.insertAdjacentHTML(
+    currentKeepTrack?.containerRoot?.insertAdjacentHTML(
       'beforeend',
       html`
         <div id="help-outer-container" class="valign">

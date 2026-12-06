@@ -9,8 +9,9 @@ import {
   EarthNightTextureQuality,
   EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
-import { KeepTrack } from '@app/keeptrack';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { t7e } from '@app/locales/keys';
+import { isMobileDevice } from '@app/settings/mobile-device';
 import { Kilometers, Radians } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { getEl, hideEl } from '../../engine/utils/get-el';
@@ -212,7 +213,7 @@ export class MobileManager {
   static checkMobileMode() {
     try {
       // Don't become mobile after initialization
-      if (!KeepTrack.getInstance().isInitialized) {
+      if (!currentKeepTrack?.isInitialized) {
         if (MobileManager.checkIfMobileDevice()) {
           MobileManager.applyMobileCoreSettings_();
           MobileManager.disableDesktopPlugins_();
@@ -237,12 +238,7 @@ export class MobileManager {
   }
 
   static checkIfMobileDevice() {
-    // Check if we are manually overriding this setting in the settingsOverride.js file
-    if (typeof window.settingsOverride?.isForceMobileMode === 'boolean') {
-      return window.settingsOverride.isForceMobileMode;
-    }
-
-    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/iu.test(navigator.userAgent);
+    return isMobileDevice();
   }
 }
 

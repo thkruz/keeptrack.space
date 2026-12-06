@@ -24,6 +24,8 @@ import { UrlManager } from '@app/engine/input/url-manager';
 import { ColorSchemeColorMap } from '@app/engine/rendering/color-schemes/color-scheme';
 import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
+// Settings initialization can report localized persistence errors before the UI starts.
+import '@app/locales/locales';
 import { pluginManifest } from '@app/plugins/plugin-manifest';
 import { errorManagerInstance, LogLevel } from '../engine/utils/errorManager';
 import { isThisNode } from '../engine/utils/isThisNode';

@@ -2,12 +2,16 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrack } from '@app/keeptrack';
+import type { KeepTrack } from '@app/keeptrack';
+import * as appInstance from '@app/keeptrack-instance';
+import { localesReady } from '@app/locales/locales';
 import i18next from 'i18next';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { darkClouds } from '../darkClouds';
 import { starTalk } from '../startalk';
 import { buildTimeMachineOverlay } from '../time-machine-overlay';
+
+beforeAll(() => localesReady);
 
 type Fakes = ReturnType<typeof installFakes>;
 
@@ -31,12 +35,12 @@ const installFakes = () => {
   vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(colors as never);
   vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ tempTransColor: [9, 9, 9, 9] } as never);
-  vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: { name: string }) => (cls.name === 'TimeMachine' ? tm : { selectSat })) as never);
+  vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((id: string) => (id === 'TimeMachine' ? tm : { selectSat })) as never);
   const root = document.createElement('div');
 
   document.body.appendChild(root);
 
-  vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: root } as never);
+  vi.spyOn(appInstance, 'currentKeepTrack', 'get').mockReturnValue({ containerRoot: root } as KeepTrack);
 
   return { tm, camera, ui, groups, colors, selectSat, timeManager, root };
 };

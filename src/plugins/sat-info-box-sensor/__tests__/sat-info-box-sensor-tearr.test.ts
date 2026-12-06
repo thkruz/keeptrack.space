@@ -1,13 +1,11 @@
 import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { RfSensor } from '@app/app/sensors/DetailedSensor';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { StereoMap } from '@app/plugins/stereo-map/stereo-map';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -212,43 +210,6 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
         inView: false,
         fovReason: undefined,
       });
-    });
-  });
-
-  describe('updateStereoMapIfDue_', () => {
-    const call = (realTime: number) => (statics().updateStereoMapIfDue_ as (t: unknown) => void)({ realTime });
-
-    it('updates the map and the timestamp once 30 seconds have passed while the menu is active', () => {
-      const updateMap = vi.fn();
-
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ isMenuButtonActive: true, updateMap } as never);
-      settingsManager.plugins.StereoMap = {} as never;
-      settingsManager.lastMapUpdateTime = 1000;
-
-      call(40000);
-      expect(updateMap).toHaveBeenCalledTimes(1);
-      expect(settingsManager.lastMapUpdateTime).toBe(40000);
-    });
-
-    it('does nothing within 30 seconds, with the menu closed, or without the plugin setting', () => {
-      const updateMap = vi.fn();
-      const getPlugin = vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ isMenuButtonActive: true, updateMap } as never);
-
-      settingsManager.plugins.StereoMap = {} as never;
-      settingsManager.lastMapUpdateTime = 1000;
-      call(20000);
-      expect(settingsManager.lastMapUpdateTime).toBe(1000);
-
-      getPlugin.mockReturnValue({ isMenuButtonActive: false, updateMap } as never);
-      call(90000);
-      expect(settingsManager.lastMapUpdateTime).toBe(1000);
-
-      settingsManager.plugins.StereoMap = undefined as never;
-      getPlugin.mockClear();
-      getPlugin.mockReturnValue({ isMenuButtonActive: true, updateMap } as never);
-      call(90000);
-      expect(updateMap).not.toHaveBeenCalled();
-      expect(getPlugin).not.toHaveBeenCalledWith(StereoMap);
     });
   });
 

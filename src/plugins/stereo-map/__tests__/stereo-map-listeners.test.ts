@@ -31,6 +31,38 @@ describe('StereoMap listener wiring and icon collection', () => {
     document.getElementById('stereo-map-minutes')?.remove();
   });
 
+  describe('updateMapIfDue_', () => {
+    const call = (realTime: number) => {
+      vi.spyOn(ServiceLocator.getTimeManager(), 'realTime', 'get').mockReturnValue(realTime);
+      p().updateMapIfDue_();
+    };
+
+    it('updates the map and the timestamp once 30 seconds have passed while the menu is active', () => {
+      const updateMap = vi.spyOn(p(), 'updateMap').mockImplementation(() => undefined);
+
+      p().isMenuButtonActive = true;
+      settingsManager.lastMapUpdateTime = 1000;
+
+      call(40000);
+      expect(updateMap).toHaveBeenCalledTimes(1);
+      expect(settingsManager.lastMapUpdateTime).toBe(40000);
+    });
+
+    it('does nothing within 30 seconds or with the menu closed', () => {
+      const updateMap = vi.spyOn(p(), 'updateMap').mockImplementation(() => undefined);
+
+      p().isMenuButtonActive = true;
+      settingsManager.lastMapUpdateTime = 1000;
+      call(20000);
+      expect(settingsManager.lastMapUpdateTime).toBe(1000);
+
+      p().isMenuButtonActive = false;
+      call(90000);
+      expect(settingsManager.lastMapUpdateTime).toBe(1000);
+      expect(updateMap).not.toHaveBeenCalled();
+    });
+  });
+
   describe('bindResizeListeners_', () => {
     // Start-up already binds a resize listener, so capture only the handler this call registers
     // and invoke it directly. An emptied bindResizeListeners_ captures nothing and fails.

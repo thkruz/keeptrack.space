@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable complexity */
 /* eslint-disable newline-before-return */
 /* eslint-disable max-lines */
@@ -32,7 +33,6 @@ import { ColorRuleSet } from '@app/engine/core/interfaces';
 import { UrlManager } from '@app/engine/input/url-manager';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { TimeMachine } from '../../plugins/time-machine/time-machine';
@@ -1304,9 +1304,8 @@ export class ColorSchemeManager {
 
   private setSelectedAndHoverBuffer_() {
     this.applyObjectColorOverrides_();
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const selSat = selectSatManager?.selectedSat ?? -1;
-    const secSat = selectSatManager?.secondarySat ?? -1;
+    const selSat = FocusTarget.getInstance().primaryId;
+    const secSat = FocusTarget.getInstance().secondaryId;
     const hovSatForDirty = ServiceLocator.getHoverManager().hoveringSat;
 
     this.setSecondaryBuffer_(secSat, selSat);

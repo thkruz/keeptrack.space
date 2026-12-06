@@ -1,3 +1,4 @@
+import { CameraType } from '../camera/camera-type';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { GetSatType } from './interfaces';
@@ -16,6 +17,8 @@ export class FocusTarget {
 
   private primaryId_ = NO_FOCUS_ID;
   private secondaryId_ = NO_FOCUS_ID;
+  /** Camera mode to restore the next time a satellite is selected (camera state, kept here so the app can read it). */
+  lastSatCameraType: CameraType = CameraType.FIXED_TO_SAT_ECI;
   private batchDepth_ = 0;
   private batchStart_: [number, number] = [NO_FOCUS_ID, NO_FOCUS_ID];
 

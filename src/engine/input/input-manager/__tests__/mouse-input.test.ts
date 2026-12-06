@@ -9,6 +9,7 @@ import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -67,15 +68,8 @@ describe('MouseInput handlers', () => {
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ isUseGroupColorScheme: true } as never);
     vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue({ play: vi.fn() } as never);
 
-    selectSat = vi.fn();
-    setSecondarySat = vi.fn();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((cls) => {
-      if (cls === SelectSatManager) {
-        return { selectSat, setSecondarySat, selectedSat: 0 } as never;
-      }
-
-      return null as never;
-    });
+    ({ selectSat, setSecondarySat } = captureSelectionRequests());
+    mockPrimaryFocus(0);
 
     settingsManager.disableNormalEvents = false;
     settingsManager.disableUI = false;
@@ -180,7 +174,7 @@ describe('MouseInput handlers', () => {
     const press = (target: EventTarget | null = document.body) => m().deselectOnEscape_({ key: 'Escape', defaultPrevented: false, target } as never);
 
     beforeEach(() => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(() => ({ selectSat, setSecondarySat, selectedSat: 5 }) as never);
+      mockPrimaryFocus(5);
       inputManager.isRmbMenuOpen = false;
       // The standard environment replaces the global Element; the handler needs the DOM one.
       vi.stubGlobal('Element', window.Element);

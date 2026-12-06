@@ -6,6 +6,7 @@ import { InputManager } from '@app/engine/input/input-manager';
 import { TouchInput } from '@app/engine/input/input-manager/touch-input';
 import { KeepTrack } from '@app/keeptrack';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -70,8 +71,7 @@ describe('TouchInput', () => {
     };
     vi.spyOn(ServiceLocator, 'getInputManager').mockReturnValue(inputManager as never);
 
-    selectSat = vi.fn();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+    ({ selectSat } = captureSelectionRequests());
 
     settingsManager.debugMobilePicking = false;
   });

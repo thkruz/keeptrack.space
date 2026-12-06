@@ -1,3 +1,5 @@
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 /**
  * Shared results-row behaviors for the Conjunctions family.
  *
@@ -10,10 +12,8 @@
 
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite } from '@ootk/src/main';
 
 type LineObject = Satellite | MissileObject | OemSatellite | null;
@@ -63,14 +63,10 @@ export const selectPair = (primaryId: number | null, secondaryId: number | null)
     return false;
   }
 
-  const selection = PluginRegistry.getPlugin(SelectSatManager);
+  const bus = EventBus.getInstance();
 
-  if (!selection) {
-    return false;
-  }
-
-  selection.selectSat(primaryId);
-  selection.setSecondarySat(secondaryId, true);
+  bus.emit(EventBusEvent.selectObjectRequested, primaryId);
+  bus.emit(EventBusEvent.selectSecondaryRequested, secondaryId, true);
 
   return true;
 };

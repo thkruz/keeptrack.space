@@ -54,6 +54,8 @@ export interface EngineEventMap {
   [EventBusEvent.selectSatData]: [Satellite | MissileObject | BaseObject, number];
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
   [EventBusEvent.focusChanged]: [number, number];
+  [EventBusEvent.selectObjectRequested]: [number];
+  [EventBusEvent.selectSecondaryRequested]: [number, boolean?];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
   [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemSatellite];

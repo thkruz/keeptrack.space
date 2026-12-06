@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
@@ -25,7 +26,8 @@ describe('ColorSchemeManager secondary marker', () => {
     csm.colorData = new Float32Array(4 * 4).fill(0.1);
     selection.selectedSat = -1;
     selection.secondarySat = -1;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(selection as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockImplementation(() => selection.selectedSat);
+    vi.spyOn(FocusTarget.getInstance(), 'secondaryId', 'get').mockImplementation(() => selection.secondarySat);
     hover.hoveringSat = -1;
     vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue(hover as never);
     vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockReturnValue({ id: 2 } as never);

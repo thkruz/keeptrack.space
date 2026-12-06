@@ -6,6 +6,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { MouseInput } from '@app/engine/input/input-manager/mouse-input';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -248,18 +249,16 @@ describe('MouseInput extracted helpers', () => {
     const catalog = (isStatic: boolean) => ({ getObject: () => ({ isStatic: () => isStatic }) }) as never;
 
     it('selects the clicked object in first person unless it is static or nothing was clicked', () => {
-      const selectSat = vi.fn();
-      const sel = { selectSat } as never;
+      const { selectSat } = captureSelectionRequests();
 
       m().clickedSat = 4;
-      m().selectClickedSatInFirstPerson_(catalog(false), sel);
+      m().selectClickedSatInFirstPerson_(catalog(false));
       expect(selectSat).toHaveBeenCalledWith(4);
 
       selectSat.mockClear();
-      m().selectClickedSatInFirstPerson_(catalog(true), sel);
+      m().selectClickedSatInFirstPerson_(catalog(true));
       m().clickedSat = -1;
-      m().selectClickedSatInFirstPerson_(catalog(false), sel);
-      m().selectClickedSatInFirstPerson_(catalog(false), undefined);
+      m().selectClickedSatInFirstPerson_(catalog(false));
       expect(selectSat).not.toHaveBeenCalled();
     });
   });
@@ -272,13 +271,11 @@ describe('MouseInput extracted helpers', () => {
       const resetRotation = vi.fn();
 
       vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ state: { reset }, resetRotation } as never);
-      const getPlugin = vi.spyOn(PluginRegistry, 'getPlugin');
-
-      getPlugin.mockReturnValue({ selectedSat: 3 } as never);
+      mockPrimaryFocus(3);
       run('reset-camera-rmb');
       expect(resetRotation).toHaveBeenCalled();
 
-      getPlugin.mockReturnValue({ selectedSat: -1 } as never);
+      mockPrimaryFocus(-1);
       run('reset-camera-rmb');
       expect(reset).toHaveBeenCalled();
     });

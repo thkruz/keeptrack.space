@@ -6,7 +6,6 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setInnerHtml } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import { ScenarioManagementPlugin } from '../scenario-management/scenario-management';
-import { WatchlistOverlay } from '../watchlist/watchlist-overlay';
 import './date-time-manager.css';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
@@ -913,13 +912,9 @@ export class Calendar {
     colorSchemeManagerInstance.calculateColorBuffers(true);
 
     try {
-      const watchlistOverlay = PluginRegistry.getPlugin(WatchlistOverlay);
       const uiManagerInstance = ServiceLocator.getUiManager();
 
-      if (watchlistOverlay) {
-        watchlistOverlay.lastOverlayUpdateTime = timeManagerInstance.realTime * 1 - 7000;
-      }
-
+      // The watchlist overlay forces its own refresh on the staticOffsetChange the jump above emitted.
       uiManagerInstance.updateNextPassOverlay(true);
     } catch {
       // Ignore

@@ -22,6 +22,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { WatchlistDelegate, WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -75,7 +76,7 @@ export interface UpdateWatchlistParams {
   isSkipSearch?: boolean;
 }
 
-export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable {
+export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable, WatchlistDelegate {
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
   optionalDependencies_ = ['SatInfoBox'];
@@ -346,7 +347,21 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   };
 
   isFilterActive = false;
-  watchlistList: { id: number; inView: boolean }[] = [];
+  /** The active list lives in WatchlistStore; this accessor forwards for the code that still reads it here. */
+  get watchlistList(): WatchlistEntry[] {
+    return WatchlistStore.getInstance().entries;
+  }
+
+  set watchlistList(entries: WatchlistEntry[]) {
+    WatchlistStore.getInstance().setEntries(entries);
+  }
+
+  constructor() {
+    super();
+    // A new plugin instance is a fresh boot: start with an empty list and become the store's editor.
+    WatchlistStore.getInstance().setEntries([]);
+    WatchlistStore.getInstance().attach(this);
+  }
 
   /**
    * Centralized filter state management. Syncs the secondary menu checkbox,
@@ -776,7 +791,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     colorSchemeManager.calculateColorBuffers(true); // force color recalc
 
-    PersistenceManager.getInstance().saveItem(StorageKey.WATCHLIST_LIST, this.serialize());
+    WatchlistStore.getInstance().persist();
   }
 
   private markWatchlistChanged_(): void {
@@ -859,7 +874,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     });
 
     this.updateWatchlist();
-    EventBus.getInstance().emit(EventBusEvent.onWatchlistRemove, this.watchlistList);
+    WatchlistStore.getInstance().emitRemoved();
 
     const uiManagerInstance = ServiceLocator.getUiManager();
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
@@ -907,7 +922,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
         return satA.sccNum.localeCompare(satB.sccNum, 'en', { numeric: true });
       });
       this.updateWatchlist();
-      EventBus.getInstance().emit(EventBusEvent.onWatchlistAdd, this.watchlistList);
+      WatchlistStore.getInstance().emitAdded();
       if (!isDuplicate) {
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
       }
@@ -919,7 +934,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return false;
     }
 
-    return this.watchlistList.some(({ id: id_ }) => id_ === id);
+    return WatchlistStore.getInstance().has(id);
   }
 
   /**
@@ -933,11 +948,11 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   getSatellites() {
-    return this.watchlistList.map(({ id }) => id);
+    return WatchlistStore.getInstance().ids();
   }
 
   hasAnyInView() {
-    return this.watchlistList.some(({ inView }) => inView);
+    return WatchlistStore.getInstance().hasAnyInView();
   }
 
   protected syncLabelRadios_(): void {
@@ -1148,12 +1163,17 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   serialize() {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    return WatchlistStore.getInstance().serializeEntries();
+  }
 
-    // Build from a filtered copy - serialize must not mutate watchlistList.
-    const satIds = this.watchlistList.map(({ id }) => catalogManager.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum).filter((sccNum): sccNum is string => typeof sccNum === 'string');
+  /** WatchlistDelegate: replace the active list and refresh the UI. */
+  replace(entries: WatchlistEntry[], isSkipSearch: boolean): void {
+    this.updateWatchlist({ updateWatchlistList: entries, isSkipSearch });
+  }
 
-    return JSON.stringify(satIds);
+  /** WatchlistDelegate: apply a serialized payload. */
+  restore(serialized: string): void {
+    this.updateWatchlist({ updateWatchlistList: this.createNewWatchlist(serialized), isSkipSearch: false });
   }
 
   unserialize(watchlistString: string): string[] {

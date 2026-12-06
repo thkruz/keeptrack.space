@@ -1,3 +1,4 @@
+import { Tooltips } from '@app/app/ui/tooltips';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -26,7 +27,6 @@
 import { getHostLabel, getStationModule } from '@app/app/data/station-modules';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -40,7 +40,6 @@ import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import firePng from '@public/img/icons/fire.png';
 import i18next from 'i18next';
-import { TooltipsPlugin } from '../tooltips/tooltips';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
 
@@ -507,7 +506,7 @@ export class MostTracked extends KeepTrackPlugin {
       label.setAttribute('aria-label', hint);
       if (id !== null) {
         label.setAttribute('kt-tooltip', hint);
-        PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(label);
+        Tooltips.getInstance().createTooltip(label);
       }
     } else {
       nameEl.textContent = name || tr('unknownObject');
@@ -523,14 +522,14 @@ export class MostTracked extends KeepTrackPlugin {
       if (isTouchOnly()) {
         item.setAttribute('kt-tooltip-tap', '');
       }
-      PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(item);
+      Tooltips.getInstance().createTooltip(item);
     } else {
       // Disabled rows get no pointer events, so only selectable rows carry the count tooltip.
       count.setAttribute('kt-tooltip', MostTracked.countDetail_(entry));
       if (isTouchOnly()) {
         count.setAttribute('kt-tooltip-tap', '');
       }
-      PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(count);
+      Tooltips.getInstance().createTooltip(count);
     }
   }
 

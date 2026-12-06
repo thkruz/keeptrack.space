@@ -1,4 +1,4 @@
-import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
+import { Tooltips } from '@app/app/ui/tooltips';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,7 @@ type Internals = {
   isTargetStillActive_: () => boolean;
 };
 
-describe('TooltipsPlugin.isTargetStillActive_', () => {
+describe('Tooltips.isTargetStillActive_', () => {
   let i: Internals;
   let el: HTMLElement;
   let rect: { width: number; height: number };
@@ -17,7 +17,7 @@ describe('TooltipsPlugin.isTargetStillActive_', () => {
 
   beforeEach(() => {
     setupStandardEnvironment();
-    i = new TooltipsPlugin() as unknown as Internals;
+    i = new Tooltips() as unknown as Internals;
     el = document.createElement('button');
     document.body.appendChild(el);
     rect = { width: 10, height: 10 };

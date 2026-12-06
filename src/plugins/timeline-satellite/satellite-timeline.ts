@@ -1,9 +1,9 @@
 import { SatMath } from '@app/app/analysis/sat-math';
+import { WatchlistStore } from '@app/app/data/watchlist-store';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -19,7 +19,6 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from '@ootk/src/main';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { WatchlistPlugin } from '../watchlist/watchlist';
 import './satellite-timeline.css';
 
 interface Pass {
@@ -331,11 +330,10 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private static getTimelineSatelliteIds_(): number[] {
-    const satellites =
-      PluginRegistry.getPlugin(WatchlistPlugin)
-        ?.getSatellites()
-        .concat(FocusTarget.getInstance().primaryId)
-        .filter((sat, index, list) => sat !== -1 && list.indexOf(sat) === index) ?? []; // A selected satellite on the watchlist is one row
+    const satellites = WatchlistStore.getInstance()
+      .ids()
+      .concat(FocusTarget.getInstance().primaryId)
+      .filter((sat, index, list) => sat !== -1 && list.indexOf(sat) === index); // A selected satellite on the watchlist is one row
 
     return satellites;
   }

@@ -204,6 +204,10 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.updateLoop, this.updateLoop.bind(this));
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, this.onWatchlistUpdated_.bind(this));
+    // A time jump makes the cached pass list stale: backdate the last update so the next loop recalculates.
+    EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
+      this.lastOverlayUpdateTime = ServiceLocator.getTimeManager().realTime * 1 - 7000;
+    });
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, WatchlistOverlay.uiManagerFinal.bind(this));
 
     window.addEventListener(

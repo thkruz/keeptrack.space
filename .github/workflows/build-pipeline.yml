@@ -108,12 +108,13 @@ jobs:
             --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
 
       - name: Upload shard results
-        if: matrix.task == 'unit-test'
+        if: "!cancelled() && matrix.task == 'unit-test'"
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unit-shard-${{ matrix.shard }}
           path: shard-results/
           if-no-files-found: error
+          overwrite: true
           retention-days: 1
 
       - name: Run Type Check
@@ -127,6 +128,7 @@ jobs:
   unit-coverage:
     name: Combined unit coverage
     needs: lint-and-test
+    if: "!cancelled() && needs.lint-and-test.result != 'skipped'"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -162,6 +164,7 @@ jobs:
         run: |
           test -s shard-results/shard-1.json
           test -s shard-results/shard-2.json
+          pnpm run generate-t7e
           pnpm exec vitest --merge-reports=shard-results --coverage
 
       - name: Upload coverage report
@@ -169,6 +172,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-report
+          overwrite: true
           path: coverage/
           retention-days: 7
 

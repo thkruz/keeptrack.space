@@ -170,7 +170,7 @@ export const baseConfig = defineConfig({
 
 // New tests default to the app fixture. Only listed files run without it.
 const nodeFiles: string[] = JSON.parse(readFileSync('./test/node-test-files.json', 'utf8'));
-const domFiles: string[] = JSON.parse(readFileSync('./test/dom-test-files.json', 'utf8'));
+const defaultDomFiles: string[] = JSON.parse(readFileSync('./test/dom-test-files.json', 'utf8'));
 const proList = './src/plugins-pro/node-test-files.json';
 
 if (existsSync(proList)) {
@@ -181,7 +181,9 @@ if (existsSync(proList)) {
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export function createHostConfig(nodeExcludes: string[] = []) {
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = []) {
+  const domFiles = [...defaultDomFiles, ...scopedDomFiles];
+
   return defineConfig({
     ...baseConfig,
     test: {

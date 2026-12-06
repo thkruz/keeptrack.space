@@ -1,11 +1,10 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Degrees, Kilometers, Milliseconds, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
-import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
 import { EventBus } from '../events/event-bus';
@@ -849,7 +848,7 @@ export class InputManager {
     const latLon = this.mouse.latLon;
     const isEarth = latLon !== undefined && !Number.isNaN(latLon.lat) && !Number.isNaN(latLon.lon);
     const target = clickedSatId !== -1 ? (ServiceLocator.getCatalogManager().getObject(clickedSatId) ?? null) : null;
-    const hasPrimarySelection = (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) !== -1;
+    const hasPrimarySelection = FocusTarget.getInstance().primaryId !== -1;
 
     return {
       surface: isEarth ? 'earth' : 'space',

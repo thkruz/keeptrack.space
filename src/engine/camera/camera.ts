@@ -27,7 +27,6 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import {
   DEG2RAD,
   Degrees,
@@ -45,7 +44,6 @@ import {
 } from '@ootk/src/main';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { SatMath } from '../../app/analysis/sat-math';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -406,12 +404,12 @@ export class Camera {
     // When entering a satellite mode, re-run the full satellite selection pipeline
     // (same path as clicking the dot from FIXED_TO_EARTH) so orientation resets correctly.
     if (this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.cameraType === CameraType.FIXED_TO_SAT_ECI) {
-      const ssm = PluginRegistry.getPlugin(SelectSatManager);
+      const focus = FocusTarget.getInstance();
 
-      if (ssm && ssm.selectedSat !== -1) {
-        ssm.lastSatCameraType = this.cameraType;
+      if (focus.primaryId !== -1) {
+        focus.lastSatCameraType = this.cameraType;
         this.cameraType = CameraType.FIXED_TO_EARTH;
-        ssm.selectSat(ssm.selectedSat);
+        FocusTarget.getInstance().requestSelect(focus.primaryId);
       }
     }
   }
@@ -1062,7 +1060,6 @@ export class Camera {
    * delegate) falls back to Earth view.
    */
   restoreCameraType(type: CameraType): void {
-    const ssm = PluginRegistry.getPlugin(SelectSatManager);
     const isSatSelected = FocusTarget.getInstance().primaryId !== -1;
     const isSensorSelected = ServiceLocator.getSensorManager()?.isSensorSelected() ?? false;
 
@@ -1072,10 +1069,12 @@ export class Camera {
       return;
     }
 
-    if (ssm && (type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH)) {
-      ssm.lastSatCameraType = type;
+    if (type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH) {
+      const focus = FocusTarget.getInstance();
+
+      focus.lastSatCameraType = type;
       this.cameraType = CameraType.FIXED_TO_EARTH;
-      ssm.selectSat(ssm.selectedSat);
+      FocusTarget.getInstance().requestSelect(focus.primaryId);
 
       return;
     }
@@ -1125,11 +1124,7 @@ export class Camera {
 
     if (sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
       ServiceLocator.getUiManager().toast(t7e('toasts.objectInsideEarth'), ToastMsgType.critical);
-      const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManagerInstance) {
-        selectSatManagerInstance.selectSat(-1);
-      }
+      FocusTarget.getInstance().requestSelect(-1);
       this.state.camZoomSnappedOnSat = false;
       this.state.camAngleSnappedOnSat = false;
 

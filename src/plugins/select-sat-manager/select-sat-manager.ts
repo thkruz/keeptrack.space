@@ -137,7 +137,14 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   /** Ellipsoid radii for the secondary satellite in RCI coordinates */
   secondarySatCovMatrix: vec3;
   private lastSelectedSat_ = -1;
-  lastSatCameraType: CameraType = CameraType.FIXED_TO_SAT_ECI;
+  /** Camera mode restored on the next selection. Lives on the engine FocusTarget; kept here as a forward. */
+  get lastSatCameraType(): CameraType {
+    return FocusTarget.getInstance().lastSatCameraType;
+  }
+
+  set lastSatCameraType(type: CameraType) {
+    FocusTarget.getInstance().lastSatCameraType = type;
+  }
 
   getKeyboardShortcuts(): IKeyboardShortcut[] {
     return [
@@ -168,6 +175,12 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.updateLoop, this.checkIfSelectSatVisible.bind(this));
+
+    // Engine code (camera, mouse/touch input, url-manager) asks for selection changes through FocusTarget.
+    FocusTarget.getInstance().setSelectionHandler({
+      select: (id: number) => this.selectSat(id),
+      selectSecondary: (id: number, isPreventToast?: boolean) => this.setSecondarySat(id, isPreventToast),
+    });
 
     // Refresh the cached viewport width off the render loop so checkIfSelectSatVisible
     // never has to read window.innerWidth (a forced-reflow trigger) each frame.

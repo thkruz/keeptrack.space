@@ -1,8 +1,8 @@
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec2, vec4 } from 'gl-matrix';
@@ -70,7 +70,6 @@ export class WebGLRenderer {
    */
   shouldRenderPicking = true;
 
-  private selectSatManager_: SelectSatManager;
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;
   /**
@@ -276,7 +275,6 @@ export class WebGLRenderer {
   // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync setup throws (ServiceLocator, plugin lookups) surfacing as rejections to awaiting callers
   async init(settings: SettingsManager): Promise<void> {
     this.settings_ = settings;
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     ServiceLocator.getHoverManager()?.init();
     this.startWithOrbits();
@@ -719,28 +717,19 @@ export class WebGLRenderer {
    * Update the primary selected satellite
    */
   private updatePrimarySatellite_() {
-    if (!this.selectSatManager_) {
-      return;
-    }
-
-    // If this.selectedSat_.selectedSat has changed then select it
-    if (this.selectSatManager_?.selectedSat !== this.selectSatManager_?.lastSelectedSat()) {
-      errorManagerInstance.debug('selectedSat has changed');
-      // this.selectSatManager_.selectSat(this.selectSatManager_?.selectedSat);
-    }
-
     const sceneInstance = Scene.getInstance();
+    const primaryId = FocusTarget.getInstance().primaryId;
 
-    if (this.selectSatManager_?.primarySatObj.id !== -1) {
+    if (primaryId !== -1) {
       const timeManagerInstance = ServiceLocator.getTimeManager();
-      const primarySat = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.primarySatObj.id, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
+      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the shader's
       // (currentGmst - cruncherGmst) rotation; following the raw value centered the
       // camera off the dot during boost and snapped back once the missile climbed
       // past the ground-rotation radius. getRenderedPositionArray is a no-op above
       // that radius, so satellites are unaffected.
-      const renderedPos = ServiceLocator.getDotsManager().getRenderedPositionArray(this.selectSatManager_.primarySatObj.id);
+      const renderedPos = ServiceLocator.getDotsManager().getRenderedPositionArray(primaryId);
       const satelliteOffset = renderedPos.map((coord) => -coord);
 
       // Keep the followed object's .position on the rendered dot so snapToSat aims
@@ -791,14 +780,14 @@ export class WebGLRenderer {
   }
 
   private updateSecondarySatellite_() {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const secondaryId = FocusTarget.getInstance().secondaryId;
 
-    if (!selectSatManager || selectSatManager.secondarySat === -1) {
+    if (secondaryId === -1) {
       return;
     }
 
     // Fetch with POSITION_ONLY so the position is current (same as primary)
-    const secondarySat = ServiceLocator.getCatalogManager().getObject(selectSatManager.secondarySat, GetSatType.POSITION_ONLY);
+    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, GetSatType.POSITION_ONLY);
 
     if (!secondarySat) {
       return;

@@ -5,6 +5,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { UrlManager } from '@app/engine/input/url-manager';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { settingsManager } from '@app/settings/settings';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -83,8 +84,7 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
       saved[k] = snapshotValue(v);
     }
     infoSpy = vi.spyOn(errorManagerInstance, 'info').mockImplementation(() => undefined);
-    selectSat = vi.fn();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+    ({ selectSat } = captureSelectionRequests());
     sm.disableUI = false;
   });
 

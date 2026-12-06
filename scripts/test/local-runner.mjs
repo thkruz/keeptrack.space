@@ -68,7 +68,7 @@ export async function runLocalTests(args, discovered) {
   // runner-specific semantics. Forward them unchanged to the reference runner.
   const nodeProject = args[0] === '--project' && args[1] === 'node';
   const filters = nodeProject ? args.slice(2) : args;
-  if (process.env.CI || filters.some((arg) => arg.startsWith('-'))) return runVitest(args);
+  if (process.env.CI || filters.some((arg) => arg.startsWith('-') || /:\d+(?::\d+)?$/u.test(arg))) return runVitest(args);
 
   const bun = findBun();
   if (!bun) return runVitest(args);

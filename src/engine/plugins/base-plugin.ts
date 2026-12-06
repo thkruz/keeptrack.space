@@ -12,6 +12,7 @@ import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
 import Module from 'module';
+import { FeatureProviders } from '../core/feature-providers';
 import { FocusTarget } from '../core/focus-target';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
@@ -538,12 +539,23 @@ export abstract class KeepTrackPlugin {
     // Check if this plugin uses the new composition-based architecture
     this.detectAndInitializeComponents_();
 
-    this.addHtml();
-    this.addJs();
+    /*
+     * addJs() may register feature providers. If init fails before the plugin is in the registry,
+     * put the slots back so the engine never consults a plugin that did not finish loading.
+     */
+    const providersBefore = FeatureProviders.snapshot();
 
-    this.registerHelpOnInit_();
+    try {
+      this.addHtml();
+      this.addJs();
 
-    PluginRegistry.addPlugin(this);
+      this.registerHelpOnInit_();
+
+      PluginRegistry.addPlugin(this);
+    } catch (e) {
+      FeatureProviders.restore(providersBefore);
+      throw e;
+    }
 
     this.isInitialized_ = true;
   }

@@ -1,5 +1,6 @@
 import { describeZoneAt, describeZoneShort, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@app/app/sensors/display-time-zone';
 import { formatInTimeZone } from '@app/app/sensors/site-time-zone';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -69,6 +70,18 @@ export class DateTimeManager extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+
+    // Keyboard rate keys in the engine go through the calendar once it exists, so the picker stays in step.
+    FeatureProviders.setPropRateControl({
+      updatePropRate: (rate: number) => {
+        if (!this.calendar) {
+          return false;
+        }
+        this.calendar.updatePropRate(rate);
+
+        return true;
+      },
+    });
 
     EventBus.getInstance().on(EventBusEvent.updateDateTime, this.updateDateTime.bind(this));
     EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => this.updateDateTime(ServiceLocator.getTimeManager().simulationTimeObj));

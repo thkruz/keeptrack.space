@@ -1,3 +1,4 @@
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -29,6 +30,23 @@ describe('UrlManager.handleEarthParam_', () => {
     UrlManager.handleEarthParam_('satellite');
     expect(settingsManager.isDrawCloudsMap).toBe(true);
     expect(settingsManager.isDrawPoliticalMap).toBe(true);
+  });
+
+  it.each(['engineer', 'opscenter', '90s'])('"%s" lights the night toggle once the app is ready', (val) => {
+    const showSelected = vi.fn();
+
+    FeatureProviders.setNightToggle({ showSelected });
+    UrlManager.handleEarthParam_(val);
+    expect(showSelected).not.toHaveBeenCalled();
+    EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
+    expect(showSelected).toHaveBeenCalled();
+    FeatureProviders.setNightToggle(null);
+  });
+
+  it('does nothing on ready when the night toggle is not loaded', () => {
+    FeatureProviders.setNightToggle(null);
+    UrlManager.handleEarthParam_('engineer');
+    expect(() => EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady)).not.toThrow();
   });
 });
 

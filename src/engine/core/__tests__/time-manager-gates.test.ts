@@ -1,4 +1,4 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { userActionGate } from '@app/engine/core/user-action-gate';
@@ -21,6 +21,7 @@ describe('TimeManager keyboard guards', () => {
   });
 
   afterEach(() => {
+    FeatureProviders.clear();
     vi.restoreAllMocks();
   });
 
@@ -56,11 +57,11 @@ describe('TimeManager keyboard guards', () => {
     expect(allow).toHaveBeenNthCalledWith(1, { timeMs: 5 });
   });
 
-  it('applyPropRate_ routes through the calendar when the date-time plugin exists', () => {
-    const updatePropRate = vi.fn();
+  it('applyPropRate_ routes through the rate control when the date-time plugin provides one', () => {
+    const updatePropRate = vi.fn(() => true);
     const change = vi.spyOn(tm, 'changePropRate');
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ calendar: { updatePropRate } } as never);
+    FeatureProviders.setPropRateControl({ updatePropRate });
     priv.applyPropRate_(4);
 
     expect(updatePropRate).toHaveBeenCalledWith(4);
@@ -71,7 +72,7 @@ describe('TimeManager keyboard guards', () => {
     const change = vi.spyOn(tm, 'changePropRate').mockImplementation(() => undefined);
     const allow = vi.spyOn(userActionGate, 'allowTime').mockReturnValue(true);
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    FeatureProviders.setPropRateControl(null);
     priv.applyPropRate_(8);
 
     expect(allow).toHaveBeenCalledWith({ rate: 8 });
@@ -82,9 +83,20 @@ describe('TimeManager keyboard guards', () => {
     const change = vi.spyOn(tm, 'changePropRate').mockImplementation(() => undefined);
 
     vi.spyOn(userActionGate, 'allowTime').mockReturnValue(false);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(undefined as never);
+    FeatureProviders.setPropRateControl(null);
     priv.applyPropRate_(8);
 
     expect(change).not.toHaveBeenCalled();
+  });
+
+  it('applyPropRate_ falls back to the gate when the rate control is not ready', () => {
+    const change = vi.spyOn(tm, 'changePropRate').mockImplementation(() => undefined);
+    const allow = vi.spyOn(userActionGate, 'allowTime').mockReturnValue(true);
+
+    FeatureProviders.setPropRateControl({ updatePropRate: () => false });
+    priv.applyPropRate_(3);
+
+    expect(allow).toHaveBeenCalledWith({ rate: 3 });
+    expect(change).toHaveBeenCalledWith(3);
   });
 });

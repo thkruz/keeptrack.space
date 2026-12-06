@@ -1,5 +1,4 @@
 import { Milliseconds } from '@ootk/src/main';
-import { PluginManager } from '../plugins/plugins';
 import { PosCruncherMsgType } from '../webworker/position-cruncher-messages';
 import { SoundManager } from './audio/sound-manager';
 import { Camera } from './camera/camera';
@@ -43,7 +42,6 @@ export class Engine {
   readonly camera: Camera;
   readonly inputManager: InputManager;
   readonly eventBus: EventBus;
-  readonly pluginManager: PluginManager;
   readonly timeManager: TimeManager;
   readonly soundManager: SoundManager;
 
@@ -56,7 +54,6 @@ export class Engine {
     this.camera = new Camera();
     this.timeManager = new TimeManager();
     this.inputManager = new InputManager();
-    this.pluginManager = new PluginManager();
     // Reuse existing SoundManager if already registered (e.g., test environments)
     const existingSoundManager = Container.getInstance().get<SoundManager>(Singletons.SoundManager);
 

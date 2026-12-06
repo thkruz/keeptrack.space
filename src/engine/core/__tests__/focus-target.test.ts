@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -53,7 +54,7 @@ describe('FocusTarget', () => {
 
     focus.setPrimaryId(7);
     expect(focus.getPrimaryObject()).toBe(obj);
-    expect(getObject).toHaveBeenCalledWith(7);
+    expect(getObject).toHaveBeenCalledWith(7, GetSatType.EXTRA_ONLY);
   });
 
   it('returns null when the catalog does not know the id', () => {
@@ -61,5 +62,53 @@ describe('FocusTarget', () => {
     FocusTarget.getInstance().setPrimaryId(3);
 
     expect(FocusTarget.getInstance().getPrimaryObject()).toBeNull();
+  });
+
+  it('does not overwrite a missile position when reading the primary object', () => {
+    const missile = { id: 4, position: { x: 1, y: 2, z: 3 } };
+    const updatePosVel = vi.fn((o: { position: unknown }) => {
+      o.position = { x: 0, y: 0, z: 0 };
+    });
+    const getObject = (_id: number, type = GetSatType.DEFAULT) => {
+      if (type !== GetSatType.EXTRA_ONLY) {
+        updatePosVel(missile);
+      }
+
+      return missile;
+    };
+
+    vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject } as never);
+    FocusTarget.getInstance().setPrimaryId(4);
+
+    expect(FocusTarget.getInstance().getPrimaryObject()).toBe(missile);
+    expect(updatePosVel).not.toHaveBeenCalled();
+    expect(missile.position).toEqual({ x: 1, y: 2, z: 3 });
+  });
+
+  it('batch emits once with the final ids and never an intermediate state', () => {
+    const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+    const focus = FocusTarget.getInstance();
+
+    focus.setSecondaryId(5);
+    emit.mockClear();
+    focus.batch(() => {
+      focus.setPrimaryId(5);
+      focus.setSecondaryId(-1);
+    });
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(EventBusEvent.focusChanged, 5, -1);
+  });
+
+  it('batch emits nothing when the ids end where they started', () => {
+    const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+    const focus = FocusTarget.getInstance();
+
+    focus.batch(() => {
+      focus.setPrimaryId(2);
+      focus.setPrimaryId(-1);
+    });
+
+    expect(emit).not.toHaveBeenCalled();
   });
 });

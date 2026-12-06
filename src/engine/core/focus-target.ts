@@ -1,5 +1,6 @@
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
+import { GetSatType } from './interfaces';
 import { ServiceLocator } from './service-locator';
 
 /** Id meaning "nothing focused". */
@@ -15,6 +16,8 @@ export class FocusTarget {
 
   private primaryId_ = NO_FOCUS_ID;
   private secondaryId_ = NO_FOCUS_ID;
+  private batchDepth_ = 0;
+  private batchStart_: [number, number] = [NO_FOCUS_ID, NO_FOCUS_ID];
 
   static getInstance(): FocusTarget {
     if (!FocusTarget.instance_) {
@@ -60,16 +63,39 @@ export class FocusTarget {
       return null;
     }
 
-    return ServiceLocator.getCatalogManager().getObject(this.primaryId_) ?? null;
+    return ServiceLocator.getCatalogManager().getObject(this.primaryId_, GetSatType.EXTRA_ONLY) ?? null;
+  }
+
+  /**
+   * Runs fn and emits focusChanged at most once, after it returns, with the final ids and only when
+   * they differ from the ids before. Intermediate states (for example primary == secondary) are never emitted.
+   */
+  batch(fn: () => void): void {
+    if (this.batchDepth_ === 0) {
+      this.batchStart_ = [this.primaryId_, this.secondaryId_];
+    }
+    this.batchDepth_++;
+    try {
+      fn();
+    } finally {
+      this.batchDepth_--;
+      if (this.batchDepth_ === 0 && (this.primaryId_ !== this.batchStart_[0] || this.secondaryId_ !== this.batchStart_[1])) {
+        this.emitChanged_();
+      }
+    }
   }
 
   /** Test helper: back to "nothing focused" without emitting. */
   reset(): void {
     this.primaryId_ = NO_FOCUS_ID;
     this.secondaryId_ = NO_FOCUS_ID;
+    this.batchDepth_ = 0;
   }
 
   private emitChanged_(): void {
+    if (this.batchDepth_ > 0) {
+      return;
+    }
     EventBus.getInstance().emit(EventBusEvent.focusChanged, this.primaryId_, this.secondaryId_);
   }
 }

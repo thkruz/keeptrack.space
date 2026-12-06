@@ -25,6 +25,12 @@ import { t7e } from '@app/locales/keys';
 import { registerMarsMoons } from './mars-moon-catalog';
 
 /**
+ * How the app hands the Solar System Pack to the engine. The engine never imports the pack: the
+ * app entry, which knows whether a pro build is running, passes a lazy loader (or nothing).
+ */
+export type SolarSystemPackLoader = () => Promise<{ registerSolarSystemPack: () => void }>;
+
+/**
  * Registers every solar-system body this build ships, before anything can ask what it has.
  *
  * ## Why this runs where it does
@@ -39,21 +45,20 @@ import { registerMarsMoons } from './mars-moon-catalog';
  * By the time this resolves, {@link isBodyRegistered} is complete and every consumer -
  * the menu, `Scene.init()`, the search index - can trust it.
  */
-export async function registerSolarSystemContent(): Promise<void> {
+export async function registerSolarSystemContent(loadPack?: SolarSystemPackLoader): Promise<void> {
   // Built-in content, present in every build.
   registerMarsMoons();
 
   /*
    * The Solar System Pack: the outer moons, the big four asteroids and the procedural belt.
    *
-   * Guarded by __IS_PRO__ rather than a try/catch alone so the bundler drops the import
-   * outright in an OSS build - the same pattern plugin-manifest.ts uses for pro plugins. The
-   * catch is for a pro build whose submodule is missing or failed to compile: the app should
+   * `loadPack` is supplied by the app entry only in a pro build (behind __IS_PRO__, so the bundler
+   * drops the import outright in an OSS build). The catch is for a pro build whose submodule is missing or failed to compile: the app should
    * come up with the free roster rather than not at all.
    */
-  if (__IS_PRO__ && isProContentAllowed()) {
+  if (loadPack && isProContentAllowed()) {
     try {
-      const pack = await import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack');
+      const pack = await loadPack();
 
       pack.registerSolarSystemPack();
     } catch (error) {

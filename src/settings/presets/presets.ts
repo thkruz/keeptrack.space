@@ -12,8 +12,7 @@ import {
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
-import { TimeMachine } from '@app/plugins/time-machine/time-machine';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { Kilometers, Milliseconds } from '@ootk/src/main';
 import { SettingsManager } from '../settings';
 import { buildTimeMachineOverlay } from './time-machine-overlay';
@@ -93,8 +92,8 @@ export class SettingsPresets {
                   }`;
 
       getEl('nav-footer')!.style.display = 'none';
-      PluginRegistry.getPlugin(TimeMachine)!.isMenuButtonActive = true;
-      PluginRegistry.getPlugin(TimeMachine)!.bottomIconCallback();
+      PluginRegistry.getPluginById('TimeMachine')!.isMenuButtonActive = true;
+      PluginRegistry.getPluginById('TimeMachine')!.bottomIconCallback();
     };
   }
 
@@ -180,7 +179,7 @@ export class SettingsPresets {
       const textOverlay = document.createElement('div');
 
       textOverlay.id = 'textOverlay';
-      KeepTrack.getInstance().containerRoot.appendChild(textOverlay);
+      currentKeepTrack!.containerRoot.appendChild(textOverlay);
 
       // Update CSS
       const toastCss = `

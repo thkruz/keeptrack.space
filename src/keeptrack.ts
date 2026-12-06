@@ -64,11 +64,11 @@ import { errorManagerInstance } from './engine/utils/errorManager';
 import { getEl } from './engine/utils/get-el';
 import { isThisNode } from './engine/utils/isThisNode';
 import { keepTrackApi } from './keepTrackApi';
+import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
 
 export class KeepTrack {
-  private static instance: KeepTrack;
   private settingsOverride_: SettingsManagerOverride;
 
   isInitialized = false;
@@ -83,15 +83,11 @@ export class KeepTrack {
   }
 
   static getInstance(): KeepTrack {
-    if (!KeepTrack.instance) {
-      KeepTrack.instance = new KeepTrack();
-    }
-
-    return KeepTrack.instance;
+    return currentKeepTrack ?? setCurrentKeepTrack(new KeepTrack());
   }
 
   static reset(): void {
-    KeepTrack.instance = new KeepTrack();
+    setCurrentKeepTrack(new KeepTrack());
   }
 
   init(

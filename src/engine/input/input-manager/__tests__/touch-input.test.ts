@@ -1,11 +1,12 @@
 /* eslint-disable dot-notation */
+
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { InputManager } from '@app/engine/input/input-manager';
 import { TouchInput } from '@app/engine/input/input-manager/touch-input';
-import { KeepTrack } from '@app/keeptrack';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { setContainerRoot } from '@engine/core/host';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -227,7 +228,7 @@ describe('TouchInput', () => {
     it('routes through the debug picking path when enabled', () => {
       settingsManager.debugMobilePicking = true;
       touch.canvasDOM = document.createElement('canvas');
-      vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: document.createElement('div') } as never);
+      setContainerRoot(document.createElement('div'));
 
       touch.tap({ x: 42, y: 84 });
 

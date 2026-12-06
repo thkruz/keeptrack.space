@@ -7,7 +7,7 @@ import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { PostProcessingManager } from '@app/engine/rendering/draw-manager/post-processing';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { KeepTrack } from '@app/keeptrack';
+import { setContainerRoot } from '@engine/core/host';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,7 @@ describe('WebGLRenderer gates x7', () => {
   });
 
   afterEach(() => {
+    setContainerRoot(undefined);
     vi.restoreAllMocks();
     vi.useRealTimers();
     document.body.innerHTML = '';
@@ -36,7 +37,7 @@ describe('WebGLRenderer gates x7', () => {
     };
 
     it('takes the smaller of container and window dimensions', () => {
-      vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: { clientWidth: 900, clientHeight: 700 } } as never);
+      setContainerRoot({ clientWidth: 900, clientHeight: 700 } as never);
       setInner(1000, 600);
       expect(WebGLRenderer.getCanvasInfo()).toEqual({ vw: 900, vh: 600 });
       setInner(800, 800);
@@ -44,7 +45,7 @@ describe('WebGLRenderer gates x7', () => {
     });
 
     it('falls back to the document element when there is no container', () => {
-      vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: null } as never);
+      setContainerRoot(null as never);
       vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(640);
       vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(480);
       setInner(1000, 1000);
@@ -52,7 +53,7 @@ describe('WebGLRenderer gates x7', () => {
     });
 
     it('uses zero when neither the container nor the document report a size', () => {
-      vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: undefined } as never);
+      setContainerRoot(undefined as never);
       vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(undefined as never);
       vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(undefined as never);
       setInner(0, undefined as never);
@@ -60,7 +61,7 @@ describe('WebGLRenderer gates x7', () => {
     });
 
     it('ignores a zero window width when picking the width', () => {
-      vi.spyOn(KeepTrack, 'getInstance').mockReturnValue({ containerRoot: { clientWidth: 500, clientHeight: 400 } } as never);
+      setContainerRoot({ clientWidth: 500, clientHeight: 400 } as never);
       setInner(0, 300);
       expect(WebGLRenderer.getCanvasInfo()).toEqual({ vw: 500, vh: 300 });
     });

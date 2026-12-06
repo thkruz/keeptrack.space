@@ -99,6 +99,10 @@
         "derivedSigma": "축별 σ = {sigma} m/s (모든 좌표계에서 동일)",
         "capRejects": "상한으로 인해 파편의 {percent}%가 다시 추출됩니다",
         "capTooLow": "상한이 분산보다 훨씬 낮습니다: 많은 파편이 정확히 상한값에 위치하게 됩니다."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "분해의 모체 위성 {sccNum}을(를) 찾을 수 없습니다",
+        "restored": "분해 매개변수가 복원되었습니다. 잔해를 다시 생성하려면 분해를 다시 실행하세요."
       }
     }
   }

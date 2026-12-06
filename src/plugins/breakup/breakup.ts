@@ -122,7 +122,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
       const satId = catalogManager.sccNum2Id(b.parentSccNum);
 
       if (satId === null) {
-        warnings.push(t7e('plugins.ScenarioManagementPro.msgs.breakupParentNotFound').replace('{sccNum}', b.parentSccNum));
+        warnings.push(t7e('plugins.Breakup.restoreMsgs.parentNotFound').replace('{sccNum}', b.parentSccNum));
         continue;
       }
 
@@ -141,7 +141,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
         meanSpeed: b.meanSpeed ?? 0,
         maxTotalSpeed: b.maxTotalSpeed ?? 0,
       };
-      warnings.push(t7e('plugins.ScenarioManagementPro.msgs.breakupRestored'));
+      warnings.push(t7e('plugins.Breakup.restoreMsgs.restored'));
     }
   }
   /** State needed to undo the most recent breakup; null when nothing to clear. */

@@ -1,9 +1,6 @@
 import 'webgl-mock';
 
 import { settingsManager } from '@app/settings/settings';
-import fs from 'fs';
-import { JSDOM } from 'jsdom';
-import path from 'path';
 import { vi } from 'vitest';
 
 // This allows consistent testing in the CI environment
@@ -14,40 +11,8 @@ const fakeTime = new Date('2022-01-01');
 fakeTime.setUTCHours(0, 0, 0, 0);
 vi.useFakeTimers().setSystemTime(fakeTime.getTime());
 
-// eslint-disable-next-line no-sync
-const documentHTML = fs.readFileSync(path.resolve(__dirname, '../public/index.html'), 'utf8').toString();
-const body = '<body>';
-const bodyEnd = '</body>';
-const docBody = documentHTML.substring(documentHTML.indexOf(body) + body.length, documentHTML.indexOf(bodyEnd));
-const dom = new JSDOM(documentHTML, {
-  pretendToBeVisual: true,
-  runScripts: 'dangerously',
-  resources: 'usable',
-  url: 'https://app.keeptrack.space',
-});
-
-// set the global window and document objects using JSDOM
-// global is a node.js global object
-if (typeof global !== 'undefined') {
-  global.window = dom.window;
-  global.document = dom.window.document;
-  global.docBody = docBody;
-  global.localStorage = dom.window.localStorage;
-  global.sessionStorage = dom.window.sessionStorage;
-  // Ensure Event and CustomEvent from JSDOM are available globally
-  global.Event = dom.window.Event;
-  global.CustomEvent = dom.window.CustomEvent;
-  global.KeyboardEvent = dom.window.KeyboardEvent;
-  global.MouseEvent = dom.window.MouseEvent;
-  // MutationObserver must come from the same JSDOM realm as global.document,
-  // or observe() rejects its nodes as foreign ("parameter 1 is not of type 'Node'").
-  global.MutationObserver = dom.window.MutationObserver;
-  // Ensure HTML element classes from JSDOM are available globally
-  global.HTMLElement = dom.window.HTMLElement;
-  global.HTMLDivElement = dom.window.HTMLDivElement;
-  global.HTMLInputElement = dom.window.HTMLInputElement;
-  global.HTMLFormElement = dom.window.HTMLFormElement;
-}
+// Vitest creates the window from the app HTML before this fixture runs.
+global.docBody = document.body.innerHTML;
 
 // Mock OffscreenCanvas for ground-view cardinal labels and other WebGL texture generation
 global.OffscreenCanvas = class OffscreenCanvas {
@@ -104,9 +69,6 @@ global.settingsManager = settingsManager;
 
 global.document.url = 'https://keeptrack.space';
 global.document.includeNodeLocations = true;
-if (typeof global.window === 'undefined') {
-  global.window = global.document.parentWindow;
-}
 
 global.speechSynthesis = {
   speak: vi.fn(),
@@ -286,41 +248,16 @@ global.console = {
   debug: vi.fn(),
 } as unknown as Console;
 
-/*
- * jsdom leaves HTMLMediaElement's media methods unimplemented and logs
- * "Not implemented: HTMLMediaElement's load() method" (etc.) through its virtual
- * console every time one is called. That virtual console is wired to vitest's own
- * console, so it bypasses the global.console noise filter above — the only way to
- * silence it is to give the methods a no-op body.
- *
- * Crucially this must be done on EVERY realm test code can reach: `new Audio()`
- * resolves to the vitest jsdom environment (globalThis.HTMLMediaElement), while
- * document.createElement('audio'/'video') resolves to the manual JSDOM created
- * above (dom.window.HTMLMediaElement). Patching only one leaves the other noisy.
- */
-for (const realm of [globalThis as unknown as Window, dom.window]) {
-  const MediaElement = (realm as { HTMLMediaElement?: typeof HTMLMediaElement }).HTMLMediaElement;
-
-  if (!MediaElement) {
-    continue;
-  }
-
-  MediaElement.prototype.load = () => {
-    /* do nothing */
-  };
-  MediaElement.prototype.play = async () => {
-    /* do nothing */
-  };
-  MediaElement.prototype.pause = () => {
-    /* do nothing */
-  };
-  MediaElement.prototype.addTextTrack = ((kind: TextTrackKind, label?: string, language?: string) => ({
-    kind,
-    label,
-    language,
-    addCue: () => { /* do nothing */ },
-  })) as unknown as HTMLMediaElement['addTextTrack'];
-}
+// jsdom leaves media playback unimplemented. All elements use the fixture's window.
+HTMLMediaElement.prototype.load = () => {};
+HTMLMediaElement.prototype.play = async () => {};
+HTMLMediaElement.prototype.pause = () => {};
+HTMLMediaElement.prototype.addTextTrack = ((kind: TextTrackKind, label?: string, language?: string) => ({
+  kind,
+  label,
+  language,
+  addCue: () => { /* do nothing */ },
+})) as unknown as HTMLMediaElement['addTextTrack'];
 
 /*
  * Eruda is a console for mobile web browsers

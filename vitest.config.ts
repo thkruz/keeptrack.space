@@ -77,6 +77,7 @@ export const baseConfig = defineConfig({
     testTimeout: process.env.CI ? 30_000 : 5_000,
     hookTimeout: process.env.CI ? 30_000 : 10_000,
     environment: 'jsdom',
+    environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,
     setupFiles: ['./test/polyfills.js', './test/vitest-setup.ts'],
     coverage: {
@@ -169,6 +170,7 @@ export const baseConfig = defineConfig({
 
 // New tests default to the app fixture. Only listed files run without it.
 const nodeFiles: string[] = JSON.parse(readFileSync('./test/node-test-files.json', 'utf8'));
+const domFiles: string[] = JSON.parse(readFileSync('./test/dom-test-files.json', 'utf8'));
 const proList = './src/plugins-pro/node-test-files.json';
 
 if (existsSync(proList)) {
@@ -177,7 +179,7 @@ if (existsSync(proList)) {
   nodeFiles.push(...proFiles.map((file) => `src/plugins-pro/${file}`));
 }
 
-const { include, setupFiles, environment, ...sharedTestOptions } = baseConfig.test!;
+const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
 export default defineConfig({
   ...baseConfig,
@@ -185,7 +187,11 @@ export default defineConfig({
     ...sharedTestOptions,
     projects: [
       { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles } },
-      { extends: true, test: { name: 'app', environment, setupFiles, include, exclude: nodeFiles } },
+      {
+        extends: true,
+        test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
+      },
+      { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
     ],
   },
 });

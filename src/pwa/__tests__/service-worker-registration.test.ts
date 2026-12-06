@@ -68,7 +68,7 @@ describe('registerServiceWorker', () => {
     const register = vi.fn(() => Promise.resolve(registration));
 
     vi.stubGlobal('navigator', { serviceWorker: { register, controller: {} } });
-    vi.stubGlobal('location', { protocol: 'https:' });
+    vi.stubGlobal('location', new URL('https://example.test/'));
 
     registerServiceWorker();
     await flush();
@@ -110,7 +110,7 @@ describe('registerServiceWorker', () => {
     };
 
     vi.stubGlobal('navigator', { serviceWorker: { register: vi.fn(() => Promise.resolve(registration)), controller: null } });
-    vi.stubGlobal('location', { protocol: 'https:' });
+    vi.stubGlobal('location', new URL('https://example.test/'));
 
     registerServiceWorker();
     await flush();

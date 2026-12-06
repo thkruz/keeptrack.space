@@ -1,0 +1,21 @@
+[
+  "src/app/ui/__tests__/mobile-zoom-buttons.test.ts",
+  "src/app/ui/__tests__/offline-banner-gates-y2.test.ts",
+  "src/app/ui/__tests__/offline-banner.test.ts",
+  "src/engine/ui/__tests__/grouped-picker.test.ts",
+  "src/engine/ui/__tests__/material-select-container.test.ts",
+  "src/engine/ui/__tests__/material-select.test.ts",
+  "src/engine/ui/__tests__/side-menu-tabs.test.ts",
+  "src/plugins/create-sat/__tests__/create-sat-preview-source.test.ts",
+  "src/plugins/onboarding/__tests__/get-started-card-render.test.ts",
+  "src/plugins/onboarding/__tests__/get-started-card.test.ts",
+  "src/plugins/onboarding/__tests__/onboarding-state.test.ts",
+  "src/plugins/sat-info-box/__tests__/sat-info-box-a11y.test.ts",
+  "src/plugins/sat-info-box/__tests__/sat-info-box-drag-clamp.test.ts",
+  "src/plugins/sat-info-box/__tests__/sat-info-box-search-box-bottom.test.ts",
+  "src/plugins/screen-recorder/__tests__/recording-watermark.test.ts",
+  "src/plugins/settings-menu/__tests__/settings-control-renderer.test.ts",
+  "src/settings/__tests__/persisted-settings-table.test.ts",
+  "src/settings/__tests__/settings-persistence.test.ts",
+  "src/settings/presets/__tests__/presets-kiosk.test.ts"
+]

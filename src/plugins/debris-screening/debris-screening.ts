@@ -75,7 +75,7 @@ export interface DebrisScreeningRun {
 
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
   private readonly selectSatManager_: SelectSatManager;
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
@@ -751,7 +751,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return false;
     }
 
-    PluginRegistry.getPlugin(SelectSatManager)?.setSecondarySat(id);
+    this.requirePlugin_('SelectSatManager')?.setSecondarySat(id);
 
     return true;
   }
@@ -1138,5 +1138,11 @@ export class DebrisScreening extends KeepTrackPlugin {
     const scene = ServiceLocator.getScene();
 
     scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    DebrisScreening: DebrisScreening;
   }
 }

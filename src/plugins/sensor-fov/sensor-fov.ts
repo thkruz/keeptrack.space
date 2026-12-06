@@ -20,19 +20,17 @@
  */
 
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
 import { t7e } from '@app/locales/keys';
 import fovPng from '@public/img/icons/fov.png';
-import { SensorListPlugin } from '../sensor-list/sensor-list';
-import { SensorSurvFence } from '../sensor-surv/sensor-surv-fence';
 
 export class SensorFov extends KeepTrackPlugin {
   readonly id = 'SensorFov';
-  dependencies_: string[] = [SensorListPlugin.name];
+  dependencies_: string[] = ['SensorListPlugin'];
+  optionalDependencies_ = ['SensorSurvFence'];
 
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
@@ -86,7 +84,13 @@ export class SensorFov extends KeepTrackPlugin {
   }
 
   enableFovView() {
-    PluginRegistry.getPlugin(SensorSurvFence)?.setBottomIconToUnselected();
+    this.optionalPlugin_('SensorSurvFence')?.setBottomIconToUnselected();
     this.setBottomIconToSelected();
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SensorFov: SensorFov;
   }
 }

@@ -6,7 +6,6 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -20,8 +19,6 @@ import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLi
 import i18next from 'i18next';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { setValueWithInfo } from '../sat-info-box/info-value';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { classifyOrbitRegime } from './orbit-regime';
 import { getMarineIndex, getRegionIndex, loadMarineIndex, loadRegionIndex } from './region-data';
 import { EL, SECTIONS } from './sat-info-box-orbital-html';
@@ -62,7 +59,8 @@ const formatEccentricity_ = (eccentricity: number): string => (eccentricity > 0 
 
 export class SatInfoBoxOrbital extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxOrbital';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
+  optionalDependencies_ = ['SelectSatManager'];
 
   // Starting values of the collapsable sections
   private readonly isOrbitalSectionCollapsed_ = true;
@@ -75,7 +73,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createOrbitalSection(), order: 5 });
+      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createOrbitalSection(), order: 5 });
     });
   }
 
@@ -84,7 +82,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     const updateCurrentSelection = (obj?: BaseObject): void => {
-      const selection = PluginRegistry.getPlugin(SelectSatManager);
+      const selection = this.optionalPlugin_('SelectSatManager');
 
       if (obj && selection?.selectedSat === obj.id && selection.primarySatObj === obj) {
         this.updateOrbitData_(obj);
@@ -96,12 +94,12 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     // A clock jump (paused or running) refreshes the panel at once; the state is propagated for the new time here,
     // not read from the worker buffer, so a late or reordered worker update cannot show an earlier time's values.
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
-      updateCurrentSelection(PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj ?? undefined);
+      updateCurrentSelection(this.optionalPlugin_('SelectSatManager')?.primarySatObj ?? undefined);
     });
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.ORBITAL}`), { value: this.isOrbitalSectionCollapsed_ });
     this.addHelpListeners_(getEl(SECTIONS.ORBITAL, true));
@@ -699,7 +697,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateSecondarySatellite_(obj: BaseObject): void {
-    const secondarySatObj = PluginRegistry.getPlugin(SelectSatManager)!.secondarySatObj;
+    const secondarySatObj = this.optionalPlugin_('SelectSatManager')!.secondarySatObj;
 
     if (!secondarySatObj || !(obj instanceof Satellite)) {
       ['sat-sec-dist', 'sat-sec-rad', 'sat-sec-intrack', 'sat-sec-crosstrack'].forEach((id) => {

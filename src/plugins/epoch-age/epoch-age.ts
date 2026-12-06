@@ -1,5 +1,4 @@
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -9,7 +8,6 @@ import { t7e } from '@app/locales/keys';
 import { SettingsManager } from '@app/settings/settings';
 import { Satellite } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
 import './epoch-age.css';
 
@@ -23,7 +21,7 @@ type TranslationKey = Parameters<typeof t7e>[0];
  */
 export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'EpochAge';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
 
   static readonly BADGE_ID = 'epoch-age-badge';
   /** Real-time cadence of the refresh while time is running. */
@@ -104,7 +102,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = this.requirePlugin_('SelectSatManager')?.primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }

@@ -1,5 +1,4 @@
 import { SatMath } from '@app/app/analysis/sat-math';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -10,15 +9,15 @@ import { t7e } from '@app/locales/keys';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 import { Satellite, Sun } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ScenarioData, ScenarioManagementPlugin } from '../scenario-management/scenario-management';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { ScenarioData } from '../scenario-management/scenario-management';
 import { TopMenu } from '../top-menu/top-menu';
 import { bandsToGradient, type EclipseSample, eclipseBands, trustBands } from './slider-bands-core';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
   readonly id = 'TimeSlider';
-  dependencies_ = [ScenarioManagementPlugin.name, TopMenu.name];
+  dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
+  optionalDependencies_ = ['SelectSatManager'];
   sliderTimeValue: number = 0;
   scenario: ScenarioData | null;
 
@@ -67,7 +66,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   getSliderValue(date: Date): number {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
     // When scenario has no bounds
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       const hours = date.getUTCHours();
@@ -92,7 +91,7 @@ export class TimeSlider extends KeepTrackPlugin {
   addJs() {
     super.addJs();
 
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.attachSliderEvents('time-slider-container-slider', (value: number) => this.onSliderValue_(value));
@@ -106,7 +105,7 @@ export class TimeSlider extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.scenarioBoundsChanged, () => {
-      this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+      this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
       this.updateSliderPosition();
       this.scheduleBandRebuild();
     });
@@ -117,7 +116,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private onSliderValue_(value: number): void {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       this.sliderWithoutBounds(value);
     } else {
@@ -151,7 +150,7 @@ export class TimeSlider extends KeepTrackPlugin {
 
   /** The slider's time window: scenario bounds, or the UTC day the slider maps (00:00..23:59). */
   getSliderWindow(date: Date): { startMs: number; endMs: number } {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin')?.scenario ?? null;
     if (this.scenario?.startTime && this.scenario?.endTime) {
       return { startMs: (this.scenario.startTime as Date).getTime(), endMs: (this.scenario.endTime as Date).getTime() };
     }
@@ -162,7 +161,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }
@@ -393,5 +392,11 @@ export class TimeSlider extends KeepTrackPlugin {
         { passive: false }
       );
     }
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TimeSlider: TimeSlider;
   }
 }

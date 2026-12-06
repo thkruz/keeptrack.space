@@ -1,5 +1,4 @@
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -14,7 +13,7 @@ import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ScenarioData, ScenarioManagementPlugin } from '../scenario-management/scenario-management';
+import { ScenarioData } from '../scenario-management/scenario-management';
 import { TopMenu } from '../top-menu/top-menu';
 import './vcr.css';
 
@@ -84,7 +83,8 @@ const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
 
 export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'VcrPlugin';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
+  optionalDependencies_ = ['ScenarioManagementPlugin'];
 
   private static readonly DEFAULT_FORWARD_REWIND_SPEED_ = 60;
 
@@ -171,7 +171,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
    * so a reference cached at addJs() time goes stale after the first bounds change.
    */
   private get scenario_(): ScenarioData | null {
-    return PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    return this.optionalPlugin_('ScenarioManagementPlugin')?.scenario ?? null;
   }
 
   addJs(): void {

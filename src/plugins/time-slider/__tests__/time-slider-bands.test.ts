@@ -34,13 +34,13 @@ describe('TimeSlider bands', () => {
     );
 
     selected = null;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => {
-      if (cls === SelectSatManager) {
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) => {
+      if (cls === 'SelectSatManager') {
         return { primarySatObj: selected } as never;
       }
 
       return { scenario: null } as never;
-    }) as typeof PluginRegistry.getPlugin);
+    }) as typeof PluginRegistry.getPluginById);
 
     const timeManager = ServiceLocator.getTimeManager();
 

@@ -21,7 +21,6 @@
 
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -37,14 +36,14 @@ import landscape3Png from '@public/img/icons/landscape3.png';
 import { saveAs } from 'file-saver';
 import { syncFormFields, validateDateInput } from './scenario-form-utils';
 import './scenario-management.css';
-import { ScenarioData, ScenarioManagementPlugin } from './scenario-management';
+import { ScenarioData, type ScenarioManagementPlugin } from './scenario-management';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ScenarioManagementMenu.${key}` as Parameters<typeof t7e>[0]);
 
 export class ScenarioManagementMenu extends KeepTrackPlugin {
   readonly id = 'ScenarioManagementMenu';
-  dependencies_ = [ScenarioManagementPlugin.name];
+  dependencies_ = ['ScenarioManagementPlugin'];
 
   menuMode: MenuMode[] = [MenuMode.TOOLS, MenuMode.ALL];
 
@@ -145,7 +144,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
   addHtml(): void {
     super.addHtml();
 
-    this.corePlugin_ = PluginRegistry.getPlugin(ScenarioManagementPlugin)!;
+    this.corePlugin_ = this.requirePlugin_('ScenarioManagementPlugin')!;
 
     const nameInput = getEl(`${this.formPrefix_}-name`) as HTMLInputElement;
     const descriptionInput = getEl(`${this.formPrefix_}-description`) as HTMLInputElement;

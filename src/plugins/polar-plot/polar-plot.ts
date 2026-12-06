@@ -43,7 +43,7 @@ const SIZE_PRESETS: SizePreset[] = [
 export class PolarPlotPlugin extends KeepTrackPlugin {
   readonly id = 'PolarPlotPlugin';
   private lastActionKey_ = '';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
   private readonly selectSatManager_: SelectSatManager;
 
   /** Days to look ahead when collecting upcoming passes. */
@@ -195,7 +195,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private togglePolarPlot_(): void {
-    if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? '-1') === '-1') {
+    if ((this.requirePlugin_('SelectSatManager')?.selectedSat ?? '-1') === '-1') {
       return;
     }
 

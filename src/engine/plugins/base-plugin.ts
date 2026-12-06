@@ -29,6 +29,7 @@ import { BottomIconComponent } from './components/bottom-icon/bottom-icon-compon
 import { ContextMenuComponent } from './components/context-menu/context-menu-component';
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
+import type { PluginApiMap, PluginId } from './plugin-api-map';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
@@ -97,9 +98,15 @@ export abstract class KeepTrackPlugin {
   id: string;
 
   /**
-   * The dependencies of the plugin.
+   * Ids of plugins this plugin cannot run without. They must load first, or init fails.
+   * Reach them with {@link requirePlugin_}.
    */
-  protected dependencies_: string[] = [];
+  protected dependencies_: readonly string[] = [];
+  /**
+   * Ids of plugins this plugin uses when they are loaded. Reach them with {@link optionalPlugin_},
+   * at use time, and handle `null`. Import only their types, never their values.
+   */
+  protected optionalDependencies_: readonly string[] = [];
   /**
    * Whether the plugin's HTML has been added.
    */
@@ -469,6 +476,35 @@ export abstract class KeepTrackPlugin {
    * @returns {void}
    * @throws {Error} If any of the dependencies are not loaded.
    */
+  /**
+   * Returns a required plugin by id. Throws if the id is missing from `dependencies_` or the plugin is not loaded.
+   */
+  protected requirePlugin_<K extends PluginId>(id: K): PluginApiMap[K] {
+    if (!this.dependencies_.includes(id)) {
+      throw new Error(`${this.id} uses ${id} without listing it in dependencies_.`);
+    }
+
+    const plugin = PluginRegistry.getPluginById(id);
+
+    if (!plugin) {
+      throw new Error(`${this.id} requires ${id}, which is not loaded.`);
+    }
+
+    return plugin as unknown as PluginApiMap[K];
+  }
+
+  /**
+   * Returns an optional plugin by id, or `null` when it is not loaded. Look it up at use time; do not cache it.
+   * Throws if the id is in neither `optionalDependencies_` nor `dependencies_`.
+   */
+  protected optionalPlugin_<K extends PluginId>(id: K): PluginApiMap[K] | null {
+    if (!this.optionalDependencies_.includes(id) && !this.dependencies_.includes(id)) {
+      throw new Error(`${this.id} uses ${id} without listing it in optionalDependencies_.`);
+    }
+
+    return (PluginRegistry.getPluginById(id) as unknown as PluginApiMap[K] | null) ?? null;
+  }
+
   checkDependencies(): void {
     this.dependencies_?.forEach((dependency) => {
       if (!PluginRegistry.checkIfLoaded(dependency)) {

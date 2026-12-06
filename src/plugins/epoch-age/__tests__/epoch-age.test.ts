@@ -47,7 +47,7 @@ describe('EpochAge behavior', () => {
     }
     settingsManager.isShowEpochAge = true;
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((() => ({ primarySatObj: selected })) as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation((() => ({ primarySatObj: selected })) as never);
     toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 
     plugin = new EpochAge();

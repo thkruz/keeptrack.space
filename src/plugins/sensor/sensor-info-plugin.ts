@@ -444,3 +444,9 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     showEl('sensor-source-row');
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SensorInfoPlugin: SensorInfoPlugin;
+  }
+}

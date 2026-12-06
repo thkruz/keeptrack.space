@@ -63,9 +63,7 @@ import {
   ISettingsContributor,
   RmbMenuContext,
 } from '../../engine/plugins/core/plugin-capabilities';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { TopMenu } from '../top-menu/top-menu';
 import './watchlist.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
@@ -78,6 +76,7 @@ export interface UpdateWatchlistParams {
 export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable {
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
+  optionalDependencies_ = ['SatInfoBox', 'SelectSatManager'];
 
   private static tRmb_(key: string): string {
     return t7e(`plugins.WatchlistPlugin.rmbMenu.${key}` as Parameters<typeof t7e>[0]);
@@ -214,7 +213,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   getCommandPaletteCommands(): ICommandPaletteCommand[] {
     const label = (key: string) => t7e(`plugins.WatchlistPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
     const category = t7e('plugins.WatchlistPlugin.title' as Parameters<typeof t7e>[0]);
-    const selectedSat = () => PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const selectedSat = () => this.optionalPlugin_('SelectSatManager')?.selectedSat ?? -1;
 
     return [
       {
@@ -433,7 +432,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   addJs(): void {
     super.addJs();
 
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    const satInfoBoxPlugin = this.optionalPlugin_('SatInfoBox')!;
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, () => {
       const toggleEl = getEl(this.EL.WATCHLIST_TOGGLE);
@@ -513,7 +512,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   protected addRemoveWatchlist_() {
-    const id = PluginRegistry.getPlugin(SelectSatManager)!.selectedSat;
+    const id = this.optionalPlugin_('SelectSatManager')!.selectedSat;
 
     ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
     if (this.isOnWatchlist(id)) {
@@ -835,7 +834,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
   /** Selects a satellite on the globe by catalog id. */
   selectSat(id: number) {
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+    const selectSatManagerInstance = this.optionalPlugin_('SelectSatManager');
 
     selectSatManagerInstance?.selectSat(id);
   }
@@ -1167,5 +1166,11 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
       return [];
     }
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    WatchlistPlugin: WatchlistPlugin;
   }
 }

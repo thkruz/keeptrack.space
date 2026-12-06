@@ -135,6 +135,7 @@ describe('SensorListPlugin click helpers', () => {
       const add = vi.spyOn(p(), 'addSensorsInFovLink_').mockImplementation(() => undefined);
 
       vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({} as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({} as never);
       p().isSensorLinksAdded = false;
       p().onSelectSatDataForFovLink_({ isSatellite: () => false });
       expect(link.style.display).toBe('none');

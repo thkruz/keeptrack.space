@@ -15,9 +15,9 @@ describe('TransponderChannelData gates y2', () => {
   let load: ReturnType<typeof vi.fn>;
 
   const withSelected = (obj: unknown) => {
-    const real = PluginRegistry.getPlugin.bind(PluginRegistry);
+    const real = PluginRegistry.getPluginById.bind(PluginRegistry);
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((ctor: unknown) => (ctor === SelectSatManager ? { primarySatObj: obj } : real(ctor as never))) as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((ctor: unknown) => (ctor === 'SelectSatManager' ? { primarySatObj: obj } : real(ctor as never))) as never);
   };
   const channelSat = (id = 5) => ({ id, isSatellite: () => true, sccNum: '00001' });
 

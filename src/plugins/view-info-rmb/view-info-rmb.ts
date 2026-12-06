@@ -1,7 +1,6 @@
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { GetSatType, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -13,12 +12,11 @@ import { hideEl, showEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import { eci2lla, Satellite } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { SensorInfoPlugin } from '../sensor/sensor-info-plugin';
 
 export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCapable {
   readonly id = 'ViewInfoRmbPlugin';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager', 'SensorInfoPlugin'];
 
   private t_(key: string): string {
     return t7e(`plugins.ViewInfoRmbPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -119,9 +117,9 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   viewSensorInfoRmb(clickedSat = -1): void {
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(clickedSat);
+    this.optionalPlugin_('SelectSatManager')?.selectSat(clickedSat);
 
-    const sensorInfoPluginInstance = PluginRegistry.getPlugin(SensorInfoPlugin);
+    const sensorInfoPluginInstance = this.optionalPlugin_('SensorInfoPlugin');
 
     if (!sensorInfoPluginInstance || clickedSat < 0) {
       return;

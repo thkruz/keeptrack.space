@@ -1,5 +1,4 @@
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -15,7 +14,6 @@ import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
 import * as echarts from 'echarts';
 import i18next from 'i18next';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildCsvRows, buildGabbardData, calcYearsBetween, FragmentSortKey, GabbardData, SortDir, sortFragments, summarizeEvent } from './breakup-analysis-core';
 import { BreakupLabels, buildEventInfoCard, buildEventListTable, buildFragmentTable, buildStatsCard, FRAGMENT_DEFAULT_MAX_ROWS } from './breakup-analysis-table';
 import './breakup-analysis.css';
@@ -63,6 +61,7 @@ export const localizeBreakupEvent = (event: BreakupEvent): BreakupEvent => {
 export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'BreakupAnalysis';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
 
   protected selectedEventId_: string | null = null;
   protected debrisResults_: Satellite[] = [];
@@ -606,7 +605,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       const satId = catalogManager.sccNum2Id(scc);
 
       if (satId !== null) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+        this.optionalPlugin_('SelectSatManager')?.selectSat(satId);
       }
     }
   }
@@ -656,7 +655,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     const satId = ServiceLocator.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
 
     if (satId !== null) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+      this.optionalPlugin_('SelectSatManager')?.selectSat(satId);
     } else {
       ServiceLocator.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.parentNotFound' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
     }

@@ -223,10 +223,10 @@ describe('CatalogBrowserPlugin behavior', () => {
     beforeEach(() => {
       vi.clearAllMocks();
       fakeSelectSat = { secondarySat: -1, selectSat: vi.fn(), setSecondarySat: vi.fn() };
-      const realGetPlugin = PluginRegistry.getPlugin.bind(PluginRegistry);
+      const realGetPlugin = PluginRegistry.getPluginById.bind(PluginRegistry);
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) =>
-        cls === SelectSatManager ? fakeSelectSat : realGetPlugin(cls as never)) as typeof PluginRegistry.getPlugin);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) =>
+        cls === 'SelectSatManager' ? fakeSelectSat : realGetPlugin(cls as never)) as typeof PluginRegistry.getPluginById);
       vi.spyOn(errorManagerInstance, 'error').mockImplementation(() => undefined);
     });
 

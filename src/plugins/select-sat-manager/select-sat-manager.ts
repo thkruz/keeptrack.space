@@ -68,6 +68,7 @@ const IGNORED_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
 export class SelectSatManager extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SelectSatManager';
   dependencies_ = [];
+  optionalDependencies_ = ['PlanetsMenuPlugin', 'SatInfoBox', 'TopMenu'];
 
   getSettingsContribution(): ISettingsContribution {
     return {
@@ -178,7 +179,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   }
 
   checkIfSelectSatVisible() {
-    if (PluginRegistry.getPlugin(TopMenu)) {
+    if (this.optionalPlugin_('TopMenu')) {
       const searchManager = ServiceLocator.getUiManager().searchManager;
       // Dropdown visibility, not the retained query: a folded list must not leave an empty box showing
       const currentSearch = searchManager.isResultsOpen ? searchManager.getCurrentSearch() : '';
@@ -279,7 +280,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       if (ServiceLocator.getScene()?.deepSpaceSatellites?.[obj.name]) {
         focusDeepSpaceSatellite(obj.name);
       } else {
-        PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
+        this.optionalPlugin_('PlanetsMenuPlugin')?.changePlanet(obj.name as SolarBody);
       }
 
       return false;
@@ -311,7 +312,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       return true;
     }
     if (PLANET_OBJECT_TYPES.has(obj.type)) {
-      PluginRegistry.getPlugin(PlanetsMenuPlugin)?.changePlanet(obj.name as SolarBody);
+      this.optionalPlugin_('PlanetsMenuPlugin')?.changePlanet(obj.name as SolarBody);
 
       return false;
     }
@@ -472,7 +473,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       }
 
       SatInfoBox.setSearchBoxBottom('0px');
-      PluginRegistry.getPlugin(SatInfoBox)?.hide();
+      this.optionalPlugin_('SatInfoBox')?.hide();
     }
 
     this.setSelectedSat_(-1);
@@ -841,5 +842,11 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
     // (toast suppressed - the camera move is the swap's feedback).
     this.selectSat(_secondary);
     this.setSecondarySat(_primary, true);
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SelectSatManager: SelectSatManager;
   }
 }

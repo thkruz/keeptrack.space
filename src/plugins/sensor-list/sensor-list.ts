@@ -18,8 +18,6 @@ import { BaseObject, Satellite, ZoomValue } from '@ootk/src/main';
 import sensorPng from '@public/img/icons/sensor.png';
 import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { DateTimeManager } from '../date-time-manager/date-time-manager';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { getSavedSite, onSavedSitesChanged, removeSavedSite } from '../sensor/custom-site-registry';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
@@ -30,7 +28,8 @@ import { escapeHtml } from '@app/engine/utils/escape-html';
 
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'SensorListPlugin';
-  dependencies_: string[] = [DateTimeManager.name];
+  dependencies_: string[] = ['DateTimeManager'];
+  optionalDependencies_ = ['SatInfoBox', 'SelectSatManager'];
   private readonly sensorGroups_: SensorGroup[] = sensorGroups;
 
   bottomIconCallback: () => void = () => {
@@ -292,7 +291,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
 
     showEl('sensors-in-fov-link');
 
-    if (PluginRegistry.getPlugin(SatInfoBox) !== null && !this.isSensorLinksAdded) {
+    if (this.optionalPlugin_('SatInfoBox') !== null && !this.isSensorLinksAdded) {
       this.addSensorsInFovLink_();
       this.isSensorLinksAdded = true;
     }
@@ -397,7 +396,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
 
     // Deselect any satellites
-    if ((PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) <= -1) {
+    if ((this.optionalPlugin_('SelectSatManager')?.selectedSat ?? -1) <= -1) {
       try {
         ServiceLocator.getMainCamera().lookAtLatLon(
           sensorManagerInstance.currentSensors[0].lat,

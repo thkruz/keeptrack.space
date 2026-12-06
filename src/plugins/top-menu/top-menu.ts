@@ -97,3 +97,9 @@ export class TopMenu extends KeepTrackPlugin {
     }
   }
 }
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TopMenu: TopMenu;
+  }
+}

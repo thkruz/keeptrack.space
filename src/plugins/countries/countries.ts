@@ -4,7 +4,6 @@ import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -23,8 +22,6 @@ import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import flagPng from '@public/img/icons/flag.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { TopMenu } from '../top-menu/top-menu';
 import './countries.css';
 
 /**
@@ -44,7 +41,8 @@ import './countries.css';
  */
 export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CountriesMenu';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
+  optionalDependencies_ = ['SelectSatManager'];
 
   /** `data-group` of the country picked from this plugin, or null. Verified against the selected group on refresh. */
   private selectedDataGroup_: string | null = null;
@@ -305,7 +303,7 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
     );
 
     // If a selectSat plugin exists, deselect the selected satellite
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    this.optionalPlugin_('SelectSatManager')?.selectSat(-1);
 
     this.selectedDataGroup_ = groupName;
 

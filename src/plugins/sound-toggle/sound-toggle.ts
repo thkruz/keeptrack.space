@@ -1,4 +1,3 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -9,7 +8,6 @@ import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import soundOffPng from '@public/img/icons/sound-off.png';
 import soundOnPng from '@public/img/icons/sound-on.png';
-import { TopMenu } from '../top-menu/top-menu';
 
 export class SoundToggle extends KeepTrackPlugin {
   readonly id = 'SoundToggle';
@@ -32,7 +30,7 @@ export class SoundToggle extends KeepTrackPlugin {
     super.init();
 
     // Add button to TopMenu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    this.requirePlugin_('TopMenu')?.navItems.push({
       id: 'sound-btn',
       order: 1,
       class: 'bmenu-item-selected',

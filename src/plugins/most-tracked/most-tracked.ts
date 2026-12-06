@@ -39,7 +39,6 @@ import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import firePng from '@public/img/icons/fire.png';
 import i18next from 'i18next';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { TooltipsPlugin } from '../tooltips/tooltips';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
@@ -91,6 +90,7 @@ export const formatListAge = (generatedAt: Date, now = Date.now(), locale?: stri
 export class MostTracked extends KeepTrackPlugin {
   readonly id = 'MostTracked';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
   /** Uses the base plugin's offline handling: the icon is disabled or hidden while offline. */
   requiresInternet = true;
 
@@ -563,7 +563,7 @@ export class MostTracked extends KeepTrackPlugin {
       return;
     }
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    this.optionalPlugin_('SelectSatManager')?.selectSat(id);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
   }
 }

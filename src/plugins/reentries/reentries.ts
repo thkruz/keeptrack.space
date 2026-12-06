@@ -270,6 +270,7 @@ export const hasObjectReentered = (sat: Satellite): boolean => {
 export class Reentries extends KeepTrackPlugin {
   readonly id = 'Reentries';
   dependencies_ = [];
+  optionalDependencies_ = ['SelectSatManager'];
   private readonly tipDataSrc_ = 'https://r2.keeptrack.space/spacetrack-tip.json';
   protected selectSatIdOnCruncher_: number | null = null;
   /** True when the deferred selection must not recentre the camera (fly-to-corridor mode). */
@@ -484,7 +485,7 @@ export class Reentries extends KeepTrackPlugin {
         if (this.isDeferredSelectWithoutRecenter_) {
           Reentries.selectWithoutRecentering_(this.selectSatIdOnCruncher_);
         } else {
-          PluginRegistry.getPlugin(SelectSatManager)?.selectSat(this.selectSatIdOnCruncher_);
+          this.optionalPlugin_('SelectSatManager')?.selectSat(this.selectSatIdOnCruncher_);
         }
 
         this.selectSatIdOnCruncher_ = null;

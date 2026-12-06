@@ -238,7 +238,7 @@ describe('SatConstellations buildTable_', () => {
   it('selects the satellite of a clicked row and ignores clicks outside rows', () => {
     const selectSat = vi.fn();
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as never);
     p().buildTable_([makeSat(7, 'G', 1)]);
 
     const row = document.querySelector('#sc-results-table tbody tr td') as HTMLElement;

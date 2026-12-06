@@ -51,7 +51,6 @@ import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { BestPassDeps, findPassesForSat } from '../best-pass/best-pass-calculator';
 import { DebrisScreening } from '../debris-screening/debris-screening';
 import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { WatchlistPlugin } from '../watchlist/watchlist';
 import { applyBatchCap, BATCH_MAX_ROWS, BatchObjectResult, BatchSource, batchTableToCsv, mergeBatchTables, resolveBatchIds, runChunked } from './batch-report-core';
 import {
   AnalysisEnv,
@@ -193,7 +192,8 @@ const STEP_OPTIONS_SEC = [10, 30, 60, 300];
 
 export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = ['DebrisScreening', 'WatchlistPlugin'];
   protected readonly selectSatManager_: SelectSatManager;
 
   /**
@@ -317,7 +317,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private watchlistIds_(): number[] {
-    return PluginRegistry.getPlugin(WatchlistPlugin)?.getSatellites() ?? [];
+    return this.optionalPlugin_('WatchlistPlugin')?.getSatellites() ?? [];
   }
 
   private sourceCounts_(): { search: number; watchlist: number } {
@@ -1507,7 +1507,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** The Debris Screening plugin's retained runs, newest first (empty when the accessor is missing). */
   protected getRetainedScreeningRuns_(): readonly ScreeningRunInput[] {
-    const source = PluginRegistry.getPlugin(DebrisScreening) as unknown as RetainedScreeningRunsSource | null;
+    const source = this.optionalPlugin_('DebrisScreening') as unknown as RetainedScreeningRunsSource | null;
 
     try {
       return source?.getRecentScreeningRuns?.() ?? [];

@@ -97,7 +97,7 @@ export const buildSecondaryText = (obj: BaseObject | null | undefined, heading: 
 
 export class SatInfoBox extends KeepTrackPlugin {
   readonly id = 'SatInfoBox';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = ['SelectSatManager'];
 
   /** Maximum number of 500 ms retries while waiting for the info box HTML to be ready. */
   private static readonly MAX_HTML_READY_RETRIES_ = 20;
@@ -129,7 +129,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, (watchlistList: { id: number; inView: boolean }[]) => {
-      const isOnList = watchlistList.some(({ id }) => id === PluginRegistry.getPlugin(SelectSatManager)!.selectedSat);
+      const isOnList = watchlistList.some(({ id }) => id === this.requirePlugin_('SelectSatManager')!.selectedSat);
       const toggleEl = getEl('sat-watchlist-toggle', true) as HTMLImageElement | null;
 
       if (toggleEl) {
@@ -415,7 +415,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   /** Copies every visible key/value row of the info box, with the object name and UTC time, as plain text. A secondary object, when chosen, is appended as its own block. */
   private copyAllValues_(): void {
     let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), ServiceLocator.getTimeManager().simulationTimeObj);
-    const secondary = PluginRegistry.getPlugin(SelectSatManager)?.secondarySatObj;
+    const secondary = this.requirePlugin_('SelectSatManager')?.secondarySatObj;
 
     if (secondary) {
       text += `\n\n${buildSecondaryText(secondary, t7e('satInfoBox.export.secondary' as Parameters<typeof t7e>[0]))}`;
@@ -913,7 +913,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   show(): void {
-    if (PluginRegistry.getPlugin(SelectSatManager)!.primarySatObj.id === -1) {
+    if (this.requirePlugin_('SelectSatManager')!.primarySatObj.id === -1) {
       return;
     }
     showEl(SatInfoBox.containerId_);
@@ -928,5 +928,11 @@ export class SatInfoBox extends KeepTrackPlugin {
     } else {
       this.show();
     }
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SatInfoBox: SatInfoBox;
   }
 }

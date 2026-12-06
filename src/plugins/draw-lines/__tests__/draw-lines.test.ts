@@ -76,7 +76,7 @@ describe('DrawLinesPlugin onContextMenuAction', () => {
   });
 
   it('warns and returns for sat-to-sat with no primary satellite', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(undefined as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(undefined as never);
 
     plugin.onContextMenuAction('line-sat-sat-rmb', 25544);
 
@@ -84,7 +84,7 @@ describe('DrawLinesPlugin onContextMenuAction', () => {
   });
 
   it('draws a sat-to-sat line when a primary satellite exists', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: Object.create(Satellite.prototype) } as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ primarySatObj: Object.create(Satellite.prototype) } as never);
 
     plugin.onContextMenuAction('line-sat-sat-rmb', 25544);
 
@@ -182,7 +182,7 @@ describe('DrawLinesPlugin side-menu Sensor to Satellite', () => {
     setupStandardEnvironment();
     plugin = new DrawLinesPlugin();
     vi.spyOn(lineManagerInstance, 'createSensorToSat').mockImplementation(() => undefined as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 0, primarySatObj: Object.create(Satellite.prototype) } as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectedSat: 0, primarySatObj: Object.create(Satellite.prototype) } as never);
   });
 
   afterEach(() => {

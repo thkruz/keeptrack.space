@@ -1,5 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
+import { BOTTOM_MENU_IDS } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -20,16 +21,16 @@ import settingsPng from '@public/img/icons/settings.png';
 import targetPng from '@public/img/icons/target.png';
 
 export class BottomMenu {
-  static readonly catalogMenuId = 'menu-filter-catalog';
-  static readonly sensorsMenuId = 'menu-filter-sensors';
-  static readonly eventsMenuId = 'menu-filter-events';
-  static readonly createMenuId = 'menu-filter-create';
-  static readonly analysisMenuId = 'menu-filter-analysis';
-  static readonly conjunctionsMenuId = 'menu-filter-conjunctions';
-  static readonly displayMenuId = 'menu-filter-display';
-  static readonly toolsMenuId = 'menu-filter-tools';
-  static readonly settingsMenuId = 'menu-filter-settings';
-  static readonly experimentalMenuId = 'menu-filter-experimental';
+  static readonly catalogMenuId = BOTTOM_MENU_IDS.catalogMenuId;
+  static readonly sensorsMenuId = BOTTOM_MENU_IDS.sensorsMenuId;
+  static readonly eventsMenuId = BOTTOM_MENU_IDS.eventsMenuId;
+  static readonly createMenuId = BOTTOM_MENU_IDS.createMenuId;
+  static readonly analysisMenuId = BOTTOM_MENU_IDS.analysisMenuId;
+  static readonly conjunctionsMenuId = BOTTOM_MENU_IDS.conjunctionsMenuId;
+  static readonly displayMenuId = BOTTOM_MENU_IDS.displayMenuId;
+  static readonly toolsMenuId = BOTTOM_MENU_IDS.toolsMenuId;
+  static readonly settingsMenuId = BOTTOM_MENU_IDS.settingsMenuId;
+  static readonly experimentalMenuId = BOTTOM_MENU_IDS.experimentalMenuId;
   static readonly allMenuId = 'menu-filter-all';
   static readonly utilityPanelId = 'bottom-icons-utility';
   static readonly utilityCameraContainerId = 'utility-camera-icons';

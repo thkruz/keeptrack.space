@@ -1,11 +1,11 @@
 /* eslint-disable max-lines */
-import { BottomMenu } from '@app/app/ui/bottom-menu';
+
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
+import { BOTTOM_MENU_IDS, OfflineIconBehavior } from '@app/engine/core/leaf-types';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { currentKeepTrack } from '@app/keeptrack-instance';
 import { TranslationKey, t7e } from '@app/locales/keys';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { BaseObject } from '@ootk/src/main';
 import downloadPng from '@public/img/icons/download.png';
 import helpPng from '@public/img/icons/help.png';
@@ -1241,16 +1241,16 @@ export abstract class KeepTrackPlugin {
    */
   private static hideMenuForMode_(menuMode: number): void {
     const menuIds = {
-      [MenuMode.CATALOG]: BottomMenu.catalogMenuId,
-      [MenuMode.SENSORS]: BottomMenu.sensorsMenuId,
-      [MenuMode.EVENTS]: BottomMenu.eventsMenuId,
-      [MenuMode.CREATE]: BottomMenu.createMenuId,
-      [MenuMode.ANALYSIS]: BottomMenu.analysisMenuId,
-      [MenuMode.CONJUNCTIONS]: BottomMenu.conjunctionsMenuId,
-      [MenuMode.DISPLAY]: BottomMenu.displayMenuId,
-      [MenuMode.TOOLS]: BottomMenu.toolsMenuId,
-      [MenuMode.SETTINGS]: BottomMenu.settingsMenuId,
-      [MenuMode.EXPERIMENTAL]: BottomMenu.experimentalMenuId,
+      [MenuMode.CATALOG]: BOTTOM_MENU_IDS.catalogMenuId,
+      [MenuMode.SENSORS]: BOTTOM_MENU_IDS.sensorsMenuId,
+      [MenuMode.EVENTS]: BOTTOM_MENU_IDS.eventsMenuId,
+      [MenuMode.CREATE]: BOTTOM_MENU_IDS.createMenuId,
+      [MenuMode.ANALYSIS]: BOTTOM_MENU_IDS.analysisMenuId,
+      [MenuMode.CONJUNCTIONS]: BOTTOM_MENU_IDS.conjunctionsMenuId,
+      [MenuMode.DISPLAY]: BOTTOM_MENU_IDS.displayMenuId,
+      [MenuMode.TOOLS]: BOTTOM_MENU_IDS.toolsMenuId,
+      [MenuMode.SETTINGS]: BOTTOM_MENU_IDS.settingsMenuId,
+      [MenuMode.EXPERIMENTAL]: BOTTOM_MENU_IDS.experimentalMenuId,
     };
 
     if (Object.hasOwn(menuIds, menuMode)) {

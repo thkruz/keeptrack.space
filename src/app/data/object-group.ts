@@ -1,23 +1,11 @@
+import { GroupType } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import { MissileObject } from './catalog-manager/MissileObject';
 import { CatalogSearch } from './catalog-search';
 import { getCountryMapList } from './catalogs/countries';
 
-export enum GroupType {
-  ALL = 0,
-  YEAR = 1,
-  YEAR_OR_LESS = 2,
-  INTLDES = 3,
-  NAME_REGEX = 4,
-  COUNTRY = 5,
-  COUNTRY_REGEX = 6,
-  SHAPE_STRING = 7,
-  BUS_STRING = 8,
-  SCC_NUM = 9,
-  ID_LIST = 10,
-  PAYLOAD_NAME_REGEX = 11,
-}
+export { GroupType };
 
 export type GroupData = {
   [GroupType.ALL]: undefined;

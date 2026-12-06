@@ -1,5 +1,4 @@
 import { Milliseconds } from '@ootk/src/main';
-import { PosCruncherMsgType } from '../webworker/position-cruncher-messages';
 import { SoundManager } from './audio/sound-manager';
 import { Camera } from './camera/camera';
 import { CameraType } from './camera/camera-type';
@@ -13,6 +12,7 @@ import { EventBusEvent } from './events/event-bus-events';
 import { InputManager } from './input/input-manager';
 import { ViewportManager } from './rendering/viewport-manager';
 import { WebGLRenderer } from './rendering/webgl-renderer';
+import { PosCruncherMsgType } from './threads/position-cruncher-messages';
 import { errorManagerInstance, isOpaqueWindowError } from './utils/errorManager';
 import { CpuStage, FrameProfiler } from './utils/frame-profiler';
 import { isThisNode } from './utils/isThisNode';

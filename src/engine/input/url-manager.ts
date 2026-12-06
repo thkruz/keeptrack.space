@@ -4,8 +4,8 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@ootk/src/main';
+import { FeatureProviders } from '../core/feature-providers';
 import { FocusTarget } from '../core/focus-target';
-import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
@@ -1025,7 +1025,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.ON;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
+          FeatureProviders.nightToggle?.showSelected();
         });
         break;
       case 'opscenter':
@@ -1039,7 +1039,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.OFF;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
+          FeatureProviders.nightToggle?.showSelected();
         });
         break;
       case '90s':
@@ -1053,7 +1053,7 @@ export abstract class UrlManager {
         settingsManager.isDrawAtmosphere = AtmosphereSettings.OFF;
         settingsManager.isEarthAmbientLighting = false;
         EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-          PluginRegistry.getPluginById('NightToggle')?.setBottomIconToSelected();
+          FeatureProviders.nightToggle?.showSelected();
         });
         break;
       default:

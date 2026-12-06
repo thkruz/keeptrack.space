@@ -40,12 +40,39 @@ export interface SensorOverlayProvider {
   disable(): void;
 }
 
+/** The app's time-rate control (the date and time picker), which owns user rate changes when loaded. */
+export interface PropRateControlProvider {
+  /**
+   * Apply a new propagation rate the user asked for (keyboard rate keys).
+   * Returns false when the control is not ready yet, so the engine applies the rate itself.
+   */
+  updatePropRate(rate: number): boolean;
+}
+
+/** The app's night (day-lit) display toggle. */
+export interface NightToggleProvider {
+  /** Show the toggle's control as selected (no sound, no settings write). */
+  showSelected(): void;
+}
+
+/** Every slot at one moment; see {@link FeatureProviders.snapshot}. */
+export interface FeatureProvidersSnapshot {
+  readonly timeReplay: TimeReplayProvider | null;
+  readonly watchedObjects: WatchedObjectsProvider | null;
+  readonly fieldOfView: SensorOverlayProvider | null;
+  readonly surveillanceFence: SensorOverlayProvider | null;
+  readonly propRateControl: PropRateControlProvider | null;
+  readonly nightToggle: NightToggleProvider | null;
+}
+
 /** Registry of the providers above. Each slot is null when its feature is not loaded. */
 export class FeatureProviders {
   private static timeReplay_: TimeReplayProvider | null = null;
   private static watchedObjects_: WatchedObjectsProvider | null = null;
   private static fieldOfView_: SensorOverlayProvider | null = null;
   private static surveillanceFence_: SensorOverlayProvider | null = null;
+  private static propRateControl_: PropRateControlProvider | null = null;
+  private static nightToggle_: NightToggleProvider | null = null;
 
   static get timeReplay(): TimeReplayProvider | null {
     return FeatureProviders.timeReplay_;
@@ -63,6 +90,14 @@ export class FeatureProviders {
   /** Sensor surveillance-fence overlay. */
   static get surveillanceFence(): SensorOverlayProvider | null {
     return FeatureProviders.surveillanceFence_;
+  }
+
+  static get propRateControl(): PropRateControlProvider | null {
+    return FeatureProviders.propRateControl_;
+  }
+
+  static get nightToggle(): NightToggleProvider | null {
+    return FeatureProviders.nightToggle_;
   }
 
   /** The app registers its replay; null unregisters. */
@@ -85,6 +120,16 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = provider;
   }
 
+  /** The app registers its time-rate control; null unregisters. */
+  static setPropRateControl(provider: PropRateControlProvider | null): void {
+    FeatureProviders.propRateControl_ = provider;
+  }
+
+  /** The app registers its night toggle; null unregisters. */
+  static setNightToggle(provider: NightToggleProvider | null): void {
+    FeatureProviders.nightToggle_ = provider;
+  }
+
   /** True when either sensor overlay is switched on. */
   static isAnySensorOverlayActive(): boolean {
     return Boolean(FeatureProviders.fieldOfView_?.isActive() || FeatureProviders.surveillanceFence_?.isActive());
@@ -96,5 +141,32 @@ export class FeatureProviders {
     FeatureProviders.watchedObjects_ = null;
     FeatureProviders.fieldOfView_ = null;
     FeatureProviders.surveillanceFence_ = null;
+    FeatureProviders.propRateControl_ = null;
+    FeatureProviders.nightToggle_ = null;
+  }
+
+  /**
+   * Every slot as it is now. A plugin's init takes one before it runs and restores it if init throws,
+   * so a provider becomes visible only once its plugin is registered.
+   */
+  static snapshot(): FeatureProvidersSnapshot {
+    return {
+      timeReplay: FeatureProviders.timeReplay_,
+      watchedObjects: FeatureProviders.watchedObjects_,
+      fieldOfView: FeatureProviders.fieldOfView_,
+      surveillanceFence: FeatureProviders.surveillanceFence_,
+      propRateControl: FeatureProviders.propRateControl_,
+      nightToggle: FeatureProviders.nightToggle_,
+    };
+  }
+
+  /** Put every slot back to a {@link snapshot}. */
+  static restore(snapshot: FeatureProvidersSnapshot): void {
+    FeatureProviders.timeReplay_ = snapshot.timeReplay;
+    FeatureProviders.watchedObjects_ = snapshot.watchedObjects;
+    FeatureProviders.fieldOfView_ = snapshot.fieldOfView;
+    FeatureProviders.surveillanceFence_ = snapshot.surveillanceFence;
+    FeatureProviders.propRateControl_ = snapshot.propRateControl;
+    FeatureProviders.nightToggle_ = snapshot.nightToggle;
   }
 }

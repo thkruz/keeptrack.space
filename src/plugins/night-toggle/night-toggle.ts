@@ -1,4 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -31,6 +32,11 @@ export class NightToggle extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+
+    // Earth URL presets (?earth=engineer and others) light the icon once the app is ready.
+    FeatureProviders.setNightToggle({
+      showSelected: () => this.setBottomIconToSelected(),
+    });
 
     // The setting is persisted, so night mode may already be on at launch: light the icon to match.
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {

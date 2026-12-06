@@ -2,13 +2,12 @@ import { SatMath } from '@app/app/analysis/sat-math';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
 import { GreenwichMeanSiderealTime, getDayOfYear, Milliseconds } from '@ootk/src/main';
-import { DateTimeManager } from '../../plugins/date-time-manager/date-time-manager';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { KeyboardComponent } from '../plugins/components/keyboard/keyboard-component';
 import { errorManagerInstance } from '../utils/errorManager';
 import { getEl } from '../utils/get-el';
-import { PluginRegistry } from './plugin-registry';
+import { FeatureProviders } from './feature-providers';
 import { ServiceLocator } from './service-locator';
 import { userActionGate } from './user-action-gate';
 
@@ -375,12 +374,11 @@ export class TimeManager {
   }
 
   private applyPropRate_(newPropRate: number): void {
-    const calendarInstance = PluginRegistry.getPlugin(DateTimeManager)?.calendar;
-
-    if (calendarInstance) {
-      // updatePropRate consults the user-action gate itself
-      calendarInstance.updatePropRate(newPropRate);
-    } else if (userActionGate.allowTime({ rate: newPropRate })) {
+    // The app's time control, when loaded and ready, consults the user-action gate itself
+    if (FeatureProviders.propRateControl?.updatePropRate(newPropRate)) {
+      return;
+    }
+    if (userActionGate.allowTime({ rate: newPropRate })) {
       this.changePropRate(newPropRate);
     }
   }

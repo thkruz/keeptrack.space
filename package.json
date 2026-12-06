@@ -115,7 +115,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "^1.65.0",
     "@rspack/cli": "2.0.8",
     "@rspack/core": "2.0.8",
@@ -175,7 +175,7 @@
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
-    "@materializecss/materialize": "2.3.3",
+    "@materializecss/materialize": "2.4.0",
     "@supabase/supabase-js": "^2.119.0",
     "astronomy-engine": "^2.1.19",
     "dotenv": "^18.0.10",

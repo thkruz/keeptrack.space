@@ -64,9 +64,7 @@ else
     echo "pre-push: no base commit found; running the full unit-test suite..." >&2
     pnpm run test || onError "unit tests failed."
   else
-    # Only tests that import a file changed since $base. CI runs the full suite.
-    echo "pre-push: running unit tests affected by changes since $(git rev-parse --short "$base") (full suite: PREPUSH_FULL_TESTS=1)..." >&2
-    pnpm exec vitest run --changed "$base" --passWithNoTests || onError "unit tests failed."
+    node .husky/run-push-tests.mjs "$base" || onError "unit tests failed."
   fi
 fi
 

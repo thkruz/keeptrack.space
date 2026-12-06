@@ -11,7 +11,6 @@ import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { TimeMachine } from '@app/plugins/time-machine/time-machine';
 import { eci2lla, Kilometers } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { isContextMenuGroupMember } from '../../plugins/components/context-menu/context-menu-groups';
@@ -712,8 +711,8 @@ export class MouseInput {
     uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
     colorSchemeManagerInstance: ReturnType<typeof ServiceLocator.getColorSchemeManager>
   ): void {
-    if (PluginRegistry.getPlugin(TimeMachine)) {
-      PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning = false;
+    if (PluginRegistry.getPluginById('TimeMachine')) {
+      PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning = false;
     }
     uiManagerInstance.doSearch('');
     uiManagerInstance.searchManager.closeSearch();

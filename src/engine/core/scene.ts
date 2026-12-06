@@ -1,7 +1,6 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
-import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { Milliseconds } from '@ootk/src/main';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
@@ -763,7 +762,7 @@ export class Scene {
       this.updateVisualsBasedOnPerformanceTime_ = Date.now();
 
       try {
-        SettingsMenuPlugin?.syncOnLoad();
+        EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
       } catch (error) {
         errorManagerInstance.log(error);
       }

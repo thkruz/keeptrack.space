@@ -3,7 +3,6 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
-import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec2, vec4 } from 'gl-matrix';
 import { GroupType } from '../../app/data/object-group';
@@ -312,7 +311,7 @@ export class WebGLRenderer {
   orbitsAbove() {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const watchlistPluginInstance = PluginRegistry.getPlugin(WatchlistPlugin);
+    const watchlistPluginInstance = PluginRegistry.getPluginById('WatchlistPlugin');
     const cameraType = ServiceLocator.getMainCamera().cameraType;
     const labelMode = settingsManager.satLabelMode;
     const hasWatchlistSats = (watchlistPluginInstance?.watchlistList?.length ?? 0) > 0;

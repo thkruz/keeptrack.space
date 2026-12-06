@@ -27,7 +27,7 @@ describe('SensorFovMeshFactory.updateAll', () => {
       getAllActiveSensors: () => active,
       stfSensors: new Array(opts.stf ?? 0).fill({}),
     } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ isMenuButtonActive: opts.menuActive ?? true } as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ isMenuButtonActive: opts.menuActive ?? true } as never);
 
     return factory;
   };

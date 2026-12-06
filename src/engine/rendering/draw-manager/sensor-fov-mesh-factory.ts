@@ -4,8 +4,6 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/locales/keys';
-import { SensorFov } from '@app/plugins/sensor-fov/sensor-fov';
-import { SensorSurvFence } from '@app/plugins/sensor-surv/sensor-surv-fence';
 import { SpaceObjectType } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { CustomMeshFactory } from './custom-mesh-factory';
@@ -58,8 +56,8 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
   }
 
   private disableUndrawableLayers_(): void {
-    const sensorFovPlugin = PluginRegistry.getPlugin(SensorFov);
-    const sensorSurvFencePlugin = PluginRegistry.getPlugin(SensorSurvFence);
+    const sensorFovPlugin = PluginRegistry.getPluginById('SensorFov');
+    const sensorSurvFencePlugin = PluginRegistry.getPluginById('SensorSurvFence');
     const isFovOn = Boolean(sensorFovPlugin?.isMenuButtonActive);
     const isFenceOn = Boolean(sensorSurvFencePlugin?.isMenuButtonActive);
 
@@ -102,8 +100,8 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
 
     if (
       mesh.sensor.type !== SpaceObjectType.SHORT_TERM_FENCE &&
-      !PluginRegistry.getPlugin(SensorFov)?.isMenuButtonActive &&
-      !PluginRegistry.getPlugin(SensorSurvFence)?.isMenuButtonActive
+      !PluginRegistry.getPluginById('SensorFov')?.isMenuButtonActive &&
+      !PluginRegistry.getPluginById('SensorSurvFence')?.isMenuButtonActive
     ) {
       return false;
     }

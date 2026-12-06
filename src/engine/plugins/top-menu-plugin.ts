@@ -19,13 +19,15 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { v4 as uuidv4 } from 'uuid';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { html } from '../utils/development/formatter';
 import { getEl } from '../utils/get-el';
 import { KeepTrackPlugin } from './base-plugin';
+
+/** DOM id of the top-right nav list that top-menu plugins insert their buttons into. */
+export const TOP_RIGHT_NAV_ID = 'nav-top-right';
 
 export abstract class TopMenuPlugin extends KeepTrackPlugin {
   id: string = '';
@@ -60,11 +62,11 @@ export abstract class TopMenuPlugin extends KeepTrackPlugin {
       </a>
     `;
 
-    const topRightMenuElement = getEl(TopMenu.TOP_RIGHT_ID, true);
+    const topRightMenuElement = getEl(TOP_RIGHT_NAV_ID, true);
 
     // The top menu might not exist if the TopMenu plugin is disabled
     if (topRightMenuElement) {
-      topRightMenuElement.insertBefore(pluginRootEl, getEl(TopMenu.TOP_RIGHT_ID)?.firstChild ?? null);
+      topRightMenuElement.insertBefore(pluginRootEl, getEl(TOP_RIGHT_NAV_ID)?.firstChild ?? null);
       pluginRootEl.onclick = () => this.onClick_();
     }
   }

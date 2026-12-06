@@ -87,6 +87,7 @@ export class Tooltips {
 
   /** Test helper: drop the singleton. */
   static reset(): void {
+    Tooltips.instance_?.uninstall_();
     Tooltips.instance_ = null;
   }
 
@@ -99,6 +100,8 @@ export class Tooltips {
   /** True while keyboard was the last input; a focused control only keeps its tooltip then (#422). */
   private lastInputWasKeyboard_ = false;
   private readonly wired_ = new WeakSet<HTMLElement>();
+  private isInstalled_ = false;
+  private readonly docListeners_: [string, EventListener, boolean | undefined][] = [];
 
   private static readonly SHOW_DELAY_ = 150;
   private static readonly WATCH_INTERVAL_ = 400;
@@ -114,6 +117,10 @@ export class Tooltips {
 
   /** Registers the document-level listeners and the bubble element; call once at boot. */
   install(): void {
+    if (this.isInstalled_) {
+      return;
+    }
+    this.isInstalled_ = true;
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       this.ensureTooltipDiv_();
     });
@@ -130,7 +137,7 @@ export class Tooltips {
       this.wireLate_(e);
     };
 
-    document.addEventListener(
+    this.listen_(
       'pointerdown',
       (e: Event) => {
         this.lastInputWasKeyboard_ = false;
@@ -139,29 +146,42 @@ export class Tooltips {
       },
       true
     );
-    document.addEventListener(
+    this.listen_(
       'keydown',
       () => {
         this.lastInputWasKeyboard_ = true;
       },
       true
     );
-    document.addEventListener('pointerdown', wireLate, true);
+    this.listen_('pointerdown', wireLate, true);
     // #480: the pointer left the hovered target but its own mouseleave never ran (target re-laid out under the bubble,
     // listener wired mid-hover). A document-level mouseout is the backstop for hover-shown bubbles.
-    document.addEventListener(
+    this.listen_(
       'mouseout',
-      (e: MouseEvent) => {
-        this.onDocumentMouseOut_(e);
+      (e: Event) => {
+        this.onDocumentMouseOut_(e as MouseEvent);
       },
       true
     );
-    document.addEventListener('mouseover', wireLate, true);
+    this.listen_('mouseover', wireLate, true);
 
     // A tap-shown tooltip stays until the next tap elsewhere
-    document.addEventListener('pointerdown', (e: PointerEvent) => {
-      this.onTapAway_(e);
+    this.listen_('pointerdown', (e: Event) => {
+      this.onTapAway_(e as PointerEvent);
     });
+  }
+
+  private listen_(type: string, fn: EventListener, capture?: boolean): void {
+    document.addEventListener(type, fn, capture);
+    this.docListeners_.push([type, fn, capture]);
+  }
+
+  private uninstall_(): void {
+    for (const [type, fn, capture] of this.docListeners_) {
+      document.removeEventListener(type, fn, capture);
+    }
+    this.docListeners_.length = 0;
+    this.isInstalled_ = false;
   }
 
   private wireLate_(e: Event): void {
@@ -219,6 +239,9 @@ export class Tooltips {
   }
 
   createTooltip(el: HTMLElement | string): void {
+    if (!this.isInstalled_) {
+      return;
+    }
     if (typeof el === 'string') {
       el = getEl(el) as HTMLElement;
     }
@@ -388,6 +411,9 @@ export class Tooltips {
 
   /** Re-renders the visible tooltip when it belongs to `el` and the element's text changed while it was showing (#274). */
   refreshTooltip(el: HTMLElement): void {
+    if (!this.isInstalled_) {
+      return;
+    }
     if (this.activeTarget_ !== el || !el.isConnected) {
       return;
     }
@@ -483,6 +509,9 @@ export class Tooltips {
   }
 
   showTooltip(targetEl: HTMLElement, text: string): void {
+    if (!this.isInstalled_) {
+      return;
+    }
     const tooltipDiv = this.ensureTooltipDiv_();
 
     if (!tooltipDiv) {

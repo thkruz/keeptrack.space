@@ -1,6 +1,7 @@
 import { WatchlistDelegate, WatchlistStore } from '@app/app/data/watchlist-store';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('WatchlistStore', () => {
@@ -25,27 +26,31 @@ describe('WatchlistStore', () => {
     expect(store.hasAnyInView()).toBe(true);
   });
 
-  it('edits directly and emits the add/remove events when no plugin is attached', () => {
+  it('does nothing without a delegate: no events, no persistence, empty payload', () => {
     const added = vi.fn();
     const removed = vi.fn();
+    const save = vi.spyOn(PersistenceManager.getInstance(), 'saveItem').mockImplementation(() => undefined);
 
     EventBus.getInstance().on(EventBusEvent.onWatchlistAdd, added);
     EventBus.getInstance().on(EventBusEvent.onWatchlistRemove, removed);
 
     store.add(3);
-    store.add(3);
-    expect(store.ids()).toEqual([3]);
-    expect(added).toHaveBeenCalledTimes(2);
-
-    store.remove(3);
-    expect(store.count()).toBe(0);
-    expect(removed).toHaveBeenCalledTimes(1);
-
     store.set([1, 2]);
-    expect(store.ids()).toEqual([1, 2]);
+    store.remove(3);
     store.clear();
+    store.load('["25544"]');
+    store.persist();
+    store.emitAdded();
+    store.emitRemoved();
+
+    expect(store.ids()).toEqual([]);
     expect(store.count()).toBe(0);
-    expect(removed).toHaveBeenCalledTimes(2);
+    expect(store.has(3)).toBe(false);
+    expect(store.serialize()).toBe('');
+    expect(added).not.toHaveBeenCalled();
+    expect(removed).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    save.mockRestore();
   });
 
   it('routes edits, serialize and load through the attached delegate', () => {

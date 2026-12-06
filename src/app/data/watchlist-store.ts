@@ -12,7 +12,7 @@ export interface WatchlistEntry {
 
 /**
  * The watchlist plugin registers itself here so the store can route edits through the UI-aware code
- * (re-render, search filter, multi-list handling in Pro). Without a delegate the store edits the list directly.
+ * (re-render, search filter, multi-list handling in Pro). Without a delegate (plugin disabled) every edit, emit and persist is a no-op and reads see an empty list.
  */
 export interface WatchlistDelegate {
   addSat(id: number): void;
@@ -76,64 +76,31 @@ export class WatchlistStore {
     return this.entries_.some(({ inView }) => inView);
   }
 
-  /** Adds a satellite through the plugin (UI refresh, duplicate warning) and emits onWatchlistAdd. */
+  /** Adds a satellite through the plugin (UI refresh, duplicate warning) and emits onWatchlistAdd. No-op without a plugin. */
   add(id: number): void {
-    if (this.delegate_) {
-      this.delegate_.addSat(id);
-
-      return;
-    }
-    if (!this.has(id)) {
-      this.entries_.push({ id, inView: false });
-    }
-    this.emitAdded();
+    this.delegate_?.addSat(id);
   }
 
   remove(id: number): void {
-    if (this.delegate_) {
-      this.delegate_.removeSat(id);
-
-      return;
-    }
-    const idx = this.entries_.findIndex(({ id: id_ }) => id_ === id);
-
-    if (idx !== -1) {
-      this.entries_.splice(idx, 1);
-      this.emitRemoved();
-    }
+    this.delegate_?.removeSat(id);
   }
 
   /** Empties the list. */
   clear(): void {
-    if (this.delegate_) {
-      this.delegate_.clear();
-
-      return;
-    }
-    this.entries_ = [];
-    this.emitRemoved();
+    this.delegate_?.clear();
   }
 
   /** Replaces the list with these satellites and refreshes the UI. */
   set(ids: number[], isSkipSearch = false): void {
-    const entries = ids.map((id) => ({ id, inView: false }));
-
-    if (this.delegate_) {
-      this.delegate_.replace(entries, isSkipSearch);
-
-      return;
-    }
-    this.entries_ = entries;
-    if (entries.length > 0) {
-      this.emitAdded();
-    } else {
-      this.emitRemoved();
-    }
+    this.delegate_?.replace(
+      ids.map((id) => ({ id, inView: false })),
+      isSkipSearch
+    );
   }
 
-  /** The payload persisted under StorageKey.WATCHLIST_LIST and synced to the account. */
+  /** The payload persisted under StorageKey.WATCHLIST_LIST and synced to the account. Empty string when the plugin is not running. */
   serialize(): string {
-    return this.delegate_ ? this.delegate_.serialize() : this.serializeEntries();
+    return this.delegate_ ? this.delegate_.serialize() : '';
   }
 
   /** The flat sccNum array of the active list: the OSS payload, and what Pro's collection falls back to for one list. */
@@ -151,14 +118,23 @@ export class WatchlistStore {
 
   /** Writes the current payload to local storage. */
   persist(): void {
+    if (!this.delegate_) {
+      return;
+    }
     PersistenceManager.getInstance().saveItem(StorageKey.WATCHLIST_LIST, this.serialize());
   }
 
   emitAdded(): void {
+    if (!this.delegate_) {
+      return;
+    }
     EventBus.getInstance().emit(EventBusEvent.onWatchlistAdd, this.entries_);
   }
 
   emitRemoved(): void {
+    if (!this.delegate_) {
+      return;
+    }
     EventBus.getInstance().emit(EventBusEvent.onWatchlistRemove, this.entries_);
   }
 }

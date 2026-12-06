@@ -27,11 +27,37 @@ describe('TooltipsPlugin behavior', () => {
     setupStandardEnvironment();
     Tooltips.reset();
     plugin = new TooltipsPlugin();
+    Tooltips.getInstance().install();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     document.getElementById('tooltip')?.remove();
+  });
+
+  it('installs once: a second install registers no more listeners', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener');
+
+    Tooltips.getInstance().install();
+    plugin.addHtml();
+    expect(addSpy).not.toHaveBeenCalled();
+  });
+
+  it('createTooltip, showTooltip and refreshTooltip do nothing before install', () => {
+    Tooltips.reset();
+    const tips = Tooltips.getInstance();
+    const el = document.createElement('div');
+
+    el.setAttribute('kt-tooltip', 'x');
+    document.body.appendChild(el);
+    const addSpy = vi.spyOn(el, 'addEventListener');
+
+    tips.createTooltip(el);
+    tips.showTooltip(el, 'x');
+    tips.refreshTooltip(el);
+    expect(addSpy).not.toHaveBeenCalled();
+    expect(document.getElementById('tooltip')).toBeNull();
+    el.remove();
   });
 
   it('creates the tooltip div on uiManagerInit and wires tagged elements on ready', () => {

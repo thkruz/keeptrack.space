@@ -1,4 +1,4 @@
-import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
+import { Tooltips } from '@app/app/ui/tooltips';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -11,15 +11,15 @@ type Internals = {
   onFocus_: (el: HTMLElement) => void;
 };
 
-describe('TooltipsPlugin helpers', () => {
-  let plugin: TooltipsPlugin;
+describe('Tooltips helpers', () => {
+  let plugin: Tooltips;
   let internals: Internals;
   let target: HTMLElement;
   let outside: HTMLElement;
 
   beforeEach(() => {
     setupStandardEnvironment();
-    plugin = new TooltipsPlugin();
+    plugin = new Tooltips();
     internals = plugin as unknown as Internals;
     document.body.innerHTML = '<div id="tooltip"></div><div id="target"><span id="inner"></span></div><div id="outside"></div>';
     target = document.getElementById('target') as HTMLElement;
@@ -151,7 +151,7 @@ describe('TooltipsPlugin helpers', () => {
   });
 
   describe('placeBesideInfoBox_', () => {
-    const place = TooltipsPlugin as unknown as {
+    const place = Tooltips as unknown as {
       placeBesideInfoBox_: (ctx: unknown, pos: { left: number; top: number }) => void;
     };
     const rect = (left: number, right: number): DOMRect => ({ left, right, top: 0, bottom: 0, width: right - left, height: 0 }) as DOMRect;

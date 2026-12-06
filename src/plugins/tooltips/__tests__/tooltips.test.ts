@@ -1,3 +1,4 @@
+import { Tooltips } from '@app/app/ui/tooltips';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -24,6 +25,7 @@ describe('TooltipsPlugin behavior', () => {
 
   beforeEach(() => {
     setupStandardEnvironment();
+    Tooltips.reset();
     plugin = new TooltipsPlugin();
   });
 

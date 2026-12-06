@@ -1,6 +1,5 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { Tooltips } from '@app/app/ui/tooltips';
 import { getEl, requestIdleWrite } from '@app/engine/utils/get-el';
-import { TooltipsPlugin } from '../tooltips/tooltips';
 
 /**
  * Shared pattern for info box values that need an explanation: the value shows only the short term
@@ -52,7 +51,7 @@ const updateCircleInPlace_ = (el: Element, existing: HTMLElement, shortText: str
   existing.textContent = 'i';
   existing.setAttribute('aria-label', explanation);
   existing.setAttribute('kt-tooltip', explanation);
-  PluginRegistry.getPlugin(TooltipsPlugin)?.refreshTooltip(existing);
+  Tooltips.getInstance().refreshTooltip(existing);
 };
 
 /** Replaces the row content with the text and, when explained, a fresh info circle. */
@@ -63,7 +62,7 @@ const writeFreshRow_ = (el: Element, shortText: string, explanation?: string): v
     const circle = createInfoCircle(explanation);
 
     el.appendChild(circle);
-    PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(circle);
+    Tooltips.getInstance().createTooltip(circle);
   }
 };
 

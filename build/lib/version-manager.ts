@@ -1,3 +1,4 @@
+import { buildDirectory } from './build-directory';
 // src/scripts/utils/versionManager.ts
 import { BuildError, ConsoleStyles, ErrorCodes, logWithStyle } from './build-error';
 import { FileSystemManager } from './filesystem-manager';
@@ -76,7 +77,7 @@ export class VersionManager {
    */
   public updateServiceWorkerVersion(packageJsonPath: string): void {
     const version = this.readVersionFromPackageJson_(packageJsonPath);
-    const swPath = './dist/serviceWorker.js';
+    const swPath = `${buildDirectory}/serviceWorker.js`;
     const swContent = this.fileManager.readFile(swPath);
     const buildId = `${version}-${Date.now()}`;
     const updated = swContent

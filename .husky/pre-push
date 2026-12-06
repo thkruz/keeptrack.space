@@ -64,7 +64,7 @@ else
     echo "pre-push: no base commit found; running the full unit-test suite..." >&2
     pnpm run test || onError "unit tests failed."
   else
-    node .husky/run-push-tests.mjs "$base" || onError "unit tests failed."
+    printf '%s\n' "$refs" | node .husky/run-push-tests.mjs "$base" || onError "tests failed."
   fi
 fi
 

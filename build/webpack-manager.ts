@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
 import { existsSync, readFileSync } from 'node:fs';
+import { buildDirectory } from './lib/build-directory';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
@@ -186,14 +187,14 @@ export class WebpackManager {
     }
 
     // split entry points of main and webworkers
-    const mainConfig = this.createMainConfig_(baseConfig, dirName, 'dist');
-    const webWorkerConfig = this.createWorkerConfig_(baseConfig, dirName, 'dist', '');
+    const mainConfig = this.createMainConfig_(baseConfig, dirName, buildDirectory);
+    const webWorkerConfig = this.createWorkerConfig_(baseConfig, dirName, buildDirectory, '');
 
     webpackConfig.push(mainConfig);
     webpackConfig.push(webWorkerConfig);
 
     if (this.config.isPro) {
-      const authConfig = this.createAuthConfig_(baseConfig, dirName, 'dist', 'auth/');
+      const authConfig = this.createAuthConfig_(baseConfig, dirName, buildDirectory, 'auth/');
 
       webpackConfig.push(authConfig);
     }
@@ -385,7 +386,7 @@ export class WebpackManager {
         },
         output: {
           // Add hash to the end of the file name if not embeded
-          filename: `[name]${subFolder === 'dist' ? '.[contenthash]' : ''}.js`,
+          filename: '[name].[contenthash].js',
           path: `${dirName}/../${subFolder}/js`,
           publicPath: `./${pubPath}js/`,
         },
@@ -421,7 +422,7 @@ export class WebpackManager {
         },
         output: {
           // Add hash to the end of the file name if not embeded
-          filename: `[name]${subFolder === 'dist' ? '.[contenthash]' : ''}.js`,
+          filename: '[name].[contenthash].js',
           path: `${dirName}/../${subFolder}/auth`,
           publicPath: `../${pubPath}`,
         },

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDirectory } from '../../build/lib/build-directory';
 import type { BrowserContext, Route } from '@playwright/test';
 import { manufacturerCodeMap } from '../../src/app/data/catalogs/manufacturer-codes';
 import { ownerCodeMap } from '../../src/app/data/catalogs/owner-codes';
@@ -8,7 +9,7 @@ import { ownerCodeMap } from '../../src/app/data/catalogs/owner-codes';
 const API_HOST = 'api.keeptrack.space';
 const R2_HOST = 'r2.keeptrack.space';
 // Resolved from this file, not the working directory, so a run started from another folder still finds the build.
-const TLE_DIR = join(fileURLToPath(new URL('../..', import.meta.url)), 'dist', 'tle');
+const TLE_DIR = join(fileURLToPath(new URL('../..', import.meta.url)), buildDirectory, 'tle');
 // Committed copies of the deep-space probe ephemerides, so a fresh clone needs no git-ignored public/data/ephemeris folder.
 const FIXTURE_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
 const EPHEMERIS_DIR = join(FIXTURE_DIR, 'ephemeris');

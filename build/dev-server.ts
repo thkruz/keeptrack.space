@@ -1,3 +1,4 @@
+import { buildDirectory } from './lib/build-directory';
 import { spawn } from 'node:child_process';
 import { cpSync, createReadStream, existsSync, watch } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
@@ -17,7 +18,7 @@ const rootDir = resolve(__dirname, '..');
  * watch build - competing watch builds on one dist/ have corrupted it before.
  */
 const PORT = Number(process.env.KEEPTRACK_DEV_PORT ?? 5544);
-const distDir = resolve(rootDir, 'dist');
+const distDir = resolve(rootDir, buildDirectory);
 const cloudTilesDir = resolveCloudTilesDir(rootDir);
 
 const RELOAD_SCRIPT = `<script>new EventSource("/__reload").onmessage=()=>location.reload()</script>`;
@@ -245,7 +246,7 @@ function startServer() {
   });
 
   server.listen(PORT, () => {
-    logWithStyle(`Serving dist/ at http://localhost:${PORT}`, ConsoleStyles.SUCCESS);
+    logWithStyle(`Serving ${buildDirectory}/ at http://localhost:${PORT}`, ConsoleStyles.SUCCESS);
     logWithStyle(cloudTilesStartupMessage(cloudTilesDir), cloudTilesDir ? ConsoleStyles.INFO : ConsoleStyles.DEBUG);
   });
 }

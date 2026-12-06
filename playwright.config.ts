@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { viewportUse } from './test/e2e/viewports';
 
 // Use SwiftShader software GL in CI (no GPU available); real GPU locally for headed mode
@@ -9,6 +10,12 @@ const chromiumArgs = process.env.CI
 // Port of the server under test. A runner that builds its own dist/ sets KEEPTRACK_DEV_PORT so it never
 // touches the shared dev server on 5544 (build/dev-server.ts reads the same variable).
 const PORT = Number(process.env.KEEPTRACK_DEV_PORT ?? 5544);
+const smokeBuild = Boolean(process.env.KEEPTRACK_SMOKE_DIR);
+const localBrowser = smokeBuild && process.platform === 'win32' ? [
+  'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].find(existsSync) : undefined;
 
 export default defineConfig({
   testDir: './src',
@@ -44,6 +51,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         launchOptions: {
           args: chromiumArgs,
+          executablePath: localBrowser,
         },
       },
     },
@@ -81,7 +89,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run start:ci',
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !smokeBuild,
     timeout: 30_000,
   },
 });

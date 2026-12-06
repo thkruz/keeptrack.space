@@ -140,9 +140,6 @@
   "src/settings/__tests__/settings-url-overrides.test.ts",
   "src/settings/presets/__tests__/presets-kiosk.test.ts",
   "src/webworker/__tests__/azRangeHeatmapWorker-rejection.test.ts",
-  "src/webworker/__tests__/bestPassWorker-failure.test.ts",
-  "src/webworker/__tests__/closeObjectsWorker.mutants-k11.test.ts",
-  "src/webworker/__tests__/closeObjectsWorker.test.ts",
   "src/webworker/__tests__/colorCruncher-branches.test.ts",
   "src/webworker/__tests__/orbitCruncher.test.ts",
   "src/webworker/shared/__tests__/sgp4-wasm-backend-handler.test.ts"

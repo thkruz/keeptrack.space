@@ -1,7 +1,7 @@
 /* eslint-disable dot-notation */
 import { SatMath } from '@app/app/analysis/sat-math';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
@@ -290,7 +290,7 @@ describe('CelestialBody.update', () => {
     body.position = [100, 0, 0];
     vi.spyOn(body, 'updatePosition').mockImplementation(() => undefined);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, 0, 0] } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
 
     return body;
   };
@@ -449,7 +449,7 @@ describe('CelestialBody.calculateRelativeSatPos', () => {
     const body = new TestBody();
 
     body.relativeSatPos = { x: 5 as Kilometers, y: 5 as Kilometers, z: 5 as Kilometers };
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: { position: null } } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ position: null } as never);
     body.callRelative();
 
     expect(body.relativeSatPos).toEqual({ x: 0, y: 0, z: 0 });
@@ -459,7 +459,7 @@ describe('CelestialBody.calculateRelativeSatPos', () => {
     const body = new TestBody();
     const pos = { x: 1, y: 2, z: 3 };
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: { position: pos } } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ position: pos } as never);
     const spy = vi.spyOn(SatMath, 'getPositionFromCenterBody').mockReturnValue({ x: 7, y: 8, z: 9 } as never);
 
     body.callRelative();

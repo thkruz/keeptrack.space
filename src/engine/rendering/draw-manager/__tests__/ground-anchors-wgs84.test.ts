@@ -1,5 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { CountryLabelManager, countryAtlasEntry, countryLabelEcf, packCountryAtlas } from '@app/engine/rendering/draw-manager/country-label-manager';
 import { PoliticalCountry } from '@app/engine/rendering/draw-manager/political-map';
@@ -69,7 +69,7 @@ describe('WorldMarkers.collectMarkers_ (row WM1)', () => {
   type Spec = { x: number; y: number; z: number; shape: number };
   const collect = (): Spec[] => (new WorldMarkers() as unknown as { collectMarkers_: () => Spec[] }).collectMarkers_();
   const camera = (cameraType: CameraType) => vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType } as never);
-  const selected = (obj: unknown) => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: obj } as never);
+  const selected = (obj: unknown) => vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(obj as never);
   const sat = { id: 5, position: { x: 7000, y: 1, z: 2 } };
 
   beforeEach(() => {

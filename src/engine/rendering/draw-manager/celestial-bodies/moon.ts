@@ -19,10 +19,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Seconds } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { settingsManager } from '../../../../settings/settings';
@@ -73,7 +72,7 @@ export class Moon extends CelestialBody {
     }
     this.updatePosition(simTime);
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
-    if (settingsManager.centerBody !== this.getName() || (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? '-1') !== '-1') {
+    if (settingsManager.centerBody !== this.getName() || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
       // Summed in doubles before the single translate, for the reason CelestialBody.update explains.

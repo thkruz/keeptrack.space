@@ -57,6 +57,8 @@ describe('CelestialBody.init success path', () => {
         }
       },
     }));
+    // Load order: the plugin chain must initialise before the engine modules, now that engine files no longer import SelectSatManager.
+    await import('@app/plugins/select-sat-manager/select-sat-manager');
     await import('@app/engine/core/scene');
     ({ CelestialBody: Base } = await import('../celestial-body'));
     ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));

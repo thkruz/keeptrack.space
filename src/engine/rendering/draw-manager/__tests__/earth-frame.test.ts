@@ -1,6 +1,7 @@
 /* eslint-disable dot-notation */
+
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -62,7 +63,7 @@ describe('Earth.update', () => {
     vi.spyOn(ServiceLocator, 'getTimeManager').mockImplementation(() => ({ gmst, simulationTimeObj: new Date(Date.UTC(2025, 5, 21, 12)) }) as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation(() => camera as never);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [10, 20, 30] } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    FocusTarget.getInstance().reset();
     settingsManager.centerBody = SolarBody.Earth;
     settingsManager.cloudEvolutionStrength = 0;
     settingsManager.cloudMaxOpacity = 1;
@@ -70,6 +71,7 @@ describe('Earth.update', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    FocusTarget.getInstance().reset();
     settingsManager.centerBody = SolarBody.Earth;
     settingsManager.cloudEvolutionStrength = 0;
   });
@@ -101,7 +103,7 @@ describe('Earth.update', () => {
   });
 
   it('applies the world shift when a satellite is selected', () => {
-    (PluginRegistry.getPlugin as ReturnType<typeof vi.fn>).mockReturnValue({ selectedSat: '25544' });
+    FocusTarget.getInstance().setPrimaryId(25544);
     earth.update();
     const expected = mat4.translate(mat4.create(), localMv, [10, 20, 30]);
 
@@ -110,7 +112,13 @@ describe('Earth.update', () => {
   });
 
   it('does not shift when the selected satellite id is the none marker', () => {
-    (PluginRegistry.getPlugin as ReturnType<typeof vi.fn>).mockReturnValue({ selectedSat: '-1' });
+    FocusTarget.getInstance().setPrimaryId(-1);
+    earth.update();
+    expect(earth['modelViewMatrix_'][12]).toBeCloseTo(1, 9);
+  });
+
+  it('does not shift for a numeric -1 focus id (the old check compared a number with the string -1 and always shifted)', () => {
+    FocusTarget.getInstance().setPrimaryId(-1);
     earth.update();
     expect(earth['modelViewMatrix_'][12]).toBeCloseTo(1, 9);
   });

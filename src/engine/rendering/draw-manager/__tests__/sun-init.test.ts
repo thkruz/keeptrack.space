@@ -35,6 +35,8 @@ describe('Sun.init', () => {
         geometry = { initVao: calls.initVao };
       },
     }));
+    // Load order: the plugin chain must initialise before the engine modules, now that engine files no longer import SelectSatManager.
+    await import('@app/plugins/select-sat-manager/select-sat-manager');
     ({ Sun } = await import('../sun'));
     ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));
     ({ EventBus } = await import('@app/engine/events/event-bus'));

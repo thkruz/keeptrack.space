@@ -7,6 +7,7 @@ import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
@@ -99,7 +100,29 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
    * once and refresh on the resize event instead.
    */
   private viewportWidth_ = window.innerWidth;
-  selectedSat = -1;
+  private selectedSat_ = -1;
+  private secondarySat_ = -1;
+
+  /** Primary selection id. Mirrored to the engine FocusTarget on every write. */
+  get selectedSat(): number {
+    return this.selectedSat_;
+  }
+
+  set selectedSat(id: number) {
+    this.selectedSat_ = id;
+    FocusTarget.getInstance().setPrimaryId(id);
+  }
+
+  /** Secondary selection id. Mirrored to the engine FocusTarget on every write. */
+  get secondarySat(): number {
+    return this.secondarySat_;
+  }
+
+  set secondarySat(id: number) {
+    this.secondarySat_ = id;
+    FocusTarget.getInstance().setSecondaryId(id);
+  }
+
   private readonly noSatObj_ = <Satellite>(<unknown>{
     id: -1,
     missile: false,
@@ -110,7 +133,6 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
   primarySatObj: Satellite | MissileObject | OemSatellite = this.noSatObj_;
   /** Ellipsoid radii for the primary satellite in RCI coordinates */
   primarySatCovMatrix: vec3 | null = null;
-  secondarySat = -1;
   secondarySatObj: Satellite | null = null;
   /** Ellipsoid radii for the secondary satellite in RCI coordinates */
   secondarySatCovMatrix: vec3;

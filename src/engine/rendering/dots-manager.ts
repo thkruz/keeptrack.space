@@ -4,13 +4,12 @@
 /* eslint-disable no-useless-escape */
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { BaseObject, GreenwichMeanSiderealTime, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { SettingsManager } from '../../settings/settings';
 import { CameraType } from '../camera/camera-type';
 import { EciArr3, SatCruncherMessageData, SolarBody } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -1394,16 +1393,11 @@ export class DotsManager {
    * since their history update is not meant to run on every paused frame.
    */
   private updateSelectedPositionsOnMainThread_(isInterpolationFrame: boolean): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (!selectSatManager) {
-      return;
-    }
-
+    const focus = FocusTarget.getInstance();
     const catalogManager = ServiceLocator.getCatalogManager();
     const simTimeObj = ServiceLocator.getTimeManager().simulationTimeObj;
-    const primaryId = Number(selectSatManager.selectedSat ?? -1);
-    const secondaryId = Number(selectSatManager.secondarySat ?? -1);
+    const primaryId = focus.primaryId;
+    const secondaryId = focus.secondaryId;
 
     if (primaryId > -1) {
       const obj = catalogManager.objectCache[primaryId];
@@ -1567,7 +1561,7 @@ export class DotsManager {
    */
   getSize(i: number): number {
     // Check if the index is the selected satellite
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     if (i === selectedSat) {
       return DotStatus.Selected;
@@ -1692,7 +1686,7 @@ export class DotsManager {
       this.sizeData[lastSearchResult] = DotStatus.Searched;
     }
 
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     if (Number(selectedSat) > -1) {
       this.sizeData[Number(selectedSat)] = DotStatus.Selected;

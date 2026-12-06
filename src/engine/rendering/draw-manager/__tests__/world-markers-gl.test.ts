@@ -1,6 +1,6 @@
 /* eslint-disable dot-notation */
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { WorldMarkers } from '@app/engine/rendering/draw-manager/world-markers';
 import { settingsManager } from '@app/settings/settings';
@@ -170,7 +170,7 @@ describe('WorldMarkers.draw', () => {
     settingsManager.isDrawSelectionGlow = true;
     settingsManager.observerMarkerLla = undefined as never;
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: CameraType.DEFAULT } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: sat } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(sat as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 0 } as never);
     vi.spyOn(DepthManager, 'getConfig').mockReturnValue({ logDepthBufFC: 0.125 } as never);
   });

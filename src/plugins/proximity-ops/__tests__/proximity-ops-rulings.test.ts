@@ -4,6 +4,8 @@
  * rejected, threshold validation, singular count, "Searching..." state, co-located pairs hidden, window-edge labels,
  * download toasts, close paths, Use Current Satellite, sim-time candidate filter and the cancellable chunked search.
  */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
@@ -13,6 +15,7 @@ import { rpoDateCell } from '@app/plugins/proximity-ops/proximity-ops-table';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { CatalogSource } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -277,7 +280,7 @@ describe('ProximityOps gap batch 2 fixes', () => {
 
   describe('Use Current Satellite (rulings 13 and 15)', () => {
     it('turns All vs All off and fills the 100 km LEO preset', () => {
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(defaultSat as never);
+      mockSelection({ getSelectedSat: () => defaultSat });
       input('proximity-ops-ava').checked = true;
 
       p().updateNoradId_();
@@ -288,7 +291,7 @@ describe('ProximityOps gap batch 2 fixes', () => {
     });
 
     it('a Vimpel object toasts instead of writing the message into the NORAD field', () => {
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(cloneSat({ source: CatalogSource.VIMPEL }) as never);
+      mockSelection({ getSelectedSat: () => cloneSat({ source: CatalogSource.VIMPEL }) });
       input('proximity-ops-norad').value = '';
 
       p().updateNoradId_();

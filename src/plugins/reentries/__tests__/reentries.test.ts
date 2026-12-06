@@ -1,6 +1,7 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -10,6 +11,7 @@ import en from '@app/plugins/reentries/locales/en.src.json';
 import { isRealNorad, normalizeTipLon, parseTipUtc, Reentries, TipMsg } from '@app/plugins/reentries/reentries';
 import { settingsManager } from '@app/settings/settings';
 import { CatalogSource, Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -488,19 +490,16 @@ describe('Reentries_class', () => {
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue({ id: 5, sccNum: '25544', sccNum5: '25544' } as any);
       vi.spyOn(ServiceLocator.getMainCamera(), 'lookAtLatLon').mockImplementation(() => undefined);
       vi.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
-      const focusAtSelect: boolean[] = [];
-      const selectSat = vi.fn(() => focusAtSelect.push(settingsManager.isFocusOnSatelliteWhenSelected));
+      const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
+      mockSelection({ selectSat });
 
       plugin['tipEventClicked_'](0);
       expect(selectSat).not.toHaveBeenCalled();
       EventBus.getInstance().emit(EventBusEvent.onCruncherMessage);
 
-      // Selected (not deselected with -1), with camera focus off only for that call.
-      expect(selectSat).toHaveBeenCalledWith(5);
-      expect(focusAtSelect).toEqual([false]);
+      // Selected (not deselected with -1), asking SatSelection not to recentre the camera for that call.
+      expect(selectSat).toHaveBeenCalledWith(5, { recenter: false });
       expect(settingsManager.isFocusOnSatelliteWhenSelected).toBe(true);
     });
 
@@ -535,8 +534,8 @@ describe('Reentries_class', () => {
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Sat').mockReturnValue({ id: 5, sccNum: '25544', sccNum5: '25544' } as any);
       const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
+      mockSelection({ selectSat });
+      mockSelection({ selectSat });
 
       plugin['tipEventClicked_'](0);
       EventBus.getInstance().emit(EventBusEvent.onCruncherMessage);

@@ -1,5 +1,7 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { GroupType } from '@app/app/data/object-group';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -21,7 +23,7 @@ type StatusKind = 'loading' | 'empty' | 'noMatch' | 'error';
 export class TransponderChannelData extends KeepTrackPlugin {
   readonly id = 'TransponderChannelData';
   dependencies_ = [];
-  optionalDependencies_ = ['SatConstellations', 'SelectSatManager'];
+  optionalDependencies_ = ['SatConstellations'];
   requiresInternet = true;
   downloadIconSrc = fileExcelPng;
 
@@ -66,7 +68,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
   }
 
   onBottomIconClick(): void {
-    const selectedSat = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
+    const selectedSat = SatSelection.getInstance().primarySatObj;
 
     if (!selectedSat || selectedSat.id === -1 || !selectedSat.isSatellite() || !this.satsWithChannels_.includes((selectedSat as Satellite).sccNum)) {
       errorManagerInstance.warn(t7e('plugins.TransponderChannelData.errorMsgs.NoChannelInfo' as Parameters<typeof t7e>[0]));
@@ -212,14 +214,12 @@ export class TransponderChannelData extends KeepTrackPlugin {
   }
 
   getDisabledReason(): string | null {
-    const selectSatManager = this.optionalPlugin_('SelectSatManager');
-
-    if (!selectSatManager || selectSatManager.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       return t7e('pluginDrawer.reasonSelectSatellite' as TranslationKey);
     }
 
     // A satellite is selected but the icon is still disabled: it has no channel data (or is not a satellite).
-    const selectedSat = selectSatManager.primarySatObj;
+    const selectedSat = SatSelection.getInstance().primarySatObj;
 
     if (!selectedSat || selectedSat.id === -1 || !selectedSat.isSatellite() || !this.satsWithChannels_.includes((selectedSat as Satellite).sccNum)) {
       return t7e('plugins.TransponderChannelData.errorMsgs.NoChannelInfo' as Parameters<typeof t7e>[0]);
@@ -316,7 +316,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
   }
 
   private async loadChannelData_(): Promise<void> {
-    const selectedObj = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
+    const selectedObj = SatSelection.getInstance().primarySatObj;
 
     if (!selectedObj?.isSatellite()) {
       this.invalidateRequest_();
@@ -338,7 +338,7 @@ export class TransponderChannelData extends KeepTrackPlugin {
     this.showStatus_('loading');
 
     const data = await this.fetchChannels_(selectedSat, controller.signal);
-    const current = this.optionalPlugin_('SelectSatManager')?.primarySatObj;
+    const current = SatSelection.getInstance().primarySatObj;
 
     if (generation !== this.requestGeneration_ || controller.signal.aborted || current !== selectedObj) {
       return;

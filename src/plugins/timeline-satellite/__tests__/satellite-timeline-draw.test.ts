@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
@@ -194,7 +195,7 @@ describe('SatelliteTimeline pass drawing helpers', () => {
     const tm = ServiceLocator.getTimeManager();
     const change = vi.spyOn(tm, 'changeSimulationTime').mockImplementation(() => undefined);
     const calc = vi.spyOn(tm, 'calculateSimulationTime').mockImplementation(() => undefined);
-    const select = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+    const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
     p().drawTimeline_([satPass('25544', 9, [{ start: new Date(NOW + HOUR), end: new Date(NOW + 2 * HOUR) }])]);
     p().ctx_ = measuringCtx();

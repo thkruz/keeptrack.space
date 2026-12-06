@@ -1,10 +1,10 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite } from '@ootk/src/main';
 
 /** Name prefix runBreakup gives every generated fragment (see breakup-runner.ts). */
@@ -58,13 +58,11 @@ export const clearAnalystSats = (ids: number[]): void => {
     return;
   }
 
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  if (selectSatManager && ids.includes(selectSatManager.secondarySat)) {
-    selectSatManager.setSecondarySat(-1, true);
+  if (ids.includes(FocusTarget.getInstance().secondaryId)) {
+    SatSelection.getInstance().setSecondary(-1, { silent: true });
   }
-  if (selectSatManager && ids.includes(selectSatManager.selectedSat)) {
-    selectSatManager.selectSat(-1);
+  if (ids.includes(FocusTarget.getInstance().primaryId)) {
+    SatSelection.getInstance().select(-1);
   }
 
   clearBreakupPieces(ids);

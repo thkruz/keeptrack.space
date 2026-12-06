@@ -7,6 +7,7 @@ import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTrac
 import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '@app/plugins/most-tracked/most-tracked-data';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -230,7 +231,7 @@ describe('MostTracked fetching and rendering', () => {
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const row = getEl('most-tracked-top-list')?.querySelector<HTMLButtonElement>('button.most-tracked-row');
 
@@ -277,7 +278,7 @@ describe('MostTracked fetching and rendering', () => {
     await internals(plugin).fetchData_();
     // Mock after rendering so the tooltip lookup during render gets the real registry.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
 
@@ -413,7 +414,7 @@ describe('MostTracked fetching and rendering', () => {
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
     const count = rows[0].querySelector<HTMLElement>('.most-tracked-count');

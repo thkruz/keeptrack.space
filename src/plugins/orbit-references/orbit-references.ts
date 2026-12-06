@@ -1,6 +1,7 @@
 import { StringifiedNumber } from '@app/app/analysis/sat-math';
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -10,14 +11,10 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, FormatTle, Satellite, Tle } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
 export class OrbitReferences extends KeepTrackPlugin {
   readonly id = 'OrbitReferences';
-  dependencies_: string[] = [SatInfoBox.name, SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_: string[] = [SatInfoBox.name];
 
   doOnce = false;
   isReferenceSatsActive = false;
@@ -77,7 +74,7 @@ export class OrbitReferences extends KeepTrackPlugin {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // Determine which satellite is selected
-    const sat = catalogManagerInstance.getSat(this.selectSatManager_.selectedSat);
+    const sat = catalogManagerInstance.getSat(FocusTarget.getInstance().primaryId);
 
     // Same Satellite-only guard as the link visibility above.
     if (!(sat instanceof Satellite)) {

@@ -1,4 +1,5 @@
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -80,7 +81,7 @@ const coordFrameLabel = (frame: CoordFrame): string => {
 export class Calculator extends KeepTrackPlugin {
   readonly id = 'Calculator';
   protected dependencies_ = [];
-  protected optionalDependencies_ = ['SelectSatManager'];
+  protected optionalDependencies_ = [];
   bottomIconImg = calculatorPng;
   bottomIconElementName = 'menu-calculator';
 
@@ -779,15 +780,13 @@ export class Calculator extends KeepTrackPlugin {
   // ── Load Selected Satellite ──
 
   private loadSelectedSatellite_(): void {
-    const selectSatManager = this.optionalPlugin_('SelectSatManager');
-
-    if (!selectSatManager || selectSatManager.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       errorManagerInstance.warn(l('errorMsgs.noSatelliteSelected'));
 
       return;
     }
 
-    const sat = ServiceLocator.getCatalogManager().getObject(selectSatManager.selectedSat);
+    const sat = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat || !sat.isSatellite()) {
       errorManagerInstance.warn(l('errorMsgs.notASatellite'));

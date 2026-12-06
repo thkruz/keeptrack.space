@@ -1,4 +1,5 @@
 import { getCountryMapList } from '@app/app/data/catalogs/countries';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -12,7 +13,6 @@ import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } 
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
@@ -44,12 +44,9 @@ export interface Inc2LonFilters {
 
 export class Inc2LonPlots extends KeepTrackPlugin {
   readonly id = 'Inc2LonPlots';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = [];
   isRenderPausedOnOpen = true;
 
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
   private readonly plotCanvasId_ = 'plot-analysis-chart-inc2lon';
   chart: echarts.ECharts | null = null;
   private resizeHandler_: (() => void) | null = null;
@@ -206,7 +203,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       const eventData = event.data as { id?: number };
 
       if (typeof eventData?.id === 'number') {
-        this.selectSatManager_.selectSat(eventData.id);
+        SatSelection.getInstance().select(eventData.id);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
       }

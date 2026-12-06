@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
+
 import { buildCountryCodeGroups } from '@app/app/data/catalogs/countries';
 import { GroupsManager } from '@app/app/data/groups-manager';
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { Container } from '@app/engine/core/container';
 import { MenuMode, Singletons } from '@app/engine/core/interfaces';
@@ -239,7 +241,7 @@ describe('CountriesMenu', () => {
       const groupManagerInstance = ServiceLocator.getGroupsManager();
 
       PluginRegistry.addPlugin(new SelectSatManager());
-      PluginRegistry.getPlugin(SelectSatManager)!.selectSat = vi.fn();
+      SatSelection.getInstance().select = vi.fn();
       groupManagerInstance.groupList.Argentina = {
         ids: [0, 1],
         updateIsInGroup: vi.fn(),
@@ -253,7 +255,7 @@ describe('CountriesMenu', () => {
       const plugin = new CountriesMenu();
 
       plugin['groupSelected_']('F');
-      expect(PluginRegistry.getPlugin(SelectSatManager)!.selectSat).toHaveBeenCalledWith(-1);
+      expect(SatSelection.getInstance().select).toHaveBeenCalledWith(-1);
     });
 
     it('should handle undefined group name', () => {

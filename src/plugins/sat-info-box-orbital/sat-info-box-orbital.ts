@@ -1,10 +1,12 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines */
+
 import { findGeoRegion, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
 import { SatMath } from '@app/app/analysis/sat-math';
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -60,7 +62,7 @@ const formatEccentricity_ = (eccentricity: number): string => (eccentricity > 0 
 export class SatInfoBoxOrbital extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxOrbital';
   dependencies_: string[] = ['SatInfoBox'];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   // Starting values of the collapsable sections
   private readonly isOrbitalSectionCollapsed_ = true;
@@ -82,9 +84,9 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     const updateCurrentSelection = (obj?: BaseObject): void => {
-      const selection = this.optionalPlugin_('SelectSatManager');
+      const selection = SatSelection.getInstance();
 
-      if (obj && selection?.selectedSat === obj.id && selection.primarySatObj === obj) {
+      if (obj && selection.selectedSat === obj.id && selection.primarySatObj === obj) {
         this.updateOrbitData_(obj);
       }
     };
@@ -94,7 +96,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     // A clock jump (paused or running) refreshes the panel at once; the state is propagated for the new time here,
     // not read from the worker buffer, so a late or reordered worker update cannot show an earlier time's values.
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
-      updateCurrentSelection(this.optionalPlugin_('SelectSatManager')?.primarySatObj ?? undefined);
+      updateCurrentSelection(SatSelection.getInstance().primarySatObj ?? undefined);
     });
   }
 
@@ -697,7 +699,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateSecondarySatellite_(obj: BaseObject): void {
-    const secondarySatObj = this.optionalPlugin_('SelectSatManager')!.secondarySatObj;
+    const secondarySatObj = SatSelection.getInstance().secondarySatObj;
 
     if (!secondarySatObj || !(obj instanceof Satellite)) {
       ['sat-sec-dist', 'sat-sec-rad', 'sat-sec-intrack', 'sat-sec-crosstrack'].forEach((id) => {

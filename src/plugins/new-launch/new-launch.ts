@@ -1,7 +1,9 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { launchSites } from '@app/app/data/catalogs/launch-sites';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
@@ -43,7 +45,6 @@ import {
 import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { IHelpConfig, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './new-launch.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -59,10 +60,7 @@ export interface LaunchParams {
 
 export class NewLaunch extends KeepTrackPlugin {
   readonly id = 'NewLaunch';
-  dependencies_ = ['SelectSatManager'];
-  protected get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
   protected facilityPicker_: GroupedPicker | null = null;
   lastLaunchParams: LaunchParams | null = null;
 
@@ -74,7 +72,7 @@ export class NewLaunch extends KeepTrackPlugin {
       return;
     }
 
-    const sat = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.selectedSat, GetSatType.EXTRA_ONLY) as Satellite;
+    const sat = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     // Validate satellite before changing DOM
     if (!(sat instanceof Satellite) || !sat.sccNum || !sat.inclination || isNaN(sat.inclination)) {
@@ -640,7 +638,7 @@ export class NewLaunch extends KeepTrackPlugin {
         hideLoading();
 
         // Deseletect the satellite
-        this.requirePlugin_('SelectSatManager').selectSat(sat.id);
+        SatSelection.getInstance().select(sat.id);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.launchNominalCreated' as T7eKey), ToastMsgType.standby);
         uiManagerInstance.searchManager.doSearch(sat.sccNum);
@@ -760,7 +758,7 @@ export class NewLaunch extends KeepTrackPlugin {
 
   /** Disabled with a selection that is neither a satellite nor a launch site: say what to select. */
   getDisabledReason(): string | null {
-    const obj = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.selectedSat, GetSatType.EXTRA_ONLY);
+    const obj = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY);
 
     if (obj && !obj.isSatellite() && obj.type !== SpaceObjectType.LAUNCH_SITE) {
       return t7e('pluginDrawer.reasonSelectSatelliteOrLaunchSite');

@@ -1,4 +1,5 @@
 import { BottomMenu } from '@app/app/ui/bottom-menu';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -364,8 +365,7 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
   describe('setBottomIconToEnabledForOnline_', () => {
     const selectManager = (selectedSat: number, selectedObj: unknown = null) => {
       mockPrimaryFocus(selectedSat);
-
-      return { selectedSat, getSelectedSat: () => selectedObj };
+      vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(selectedObj as never);
     };
 
     it('stays disabled while a required sensor is not selected', () => {
@@ -412,19 +412,15 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
       settingsManager.offlineIconBehavior = OfflineIconBehavior.DISABLE;
     });
 
-    it('isSatelliteSelectionBlocking_ is true without a select manager or without a selection', () => {
-      const spy = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(null as never);
-
-      expect(makeBare().isSatelliteSelectionBlocking_()).toBe(true);
-
-      spy.mockReturnValue(selectManager(-1) as never);
+    it('isSatelliteSelectionBlocking_ is true without a selection', () => {
+      selectManager(-1);
       expect(makeBare().isSatelliteSelectionBlocking_()).toBe(true);
     });
 
     it('isSatelliteSelectionBlocking_ reflects whether the selected object is supported', () => {
       const supported = vi.fn(() => true);
       const plugin = makeBare({ isSelectionSupported_: supported });
-      const spy = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(selectManager(3, { id: 3 }) as never);
+      selectManager(3, { id: 3 });
 
       expect(plugin.isSatelliteSelectionBlocking_()).toBe(false);
       expect(supported).toHaveBeenCalledWith({ id: 3 });
@@ -432,7 +428,7 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
       supported.mockReturnValue(false);
       expect(plugin.isSatelliteSelectionBlocking_()).toBe(true);
 
-      spy.mockReturnValue(selectManager(3, null) as never);
+      selectManager(3, null);
       expect(plugin.isSatelliteSelectionBlocking_()).toBe(false);
     });
   });

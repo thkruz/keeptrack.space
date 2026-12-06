@@ -1,5 +1,7 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -8,14 +10,10 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
 import { t7e } from '@app/locales/keys';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
 export class SatelliteFixedView extends KeepTrackPlugin {
   readonly id = 'SatelliteFixedView';
-  dependencies_ = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
 
   menuMode: MenuMode[] = [MenuMode.ALL];
 
@@ -71,7 +69,7 @@ export class SatelliteFixedView extends KeepTrackPlugin {
   }
 
   bottomIconCallback = (): void => {
-    if (this.selectSatManager_.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
       this.shakeBottomIcon();
 
@@ -85,7 +83,7 @@ export class SatelliteFixedView extends KeepTrackPlugin {
 
     ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     ServiceLocator.getMainCamera().cameraType = CameraType.FIXED_TO_SAT_LVLH;
-    this.selectSatManager_.selectSat(this.selectSatManager_.selectedSat); // Force update of selected satellite to update camera delegate
+    SatSelection.getInstance().select(FocusTarget.getInstance().primaryId); // Force update of selected satellite to update camera delegate
     this.setBottomIconToSelected();
   };
 }

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -28,8 +28,8 @@ const fakeCamera = (cameraType: CameraType) => {
   return { cameraType, state, zoomLevel: vi.fn(() => 0.42), autoRotate: vi.fn() };
 };
 
-describe('SelectSatManager camera switch, sensor pick and addJs events', () => {
-  let manager: SelectSatManager;
+describe('SatSelection camera switch, sensor pick and addJs events', () => {
+  let manager: SatSelection;
   let cam: ReturnType<typeof fakeCamera>;
   const useCamera = (type: CameraType) => {
     cam = fakeCamera(type);
@@ -38,7 +38,7 @@ describe('SelectSatManager camera switch, sensor pick and addJs events', () => {
 
   beforeEach(() => {
     setupStandardEnvironment([TopMenu]);
-    manager = new SelectSatManager();
+    manager = SatSelection.getInstance();
     settingsManager.isFocusOnSatelliteWhenSelected = true;
     settingsManager.isMobileModeEnabled = false;
     useCamera(CameraType.FIXED_TO_SAT_ECI);
@@ -191,25 +191,11 @@ describe('SelectSatManager camera switch, sensor pick and addJs events', () => {
     });
   });
 
-  describe('addJs listeners', () => {
+  describe('init listeners', () => {
     const emit = (event: EventBusEvent) => EventBus.getInstance().emit(event as never);
 
     beforeEach(() => {
-      vi.spyOn(manager, 'checkIfSelectSatVisible').mockImplementation(() => undefined);
-      manager.addJs();
-    });
-
-    it('checks search-box visibility on every update loop', () => {
-      emit(EventBusEvent.updateLoop);
-
-      expect(manager.checkIfSelectSatVisible).toHaveBeenCalledTimes(1);
-    });
-
-    it('caches the viewport width on window resize', () => {
-      Object.defineProperty(window, 'innerWidth', { value: 1234, configurable: true });
-      window.dispatchEvent(new Event('resize'));
-
-      expect((manager as any).viewportWidth_).toBe(1234);
+      manager.init();
     });
 
     it('refreshes the select box at the end of a frame only while an object is selected', () => {
@@ -250,7 +236,7 @@ describe('SelectSatManager camera switch, sensor pick and addJs events', () => {
       expect(manager.secondarySat).toBe(-1);
       expect(manager.secondarySatObj).toBeNull();
       expect(manager.primarySatObj).toBe((manager as any).noSatObj_);
-      expect(manager.lastSelectedSat()).toBe(-1);
+      expect(manager.lastSelected()).toBe(-1);
     });
   });
 });

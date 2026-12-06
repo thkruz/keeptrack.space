@@ -27,6 +27,7 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import type { BurnSummary, MissionImpact, ScreeningDiff } from '@app/engine/conjunction/analysis-state';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
@@ -50,7 +51,6 @@ import { saveAs } from 'file-saver';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { BestPassDeps, findPassesForSat } from '../best-pass/best-pass-calculator';
 import { DebrisScreening } from '../debris-screening/debris-screening';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { applyBatchCap, BATCH_MAX_ROWS, BatchObjectResult, BatchSource, batchTableToCsv, mergeBatchTables, resolveBatchIds, runChunked } from './batch-report-core';
 import {
   AnalysisEnv,
@@ -192,11 +192,8 @@ const STEP_OPTIONS_SEC = [10, 30, 60, 300];
 
 export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
   optionalDependencies_ = ['DebrisScreening', 'WatchlistPlugin'];
-  protected get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
 
   /**
    * Static registry of all available report generators
@@ -409,7 +406,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** The ids a batch should run over after the cap and the large-batch confirmation, or null when nothing should run. */
   private resolveBatchRun_(): number[] | null {
     const resolved = resolveBatchIds(this.batchSource_, {
-      selectedId: this.selectSatManager_?.primarySatObj?.id ?? null,
+      selectedId: SatSelection.getInstance().primarySatObj?.id ?? null,
       searchIds: this.searchIds_(),
       watchlistIds: this.watchlistIds_(),
     });
@@ -519,7 +516,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
       callback: () => this.generateReport_(report),
       isAvailable: () => {
         try {
-          const target = ReportsPlugin.asReportTarget_(this.selectSatManager_?.primarySatObj);
+          const target = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
           if (!target || !ReportsPlugin.isReportSupported_(report, target) || ReportsPlugin.safeReason_(report, target) !== null) {
             return false;
@@ -738,7 +735,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
    */
   private updateReportAvailability_(): void {
     const hasSensor = ReportsPlugin.isSensorSelectedSafe_();
-    const target = ReportsPlugin.asReportTarget_(this.selectSatManager_?.primarySatObj);
+    const target = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
     const conjReasons = new Set<string>();
     const isBatch = this.batchSource_ !== 'selected';
@@ -1568,7 +1565,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** The selected secondary, when it is a TLE-backed satellite. */
   protected getSecondary_(): Satellite | null {
-    const secondary = this.selectSatManager_?.secondarySatObj;
+    const secondary = SatSelection.getInstance().secondarySatObj;
 
     return secondary instanceof Satellite ? secondary : null;
   }
@@ -1663,7 +1660,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getSat_(): ReportTarget | null {
-    const sat = ReportsPlugin.asReportTarget_(this.selectSatManager_.primarySatObj);
+    const sat = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
     if (!sat) {
       errorManagerInstance.warn(t7e('errorMsgs.SelectSatelliteFirst'));

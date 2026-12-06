@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -161,19 +162,19 @@ describe('SensorListPlugin click helpers', () => {
 
     it('draws sensor lines only for a selected satellite', () => {
       const create = vi.spyOn(ServiceLocator.getLineManager(), 'createSensorsToSatFovOnly').mockImplementation(() => undefined);
-      const getPlugin = vi.spyOn(PluginRegistry, 'getPlugin');
+      const getPlugin = vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject');
 
       getPlugin.mockReturnValue(null as never);
       SensorListPlugin['showSensorsInFov_']();
       expect(create).not.toHaveBeenCalled();
 
-      getPlugin.mockReturnValue({ getSelectedSat: () => ({ isSatellite: () => false }) } as never);
+      getPlugin.mockReturnValue({ isSatellite: () => false } as never);
       SensorListPlugin['showSensorsInFov_']();
       expect(create).not.toHaveBeenCalled();
 
       const sat = { isSatellite: () => true };
 
-      getPlugin.mockReturnValue({ getSelectedSat: () => sat } as never);
+      getPlugin.mockReturnValue(sat as never);
       SensorListPlugin['showSensorsInFov_']();
       expect(create).toHaveBeenCalledWith(sat);
     });

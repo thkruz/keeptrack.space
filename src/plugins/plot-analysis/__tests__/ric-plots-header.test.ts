@@ -1,7 +1,10 @@
 /* eslint-disable dot-notation */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { RicPlot } from '@app/plugins/plot-analysis/ric-plots';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -22,27 +25,26 @@ describe('RicPlot header, disabled reason and orbit selector', () => {
 
   describe('getDisabledReason', () => {
     it('asks for a primary satellite first', () => {
-      p().selectSatManager_.selectedSat = -1;
+      SatSelection.getInstance().selectedSat = -1;
 
       expect(plugin.getDisabledReason()).toMatch(/\S/u);
       expect(plugin.getDisabledReason()).not.toBeNull();
     });
 
     it('asks for a secondary when only the primary is selected', () => {
-      p().selectSatManager_.selectedSat = 5;
-      p().selectSatManager_.secondarySatObj = null;
+      SatSelection.getInstance().selectedSat = 5;
+      mockSelection({ secondarySatObj: null });
       const first = plugin.getDisabledReason();
 
-      p().selectSatManager_.selectedSat = -1;
+      SatSelection.getInstance().selectedSat = -1;
 
       expect(first).not.toBeNull();
       expect(first).not.toBe(plugin.getDisabledReason());
     });
 
     it('is null when both satellites are selected', () => {
-      p().selectSatManager_.selectedSat = 5;
-      p().selectSatManager_.secondarySatObj = { id: 6 };
-
+      SatSelection.getInstance().selectedSat = 5;
+      mockSelection({ secondarySatObj: { id: 6 } });
       expect(plugin.getDisabledReason()).toBeNull();
     });
   });
@@ -119,8 +121,7 @@ describe('RicPlot header, disabled reason and orbit selector', () => {
     it('writes both satellite names and numbers and the relationship assessment', () => {
       mountHeader();
       vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockReturnValue(sat('PRI', '00001') as never);
-      p().selectSatManager_.secondarySatObj = sat('SEC', '00002');
-
+      mockSelection({ secondarySatObj: sat('SEC', '00002') });
       p().updateInfo_([{ range: 12 }, { range: 30 }]);
 
       expect(document.getElementById('ric-sat-primary')?.textContent).toContain('PRI (00001)');
@@ -134,8 +135,7 @@ describe('RicPlot header, disabled reason and orbit selector', () => {
     it('omits the current range when there are no points', () => {
       mountHeader();
       vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockReturnValue(sat('PRI', '00001') as never);
-      p().selectSatManager_.secondarySatObj = sat('SEC', '00002');
-
+      mockSelection({ secondarySatObj: sat('SEC', '00002') });
       p().updateInfo_([]);
 
       expect(document.getElementById(plugin.assessmentId)?.innerHTML).not.toContain('Range now');
@@ -148,8 +148,7 @@ describe('RicPlot header, disabled reason and orbit selector', () => {
       assessment.textContent = 'old';
       assessment.dataset.relationship = 'co-orbital';
       vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockReturnValue(null as never);
-      p().selectSatManager_.secondarySatObj = null;
-
+      mockSelection({ secondarySatObj: null });
       p().updateInfo_([]);
 
       expect(document.getElementById('ric-sat-primary')?.textContent).toBe('');

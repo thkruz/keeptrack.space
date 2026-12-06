@@ -1,5 +1,7 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -17,7 +19,6 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from '@ootk/src/main';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '../watchlist/watchlist';
 import './satellite-timeline.css';
 
@@ -35,7 +36,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   readonly id = 'SatelliteTimeline';
   /** Delay that coalesces repeated clock changes into one redraw. */
   private static readonly CLOCK_JUMP_REDRAW_DELAY_MS_ = 150;
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
   optionalDependencies_ = ['WatchlistPlugin'];
   private canvas_!: HTMLCanvasElement;
   private ctx_!: CanvasRenderingContext2D;
@@ -108,7 +109,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   /** True when there is at least one row to draw: a watchlist entry or a selected satellite. */
   private hasSomethingToPlot_(): boolean {
     const watchlistLength = this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length ?? 0;
-    const selectedSat = this.requirePlugin_('SelectSatManager').selectedSat ?? -1;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     return watchlistLength > 0 || selectedSat !== -1;
   }
@@ -305,7 +306,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private onWatchlistUpdated_(watchlistList: number[]) {
-    if (watchlistList.length === 0 && this.requirePlugin_('SelectSatManager').selectedSat === -1) {
+    if (watchlistList.length === 0 && FocusTarget.getInstance().primaryId === -1) {
       this.setBottomIconToDisabled();
     } else if (this.verifySensorSelected(false)) {
       this.setBottomIconToEnabled();
@@ -333,7 +334,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const satellites =
       PluginRegistry.getPlugin(WatchlistPlugin)
         ?.getSatellites()
-        .concat(PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1)
+        .concat(FocusTarget.getInstance().primaryId)
         .filter((sat, index, list) => sat !== -1 && list.indexOf(sat) === index) ?? []; // A selected satellite on the watchlist is one row
 
     return satellites;
@@ -563,7 +564,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
         timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
         timeManagerInstance.calculateSimulationTime();
-        this.requirePlugin_('SelectSatManager').selectSat(satellitePass.satellite.id);
+        SatSelection.getInstance().select(satellitePass.satellite.id);
       }
     });
   }

@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation, @typescript-eslint/no-explicit-any */
+
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -6,6 +7,7 @@ import { t7e } from '@app/locales/keys';
 import { HELP_ICON_CLASS, PHONE_QUERY, watchPhoneHelpIcons } from '@app/plugins/sat-info-box/phone-help-icons';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -140,7 +142,7 @@ describe('SatInfoBox gate coverage', () => {
 
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ secondarySatObj: secondary } as never);
+      mockSelection({ secondarySatObj: secondary });
 
       return { writeText, toast };
     };

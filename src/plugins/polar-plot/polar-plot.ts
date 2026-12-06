@@ -1,7 +1,8 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +17,6 @@ import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
 import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { findPolarPasses, PolarPass } from './polar-plot-pass';
 import { drawPolarChart, PolarChartLabels } from './polar-plot-renderer';
 import './polar-plot.css';
@@ -42,10 +42,7 @@ const SIZE_PRESETS: SizePreset[] = [
 export class PolarPlotPlugin extends KeepTrackPlugin {
   readonly id = 'PolarPlotPlugin';
   private lastActionKey_ = '';
-  dependencies_ = ['SelectSatManager'];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
 
   /** Days to look ahead when collecting upcoming passes. */
   private readonly windowDays_ = 3;
@@ -195,7 +192,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private togglePolarPlot_(): void {
-    if ((this.requirePlugin_('SelectSatManager').selectedSat ?? '-1') === '-1') {
+    if ((FocusTarget.getInstance().primaryId ?? '-1') === '-1') {
       return;
     }
 
@@ -241,7 +238,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   /** Achievement signal: a pass was plotted for the selected sat/sensor. Once per sat+sensor pair. */
   private emitActionUsed_(): void {
     const sensor = ServiceLocator.getSensorManager().getSensor();
-    const sat = this.selectSatManager_.getSelectedSat();
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const sensorId = sensor?.objName ?? sensor?.name;
 
     if (this.passes_.length === 0 || !sensorId || !sat) {
@@ -259,7 +256,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   /** Finds the current and upcoming passes for the selected satellite/sensor. */
   private computePasses_(): PolarPass[] {
     const sensor = ServiceLocator.getSensorManager().getSensor();
-    const sat = this.selectSatManager_.getSelectedSat() as Satellite;
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!sensor?.isSensor() || !sat?.isSatellite()) {
       return [];
@@ -318,7 +315,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const sat = this.selectSatManager_.getSelectedSat() as Satellite;
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     drawPolarChart(ctx, pass, {
       labels: this.buildLabels_(sat, this.passes_, this.currentIndex_),
@@ -425,7 +422,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     }
 
     const preset = SIZE_PRESETS.find((p) => p.id === this.selectedSizeId_) ?? SIZE_PRESETS[0];
-    const sat = this.selectSatManager_.getSelectedSat() as Satellite;
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     return this.renderPassToCanvas_(pass, this.buildLabels_(sat, this.passes_, this.currentIndex_), preset.w, preset.h);
   }
@@ -462,7 +459,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const polarSat = this.selectSatManager_.getSelectedSat() as Satellite;
+    const polarSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
     const link = document.createElement('a');
 
     link.href = canvas.toDataURL('image/png'); // logo drawn in renderPassToCanvas_
@@ -500,7 +497,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
       sat = id !== null ? (catalog.getObject(id) as Satellite) : null;
     } else {
-      sat = this.selectSatManager_.getSelectedSat() as Satellite;
+      sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
     }
 
     return sat;

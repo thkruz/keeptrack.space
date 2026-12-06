@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -11,7 +12,7 @@ import globePng from '@public/img/icons/globe.png';
 export class EarthCenteredView extends KeepTrackPlugin {
   readonly id = 'EarthCenteredView';
   dependencies_: string[] = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   getBottomIconConfig(): IBottomIconConfig {
     return {
@@ -60,7 +61,7 @@ export class EarthCenteredView extends KeepTrackPlugin {
   }
 
   bottomIconCallback = (): void => {
-    this.optionalPlugin_('SelectSatManager')?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
     ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     ServiceLocator.getMainCamera().cameraType = CameraType.FIXED_TO_EARTH;
     this.setBottomIconToSelected();

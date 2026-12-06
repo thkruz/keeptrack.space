@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -8,6 +9,7 @@ import { getEl } from '@app/engine/utils/get-el';
 import { SatelliteSwath } from '@app/plugins/satellite-swath/satellite-swath';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +33,7 @@ describe('SatelliteSwath gates', () => {
     p = plugin as unknown as Priv;
     websiteInit(plugin);
     selected = defaultSat;
-    PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat = () => selected as never;
+    mockSelection({ getSelectedSat: () => selected as never });
     settingsManager.isDrawSwath = false;
   });
 

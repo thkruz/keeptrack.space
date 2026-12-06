@@ -4,6 +4,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TransponderChannelData } from '@app/plugins/transponder-channel-data/transponder-channel-data';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -15,9 +16,7 @@ describe('TransponderChannelData gates y2', () => {
   let load: ReturnType<typeof vi.fn>;
 
   const withSelected = (obj: unknown) => {
-    const real = PluginRegistry.getPluginById.bind(PluginRegistry);
-
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((ctor: unknown) => (ctor === 'SelectSatManager' ? { primarySatObj: obj } : real(ctor as never))) as never);
+    mockSelection({ selectedSat: obj ? 0 : -1, primarySatObj: obj });
   };
   const channelSat = (id = 5) => ({ id, isSatellite: () => true, sccNum: '00001' });
 

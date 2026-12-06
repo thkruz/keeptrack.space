@@ -24,6 +24,7 @@
  */
 
 import { getHostLabel, getStationModule } from '@app/app/data/station-modules';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -90,7 +91,7 @@ export const formatListAge = (generatedAt: Date, now = Date.now(), locale?: stri
 export class MostTracked extends KeepTrackPlugin {
   readonly id = 'MostTracked';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
   /** Uses the base plugin's offline handling: the icon is disabled or hidden while offline. */
   requiresInternet = true;
 
@@ -563,7 +564,7 @@ export class MostTracked extends KeepTrackPlugin {
       return;
     }
 
-    this.optionalPlugin_('SelectSatManager')?.selectSat(id);
+    SatSelection.getInstance().select(id);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
   }
 }

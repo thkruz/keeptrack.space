@@ -1,10 +1,13 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { settingsManager } from '@app/settings/settings';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analysisChapter } from '../chapters/chapter-analysis';
@@ -83,6 +86,7 @@ describe('onboarding chapters', () => {
   beforeEach(() => {
     setupStandardEnvironment();
     PluginRegistry.unregisterAllPlugins();
+    vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     settingsManager.isDisableLoginGate = false;
     document.body.innerHTML = '';
     mountDom();
@@ -142,7 +146,7 @@ describe('onboarding chapters', () => {
       expect(stepById(steps, 'a1-advanced-search').advanceOn?.predicate?.('q', 0)).toBe(false);
       const select = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: -1, selectSat: select } as never);
+      mockSelection({ selectedSat: -1, selectSat: select });
       stepById(steps, 'a3-polar-plot').beforeEnter?.();
       expect(select).toHaveBeenCalledWith(7);
       expect(sensorManager.setSensor).toHaveBeenCalledWith(sensors.CODSFS);
@@ -151,7 +155,7 @@ describe('onboarding chapters', () => {
     it('polar plot leaves an existing selection and sensor alone', () => {
       const select = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 3, selectSat: select } as never);
+      mockSelection({ selectedSat: 3, selectSat: select });
       sensorManager.isSensorSelected.mockReturnValue(true);
       analysisChapter
         .buildSteps(null)
@@ -210,14 +214,13 @@ describe('onboarding chapters', () => {
 
     it('s7 selects the ISS only when nothing is selected', () => {
       const select = vi.fn();
-      const plugin = { selectedSat: -1, selectSat: select };
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(plugin as never);
+      mockSelection({ selectedSat: -1, selectSat: select });
       const s7 = stepById(sensorsChapter.buildSteps(null), 's7-multi-look-angles');
 
       s7.beforeEnter?.();
       expect(select).toHaveBeenCalledTimes(1);
-      plugin.selectedSat = 4;
+      FocusTarget.getInstance().setPrimaryId(4);
       s7.beforeEnter?.();
       expect(select).toHaveBeenCalledTimes(1);
     });
@@ -307,7 +310,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 12, selectSat: select } as never);
+      mockSelection({ selectedSat: 12, selectSat: select });
       w2().actionButton?.action();
       expect(select).not.toHaveBeenCalled();
       expect(addSat).toHaveBeenCalledWith(12);
@@ -319,7 +322,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: -1, selectSat: select } as never);
+      mockSelection({ selectedSat: -1, selectSat: select });
       w2().actionButton?.action();
       expect(select).toHaveBeenCalledWith(7);
       expect(addSat).not.toHaveBeenCalled();
@@ -328,7 +331,7 @@ describe('onboarding chapters', () => {
     it('tolerates a missing watchlist plugin or selection manager', () => {
       const select = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 3, selectSat: select } as never);
+      mockSelection({ selectedSat: 3, selectSat: select });
       PluginRegistry.unregisterAllPlugins();
       expect(() => w2().actionButton?.action()).not.toThrow();
       expect(select).not.toHaveBeenCalled();
@@ -336,30 +339,22 @@ describe('onboarding chapters', () => {
 
     it('adds the ISS after selecting it for the user', () => {
       const addSat = vi.fn();
-      const manager = {
-        selectedSat: -1,
-        selectSat: vi.fn((id: number) => {
-          manager.selectedSat = id;
-        }),
-      };
+      const selectSat = vi.fn((id: number) => FocusTarget.getInstance().setPrimaryId(id));
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistPlugin', addSat } as unknown as KeepTrackPlugin);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(manager as never);
+      mockSelection({ selectedSat: -1, selectSat });
       w2().actionButton?.action();
-      expect(manager.selectSat).toHaveBeenCalledWith(7);
+      expect(selectSat).toHaveBeenCalledWith(7);
       expect(addSat).toHaveBeenCalledWith(7);
     });
 
-    it('does nothing without a selection manager or an addSat hook', () => {
-      const getPlugin = vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
-
+    it('does nothing without an addSat hook', () => {
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistPlugin' } as unknown as KeepTrackPlugin);
       expect(() => w2().actionButton?.action()).not.toThrow();
-      getPlugin.mockReturnValue({ selectedSat: 5, selectSat: vi.fn() } as never);
+      mockSelection({ selectedSat: 5, selectSat: vi.fn() });
       expect(() => w2().actionButton?.action()).not.toThrow();
-      expect(PluginRegistry.getPlugin).toHaveBeenCalled();
     });
 
     it('w2 advances once the watchlist has entries', () => {
@@ -377,7 +372,7 @@ describe('onboarding chapters', () => {
       expect(w1.target?.()).toBe(document.getElementById('search-holder'));
       document.getElementById('search-holder')?.remove();
       expect(w1.target?.()).toBeNull();
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat: select } as never);
+      mockSelection({ selectSat: select });
       w1.actionButton?.action();
       expect(select).toHaveBeenCalledWith(7);
     });

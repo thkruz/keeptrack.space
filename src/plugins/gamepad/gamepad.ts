@@ -1,15 +1,14 @@
 /* eslint-disable no-console */
 /* eslint-disable class-methods-use-this */
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { t7e } from '@app/locales/keys';
 import { Radians } from '@ootk/src/main';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
 export class GamepadPlugin {
   readonly id = 'GamepadPlugin';
@@ -171,7 +170,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('A');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(ServiceLocator.getHoverManager().hoveringSat);
+    SatSelection.getInstance().select(ServiceLocator.getHoverManager().hoveringSat);
   }
 
   private btnB_() {
@@ -179,7 +178,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('B');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
     ServiceLocator.getMainCamera().state.zoomTarget = 0.8;
   }
 
@@ -211,7 +210,7 @@ export class GamepadPlugin {
     }
     console.log('Left Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectPrevSat();
+    SatSelection.getInstance().selectPrev();
   }
 
   private btnRightBumper_() {
@@ -220,7 +219,7 @@ export class GamepadPlugin {
     }
     console.log('Right Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectNextSat();
+    SatSelection.getInstance().selectNext();
   }
 
   private btnHome_() {

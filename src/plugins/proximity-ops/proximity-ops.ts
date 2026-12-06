@@ -1,7 +1,9 @@
 import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -20,7 +22,6 @@ import { CatalogSource, Satellite, Seconds } from '@ootk/src/main';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
 import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import {
   buildRpoCsvRow,
@@ -84,14 +85,11 @@ interface ProximityOpsSettings {
 
 export class ProximityOps extends KeepTrackPlugin {
   readonly id = 'ProximityOps';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
 
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
   private readonly timeManagerInstance = ServiceLocator.getTimeManager()!;
-  private get selectSatManagerInstance(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
   private readonly catalogManagerInstance = ServiceLocator.getCatalogManager()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
@@ -1132,12 +1130,12 @@ export class ProximityOps extends KeepTrackPlugin {
     jumpToTca(new Date(event.date).getTime());
 
     // Set the secondary first so that the primary shows secondary info in the sat-info-box
-    this.selectSatManagerInstance.setSecondarySat(event.sat2Id);
-    this.selectSatManagerInstance.selectSat(event.sat1Id);
+    SatSelection.getInstance().setSecondary(event.sat2Id);
+    SatSelection.getInstance().select(event.sat1Id);
 
     const uiManagerInstance = ServiceLocator.getUiManager();
 
-    const primary = this.selectSatManagerInstance.primarySatObj as Satellite | null;
+    const primary = SatSelection.getInstance().primarySatObj as Satellite | null;
 
     if (!settingsManager.isOrbitCruncherInEcf && (primary?.perigee ?? 0) > 6000) {
       uiManagerInstance.toast(t7e('plugins.ProximityOps.geoOrbitsEcf'), ToastMsgType.normal);
@@ -1170,7 +1168,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * is turned off.
    */
   private useCurrentSatellite_(): void {
-    const satellite = this.selectSatManagerInstance.getSelectedSat() as Satellite;
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!satellite?.isSatellite()) {
       ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.noSatSelected'), ToastMsgType.caution, true);
@@ -1187,7 +1185,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * fills the NORAD ID, or a "not supported" note for VIMPEL objects.
    */
   private updateNoradId_() {
-    const satellite = this.requirePlugin_('SelectSatManager').getSelectedSat() as Satellite;
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!satellite?.isSatellite()) {
       return;

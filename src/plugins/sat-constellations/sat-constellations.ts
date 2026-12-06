@@ -1,5 +1,6 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -66,7 +67,7 @@ interface FilterCriteria {
 
 export class SatConstellations extends KeepTrackPlugin {
   readonly id = 'SatConstellations';
-  dependencies_: string[] = ['SelectSatManager'];
+  dependencies_: string[] = [];
 
   private readonly additionalConstellations_: ConstellationDef[] = [];
   private selectedGroupName_: string | null = null;
@@ -456,7 +457,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
 
-    this.requirePlugin_('SelectSatManager').selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     const sats = groupManagerInstance.groupList[groupName].ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
@@ -643,7 +644,7 @@ export class SatConstellations extends KeepTrackPlugin {
       const satId = tr?.dataset.satId;
 
       if (satId) {
-        this.requirePlugin_('SelectSatManager').selectSat(parseInt(satId));
+        SatSelection.getInstance().select(parseInt(satId));
       }
     });
   }

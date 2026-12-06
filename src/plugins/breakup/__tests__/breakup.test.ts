@@ -1,11 +1,15 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
+
 import { SatMath } from '@app/app/analysis/sat-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Kilometers, Satellite, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment, standardSelectSat } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -44,7 +48,7 @@ describe('Breakup_class', () => {
 
       websiteInit(breakupPlugin);
 
-      vi.spyOn(breakupPlugin['selectSatManager_'], 'getSelectedSat').mockReturnValue({
+      vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({
         isSatellite: () => false,
       } as any);
 
@@ -68,7 +72,7 @@ describe('Breakup_class', () => {
         isSatellite: () => true,
       });
 
-      vi.spyOn(breakupPlugin['selectSatManager_'], 'getSelectedSat').mockReturnValue(mockSat);
+      mockSelection({ getSelectedSat: () => mockSat });
       const closeSpy = vi.spyOn(breakupPlugin, 'closeSideMenu');
       const disableSpy = vi.spyOn(breakupPlugin, 'setBottomIconToDisabled');
 
@@ -88,7 +92,7 @@ describe('Breakup_class', () => {
         isSatellite: () => true,
       });
 
-      vi.spyOn(breakupPlugin['selectSatManager_'], 'getSelectedSat').mockReturnValue(mockSat);
+      mockSelection({ getSelectedSat: () => mockSat });
       breakupPlugin['isMenuButtonActive'] = true;
 
       breakupPlugin.onBottomIconClick();
@@ -261,7 +265,7 @@ describe('Breakup_class', () => {
         sccNum: '12345',
       };
 
-      vi.spyOn(breakupPlugin['selectSatManager_'], 'getSelectedSat').mockReturnValue(mockSat as any);
+      mockSelection({ getSelectedSat: () => mockSat as any });
       breakupPlugin['isMenuButtonActive'] = false;
 
       const initialValue = (<HTMLInputElement>document.getElementById('hc-scc')).value;
@@ -276,7 +280,7 @@ describe('Breakup_class', () => {
 
       websiteInit(breakupPlugin);
 
-      vi.spyOn(breakupPlugin['selectSatManager_'], 'getSelectedSat').mockReturnValue({
+      vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({
         isSatellite: () => false,
       } as any);
 

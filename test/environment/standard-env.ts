@@ -10,6 +10,7 @@ import { UiManager } from '@app/app/ui/ui-manager';
 import { SoundManager } from '@app/engine/audio/sound-manager';
 import { Camera } from '@app/engine/camera/camera';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -53,6 +54,7 @@ export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlu
   };
   EventBus.getInstance().unregisterAllEvents();
   FocusTarget.getInstance().reset();
+  SatSelection.reset();
   PluginRegistry.unregisterAllPlugins();
   // eslint-disable-next-line dot-notation
   KeepTrack['setContainerElement']();

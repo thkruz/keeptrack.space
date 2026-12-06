@@ -19,9 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -39,7 +40,6 @@ import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plu
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './satellite-fov.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
@@ -47,7 +47,7 @@ const SAT_FOV_TABS_ID = 'sat-fov-tabs';
 
 export class SatelliteFov extends KeepTrackPlugin {
   readonly id = 'SatelliteFov';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
   bottomIconImg = satelliteFovPng;
@@ -395,7 +395,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private toggleFovCone_() {
-    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (currentSat) {
       const coneFactory = ServiceLocator.getScene().coneFactory;
@@ -415,9 +415,8 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private toggleSatToSatCone_() {
-    const selectSatManager = this.requirePlugin_('SelectSatManager');
-    const currentSat = selectSatManager.getSelectedSat();
-    const secondarySat = selectSatManager.secondarySatObj;
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
 
     if (!currentSat || !secondarySat) {
       return;
@@ -449,7 +448,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private handleUseSecondarySat_() {
-    const secondarySat = this.requirePlugin_('SelectSatManager').secondarySatObj;
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
 
     if (!secondarySat) {
@@ -502,7 +501,7 @@ export class SatelliteFov extends KeepTrackPlugin {
 
   private handleCreateSatToSat_() {
     const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
-    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!currentSat) {
       toast(l('errorMsgs.selectSourceFirst'), ToastMsgType.caution);
@@ -556,7 +555,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       ] as [number, number, number, number],
     };
 
-    const currentSat = this.requirePlugin_('SelectSatManager').getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const coneFactory = ServiceLocator.getScene().coneFactory;
 
     if (currentSat) {
@@ -662,7 +661,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private static renderEarthCenterConeRow_(mesh: ConeMesh): string {
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const isSelected = currentSat && mesh.obj.id === currentSat.id;
     const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${escapeHtml(mesh.obj.name)}</span>` : html`<span>${escapeHtml(mesh.obj.name)}</span>`;
 
@@ -679,7 +678,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private static renderSatToSatConeRow_(mesh: ConeMesh): string {
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const isSelected = currentSat && mesh.obj.id === currentSat.id;
     const sourceName = mesh.obj.name;
     const targetName = mesh.targetObj?.name ?? t7e('Common.unknown');
@@ -725,7 +724,7 @@ export class SatelliteFov extends KeepTrackPlugin {
           return;
         }
 
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+        SatSelection.getInstance().select(id);
       });
     });
   }

@@ -1,9 +1,11 @@
 /* eslint-disable dot-notation */
+
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/locales/keys';
 import { Inc2AltPlots } from '@app/plugins/plot-analysis/inc2alt';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import * as echarts from 'echarts';
@@ -273,7 +275,7 @@ describe('Inc2AltPlots_class', () => {
       const plugin = new Inc2AltPlots();
       const selectSat = vi.fn();
 
-      Object.defineProperty(plugin, 'selectSatManager_', { value: { selectSat } as never, configurable: true });
+      mockSelection({ selectSat });
       plugin['isMenuButtonActive'] = active;
 
       return { plugin, selectSat };

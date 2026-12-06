@@ -6,6 +6,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { CreateSat } from '@app/plugins/create-sat/create-sat';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -102,7 +103,7 @@ describe('CreateSat advanced tools wiring', () => {
       const selectSat = vi.fn();
       const select = { selectedSat: 5, selectSat };
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(select as never);
+      mockSelection(select);
       quietSpy(ServiceLocator.getUiManager(), 'doSearch');
       quietSpy(ServiceLocator.getUiManager(), 'toast');
 

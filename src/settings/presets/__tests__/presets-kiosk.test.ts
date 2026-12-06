@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -36,6 +37,7 @@ const installFakes = () => {
   vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ tempTransColor: [9, 9, 9, 9] } as never);
   vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((id: string) => (id === 'TimeMachine' ? tm : { selectSat })) as never);
+  vi.spyOn(FocusTarget.getInstance(), 'requestSelect').mockImplementation(((...args: unknown[]) => selectSat(...args)) as never);
   const root = document.createElement('div');
 
   document.body.appendChild(root);

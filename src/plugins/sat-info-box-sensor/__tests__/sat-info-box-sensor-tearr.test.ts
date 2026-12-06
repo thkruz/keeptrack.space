@@ -9,6 +9,7 @@ import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { StereoMap } from '@app/plugins/stereo-map/stereo-map';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -131,7 +132,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
 
       vi.spyOn(SatMath, 'getEci').mockReturnValue({ position: { x: 0, y: 0, z: 0 } } as never);
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
 
       expect(call({ position: undefined, sccNum: '25544' })).toBe(true);
       expect(toast).toHaveBeenCalledTimes(1);
@@ -142,7 +143,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
     it('rejects when the recomputed position is missing altogether', () => {
       vi.spyOn(SatMath, 'getEci').mockReturnValue({ position: undefined } as never);
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast: vi.fn() } as never);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat: vi.fn() } as never);
+      mockSelection({ selectSat: vi.fn() });
 
       expect(call({ position: undefined, sccNum: '1' })).toBe(true);
     });
@@ -279,7 +280,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
       document.body.insertAdjacentHTML('beforeend', '<div id="sat-nextpass"></div>');
       vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(true);
       ServiceLocator.getSensorManager().currentSensors = [{ objName: 'Sensor A' } as never];
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 5 } as never);
+      mockSelection({ selectedSat: 5 });
       vi.spyOn(p(), 'calculateNextPassText_').mockReturnValue('2021-05-06 07:08:09');
       const write = vi.spyOn(p(), 'writeNextPassRow_').mockImplementation(() => undefined);
 
@@ -294,7 +295,7 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
     it('keeps a non-time answer as plain text', () => {
       vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(true);
       ServiceLocator.getSensorManager().currentSensors = [{ objName: 'Sensor A' } as never];
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 5 } as never);
+      mockSelection({ selectedSat: 5 });
       vi.spyOn(p(), 'calculateNextPassText_').mockReturnValue('No Passes in 2 Days');
 
       p().nextPassPending_ = job;

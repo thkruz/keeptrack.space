@@ -1,4 +1,5 @@
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -15,7 +16,6 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import wifiFindPng from '@public/img/icons/wifi-find.png';
 import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
 import './short-term-fences.css';
@@ -25,10 +25,7 @@ const l = (key: string): string => t7e(`plugins.ShortTermFences.${key}` as Param
 
 export class ShortTermFences extends KeepTrackPlugin {
   readonly id = 'ShortTermFences';
-  dependencies_: string[] = ['SatInfoBox', 'SelectSatManager'];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_: string[] = ['SatInfoBox'];
   /** Monotonic counter so each fence gets a stable, unique STF-N name. */
   private stfCounter_ = 0;
 
@@ -420,13 +417,7 @@ export class ShortTermFences extends KeepTrackPlugin {
 
     const now = ServiceLocator.getTimeManager().simulationTimeObj;
 
-    if (!this.selectSatManager_) {
-      errorManagerInstance.warn(l('errorMsgs.noSelectSatManager'));
-
-      return;
-    }
-
-    const rae = eci2rae(now, this.selectSatManager_.primarySatObj.position, sensorManagerInstance.currentSensors[0]);
+    const rae = eci2rae(now, SatSelection.getInstance().primarySatObj.position, sensorManagerInstance.currentSensors[0]);
 
     (<HTMLInputElement>getEl('stf-az')).value = rae.az.toFixed(1);
     (<HTMLInputElement>getEl('stf-el')).value = rae.el.toFixed(1);

@@ -14,6 +14,7 @@ import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
 import { WatchlistOverlay } from '@app/plugins/watchlist/watchlist-overlay';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -397,7 +398,7 @@ describe('WatchlistOverlay gaps', () => {
   it('uiManagerFinal selects the satellite of a clicked entry only', () => {
     const select = vi.fn();
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat: select } as never);
+    mockSelection({ selectSat: select });
     WatchlistOverlay.uiManagerFinal();
     const content = getEl('info-overlay-content')!;
 

@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -61,7 +62,7 @@ export const localizeBreakupEvent = (event: BreakupEvent): BreakupEvent => {
 export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'BreakupAnalysis';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   protected selectedEventId_: string | null = null;
   protected debrisResults_: Satellite[] = [];
@@ -605,7 +606,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       const satId = catalogManager.sccNum2Id(scc);
 
       if (satId !== null) {
-        this.optionalPlugin_('SelectSatManager')?.selectSat(satId);
+        SatSelection.getInstance().select(satId);
       }
     }
   }
@@ -655,7 +656,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     const satId = ServiceLocator.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
 
     if (satId !== null) {
-      this.optionalPlugin_('SelectSatManager')?.selectSat(satId);
+      SatSelection.getInstance().select(satId);
     } else {
       ServiceLocator.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.parentNotFound' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
     }

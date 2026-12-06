@@ -1,9 +1,11 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { buildBasicsSteps, isSatSelected, isSensorSelected, selectIssForUser, sideMenuTarget } from '@app/plugins/onboarding/tour-steps';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +23,7 @@ describe('tour-steps target and state helpers', () => {
   beforeEach(() => {
     setupStandardEnvironment();
     PluginRegistry.unregisterAllPlugins();
+    vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     document.body.innerHTML = '';
   });
 
@@ -51,13 +54,9 @@ describe('tour-steps target and state helpers', () => {
 
   describe('isSatSelected', () => {
     it('is true only for a non-negative selection', () => {
-      const plugin = { selectedSat: 5 };
-      const spy = vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(plugin as never);
-
+      FocusTarget.getInstance().setPrimaryId(5);
       expect(isSatSelected()).toBe(true);
-      plugin.selectedSat = -1;
-      expect(isSatSelected()).toBe(false);
-      spy.mockReturnValue(null as never);
+      FocusTarget.getInstance().setPrimaryId(-1);
       expect(isSatSelected()).toBe(false);
     });
   });
@@ -81,7 +80,7 @@ describe('tour-steps target and state helpers', () => {
 
     beforeEach(() => {
       select.mockReset();
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SelectSatManager ? { selectSat: select } : null)) as never);
+      mockSelection({ selectSat: select });
     });
 
     it('does nothing without a catalog', () => {
@@ -152,9 +151,9 @@ describe('tour-steps target and state helpers', () => {
       box.style.display = 'none';
       expect(b5.target?.()).toBeNull();
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getSats: () => [{ id: 1 }] } as never);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: -1 } as never);
+      mockSelection({ selectedSat: -1 });
       expect(b5.isAvailable?.()).toBe(false);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat: 2 } as never);
+      mockSelection({ selectedSat: 2 });
       expect(b5.isAvailable?.()).toBe(true);
     });
 
@@ -176,7 +175,7 @@ describe('tour-steps target and state helpers', () => {
     it('the Do it for me action selects a satellite', () => {
       const select = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat: select } as never);
+      mockSelection({ selectSat: select });
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ sccNum2Id: () => 3 } as never);
       step('b4-select').actionButton?.action();
       expect(select).toHaveBeenCalledWith(3);

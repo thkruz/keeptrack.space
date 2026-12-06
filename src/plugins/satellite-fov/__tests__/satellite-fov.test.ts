@@ -1,9 +1,11 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { SatelliteFov } from '@app/plugins/satellite-fov/satellite-fov';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -51,7 +53,7 @@ describe('SatelliteFov_satToSat_sccNumForms', () => {
     plugin = new SatelliteFov();
     websiteInit(plugin);
     // A source sat must be selected for the handler to reach the lookup.
-    PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat = () => defaultSat as any;
+    mockSelection({ getSelectedSat: () => defaultSat as any });
     // Return null so the handler short-circuits at "target not found" without
     // building real cones; we only assert what the spy received.
     sccNumSpy = vi.fn().mockReturnValue(null);

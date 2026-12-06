@@ -20,7 +20,8 @@
  */
 
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -76,7 +77,7 @@ const PRESET_LABEL_KEYS: Record<SwathPresetId, string> = { 'hr-eo': 'presets.hrE
  */
 export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SatelliteSwath';
-  dependencies_ = ['SelectSatManager'];
+  dependencies_ = [];
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
 
@@ -320,7 +321,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   }
 
   private getSelectedSatellite_(): Satellite | null {
-    const obj = this.requirePlugin_('SelectSatManager').getSelectedSat();
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     return obj instanceof Satellite ? obj : null;
   }

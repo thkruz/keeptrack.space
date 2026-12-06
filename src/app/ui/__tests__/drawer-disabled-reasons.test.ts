@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/locales/keys';
@@ -30,7 +31,7 @@ describe('drawer disabled reasons (#193 F2)', () => {
   ])('%s explains a selection without a TLE', (_name, make) => {
     const plugin = make() as Breakup | EditSat;
 
-    vi.spyOn((plugin as unknown as { selectSatManager_: SelectSatManager }).selectSatManager_, 'getSelectedSat').mockReturnValue(nonTleObject as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(nonTleObject as never);
     expect(plugin.getDisabledReason()).toBe(t7e('pluginDrawer.reasonSelectTleSatellite'));
   });
 
@@ -40,7 +41,7 @@ describe('drawer disabled reasons (#193 F2)', () => {
   ])('%s has no own reason when nothing is selected (base text covers it)', (_name, make) => {
     const plugin = make() as Breakup | EditSat;
 
-    vi.spyOn((plugin as unknown as { selectSatManager_: SelectSatManager }).selectSatManager_, 'getSelectedSat').mockReturnValue(null as never);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null as never);
     expect(plugin.getDisabledReason()).toBeNull();
   });
 

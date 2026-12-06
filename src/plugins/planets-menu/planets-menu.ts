@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -40,7 +41,7 @@ import './planets-menu.css';
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
   dependencies_ = [];
-  optionalDependencies_ = ['SelectSatManager'];
+  optionalDependencies_ = [];
 
   private t_(key: string): string {
     return t7e(`plugins.PlanetsMenuPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -331,7 +332,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const camera = ServiceLocator.getMainCamera();
 
     ServiceLocator.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
-    this.optionalPlugin_('SelectSatManager')?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     /*
      * Freeze the view that is on screen before the scene re-centers, so the camera blends across
@@ -397,6 +398,18 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.checkPlanetsDisabledState_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.syncActiveBody_.bind(this));
+    this.listenForSelection_();
+  }
+
+  /** Selection (SatSelection) routes planet dots here and tells us when it recentres on Earth. */
+  private listenForSelection_(): void {
+    EventBus.getInstance().on(EventBusEvent.planetSelected, (body: SolarBody) => this.changePlanet(body));
+    EventBus.getInstance().on(EventBusEvent.earthCenteredForSelection, (wasOffEarth: boolean) => {
+      if (wasOffEarth) {
+        this.clearHeliocentricOrbits();
+      }
+      this.setAllPlanetsDotSize(0);
+    });
   }
 
   private uiManagerFinal_(): void {

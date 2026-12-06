@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -5,6 +6,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SatelliteFov } from '@app/plugins/satellite-fov/satellite-fov';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -21,7 +23,7 @@ describe('SatelliteFov pluginActionUsed', () => {
     setupStandardEnvironment([SelectSatManager]);
     plugin = new SatelliteFov();
     websiteInit(plugin);
-    PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat = () => defaultSat as never;
+    mockSelection({ getSelectedSat: () => defaultSat as never });
     cone = null;
     generateMesh.mockClear();
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({

@@ -4,9 +4,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -234,7 +234,7 @@ describe('CatalogLoader gates x7', () => {
       vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue(hover as Any);
       vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dots);
       vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(colors as Any);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SelectSatManager ? selectSat : null)) as Any);
+      mockSelection({ selectSat: selectSat.selectSat });
       parse = vi.spyOn(CatalogLoader, 'parse').mockResolvedValue(undefined as Any);
     });
 
@@ -269,10 +269,10 @@ describe('CatalogLoader gates x7', () => {
       await expect(arg.vimpelCatalog).resolves.toBe(vimpel);
     });
 
-    it('skips the selection reset when there is no select-sat plugin', async () => {
-      (PluginRegistry.getPlugin as Any).mockReturnValue(null);
+    it('deselects exactly once through SatSelection, with no select-sat plugin needed, and still parses', async () => {
       await CatalogLoader.reloadCatalogFromData([]);
-      expect(selectSat.selectSat).not.toHaveBeenCalled();
+      expect(selectSat.selectSat).toHaveBeenCalledTimes(1);
+      expect(selectSat.selectSat).toHaveBeenCalledWith(-1);
       expect(parse).toHaveBeenCalledTimes(1);
     });
 

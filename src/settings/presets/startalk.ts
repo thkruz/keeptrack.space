@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
@@ -127,7 +128,7 @@ export const starTalk = (settingsManager: SettingsManager) => {
     settingsManager.loopTimeMachine = true; // Loop through the years
 
     const startTimeMachine = () => {
-      PluginRegistry.getPluginById('SelectSatManager')?.selectSat(-1); // Deselect Any Satellites
+      FocusTarget.getInstance().requestSelect(-1); // Deselect Any Satellites
       setTimeout(() => {
         PluginRegistry.getPluginById('TimeMachine')!.historyOfSatellitesPlay(); // Start Time Machine
         ServiceLocator.getMainCamera().state.zoomTarget = 1; // Reset Zoom to Default

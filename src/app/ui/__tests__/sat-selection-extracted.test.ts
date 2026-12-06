@@ -1,22 +1,22 @@
 import { Planet } from '@app/app/objects/planet';
 import * as deepSpaceFocus from '@app/app/ui/deep-space-focus';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
-describe('SelectSatManager extracted helpers', () => {
-  let manager: SelectSatManager;
+describe('SatSelection extracted helpers', () => {
+  let manager: SatSelection;
   const m = () => manager as any;
 
   beforeEach(() => {
     setupStandardEnvironment([TopMenu]);
-    manager = new SelectSatManager();
+    manager = SatSelection.getInstance();
   });
 
   afterEach(() => {
@@ -25,7 +25,7 @@ describe('SelectSatManager extracted helpers', () => {
 
   describe('isInsideEarth_', () => {
     it('is true only for a non-Earth object at the origin', () => {
-      const check = (o: unknown) => (SelectSatManager as any).isInsideEarth_(o);
+      const check = (o: unknown) => (SatSelection as any).isInsideEarth_(o);
 
       expect(check({ name: 'X', position: { x: 0, y: 0, z: 0 } })).toBe(true);
       expect(check({ name: 'Earth', position: { x: 0, y: 0, z: 0 } })).toBe(false);
@@ -55,7 +55,7 @@ describe('SelectSatManager extracted helpers', () => {
     it('sends celestial types to changePlanet and stops', () => {
       const change = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((c: unknown) => (c === 'PlanetsMenuPlugin' ? { changePlanet: change } : null)) as never);
+      EventBus.getInstance().on(EventBusEvent.planetSelected, change);
 
       expect(m().selectByType_({ type: SpaceObjectType.MOON, name: 'Moon' })).toBe(false);
       expect(change).toHaveBeenCalledWith('Moon');
@@ -91,7 +91,7 @@ describe('SelectSatManager extracted helpers', () => {
       const planet = Object.assign(Object.create(Planet.prototype), { name: 'Voyager 1', type: SpaceObjectType.PAYLOAD });
       const scene = vi.spyOn(ServiceLocator, 'getScene');
 
-      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((c: unknown) => (c === 'PlanetsMenuPlugin' ? { changePlanet: change } : null)) as never);
+      EventBus.getInstance().on(EventBusEvent.planetSelected, change);
 
       scene.mockReturnValue({ deepSpaceSatellites: { 'Voyager 1': {} } } as never);
       expect(m().routeActiveObject_(planet)).toBe(false);

@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -30,7 +31,7 @@ interface DiscvrResponse {
 export class SatellitePhotos extends KeepTrackPlugin {
   readonly id = 'SatellitePhotos';
   requiresInternet = true;
-  protected dependencies_: string[] = ['SelectSatManager'];
+  protected dependencies_: string[] = [];
 
   /** DSCOVR (Deep Space Climate Observatory), the source of the EPIC whole-Earth images. */
   private static readonly DSCOVR_SCC = 40390;
@@ -193,7 +194,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     if (source.sccNum !== null) {
       const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
 
-      this.requirePlugin_('SelectSatManager').selectSat(id);
+      SatSelection.getInstance().select(id);
     }
 
     if (result.snap) {

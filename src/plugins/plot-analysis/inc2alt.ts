@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
@@ -9,7 +10,6 @@ import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/
 import waterfall2Png from '@public/img/icons/waterfall2.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './inc2alt.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
@@ -62,10 +62,7 @@ export interface Inc2AltFilters {
 
 export class Inc2AltPlots extends KeepTrackPlugin {
   readonly id = 'Inc2AltPlots';
-  dependencies_: string[] = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_: string[] = [];
 
   // =========================================================================
   // Plugin-specific properties
@@ -427,7 +424,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       const eventData = event.data as { id?: number };
 
       if (eventData?.id) {
-        this.selectSatManager_.selectSat(eventData.id);
+        SatSelection.getInstance().select(eventData.id);
       }
     });
 

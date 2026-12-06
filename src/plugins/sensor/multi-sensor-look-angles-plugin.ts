@@ -5,7 +5,8 @@ import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -22,7 +23,6 @@ import tableRowsPng from '@public/img/icons/table-rows.png';
 import { sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { SensorManager } from '../../app/sensors/sensorManager';
 import { ClickDragOptions, fileExcelPng, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 
@@ -32,10 +32,7 @@ const l = (key: string): string => t7e(`plugins.MultiSensorLookAnglesPlugin.${ke
 export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   readonly id = 'MultiSensorLookAnglesPlugin';
   private lastActionKey_ = '';
-  dependencies_ = [SelectSatManager.name];
-  private get selectSatManager_(): SelectSatManager {
-    return this.requirePlugin_('SelectSatManager');
-  }
+  dependencies_ = [];
   // combine sensorListSsn, sesnorListLeoLabs, and SensorListRus
   private readonly sensorList_: DetailedSensor[] = [];
   isRequireSatelliteSelected = true;
@@ -71,7 +68,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   }
 
   bottomIconCallback: () => void = () => {
-    const sat = this.selectSatManager_?.getSelectedSat();
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!sat?.isSatellite()) {
       return;
@@ -116,7 +113,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
 
     ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
-    const sccNum6 = (this.selectSatManager_?.getSelectedSat() as Satellite | undefined)?.sccNum6 ?? '000000';
+    const sccNum6 = (FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite | undefined)?.sccNum6 ?? '000000';
     const { rows, fileName } = MultiSensorLookAnglesPlugin.buildExport_(lastArray, sccNum6);
 
     this.exportXlsx_(rows, fileName);
@@ -205,7 +202,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
-      const sat = this.selectSatManager_?.getSelectedSat();
+      const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
       if (!sat?.isSatellite()) {
         return;

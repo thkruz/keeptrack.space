@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -8,6 +9,7 @@ import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { ShortTermFences } from '@app/plugins/short-term-fences/short-term-fences';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -96,7 +98,7 @@ describe('ShortTermFences_class', () => {
       expect(() => stf['stfOnObjectLinkClick_']()).not.toThrow();
 
       ServiceLocator.getCatalogManager().getObject = vi.fn().mockReturnValue(defaultSat);
-      PluginRegistry.getPlugin(SelectSatManager)!.selectSat(0);
+      SatSelection.getInstance().select(0);
       expect(() => stf['stfOnObjectLinkClick_']()).not.toThrow();
     });
   });
@@ -170,7 +172,7 @@ describe('ShortTermFences behavior', () => {
   });
 
   it('stfOnObjectLinkClick_ fills the form from the selected satellite RAE', () => {
-    p().selectSatManager_.primarySatObj = defaultSat;
+    mockSelection({ primarySatObj: defaultSat });
     vi.spyOn(stf, 'setBottomIconToSelected').mockImplementation(() => undefined);
 
     expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
@@ -183,8 +185,9 @@ describe('ShortTermFences behavior', () => {
     expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
   });
 
-  it('stfOnObjectLinkClick_ warns when there is no select-sat manager', () => {
-    Object.defineProperty(p(), 'selectSatManager_', { value: null, configurable: true });
+  it('stfOnObjectLinkClick_ does not throw when selection holds only the placeholder (the missing-manager branch is gone)', () => {
+    SatSelection.reset();
+    (p().verifySatelliteSelected as ReturnType<typeof vi.fn>).mockReturnValue(false);
 
     expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
   });

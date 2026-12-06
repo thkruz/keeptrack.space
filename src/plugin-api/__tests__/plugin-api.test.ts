@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
@@ -46,7 +47,7 @@ describe('@keeptrack/plugin-api', () => {
 
   describe('selection helpers', () => {
     it('getSelectedSat is null when nothing is selected and returns the primary object otherwise', () => {
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager)!;
+      const selectSatManager = SatSelection.getInstance();
 
       expect(getSelectedSat()).toBeNull();
 
@@ -55,7 +56,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('selectSat and selectSatByNorad delegate to SelectSatManager.selectSat', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
       const id = ServiceLocator.getCatalogManager().sccNum2Id(5);
 
       selectSat(3);
@@ -66,7 +67,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('returns null/false for a NORAD number that is not loaded', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat');
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select');
 
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(null);
       expect(findObjectIdByNorad(99999)).toBeNull();

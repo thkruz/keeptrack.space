@@ -22,7 +22,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -76,7 +78,7 @@ export interface UpdateWatchlistParams {
 export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable {
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
-  optionalDependencies_ = ['SatInfoBox', 'SelectSatManager'];
+  optionalDependencies_ = ['SatInfoBox'];
 
   private static tRmb_(key: string): string {
     return t7e(`plugins.WatchlistPlugin.rmbMenu.${key}` as Parameters<typeof t7e>[0]);
@@ -213,7 +215,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   getCommandPaletteCommands(): ICommandPaletteCommand[] {
     const label = (key: string) => t7e(`plugins.WatchlistPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
     const category = t7e('plugins.WatchlistPlugin.title' as Parameters<typeof t7e>[0]);
-    const selectedSat = () => this.optionalPlugin_('SelectSatManager')?.selectedSat ?? -1;
+    const selectedSat = () => FocusTarget.getInstance().primaryId;
 
     return [
       {
@@ -512,7 +514,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   protected addRemoveWatchlist_() {
-    const id = this.optionalPlugin_('SelectSatManager')!.selectedSat;
+    const id = FocusTarget.getInstance().primaryId;
 
     ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
     if (this.isOnWatchlist(id)) {
@@ -834,9 +836,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
   /** Selects a satellite on the globe by catalog id. */
   selectSat(id: number) {
-    const selectSatManagerInstance = this.optionalPlugin_('SelectSatManager');
-
-    selectSatManagerInstance?.selectSat(id);
+    SatSelection.getInstance().select(id);
   }
 
   /**

@@ -28,6 +28,19 @@ export enum EventBusEvent {
    * Run when the engine focus ids change (FocusTarget) with parameters (primaryId: number, secondaryId: number)
    */
   focusChanged = 'focusChanged',
+  /**
+   * Emitted by SatSelection when a planet or moon dot is selected, with parameters (body: SolarBody). The planets menu switches to it.
+   */
+  planetSelected = 'planetSelected',
+  /**
+   * Emitted by SatSelection when selecting a satellite or missile centres the view on Earth, with parameters (wasOffEarth: boolean).
+   * The planets menu drops heliocentric orbits (when wasOffEarth) and planet dot sizes.
+   */
+  earthCenteredForSelection = 'earthCenteredForSelection',
+  /**
+   * Emitted by SatSelection once when a selected object is deselected (no parameters). The sat info box hides.
+   */
+  selectionCleared = 'selectionCleared',
   onKeepTrackReady = 'onKeepTrackReady',
   updateSelectBox = 'updateSelectBox',
   onCruncherReady = 'onCruncherReady',

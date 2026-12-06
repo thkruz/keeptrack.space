@@ -1,4 +1,6 @@
 /* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ConeMeshFactory } from '@app/engine/rendering/draw-manager/cone-mesh-factory';
@@ -9,6 +11,8 @@ import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
+
+const setPrimary = (obj: unknown) => vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockImplementation((() => obj) as never);
 
 const mkCone = (id: number, name: string, targetObj?: { id: number; name: string }) => ({
   id,
@@ -41,7 +45,7 @@ describe('SatelliteFov cone management', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
   let factory: ReturnType<typeof installFactory>;
-  let sm: SelectSatManager;
+  let sm: SatSelection;
 
   beforeEach(() => {
     PluginRegistry.unregisterAllPlugins();
@@ -49,8 +53,8 @@ describe('SatelliteFov cone management', () => {
     plugin = new SatelliteFov();
     websiteInit(plugin);
     factory = installFactory();
-    sm = PluginRegistry.getPlugin(SelectSatManager)!;
-    sm.getSelectedSat = () => defaultSat as never;
+    sm = SatSelection.getInstance();
+    setPrimary(defaultSat);
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -93,7 +97,7 @@ describe('SatelliteFov cone management', () => {
     });
 
     it('does nothing when no satellite is selected', () => {
-      sm.getSelectedSat = () => null as never;
+      setPrimary(null);
 
       p().toggleFovCone_();
 
@@ -156,7 +160,7 @@ describe('SatelliteFov cone management', () => {
     it('toasts when no source satellite is selected', () => {
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
 
-      sm.getSelectedSat = () => null as never;
+      setPrimary(null);
       p().handleCreateSatToSat_();
 
       expect(toast).toHaveBeenCalled();
@@ -339,7 +343,7 @@ describe('SatelliteFov cone management', () => {
       });
 
       it('has no highlight when nothing is selected', () => {
-        sm.getSelectedSat = () => null as never;
+        setPrimary(null);
 
         expect(
           render(mkCone(defaultSat.id, 'SEL', { id: 9, name: 'HST' }))

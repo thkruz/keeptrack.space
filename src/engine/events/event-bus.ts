@@ -3,6 +3,7 @@ import type { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';
+import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
 import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
@@ -54,6 +55,9 @@ export interface EngineEventMap {
   [EventBusEvent.selectSatData]: [Satellite | MissileObject | BaseObject, number];
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
   [EventBusEvent.focusChanged]: [number, number];
+  [EventBusEvent.planetSelected]: [SolarBody];
+  [EventBusEvent.earthCenteredForSelection]: [boolean];
+  [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
   [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemSatellite];

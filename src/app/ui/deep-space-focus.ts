@@ -4,6 +4,7 @@
  * pro Deep Space Missions menu, so all three paths behave identically.
  */
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -43,7 +44,7 @@ export function focusDeepSpaceSatellite(name: string): boolean {
 
   const camera = ServiceLocator.getMainCamera();
 
-  PluginRegistry.getPluginById('SelectSatManager')?.selectSat(-1);
+  FocusTarget.getInstance().requestSelect(-1);
 
   // Blend across to the probe instead of teleporting (see Camera.beginCenterBodyTransition).
   camera.beginCenterBodyTransition();

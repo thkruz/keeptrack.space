@@ -1,8 +1,10 @@
 /* eslint-disable dot-notation */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PolarPlotPlugin } from '@app/plugins/polar-plot/polar-plot';
 import * as polarPass from '@app/plugins/polar-plot/polar-plot-pass';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -32,7 +34,7 @@ describe('PolarPlotPlugin renderToDataUrl', () => {
     canvas.toDataURL.mockReset().mockReturnValue('data:image/png;base64,AAA');
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ getSensor: () => sensor } as never);
-    Object.defineProperty(p(), 'selectSatManager_', { value: selected, configurable: true });
+    mockSelection(selected);
     findPasses = vi.spyOn(polarPass, 'findPolarPasses').mockReturnValue([pass, { id: 'pass-1' }] as never);
     vi.spyOn(plugin as never, 'buildPassDeps_' as never).mockReturnValue({} as never);
     vi.spyOn(plugin as never, 'buildLabels_' as never).mockReturnValue({} as never);

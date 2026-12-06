@@ -1,9 +1,9 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import * as bandsCore from '@app/plugins/time-slider/slider-bands-core';
 import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
@@ -60,6 +60,7 @@ describe('TimeSlider bands', () => {
 
   it('rebuilds once, after the debounce, when a satellite is selected', () => {
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
+    SatSelection.getInstance().primarySatObj = selected;
 
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);
@@ -87,6 +88,7 @@ describe('TimeSlider bands', () => {
 
   it('does not resample when the window and selection are unchanged', () => {
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
+    SatSelection.getInstance().primarySatObj = selected;
     const sampleSpy = vi.spyOn(TimeSlider, 'sampleEclipse');
 
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);

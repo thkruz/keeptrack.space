@@ -38,10 +38,10 @@ describe('SatellitePhotos', () => {
       expect(plugin.id).toBe('SatellitePhotos');
     });
 
-    it('should have SelectSatManager as dependency', () => {
+    it('no longer depends on SelectSatManager (selection goes through SatSelection)', () => {
       const plugin = new SatellitePhotos();
 
-      expect((plugin as any).dependencies_).toContain('SelectSatManager');
+      expect((plugin as any).dependencies_).not.toContain('SelectSatManager');
     });
   });
 

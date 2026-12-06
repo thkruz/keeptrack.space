@@ -5,6 +5,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrack } from '@app/keeptrack';
 import { Screenshot } from '@app/plugins/screenshot/screenshot';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupDefaultHtml, setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginRmbTests, standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -191,7 +192,7 @@ describe('Screenshot behavior', () => {
   });
   describe('provenance caption', () => {
     const stubSources = (sat: unknown, time: Date, sensor: unknown) => {
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ primarySatObj: sat } as never);
+      mockSelection({ primarySatObj: sat });
       vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ simulationTimeObj: time } as never);
       vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ getSensor: () => sensor } as never);
     };

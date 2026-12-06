@@ -14,6 +14,7 @@ import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-lo
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -121,7 +122,7 @@ describe('MultiSensorLookAnglesPlugin callbacks and propagation', () => {
   it('bottom icon refreshes only for a selected satellite', () => {
     const getSelected = vi.fn().mockReturnValue({ isSatellite: () => false });
 
-    Object.defineProperty(plugin, 'selectSatManager_', { value: { getSelectedSat: getSelected }, configurable: true });
+    mockSelection({ getSelectedSat: getSelected });
     plugin.bottomIconCallback();
     expect(plugin.refreshSideMenuData).not.toHaveBeenCalled();
     getSelected.mockReturnValue(null);
@@ -135,7 +136,7 @@ describe('MultiSensorLookAnglesPlugin callbacks and propagation', () => {
   it('static offset changes refresh the table for a satellite and are ignored otherwise', () => {
     const getSelected = vi.fn().mockReturnValue(null);
 
-    Object.defineProperty(plugin, 'selectSatManager_', { value: { getSelectedSat: getSelected }, configurable: true });
+    mockSelection({ getSelectedSat: getSelected });
     const handler = (): void => EventBus.getInstance().emit(EventBusEvent.staticOffsetChange, 0);
 
     handler();

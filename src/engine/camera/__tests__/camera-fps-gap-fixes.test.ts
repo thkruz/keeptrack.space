@@ -1,5 +1,6 @@
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -10,6 +11,7 @@ const mockSelectSat = (selectedSat: number) => {
   const ssm = { selectedSat, primarySatObj: null, lastSatCameraType: CameraType.FIXED_TO_SAT_ECI, selectSat: vi.fn() };
 
   vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(ssm as never);
+  vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selectedSat);
 
   return ssm;
 };

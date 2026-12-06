@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
 /**
@@ -335,9 +336,7 @@ export class Camera {
   changeCameraType() {
     const orbitManagerInstance = ServiceLocator.getOrbitManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-    this.beginSmoothCameraTransition_(selectSatManagerInstance);
+    this.beginSmoothCameraTransition_();
 
     if (this.cameraType === CameraType.PLANETARIUM) {
       orbitManagerInstance.clearInViewOrbit(); // Clear Orbits if Switching from Planetarium View
@@ -352,7 +351,7 @@ export class Camera {
      * which gets its own check. A mode is skipped only when it IS the candidate: an empty
      * selection must not bump a mode that does not need one (e.g. Earth view -> flat map).
      */
-    const isSatSelected = (selectSatManagerInstance?.selectedSat ?? -1) !== -1;
+    const isSatSelected = FocusTarget.getInstance().primaryId !== -1;
     const isSensorSelected = sensorManagerInstance.isSensorSelected();
 
     while (this.cameraType < CameraType.MAX_CAMERA_TYPES && !this.isCycleCandidateAvailable_(this.cameraType, isSatSelected, isSensorSelected)) {
@@ -376,12 +375,12 @@ export class Camera {
     [CameraType.ASTRONOMY]: CameraType.FPS,
   };
 
-  private beginSmoothCameraTransition_(selectSatManagerInstance: SelectSatManager | undefined): void {
+  private beginSmoothCameraTransition_(): void {
     // Snapshot current view for smooth camera transition before changing type. Anchor the
     // frozen "from" endpoint to the currently-followed object so it tracks the moving target
     // through the blend (prevents the mode-switch shake on small/close debris).
     if (settingsManager.isSmoothCameraTransitions) {
-      this.transition.begin(this.matrixWorldInverse, Scene.getInstance().worldShift, Camera.getTransitionAnchor_(selectSatManagerInstance?.primarySatObj));
+      this.transition.begin(this.matrixWorldInverse, Scene.getInstance().worldShift, Camera.getTransitionAnchor_(FocusTarget.getInstance().getPrimaryObject() as Satellite | null));
     }
   }
 
@@ -440,15 +439,13 @@ export class Camera {
   }
 
   private applyWheelZoomDistance_(delta: number): void {
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
     // Scale zoom sensitivity by current zoom level so zooming naturally decelerates when close to a body.
     // Use asymmetric scaling: full deceleration when zooming in, but a higher floor when zooming out
     // so the user isn't trapped at close zoom levels.
     const isZoomingOut = delta > 0;
     const zoomSensitivity = isZoomingOut ? Math.max(this.state.zoomLevel, Camera.zoomOutSensitivityFloor_()) : Math.max(this.state.zoomLevel, 0.001);
 
-    if (settingsManager.isZoomStopsSnappedOnSat || (selectSatManagerInstance?.selectedSat ?? -1) === -1 || !this.state.camZoomSnappedOnSat) {
+    if (settingsManager.isZoomStopsSnappedOnSat || FocusTarget.getInstance().primaryId === -1 || !this.state.camZoomSnappedOnSat) {
       // No satellite selected, not snapped, or snapping disabled — standard Earth-centered zoom
       this.state.zoomTarget += (delta / 100 / 25 / this.state.speedModifier) * zoomSensitivity;
     } else {
@@ -548,7 +545,7 @@ export class Camera {
 
   /** Distance from the origin to the focused satellite, or 0 when no satellite is focused. */
   private getFocusedTargetDistance_(): number {
-    const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
     const isSatFocused =
       !!target && target.id !== -1 && (this.cameraType === CameraType.FIXED_TO_SAT_ECI || this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.state.camZoomSnappedOnSat);
 
@@ -633,7 +630,7 @@ export class Camera {
    * Splitting it into subfunctions would not be optimal
    */
   draw(sensorPos?: { lat: number; lon: number; gmst: GreenwichMeanSiderealTime; x: number; y: number; z: number } | null): void {
-    let target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    let target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
     // TODO: This should be handled better
     target ??= <Satellite>(<unknown>{
@@ -892,7 +889,7 @@ export class Camera {
    */
   getCameraOrientation() {
     if (this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
-      const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+      const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
       if (target && this.computeLvlhFrame_(target)) {
         // Compute camera forward direction in LVLH frame
@@ -1066,7 +1063,7 @@ export class Camera {
    */
   restoreCameraType(type: CameraType): void {
     const ssm = PluginRegistry.getPlugin(SelectSatManager);
-    const isSatSelected = (ssm?.selectedSat ?? -1) !== -1;
+    const isSatSelected = FocusTarget.getInstance().primaryId !== -1;
     const isSensorSelected = ServiceLocator.getSensorManager()?.isSensorSelected() ?? false;
 
     if (this.isRestoreTypeUnavailable_(type, isSatSelected, isSensorSelected)) {
@@ -2004,7 +2001,7 @@ export class Camera {
       let targetYaw: Radians;
 
       if (this.cameraType === CameraType.FIXED_TO_SAT_ECI) {
-        const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+        const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
         if (target?.position) {
           const sx = target.position.x;

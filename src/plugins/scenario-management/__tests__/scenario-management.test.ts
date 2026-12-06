@@ -1,3 +1,4 @@
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
@@ -10,6 +11,29 @@ describe('ScenarioManagementPlugin', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('attaches the ScenarioWindow only after init registered the plugin', () => {
+    ScenarioWindow.getInstance().attach(null);
+    const plugin = new ScenarioManagementPlugin();
+
+    expect(ScenarioWindow.getInstance().isAttached).toBe(false);
+
+    plugin.init();
+
+    expect(ScenarioWindow.getInstance().isAttached).toBe(true);
+  });
+
+  it('leaves the ScenarioWindow detached when init throws', () => {
+    ScenarioWindow.getInstance().attach(null);
+    const plugin = new ScenarioManagementPlugin();
+
+    vi.spyOn(plugin, 'addHtml').mockImplementation(() => {
+      throw new Error('boom');
+    });
+
+    expect(() => plugin.init()).toThrow('boom');
+    expect(ScenarioWindow.getInstance().isAttached).toBe(false);
   });
 
   it('constructs without throwing', () => {
@@ -25,6 +49,7 @@ describe('ScenarioManagementPlugin', () => {
 
     beforeEach(() => {
       plugin = new ScenarioManagementPlugin();
+      plugin.init();
     });
 
     it('sets both bounds together', () => {

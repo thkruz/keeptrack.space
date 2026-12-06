@@ -1,6 +1,7 @@
 /* eslint-disable max-lines-per-function */
+
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MassRaidPre, missileManager } from '@app/plugins/missile/missile-manager';
 import { SpaceObjectType } from '@ootk/src/main';
@@ -66,7 +67,9 @@ describe('MassRaidPre', () => {
     updateScenario.mockReset();
     doSearch.mockReset();
     sendNewMissile.mockReset();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: { name?: string }) => ({ updateScenario })) as never);
+    ScenarioWindow.reset();
+    ScenarioWindow.getInstance().attach({ name: 'x', description: '', startTime: null, endTime: null });
+    vi.spyOn(ScenarioWindow.getInstance(), 'update').mockImplementation(updateScenario);
     vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(doSearch);
     ServiceLocator.getCatalogManager().satCruncherThread = { sendNewMissile } as never;
     vi.spyOn(ServiceLocator.getCatalogManager(), 'getObject').mockImplementation(((id: number) => ServiceLocator.getCatalogManager().objectCache[id]) as never);

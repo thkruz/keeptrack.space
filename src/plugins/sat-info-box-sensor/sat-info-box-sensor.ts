@@ -9,7 +9,6 @@ import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -26,7 +25,6 @@ import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { missileManager } from '../missile/missile-manager';
 import { infoCircleHtml } from '../sat-info-box/info-value';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { StereoMap } from '../stereo-map/stereo-map';
 
 const SECTIONS = {
   SENSOR: 'sensor-sat-info',
@@ -362,8 +360,6 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
         return;
       }
 
-      SatInfoBoxSensor.updateStereoMapIfDue_(timeManagerInstance);
-
       this.updateSatelliteTearrData_(obj, sensorManagerInstance, timeManagerInstance);
 
       // Always update Sun status - hides the row when no sensor, computes when sensor active
@@ -507,13 +503,6 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
 
     return { rae: ZERO_RAE, isInView: false, fovReason: undefined };
-  }
-
-  private static updateStereoMapIfDue_(timeManagerInstance: TimeManager): void {
-    if (settingsManager.plugins?.StereoMap && PluginRegistry.getPlugin(StereoMap)?.isMenuButtonActive && timeManagerInstance.realTime > settingsManager.lastMapUpdateTime + 30000) {
-      PluginRegistry.getPlugin(StereoMap)?.updateMap();
-      settingsManager.lastMapUpdateTime = timeManagerInstance.realTime;
-    }
   }
 
   /**

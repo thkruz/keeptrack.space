@@ -38,6 +38,11 @@ export enum EventBusEvent {
    */
   earthCenteredForSelection = 'earthCenteredForSelection',
   /**
+   * Emitted by EarthPresets after a preset wrote the night and political-map settings (no parameters).
+   * The Night and Political Map toggles bring their icons in step with the settings.
+   */
+  earthLookApplied = 'earthLookApplied',
+  /**
    * Emitted by SatSelection once when a selected object is deselected (no parameters). The sat info box hides.
    */
   selectionCleared = 'selectionCleared',
@@ -260,6 +265,12 @@ export enum EventBusEvent {
    * are collected automatically the first time the settings menu opens.
    */
   settingsMenuRefresh = 'settingsMenuRefresh',
+  /**
+   * Emitted after cloud (account) preferences were applied to settingsManager and
+   * at least one value changed. Menus that mirror synced settings re-sync fully
+   * (Graphics menu: godrays and Earth re-apply, then re-render).
+   */
+  userPreferencesApplied = 'userPreferencesApplied',
   /**
    * Emitted when the loading/splash screen has actually been dismissed and the
    * globe is visible (start button clicked or auto-start). Unlike onKeepTrackReady,

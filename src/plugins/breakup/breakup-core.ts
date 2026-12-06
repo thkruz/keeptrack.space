@@ -86,6 +86,31 @@ export type DispersionModel = 'gaussian' | 'maxwellian' | 'uniform';
 export const DISPERSION_MODELS: readonly DispersionModel[] = ['gaussian', 'maxwellian', 'uniform'];
 export const DEFAULT_DISPERSION_MODEL: DispersionModel = 'gaussian';
 
+/** A breakup as saved in a scenario file. */
+export interface SerializedBreakup {
+  parentSccNum: string;
+  breakupCount: number;
+  /** Radial delta-V spread (m/s). */
+  radialDeltaV: number;
+  /** In-track delta-V spread (m/s). */
+  inTrackDeltaV: number;
+  /** Cross-track delta-V spread (m/s). */
+  crossTrackDeltaV: number;
+  startNum: number;
+  /** Frame of the three delta-V values (rtn / ntw / eci); absent in older scenarios (RTN). */
+  frame?: DeltaVFrame;
+  /** Dispersion model (gaussian / maxwellian / uniform); absent in older scenarios (Gaussian). */
+  model?: DispersionModel;
+  /** Target mean ejection speed (m/s), maxwellian only. */
+  meanSpeed?: number;
+  /** Total-speed cap (m/s); 0 or absent means no cap. */
+  maxTotalSpeed?: number;
+  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. */
+  incVariation?: number;
+  rascVariation?: number;
+  meanmoVariation?: number;
+}
+
 /**
  * Event-type presets that fill the per-axis delta-V fields (one-sigma, m/s, RTN).
  *

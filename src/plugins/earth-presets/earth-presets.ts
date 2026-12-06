@@ -1,4 +1,3 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -9,8 +8,6 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { t7e } from '@app/locales/keys';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { NightToggle } from '../night-toggle/night-toggle';
-import { PoliticalMapToggle } from '../political-map-toggle/political-map-toggle';
 
 export type EarthPresetId = 'satellite' | 'nadir' | 'engineer' | 'opscenter' | '90sGraphics';
 
@@ -49,15 +46,8 @@ function applyLook_(look: EarthPresetLook): void {
   for (const flag of LOOK_FLAGS_) {
     (settingsManager as unknown as Record<string, unknown>)[flag] = look[flag];
   }
-  const nightToggle = PluginRegistry.getPlugin(NightToggle);
-
-  if (!nightToggle) {
-    settingsManager.isDrawNightAsDay = look.isNight;
-  } else if (look.isNight) {
-    nightToggle.on();
-  } else {
-    nightToggle.off();
-  }
+  // The Night toggle (when loaded) hears earthLookApplied and brings its icon and the saved setting in step.
+  settingsManager.isDrawNightAsDay = look.isNight;
 }
 
 function isLookActive_(look: EarthPresetLook): boolean {
@@ -175,8 +165,8 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
       return;
     }
     preset.apply();
-    // Presets write isDrawPoliticalMap directly; keep the Political Map icon in step with it.
-    PluginRegistry.getPlugin(PoliticalMapToggle)?.syncIconState();
+    // Presets write isDrawNightAsDay and isDrawPoliticalMap directly; the two toggle plugins keep their icons in step.
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
     EarthPresetsPlugin.appliedPresetId_ = preset.id;
     // Persist the id so a reload re-applies the whole look, not just the texture.
     PersistenceManager.getInstance().saveItem(StorageKey.EARTH_PRESET, preset.id);

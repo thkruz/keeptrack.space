@@ -793,6 +793,28 @@ export function hasCommandPaletteCommands(plugin: unknown): plugin is ICommandPa
 }
 
 /**
+ * Implemented by plugins that hold simulation records a saved scenario captures and restores
+ * (breakups, launches). The scenario code iterates the loaded plugins for this capability instead of
+ * looking each plugin up by class, so a plugin that is disabled by config simply contributes nothing.
+ * `State` is the serialized shape the scenario code passes in and reads back.
+ */
+export interface IScenarioCapable<State extends object = Record<string, unknown>> {
+  /** The keys of `State` this plugin owns. The scenario code reports a missing owner for a key nobody claims. */
+  readonly scenarioKeys: readonly string[];
+  /** The records to save. Return an empty object when there is nothing to save. */
+  captureScenario(): Partial<State>;
+  /** Apply the saved records; push a user-facing line onto `warnings` for each outcome worth reporting. */
+  restoreScenario(state: State, warnings: string[]): void;
+}
+
+/**
+ * Type guard to check if a plugin has scenario capability.
+ */
+export function hasScenarioCapability<State extends object = Record<string, unknown>>(plugin: unknown): plugin is IScenarioCapable<State> {
+  return typeof plugin === 'object' && plugin !== null && 'captureScenario' in plugin && 'restoreScenario' in plugin && 'scenarioKeys' in plugin;
+}
+
+/**
  * Implemented by the plugin that owns the command palette, so other UI (the top search box)
  * can open it with text already typed. The palette is Pro-only; OSS builds have no implementer.
  */

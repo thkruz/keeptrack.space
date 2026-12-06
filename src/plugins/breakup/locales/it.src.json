@@ -99,6 +99,10 @@
         "derivedSigma": "σ per asse = {sigma} m/s (uguale in ogni sistema)",
         "capRejects": "Il limite fa riestrarre il {percent}% dei frammenti",
         "capTooLow": "Il limite è molto inferiore alla dispersione: molti frammenti si troveranno esattamente al limite."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Il satellite progenitore della frammentazione {sccNum} non è stato trovato",
+        "restored": "Parametri della frammentazione ripristinati. Riesegui la frammentazione per rigenerare i detriti."
       }
     }
   }

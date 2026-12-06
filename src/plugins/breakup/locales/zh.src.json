@@ -99,6 +99,10 @@
         "derivedSigma": "每轴 σ = {sigma} m/s (在所有坐标系中相同)",
         "capRejects": "上限会重新抽取 {percent}% 的碎片",
         "capTooLow": "上限远低于离散范围：许多碎片将恰好位于上限值。"
+      },
+      "restoreMsgs": {
+        "parentNotFound": "未找到解体母卫星 {sccNum}",
+        "restored": "解体参数已恢复。请重新运行解体以重新生成碎片。"
       }
     }
   }

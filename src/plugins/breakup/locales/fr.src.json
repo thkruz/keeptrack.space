@@ -99,6 +99,10 @@
         "derivedSigma": "σ par axe = {sigma} m/s (identique dans chaque repère)",
         "capRejects": "Le plafond fait retirer {percent}% des fragments",
         "capTooLow": "Le plafond est très inférieur à la dispersion : de nombreux fragments se retrouveront exactement au plafond."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Le satellite parent de la fragmentation {sccNum} est introuvable",
+        "restored": "Paramètres de fragmentation restaurés. Relancez la fragmentation pour régénérer les débris."
       }
     }
   }

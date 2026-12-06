@@ -383,6 +383,18 @@ export class StereoMap extends KeepTrackPlugin {
         this.updateMap();
       }
     });
+
+    EventBus.getInstance().on(EventBusEvent.updateLoop, () => this.updateMapIfDue_());
+  }
+
+  /** Redraw at most every 30 seconds while the map is open, even when the cruncher is quiet. */
+  private updateMapIfDue_(): void {
+    const realTime = ServiceLocator.getTimeManager().realTime;
+
+    if (this.isMenuButtonActive && realTime > settingsManager.lastMapUpdateTime + 30000) {
+      this.updateMap();
+      settingsManager.lastMapUpdateTime = realTime;
+    }
   }
 
   updateMap(): void {

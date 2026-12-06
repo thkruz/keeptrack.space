@@ -6,7 +6,6 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -464,14 +463,12 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   private createContainer(): void {
-    const plugin = PluginRegistry.getPlugin(SatInfoBox)!;
-
-    plugin.addElement({ html: this.createHeader(), order: 0 });
-    plugin.addElement({ html: this.createIdentifiersSection(), order: 2 });
+    this.addElement({ html: this.createHeader(), order: 0 });
+    this.addElement({ html: this.createIdentifiersSection(), order: 2 });
     // Make sure we have all the dynamic html elements before getting the order
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
 
-    const elements = plugin.getElements();
+    const elements = this.getElements();
 
     getEl('canvas-holder')?.insertAdjacentHTML(
       'beforeend',

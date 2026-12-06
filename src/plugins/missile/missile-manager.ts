@@ -3,14 +3,13 @@
 /* eslint-disable max-lines-per-function */
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { fetchJson } from '@app/app/data/fetch-json';
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { MissileParams, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
 import { t7e } from '@app/locales/keys';
-import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
 import {
   DEG2RAD,
   Degrees,
@@ -100,9 +99,9 @@ const activeMissileWindow_ = (): { minStartMs: number; maxEndMs: number } => {
 };
 
 const boundScenarioToActiveMissiles_ = (): void => {
-  const scenarioPlugin = PluginRegistry.getPlugin(ScenarioManagementPlugin);
+  const scenarioWindow = ScenarioWindow.getInstance();
 
-  if (!scenarioPlugin) {
+  if (!scenarioWindow.isAttached) {
     return;
   }
 
@@ -112,7 +111,7 @@ const boundScenarioToActiveMissiles_ = (): void => {
     return; // No active missiles to bound
   }
 
-  scenarioPlugin.updateScenario({ startTime: new Date(minStartMs), endTime: new Date(maxEndMs) });
+  scenarioWindow.update({ startTime: new Date(minStartMs), endTime: new Date(maxEndMs) });
 };
 
 const collectSubEntries_ = (newMissileArray: RawMassRaidMissile[]): SubLaunchEntry[] => {
@@ -371,7 +370,7 @@ export const clearMissiles = () => {
 
   // Release the raid's scenario timeline bounds so the user can scrub freely again. MassRaidPre
   // calls clearMissiles() before loading, then re-applies fresh bounds, so this is a no-op there.
-  PluginRegistry.getPlugin(ScenarioManagementPlugin)?.updateScenario({ startTime: null, endTime: null });
+  ScenarioWindow.getInstance().update({ startTime: null, endTime: null });
 };
 
 /** Default footprint radius (km) over which a MIRV's reentry vehicles fan out. */

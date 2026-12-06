@@ -57,6 +57,7 @@ export interface EngineEventMap {
   [EventBusEvent.focusChanged]: [number, number];
   [EventBusEvent.planetSelected]: [SolarBody];
   [EventBusEvent.earthCenteredForSelection]: [boolean];
+  [EventBusEvent.earthLookApplied]: [];
   [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
@@ -104,6 +105,7 @@ export interface EngineEventMap {
   [EventBusEvent.onFovPredictionReady]: [];
   [EventBusEvent.textureStatusChanged]: [TextureStatus];
   [EventBusEvent.settingsMenuRefresh]: [];
+  [EventBusEvent.userPreferencesApplied]: [];
   [EventBusEvent.splashScreenHidden]: [];
   [EventBusEvent.keyboardShortcutUsed]: [string, string]; // pluginId, key
   [EventBusEvent.pluginFormSubmitted]: [string]; // pluginId

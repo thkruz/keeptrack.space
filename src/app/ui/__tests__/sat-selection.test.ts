@@ -36,6 +36,31 @@ describe('SatSelection', () => {
     vi.restoreAllMocks();
   });
 
+  it('init() twice registers each EventBus listener once', () => {
+    const bus = EventBus.getInstance();
+
+    selection.init();
+    const draw = bus.events[EventBusEvent.endOfDraw].length;
+    const reload = bus.events[EventBusEvent.catalogReloaded].length;
+
+    selection.init();
+
+    expect(bus.events[EventBusEvent.endOfDraw]).toHaveLength(draw);
+    expect(bus.events[EventBusEvent.catalogReloaded]).toHaveLength(reload);
+  });
+
+  it('init() re-registers after the EventBus listeners are cleared', () => {
+    const bus = EventBus.getInstance();
+
+    selection.init();
+    bus.unregisterAllEvents();
+    const draw = bus.events[EventBusEvent.endOfDraw]?.length ?? 0;
+
+    selection.init();
+
+    expect(bus.events[EventBusEvent.endOfDraw]).toHaveLength(draw + 1);
+  });
+
   it('is a singleton that reset() replaces', () => {
     expect(SatSelection.getInstance()).toBe(selection);
     SatSelection.reset();

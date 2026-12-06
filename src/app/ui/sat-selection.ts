@@ -112,9 +112,37 @@ export class SatSelection {
     //
   }
 
+  /** Draws the select box each frame while something is selected. */
+  private readonly onEndOfDraw_ = (): void => {
+    if ((this.selectedSat ?? NO_FOCUS_ID) !== NO_FOCUS_ID) {
+      const timeManagerInstance = ServiceLocator.getTimeManager();
+
+      if (this.primarySatObj) {
+        ServiceLocator.getUiManager().updateSelectBox(timeManagerInstance.realTime, timeManagerInstance.lastBoxUpdateTime, this.primarySatObj);
+      }
+    }
+  };
+
+  /*
+   * Catalog swaps invalidate every cached satellite reference held here. The id-based
+   * selectedSat is reset by catalog-loader's select(-1) call, but the JS object
+   * references aren't, so we clear them ourselves to avoid acting on a stale Satellite.
+   * secondarySat (the id) is also cleared here since catalog-loader doesn't touch it,
+   * and a stale id can collide with a new selection that happens to reuse the number.
+   */
+  private readonly onCatalogReloaded_ = (): void => {
+    this.primarySatObj = this.noSatObj_;
+    this.primarySatCovMatrix = null;
+    this.secondarySat = NO_FOCUS_ID;
+    this.secondarySatObj = null;
+    this.secondarySatCovMatrix = vec3.create();
+    this.lastSelectedSat_ = NO_FOCUS_ID;
+  };
+
   /**
    * Registers as FocusTarget's selection handler and subscribes to the draw and catalog events.
-   * Called once from SelectSatManager.addJs (after each EventBus reset in tests).
+   * Called at app startup and again from SelectSatManager.addJs. Idempotent: a listener already
+   * on the EventBus is not added twice (a reset EventBus gets them again).
    */
   init(): void {
     // Engine code (camera, mouse/touch input, url-manager) asks for selection changes through FocusTarget.
@@ -123,31 +151,15 @@ export class SatSelection {
       selectSecondary: (id: number, isPreventToast?: boolean) => this.setSecondary(id, { silent: isPreventToast }),
     });
 
-    EventBus.getInstance().on(EventBusEvent.endOfDraw, () => {
-      if ((this.selectedSat ?? NO_FOCUS_ID) !== NO_FOCUS_ID) {
-        const timeManagerInstance = ServiceLocator.getTimeManager();
+    const bus = EventBus.getInstance();
 
-        if (this.primarySatObj) {
-          ServiceLocator.getUiManager().updateSelectBox(timeManagerInstance.realTime, timeManagerInstance.lastBoxUpdateTime, this.primarySatObj);
-        }
-      }
-    });
+    if (!bus.events[EventBusEvent.endOfDraw]?.some((e) => e.cb === this.onEndOfDraw_)) {
+      bus.on(EventBusEvent.endOfDraw, this.onEndOfDraw_);
+    }
 
-    /*
-     * Catalog swaps invalidate every cached satellite reference held here. The id-based
-     * selectedSat is reset by catalog-loader's select(-1) call, but the JS object
-     * references aren't, so we clear them ourselves to avoid acting on a stale Satellite.
-     * secondarySat (the id) is also cleared here since catalog-loader doesn't touch it,
-     * and a stale id can collide with a new selection that happens to reuse the number.
-     */
-    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
-      this.primarySatObj = this.noSatObj_;
-      this.primarySatCovMatrix = null;
-      this.secondarySat = NO_FOCUS_ID;
-      this.secondarySatObj = null;
-      this.secondarySatCovMatrix = vec3.create();
-      this.lastSelectedSat_ = NO_FOCUS_ID;
-    });
+    if (!bus.events[EventBusEvent.catalogReloaded]?.some((e) => e.cb === this.onCatalogReloaded_)) {
+      bus.on(EventBusEvent.catalogReloaded, this.onCatalogReloaded_);
+    }
   }
 
   /** Primary selection id (FocusTarget holds it). */

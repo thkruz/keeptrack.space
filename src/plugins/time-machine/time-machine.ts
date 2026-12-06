@@ -1,5 +1,6 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GroupType } from '@app/app/data/object-group';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
@@ -73,6 +74,18 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   isTimeMachineRunning = false;
 
   menuMode: MenuMode[] = [MenuMode.TOOLS, MenuMode.ALL];
+
+  addJs(): void {
+    super.addJs();
+
+    // The engine keeps the group color scheme while a replay is open or playing, and Clear Screen stops it.
+    FeatureProviders.setTimeReplay({
+      isActive: () => this.isMenuButtonActive || this.isTimeMachineRunning,
+      stop: () => {
+        this.isTimeMachineRunning = false;
+      },
+    });
+  }
 
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;

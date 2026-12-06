@@ -20,6 +20,7 @@
  */
 
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -55,6 +56,11 @@ export class SensorSurvFence extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+
+    FeatureProviders.setSurveillanceFence({
+      isActive: () => this.isMenuButtonActive,
+      disable: () => this.disableSurvView(),
+    });
 
     EventBus.getInstance().on(EventBusEvent.sensorDotSelected, this.enableIfSensorSelected.bind(this));
 

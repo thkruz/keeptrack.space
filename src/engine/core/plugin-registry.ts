@@ -1,6 +1,7 @@
 import { Constructor } from '@app/engine/core/interfaces';
 import { KeepTrackPlugin } from '../plugins/base-plugin';
 import type { PluginApiMap, PluginId } from '../plugins/plugin-api-map';
+import { FeatureProviders } from './feature-providers';
 
 export class PluginRegistry {
   private static readonly instance_ = new PluginRegistry();
@@ -17,6 +18,7 @@ export class PluginRegistry {
   /** Method for unregistering all plugins during testing */
   static unregisterAllPlugins() {
     this.instance_.loadedPlugins = [];
+    FeatureProviders.clear();
   }
 
   static getPlugin<T extends KeepTrackPlugin>(pluginClass: Constructor<T>): T | null {

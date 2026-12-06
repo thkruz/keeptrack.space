@@ -35,9 +35,8 @@ import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { TimeMachine } from '../../plugins/time-machine/time-machine';
+import { FeatureProviders } from '../core/feature-providers';
 import { ColorInformation, Pickable, rgbaArray } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
@@ -1125,8 +1124,7 @@ export class ColorSchemeManager {
         ServiceLocator.getUiManager().searchManager.getCurrentSearch() === '' &&
         !ServiceLocator.getUiManager().searchManager.isGroupHighlightHeld &&
         watchlistTransform !== 'translateX(0px)' &&
-        !PluginRegistry.getPlugin(TimeMachine)?.isMenuButtonActive &&
-        !(<TimeMachine>PluginRegistry.getPlugin(TimeMachine))?.isTimeMachineRunning
+        !FeatureProviders.timeReplay?.isActive()
       ) {
         this.isUseGroupColorScheme = false;
       }

@@ -761,11 +761,8 @@ export class Scene {
       // Create a timer that has to expire before the next performance check
       this.updateVisualsBasedOnPerformanceTime_ = Date.now();
 
-      try {
-        EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
-      } catch (error) {
-        errorManagerInstance.log(error);
-      }
+      // EventBus isolates listener errors and reports them, so no try/catch is needed here.
+      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
     }
   }
 

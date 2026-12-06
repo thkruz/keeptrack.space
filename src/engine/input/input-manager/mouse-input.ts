@@ -1,9 +1,9 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -711,9 +711,7 @@ export class MouseInput {
     uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
     colorSchemeManagerInstance: ReturnType<typeof ServiceLocator.getColorSchemeManager>
   ): void {
-    if (PluginRegistry.getPluginById('TimeMachine')) {
-      PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning = false;
-    }
+    FeatureProviders.timeReplay?.stop();
     uiManagerInstance.doSearch('');
     uiManagerInstance.searchManager.closeSearch();
     uiManagerInstance.hideSideMenus();

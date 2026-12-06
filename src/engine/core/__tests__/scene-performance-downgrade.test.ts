@@ -1,5 +1,7 @@
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -73,6 +75,16 @@ describe('Scene.updateVisualsBasedOnPerformance_', () => {
 
     expect(sm.isDisableGodrays).toBe(true);
     expect(toastSpy).toHaveBeenCalled();
+  });
+
+  it('asks the settings menus to refresh after a downgrade', () => {
+    vi.spyOn(FrameProfiler.getInstance(), 'gpuBusyAvgMs').mockReturnValue(28);
+    const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
+
+    runCheck();
+
+    expect(sm.isDisableGodrays).toBe(true);
+    expect(emitSpy).toHaveBeenCalledWith(EventBusEvent.settingsMenuRefresh);
   });
 
   it('keeps the legacy frame-delta heuristic when GPU timing is unavailable', () => {

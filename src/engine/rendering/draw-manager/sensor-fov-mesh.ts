@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { glsl } from '@app/engine/utils/development/formatter';
@@ -73,8 +73,8 @@ export class SensorFovMesh extends CustomMesh {
       return;
     }
 
-    const isFovDrawn = PluginRegistry.getPluginById('SensorFov')?.isMenuButtonActive;
-    const isSurvFenceDrawn = PluginRegistry.getPluginById('SensorSurvFence')?.isMenuButtonActive;
+    const isFovDrawn = FeatureProviders.fieldOfView?.isActive() ?? false;
+    const isSurvFenceDrawn = FeatureProviders.surveillanceFence?.isActive() ?? false;
     const isStfCreated = ServiceLocator.getSensorManager().stfSensors.length > 0;
 
     if (!isFovDrawn && !isSurvFenceDrawn && !isStfCreated) {

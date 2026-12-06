@@ -1,10 +1,9 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { mat4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
-import { PluginRegistry } from '../core/plugin-registry';
+import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
-import type { KeepTrackPlugin } from '../plugins/base-plugin';
 import { RADIUS_OF_EARTH } from '../utils/constants';
 import { glsl } from '../utils/development/formatter';
 import { CounterStage, FrameProfiler } from '../utils/frame-profiler';
@@ -352,7 +351,7 @@ export class SatLabelManager {
       const nameOf = (id: number): string => (objectCache[id] as { name?: string } | undefined)?.name ?? '';
       const primary = FocusTarget.getInstance().primaryId;
       const secondary = FocusTarget.getInstance().secondaryId;
-      const watch = PluginRegistry.getPluginByName<KeepTrackPlugin & { watchlistList?: { id: number }[] }>('WatchlistPlugin')?.watchlistList ?? [];
+      const watch = FeatureProviders.watchedObjects?.entries ?? [];
 
       entries.push({ satId: primary, name: nameOf(primary), role: 'primary' });
       entries.push({ satId: secondary, name: nameOf(secondary), role: 'secondary' });

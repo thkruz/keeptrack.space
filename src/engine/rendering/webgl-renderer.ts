@@ -10,8 +10,8 @@ import { SettingsManager } from '../../settings/settings';
 import { SatLabelMode } from '../../settings/ui-settings';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
+import { FeatureProviders } from '../core/feature-providers';
 import { GetSatType } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -311,16 +311,16 @@ export class WebGLRenderer {
   orbitsAbove() {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const watchlistPluginInstance = PluginRegistry.getPluginById('WatchlistPlugin');
+    const watchedObjects = FeatureProviders.watchedObjects;
     const cameraType = ServiceLocator.getMainCamera().cameraType;
     const labelMode = settingsManager.satLabelMode;
-    const hasWatchlistSats = (watchlistPluginInstance?.watchlistList?.length ?? 0) > 0;
+    const hasWatchlistSats = (watchedObjects?.entries.length ?? 0) > 0;
 
     const shouldEnter =
       cameraType === CameraType.ASTRONOMY ||
       cameraType === CameraType.PLANETARIUM ||
       cameraType === CameraType.FLAT_MAP ||
-      watchlistPluginInstance?.hasAnyInView() ||
+      watchedObjects?.hasAnyInView() ||
       (labelMode !== SatLabelMode.OFF && hasWatchlistSats);
 
     if (!shouldEnter) {
@@ -367,7 +367,7 @@ export class WebGLRenderer {
         cameraType !== CameraType.FLAT_MAP &&
         labelMode !== SatLabelMode.ALL &&
         labelMode !== SatLabelMode.FOV_ONLY &&
-        !watchlistPluginInstance?.hasAnyInView());
+        !watchedObjects?.hasAnyInView());
 
     if (shouldClearLabels) {
       ServiceLocator.getSatLabelManager()?.updateLabels([], []);
@@ -398,7 +398,7 @@ export class WebGLRenderer {
     const skipFovCheck = cameraType === CameraType.PLANETARIUM || cameraType === CameraType.FLAT_MAP || labelMode === SatLabelMode.ALL;
 
     if (skipFovCheck) {
-      watchlistPluginInstance?.watchlistList.forEach(({ id }) => {
+      watchedObjects?.entries.forEach(({ id }) => {
         if (visibleSatIds.length >= settingsManager.maxLabels) {
           return;
         }
@@ -424,7 +424,7 @@ export class WebGLRenderer {
         return;
       }
 
-      watchlistPluginInstance?.watchlistList.forEach(({ id }) => {
+      watchedObjects?.entries.forEach(({ id }) => {
         const obj = catalogManagerInstance.getObject(id, GetSatType.POSITION_ONLY) as Satellite;
 
         if (dotsManagerInstance.inViewData[id] === 0) {

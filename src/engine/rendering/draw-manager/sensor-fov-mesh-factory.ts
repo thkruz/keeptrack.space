@@ -1,6 +1,6 @@
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/locales/keys';
@@ -56,10 +56,10 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
   }
 
   private disableUndrawableLayers_(): void {
-    const sensorFovPlugin = PluginRegistry.getPluginById('SensorFov');
-    const sensorSurvFencePlugin = PluginRegistry.getPluginById('SensorSurvFence');
-    const isFovOn = Boolean(sensorFovPlugin?.isMenuButtonActive);
-    const isFenceOn = Boolean(sensorSurvFencePlugin?.isMenuButtonActive);
+    const sensorFov = FeatureProviders.fieldOfView;
+    const sensorSurvFence = FeatureProviders.surveillanceFence;
+    const isFovOn = Boolean(sensorFov?.isActive());
+    const isFenceOn = Boolean(sensorSurvFence?.isActive());
 
     if (!isFovOn && !isFenceOn) {
       return;
@@ -67,10 +67,10 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
 
     // Switch the layers off first so a re-entrant or next-frame draw cannot toast a second time
     if (isFovOn) {
-      sensorFovPlugin?.disableFovView();
+      sensorFov?.disable();
     }
     if (isFenceOn) {
-      sensorSurvFencePlugin?.disableSurvView();
+      sensorSurvFence?.disable();
     }
 
     ServiceLocator.getUiManager().toast(t7e('toasts.noValidFov'), ToastMsgType.caution);
@@ -85,7 +85,7 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
    *
    * The function evaluates the following conditions:
    * - If the sensor type is `SHORT_TERM_FENCE` and there are no short-term fence sensors, it returns `false`.
-   * - If the sensor type is not `SHORT_TERM_FENCE` and neither the SensorFov nor SensorSurvFence plugins have their menu buttons active, it returns `false`.
+   * - If the sensor type is not `SHORT_TERM_FENCE` and neither sensor overlay (field of view, surveillance fence) is switched on, it returns `false`.
    * - If there are multiple active sensors and the sensor's maximum range is greater than DEEP_SPACE_MIN_RANGE_KM, it returns `false`.
    * - Otherwise, it returns `true`.
    */
@@ -98,11 +98,7 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
       return false;
     }
 
-    if (
-      mesh.sensor.type !== SpaceObjectType.SHORT_TERM_FENCE &&
-      !PluginRegistry.getPluginById('SensorFov')?.isMenuButtonActive &&
-      !PluginRegistry.getPluginById('SensorSurvFence')?.isMenuButtonActive
-    ) {
+    if (mesh.sensor.type !== SpaceObjectType.SHORT_TERM_FENCE && !FeatureProviders.isAnySensorOverlayActive()) {
       return false;
     }
 

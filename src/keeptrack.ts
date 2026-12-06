@@ -67,6 +67,7 @@ import { isThisNode } from './engine/utils/isThisNode';
 import { keepTrackApi } from './keepTrackApi';
 import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
+import { PluginManager } from './plugins/plugins';
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
 
 export class KeepTrack {
@@ -74,6 +75,8 @@ export class KeepTrack {
 
   isInitialized = false;
   engine: Engine;
+  /** The app's plugin loader. The engine has no plugin list of its own: the app loads plugins and they register with it. */
+  readonly pluginManager = new PluginManager();
   api = keepTrackApi;
   containerRoot: HTMLDivElement;
   isReady: boolean = false;
@@ -375,7 +378,7 @@ theodore.kruczek at gmail dot com.
       SatSelection.getInstance().init();
 
       // Load all the plugins now that we have the API initialized
-      await this.engine.pluginManager.loadPlugins(settingsManager.plugins);
+      await this.pluginManager.loadPlugins(settingsManager.plugins);
 
       SplashScreen.loadStr(SplashScreen.msg.science2);
       /*

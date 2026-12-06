@@ -1,6 +1,6 @@
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vec3 } from 'gl-matrix';
@@ -189,7 +189,7 @@ describe('Camera gates W7', () => {
 
   describe('getCameraOrientation', () => {
     const withTarget = (target: unknown) => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: target } as never);
+      vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(target as never);
     };
 
     beforeEach(() => {

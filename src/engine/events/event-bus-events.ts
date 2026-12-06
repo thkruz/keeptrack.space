@@ -24,6 +24,10 @@ export enum EventBusEvent {
    * Run at the end of catalogManager.setSecondarySat with parameters (sat: SatObject, satId: number)
    */
   setSecondarySat = 'setSecondarySat',
+  /**
+   * Run when the engine focus ids change (FocusTarget) with parameters (primaryId: number, secondaryId: number)
+   */
+  focusChanged = 'focusChanged',
   onKeepTrackReady = 'onKeepTrackReady',
   updateSelectBox = 'updateSelectBox',
   onCruncherReady = 'onCruncherReady',

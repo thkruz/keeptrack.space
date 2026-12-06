@@ -1,5 +1,5 @@
 import { Camera } from '@app/engine/camera/camera';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -94,7 +94,7 @@ describe('Camera extracted helpers', () => {
   });
 
   describe('applyWheelZoomDistance_', () => {
-    const withSelected = (selectedSat: number) => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat } as never);
+    const withSelected = (selectedSat: number) => vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selectedSat);
 
     beforeEach(() => {
       cam.state.speedModifier = 1;

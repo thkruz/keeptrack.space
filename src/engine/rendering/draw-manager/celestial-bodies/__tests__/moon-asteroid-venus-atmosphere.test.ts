@@ -1,6 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable dot-notation */
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import type { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
@@ -73,7 +73,7 @@ describe('Moon.update', () => {
     moon.position = [384400, 0, 0];
     vi.spyOn(moon, 'updatePosition').mockImplementation(() => undefined);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1000, 0, 0] } as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue((selectedSat === undefined ? null : { selectedSat }) as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selectedSat === undefined ? -1 : Number(selectedSat));
 
     return moon;
   };

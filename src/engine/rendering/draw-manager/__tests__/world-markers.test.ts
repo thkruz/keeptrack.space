@@ -1,13 +1,13 @@
 /* eslint-disable dot-notation */
 
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { WorldMarkers } from '@app/engine/rendering/draw-manager/world-markers';
 import { settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
 
-const selectSat = (sel: unknown) => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: sel } as never);
+const selectSat = (sel: unknown) => vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(sel as never);
 const camera = (cameraType: CameraType | undefined) => vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType } as never);
 
 describe('WorldMarkers.selectionGlowMarker_', () => {
@@ -66,8 +66,8 @@ describe('WorldMarkers.selectionGlowMarker_', () => {
     expect(markers['selectionGlowMarker_'](0)).not.toBeNull();
   });
 
-  it('returns null when the plugin is not registered', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+  it('returns null when nothing is focused', () => {
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
     expect(markers['selectionGlowMarker_'](0)).toBeNull();
   });
 });

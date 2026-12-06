@@ -1,6 +1,6 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -64,7 +64,7 @@ describe('Scene.renderOpaque', () => {
 
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipSatelliteModels').mockReturnValue(false);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((() => (selectedSat === undefined ? null : { selectedSat })) as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockImplementation(() => selectedSat ?? -1);
 
     spy(scene.earth, 'draw', 'earth.draw');
     spy(scene.earth, 'drawAtmosphereOnly', 'earth.atmosphereOnly');

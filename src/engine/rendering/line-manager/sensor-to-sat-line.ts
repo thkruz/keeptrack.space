@@ -1,9 +1,8 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { EciArr3 } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { eci2rae, Satellite } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
 import { Line, LineColors, LineDescription } from './line';
@@ -71,7 +70,7 @@ export class SensorToSatLine extends Line {
     }
 
     if (this.isDrawSelectedOnly_) {
-      if (this.sat.id !== PluginRegistry.getPlugin(SelectSatManager)?.selectedSat) {
+      if (this.sat.id !== FocusTarget.getInstance().primaryId) {
         this.isDraw_ = false;
         this.isGarbage = true;
       }

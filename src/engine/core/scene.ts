@@ -1,6 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { Milliseconds } from '@ootk/src/main';
 import { Camera } from '../camera/camera';
@@ -50,7 +50,6 @@ import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
 import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
-import { PluginRegistry } from './plugin-registry';
 import { ServiceLocator } from './service-locator';
 
 export interface SceneParams {
@@ -336,9 +335,9 @@ export class Scene {
 
     // Satellite position is ALWAYS relative to Earth center and selecting a
     // satellite should have changed the centerBody to Earth already
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const primaryFocusId = FocusTarget.getInstance().primaryId;
 
-    if (selectSatManager && selectSatManager.primarySatObj.id !== -1) {
+    if (primaryFocusId !== -1) {
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the dots shader's
       // (currentGmst - cruncherGmst) rotation; centering on the raw value put the
@@ -347,7 +346,7 @@ export class Scene {
       // satellites are unaffected. This runs per frame and is the authoritative
       // world-shift for the selected object.
       const satelliteOffset = ServiceLocator.getDotsManager()
-        .getRenderedPositionArray(selectSatManager.primarySatObj.id)
+        .getRenderedPositionArray(primaryFocusId)
         .map((coord) => -coord);
 
       this.worldShiftBase_ = satelliteOffset as [number, number, number];
@@ -625,7 +624,7 @@ export class Scene {
     // Draw a black object mesh on top of the sun in the godrays frame buffer
     if (
       !settingsManager.modelsOnSatelliteViewOverride &&
-      Number(PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) > -1 &&
+      FocusTarget.getInstance().primaryId > -1 &&
       ServiceLocator.getMainCamera().state.camDistBuffer <= settingsManager.nearZoomLevel
     ) {
       renderer.meshManager.drawOcclusion(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.programs.occlusion, this.frameBuffers.godrays);
@@ -869,7 +868,7 @@ export class Scene {
   }
 
   private isSatelliteModelWanted_(camera: Camera): boolean {
-    const hasSatSelected = Number(PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) > -1;
+    const hasSatSelected = FocusTarget.getInstance().primaryId > -1;
     const hasDeepSpaceSatCentered = !!this.deepSpaceSatellites?.[settingsManager.centerBody];
 
     if (!(hasSatSelected || hasDeepSpaceSatCentered) || EventBus.getInstance().methods.shouldSkipSatelliteModels()) {
@@ -887,13 +886,9 @@ export class Scene {
       return;
     }
 
-    const selectedSatelliteManager = PluginRegistry.getPlugin(SelectSatManager);
+    const focus = FocusTarget.getInstance();
 
-    if (!selectedSatelliteManager) {
-      return;
-    }
-
-    if (Number(selectedSatelliteManager.selectedSat) > -1) {
+    if (focus.primaryId > -1) {
       if (this.searchBox.hasValidPose) {
         this.searchBox.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
       }
@@ -901,7 +896,7 @@ export class Scene {
         this.primaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
       }
     }
-    if (Number(selectedSatelliteManager.secondarySat) > -1 && this.secondaryCovBubble.hasValidPose) {
+    if (focus.secondaryId > -1 && this.secondaryCovBubble.hasValidPose) {
       this.secondaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
     }
   }

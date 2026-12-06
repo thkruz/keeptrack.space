@@ -1,7 +1,7 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PLANETARIUM_DIST, RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { DEG2RAD, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Radians, Satellite, WGS84_A } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
@@ -131,10 +131,8 @@ describe('Camera.zoomTouchPinch', () => {
     settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
     settingsManager.maxZoomDistance = 1.2e6 as Kilometers;
     settingsManager.isZoomStopsSnappedOnSat = false;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({
-      selectedSat: 42,
-      primarySatObj: { id: 42, position: { x: targetDist, y: 0, z: 0 } },
-    } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ id: 42, position: { x: targetDist, y: 0, z: 0 } } as never);
   });
 
   afterEach(() => {
@@ -216,10 +214,8 @@ describe('Camera.zoomTouchPinch', () => {
   });
 
   it('falls back to Earth-centered zoom when no satellite is focused', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({
-      selectedSat: -1,
-      primarySatObj: { id: -1 },
-    } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
     cameraInstance.cameraType = CameraType.FIXED_TO_EARTH;
     cameraInstance.state.zoomTarget = 0.5;
 
@@ -836,7 +832,8 @@ describe('Camera.zoomWheel scroll-out floor', () => {
     cameraInstance.state.speedModifier = 1;
     cameraInstance.state.camZoomSnappedOnSat = false;
     settingsManager.isZoomStopsRotation = false;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
   });
 
   afterEach(() => {

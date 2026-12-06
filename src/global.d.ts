@@ -14,6 +14,8 @@ declare global {
 
   interface Window {
     keepTrack: KeepTrack;
+    /** Dev inspect hook for the engine focus ids. */
+    keepTrackFocus?: import('@app/engine/core/focus-target').FocusTarget;
     /** Embed API facade, installed by src/main.ts in every build. */
     keepTrackEmbed?: import('./embed/embed-types').KeepTrackEmbedApi;
     zaraz?: {

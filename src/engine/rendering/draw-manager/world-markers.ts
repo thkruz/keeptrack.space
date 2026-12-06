@@ -1,10 +1,9 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { settingsManager } from '@app/settings/settings';
-import { DEG2RAD, Kilometers, llaRad2eci, Radians, TemeVec3 } from '@ootk/src/main';
+import { DEG2RAD, Kilometers, llaRad2eci, Radians, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
-import { SelectSatManager } from '../../../plugins/select-sat-manager/select-sat-manager';
 import { CameraType } from '../../camera/camera-type';
-import { PluginRegistry } from '../../core/plugin-registry';
 import { glsl } from '../../utils/development/formatter';
 import { DepthManager } from '../depth-manager';
 
@@ -248,7 +247,7 @@ export class WorldMarkers {
     if (this.isRideAlongCamera_(ServiceLocator.getMainCamera()?.cameraType)) {
       return null;
     }
-    const sel = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const sel = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
     if (!sel || !(Number(sel.id) > -1) || !sel.position) {
       return null;

@@ -1,6 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -52,7 +52,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('updateWorldShiftBase_', () => {
-    const noSat = () => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    const noSat = () => vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
 
     it('negates the sun position when the sun is the center', () => {
       noSat();
@@ -97,7 +97,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
     it('centers on the rendered dot position of a selected satellite', () => {
       sm.centerBody = SolarBody.Earth;
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: { id: 7 } } as never);
+      vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(7);
       const rendered = vi.spyOn(ServiceLocator.getDotsManager(), 'getRenderedPositionArray').mockReturnValue([1, -2, 3] as never);
 
       scene.updateWorldShiftBase_();
@@ -108,7 +108,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
     it('ignores the satellite offset when nothing is selected', () => {
       sm.centerBody = SolarBody.Earth;
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ primarySatObj: { id: -1 } } as never);
+      vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
       const rendered = vi.spyOn(ServiceLocator.getDotsManager(), 'getRenderedPositionArray');
 
       scene.updateWorldShiftBase_();
@@ -208,7 +208,8 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
     const arrange = (selected: { selectedSat: number; secondarySat: number } | null, poses: { box: boolean; primary: boolean; secondary: boolean }) => {
       vi.spyOn(EventBus.getInstance().methods, 'shouldSkipTransparentObjects').mockReturnValue(false);
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(selected as never);
+      vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selected?.selectedSat ?? -1);
+      vi.spyOn(FocusTarget.getInstance(), 'secondaryId', 'get').mockReturnValue(selected?.secondarySat ?? -1);
       vi.spyOn(scene.searchBox, 'hasValidPose', 'get').mockReturnValue(poses.box);
       vi.spyOn(scene.primaryCovBubble, 'hasValidPose', 'get').mockReturnValue(poses.primary);
       vi.spyOn(scene.secondaryCovBubble, 'hasValidPose', 'get').mockReturnValue(poses.secondary);

@@ -1,5 +1,5 @@
 import { execSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import os from 'node:os';
 import path from 'path';
 import { defineConfig } from 'vitest/config';
@@ -23,7 +23,7 @@ try {
 
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
-export default defineConfig({
+export const baseConfig = defineConfig({
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
     __VERSION_DATE__: JSON.stringify(new Date().toISOString()),
@@ -111,7 +111,7 @@ export default defineConfig({
       reportOnFailure: true,
       // Re-baselined 2026-08-03 after excluding pro dev tooling from the denominator
       // (it had dragged the gate below threshold as tooling moved under src/). Actuals:
-      // lines 72.41 / statements 72.39 / functions 73.37 / branches 58.86 — ratchet
+      // lines 72.41 / statements 72.39 / functions 73.37 / branches 58.86 â€” ratchet
       // upward as coverage climbs.
       thresholds: {
         statements: 72,
@@ -164,5 +164,28 @@ export default defineConfig({
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.
       ootk: path.resolve(__dirname, './src/engine/ootk/src/main.ts'),
     },
+  },
+});
+
+// New tests default to the app fixture. Only listed files run without it.
+const nodeFiles: string[] = JSON.parse(readFileSync('./test/node-test-files.json', 'utf8'));
+const proList = './src/plugins-pro/node-test-files.json';
+
+if (existsSync(proList)) {
+  const proFiles: string[] = JSON.parse(readFileSync(proList, 'utf8'));
+
+  nodeFiles.push(...proFiles.map((file) => `src/plugins-pro/${file}`));
+}
+
+const { include, setupFiles, environment, ...sharedTestOptions } = baseConfig.test!;
+
+export default defineConfig({
+  ...baseConfig,
+  test: {
+    ...sharedTestOptions,
+    projects: [
+      { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles } },
+      { extends: true, test: { name: 'app', environment, setupFiles, include, exclude: nodeFiles } },
+    ],
   },
 });

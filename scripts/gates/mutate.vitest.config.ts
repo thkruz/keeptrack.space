@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { BaseSequencer } from 'vitest/node';
 import { mergeConfig } from 'vitest/config';
-import base from '../../vitest.config';
+import { baseConfig as base } from '../../vitest.config';
 
 const norm = (p: string) => p.split(String.fromCharCode(92)).join('/').toLowerCase();
 const target = norm(process.env.KT_MUTATE_TARGET ?? '');

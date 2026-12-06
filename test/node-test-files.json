@@ -123,7 +123,6 @@
   "src/engine/utils/__tests__/safe-arithmetic.test.ts",
   "src/engine/utils/__tests__/smoothstep.test.ts",
   "src/engine/utils/__tests__/space-object-invariants.test.ts",
-  "src/engine/utils/__tests__/stringPad.test.ts",
   "src/engine/utils/__tests__/tar.test.ts",
   "src/engine/utils/__tests__/transforms.bugs-f1.test.ts",
   "src/engine/utils/__tests__/transforms.mutants-k7.test.ts",

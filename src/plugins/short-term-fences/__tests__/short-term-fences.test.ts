@@ -184,11 +184,4 @@ describe('ShortTermFences behavior', () => {
 
     expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
   });
-
-  it('stfOnObjectLinkClick_ does not throw when selection holds only the placeholder (the missing-manager branch is gone)', () => {
-    SatSelection.reset();
-    (p().verifySatelliteSelected as ReturnType<typeof vi.fn>).mockReturnValue(false);
-
-    expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
-  });
 });

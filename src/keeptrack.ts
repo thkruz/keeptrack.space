@@ -44,6 +44,7 @@ import { SensorManager } from './app/sensors/sensorManager';
 import { BottomMenu } from './app/ui/bottom-menu';
 import { CameraControlWidget } from './app/ui/camera-control-widget';
 import { HoverManager } from './app/ui/hover-manager';
+import { SatSelection } from './app/ui/sat-selection';
 import { SplashScreen } from './app/ui/splash-screen';
 import { UiManager } from './app/ui/ui-manager';
 import { Container } from './engine/core/container';
@@ -369,6 +370,9 @@ theodore.kruczek at gmail dot com.
        * pickers inside their own init(), so the roster has to be complete first.
        */
       await registerMeshPacks();
+
+      // Selection is an app service, not a plugin feature: register it before any plugin can ask for a selection.
+      SatSelection.getInstance().init();
 
       // Load all the plugins now that we have the API initialized
       await this.engine.pluginManager.loadPlugins(settingsManager.plugins);

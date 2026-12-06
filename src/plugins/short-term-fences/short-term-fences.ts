@@ -172,7 +172,7 @@ export class ShortTermFences extends KeepTrackPlugin {
 
       // Guard on element presence (not a once-only boolean) so the link is
       // re-created if the sat-info-box DOM is rebuilt under it.
-      if (this.requirePlugin_('SatInfoBox') && !getEl('stf-on-object-link', true)) {
+      if (!getEl('stf-on-object-link', true)) {
         getEl('actions-section')?.insertAdjacentHTML(
           'beforeend',
           html`

@@ -11,7 +11,6 @@ import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
 import { t7e } from '@app/locales/keys';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
-import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import {
   DEG2RAD,
   Degrees,
@@ -114,7 +113,6 @@ const boundScenarioToActiveMissiles_ = (): void => {
   }
 
   scenarioPlugin.updateScenario({ startTime: new Date(minStartMs), endTime: new Date(maxEndMs) });
-  PluginRegistry.getPlugin(TimeSlider)?.updateSliderPosition();
 };
 
 const collectSubEntries_ = (newMissileArray: RawMassRaidMissile[]): SubLaunchEntry[] => {
@@ -374,7 +372,6 @@ export const clearMissiles = () => {
   // Release the raid's scenario timeline bounds so the user can scrub freely again. MassRaidPre
   // calls clearMissiles() before loading, then re-applies fresh bounds, so this is a no-op there.
   PluginRegistry.getPlugin(ScenarioManagementPlugin)?.updateScenario({ startTime: null, endTime: null });
-  PluginRegistry.getPlugin(TimeSlider)?.updateSliderPosition();
 };
 
 /** Default footprint radius (km) over which a MIRV's reentry vehicles fan out. */

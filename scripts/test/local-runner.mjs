@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBunTestFiles } from './bun-test-files.mjs';
+import { readScopedDomTestFiles } from './scoped-dom-test-files.mjs';
 
 const vitest = 'node_modules/vitest/vitest.mjs';
 
@@ -71,8 +72,18 @@ export async function runLocalTests(args, discovered) {
   if (process.env.CI || filters.some((arg) => arg.startsWith('-') || /:\d+(?::\d+)?$/u.test(arg))) return runVitest(args);
 
   const bun = findBun();
-  if (!bun) return runVitest(args);
+  const scoped = filters.length > 0 && !nodeProject;
+  if (!bun && !scoped) return runVitest(args);
   const selected = discovered ?? discoverTests(args);
+  // Mixing fixture projects slowed the full run. Use plain jsdom only when the
+  // entire selection can run there and at least one app fixture can be skipped.
+  if (scoped && selected.some(({ projectName }) => projectName === 'app')) {
+    const domFiles = new Set(readScopedDomTestFiles());
+    if (selected.every(({ file, projectName }) => projectName === 'dom' || (projectName === 'app' && domFiles.has(file)))) {
+      return runVitest(['--config', 'scripts/test/vitest-scoped-dom.config.ts', ...args]);
+    }
+  }
+  if (!bun) return runVitest(args);
   const approved = new Set(readBunTestFiles());
   const files = selected.filter(({ file, projectName }) => projectName === 'node' && approved.has(file)).map(({ file }) => file).sort();
   if (!files.length) return runVitest(args);

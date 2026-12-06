@@ -169,25 +169,21 @@ export const baseConfig = defineConfig({
 });
 
 // New tests default to the app fixture. Only listed files run without it.
-function readProjectFiles(manifest: string): string[] {
-  const files: string[] = JSON.parse(readFileSync(`./test/${manifest}`, 'utf8'));
-  const proManifest = `./src/plugins-pro/${manifest}`;
+const nodeFiles: string[] = JSON.parse(readFileSync('./test/node-test-files.json', 'utf8'));
+const defaultDomFiles: string[] = JSON.parse(readFileSync('./test/dom-test-files.json', 'utf8'));
+const proList = './src/plugins-pro/node-test-files.json';
 
-  if (existsSync(proManifest)) {
-    const proFiles: string[] = JSON.parse(readFileSync(proManifest, 'utf8'));
+if (existsSync(proList)) {
+  const proFiles: string[] = JSON.parse(readFileSync(proList, 'utf8'));
 
-    files.push(...proFiles.map((file) => `src/plugins-pro/${file}`));
-  }
-
-  return files;
+  nodeFiles.push(...proFiles.map((file) => `src/plugins-pro/${file}`));
 }
-
-const nodeFiles = readProjectFiles('node-test-files.json');
-const domFiles = readProjectFiles('dom-test-files.json');
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export function createHostConfig(nodeExcludes: string[] = []) {
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = []) {
+  const domFiles = [...defaultDomFiles, ...scopedDomFiles];
+
   return defineConfig({
     ...baseConfig,
     test: {

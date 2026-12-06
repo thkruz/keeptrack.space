@@ -266,6 +266,12 @@ export enum EventBusEvent {
    */
   settingsMenuRefresh = 'settingsMenuRefresh',
   /**
+   * Emitted after cloud (account) preferences were applied to settingsManager and
+   * at least one value changed. Menus that mirror synced settings re-sync fully
+   * (Graphics menu: godrays and Earth re-apply, then re-render).
+   */
+  userPreferencesApplied = 'userPreferencesApplied',
+  /**
    * Emitted when the loading/splash screen has actually been dismissed and the
    * globe is visible (start button clicked or auto-start). Unlike onKeepTrackReady,
    * this is the reliable "the user can see the app" signal.

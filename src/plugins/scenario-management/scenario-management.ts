@@ -21,6 +21,7 @@
 
 import { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
 import { ToastMsgType } from '@app/engine/core/interfaces';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -36,15 +37,22 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   defaultScenarioName = t7e('plugins.ScenarioManagementMenu.defaults.scenarioName');
   defaultScenarioDescription = t7e('plugins.ScenarioManagementMenu.defaults.scenarioDescription');
 
-  constructor() {
-    super();
-    // A new plugin instance is a fresh boot: reset the scenario and become the window's editor.
-    ScenarioWindow.getInstance().attach({
-      name: this.defaultScenarioName,
-      description: this.defaultScenarioDescription,
-      startTime: null,
-      endTime: null,
-    });
+  /**
+   * A new plugin instance is a fresh boot: reset the scenario and become the window's editor,
+   * but only once registration succeeded. If init() throws (or the plugin is disabled) the
+   * window stays unattached, so other plugins keep treating the scenario as absent.
+   */
+  override init(): void {
+    super.init();
+
+    if (PluginRegistry.plugins.includes(this)) {
+      ScenarioWindow.getInstance().attach({
+        name: this.defaultScenarioName,
+        description: this.defaultScenarioDescription,
+        startTime: null,
+        endTime: null,
+      });
+    }
   }
 
   /** The live scenario (owned by ScenarioWindow; kept here for the plugins that still look this one up). */

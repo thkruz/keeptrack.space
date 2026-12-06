@@ -105,6 +105,7 @@ export interface EngineEventMap {
   [EventBusEvent.onFovPredictionReady]: [];
   [EventBusEvent.textureStatusChanged]: [TextureStatus];
   [EventBusEvent.settingsMenuRefresh]: [];
+  [EventBusEvent.userPreferencesApplied]: [];
   [EventBusEvent.splashScreenHidden]: [];
   [EventBusEvent.keyboardShortcutUsed]: [string, string]; // pluginId, key
   [EventBusEvent.pluginFormSubmitted]: [string]; // pluginId

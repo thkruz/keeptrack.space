@@ -40,7 +40,7 @@ export class ScenarioWindow {
     ScenarioWindow.instance_ = null;
   }
 
-  /** The plugin calls this with its defaults on construction (a fresh boot) and with null on teardown. */
+  /** The plugin calls this with its defaults once its init() registered it (a fresh boot). Null detaches (used by tests). */
   attach(defaults: ScenarioData | null): void {
     this.attached_ = defaults !== null;
     this.scenario_ = defaults;

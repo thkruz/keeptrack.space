@@ -121,7 +121,7 @@ describe('MultiSensorLookAnglesPlugin callbacks and propagation', () => {
   it('bottom icon refreshes only for a selected satellite', () => {
     const getSelected = vi.fn().mockReturnValue({ isSatellite: () => false });
 
-    plugin.selectSatManager_ = { getSelectedSat: getSelected };
+    Object.defineProperty(plugin, 'selectSatManager_', { value: { getSelectedSat: getSelected }, configurable: true });
     plugin.bottomIconCallback();
     expect(plugin.refreshSideMenuData).not.toHaveBeenCalled();
     getSelected.mockReturnValue(null);
@@ -135,7 +135,7 @@ describe('MultiSensorLookAnglesPlugin callbacks and propagation', () => {
   it('static offset changes refresh the table for a satellite and are ignored otherwise', () => {
     const getSelected = vi.fn().mockReturnValue(null);
 
-    plugin.selectSatManager_ = { getSelectedSat: getSelected };
+    Object.defineProperty(plugin, 'selectSatManager_', { value: { getSelectedSat: getSelected }, configurable: true });
     const handler = (): void => EventBus.getInstance().emit(EventBusEvent.staticOffsetChange, 0);
 
     handler();

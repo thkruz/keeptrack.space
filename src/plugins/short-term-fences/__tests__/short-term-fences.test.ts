@@ -184,7 +184,7 @@ describe('ShortTermFences behavior', () => {
   });
 
   it('stfOnObjectLinkClick_ warns when there is no select-sat manager', () => {
-    p().selectSatManager_ = null;
+    Object.defineProperty(p(), 'selectSatManager_', { value: null, configurable: true });
 
     expect(() => p().stfOnObjectLinkClick_()).not.toThrow();
   });

@@ -273,7 +273,7 @@ describe('Inc2AltPlots_class', () => {
       const plugin = new Inc2AltPlots();
       const selectSat = vi.fn();
 
-      plugin['selectSatManager_'] = { selectSat } as never;
+      Object.defineProperty(plugin, 'selectSatManager_', { value: { selectSat } as never, configurable: true });
       plugin['isMenuButtonActive'] = active;
 
       return { plugin, selectSat };

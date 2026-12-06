@@ -354,7 +354,7 @@ describe('ReportsPlugin report generation', () => {
       const { win, real } = fakeWindow();
 
       vi.spyOn(window, 'open').mockReturnValue(win);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: defaultSat }, configurable: true });
 
       p().generateReport_(getReport('coes-report'));
 
@@ -366,7 +366,7 @@ describe('ReportsPlugin report generation', () => {
       const { win, real } = fakeWindow();
 
       vi.spyOn(window, 'open').mockReturnValue(win);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: defaultSat }, configurable: true });
       const formatEl = document.getElementById('reports-format') as HTMLSelectElement | null;
 
       p().format_ = 'json';
@@ -398,7 +398,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('aborts generateReport_ when no satellite is selected', () => {
-      p().selectSatManager_ = { primarySatObj: null };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: null }, configurable: true });
       const openSpy = vi.spyOn(window, 'open');
 
       p().generateReport_(getReport('lla-report'));
@@ -407,7 +407,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('aborts a sensor-requiring report when no sensor is selected', () => {
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: defaultSat }, configurable: true });
       vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(false);
       const openSpy = vi.spyOn(window, 'open');
 
@@ -419,13 +419,13 @@ describe('ReportsPlugin report generation', () => {
 
   describe('getSat_ / getSensor_ guards', () => {
     it('getSat_ returns the satellite when one is selected', () => {
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: defaultSat }, configurable: true });
 
       expect(p().getSat_()).toBe(defaultSat);
     });
 
     it('getSat_ warns and returns null for a non-satellite primary object', () => {
-      p().selectSatManager_ = { primarySatObj: { name: 'not a sat' } };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: { name: 'not a sat' } }, configurable: true });
 
       expect(p().getSat_()).toBeNull();
     });
@@ -441,7 +441,7 @@ describe('ReportsPlugin report generation', () => {
       const alertSpy = vi.fn();
 
       vi.stubGlobal('alert', alertSpy);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: defaultSat }, configurable: true });
       getEl('coes-report-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
       vi.unstubAllGlobals();
@@ -471,7 +471,7 @@ describe('ReportsPlugin report generation', () => {
     it('getSat_ accepts a selected missile', () => {
       const missile = makeMissileTarget();
 
-      p().selectSatManager_ = { primarySatObj: missile };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: missile }, configurable: true });
       expect(p().getSat_()).toBe(missile);
     });
 
@@ -487,7 +487,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('generateReport_ refuses an unsupported report for a missile', () => {
-      p().selectSatManager_ = { primarySatObj: makeMissileTarget() };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: makeMissileTarget() }, configurable: true });
       const openSpy = vi.spyOn(window, 'open');
 
       p().generateReport_(getReport('coes-report'));
@@ -500,7 +500,7 @@ describe('ReportsPlugin report generation', () => {
       const alertSpy = vi.fn();
 
       vi.stubGlobal('alert', alertSpy);
-      p().selectSatManager_ = { primarySatObj: makeMissileTarget() };
+      Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: makeMissileTarget() }, configurable: true });
 
       p().generateReport_(getReport('lla-report'));
 

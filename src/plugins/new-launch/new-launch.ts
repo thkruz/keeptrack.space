@@ -44,7 +44,7 @@ import {
 } from '@ootk/src/main';
 import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { IHelpConfig, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
+import { IHelpConfig, IKeyboardShortcut, IScenarioCapable } from '../../engine/plugins/core/plugin-capabilities';
 import './new-launch.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -58,11 +58,47 @@ export interface LaunchParams {
   name: string;
 }
 
-export class NewLaunch extends KeepTrackPlugin {
+/** A launch as saved in a scenario file. */
+export type SerializedLaunch = LaunchParams;
+
+/** The slice of a saved scenario NewLaunch owns. */
+export interface LaunchScenarioState {
+  launches?: SerializedLaunch[];
+}
+
+export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<LaunchScenarioState> {
   readonly id = 'NewLaunch';
   dependencies_ = [];
   protected facilityPicker_: GroupedPicker | null = null;
   lastLaunchParams: LaunchParams | null = null;
+
+  readonly scenarioKeys: readonly string[] = ['launches'];
+
+  captureScenario(): LaunchScenarioState {
+    const params = this.lastLaunchParams;
+
+    if (!params) {
+      return {};
+    }
+
+    return {
+      launches: [
+        {
+          templateSccNum: params.templateSccNum,
+          launchSiteKey: params.launchSiteKey,
+          launchDirection: params.launchDirection,
+          tle1: params.tle1,
+          tle2: params.tle2,
+          name: params.name,
+        },
+      ],
+    };
+  }
+
+  /** Launched satellites come back with the saved catalog, so there is nothing to replay here. */
+  restoreScenario(_state: LaunchScenarioState, _warnings: string[]): void {
+    // intentionally empty
+  }
 
   bottomIconCallback = () => {
     if (!this.isMenuButtonActive) {

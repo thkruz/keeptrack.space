@@ -14,6 +14,7 @@ import {
   IDragOptions,
   IHelpConfig,
   IKeyboardShortcut,
+  IScenarioCapable,
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
@@ -40,9 +41,15 @@ import {
   gaussianSigmas,
   getBreakupPreset,
   parseBreakupParams,
+  type SerializedBreakup,
 } from './breakup-core';
 import { type BreakupRunResult, clearBreakupPieces, runBreakup } from './breakup-runner';
 import './breakup.css';
+
+/** The slice of a saved scenario Breakup owns. */
+export interface BreakupScenarioState {
+  breakups?: SerializedBreakup[];
+}
 
 export interface BreakupParams {
   satId: number | null;
@@ -68,12 +75,75 @@ interface BreakupUndoState {
   priorSearchLimit: number;
 }
 
-export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
+export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, IScenarioCapable<BreakupScenarioState> {
   readonly id = 'Breakup';
   dependencies_ = [];
   private static readonly DEFAULT_START_NUM = 90000;
 
   lastBreakupParams: BreakupParams | null = null;
+
+  readonly scenarioKeys = ['breakups'] as const;
+
+  captureScenario(): BreakupScenarioState {
+    const params = this.lastBreakupParams;
+
+    if (!params) {
+      return {};
+    }
+    const parentSat = ServiceLocator.getCatalogManager().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
+
+    if (!parentSat?.sccNum) {
+      return {};
+    }
+
+    return {
+      breakups: [
+        {
+          parentSccNum: parentSat.sccNum,
+          breakupCount: params.breakupCount,
+          radialDeltaV: params.radialDeltaV,
+          inTrackDeltaV: params.inTrackDeltaV,
+          crossTrackDeltaV: params.crossTrackDeltaV,
+          startNum: params.startNum,
+          frame: params.frame,
+          model: params.model,
+          meanSpeed: params.meanSpeed,
+          maxTotalSpeed: params.maxTotalSpeed,
+        },
+      ],
+    };
+  }
+
+  /** Store the saved parameters for re-generation; the breakup itself runs only when the user asks. */
+  restoreScenario(state: BreakupScenarioState, warnings: string[]): void {
+    const catalogManager = ServiceLocator.getCatalogManager();
+
+    for (const b of state.breakups ?? []) {
+      const satId = catalogManager.sccNum2Id(b.parentSccNum);
+
+      if (satId === null) {
+        warnings.push(t7e('plugins.ScenarioManagementPro.msgs.breakupParentNotFound').replace('{sccNum}', b.parentSccNum));
+        continue;
+      }
+
+      this.lastBreakupParams = {
+        satId,
+        breakupCount: b.breakupCount,
+        // Newer scenarios carry delta-V spreads; legacy ones only had element
+        // variations, which the deltaV model no longer uses (default to 0).
+        radialDeltaV: b.radialDeltaV ?? 0,
+        inTrackDeltaV: b.inTrackDeltaV ?? 0,
+        crossTrackDeltaV: b.crossTrackDeltaV ?? 0,
+        startNum: b.startNum,
+        // Frame / dispersion model arrived later; older scenarios fall back to RTN Gaussian, no cap.
+        frame: b.frame ?? DEFAULT_DELTA_V_FRAME,
+        model: b.model ?? DEFAULT_DISPERSION_MODEL,
+        meanSpeed: b.meanSpeed ?? 0,
+        maxTotalSpeed: b.maxTotalSpeed ?? 0,
+      };
+      warnings.push(t7e('plugins.ScenarioManagementPro.msgs.breakupRestored'));
+    }
+  }
   /** State needed to undo the most recent breakup; null when nothing to clear. */
   private lastBreakup_: BreakupUndoState | null = null;
 

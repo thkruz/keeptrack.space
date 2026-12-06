@@ -3,6 +3,7 @@ import { PluginDrawer } from '@app/app/ui/plugin-drawer';
 import { SearchManager } from '@app/app/ui/search-manager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
 import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -77,7 +78,8 @@ describe('state classes that replaced root-level :has() rules', () => {
 
   describe('time slider on the root element', () => {
     it('sets the class when the slider bar is inserted', () => {
-      setupStandardEnvironment([TopMenu]);
+      // TimeSlider requires ScenarioManagementPlugin.
+      setupStandardEnvironment([TopMenu, ScenarioManagementPlugin]);
       const plugin = new TimeSlider();
 
       plugin.addHtml();

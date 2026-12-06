@@ -366,7 +366,7 @@ theodore.kruczek at gmail dot com.
        * builds its whole side menu inside its own init(), so content contributed by a plugin
        * would race it. See registerSolarSystemContent().
        */
-      await registerSolarSystemContent();
+      await registerSolarSystemContent(__IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined);
 
       /*
        * Same reasoning for satellite mesh packs: the ephemeris-import menus build their model

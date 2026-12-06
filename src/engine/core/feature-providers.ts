@@ -146,8 +146,9 @@ export class FeatureProviders {
   }
 
   /**
-   * Every slot as it is now. A plugin's init takes one before it runs and restores it if init throws,
-   * so a provider becomes visible only once its plugin is registered.
+   * Every slot as it is now. A plugin's init takes one before it runs and restores it if init throws.
+   * A provider set during init is live from the setter call until the plugin is added; the restore
+   * only undoes it when init throws.
    */
   static snapshot(): FeatureProvidersSnapshot {
     return {

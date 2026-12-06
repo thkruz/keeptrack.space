@@ -69,7 +69,7 @@ test.describe('App smoke tests', () => {
       plugins: { FilterMenuPlugin: { enabled: true } },
     });
 
-    // Use .first() â€” clicking the item adds a duplicate to the "Recents" group,
+    // Use .first() — clicking the item adds a duplicate to the "Recents" group,
     // so a bare locator becomes ambiguous on the second click.
     const drawerItem = page.locator('.drawer-item[data-plugin-id="filter-menu-icon"]').first();
 
@@ -82,7 +82,7 @@ test.describe('App smoke tests', () => {
 
     await expect(sideMenu).toBeVisible({ timeout: 5_000 });
 
-    // Close â€” clicking the same drawer item again slides the side menu off-screen.
+    // Close — clicking the same drawer item again slides the side menu off-screen.
     // The close animation uses translateX(-120%) and, once it finishes, slideOutLeft sets display: none (#439),
     // so the menu leaves the accessibility tree. Until then it is only off-screen, so the viewport check
     // stays as the first assertion after inert and display: none is asserted last.

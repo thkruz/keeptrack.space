@@ -2,7 +2,6 @@ import { SatMath } from '@app/app/analysis/sat-math';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -44,7 +43,9 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   readonly id = 'PolarPlotPlugin';
   private lastActionKey_ = '';
   dependencies_ = ['SelectSatManager'];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
 
   /** Days to look ahead when collecting upcoming passes. */
   private readonly windowDays_ = 3;
@@ -60,7 +61,6 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   constructor() {
     super();
     preloadBrandLogo(settingsManager.installDirectory);
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
   }
 
   isRequireSatelliteSelected = true;
@@ -195,7 +195,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private togglePolarPlot_(): void {
-    if ((this.requirePlugin_('SelectSatManager')?.selectedSat ?? '-1') === '-1') {
+    if ((this.requirePlugin_('SelectSatManager').selectedSat ?? '-1') === '-1') {
       return;
     }
 

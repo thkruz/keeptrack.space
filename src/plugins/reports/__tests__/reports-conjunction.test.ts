@@ -54,7 +54,7 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
   ];
 
   const select = (primaryObj: unknown, secondaryObj: Satellite | null = null): void => {
-    p().selectSatManager_ = { primarySatObj: primaryObj, secondarySatObj: secondaryObj };
+    Object.defineProperty(p(), 'selectSatManager_', { value: { primarySatObj: primaryObj, secondarySatObj: secondaryObj }, configurable: true });
     p().updateReportAvailability_();
   };
 

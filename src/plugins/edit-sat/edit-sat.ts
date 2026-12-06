@@ -1,7 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -34,18 +33,15 @@ const ELEMENT_FIELDS = ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per'
 export class EditSat extends KeepTrackPlugin {
   readonly id = 'EditSat';
   dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
 
   /** Live "ghost orbit" preview drawn while the user edits the element set. */
   private readonly orbitPreview_ = new OrbitPreview();
 
   /** Pristine TLE captured the first time each satellite is shown, for Reset. */
   private readonly originalTle_ = new Map<string, { tle1: TleLine1; tle2: TleLine2 }>();
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
 
   static readonly elementPrefix = 'es';
 

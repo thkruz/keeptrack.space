@@ -430,7 +430,7 @@ describe('WatchlistOverlay gaps', () => {
       removeInView = vi.fn();
       vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ addInViewOrbit: addInView, removeInViewOrbit: removeInView } as never);
       watchlist.watchlistList = [{ id: 5, inView: false }];
-      overlay.watchlistPlugin_ = watchlist;
+      Object.defineProperty(overlay, 'watchlistPlugin_', { value: watchlist, configurable: true });
     });
 
     it('announces a satellite entering view once and draws its line', () => {
@@ -473,7 +473,7 @@ describe('WatchlistOverlay gaps', () => {
 
   describe('openOverlayMenu_', () => {
     beforeEach(() => {
-      overlay.watchlistPlugin_ = watchlist;
+      Object.defineProperty(overlay, 'watchlistPlugin_', { value: watchlist, configurable: true });
     });
 
     afterEach(() => {

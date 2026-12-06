@@ -3,7 +3,6 @@ import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { launchSites } from '@app/app/data/catalogs/launch-sites';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -61,19 +60,11 @@ export interface LaunchParams {
 export class NewLaunch extends KeepTrackPlugin {
   readonly id = 'NewLaunch';
   dependencies_ = ['SelectSatManager'];
-  protected readonly selectSatManager_: SelectSatManager;
+  protected get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   protected facilityPicker_: GroupedPicker | null = null;
   lastLaunchParams: LaunchParams | null = null;
-
-  constructor() {
-    super();
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (!selectSatManagerInstance) {
-      throw new Error('SelectSatManager not found');
-    }
-    this.selectSatManager_ = selectSatManagerInstance;
-  }
 
   bottomIconCallback = () => {
     if (!this.isMenuButtonActive) {
@@ -649,7 +640,7 @@ export class NewLaunch extends KeepTrackPlugin {
         hideLoading();
 
         // Deseletect the satellite
-        this.requirePlugin_('SelectSatManager')?.selectSat(sat.id);
+        this.requirePlugin_('SelectSatManager').selectSat(sat.id);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.launchNominalCreated' as T7eKey), ToastMsgType.standby);
         uiManagerInstance.searchManager.doSearch(sat.sccNum);

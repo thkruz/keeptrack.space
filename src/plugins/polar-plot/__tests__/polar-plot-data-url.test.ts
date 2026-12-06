@@ -32,7 +32,7 @@ describe('PolarPlotPlugin renderToDataUrl', () => {
     canvas.toDataURL.mockReset().mockReturnValue('data:image/png;base64,AAA');
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ getSensor: () => sensor } as never);
-    p().selectSatManager_ = selected;
+    Object.defineProperty(p(), 'selectSatManager_', { value: selected, configurable: true });
     findPasses = vi.spyOn(polarPass, 'findPolarPasses').mockReturnValue([pass, { id: 'pass-1' }] as never);
     vi.spyOn(plugin as never, 'buildPassDeps_' as never).mockReturnValue({} as never);
     vi.spyOn(plugin as never, 'buildLabels_' as never).mockReturnValue({} as never);

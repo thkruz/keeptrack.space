@@ -59,11 +59,8 @@ const tierLabel = (tier: string): string => tOverlay(TIER_LABEL_KEYS[tier] ?? ''
 export class WatchlistOverlay extends KeepTrackPlugin {
   readonly id = 'WatchlistOverlay';
   dependencies_ = ['WatchlistPlugin'];
-  private watchlistPlugin_: WatchlistPlugin;
-
-  constructor() {
-    super();
-    this.watchlistPlugin_ = PluginRegistry.getPlugin(WatchlistPlugin)!;
+  private get watchlistPlugin_(): WatchlistPlugin {
+    return this.requirePlugin_('WatchlistPlugin');
   }
 
   menuMode: MenuMode[] = [MenuMode.CATALOG, MenuMode.ALL];
@@ -168,7 +165,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
       const watchlist = this.requirePlugin_('WatchlistPlugin');
 
-      if (!watchlist || watchlist.watchlistList.length === 0) {
+      if (watchlist.watchlistList.length === 0) {
         ServiceLocator.getUiManager().toast(tOverlay('addSatellitesToast'), ToastMsgType.caution);
 
         return;

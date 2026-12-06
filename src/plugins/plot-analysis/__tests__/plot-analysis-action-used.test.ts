@@ -48,7 +48,7 @@ describe('plot-analysis pluginActionUsed', () => {
       };
 
       ric.isMenuButtonActive = true;
-      ric.selectSatManager_ = { selectedSat: primary, secondarySat: secondary, secondarySatObj: null };
+      Object.defineProperty(ric, 'selectSatManager_', { value: { selectedSat: primary, secondarySat: secondary, secondarySatObj: null }, configurable: true });
       ric.updateInfo_ = vi.fn();
       ric.createPlot(points, document.createElement('div'));
     };
@@ -74,7 +74,7 @@ describe('plot-analysis pluginActionUsed', () => {
       const plugin = make() as unknown as { selectSatManager_: { selectSat: (n: number) => void }; initChart_: (el: HTMLElement) => void };
       const selectSat = vi.fn();
 
-      plugin.selectSatManager_ = { selectSat };
+      Object.defineProperty(plugin, 'selectSatManager_', { value: { selectSat }, configurable: true });
       plugin.initChart_(document.createElement('div'));
       expect(used(id)).toBe(false);
 

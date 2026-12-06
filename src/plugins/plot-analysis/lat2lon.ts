@@ -1,6 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
@@ -31,17 +30,14 @@ interface Vec3Like {
 export class Lat2LonPlots extends KeepTrackPlugin {
   readonly id = 'Lat2LonPlots';
   dependencies_: string[] = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  private get selectSatManager_(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
 
   private static readonly maxEccentricity_ = 0.1;
   private static readonly minSatellitePeriod_ = 1240;
   private static readonly maxSatellitePeriod_ = 1640;
   private static readonly maxInclination_ = 17;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
 
   menuMode: MenuMode[] = [MenuMode.ANALYSIS, MenuMode.ALL];
 

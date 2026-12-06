@@ -73,7 +73,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createOrbitalSection(), order: 5 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createOrbitalSection(), order: 5 });
     });
   }
 
@@ -99,7 +99,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox');
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.ORBITAL}`), { value: this.isOrbitalSectionCollapsed_ });
     this.addHelpListeners_(getEl(SECTIONS.ORBITAL, true));

@@ -102,7 +102,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = this.requirePlugin_('SelectSatManager')?.primarySatObj;
+    const obj = this.requirePlugin_('SelectSatManager').primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }

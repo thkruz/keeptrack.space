@@ -320,7 +320,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   }
 
   private getSelectedSatellite_(): Satellite | null {
-    const obj = this.requirePlugin_('SelectSatManager')?.getSelectedSat();
+    const obj = this.requirePlugin_('SelectSatManager').getSelectedSat();
 
     return obj instanceof Satellite ? obj : null;
   }

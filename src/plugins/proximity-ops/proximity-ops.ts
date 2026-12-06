@@ -2,7 +2,6 @@ import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -90,7 +89,9 @@ export class ProximityOps extends KeepTrackPlugin {
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
   private readonly timeManagerInstance = ServiceLocator.getTimeManager()!;
-  private readonly selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager)!;
+  private get selectSatManagerInstance(): SelectSatManager {
+    return this.requirePlugin_('SelectSatManager');
+  }
   private readonly catalogManagerInstance = ServiceLocator.getCatalogManager()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
@@ -1186,7 +1187,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * fills the NORAD ID, or a "not supported" note for VIMPEL objects.
    */
   private updateNoradId_() {
-    const satellite = this.requirePlugin_('SelectSatManager')!.getSelectedSat() as Satellite;
+    const satellite = this.requirePlugin_('SelectSatManager').getSelectedSat() as Satellite;
 
     if (!satellite?.isSatellite()) {
       return;

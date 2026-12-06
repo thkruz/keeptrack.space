@@ -30,7 +30,7 @@ export class SoundToggle extends KeepTrackPlugin {
     super.init();
 
     // Add button to TopMenu
-    this.requirePlugin_('TopMenu')?.navItems.push({
+    this.requirePlugin_('TopMenu').navItems.push({
       id: 'sound-btn',
       order: 1,
       class: 'bmenu-item-selected',

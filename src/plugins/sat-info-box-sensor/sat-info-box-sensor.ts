@@ -140,7 +140,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      this.requirePlugin_('SatInfoBox')!.addElement({ html: this.createSensorSection_(), order: 6 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createSensorSection_(), order: 6 });
     });
   }
 
@@ -163,7 +163,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox')!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox');
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.SENSOR}`), { value: this.isSensorSectionCollapsed_ });
 

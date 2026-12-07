@@ -4,7 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { normalizeAngle } from '@app/engine/utils/transforms';
-import { KeepTrack } from '@app/keeptrack';
+import { getContainerRoot } from '@engine/core/host';
 import { eci2lla, Radians } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { InputManager } from '../input-manager';
@@ -352,7 +352,7 @@ export class TouchInput {
     const gl = ServiceLocator.getRenderer().gl;
     const canvas = this.canvasDOM;
     const rect = canvas.getBoundingClientRect();
-    const container = KeepTrack.getInstance().containerRoot;
+    const container = getContainerRoot();
 
     // Compute corrected coordinates (matching mouse-input.ts offset logic)
     const rectCorrX = evt.x - rect.left;

@@ -9,8 +9,8 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
-import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
+import { getContainerRoot } from '@engine/core/host';
 import { eci2lla, Kilometers } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { isContextMenuGroupMember } from '../../plugins/components/context-menu/context-menu-groups';
@@ -98,8 +98,8 @@ export class MouseInput {
         }
       };
 
-      KeepTrack.getInstance().containerRoot.addEventListener('mousewheel', stopWheelZoom, { passive: false });
-      KeepTrack.getInstance().containerRoot.addEventListener('DOMMouseScroll', stopWheelZoom, { passive: false });
+      getContainerRoot().addEventListener('mousewheel', stopWheelZoom, { passive: false });
+      getContainerRoot().addEventListener('DOMMouseScroll', stopWheelZoom, { passive: false });
     }
   }
 
@@ -303,7 +303,7 @@ export class MouseInput {
    * window resize, scroll, and container resize instead of on every mousemove.
    */
   private static getContainerOffset_(): { x: number; y: number } {
-    const container = KeepTrack.getInstance().containerRoot;
+    const container = getContainerRoot();
 
     if (MouseInput.containerOffset_ && MouseInput.containerOffsetRoot_ === container) {
       return MouseInput.containerOffset_;
@@ -329,7 +329,7 @@ export class MouseInput {
   }
 
   private static measureContainerOffset_(): { x: number; y: number } {
-    const container = MouseInput.containerOffsetRoot_ ?? KeepTrack.getInstance().containerRoot;
+    const container = MouseInput.containerOffsetRoot_ ?? getContainerRoot();
 
     MouseInput.containerOffset_ = {
       x: container.scrollLeft - window.scrollX + container.offsetLeft,

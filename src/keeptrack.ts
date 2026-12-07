@@ -33,6 +33,7 @@ import './engine/ui/theme-form-controls.css'; // global brand theming for native
 import 'requestidlecallback-polyfill';
 
 import { escapeHtml } from '@app/engine/utils/escape-html';
+import { getContainerRoot, setActiveEngine, setContainerRoot } from '@engine/core/host';
 import logoPrimaryPng from '@public/img/logo-primary.png';
 import logoSecondaryPng from '@public/img/logo-secondary.png';
 import { CatalogLoader } from './app/data/catalog-loader';
@@ -78,7 +79,15 @@ export class KeepTrack {
   /** The app's plugin loader. The engine has no plugin list of its own: the app loads plugins and they register with it. */
   readonly pluginManager = new PluginManager();
   api = keepTrackApi;
-  containerRoot: HTMLDivElement;
+  /** The element the app renders into. Stored in the engine host handles so engine code can read it. */
+  get containerRoot(): HTMLDivElement {
+    return getContainerRoot() as HTMLDivElement;
+  }
+
+  set containerRoot(root: HTMLDivElement) {
+    setContainerRoot(root);
+  }
+
   isReady: boolean = false;
   threads: WebWorkerThreadManager[] = [];
 
@@ -91,6 +100,8 @@ export class KeepTrack {
   }
 
   static reset(): void {
+    setContainerRoot(undefined);
+    setActiveEngine(undefined);
     setCurrentKeepTrack(new KeepTrack());
   }
 
@@ -107,6 +118,7 @@ export class KeepTrack {
     this.settingsOverride_ = settingsOverride;
     Localization.getInstance(); // Initialize localization early
     this.engine = new Engine(this);
+    setActiveEngine(this.engine);
 
     settingsManager.init(this.settingsOverride_);
 

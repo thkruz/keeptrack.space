@@ -4,8 +4,8 @@ import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
 import { BOTTOM_MENU_IDS, OfflineIconBehavior } from '@app/engine/core/leaf-types';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { currentKeepTrack } from '@app/keeptrack-instance';
 import { TranslationKey, t7e } from '@app/locales/keys';
+import { getActiveEngine } from '@engine/core/host';
 import { BaseObject } from '@ootk/src/main';
 import downloadPng from '@public/img/icons/download.png';
 import helpPng from '@public/img/icons/help.png';
@@ -1956,7 +1956,7 @@ export abstract class KeepTrackPlugin {
     slideInRight(getEl(this.sideMenuElementName), 300);
 
     if (this.isRenderPausedOnOpen) {
-      currentKeepTrack!.engine.pause();
+      getActiveEngine()?.pause();
     }
 
     // Every open path (bottom icon, palette, shortcut, direct calls) ends here, legacy and
@@ -2139,7 +2139,7 @@ export abstract class KeepTrackPlugin {
   registerHideSideMenu(bottomIconElementName: string, slideCb: () => void): void {
     EventBus.getInstance().on(EventBusEvent.hideSideMenus, (): void => {
       if (this.isRenderPausedOnOpen && this.isMenuButtonActive) {
-        currentKeepTrack!.engine.resume();
+        getActiveEngine()?.resume();
       }
       slideCb();
       getEl(bottomIconElementName)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);

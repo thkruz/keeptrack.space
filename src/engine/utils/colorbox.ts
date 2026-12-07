@@ -1,6 +1,6 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
+import { getContainerRoot } from '@engine/core/host';
 import { getEl } from './get-el';
 import { hideLoading, showLoading } from './showLoading';
 import { slideInRight, slideOutLeft } from './slide';
@@ -152,13 +152,13 @@ export const createColorbox = () => {
 
   colorboxDiv.id = 'colorbox-div';
 
-  if (!KeepTrack.getInstance().containerRoot) {
+  if (!getContainerRoot()) {
     errorManagerInstance.warn(t7e('errorMsgs.Colorbox.containerRootNotFound'));
 
     return;
   }
 
-  KeepTrack.getInstance().containerRoot.appendChild(colorboxDiv);
+  getContainerRoot().appendChild(colorboxDiv);
   const colorboxContainer = document.createElement('div');
 
   colorboxContainer.id = 'colorbox-container';

@@ -1,8 +1,8 @@
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrack } from '@app/keeptrack';
 import { t7e } from '@app/locales/keys';
+import { getContainerRoot } from '@engine/core/host';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec2, vec4 } from 'gl-matrix';
 import { SettingsManager } from '../../settings/settings';
@@ -80,10 +80,10 @@ export class WebGLRenderer {
 
   static getCanvasInfo(): { vw: number; vh: number } {
     // Using minimum allows the canvas to be full screen without fighting with scrollbars
-    const cw = KeepTrack.getInstance().containerRoot?.clientWidth ?? document.documentElement.clientWidth ?? 0;
+    const cw = getContainerRoot()?.clientWidth ?? document.documentElement.clientWidth ?? 0;
     const iw = window.innerWidth || 0;
     const vw = Math.min.apply(null, [cw, iw].filter(Boolean));
-    const vh = Math.min(KeepTrack.getInstance().containerRoot?.clientHeight ?? document.documentElement.clientHeight ?? 0, window.innerHeight ?? 0);
+    const vh = Math.min(getContainerRoot()?.clientHeight ?? document.documentElement.clientHeight ?? 0, window.innerHeight ?? 0);
 
     return { vw, vh };
   }

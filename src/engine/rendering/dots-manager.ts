@@ -1,10 +1,10 @@
 /* eslint-disable max-lines */
 
-/* eslint-disable camelcase */
-/* eslint-disable no-useless-escape */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { FocusTarget } from '@app/engine/core/focus-target';
+/* eslint-disable camelcase */
+/* eslint-disable no-useless-escape */
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, GreenwichMeanSiderealTime, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { SettingsManager } from '../../settings/settings';

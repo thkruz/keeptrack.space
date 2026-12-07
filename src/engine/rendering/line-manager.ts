@@ -1,9 +1,10 @@
 /* eslint-disable max-depth */
 /* eslint-disable complexity */
 /* eslint-disable camelcase */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { Singletons, SolarBody } from '@app/engine/core/interfaces';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';

@@ -1,4 +1,4 @@
-import { interpolateMissileSample, orbitLineSegment } from '@app/plugins/missile/missile-interpolation';
+import { interpolateMissileSample, orbitLineSegment } from '@app/engine/objects/missile-interpolation';
 
 describe('interpolateMissileSample', () => {
   const lat = [0, 10, 20, 30];

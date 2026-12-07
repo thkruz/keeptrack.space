@@ -1,6 +1,6 @@
-import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/app/data/deep-space-designators';
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { ToastMsgType } from '@app/engine/core/interfaces';
+import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { t7e } from '@app/locales/keys';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@ootk/src/main';

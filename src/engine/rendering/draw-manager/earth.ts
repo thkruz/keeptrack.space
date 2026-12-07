@@ -20,7 +20,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { Planet } from '@app/app/objects/planet';
 import { SplashScreen } from '@app/app/ui/splash-screen';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -29,6 +28,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { Planet } from '@app/engine/objects/planet';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GLSL3 } from '@app/engine/rendering/material';

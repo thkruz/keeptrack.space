@@ -1,6 +1,6 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { settingsManager as importedSettings } from '@app/settings/settings';
 import { defaultSat } from '@test/environment/apiMocks';

@@ -1,6 +1,6 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { t7e } from '@app/locales/keys';
 import { getContainerRoot } from '@engine/core/host';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';

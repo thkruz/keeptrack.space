@@ -3,9 +3,9 @@
  * Runs once on catalog load and again on catalog swap.
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { BaseObject } from '../../ootk/src/objects';
 import { MissionColorScheme } from '../color-schemes/mission-color-scheme';

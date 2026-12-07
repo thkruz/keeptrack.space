@@ -1,6 +1,6 @@
 import { CatalogLoader, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { getHostLabel, getModulesOfHost, getStationModule, isStationModule, resolveStationHost, STATION_MODULES } from '@app/app/data/station-modules';
+import { getHostLabel, getModulesOfHost, getStationModule, isStationModule, resolveStationHost, STATION_MODULES } from '@app/engine/data/station-modules';
 import { BaseObject, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 

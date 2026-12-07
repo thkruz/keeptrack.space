@@ -2,7 +2,6 @@
  * Base class for rendering non-Earth celestial bodies (Moon, Mars, etc.)
  */
 
-import { Planet } from '@app/app/objects/planet';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EciArr3, rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
@@ -10,6 +9,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SatMath } from '@app/engine/math/sat-math';
+import { Planet } from '@app/engine/objects/planet';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { GLSL3 } from '@app/engine/rendering/material';
 import { Mesh } from '@app/engine/rendering/mesh';

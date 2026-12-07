@@ -23,7 +23,7 @@ const pluginShortcuts: { pluginId: string; shortcuts: Omit<IKeyboardShortcut, 'c
   { pluginId: 'UiManager', shortcuts: [{ key: 'F2', shift: true }] },
   // src/app/rendering/orbit-manager.ts ('L' ctrl:false owns Shift+L / toggles orbit lines; lowercase 'e' toggles ECI/ECF)
   { pluginId: 'OrbitManager', shortcuts: [{ key: 'L', ctrl: false }, { key: 'e' }] },
-  // src/engine/input/url-manager.ts (uppercase 'U' = Shift+U force-writes the URL bar)
+  // src/app/input/url-manager.ts (uppercase 'U' = Shift+U force-writes the URL bar)
   { pluginId: 'UrlManager', shortcuts: [{ key: 'U' }] },
   /*
    * NOTE: TimeManager's shortcuts (t , . < > /) are intentionally omitted. They

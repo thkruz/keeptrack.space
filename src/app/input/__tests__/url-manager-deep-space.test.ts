@@ -1,8 +1,8 @@
+import { UrlManager } from '@app/app/input/url-manager';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { createDeepSpaceSatellites } from '@app/engine/rendering/draw-manager/celestial-bodies/deep-space-satellite-catalog';
 import { settingsManager } from '@app/settings/settings';
 import { ChebyshevCoefficients } from '@ootk/src/interpolator/ChebyshevCoefficients';

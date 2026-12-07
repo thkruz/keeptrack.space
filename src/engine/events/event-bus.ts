@@ -97,6 +97,7 @@ export interface EngineEventMap {
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated
   [EventBusEvent.colorSchemeChanged]: [unknown]; // scheme instance
+  [EventBusEvent.urlUpdateRequested]: [boolean]; // isMaxData
   [EventBusEvent.scenarioBoundsChanged]: [unknown]; // ScenarioData
   [EventBusEvent.scenarioUpdated]: [unknown]; // ScenarioData
   [EventBusEvent.cameraTypeChanged]: [string]; // camera type name

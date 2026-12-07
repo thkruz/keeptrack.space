@@ -1,4 +1,4 @@
-import { UrlManager } from '@app/engine/input/url-manager';
+import { UrlManager } from '@app/app/input/url-manager';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SettingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';

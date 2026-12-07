@@ -30,7 +30,6 @@ import { LayersManager } from '@app/app/ui/layers-manager';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
 import { getDockedIds, isDocked } from '@app/engine/data/docked-vehicles';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { Planet } from '@app/engine/objects/planet';
 import { PositionCruncherOutgoingMsg } from '@app/engine/threads/position-cruncher-outgoing-msg';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
@@ -763,7 +762,7 @@ export class ColorSchemeManager {
 
       // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
       if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
-        UrlManager.updateURL();
+        EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
         PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
         this.lastColorScheme = this.currentColorScheme;
       }

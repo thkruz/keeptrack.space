@@ -158,7 +158,10 @@ export class FeatureProviders {
     return Boolean(FeatureProviders.fieldOfView_?.isActive() || FeatureProviders.surveillanceFence_?.isActive());
   }
 
-  /** Drop every provider. Called when all plugins are unregistered. */
+  /**
+   * Drop every plugin provider. Called when all plugins are unregistered. The mesh model provider
+   * belongs to the app (registerRenderingHooks), not a plugin, so it survives.
+   */
   static clear(): void {
     FeatureProviders.timeReplay_ = null;
     FeatureProviders.watchedObjects_ = null;
@@ -166,7 +169,6 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = null;
     FeatureProviders.propRateControl_ = null;
     FeatureProviders.nightToggle_ = null;
-    FeatureProviders.meshModel_ = null;
   }
 
   /**

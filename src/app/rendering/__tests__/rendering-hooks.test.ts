@@ -52,11 +52,21 @@ describe('rendering hooks', () => {
     expect(provider.flagRect({ country: '' })).toBeNull();
     expect(createMeshModelProvider().flagRect({ operatorLogo: 'us' })).not.toBeNull();
   });
+
+  it('keeps the app model provider when all plugin providers are cleared', () => {
+    registerRenderingHooks();
+    const provider = FeatureProviders.meshModel;
+
+    FeatureProviders.clear();
+
+    expect(provider).not.toBeNull();
+    expect(FeatureProviders.meshModel).toBe(provider);
+  });
 });
 
 describe('MeshManager without a model provider', () => {
   it('falls back to the generic model and no flag', () => {
-    FeatureProviders.clear();
+    FeatureProviders.setMeshModel(null);
     const mm = new MeshManager();
     const internals = mm as unknown as { setFlag_(o: object, id: number): void };
 

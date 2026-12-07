@@ -100,9 +100,9 @@ export class MeshManager {
 
   /** Model-space decal basis, rewritten each frame the flag is drawn (no allocation). */
   readonly decalBasis: DecalBasis = { dir: vec3.create(), u: vec3.create(), v: vec3.create() };
-  /** Same axis swap Camera.calculatePMatrix appends to the projection: (x, y, z) -> (x, z, -y). */
   /** Model used when no app provider is registered (the generic satellite, as the resolver's own default). */
   private static readonly DEFAULT_MODEL_ = 'sat2';
+  /** Same axis swap Camera.calculatePMatrix appends to the projection: (x, y, z) -> (x, z, -y). */
   private static readonly ECI_TO_GL_VIEW_ = mat4.fromValues(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
   /** ECI_TO_GL_VIEW_ * camMatrix * mvMatrix_ for the frame being drawn. */
   private readonly decalModelView_ = mat4.create();

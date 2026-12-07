@@ -1,7 +1,7 @@
 /* eslint-disable no-undefined */
-import { GROUND_SITE_MAX_ALT_KM, SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { GROUND_SITE_MAX_ALT_KM, SatMath } from '@app/engine/math/sat-math';
 import { Sun } from '@app/engine/rendering/draw-manager/sun';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { lon2yaw } from '@app/engine/utils/transforms';
 import { DEG2RAD, Degrees, Kilometers, Sgp4, SunBody, SunStatus, TemeVec3, WGS84_A, WGS84_B } from '@ootk/src/main';

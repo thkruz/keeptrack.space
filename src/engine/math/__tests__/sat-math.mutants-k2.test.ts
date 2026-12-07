@@ -1,6 +1,6 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import { vi } from 'vitest';
 

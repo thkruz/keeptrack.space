@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatMath } from '@app/engine/math/sat-math';
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { Degrees, Kilometers } from '@ootk/src/main';
 
 /** A sensor with a primary face (az 10..50, el 5..80, rng 100..2000) and an optional second face. */

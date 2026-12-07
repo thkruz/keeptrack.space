@@ -1,8 +1,8 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { t7e } from '@app/locales/keys';
 import { SpaceObjectType } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';

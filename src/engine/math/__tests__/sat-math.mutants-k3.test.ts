@@ -1,7 +1,8 @@
 /* eslint-disable no-undefined */
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { DISTANCE_TO_SUN } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Kilometers, Sgp4, SpaceObjectType, TemeVec3 } from '@ootk/src/main';

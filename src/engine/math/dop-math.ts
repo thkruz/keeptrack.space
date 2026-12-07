@@ -1,7 +1,7 @@
+import { SatMath } from '@app/engine/math/sat-math';
 import { t7e } from '@app/locales/keys';
 import { AzEl, DEG2RAD, Degrees, ecef2rae, eci2ecef, Kilometers, MILLISECONDS_PER_SECOND, Satellite } from '@ootk/src/main';
 import numeric from 'numeric';
-import { SatMath } from '../../app/analysis/sat-math';
 import { dateFormat } from '../utils/dateFormat';
 import { getEl } from '../utils/get-el';
 

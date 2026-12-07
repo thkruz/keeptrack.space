@@ -9,7 +9,7 @@ import {
   KNOWN_OBJECT_RCS,
   lookupKnownRcs,
   mineRcsFromCatalog,
-} from '@app/app/analysis/rcs-estimator';
+} from '@app/engine/math/rcs-estimator';
 import { Satellite, SpaceObjectType } from '@ootk/src/main';
 import { describe, expect, it } from 'vitest';
 

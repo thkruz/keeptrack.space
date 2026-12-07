@@ -22,8 +22,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { SatMath } from '@app/engine/math/sat-math';
 import { Degrees, Kilometers, Satellite } from '@ootk/src/main';
-import { SatMath } from '../../app/analysis/sat-math';
 import { ServiceLocator } from '../core/service-locator';
 
 /**

@@ -1,9 +1,10 @@
 /* eslint-disable dot-notation */
-import { SatMath } from '@app/app/analysis/sat-math';
+
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Kilometers, SpaceObjectType } from '@ootk/src/main';

@@ -5,7 +5,7 @@ import {
   estimateStdMagWithSource,
   KNOWN_OBJECT_MAGNITUDES,
   lookupKnownVmag,
-} from '@app/app/analysis/std-mag-estimator';
+} from '@app/engine/math/std-mag-estimator';
 import { estimateVmagFromRcs, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { describe, expect, it } from 'vitest';
 

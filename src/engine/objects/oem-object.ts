@@ -2,9 +2,10 @@ import type { rgbaArray } from '@app/engine/core/interfaces';
 import type { Seconds, SpaceObject } from '@ootk/src/main';
 
 /**
- * Brand key for OEM (ephemeris-driven) objects. `Symbol.for` so the same key resolves
- * across realms (workers, duplicated bundles). The app's OemSatellite class sets it on its
- * prototype, so every instance and every subclass (including Pro) carries it exactly as it
+ * Brand key for OEM (ephemeris-driven) objects. `Symbol.for` so a second bundled copy of the
+ * OemSatellite class resolves the same key and its instances still pass the brand check (a structured
+ * clone does not carry prototype members, so the brand does not survive a worker message). The app's
+ * OemSatellite class sets it on its prototype, so every instance and every subclass (including Pro)
  * would pass `instanceof OemSatellite`.
  */
 export const OEM_OBJECT_BRAND: unique symbol = Symbol.for('keeptrack.oem-object');

@@ -236,6 +236,10 @@ export const parseGetVariables = (params: string[], settingsManager: SettingsMan
     const key = param.split('=')[0];
     const val = param.split('=')[1];
 
-    GET_VARIABLE_HANDLERS.get(key)?.(val, settingsManager);
+    const handler = GET_VARIABLE_HANDLERS.get(key);
+
+    if (typeof handler === 'function') {
+      handler(val, settingsManager);
+    }
   }
 };

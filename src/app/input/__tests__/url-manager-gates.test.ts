@@ -1,6 +1,6 @@
+import { UrlManager } from '@app/app/input/url-manager';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { settingsManager } from '@app/settings/settings';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

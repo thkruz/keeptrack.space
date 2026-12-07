@@ -222,6 +222,8 @@ export enum EventBusEvent {
    * Parameters: (scheme: ColorScheme)
    */
   colorSchemeChanged = 'colorSchemeChanged',
+  /** Engine asks the app to refresh the URL bar. Payload: isMaxData. The app's UrlManager listens. */
+  urlUpdateRequested = 'urlUpdateRequested',
   /**
    * Emitted when scenario start/end time bounds change via updateScenario().
    * Parameters: (scenario: ScenarioData)

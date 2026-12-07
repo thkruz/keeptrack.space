@@ -1,8 +1,8 @@
+import { UrlManager } from '@app/app/input/url-manager';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

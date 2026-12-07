@@ -17,10 +17,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { UrlManager } from '@app/app/input/url-manager';
 import { MobileManager } from '@app/app/ui/mobileManager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { ColorSchemeColorMap } from '@app/engine/rendering/color-schemes/color-scheme';
 import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';

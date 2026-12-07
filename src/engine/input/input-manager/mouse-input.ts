@@ -7,7 +7,6 @@ import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { t7e } from '@app/locales/keys';
 import { getContainerRoot } from '@engine/core/host';
@@ -542,7 +541,7 @@ export class MouseInput {
       this.handleClickRelease_(evt);
     }
 
-    UrlManager.updateURL(true);
+    EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, true);
 
     this.endDragRelease_(timeManagerInstance);
   }

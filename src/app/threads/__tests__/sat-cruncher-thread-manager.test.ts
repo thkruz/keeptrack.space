@@ -1,26 +1,9 @@
 import { PosCruncherMsgType } from '@app/webworker/position-cruncher-messages';
+import { lastMsg, makeThreadManager } from '@test/environment/worker-stub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SatCruncherThreadManager } from '../sat-cruncher-thread-manager';
 
-/** A Worker stub whose postMessage/terminate are spies, passed to init() as workerStub. */
-const makeWorkerStub = () =>
-  ({
-    postMessage: vi.fn(),
-    terminate: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }) as unknown as Worker & { postMessage: ReturnType<typeof vi.fn>; terminate: ReturnType<typeof vi.fn> };
-
-const makeMgr = () => {
-  const worker = makeWorkerStub();
-  const mgr = new SatCruncherThreadManager([]);
-
-  mgr.init(worker);
-
-  return { mgr, worker };
-};
-
-const lastMsg = (worker: { postMessage: ReturnType<typeof vi.fn> }): Record<string, unknown> => worker.postMessage.mock.calls.at(-1)![0] as Record<string, unknown>;
+const makeMgr = () => makeThreadManager(() => new SatCruncherThreadManager([]));
 
 describe('SatCruncherThreadManager', () => {
   afterEach(() => {

@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
 
 /**
  * Shared results-row behaviors for the Conjunctions family.
@@ -10,13 +11,12 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * Debris Screening.
  */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { Satellite } from '@ootk/src/main';
 
-type LineObject = Satellite | MissileObject | OemSatellite | null;
+type LineObject = Satellite | MissileObject | OemObject | null;
 
 /** Minimal handle to a LineManager line owned by a plugin (for removal). */
 export interface RemovableLine {

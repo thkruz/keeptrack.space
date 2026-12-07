@@ -1,8 +1,8 @@
 import { FLAG_ATLAS_PATH, type FlagSource, flagAtlasRect, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
 import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
 import { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
@@ -226,7 +226,7 @@ export class MeshManager {
     mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
-  update(selectedDate: Date, sat: Satellite | OemSatellite | MissileObject) {
+  update(selectedDate: Date, sat: Satellite | OemObject | MissileObject) {
     if (!sat.isSatellite() && !sat.isMissile()) {
       return;
     }
@@ -286,7 +286,7 @@ export class MeshManager {
     }
   }
 
-  private orientMesh_(sat: Satellite | OemSatellite | MissileObject, drawPosition: EciArr3): void {
+  private orientMesh_(sat: Satellite | OemObject | MissileObject, drawPosition: EciArr3): void {
     if (sat.isMissile()) {
       // A missile is not tumbling debris: point the model's nose along its
       // trajectory so it reads as a vehicle flying its arc.
@@ -294,7 +294,7 @@ export class MeshManager {
     } else if (
       this.currentMeshObject.isRotationStable ||
       (sat.type === SpaceObjectType.PAYLOAD && (sat as Satellite).status === PayloadStatus.OPERATIONAL) ||
-      (sat as OemSatellite).isStable
+      (sat as OemObject).isStable
     ) {
       // Rotate the Satellite to Face Nadir if needed
       this.updateRotationToNadir_(drawPosition);
@@ -333,7 +333,7 @@ export class MeshManager {
    * models (ISS, HST). Once the drawn model's own bounds are known, raise the per-target floor to 3x the model
    * radius and, once per selected object and model, move out to the framing distance if closer.
    */
-  private fitCameraToModel_(sat: Satellite | OemSatellite | MissileObject): void {
+  private fitCameraToModel_(sat: Satellite | OemObject | MissileObject): void {
     const model = this.currentMeshObject.model;
     const radiusKm = model?.bounds?.radius;
 

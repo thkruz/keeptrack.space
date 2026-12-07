@@ -1,5 +1,5 @@
-import type { OemSatellite } from '@app/app/objects/oem-satellite';
 import type { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';
@@ -61,7 +61,7 @@ export interface EngineEventMap {
   [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
-  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemSatellite];
+  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemObject];
   [EventBusEvent.ConeMeshUpdate]: [];
   [EventBusEvent.FrustumMeshUpdate]: [];
   [EventBusEvent.bottomMenuModeChange]: [];

@@ -3,6 +3,7 @@ import { rgbaArray, SolarBody, ToastMsgType } from '@app/engine/core/interfaces'
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { OEM_OBJECT_BRAND, type OemObject } from '@app/engine/objects/oem-object';
 import type { ClassicalElements } from '@app/engine/ootk/src/coordinate/ClassicalElements';
 import type { ITRF } from '@app/engine/ootk/src/coordinate/ITRF';
 import { Tle } from '@app/engine/ootk/src/coordinate/Tle';
@@ -175,7 +176,12 @@ const USER_DEFINED_STRING_FIELDS_: ReadonlyArray<readonly [UserDefinedStringFiel
   ['shape', 'SHAPE'],
 ];
 
-export class OemSatellite extends SpaceObject {
+export class OemSatellite extends SpaceObject implements OemObject {
+  /** Engine brand (see engine/objects/oem-object.ts). On the prototype so subclasses and Object.create'd copies carry it like instanceof. */
+  get [OEM_OBJECT_BRAND](): true {
+    return true;
+  }
+
   private static hasShownOutOfRangeWarning_ = false;
 
   header: OemHeader;

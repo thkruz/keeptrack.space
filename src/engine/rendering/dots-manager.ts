@@ -1,6 +1,6 @@
+import { isOemObject } from '@app/engine/objects/oem-object';
 /* eslint-disable max-lines */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable camelcase */
 /* eslint-disable no-useless-escape */
@@ -1404,7 +1404,7 @@ export class DotsManager {
 
       if (obj instanceof Satellite) {
         this.writeSatelliteStateFromSgp4_(obj, simTimeObj);
-      } else if (obj instanceof OemSatellite && isInterpolationFrame) {
+      } else if (isOemObject(obj) && isInterpolationFrame) {
         // WARN: Necessary for orbit history
         const pv = obj.updatePosAndVel((simTimeObj.getTime() / 1000) as Seconds);
 
@@ -1948,7 +1948,7 @@ export class DotsManager {
     for (const id of catalogManagerInstance.oemSatelliteIds) {
       const oemSat = catalogManagerInstance.objectCache[id];
 
-      if (!oemSat || !(oemSat instanceof OemSatellite)) {
+      if (!oemSat || !isOemObject(oemSat)) {
         continue;
       }
 

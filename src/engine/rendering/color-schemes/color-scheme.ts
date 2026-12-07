@@ -1,9 +1,9 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { Planet } from '@app/engine/objects/planet';
 import { BaseObject, Satellite, Star } from '@app/engine/ootk/src/objects';
 import { SpaceObjectType } from '@ootk/src/main';
@@ -233,11 +233,11 @@ export abstract class ColorScheme {
       };
     }
 
-    const oemSource = (obj as OemSatellite).source ?? '';
+    const oemSource = (obj as OemObject).source ?? '';
 
     if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
       return {
-        color: (obj as OemSatellite).dotColor,
+        color: (obj as OemObject).dotColor,
         pickable: Pickable.Yes,
       };
     }

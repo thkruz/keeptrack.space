@@ -1,8 +1,8 @@
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
 /* eslint-disable max-depth */
 /* eslint-disable complexity */
 /* eslint-disable camelcase */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { Singletons, SolarBody } from '@app/engine/core/interfaces';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
@@ -135,7 +135,7 @@ export class LineManager {
     }
   }
 
-  createSatRicFrame(sat: Satellite | MissileObject | OemSatellite | null): void {
+  createSatRicFrame(sat: Satellite | MissileObject | OemObject | null): void {
     if (!sat || !(sat instanceof Satellite)) {
       return;
     }
@@ -145,24 +145,24 @@ export class LineManager {
     this.add(new SatRicLine(sat, 'C', LineColors.BLUE));
   }
 
-  createSatToRef(sat: Satellite | OemSatellite | MissileObject | null, ref: vec3, color = LineColors.PURPLE): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSatToRef(sat: Satellite | OemObject | MissileObject | null, ref: vec3, color = LineColors.PURPLE): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SatToRefLine(sat, ref, color));
   }
 
-  createSat2Sun(sat: Satellite | MissileObject | OemSatellite | null): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSat2Sun(sat: Satellite | MissileObject | OemObject | null): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SatToSunLine(sat));
   }
 
-  createSat2CelestialBody(sat: Satellite | MissileObject | OemSatellite | null, body: SolarBody): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSat2CelestialBody(sat: Satellite | MissileObject | OemObject | null, body: SolarBody): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
@@ -247,15 +247,15 @@ export class LineManager {
     this.add(new SensorToRaeLine(sensor, rae, color));
   }
 
-  createSensorToSat(sensor: DetailedSensor | null, sat: Satellite | MissileObject | OemSatellite | null, color?: vec4): void {
-    if (!sensor || !sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSensorToSat(sensor: DetailedSensor | null, sat: Satellite | MissileObject | OemObject | null, color?: vec4): void {
+    if (!sensor || !sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SensorToSatLine(sensor, sat, color));
   }
 
-  createObjToObj(obj1: Satellite | OemSatellite | MissileObject | null, obj2: Satellite | MissileObject | OemSatellite | null, color?: vec4): ObjToObjLine | null {
+  createObjToObj(obj1: Satellite | OemObject | MissileObject | null, obj2: Satellite | MissileObject | OemObject | null, color?: vec4): ObjToObjLine | null {
     if (!obj1 || !obj2) {
       return null;
     }

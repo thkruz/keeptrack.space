@@ -1,16 +1,16 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { EciArr3 } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Satellite } from '@ootk/src/main';
 import { Line, LineColors, LineDescription } from './line';
 
 export class ObjToObjLine extends Line {
-  obj: Satellite | MissileObject | OemSatellite;
-  obj2: Satellite | MissileObject | OemSatellite;
+  obj: Satellite | MissileObject | OemObject;
+  obj2: Satellite | MissileObject | OemObject;
 
-  constructor(obj: Satellite | MissileObject | OemSatellite, obj2: Satellite | MissileObject | OemSatellite, color = LineColors.ORANGE) {
+  constructor(obj: Satellite | MissileObject | OemObject, obj2: Satellite | MissileObject | OemObject, color = LineColors.ORANGE) {
     super();
     this.obj = obj;
     this.obj2 = obj2;
@@ -21,7 +21,7 @@ export class ObjToObjLine extends Line {
     let eciArr: EciArr3;
     let eciArr2: EciArr3;
 
-    if (this.obj instanceof MissileObject || this.obj instanceof OemSatellite) {
+    if (this.obj instanceof MissileObject || isOemObject(this.obj)) {
       eciArr = [this.obj.position.x, this.obj.position.y, this.obj.position.z] as EciArr3;
     } else if (this.obj instanceof Satellite) {
       const eci = this.obj.eci(ServiceLocator.getTimeManager().simulationTimeObj);

@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable complexity */
 /* eslint-disable newline-before-return */
@@ -24,7 +25,6 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ColorCruncherThreadManager } from '@app/app/threads/color-cruncher-thread-manager';
 import { LayersManager } from '@app/app/ui/layers-manager';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
@@ -564,7 +564,7 @@ export class ColorSchemeManager {
     return settingsManager.filter?.notionalSatellites === false && obj.type === SpaceObjectType.NOTIONAL;
   }
   isvLeoSatOff(obj: BaseObject) {
-    // OemSatellite passes isSatellite() but has no apogee — guard so the
+    // OemObject passes isSatellite() but has no apogee — guard so the
     // altitude filter doesn't silently fail open (undefined < N is false).
     return settingsManager.filter?.vLEOSatellites === false && obj instanceof Satellite && obj.apogee < 400;
   }
@@ -1053,7 +1053,7 @@ export class ColorSchemeManager {
      * are the backdrop they are seen against - they are camera-anchored to a fixed shell and
      * belong at every scale.
      */
-    const oemSource = (obj as OemSatellite).source ?? '';
+    const oemSource = (obj as OemObject).source ?? '';
 
     if (obj instanceof Planet || oemSource === 'OEM Import' || oemSource === 'KeepTrack' || obj.isStar()) {
       return null;

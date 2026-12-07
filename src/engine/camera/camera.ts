@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -23,7 +24,6 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
@@ -1500,7 +1500,7 @@ export class Camera {
    * Compute LVLH/RIC basis vectors from satellite ECI position and velocity.
    * Returns false if velocity is zero/missing (degenerate case).
    */
-  private computeLvlhFrame_(target: Satellite | MissileObject | OemSatellite): boolean {
+  private computeLvlhFrame_(target: Satellite | MissileObject | OemObject): boolean {
     const { position: pos, velocity: vel } = target;
 
     if (vel.x * vel.x + vel.y * vel.y + vel.z * vel.z < 1e-12) {
@@ -1524,7 +1524,7 @@ export class Camera {
     return true;
   }
 
-  private drawFixedToSatellite_(target: Satellite | MissileObject | OemSatellite) {
+  private drawFixedToSatellite_(target: Satellite | MissileObject | OemObject) {
     if (!this.computeLvlhFrame_(target)) {
       // Velocity is zero — fall back to ECI-style draw
       this.drawFixedToSatelliteEci_(target);
@@ -1624,7 +1624,7 @@ export class Camera {
    * Draw the camera pivoting around a satellite using Earth-referenced (ECI) coordinates.
    * Simpler than LVLH — no orbital frame needed, works for any object including zero-velocity.
    */
-  private drawFixedToSatelliteEci_(target: Satellite | MissileObject | OemSatellite) {
+  private drawFixedToSatelliteEci_(target: Satellite | MissileObject | OemObject) {
     mat4.rotateX(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.pitch);
     mat4.rotateY(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.roll);
     mat4.rotateZ(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.yaw);
@@ -1645,7 +1645,7 @@ export class Camera {
    * Default look direction: +inTrack (velocity). Yaw around radial, pitch around cross-track.
    * Falls back to old lookAt-based approach when velocity is zero.
    */
-  private drawSatelliteFirstPerson_(target: Satellite | MissileObject | OemSatellite) {
+  private drawSatelliteFirstPerson_(target: Satellite | MissileObject | OemObject) {
     if (!this.computeLvlhFrame_(target)) {
       this.drawSatelliteFirstPersonFallback_(target);
 
@@ -1721,7 +1721,7 @@ export class Camera {
   /**
    * Fallback first-person view when velocity is zero. Uses lookAt with ECI-based orientation.
    */
-  private drawSatelliteFirstPersonFallback_(target: Satellite | MissileObject | OemSatellite) {
+  private drawSatelliteFirstPersonFallback_(target: Satellite | MissileObject | OemObject) {
     const worldShift = Scene.getInstance().worldShift;
     const sx = target.position.x + worldShift[0];
     const sy = target.position.y + worldShift[1];

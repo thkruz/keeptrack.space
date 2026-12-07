@@ -22,6 +22,7 @@
 
 import { SplashScreen } from '@app/app/ui/splash-screen';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
@@ -66,7 +67,6 @@ import { PoliticalMap } from './political-map';
 import { politicalMapFade } from './political-map-fade';
 import { OcclusionProgram } from './post-processing';
 import { RELIEF_NORMAL_GLSL } from './relief-shading';
-
 /**
  * WGS84 ellipsoid for the Earth surface mesh, or a shell at a constant geodetic height above it.
  * The surface, the GPU picking pass and the godray occlusion pass all draw the surface mesh, so
@@ -534,7 +534,7 @@ export class Earth {
 
   /** Fill in texture qualities that are still unset, unless the graphics plugin owns them. */
   private applyDefaultTextureQualities_(): void {
-    if (settingsManager.plugins.GraphicsSettingsPlugin?.enabled) {
+    if (getPluginConfig('GraphicsSettingsPlugin')?.enabled) {
       return;
     }
     settingsManager.earthBumpTextureQuality ??= EarthBumpTextureQuality.OFF;

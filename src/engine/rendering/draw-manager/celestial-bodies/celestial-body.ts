@@ -2,6 +2,7 @@
  * Base class for rendering non-Earth celestial bodies (Moon, Mars, etc.)
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EciArr3, rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
@@ -27,7 +28,6 @@ import { GlUtils } from '../../gl-utils';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
-
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,

@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { bindFreshEngineSettings } from '@test/environment/bind-engine-settings';
 import { vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({ sphere: vi.fn(), material: vi.fn(), initVao: vi.fn() }));
@@ -41,6 +42,7 @@ describe('Sun.init', () => {
     ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));
     ({ EventBus } = await import('@app/engine/events/event-bus'));
     ({ EventBusEvent } = await import('@app/engine/events/event-bus-events'));
+    await bindFreshEngineSettings();
   });
 
   afterEach(() => {

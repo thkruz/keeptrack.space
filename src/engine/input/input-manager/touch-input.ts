@@ -1,4 +1,5 @@
 import { Camera } from '@app/engine/camera/camera';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -9,7 +10,6 @@ import { eci2lla, Radians } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { InputManager } from '../input-manager';
 import { MouseInput } from './mouse-input';
-
 export interface TapTouchEvent {
   x: number;
   y: number;

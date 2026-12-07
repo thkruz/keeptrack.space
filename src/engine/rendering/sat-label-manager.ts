@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { mat4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
@@ -12,7 +13,6 @@ import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
 import { WGS84_GLSL } from './shaders/wgs84-glsl';
 import { WebGlProgramHelper } from './webgl-program';
-
 /* eslint-disable camelcase */
 /**
  * Characters available in the glyph atlas.

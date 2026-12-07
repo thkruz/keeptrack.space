@@ -1,5 +1,6 @@
 /* eslint-disable camelcase */
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { glsl } from '@app/engine/utils/development/formatter';
@@ -8,7 +9,6 @@ import { mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { WGS84_GLSL } from '../shaders/wgs84-glsl';
 import { CustomMesh } from './custom-mesh';
-
 export interface ConeSettings {
   /** The field of view of the cone in degrees, default is 3 */
   fieldOfView: Degrees;

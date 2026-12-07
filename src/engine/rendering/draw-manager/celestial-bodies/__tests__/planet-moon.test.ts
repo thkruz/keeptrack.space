@@ -1,11 +1,12 @@
 /* eslint-disable dot-notation */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Kilometers } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { settingsManager } from '../../../../../settings/settings';
 import { GalileanMoon } from '../galilean-moon';
 
 const IO_SPEC = {

@@ -1,4 +1,5 @@
 import type { EngineSettings } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GLSL3 } from '@app/engine/rendering/material';

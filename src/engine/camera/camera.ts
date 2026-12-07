@@ -24,6 +24,7 @@ import type { OemObject } from '@app/engine/objects/oem-object';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
@@ -58,7 +59,6 @@ import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
 import { CameraState } from './state/camera-state';
-
 /**
  * Interface for external camera mode implementations (e.g., Flat Map).
  * Allows plugins to define custom draw behavior, zoom, and drag handling

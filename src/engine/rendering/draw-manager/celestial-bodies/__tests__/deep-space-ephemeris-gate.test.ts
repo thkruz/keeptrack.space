@@ -1,5 +1,5 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeepSpaceSatellite } from '../deep-space-satellite';

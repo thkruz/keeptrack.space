@@ -8,6 +8,7 @@ import { PostProcessingManager } from '@app/engine/rendering/draw-manager/post-p
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setContainerRoot } from '@engine/core/host';
+import { bindFreshEngineSettings } from '@test/environment/bind-engine-settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -184,6 +185,7 @@ describe('WebGLRenderer gates x7', () => {
       const fatalSpy = vi.fn();
 
       vi.doMock('@app/engine/rendering/show-fatal-error', () => ({ showFatalError: fatalSpy }));
+      await bindFreshEngineSettings();
       const mod = await import('@app/engine/rendering/webgl-renderer');
       const fresh = new mod.WebGLRenderer();
 
@@ -235,6 +237,7 @@ describe('WebGLRenderer gates x7', () => {
         ...(await importOriginal<Record<string, unknown>>()),
         getEl: () => null,
       }));
+      await bindFreshEngineSettings();
       const mod = await import('@app/engine/rendering/webgl-renderer');
       const fresh = new mod.WebGLRenderer();
 

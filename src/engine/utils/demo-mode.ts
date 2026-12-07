@@ -1,8 +1,8 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Milliseconds, Satellite } from '@ootk/src/main';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
-
 export class DemoManager {
   private static instance: DemoManager;
   private readonly UPDATE_INTERVAL_ = <Milliseconds>3000;

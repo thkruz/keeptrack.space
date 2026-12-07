@@ -1,4 +1,6 @@
 /* eslint-disable class-methods-use-this */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { MissileParams } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { ClassicalElements } from '@app/engine/ootk/src/coordinate/ClassicalElements';
@@ -25,7 +27,6 @@ import {
   Vector3D,
 } from '@ootk/src/main';
 import { interpolateMissileSample } from './missile-interpolation';
-
 export class MissileObject extends SpaceObject {
   type = SpaceObjectType.BALLISTIC_MISSILE;
   desc: string;

@@ -1,10 +1,10 @@
 /* eslint-disable dot-notation */
 
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { WorldMarkers } from '@app/engine/rendering/draw-manager/world-markers';
-import { settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
 
 const selectSat = (sel: unknown) => vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(sel as never);

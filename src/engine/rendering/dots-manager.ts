@@ -3,6 +3,7 @@ import { isOemObject } from '@app/engine/objects/oem-object';
 /* eslint-disable max-lines */
 
 import type { EngineSettings } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable camelcase */
 /* eslint-disable no-useless-escape */

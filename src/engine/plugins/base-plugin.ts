@@ -35,6 +35,7 @@ import type { PluginApiMap, PluginId } from './plugin-api-map';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 // Type guard imports for capability detection
 import {
   hasBottomIcon,
@@ -564,12 +565,14 @@ export abstract class KeepTrackPlugin {
    * Apply the per-plugin settings (menu mode, icon order, icon visibility) during init.
    */
   private applySettingsOverrides_(): void {
-    if (settingsManager.plugins[this.id]?.menuMode) {
-      this.menuMode = settingsManager.plugins[this.id].menuMode;
+    const config = getPluginConfig(this.id);
+
+    if (config?.menuMode) {
+      this.menuMode = config.menuMode;
     }
 
-    this.bottomIconOrder = settingsManager.plugins?.[this.id]?.order ?? null;
-    this.isBottomIconHidden_ = settingsManager.plugins?.[this.id]?.hideBottomIcon ?? false;
+    this.bottomIconOrder = config?.order ?? null;
+    this.isBottomIconHidden_ = config?.hideBottomIcon ?? false;
   }
 
   /**

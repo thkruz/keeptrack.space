@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -6,7 +7,6 @@ import { mat4 } from 'gl-matrix';
 import { CustomMeshFactory } from './custom-mesh-factory';
 import { SwathFanMesh } from './swath-fan-mesh';
 import { liftSurfacePoint, SwathColors, SwathDrawRange, SwathMesh, SwathStripKind } from './swath-mesh';
-
 /** Imaging geometry the swath layer draws. Angles in degrees. */
 export interface SwathParams {
   /** Full nadir field of view. */

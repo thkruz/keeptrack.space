@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable dot-notation */
 import { SolarBody } from '@app/engine/core/interfaces';
@@ -7,7 +8,6 @@ import type { IrregularBodyShape } from '@app/engine/rendering/irregular-body-sh
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { settingsManager } from '../../../../../settings/settings';
 import { Asteroid } from '../asteroid';
 import { Moon } from '../moon';
 import type { Venus } from '../venus';

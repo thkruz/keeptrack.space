@@ -82,9 +82,10 @@ export type EnginePluginConfiguration = {
 
 /**
  * The engine's view of the plugin map. The app's KeepTrackPluginsConfiguration names every plugin it
- * ships; the engine only looks entries up by plugin id.
+ * ships; the engine only looks entries up by plugin id. The app stores `false` for a plugin it switched off
+ * wholesale (SettingsManager.disableAllPlugins), so the record value allows it.
  */
-export type EnginePluginsConfiguration = Partial<Record<string, EnginePluginConfiguration>>;
+export type EnginePluginsConfiguration = Partial<Record<string, EnginePluginConfiguration | false>>;
 
 /**
  * The settings the engine reads. The app's SettingsManager supplies them (settings.ts checks at compile
@@ -333,4 +334,11 @@ export let settingsManager: EngineSettings;
 /** Called by the app with its settings singleton before any engine code runs. */
 export const bindEngineSettings = (settings: EngineSettings): void => {
   settingsManager = settings;
+};
+
+/** A plugin's settings entry, or undefined when it has none or the app switched the plugin off with `false`. */
+export const getPluginConfig = (id: string): EnginePluginConfiguration | undefined => {
+  const entry = settingsManager.plugins?.[id];
+
+  return entry === false ? undefined : entry;
 };

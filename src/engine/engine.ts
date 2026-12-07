@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Milliseconds } from '@ootk/src/main';
 import { SoundManager } from './audio/sound-manager';
 import { Camera } from './camera/camera';
@@ -16,7 +17,6 @@ import { PosCruncherMsgType } from './threads/position-cruncher-messages';
 import { errorManagerInstance, isOpaqueWindowError } from './utils/errorManager';
 import { CpuStage, FrameProfiler } from './utils/frame-profiler';
 import { isThisNode } from './utils/isThisNode';
-
 export interface Application {
   isReady: boolean;
 }

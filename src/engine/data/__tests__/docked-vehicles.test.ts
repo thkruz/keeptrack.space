@@ -1,5 +1,6 @@
 import { CatalogLoader, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { CatalogManager } from '@app/app/data/catalog-manager';
+import { Pickable } from '@app/engine/core/interfaces';
 import {
   DEFAULT_DOCK_TOLERANCE,
   elsetsMatch,
@@ -10,8 +11,7 @@ import {
   parseElset,
   refreshDockedVehicles,
   setDockedVehicles,
-} from '@app/app/data/docked-vehicles';
-import { Pickable } from '@app/engine/core/interfaces';
+} from '@app/engine/data/docked-vehicles';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 

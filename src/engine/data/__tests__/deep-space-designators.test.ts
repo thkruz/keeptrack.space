@@ -1,5 +1,5 @@
-import { DeepSpaceDesignators } from '@app/app/data/deep-space-designators';
 import { SatelliteModels } from '@app/app/rendering/mesh/model-resolver';
+import { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { DEEP_SPACE_SATELLITE_CONFIGS } from '@app/engine/rendering/draw-manager/celestial-bodies/deep-space-satellite-catalog';
 
 describe('DeepSpaceDesignators', () => {

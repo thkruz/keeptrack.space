@@ -1,5 +1,5 @@
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import type { OemSatellite } from '@app/app/objects/oem-satellite';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';

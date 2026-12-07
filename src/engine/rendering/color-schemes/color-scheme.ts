@@ -1,10 +1,10 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { Planet } from '@app/engine/objects/planet';
 import { BaseObject, Satellite, Star } from '@app/engine/ootk/src/objects';
 import { SpaceObjectType } from '@ootk/src/main';
 import { errorManagerInstance } from '../../utils/errorManager';

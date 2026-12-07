@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
 /**
@@ -22,10 +23,10 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
 import { t7e } from '@app/locales/keys';
 import {

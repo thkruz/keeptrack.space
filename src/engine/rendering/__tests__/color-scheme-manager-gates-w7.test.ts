@@ -1,7 +1,7 @@
-import { setDockedVehicles } from '@app/app/data/docked-vehicles';
-import { Planet } from '@app/app/objects/planet';
 import { Pickable } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setDockedVehicles } from '@app/engine/data/docked-vehicles';
+import { Planet } from '@app/engine/objects/planet';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import * as waitForCruncherModule from '@app/engine/utils/waitForCruncher';
 import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';

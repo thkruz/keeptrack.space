@@ -1,4 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
+
 /**
  * Shared results-row behaviors for the Conjunctions family.
  *
@@ -9,9 +10,9 @@ import { FocusTarget } from '@app/engine/core/focus-target';
  * Debris Screening.
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { Satellite } from '@ootk/src/main';
 

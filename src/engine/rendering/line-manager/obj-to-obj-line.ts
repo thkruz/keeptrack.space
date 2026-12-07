@@ -1,7 +1,7 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { EciArr3 } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Satellite } from '@ootk/src/main';
 import { Line, LineColors, LineDescription } from './line';

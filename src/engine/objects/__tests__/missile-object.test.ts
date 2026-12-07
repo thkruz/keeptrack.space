@@ -1,5 +1,5 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Degrees, Kilometers, Vector3D } from '@ootk/src/main';
 import { vi } from 'vitest';
 

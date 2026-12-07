@@ -1,5 +1,5 @@
-import { Planet } from '@app/app/objects/planet';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { Planet } from '@app/engine/objects/planet';
 import { vi } from 'vitest';
 
 const makeGl = () => {

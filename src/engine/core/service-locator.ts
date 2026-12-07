@@ -1,13 +1,6 @@
-import type { CatalogManager } from '@app/app/data/catalog-manager';
-import type { GroupsManager } from '@app/app/data/groups-manager';
-import type { SensorMath } from '@app/app/sensors/sensor-math';
-import type { SensorManager } from '@app/app/sensors/sensorManager';
-import type { HoverManager } from '@app/app/ui/hover-manager';
-import type { UiManager } from '@app/app/ui/ui-manager';
 import type { SoundManager } from '@app/engine/audio/sound-manager';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
-import type { OrbitManager } from '../../app/rendering/orbit-manager';
 import type { Camera } from '../camera/camera';
 import type { InputManager } from '../input/input-manager';
 import type { ColorSchemeManager } from '../rendering/color-scheme-manager';
@@ -19,6 +12,14 @@ import type { ViewportManager } from '../rendering/viewport-manager';
 import type { WebGLRenderer } from '../rendering/webgl-renderer';
 import type { Scene } from './scene';
 import type { TimeManager } from './time-manager';
+
+/**
+ * Services the engine looks up but does not own. The app augments this interface
+ * (see src/app/engine-service-registry.ts) so call sites keep the concrete types
+ * while the engine imports nothing from the app.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface EngineServiceRegistry {}
 
 export class ServiceLocator {
   /**
@@ -40,18 +41,17 @@ export class ServiceLocator {
   static readonly getSoundManager = () => Container.getInstance().get<SoundManager>(Singletons.SoundManager) as SoundManager | null;
   static readonly getRenderer = () => Container.getInstance().get<WebGLRenderer>(Singletons.WebGLRenderer);
   static readonly getScene = () => Container.getInstance().get<Scene>(Singletons.Scene);
-  static readonly getCatalogManager = () => Container.getInstance().get<CatalogManager>(Singletons.CatalogManager);
-  static readonly getSensorManager = () => Container.getInstance().get<SensorManager>(Singletons.SensorManager);
-  static readonly getUiManager = () => Container.getInstance().get<UiManager>(Singletons.UiManager);
+  static readonly getCatalogManager = () => Container.getInstance().get<EngineServiceRegistry['CatalogManager']>(Singletons.CatalogManager);
+  static readonly getSensorManager = () => Container.getInstance().get<EngineServiceRegistry['SensorManager']>(Singletons.SensorManager);
+  static readonly getUiManager = () => Container.getInstance().get<EngineServiceRegistry['UiManager']>(Singletons.UiManager);
   static readonly getInputManager = () => Container.getInstance().get<InputManager>(Singletons.InputManager);
-  static readonly getGroupsManager = () => Container.getInstance().get<GroupsManager>(Singletons.GroupsManager);
+  static readonly getGroupsManager = () => Container.getInstance().get<EngineServiceRegistry['GroupsManager']>(Singletons.GroupsManager);
   static readonly getTimeManager = () => Container.getInstance().get<TimeManager>(Singletons.TimeManager);
-  static readonly getOrbitManager = () => Container.getInstance().get<OrbitManager>(Singletons.OrbitManager);
+  static readonly getOrbitManager = () => Container.getInstance().get<EngineServiceRegistry['OrbitManager']>(Singletons.OrbitManager);
   static readonly getColorSchemeManager = () => Container.getInstance().get<ColorSchemeManager>(Singletons.ColorSchemeManager);
   static readonly getDotsManager = () => Container.getInstance().get<DotsManager>(Singletons.DotsManager);
-  static readonly getSensorMath = () => Container.getInstance().get<SensorMath>(Singletons.SensorMath);
   static readonly getLineManager = () => Container.getInstance().get<LineManager>(Singletons.LineManager);
-  static readonly getHoverManager = () => Container.getInstance().get<HoverManager>(Singletons.HoverManager);
+  static readonly getHoverManager = () => Container.getInstance().get<EngineServiceRegistry['HoverManager']>(Singletons.HoverManager);
   static readonly getMainCamera = () => ServiceLocator.activeRenderCamera_ ?? Container.getInstance().get<Camera>(Singletons.MainCamera);
   static readonly getViewportManager = () => Container.getInstance().get<ViewportManager>(Singletons.ViewportManager) as ViewportManager | null;
   static readonly getMeshManager = () => Container.getInstance().get<MeshManager>(Singletons.MeshManager);

@@ -9,7 +9,8 @@ import type { HoverManager } from './app/ui/hover-manager';
 import type { UiManager } from './app/ui/ui-manager';
 import type { SoundManager } from './engine/audio/sound-manager';
 import type { Camera } from './engine/camera/camera';
-import type { ToastAction, ToastMsgType } from './engine/core/interfaces';
+import { Container } from './engine/core/container';
+import { Singletons, type ToastAction, type ToastMsgType } from './engine/core/interfaces';
 import { PluginRegistry } from './engine/core/plugin-registry';
 import type { Scene } from './engine/core/scene';
 import { ServiceLocator } from './engine/core/service-locator';
@@ -94,7 +95,7 @@ export class KeepTrackApi {
   getOrbitManager: () => OrbitManager = ServiceLocator.getOrbitManager.bind(ServiceLocator);
   getColorSchemeManager: () => ColorSchemeManager = ServiceLocator.getColorSchemeManager.bind(ServiceLocator);
   getDotsManager: () => DotsManager = ServiceLocator.getDotsManager.bind(ServiceLocator);
-  getSensorMath: () => SensorMath = ServiceLocator.getSensorMath.bind(ServiceLocator);
+  getSensorMath: () => SensorMath = () => Container.getInstance().get<SensorMath>(Singletons.SensorMath);
   getLineManager: () => LineManager = ServiceLocator.getLineManager.bind(ServiceLocator);
   getHoverManager: () => HoverManager = ServiceLocator.getHoverManager.bind(ServiceLocator);
   getMainCamera: () => Camera = ServiceLocator.getMainCamera.bind(ServiceLocator);

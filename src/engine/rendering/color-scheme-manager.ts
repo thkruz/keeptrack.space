@@ -27,6 +27,7 @@ import type { OemObject } from '@app/engine/objects/oem-object';
 
 import { ColorCruncherThreadManager } from '@app/app/threads/color-cruncher-thread-manager';
 import { LayersManager } from '@app/app/ui/layers-manager';
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
 import { getDockedIds, isDocked } from '@app/engine/data/docked-vehicles';
@@ -65,7 +66,6 @@ import { VisualMagnitudeColorScheme } from './color-schemes/visual-magnitude-col
 import { buildColorDataArrays } from './color-worker/color-data-builder';
 import { FilterState, SettingsFlags } from './color-worker/color-worker-messages';
 import { WebGLRenderer } from './webgl-renderer';
-
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
@@ -1545,7 +1545,7 @@ export class ColorSchemeManager {
       isSensorManagerLoaded: catalogManager.isSensorManagerLoaded,
       sensorType: sensorManager?.currentSensors?.[0]?.type ?? 0,
       maxZoomDistance: settingsManager.maxZoomDistance,
-      isMissileSimulatorEnabled: !!settingsManager.plugins?.MissileSimulatorPlugin?.enabled,
+      isMissileSimulatorEnabled: !!getPluginConfig('MissileSimulatorPlugin')?.enabled,
       transparent: this.copyTransparentColor_(),
     };
 

@@ -1,8 +1,9 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: inline test doubles
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { WebWorkerThreadManager, WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import * as isThisNodeMod from '@app/engine/utils/isThisNode';
-import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 

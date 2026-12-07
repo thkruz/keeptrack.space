@@ -1,5 +1,6 @@
 import 'webgl-mock';
 
+import { bindEngineSettings, type EngineSettings } from '@app/engine/core/engine-settings';
 import { settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
 
@@ -65,7 +66,17 @@ global.createImageBitmap = vi.fn(() =>
 
 settingsManager.init();
 
-global.settingsManager = settingsManager;
+// Tests replace the global settings object; the engine reads its holder, so keep the two in step.
+let currentSettings_ = settingsManager;
+
+Object.defineProperty(globalThis, 'settingsManager', {
+  configurable: true,
+  get: () => currentSettings_,
+  set: (value: typeof settingsManager) => {
+    currentSettings_ = value;
+    bindEngineSettings(value as EngineSettings);
+  },
+});
 
 global.document.url = 'https://keeptrack.space';
 global.document.includeNodeLocations = true;

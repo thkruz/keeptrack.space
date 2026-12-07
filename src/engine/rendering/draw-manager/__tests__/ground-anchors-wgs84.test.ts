@@ -1,10 +1,10 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { CountryLabelManager, countryAtlasEntry, countryLabelEcf, packCountryAtlas } from '@app/engine/rendering/draw-manager/country-label-manager';
 import { PoliticalCountry } from '@app/engine/rendering/draw-manager/political-map';
 import { observerMarkerEci, WorldMarkers } from '@app/engine/rendering/draw-manager/world-markers';
-import { settingsManager } from '@app/settings/settings';
 import { eci2lla, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { vi } from 'vitest';
 

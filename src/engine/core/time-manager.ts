@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { t7e } from '@app/locales/keys';
@@ -10,7 +11,6 @@ import { getEl } from '../utils/get-el';
 import { FeatureProviders } from './feature-providers';
 import { ServiceLocator } from './service-locator';
 import { userActionGate } from './user-action-gate';
-
 export class TimeManager {
   datetimeInputDOM: HTMLInputElement | null = null;
   /**

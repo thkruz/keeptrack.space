@@ -1,6 +1,6 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { activateConfiguredPropagatorBackend } from '@app/engine/utils/sgp4-wasm-loader';
-import { settingsManager } from '@app/settings/settings';
 import { Sgp4, Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

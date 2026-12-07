@@ -1,9 +1,9 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isNativeKeyboardTarget } from '@app/engine/input/input-manager/keyboard-native-target';
 import { KeyEvent } from '../input-manager';
-
 export class KeyboardInput {
   keyStates = new Map<string, boolean>();
   keyUpEvents = <KeyEvent[]>[];

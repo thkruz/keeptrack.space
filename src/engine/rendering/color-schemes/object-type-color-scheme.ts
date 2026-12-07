@@ -1,3 +1,4 @@
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -9,7 +10,6 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
 import { legendLabel } from './legend-label';
-
 export interface ObjectTypeColorSchemeColorMap extends ColorSchemeColorMap {
   payload: rgbaArray;
   rocketBody: rgbaArray;
@@ -71,7 +71,7 @@ export class ObjectTypeColorScheme extends ColorScheme {
         this.objectTypeFlags.facility = false;
       }
 
-      if (!settingsManager.plugins?.MissileSimulatorPlugin?.enabled) {
+      if (!getPluginConfig('MissileSimulatorPlugin')?.enabled) {
         this.objectTypeFlags.missile = false;
         const missileBox = document.querySelector('.layers-missile-box')?.parentElement as HTMLElement;
 

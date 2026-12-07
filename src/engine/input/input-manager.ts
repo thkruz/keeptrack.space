@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -27,7 +28,6 @@ import { KeyboardInput } from './input-manager/keyboard-input';
 import { MouseInput } from './input-manager/mouse-input';
 import { TouchInput } from './input-manager/touch-input';
 import { type PickCandidate, resolvePickCandidate } from './pick-resolve';
-
 export type LatLon = {
   lat: Degrees;
   lon: Degrees;

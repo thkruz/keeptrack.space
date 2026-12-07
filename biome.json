@@ -227,6 +227,23 @@
       }
     },
     {
+      "includes": ["src/engine/**/*.ts", "!**/__tests__/**", "!**/*.test.ts", "!**/*.spec.ts", "!**/ootk/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "settingsManager": "Import settingsManager from @app/engine/core/engine-settings; the engine does not use the app global (Pro #672)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.d.ts"],
       "linter": {
         "rules": {

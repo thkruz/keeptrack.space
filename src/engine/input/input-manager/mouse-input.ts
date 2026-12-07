@@ -1,6 +1,7 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
@@ -19,7 +20,6 @@ import { getEl } from '../../utils/get-el';
 import { InputManager, LatLon } from '../input-manager';
 import { KeyboardInput } from './keyboard-input';
 import { isNativeKeyboardTarget } from './keyboard-native-target';
-
 export class MouseInput {
   private dragHasMoved = false;
   /** True when the current left press only dismissed the right-click menu, so its release must not select or deselect. */

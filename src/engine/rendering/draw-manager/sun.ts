@@ -19,6 +19,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 /* eslint-disable camelcase */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -34,7 +36,6 @@ import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { Body, RotationAxis as rotationAxis } from 'astronomy-engine';
 import { mat3, mat4, vec2, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
-
 export enum SunTextureQuality {
   POTATO = '512',
   LOW = '1k',

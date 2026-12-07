@@ -2,7 +2,6 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { settingsManager as importedSettings } from '@app/settings/settings';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -340,7 +339,7 @@ describe('line-manager gates x7', () => {
         const solid = new SurfaceLine([strip], white, false);
         const dashed = new SurfaceLine([strip], white, true);
 
-        importedSettings.isOrbitCruncherInEcf = false;
+        (globalThis as Any).settingsManager.isOrbitCruncherInEcf = false;
         solid.draw(gl, lm);
         expect(gl.drawArrays).toHaveBeenCalledWith('STRIP', 0, 6);
         expect(gl.uniform1i.mock.calls).toEqual([
@@ -350,7 +349,7 @@ describe('line-manager gates x7', () => {
         ]);
         dashed.draw(gl, lm);
         expect(gl.drawArrays).toHaveBeenLastCalledWith('LINES', 0, 6);
-        importedSettings.isOrbitCruncherInEcf = true;
+        (globalThis as Any).settingsManager.isOrbitCruncherInEcf = true;
         dashed.draw(gl, lm);
         expect(gl.uniform1i).toHaveBeenLastCalledWith('ecf', 1);
       });

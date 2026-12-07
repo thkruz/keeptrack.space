@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/locales/keys';
@@ -50,7 +51,6 @@ import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
 import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
 import { ServiceLocator } from './service-locator';
-
 export interface SceneParams {
   gl: WebGL2RenderingContext;
   background?: WebGLTexture;

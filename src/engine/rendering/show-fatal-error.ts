@@ -1,6 +1,7 @@
 import { t7e } from '@app/locales/keys';
 import './a11y-error.css';
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import logoPng from '@public/img/logo.png';
 

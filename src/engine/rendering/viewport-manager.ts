@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';

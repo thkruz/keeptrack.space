@@ -1,8 +1,9 @@
 // app/keeptrack/camera/camera-state.ts
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, Radians } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-
 /**
  * Centralized state management for the camera system.
  * Groups related properties logically while keeping them in a single class.

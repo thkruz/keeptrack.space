@@ -1,4 +1,5 @@
 import type { EngineSettings } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { MissileObject } from '@app/engine/objects/MissileObject';
@@ -26,7 +27,6 @@ import { Sun } from './draw-manager/sun';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
-
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;

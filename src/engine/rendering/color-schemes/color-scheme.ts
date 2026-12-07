@@ -1,4 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -8,7 +9,6 @@ import { Planet } from '@app/engine/objects/planet';
 import { BaseObject, Satellite, Star } from '@app/engine/ootk/src/objects';
 import { SpaceObjectType } from '@ootk/src/main';
 import { errorManagerInstance } from '../../utils/errorManager';
-
 export interface TypeFlagFilterConfig {
   types: SpaceObjectType | SpaceObjectType[];
   flagKey: string;

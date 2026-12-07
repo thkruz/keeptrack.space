@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { FlatGeometry } from '@app/engine/rendering/flat-geometry';

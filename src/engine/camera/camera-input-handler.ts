@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
@@ -9,7 +10,6 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { Camera } from './camera';
 import { CameraType } from './camera-type';
 import { CameraState } from './state/camera-state';
-
 export class CameraInputHandler {
   private readonly camera: Camera;
   private readonly state: CameraState;

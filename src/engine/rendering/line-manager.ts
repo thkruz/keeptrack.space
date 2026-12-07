@@ -3,10 +3,10 @@
 /* eslint-disable camelcase */
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { Singletons, SolarBody } from '@app/engine/core/interfaces';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Degrees, Kilometers, RaeVec3, Satellite } from '@ootk/src/main';
 import { mat4, vec3, vec4 } from 'gl-matrix';

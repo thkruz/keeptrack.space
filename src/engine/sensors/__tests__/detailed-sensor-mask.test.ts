@@ -1,4 +1,4 @@
-import { DetailedSensor, DetailedSensorParams } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor, DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, ElevationMask, FovShape, Kilometers, SpaceObjectType } from '@ootk/src/main';
 
 /*

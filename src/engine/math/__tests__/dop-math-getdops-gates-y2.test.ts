@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { DopMath } from '@app/engine/math/dop-math';
+import { SatMath } from '@app/engine/math/sat-math';
 import { Degrees, Kilometers, Satellite } from '@ootk/src/main';
 import { vi } from 'vitest';
 

@@ -25,6 +25,7 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
+import { SatMath } from '@app/engine/math/sat-math';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
 import { t7e } from '@app/locales/keys';
 import {
@@ -43,7 +44,6 @@ import {
   ZoomValue,
 } from '@ootk/src/main';
 import { mat4, quat, vec3 } from 'gl-matrix';
-import { SatMath } from '../../app/analysis/sat-math';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';

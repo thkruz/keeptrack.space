@@ -1,5 +1,5 @@
 /* eslint-disable no-undefined */
-import { SatMath } from '@app/app/analysis/sat-math';
+import { SatMath } from '@app/engine/math/sat-math';
 
 type Vec = { x: number; y: number; z: number };
 const asSat = (position: Vec | undefined, velocity?: Vec | undefined) => ({ position, velocity }) as never;

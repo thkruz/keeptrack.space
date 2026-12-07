@@ -1,4 +1,4 @@
-import { deriveCrossSectionAreaM2 } from '@app/app/analysis/std-mag-estimator';
+import { deriveCrossSectionAreaM2 } from '@app/engine/math/std-mag-estimator';
 import { Satellite } from '@ootk/src/main';
 import { describe, expect, it } from 'vitest';
 

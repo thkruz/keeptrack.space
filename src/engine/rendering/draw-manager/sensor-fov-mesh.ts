@@ -1,9 +1,10 @@
 /* eslint-disable camelcase */
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, RADIUS_OF_EARTH, rae2eci } from '@ootk/src/main';
 import { mat4, vec3 } from 'gl-matrix';

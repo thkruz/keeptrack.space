@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { ToastMsgType } from '@app/engine/core/interfaces';
+import { SatMath } from '@app/engine/math/sat-math';
 import { t7e } from '@app/locales/keys';
 import { GreenwichMeanSiderealTime, getDayOfYear, Milliseconds } from '@ootk/src/main';
 import { EventBus } from '../events/event-bus';

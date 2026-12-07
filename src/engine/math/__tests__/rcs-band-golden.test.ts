@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { estimateRcsWithSource } from '@app/app/analysis/rcs-estimator';
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
 import { RcsColorScheme } from '@app/engine/rendering/color-schemes/rcs-color-scheme';
 import { Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
 import { afterEach, describe, expect, it, vi } from 'vitest';

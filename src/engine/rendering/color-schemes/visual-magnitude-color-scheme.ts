@@ -1,6 +1,6 @@
-import { estimateStdMag } from '@app/app/analysis/std-mag-estimator';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
 import { html } from '@app/engine/utils/development/formatter';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite } from '@ootk/src/main';

@@ -1,4 +1,4 @@
-import { GROUND_SITE_MAX_ALT_KM, SatMath } from '@app/app/analysis/sat-math';
+import { GROUND_SITE_MAX_ALT_KM, SatMath } from '@app/engine/math/sat-math';
 import { DEG2RAD, Kilometers, llaRad2eci, Radians, StateVectorSgp4, SunStatus, TemeVec3 } from '@ootk/src/main';
 
 /*

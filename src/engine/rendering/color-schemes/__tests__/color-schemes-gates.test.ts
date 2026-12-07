@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SunStatus } from '@app/app/analysis/sat-math';
+
 import { CameraType } from '@app/engine/camera/camera-type';
 import { Pickable } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SunStatus } from '@app/engine/math/sat-math';
 import { CelestrakColorScheme } from '@app/engine/rendering/color-schemes/celestrak-color-scheme';
 import { CountryColorScheme } from '@app/engine/rendering/color-schemes/country-color-scheme';
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';

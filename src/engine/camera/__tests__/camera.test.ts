@@ -1,7 +1,7 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { SatMath } from '@app/engine/math/sat-math';
 import { PLANETARIUM_DIST, RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { DEG2RAD, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Radians, Satellite, WGS84_A } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';

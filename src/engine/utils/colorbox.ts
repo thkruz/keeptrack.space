@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { getContainerRoot } from '@engine/core/host';
 import { getEl } from './get-el';
 import { hideLoading, showLoading } from './showLoading';

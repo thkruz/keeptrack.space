@@ -20,8 +20,8 @@
  */
 
 import { isProContentAllowed } from '@app/engine/core/pro-content-gate';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { registerMarsMoons } from './mars-moon-catalog';
 
 /**

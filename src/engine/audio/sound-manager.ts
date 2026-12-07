@@ -1,9 +1,9 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { SoundNames, sounds } from './sounds';
 
 interface PlayingSound {

@@ -21,8 +21,8 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { getContainerRoot } from '@engine/core/host';
 import { EventBus } from '../events/event-bus';
 import { buildHelpHtml } from '../plugins/components/help/help-html';

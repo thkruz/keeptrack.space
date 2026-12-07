@@ -1,4 +1,4 @@
-import { type TranslationKey, t7e } from '@app/locales/keys';
+import { type TranslationKey, t7e } from '@app/engine/locales/keys';
 
 /** Search ignores punctuation and spacing while retaining letters from every locale. */
 export const normalizePluginSearch = (value: string): string =>

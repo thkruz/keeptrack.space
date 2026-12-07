@@ -17,7 +17,8 @@
       "!src/tools/**",
       "!src/engine/ootk/**",
       "!!src/plugins-pro/**",
-      "!src/locales/keys.ts",
+      "!src/engine/locales/keys.ts",
+      "!src/engine/locales/cross-locale.json",
       "!src/locales/*.json",
       "!src/plugins/plugin-manifest.external.generated.ts",
       "!**/*.min.*"

@@ -1,5 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
 import { html } from '../utils/development/formatter';
 import { DraggableModal } from './draggable-modal';

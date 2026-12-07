@@ -1,4 +1,4 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
 import { LocalStorageProvider } from './providers/local-storage-provider';

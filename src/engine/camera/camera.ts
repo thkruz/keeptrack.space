@@ -26,10 +26,10 @@ import type { OemObject } from '@app/engine/objects/oem-object';
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
 import {
   DEG2RAD,
   Degrees,

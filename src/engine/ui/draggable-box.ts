@@ -4,7 +4,7 @@ import { getEl, showEl } from '@app/engine/utils/get-el';
 import Draggabilly from 'draggabilly';
 import { html } from '../utils/development/formatter';
 import './engine-ui.css';
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
 
 interface DraggableBoxOptions {

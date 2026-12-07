@@ -3,8 +3,8 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
 import { BOTTOM_MENU_IDS, OfflineIconBehavior } from '@app/engine/core/leaf-types';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { getActiveEngine } from '@engine/core/host';
 import { BaseObject } from '@ootk/src/main';
 import downloadPng from '@public/img/icons/download.png';

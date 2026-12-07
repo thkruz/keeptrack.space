@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/useAwait: StorageProvider contract returns Promises; async keeps sync throws (quota/privacy-mode localStorage, error hooks) surfacing as rejections for .catch() callers
 
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { StorageKey } from '../storage-key';
 import type { StorageProvider, StorageProviderConfig } from '../storage-provider';
 

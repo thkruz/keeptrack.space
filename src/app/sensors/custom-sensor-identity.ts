@@ -1,4 +1,4 @@
-import crossLocale from '@app/locales/cross-locale.json';
+import crossLocale from '@app/engine/locales/cross-locale.json';
 import { t7e } from '@app/locales/keys';
 
 /**

@@ -67,7 +67,8 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 **Locales:** `t7e(key)` for host keys (e.g. `help.overview`), `pluginT7e(configKey)` for your own
 `plugins.<configKey>.*` keys (plain strings, no casts), `TranslationKey`.
 
-**Types:** `BaseObject`, `Satellite` (types only; import the classes from `ootk`), `DetailedSensor`.
+**Types:** `BaseObject`, `Satellite` (types only; import the classes from `ootk`), `DetailedSensor`,
+`FilterPluginSettings` (1.2.0, the `settingsManager.filter` shape).
 
 **Version:** `PLUGIN_API_VERSION`.
 
@@ -82,7 +83,7 @@ export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `1.1.0`), separate from the app version:
+`PLUGIN_API_VERSION` is semver (currently `1.2.0`), separate from the app version:
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.

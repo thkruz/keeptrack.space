@@ -1,4 +1,5 @@
 import { KeepTrack } from './keeptrack';
+import { SettingsManager } from './settings/settings';
 
 declare global {
   const __VERSION__: string;
@@ -14,6 +15,8 @@ declare global {
 
   interface Window {
     keepTrack: KeepTrack;
+    settingsManager: SettingsManager;
+    settingsOverride: any;
     /** Dev inspect hook for the engine focus ids. */
     keepTrackFocus?: import('@app/engine/core/focus-target').FocusTarget;
     /** Embed API facade, installed by src/main.ts in every build. */
@@ -27,6 +30,12 @@ declare global {
     gtag?: (...args: unknown[]) => void;
     dataLayer?: unknown[];
   }
+  interface Global {
+    settingsManager: SettingsManager;
+    settingsOverride: any;
+  }
+
+  let settingsManager: SettingsManager;
 }
 
 export {};

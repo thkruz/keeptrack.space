@@ -19,6 +19,7 @@
 
 import { UrlManager } from '@app/app/input/url-manager';
 import { MobileManager } from '@app/app/ui/mobileManager';
+import { bindEngineSettings, type EngineSettings } from '@app/engine/core/engine-settings';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeColorMap } from '@app/engine/rendering/color-schemes/color-scheme';
@@ -1014,3 +1015,9 @@ export type SettingsManagerOverride = Partial<Omit<SettingsManager, NonSettingMe
 // Export the settings manager instance
 
 export const settingsManager = new SettingsManager();
+
+// Compile-time check: the app settings supply every field the engine reads, with compatible types.
+const engineView_: EngineSettings = settingsManager;
+
+// Hand the singleton to the engine before any engine code can read it.
+bindEngineSettings(engineView_);

@@ -3,9 +3,10 @@
  * Add new entries here to register additional deep-space probes.
  * Coefficients are loaded at runtime from JSON files in public/data/ephemeris/.
  */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { settingsManager } from '@app/settings/settings';
 import { Kilometers, Seconds } from '@ootk/src/main';
 import { KM_PER_AU } from 'astronomy-engine';
 import { PlanetColors } from './celestial-body';

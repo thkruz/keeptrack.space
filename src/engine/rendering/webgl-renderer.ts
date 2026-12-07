@@ -1,3 +1,4 @@
+import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { MissileObject } from '@app/engine/objects/MissileObject';
@@ -5,7 +6,6 @@ import { t7e } from '@app/locales/keys';
 import { getContainerRoot } from '@engine/core/host';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec2, vec4 } from 'gl-matrix';
-import { SettingsManager } from '../../settings/settings';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
 import { FeatureProviders } from '../core/feature-providers';
@@ -30,7 +30,7 @@ import { ViewportManager } from './viewport-manager';
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
-  private settings_: SettingsManager;
+  private settings_: EngineSettings;
   isContextLost = false;
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
@@ -271,7 +271,7 @@ export class WebGLRenderer {
   }
 
   // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync setup throws (ServiceLocator, plugin lookups) surfacing as rejections to awaiting callers
-  async init(settings: SettingsManager): Promise<void> {
+  async init(settings: EngineSettings): Promise<void> {
     this.settings_ = settings;
 
     ServiceLocator.getHoverManager()?.init();

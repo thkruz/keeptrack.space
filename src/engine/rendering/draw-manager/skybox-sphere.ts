@@ -1,3 +1,4 @@
+import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GLSL3 } from '@app/engine/rendering/material';
@@ -7,7 +8,6 @@ import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
 import { DEG2RAD } from '@ootk/src/main';
 import { mat3, mat4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
@@ -32,7 +32,7 @@ export class SkyBoxSphere {
   private isReadyGraySkybox_ = false;
   private mvMatrix_ = mat4.create();
   private nMatrix_ = mat3.create();
-  private settings_: SettingsManager;
+  private settings_: EngineSettings;
   private textureGraySkybox_: WebGLTexture;
   mesh: Mesh;
   private isLoaded_ = false;
@@ -46,7 +46,7 @@ export class SkyBoxSphere {
     [MilkyWayTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
   };
 
-  static getSrcGraySkybox(settings: SettingsManager): string {
+  static getSrcGraySkybox(settings: EngineSettings): string {
     if (!settings.installDirectory) {
       throw new Error('installDirectory is not defined');
     }

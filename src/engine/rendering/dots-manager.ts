@@ -1,13 +1,14 @@
 import { isOemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable max-lines */
 
+import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable camelcase */
 /* eslint-disable no-useless-escape */
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, GreenwichMeanSiderealTime, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
-import { SettingsManager } from '../../settings/settings';
 import { CameraType } from '../camera/camera-type';
 import { EciArr3, SatCruncherMessageData, SolarBody } from '../core/interfaces';
 import { Scene } from '../core/scene';
@@ -127,7 +128,7 @@ export class DotsManager {
    * glsl code - keep as a string
    */
   private positionBufferOneTime_ = false;
-  private settings_: SettingsManager;
+  private settings_: EngineSettings;
   private shaderProvider_: IDotsShaderProvider | null = null;
   private extraBuffers_: Record<string, WebGLBuffer> = {};
   // Array for which colors go to which ids
@@ -907,7 +908,7 @@ export class DotsManager {
    * Initializes the dots manager with the given user settings.
    * @param settings - The user settings to use for initialization.
    */
-  init(settings: SettingsManager) {
+  init(settings: EngineSettings) {
     const renderer = ServiceLocator.getRenderer();
 
     this.settings_ = settings;

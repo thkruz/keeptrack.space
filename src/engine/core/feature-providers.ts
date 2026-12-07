@@ -55,6 +55,18 @@ export interface NightToggleProvider {
   showSelected(): void;
 }
 
+/** The app's satellite model and flag decal rules (which mesh an object gets, which flag it shows). */
+export interface MeshModelProvider {
+  /** Name of the model for an object (always a model name; the engine falls back to its default itself). */
+  resolveModel(obj: object): string;
+  /** True when the name is a model the app knows (checked for the meshOverride setting). */
+  isRegisteredModel(name: string): boolean;
+  /** Flag atlas cell [u0, v0, u1, v1] for an object, or null when it has no flag. */
+  flagRect(obj: object): readonly [number, number, number, number] | null;
+  /** Atlas image path relative to the install directory. */
+  readonly flagAtlasPath: string;
+}
+
 /** Every slot at one moment; see {@link FeatureProviders.snapshot}. */
 export interface FeatureProvidersSnapshot {
   readonly timeReplay: TimeReplayProvider | null;
@@ -63,6 +75,7 @@ export interface FeatureProvidersSnapshot {
   readonly surveillanceFence: SensorOverlayProvider | null;
   readonly propRateControl: PropRateControlProvider | null;
   readonly nightToggle: NightToggleProvider | null;
+  readonly meshModel: MeshModelProvider | null;
 }
 
 /** Registry of the providers above. Each slot is null when its feature is not loaded. */
@@ -73,6 +86,7 @@ export class FeatureProviders {
   private static surveillanceFence_: SensorOverlayProvider | null = null;
   private static propRateControl_: PropRateControlProvider | null = null;
   private static nightToggle_: NightToggleProvider | null = null;
+  private static meshModel_: MeshModelProvider | null = null;
 
   static get timeReplay(): TimeReplayProvider | null {
     return FeatureProviders.timeReplay_;
@@ -98,6 +112,10 @@ export class FeatureProviders {
 
   static get nightToggle(): NightToggleProvider | null {
     return FeatureProviders.nightToggle_;
+  }
+
+  static get meshModel(): MeshModelProvider | null {
+    return FeatureProviders.meshModel_;
   }
 
   /** The app registers its replay; null unregisters. */
@@ -130,6 +148,11 @@ export class FeatureProviders {
     FeatureProviders.nightToggle_ = provider;
   }
 
+  /** The app registers its model and flag rules; null unregisters. */
+  static setMeshModel(provider: MeshModelProvider | null): void {
+    FeatureProviders.meshModel_ = provider;
+  }
+
   /** True when either sensor overlay is switched on. */
   static isAnySensorOverlayActive(): boolean {
     return Boolean(FeatureProviders.fieldOfView_?.isActive() || FeatureProviders.surveillanceFence_?.isActive());
@@ -143,6 +166,7 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = null;
     FeatureProviders.propRateControl_ = null;
     FeatureProviders.nightToggle_ = null;
+    FeatureProviders.meshModel_ = null;
   }
 
   /**
@@ -158,6 +182,7 @@ export class FeatureProviders {
       surveillanceFence: FeatureProviders.surveillanceFence_,
       propRateControl: FeatureProviders.propRateControl_,
       nightToggle: FeatureProviders.nightToggle_,
+      meshModel: FeatureProviders.meshModel_,
     };
   }
 
@@ -169,5 +194,6 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = snapshot.surveillanceFence;
     FeatureProviders.propRateControl_ = snapshot.propRateControl;
     FeatureProviders.nightToggle_ = snapshot.nightToggle;
+    FeatureProviders.meshModel_ = snapshot.meshModel;
   }
 }

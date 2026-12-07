@@ -1,3 +1,5 @@
+import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
@@ -7,7 +9,6 @@ import { vi } from 'vitest';
 
 type Internals = {
   meshRegistry_: unknown;
-  modelResolver_: unknown;
   gl_: unknown;
   framedModelKey_: string;
   loadMesh_: (name: string) => void;
@@ -43,7 +44,7 @@ describe('MeshManager.update', () => {
     loadSpy = vi.fn();
     mm.currentMeshObject.model = { id: 1, name: 'sat2', mesh: {} as never };
     internals().meshRegistry_ = registry;
-    internals().modelResolver_ = { resolve: vi.fn().mockReturnValue('sat2'), isRegisteredModel: vi.fn().mockReturnValue(false) };
+    FeatureProviders.setMeshModel({ ...createMeshModelProvider(), resolveModel: () => 'sat2', isRegisteredModel: () => false });
     internals().loadMesh_ = loadSpy as never;
     renderedPos = [7000, 0, 0];
     dtAdjusted = 2;
@@ -84,6 +85,24 @@ describe('MeshManager.update', () => {
     expect(mm.mvMatrix_[12]).toBeCloseTo(11, 6);
     expect(mm.mvMatrix_[13]).toBeCloseTo(22, 6);
     expect(mm.mvMatrix_[14]).toBeCloseTo(33, 6);
+  });
+
+  it('uses the generic model and no flag while no model provider is registered', () => {
+    FeatureProviders.setMeshModel(null);
+    mm.update(new Date(), makeSat({ country: 'US' }) as never);
+
+    expect(registry.get).toHaveBeenCalledWith('sat2');
+    expect(mm.currentMeshObject.flag?.enabled).toBe(false);
+  });
+
+  it('asks the provider for the model name of the object', () => {
+    const resolveModel = vi.fn().mockReturnValue('iss');
+
+    FeatureProviders.setMeshModel({ ...createMeshModelProvider(), resolveModel });
+    mm.update(new Date(), makeSat() as never);
+
+    expect(resolveModel).toHaveBeenCalled();
+    expect(registry.get).toHaveBeenCalledWith('iss');
   });
 
   it('builds a normal matrix from the model-view matrix', () => {

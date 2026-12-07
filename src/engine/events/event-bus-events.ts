@@ -280,6 +280,16 @@ export enum EventBusEvent {
    */
   splashScreenHidden = 'splashScreenHidden',
   /**
+   * Emitted by the engine as a boot step starts, with a {@link LoadingStatus} key. The app's splash
+   * screen shows the matching text; with no listener nothing happens.
+   */
+  loadingStatus = 'loadingStatus',
+  /**
+   * Emitted by the color scheme manager whenever the active scheme id changes (including the first
+   * one at boot), with the scheme id. The app's layers legend follows it.
+   */
+  colorSchemeLayerChange = 'colorSchemeLayerChange',
+  /**
    * Emitted when a plugin keyboard shortcut fires (after any login gate approves).
    * Parameters: (pluginId: string, key: string)
    */

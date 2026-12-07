@@ -1,5 +1,3 @@
-import { FLAG_ATLAS_PATH, type FlagSource, flagAtlasRect, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
@@ -8,9 +6,11 @@ import type { OemObject } from '@app/engine/objects/oem-object';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { Layout, Mesh } from 'webgl-obj-loader';
-import { SplashScreen } from '../../app/ui/splash-screen';
+import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
+import { EventBus } from '../events/event-bus';
+import { EventBusEvent } from '../events/event-bus-events';
 import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
@@ -101,6 +101,8 @@ export class MeshManager {
   /** Model-space decal basis, rewritten each frame the flag is drawn (no allocation). */
   readonly decalBasis: DecalBasis = { dir: vec3.create(), u: vec3.create(), v: vec3.create() };
   /** Same axis swap Camera.calculatePMatrix appends to the projection: (x, y, z) -> (x, z, -y). */
+  /** Model used when no app provider is registered (the generic satellite, as the resolver's own default). */
+  private static readonly DEFAULT_MODEL_ = 'sat2';
   private static readonly ECI_TO_GL_VIEW_ = mat4.fromValues(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
   /** ECI_TO_GL_VIEW_ * camMatrix * mvMatrix_ for the frame being drawn. */
   private readonly decalModelView_ = mat4.create();
@@ -118,7 +120,6 @@ export class MeshManager {
   lightDirection: vec3 | null = null;
   /** Earthshine for the current mesh; strength 0 for anything not orbiting Earth. */
   earthshine: EarthshineResult = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
-  private modelResolver_: ModelResolver;
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
   private gl_: WebGL2RenderingContext;
@@ -144,7 +145,6 @@ export class MeshManager {
         return;
       }
       this.gl_ = gl;
-      this.modelResolver_ = new ModelResolver();
       this.meshRegistry_ = new MeshRegistry();
       this.meshRenderer_ = new MeshRenderer(this, gl);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
@@ -152,7 +152,7 @@ export class MeshManager {
       settingsManager.selectedColor = [0.0, 0.0, 0.0, 0.0];
 
       // Changes Loading Screen Text
-      SplashScreen.loadStr(SplashScreen.msg.models);
+      EventBus.getInstance().emit(EventBusEvent.loadingStatus, 'models');
 
       this.isReady = true;
     } catch {
@@ -237,7 +237,7 @@ export class MeshManager {
     this.updateModel_(selectedDate, sat);
 
     if (this.currentMeshObject.flag?.objectId !== this.currentMeshObject.id) {
-      this.setFlag_(sat as unknown as FlagSource, this.currentMeshObject.id);
+      this.setFlag_(sat, this.currentMeshObject.id);
     }
 
     this.loadCurrentMeshIfNeeded_();
@@ -453,7 +453,7 @@ export class MeshManager {
       this.currentMeshObject.isRotationStable = false;
 
       if (settingsManager.meshOverride) {
-        if (this.modelResolver_.isRegisteredModel(settingsManager.meshOverride)) {
+        if (FeatureProviders.meshModel?.isRegisteredModel(settingsManager.meshOverride)) {
           this.currentMeshObject.model = this.meshRegistry_.get(settingsManager.meshOverride) ?? {
             id: -1,
             name: settingsManager.meshOverride,
@@ -466,7 +466,7 @@ export class MeshManager {
         settingsManager.meshOverride = null;
       }
 
-      const modelName = this.modelResolver_.resolve(obj);
+      const modelName = FeatureProviders.meshModel?.resolveModel(obj) ?? MeshManager.DEFAULT_MODEL_;
       const resolvedMesh = this.meshRegistry_.get(modelName) ?? {
         id: -1,
         name: modelName,
@@ -482,9 +482,9 @@ export class MeshManager {
    * Resolve and cache the flag cell for the object now in `currentMeshObject` (override, then
    * country, then none). Runs only when the selected object changes.
    */
-  private setFlag_(obj: FlagSource | null, objectId: number): void {
+  private setFlag_(obj: object | null, objectId: number): void {
     const flag = this.currentMeshObject.flag ?? { objectId: -2, enabled: false, cell: new Float32Array(4) };
-    const rect = obj ? flagAtlasRect(resolveFlagKey(obj)) : null;
+    const rect = obj ? (FeatureProviders.meshModel?.flagRect(obj) ?? null) : null;
 
     flag.objectId = objectId;
     flag.enabled = rect !== null;
@@ -525,11 +525,13 @@ export class MeshManager {
   }
 
   private loadFlagAtlas_(): void {
-    if (this.flagAtlasState_ !== 'idle' || !this.gl_) {
+    const atlasPath = FeatureProviders.meshModel?.flagAtlasPath;
+
+    if (this.flagAtlasState_ !== 'idle' || !this.gl_ || !atlasPath) {
       return;
     }
     this.flagAtlasState_ = 'loading';
-    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${FLAG_ATLAS_PATH}`)
+    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
       .then((texture) => {
         this.flagAtlasTexture_ = texture;
         this.flagAtlasState_ = 'ready';

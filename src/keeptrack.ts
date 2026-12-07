@@ -1,5 +1,6 @@
 import { t7e } from '@app/locales/keys';
 import { registerMeshPacks } from './app/rendering/mesh/mesh-packs';
+import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
 /**
@@ -119,6 +120,7 @@ export class KeepTrack {
     Localization.getInstance(); // Initialize localization early
     this.engine = new Engine(this);
     setActiveEngine(this.engine);
+    registerRenderingHooks();
 
     settingsManager.init(this.settingsOverride_);
 

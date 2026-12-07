@@ -1,3 +1,5 @@
+import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { ISettingNumberControl, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { MeshRenderer } from '@app/engine/rendering/mesh/mesh-renderer';
@@ -101,6 +103,7 @@ describe('SatInfoBoxObject flag decal settings', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (ServiceLocator.getMainCamera() as any).state.camDistBuffer = 0;
 
+    FeatureProviders.setMeshModel(createMeshModelProvider());
     const mm = new MeshManager();
     const internals = mm as unknown as { flagAtlasState_: string; flagAtlasTexture_: unknown; setFlag_(o: unknown, id: number): void };
 

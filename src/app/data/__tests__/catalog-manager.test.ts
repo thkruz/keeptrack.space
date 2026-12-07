@@ -330,7 +330,7 @@ describe('addAnalystSat render-buffer seeding', () => {
   });
 
   it('seeds the dot position and nudges the color worker', async () => {
-    const { SatMath } = await import('@app/app/analysis/sat-math');
+    const { SatMath } = await import('@app/engine/math/sat-math');
 
     vi.spyOn(SatMath, 'getEci').mockReturnValue({
       position: { x: 7000, y: 8000, z: 9000 },

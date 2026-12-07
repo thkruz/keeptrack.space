@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { resolveUrl } from './request-url';
 

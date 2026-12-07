@@ -4,6 +4,7 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IHelpConfig,
@@ -16,7 +17,6 @@ import {
 import { initMaterialSelects } from '@app/engine/ui/material-select';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import { GraphicsSettings } from '@app/settings/graphics-settings';

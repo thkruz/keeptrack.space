@@ -1,11 +1,11 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import * as stdMagEstimator from '@app/app/analysis/std-mag-estimator';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
+import * as stdMagEstimator from '@app/engine/math/std-mag-estimator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';

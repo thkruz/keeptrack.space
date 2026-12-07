@@ -1,13 +1,13 @@
 /* eslint-disable max-lines */
 
-import { DetailedSensor, DetailedSensorParams } from '@app/app/sensors/DetailedSensor';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { bodyGlyphFor } from '@app/engine/rendering/body-glyph';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { allPlanetMoons } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { DetailedSensor, DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { CruncherSat } from '@app/webworker/positionCruncher';
 import {
   BaseObject,
@@ -26,17 +26,17 @@ import {
 } from '@ootk/src/main';
 import { LandObjectParams } from '@ootk/src/objects/LandObject';
 import Papa from 'papaparse';
+import { refreshDockedVehicles } from '../../engine/data/docked-vehicles';
+import { isStationModule } from '../../engine/data/station-modules';
 import { EventBus } from '../../engine/events/event-bus';
 import { EventBusEvent } from '../../engine/events/event-bus-events';
+import { MissileObject } from '../../engine/objects/MissileObject';
+import { Planet } from '../../engine/objects/planet';
 import { SettingsManager } from '../../settings/settings';
-import { Planet } from '../objects/planet';
 import { apiFetch } from './api-fetch';
 import { CatalogManager } from './catalog-manager';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
-import { MissileObject } from './catalog-manager/MissileObject';
 import { orgDataService } from './catalogs/org-data-service';
-import { refreshDockedVehicles } from './docked-vehicles';
-import { isStationModule } from './station-modules';
 import { hasRealSccNum, isSyntheticVimpel } from './synthetic-vimpel';
 
 export interface JsSat {

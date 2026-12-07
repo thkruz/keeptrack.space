@@ -25,6 +25,7 @@ import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces'
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
@@ -42,7 +43,6 @@ import { initMaterialSelects, syncMaterialSelect } from '@app/engine/ui/material
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { t7e } from '@app/locales/keys';
 import { SettingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';

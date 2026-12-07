@@ -12,7 +12,7 @@
  */
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { FormatTle } from '@ootk/src/main';
 
 type T7eKey = Parameters<typeof t7e>[0];

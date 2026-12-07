@@ -1,8 +1,8 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive private hover helpers directly. */
 import { HoverManager } from '@app/app/ui/hover-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 

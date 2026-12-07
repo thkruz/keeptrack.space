@@ -7,8 +7,8 @@
 
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { ProximityOps, ProximityOpsEvent, SINGLE_SEARCH_CHUNK_SIZE } from '@app/plugins/proximity-ops/proximity-ops';
 import { CO_LOCATED_MAX_KM, findClosestApproach, isCoLocated, partitionCoLocated, windowEdgeOf } from '@app/plugins/proximity-ops/proximity-ops-core';
 import { rpoDateCell } from '@app/plugins/proximity-ops/proximity-ops-table';

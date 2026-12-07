@@ -1,5 +1,4 @@
 import type { Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
-import type { SatMath } from './app/analysis/sat-math';
 import type { CatalogManager } from './app/data/catalog-manager';
 import type { GroupsManager } from './app/data/groups-manager';
 import type { OrbitManager } from './app/rendering/orbit-manager';
@@ -17,6 +16,7 @@ import { ServiceLocator } from './engine/core/service-locator';
 import type { TimeManager } from './engine/core/time-manager';
 import { EventBus } from './engine/events/event-bus';
 import type { InputManager } from './engine/input/input-manager';
+import type { SatMath } from './engine/math/sat-math';
 import { KeepTrackPlugin } from './engine/plugins/base-plugin';
 import type { ColorSchemeManager } from './engine/rendering/color-scheme-manager';
 import type { DotsManager } from './engine/rendering/dots-manager';

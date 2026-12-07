@@ -11,7 +11,7 @@
 /* eslint-disable complexity */
 /* eslint-disable no-unmodified-loop-condition */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, EcefVec3, ecefRad2rae, eci2ecef, Kilometers, MILLISECONDS_TO_DAYS, RaeVec3, Sgp4, TemeVec3 } from '@ootk/src/main';
 import { jday } from '../engine/utils/transforms';
 import { type FovPredInMsg, FovPredMsgType, FovPredOutMsgType } from './fov-prediction-messages';

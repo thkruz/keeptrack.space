@@ -22,10 +22,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import type { BurnSummary, MissionImpact, ScreeningDiff } from '@app/engine/conjunction/analysis-state';
@@ -35,15 +32,18 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
 import { Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';

@@ -1,5 +1,5 @@
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 export const SatelliteModels = {

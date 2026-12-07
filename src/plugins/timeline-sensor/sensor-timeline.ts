@@ -2,8 +2,6 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable max-lines */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -11,7 +9,10 @@ import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -19,7 +20,6 @@ import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
 import {
   angularVelocityOfEarth,
   BaseObject,

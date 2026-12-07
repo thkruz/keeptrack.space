@@ -6,19 +6,19 @@
  *  - the engine snap-to-sat resets the camera standoff, so camera writes are re-asserted after a delay
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import type { Line } from '@app/engine/rendering/line-manager/line';
 import { SensorMarkerLine } from '@app/engine/rendering/line-manager/sensor-marker-line';
 import { SurfaceLine } from '@app/engine/rendering/line-manager/surface-line';
 import type { ExtraLabelSpec } from '@app/engine/rendering/sat-label-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { SatLabelMode } from '@app/settings/ui-settings';
 import { type Degrees, eci2lla, type Kilometers, type Satellite, Sgp4, SpaceObjectType, ZoomValue } from '@ootk/src/main';

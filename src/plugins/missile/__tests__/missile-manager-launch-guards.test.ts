@@ -1,8 +1,9 @@
 /* eslint-disable max-lines-per-function */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { MassRaidPre, missileManager } from '@app/plugins/missile/missile-manager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 

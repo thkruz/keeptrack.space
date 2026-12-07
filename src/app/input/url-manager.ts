@@ -6,13 +6,13 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { AtmosphereSettings, EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { GodraySamples, parseGodraySamplesParam } from '@app/engine/rendering/draw-manager/godray-samples';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { t7e } from '@app/locales/keys';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@ootk/src/main';
 

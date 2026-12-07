@@ -1,4 +1,5 @@
 import { Tooltips } from '@app/app/ui/tooltips';
+
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -24,18 +25,18 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { getHostLabel, getStationModule } from '@app/app/data/station-modules';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import firePng from '@public/img/icons/fire.png';

@@ -1,7 +1,7 @@
 import { SatPassTimes } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import {
   BaseObject,
   calcGmst,
@@ -26,10 +26,10 @@ import {
   TAU,
   TemeVec3,
 } from '@ootk/src/main';
+import { SatMath, SunStatus } from '../../engine/math/sat-math';
 import type { Sun as SunBody } from '../../engine/rendering/draw-manager/sun';
+import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
-import { SatMath, SunStatus } from '../analysis/sat-math';
-import { DetailedSensor } from './DetailedSensor';
 import { refinePassEdgeMs } from './pass-edge';
 import { refinePeakMs } from './pass-peak';
 

@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { BestPassPlugin } from '@app/plugins/best-pass/best-pass';
 import * as calculator from '@app/plugins/best-pass/best-pass-calculator';
 import { type PassRae, trackRaeFailure } from '@app/plugins/best-pass/best-pass-calculator';

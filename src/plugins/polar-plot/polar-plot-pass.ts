@@ -31,8 +31,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { lookanglesRow } from '@app/engine/core/interfaces';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BestPassDeps, findPassesForSat, PassRae } from '@app/plugins/best-pass/best-pass-calculator';
 import { Degrees, Kilometers, SatelliteRecord } from '@ootk/src/main';
 

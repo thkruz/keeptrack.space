@@ -5,11 +5,11 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
 import { Degrees, Kilometers, Meters, SpaceObjectType } from '@ootk/src/main';
 import { greatCircleCoordinates } from './missile-geometry';
 import { missileManager } from './missile-manager';

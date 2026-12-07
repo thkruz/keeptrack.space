@@ -1,7 +1,7 @@
 import { OfflineBanner } from '@app/app/ui/offline-banner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@app/locales/keys', () => ({
+vi.mock('@app/engine/locales/keys', () => ({
   t7e: (key: string) => key,
 }));
 

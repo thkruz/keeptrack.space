@@ -24,8 +24,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { interpolateMissileSample } from '@app/plugins/missile/missile-interpolation';
+import { interpolateMissileSample } from '@app/engine/objects/missile-interpolation';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import {
   DEG2RAD,
   Degrees,
@@ -50,10 +50,10 @@ import {
   TemeVec3,
   Vector3D,
 } from '@ootk/src/main';
+import { MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
 import { GROUND_BUFFER_DISTANCE, RADIUS_OF_EARTH, STAR_DISTANCE } from '../engine/utils/constants';
 import { toCacheIndex } from './cache-index';
 import { PosCruncherCachedObject, PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from './constants';
-import { MarkerMode, PosCruncherMsgType } from './position-cruncher-messages';
 import { setupTimeVariables } from './positionCruncher/calculations';
 import { resetPosition, resetVelocity } from './positionCruncher/satCache';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';

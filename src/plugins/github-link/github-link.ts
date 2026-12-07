@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { TopMenuPlugin } from '@app/engine/plugins/top-menu-plugin';
-import { t7e } from '@app/locales/keys';
 import githubPng from '@public/img/icons/github.png';
 
 /**

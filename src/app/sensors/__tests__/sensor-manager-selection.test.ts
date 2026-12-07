@@ -1,5 +1,5 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorManager } from '@app/app/sensors/sensorManager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

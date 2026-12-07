@@ -1,5 +1,4 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SatSelection } from '@app/app/ui/sat-selection';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
@@ -8,6 +7,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { hasSettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';

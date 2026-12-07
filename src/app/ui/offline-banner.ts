@@ -1,4 +1,4 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import './offline-banner.css';
 
 /** Cached catalog older than this is called out as possibly out of date. */

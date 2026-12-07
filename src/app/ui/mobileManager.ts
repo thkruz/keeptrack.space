@@ -2,6 +2,7 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import {
   AtmosphereSettings,
   EarthCloudTextureQuality,
@@ -10,7 +11,6 @@ import {
   EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { currentKeepTrack } from '@app/keeptrack-instance';
-import { t7e } from '@app/locales/keys';
 import { isMobileDevice } from '@app/settings/mobile-device';
 import { Kilometers, Radians } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';

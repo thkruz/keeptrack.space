@@ -15,8 +15,8 @@
  */
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { t7e } from '@app/locales/keys';
 import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Number of samples around the orbit; 128 is smooth without being costly. */

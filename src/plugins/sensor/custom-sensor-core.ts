@@ -11,8 +11,8 @@
  */
 
 import { CUSTOM_SENSOR_DEFAULT_NAME, CUSTOM_SENSOR_OBJNAME_PREFIX, formatCustomSensorLocation, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
-import type { DetailedSensorParams } from '@app/app/sensors/DetailedSensor';
 import { isValidTimeZone, normalizeTimeZone } from '@app/app/sensors/site-time-zone';
+import type { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import {
   Degrees,
   ElevationMask,

@@ -5,7 +5,7 @@
 /* eslint-disable complexity */
 
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { greatCircleCoordinates } from './missile-geometry';
 import { MissileSimulationResult, MissileSpec } from './missile-types';

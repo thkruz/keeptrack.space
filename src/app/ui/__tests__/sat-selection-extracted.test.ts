@@ -1,9 +1,9 @@
-import { Planet } from '@app/app/objects/planet';
 import * as deepSpaceFocus from '@app/app/ui/deep-space-focus';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { Planet } from '@app/engine/objects/planet';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { SpaceObjectType } from '@ootk/src/main';

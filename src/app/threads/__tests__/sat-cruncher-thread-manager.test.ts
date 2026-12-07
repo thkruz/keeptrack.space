@@ -1,4 +1,4 @@
-import { PosCruncherMsgType } from '@app/webworker/position-cruncher-messages';
+import { PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
 import { lastMsg, makeThreadManager } from '@test/environment/worker-stub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SatCruncherThreadManager } from '../sat-cruncher-thread-manager';

@@ -1,5 +1,5 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { type Degrees, type Kilometers, Sgp4, SpaceObjectType } from '@ootk/src/main';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmbedData } from '../embed-data';

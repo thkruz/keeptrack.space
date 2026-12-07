@@ -12,8 +12,8 @@
  * TLE layout the submit writes back.
  */
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { epochYearToFull } from './create-sat-orbits';
 
 type T7eKey = Parameters<typeof t7e>[0];

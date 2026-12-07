@@ -2,8 +2,8 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SearchableFields } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { MissileObject } from '../data/catalog-manager/MissileObject';
-import { getModulesOfHost, StationModule } from '../data/station-modules';
+import { getModulesOfHost, StationModule } from '../../engine/data/station-modules';
+import { MissileObject } from '../../engine/objects/MissileObject';
 import { OemSatellite } from '../objects/oem-satellite';
 import { SearchResult, SearchResultType } from './search-manager';
 

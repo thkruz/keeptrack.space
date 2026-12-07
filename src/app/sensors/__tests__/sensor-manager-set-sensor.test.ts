@@ -1,10 +1,10 @@
 import { type SensorGroup, sensorGroups } from '@app/app/data/catalogs/sensor-groups';
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorManager } from '@app/app/sensors/sensorManager';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import * as getElModule from '@app/engine/utils/get-el';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

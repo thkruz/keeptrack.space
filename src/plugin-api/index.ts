@@ -26,6 +26,12 @@ export type {
   DetailedSensor,
 } from '@app/app/sensors/DetailedSensor';
 
+/** Settings shapes. */
+export type {
+  /** Which object categories the filter menu shows (`settingsManager.filter`). */
+  FilterPluginSettings,
+} from '@app/engine/core/engine-settings';
+
 /** Menu groups and toast types. */
 export {
   /** Drawer/bottom-menu groups a plugin icon is listed under (`IBottomIconConfig.menuMode`). */

@@ -188,25 +188,44 @@ export interface EngineSettings {
   observerMarkerLla: { lat: number; lon: number } | null;
   pickingDotSize: string;
   satShader: {
-    /** * The minimum zoom level at which large objects are displayed. */ largeObjectMinZoom: number /** * The maximum zoom level at which large objects are displayed. */;
-    largeObjectMaxZoom: number /** * The minimum size of objects in the shader. */;
-    minSize: number /** * The maximum size of objects in the shader. */;
-    maxSize: number /** * The minimum size of objects in the shader when in planetarium mode. */;
-    minSizePlanetarium: number /** * The maximum size of objects in the shader when in planetarium mode. */;
+    /** The minimum zoom level at which large objects are displayed. */
+    largeObjectMinZoom: number;
+    /** The maximum zoom level at which large objects are displayed. */
+    largeObjectMaxZoom: number;
+    /** The minimum size of objects in the shader. */
+    minSize: number;
+    /** The maximum size of objects in the shader. */
+    maxSize: number;
+    /** The minimum size of objects in the shader when in planetarium mode. */
+    minSizePlanetarium: number;
+    /** The maximum size of objects in the shader when in planetarium mode. */
     maxSizePlanetarium: number;
-    starMinSize: number /** * The maximum allowed size of objects in the shader. * This value is dynamically changed based on zoom level. */;
-    maxAllowedSize: number /** * Whether or not to use dynamic sizing for objects in the shader. */;
-    isUseDynamicSizing: boolean /** * The scalar value used for dynamic sizing of objects in the shader. */;
-    dynamicSizeScalar: number /** * The size of stars and searched objects in the shader. */;
-    starSize: string /** * The distance at which objects start to grow in kilometers. * Must be a float as a string for the GPU to read. * This makes stars bigger than satellites. */;
-    distanceBeforeGrow: string /** * The blur radius factor used for satellites. */;
-    blurFactor1: string /** * The blur alpha factor used for satellites. */;
-    blurFactor2: string /** * The blur radius factor used for stars. */;
-    blurFactor3: string /** * The blur alpha factor used for stars. */;
-    blurFactor4: string /** * Fraction of the camera-to-dot range each dot is pulled toward the camera * (along the view ray) before projection. Prevents the Earth sphere from * slicing through the screen-facing point sprite when a dot sits on or * just above the surface. Ray-aligned, so there is no parallax shift. * Must be a float as a string for the GPU to read. */;
-    depthPullFactor: string /** * Hard cap (in km) on the camera-pull distance above. Because the pull is a * fraction of the camera-to-dot range, zooming out makes an uncapped pull * grow without bound and drag back-of-Earth dots forward until they bleed * through the limb. The cap only needs to exceed the Earth sphere's faceting * sagitta (~1.9 km at 128 segments), so 5 km always defeats slicing while * keeping the far-zoom pull far too small to expose the back side. * Must be a float as a string for the GPU to read. */;
-    depthPullMaxKm: string /** * Rendering style for the core satellite dot (DotStyle enum): * 0 soft glow (legacy) | 1 solid disc | 2 ring | 3 diamond | 4 square. * Applied live via the u_dotStyle uniform - no shader rebuild needed. */;
-    dotStyle: number /** * Draw identification markers around special dots: thin ring for * search/group members, reticle for the selected object, halo for the * hovered object. When false, those dots render as plain big dots * (legacy behavior). */;
+    starMinSize: number;
+    /** The maximum allowed size of objects in the shader. This value is dynamically changed based on zoom level. */
+    maxAllowedSize: number;
+    /** Whether or not to use dynamic sizing for objects in the shader. */
+    isUseDynamicSizing: boolean;
+    /** The scalar value used for dynamic sizing of objects in the shader. */
+    dynamicSizeScalar: number;
+    /** The size of stars and searched objects in the shader. */
+    starSize: string;
+    /** The distance at which objects start to grow in kilometers. Must be a float as a string for the GPU to read. This makes stars bigger than satellites. */
+    distanceBeforeGrow: string;
+    /** The blur radius factor used for satellites. */
+    blurFactor1: string;
+    /** The blur alpha factor used for satellites. */
+    blurFactor2: string;
+    /** The blur radius factor used for stars. */
+    blurFactor3: string;
+    /** The blur alpha factor used for stars. */
+    blurFactor4: string;
+    /** Fraction of the camera-to-dot range each dot is pulled toward the camera (along the view ray) before projection. Prevents the Earth sphere from slicing through the screen-facing point sprite when a dot sits on or just above the surface. Ray-aligned, so there is no parallax shift. Must be a float as a string for the GPU to read. */
+    depthPullFactor: string;
+    /** Hard cap (in km) on the camera-pull distance above. Because the pull is a fraction of the camera-to-dot range, zooming out makes an uncapped pull grow without bound and drag back-of-Earth dots forward until they bleed through the limb. The cap only needs to exceed the Earth sphere's faceting sagitta (~1.9 km at 128 segments), so 5 km always defeats slicing while keeping the far-zoom pull far too small to expose the back side. Must be a float as a string for the GPU to read. */
+    depthPullMaxKm: string;
+    /** Rendering style for the core satellite dot (DotStyle enum): 0 soft glow (legacy) | 1 solid disc | 2 ring | 3 diamond | 4 square. Applied live via the u_dotStyle uniform - no shader rebuild needed. */
+    dotStyle: number;
+    /** Draw identification markers around special dots: thin ring for search/group members, reticle for the selected object, halo for the hovered object. When false, those dots render as plain big dots (legacy behavior). */
     isStatusMarkers: boolean;
   };
   sizeOfSun: number;

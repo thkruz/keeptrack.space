@@ -20,7 +20,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SplashScreen } from '@app/app/ui/splash-screen';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -1295,7 +1294,7 @@ export class Earth {
     const dayKey = sm.earthTextureStyle + sm.earthDayTextureQuality;
 
     if (!this.textureDay[dayKey]) {
-      SplashScreen.loadStr(SplashScreen.msg.painting);
+      EventBus.getInstance().emit(EventBusEvent.loadingStatus, 'painting');
       this.loadChannel_(
         'day',
         this.textureDay,

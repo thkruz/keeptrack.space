@@ -1,6 +1,6 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { settingsManager } from '@app/settings/settings';
 import { DEG2RAD, Kilometers, llaRad2eci, Radians, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { CameraType } from '../../camera/camera-type';

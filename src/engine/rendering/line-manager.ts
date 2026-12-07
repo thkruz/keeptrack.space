@@ -1,14 +1,15 @@
 import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable max-depth */
 /* eslint-disable complexity */
 /* eslint-disable camelcase */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Singletons, SolarBody } from '@app/engine/core/interfaces';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Degrees, Kilometers, RaeVec3, Satellite } from '@ootk/src/main';
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';

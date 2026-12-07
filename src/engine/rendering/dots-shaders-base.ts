@@ -1,4 +1,4 @@
-import { SettingsManager } from '../../settings/settings';
+import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { glsl } from '../utils/development/formatter';
 import { BODY_GLYPH_WORDS, BodyGlyph } from './body-glyph';
 import { DepthManager } from './depth-manager';
@@ -46,7 +46,7 @@ export enum DotStatus {
  * fragment shader so the two can never drift apart. Every function returns a
  * 0..1 coverage value; callers multiply by vColor.a and never discard.
  */
-export const createDotStyleGlsl = (settings: SettingsManager): string => glsl`
+export const createDotStyleGlsl = (settings: EngineSettings): string => glsl`
     // Anti-aliasing half-width: ~1 screen pixel in sprite-normalized units
     float ktAa(float pointSize) {
       return clamp(2.0 / max(pointSize, 1.0), 0.02, 0.3);
@@ -240,7 +240,7 @@ export const createDotStyleGlsl = (settings: SettingsManager): string => glsl`
     }
     `;
 
-export const createBaseFragShader = (settings: SettingsManager): string => glsl`#version 300 es
+export const createBaseFragShader = (settings: EngineSettings): string => glsl`#version 300 es
     precision highp float;
 
     uniform int u_dotStyle;
@@ -323,7 +323,7 @@ export const createBodyGlyphLookupGlsl = (): string => glsl`
     }
     `;
 
-export const createBaseVertShader = (settings: SettingsManager): string => glsl`#version 300 es
+export const createBaseVertShader = (settings: EngineSettings): string => glsl`#version 300 es
     precision highp float;
     ${WGS84_GLSL}
     in vec3 a_position;

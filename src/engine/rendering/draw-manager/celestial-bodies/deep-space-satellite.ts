@@ -4,11 +4,12 @@
  * Unlike dwarf planets, instances are created from a config array rather than individual class files.
  * Coefficients are loaded from JSON files at runtime via fetch().
  */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { settingsManager } from '@app/settings/settings';
 import { ChebyshevCoefficients } from '@ootk/src/interpolator/ChebyshevCoefficients';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType } from '@ootk/src/main';

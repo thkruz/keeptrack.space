@@ -1,4 +1,4 @@
-import { settingsManager } from '@app/settings/settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '../utils/errorManager';
 import { isThisNode } from '../utils/isThisNode';
 import { SGP4_WASM_BACKEND_MSG_TYPE, Sgp4WasmBackendMsgData } from './sgp4-wasm-backend-messages';

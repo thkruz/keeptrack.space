@@ -19,6 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -27,7 +28,6 @@ import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geom
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, SpaceObjectType, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
-import { settingsManager } from '../../../../settings/settings';
 import { CelestialBody } from './celestial-body';
 
 /** Apply a rotation given as its three column vectors. */

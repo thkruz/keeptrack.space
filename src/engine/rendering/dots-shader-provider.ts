@@ -1,4 +1,4 @@
-import { SettingsManager } from '../../settings/settings';
+import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { BufferAttribute } from './buffer-attribute';
 
 export interface DotsShaderProviderConfig {
@@ -18,7 +18,7 @@ export interface DotsShaderProviderConfig {
  */
 export interface IDotsShaderProvider {
   /** Return shader configuration. Called during DotsManager.initShaders_(). */
-  getShaderConfig(settings: SettingsManager): DotsShaderProviderConfig;
+  getShaderConfig(settings: EngineSettings): DotsShaderProviderConfig;
 
   /** Create extra WebGL buffers. Called during DotsManager.initBuffers(). */
   initExtraBuffers(gl: WebGL2RenderingContext): Record<string, WebGLBuffer>;

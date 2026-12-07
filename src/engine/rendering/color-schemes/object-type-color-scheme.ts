@@ -3,10 +3,10 @@ import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfac
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { html } from '@app/engine/utils/development/formatter';
 import { hideEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
 import { legendLabel } from './legend-label';

@@ -1,7 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Milliseconds } from '@ootk/src/main';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';

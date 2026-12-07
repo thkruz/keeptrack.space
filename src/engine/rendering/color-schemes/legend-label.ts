@@ -1,4 +1,4 @@
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import i18next from 'i18next';
 
 /**

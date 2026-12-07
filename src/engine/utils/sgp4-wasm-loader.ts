@@ -20,7 +20,7 @@
  */
 
 import { settingsManager } from '@app/engine/core/engine-settings';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Sgp4, Sgp4Wasm, Sgp4WasmBase, Sgp4XpWasm } from '@ootk/src/main';
 import { errorManagerInstance } from './errorManager';
 

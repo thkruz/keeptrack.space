@@ -2,9 +2,9 @@ import { FLAG_ATLAS_PATH, type FlagSource, flagAtlasRect, resolveFlagKey } from 
 import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { Layout, Mesh } from 'webgl-obj-loader';

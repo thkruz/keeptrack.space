@@ -1,8 +1,8 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { mat4 } from 'gl-matrix';
 import { OBJ } from 'webgl-obj-loader';
 import { DepthManager } from '../depth-manager';

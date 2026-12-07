@@ -1,7 +1,7 @@
 import { StringifiedNumber } from '@app/app/analysis/sat-math';
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -11,17 +11,10 @@ import { t7e } from '@app/locales/keys';
 import { BaseObject, FormatTle, Satellite, Tle } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 
 export class OrbitReferences extends KeepTrackPlugin {
   readonly id = 'OrbitReferences';
-  dependencies_: string[] = [SatInfoBox.name, SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
+  dependencies_: string[] = [SatInfoBox.name];
 
   doOnce = false;
   isReferenceSatsActive = false;
@@ -61,11 +54,27 @@ export class OrbitReferences extends KeepTrackPlugin {
     });
   }
 
+  /** .intlDes is 2000-001A, the TLE field needs 00001A. Synthetic objects without a designator stay blank. */
+  private static tleIntlField_(sat: Satellite): string {
+    const [yearPart = '', launchPart = ''] = (sat.intlDes ?? '').split('-');
+
+    return yearPart.slice(2) + launchPart;
+  }
+
+  /**
+   * FormatTle.createTle runs scc through Tle.convert6DigitToA5, which throws
+   * for extended (7+ digit) IDs. Mirror Satellite.toTle and pass the trailing
+   * 5 digits so the TLE stays well-formed; the canonical id stays on sat.sccNum.
+   */
+  private static tleSccField_(sat: Satellite): string {
+    return Tle.classifySatNum(sat.sccNum) === 'extended' ? sat.sccNum.slice(-5) : sat.sccNum;
+  }
+
   orbitReferencesLinkClick() {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // Determine which satellite is selected
-    const sat = catalogManagerInstance.getSat(this.selectSatManager_.selectedSat);
+    const sat = catalogManagerInstance.getSat(FocusTarget.getInstance().primaryId);
 
     // Same Satellite-only guard as the link visibility above.
     if (!(sat instanceof Satellite)) {
@@ -82,14 +91,8 @@ export class OrbitReferences extends KeepTrackPlugin {
     const meanmo = sat.meanMotion.toString();
     const epochyr = sat.epochYear.toString();
     const epochday = sat.epochDay.toString();
-    // .intlDes is 2000-001A we need 00001A
-    // Synthetic JSC Vimpel objects carry no designator, so both parts stay blank.
-    const [yearPart = '', launchPart = ''] = (sat.intlDes ?? '').split('-');
-    const intl = yearPart.slice(2) + launchPart;
-    // FormatTle.createTle runs scc through Tle.convert6DigitToA5, which throws
-    // for extended (7+ digit) IDs. Mirror Satellite.toTle and pass the trailing
-    // 5 digits so the TLE stays well-formed; the canonical id stays on sat.sccNum.
-    const scc = Tle.classifySatNum(sat.sccNum) === 'extended' ? sat.sccNum.slice(-5) : sat.sccNum;
+    const intl = OrbitReferences.tleIntlField_(sat);
+    const scc = OrbitReferences.tleSccField_(sat);
 
     const period = 1440.0 / parseFloat(meanmo);
 

@@ -1,6 +1,7 @@
 import * as apiFetchMod from '@app/app/data/api-fetch';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -151,7 +152,7 @@ describe('CatalogLoader.load orchestration', () => {
       setSettings({ cruncherReady: true });
       const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
       const orbitManager = ServiceLocator.getOrbitManager();
 
       for (const fn of ['clearSelectOrbit', 'clearHoverOrbit', 'clearInViewOrbit', 'resetForCatalogSwap'] as const) {

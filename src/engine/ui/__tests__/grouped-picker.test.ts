@@ -170,6 +170,32 @@ describe('GroupedPicker keyboard and multi-select', () => {
     expect(document.activeElement).toBe(search);
   });
 
+  it('jumps to the first and last list stop with Home and End but leaves them to the search box', () => {
+    const { picker } = build();
+
+    picker.open();
+    const search = document.querySelector<HTMLInputElement>('.kt-picker-search')!;
+    const press = (key: string): boolean => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+
+      document.activeElement?.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    expect(press('Home')).toBe(false);
+    expect(press('End')).toBe(false);
+    expect(document.activeElement).toBe(search);
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(press('End')).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.textContent).toContain('Russia');
+    expect(press('Home')).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.textContent).toContain('USA');
+  });
+
   it('closes on Escape from anywhere in the document (#486)', () => {
     const { picker } = build();
 

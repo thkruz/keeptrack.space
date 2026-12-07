@@ -1,5 +1,5 @@
 import { SatMath } from '@app/app/analysis/sat-math';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -10,15 +10,15 @@ import { t7e } from '@app/locales/keys';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 import { Satellite, Sun } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ScenarioData, ScenarioManagementPlugin } from '../scenario-management/scenario-management';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { ScenarioData } from '../scenario-management/scenario-management';
 import { TopMenu } from '../top-menu/top-menu';
 import { bandsToGradient, type EclipseSample, eclipseBands, trustBands } from './slider-bands-core';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
   readonly id = 'TimeSlider';
-  dependencies_ = [ScenarioManagementPlugin.name, TopMenu.name];
+  dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
+  optionalDependencies_ = [];
   sliderTimeValue: number = 0;
   scenario: ScenarioData | null;
 
@@ -30,6 +30,8 @@ export class TimeSlider extends KeepTrackPlugin {
   static readonly BAND_MAX_SAMPLES = 20000;
   /** Sun.eci is evaluated on this grid and linearly interpolated between nodes. */
   private static readonly SUN_NODE_MS_ = 30 * 60e3;
+  /** Class on the root element while the slider bar exists; the CSS reserves the bar height under it. */
+  static readonly ROOT_CLASS = 'kt-has-time-slider';
   static readonly BAND_LAYER_ID = 'time-slider-bands';
 
   private bandTimer_: ReturnType<typeof setTimeout> | null = null;
@@ -59,12 +61,13 @@ export class TimeSlider extends KeepTrackPlugin {
             </div>
           `
         );
+        document.documentElement.classList.add(TimeSlider.ROOT_CLASS);
       }
     });
   }
 
   getSliderValue(date: Date): number {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     // When scenario has no bounds
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       const hours = date.getUTCHours();
@@ -89,27 +92,13 @@ export class TimeSlider extends KeepTrackPlugin {
   addJs() {
     super.addJs();
 
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-      this.attachSliderEvents('time-slider-container-slider', (value: number) => {
-        this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
-        if (!this.scenario?.startTime && !this.scenario?.endTime) {
-          this.sliderWithoutBounds(value);
-        } else {
-          this.sliderWithBounds(value);
-        }
-      });
+      this.attachSliderEvents('time-slider-container-slider', (value: number) => this.onSliderValue_(value));
     });
 
-    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => {
-      this.updateSliderPosition();
-      // While playing, the bands only need rebuilding when the window itself moves
-      // (UTC day rollover); otherwise the key matches and nothing is queued.
-      if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
-        this.scheduleBandRebuild();
-      }
-    });
+    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => this.onSelectedDateChange_());
 
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
       this.updateSliderPosition();
@@ -117,7 +106,7 @@ export class TimeSlider extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.scenarioBoundsChanged, () => {
-      this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+      this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
       this.updateSliderPosition();
       this.scheduleBandRebuild();
     });
@@ -125,6 +114,24 @@ export class TimeSlider extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.selectSatData, () => {
       this.scheduleBandRebuild();
     });
+  }
+
+  private onSliderValue_(value: number): void {
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
+    if (!this.scenario?.startTime && !this.scenario?.endTime) {
+      this.sliderWithoutBounds(value);
+    } else {
+      this.sliderWithBounds(value);
+    }
+  }
+
+  private onSelectedDateChange_(): void {
+    this.updateSliderPosition();
+    // While playing, the bands only need rebuilding when the window itself moves
+    // (UTC day rollover); otherwise the key matches and nothing is queued.
+    if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
+      this.scheduleBandRebuild();
+    }
   }
 
   /**
@@ -144,7 +151,7 @@ export class TimeSlider extends KeepTrackPlugin {
 
   /** The slider's time window: scenario bounds, or the UTC day the slider maps (00:00..23:59). */
   getSliderWindow(date: Date): { startMs: number; endMs: number } {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     if (this.scenario?.startTime && this.scenario?.endTime) {
       return { startMs: (this.scenario.startTime as Date).getTime(), endMs: (this.scenario.endTime as Date).getTime() };
     }
@@ -155,7 +162,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }
@@ -386,5 +393,11 @@ export class TimeSlider extends KeepTrackPlugin {
         { passive: false }
       );
     }
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TimeSlider: TimeSlider;
   }
 }

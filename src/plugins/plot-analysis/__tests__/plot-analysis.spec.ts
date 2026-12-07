@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Plot Analysis Plugins', () => {
@@ -52,15 +53,8 @@ test.describe('Plot Analysis Plugins', () => {
     await expect(page.locator('#plot-analysis-chart-inc2alt')).toBeAttached();
     await expect(page.locator('#plot-analysis-chart-inc2lon')).toBeAttached();
 
-    // ── Open drawer and verify Analysis group has plot items ──
-    await page.locator('#drawer-hamburger').click();
-    const group = page.locator('.drawer-group[data-group-key="mode-4"]');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
+    // ── Open drawer and verify its drawer group has plot items ──
+    await openDrawerItem(page, 'time2lon-plots-icon');
 
     // Verify composition-pattern drawer items
     await expect(page.locator('.drawer-item[data-plugin-id="time2lon-plots-icon"]')).toBeVisible();

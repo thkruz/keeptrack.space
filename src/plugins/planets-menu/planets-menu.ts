@@ -1,6 +1,6 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -20,9 +20,8 @@ import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
-import { Kilometers, RADIUS_OF_EARTH } from '@ootk/src/main';
+import { Kilometers, WGS84_A } from '@ootk/src/main';
 import planetPng from '@public/img/icons/planet.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import {
   allBodies,
   asteroids,
@@ -36,12 +35,13 @@ import {
   PLANETS,
   satellitesOf,
 } from './planets-bodies';
-import { getBodyViewConfig } from './planets-core';
+import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
   dependencies_ = [];
+  optionalDependencies_ = [];
 
   private t_(key: string): string {
     return t7e(`plugins.PlanetsMenuPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -189,7 +189,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
             return;
           }
           settingsManager.centerBody = SolarBody.Earth;
-          settingsManager.minZoomDistance = (RADIUS_OF_EARTH + 50) as Kilometers;
+          settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
           settingsManager.maxZoomDistance = 1.2e6 as Kilometers; // 1.2 million km
           // Same reason as in changePlanet: nothing else notices maxZoomDistance moved.
           this.refreshCatalogVisibility_();
@@ -320,6 +320,10 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // guards so rejected/unloaded bodies never count.
     EventBus.getInstance().emit(EventBusEvent.celestialBodySelected, planetName);
 
+    this.applyBodyView_(planetName, view, selectedBody);
+  }
+
+  private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBody | null): void {
     if (view.clearLines) {
       ServiceLocator.getLineManager().clear();
     }
@@ -328,7 +332,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const camera = ServiceLocator.getMainCamera();
 
     ServiceLocator.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     /*
      * Freeze the view that is on screen before the scene re-centers, so the camera blends across
@@ -394,6 +398,18 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.checkPlanetsDisabledState_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.syncActiveBody_.bind(this));
+    this.listenForSelection_();
+  }
+
+  /** Selection (SatSelection) routes planet dots here and tells us when it recentres on Earth. */
+  private listenForSelection_(): void {
+    EventBus.getInstance().on(EventBusEvent.planetSelected, (body: SolarBody) => this.changePlanet(body));
+    EventBus.getInstance().on(EventBusEvent.earthCenteredForSelection, (wasOffEarth: boolean) => {
+      if (wasOffEarth) {
+        this.clearHeliocentricOrbits();
+      }
+      this.setAllPlanetsDotSize(0);
+    });
   }
 
   private uiManagerFinal_(): void {
@@ -424,6 +440,26 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     this.updateActiveBody_();
   }
 
+  private static collectParentsOfMatches_(matches: Set<HTMLElement>): Set<string> {
+    const parentsOfMatches = new Set<string>();
+
+    for (const row of matches) {
+      if (row.dataset.parent) {
+        parentsOfMatches.add(row.dataset.parent);
+      }
+    }
+
+    return parentsOfMatches;
+  }
+
+  private static showMatchingRows_(rows: HTMLElement[], matches: Set<HTMLElement>, parentsOfMatches: Set<string>): void {
+    for (const row of rows) {
+      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
+
+      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
+    }
+  }
+
   /**
    * Filter the body rows by display name; hide sections that end up empty. A moon that matches
    * keeps its planet's row visible too ("Titan" alone does not say where it is), and an empty
@@ -439,19 +475,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const q = query.trim().toLowerCase();
     const rows = Array.from(contentEl.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));
     const matches = new Set(rows.filter((row) => q === '' || (row.dataset.planetName ?? '').includes(q)));
-    const parentsOfMatches = new Set<string>();
 
-    for (const row of matches) {
-      if (row.dataset.parent) {
-        parentsOfMatches.add(row.dataset.parent);
-      }
-    }
-
-    for (const row of rows) {
-      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
-
-      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
-    }
+    PlanetsMenuPlugin.showMatchingRows_(rows, matches, PlanetsMenuPlugin.collectParentsOfMatches_(matches));
 
     contentEl.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
       const sectionRows = Array.from(section.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));
@@ -635,4 +660,10 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // class opens the side menu itself).
     this.updateActiveBody_();
   };
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    PlanetsMenuPlugin: PlanetsMenuPlugin;
+  }
 }

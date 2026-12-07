@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('GithubLinkPlugin', () => {
@@ -14,17 +15,7 @@ test.describe('GithubLinkPlugin', () => {
     await expect(topMenuBtn).toBeAttached();
 
     // Open drawer and find the GitHub item in the About group
-    await page.locator('#drawer-hamburger').click();
-
-    const aboutGroup = page.locator('.drawer-group[data-group-key="about"]');
-    const groupItems = aboutGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await aboutGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-top-menu-id="GithubLinkPlugin"]');
+    const drawerItem = await openDrawerItem(page, 'GithubLinkPlugin', { by: 'top-menu-id' });
 
     await expect(drawerItem).toBeVisible();
 

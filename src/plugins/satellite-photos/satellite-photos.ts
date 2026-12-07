@@ -1,5 +1,5 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -14,9 +14,9 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Degrees } from '@ootk/src/main';
 import satellitePng from '@public/img/icons/satellite.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface DiscvrResponse {
   centroid_coordinates: {
@@ -31,7 +31,7 @@ interface DiscvrResponse {
 export class SatellitePhotos extends KeepTrackPlugin {
   readonly id = 'SatellitePhotos';
   requiresInternet = true;
-  protected dependencies_: string[] = [SelectSatManager.name];
+  protected dependencies_: string[] = [];
 
   /** DSCOVR (Deep Space Climate Observatory), the source of the EPIC whole-Earth images. */
   private static readonly DSCOVR_SCC = 40390;
@@ -194,7 +194,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     if (source.sccNum !== null) {
       const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
 
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+      SatSelection.getInstance().select(id);
     }
 
     if (result.snap) {
@@ -301,7 +301,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     const listEl = getEl('sat-photo-dscovr-list', true);
 
     if (listEl) {
-      listEl.innerHTML = `<div class="kt-note">${text}</div>`;
+      listEl.innerHTML = `<div class="kt-note">${escapeHtml(text)}</div>`;
     }
   }
 }

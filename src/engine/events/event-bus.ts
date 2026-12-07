@@ -1,8 +1,9 @@
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import type { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';
+import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
 import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
@@ -53,9 +54,14 @@ export interface EngineEventMap {
   [EventBusEvent.onKeepTrackReady]: [];
   [EventBusEvent.selectSatData]: [Satellite | MissileObject | BaseObject, number];
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
+  [EventBusEvent.focusChanged]: [number, number];
+  [EventBusEvent.planetSelected]: [SolarBody];
+  [EventBusEvent.earthCenteredForSelection]: [boolean];
+  [EventBusEvent.earthLookApplied]: [];
+  [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
-  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemSatellite];
+  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemObject];
   [EventBusEvent.ConeMeshUpdate]: [];
   [EventBusEvent.FrustumMeshUpdate]: [];
   [EventBusEvent.bottomMenuModeChange]: [];
@@ -91,6 +97,7 @@ export interface EngineEventMap {
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated
   [EventBusEvent.colorSchemeChanged]: [unknown]; // scheme instance
+  [EventBusEvent.urlUpdateRequested]: [boolean]; // isMaxData
   [EventBusEvent.scenarioBoundsChanged]: [unknown]; // ScenarioData
   [EventBusEvent.scenarioUpdated]: [unknown]; // ScenarioData
   [EventBusEvent.cameraTypeChanged]: [string]; // camera type name
@@ -99,6 +106,7 @@ export interface EngineEventMap {
   [EventBusEvent.onFovPredictionReady]: [];
   [EventBusEvent.textureStatusChanged]: [TextureStatus];
   [EventBusEvent.settingsMenuRefresh]: [];
+  [EventBusEvent.userPreferencesApplied]: [];
   [EventBusEvent.splashScreenHidden]: [];
   [EventBusEvent.keyboardShortcutUsed]: [string, string]; // pluginId, key
   [EventBusEvent.pluginFormSubmitted]: [string]; // pluginId

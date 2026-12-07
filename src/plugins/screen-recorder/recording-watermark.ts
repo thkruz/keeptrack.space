@@ -36,6 +36,135 @@ const renderOverlay = (width: number, height: number): HTMLCanvasElement | null 
   return overlay;
 };
 
+interface OverlayState {
+  overlay: HTMLCanvasElement | null;
+  key: string;
+  hadLogo: boolean;
+}
+
+/** Canvas plus 2D context used to composite the frames, or null when canvas capture is unavailable. */
+const createCompositeCanvas_ = (): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null => {
+  const canvas = document.createElement('canvas');
+
+  if (typeof canvas.captureStream !== 'function') {
+    return null;
+  }
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  if (!ctx) {
+    return null;
+  }
+
+  return { canvas, ctx };
+};
+
+/** Frame rate of the source track, or the fallback when it reports none. */
+const resolveFps_ = (settings: MediaTrackSettings): number => (settings.frameRate && settings.frameRate > 0 ? settings.frameRate : FALLBACK_FPS);
+
+/** Hidden, muted video element that plays the source video track. */
+const createSourceVideo_ = (videoTrack: MediaStreamTrack): VideoWithFrameCallback => {
+  const video = document.createElement('video') as VideoWithFrameCallback;
+
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = new MediaStream([videoTrack]);
+
+  return video;
+};
+
+/** Copies one decoded frame to the canvas and draws the brand overlay on top (no-op until the video has a size). */
+const drawFrame_ = (video: HTMLVideoElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, state: OverlayState): void => {
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+
+  if (w > 0 && h > 0) {
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const hasLogo = !!getBrandLogo();
+    const key = `${w}x${h}`;
+
+    // Rebuild the overlay on resize, and once more when the logo finishes loading.
+    if (key !== state.key || (hasLogo && !state.hadLogo)) {
+      state.overlay = renderOverlay(w, h);
+      state.key = key;
+      state.hadLogo = hasLogo;
+    }
+    ctx.drawImage(video, 0, 0, w, h);
+    if (state.overlay) {
+      ctx.drawImage(state.overlay, 0, 0);
+    }
+  }
+};
+
+/** Queues the next frame; returns the animation-frame id, or null when the video frame callback was used. */
+const requestNextFrame_ = (video: VideoWithFrameCallback, draw: () => void): number | null => {
+  if (typeof video.requestVideoFrameCallback === 'function') {
+    video.requestVideoFrameCallback(draw);
+
+    return null;
+  }
+
+  return requestAnimationFrame(draw);
+};
+
+/** Sets the canvas to the source size (before the first decoded frame arrives). */
+const applyInitialSize_ = (canvas: HTMLCanvasElement, settings: MediaTrackSettings): void => {
+  canvas.width = settings.width ?? 1280;
+  canvas.height = settings.height ?? 720;
+};
+
+/** Settings of the source video track, or an empty object when the browser reports none. */
+const readTrackSettings_ = (videoTrack: MediaStreamTrack): MediaTrackSettings => videoTrack.getSettings?.() ?? {};
+
+/** Forwards the source's audio tracks into the output stream unchanged. */
+const passThroughAudio_ = (source: MediaStream, out: MediaStream): void => {
+  source.getAudioTracks?.().forEach((track) => {
+    out.addTrack(track);
+  });
+};
+
+/** The per-frame composite loop: starts on the next video frame and runs until stopped. */
+const createFrameLoop_ = (
+  video: VideoWithFrameCallback,
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  state: OverlayState
+): { start: () => void; stop: () => void } => {
+  let stopped = false;
+  let rafId = 0;
+
+  const draw = () => {
+    if (stopped) {
+      return;
+    }
+    drawFrame_(video, canvas, ctx, state);
+    schedule();
+  };
+
+  const schedule = () => {
+    if (stopped) {
+      return;
+    }
+    const id = requestNextFrame_(video, draw);
+
+    if (id !== null) {
+      rafId = id;
+    }
+  };
+
+  return {
+    start: schedule,
+    stop: () => {
+      stopped = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
+    },
+  };
+};
+
 /**
  * Returns a stream whose video carries the brand mark, or null when compositing is unavailable
  * (no video track, no canvas capture, or a setup error); callers then record the source as is.
@@ -47,87 +176,31 @@ export const createWatermarkedStream = (source: MediaStream, installDirectory = 
     if (!videoTrack || typeof document === 'undefined') {
       return null;
     }
-    const canvas = document.createElement('canvas');
+    const composite = createCompositeCanvas_();
 
-    if (typeof canvas.captureStream !== 'function') {
+    if (!composite) {
       return null;
     }
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const { canvas, ctx } = composite;
 
-    if (!ctx) {
-      return null;
-    }
     preloadBrandLogo(installDirectory);
 
-    const settings = videoTrack.getSettings?.() ?? {};
-    const fps = settings.frameRate && settings.frameRate > 0 ? settings.frameRate : FALLBACK_FPS;
-    const video = document.createElement('video') as VideoWithFrameCallback;
+    const settings = readTrackSettings_(videoTrack);
+    const fps = resolveFps_(settings);
+    const video = createSourceVideo_(videoTrack);
+    const loop = createFrameLoop_(video, canvas, ctx, { overlay: null, key: '', hadLogo: false });
 
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = new MediaStream([videoTrack]);
-
-    let overlay: HTMLCanvasElement | null = null;
-    let overlayKey = '';
-    let overlayHadLogo = false;
-    let stopped = false;
-    let rafId = 0;
-
-    const draw = () => {
-      if (stopped) {
-        return;
-      }
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-
-      if (w > 0 && h > 0) {
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        const hasLogo = !!getBrandLogo();
-        const key = `${w}x${h}`;
-
-        // Rebuild the overlay on resize, and once more when the logo finishes loading.
-        if (key !== overlayKey || (hasLogo && !overlayHadLogo)) {
-          overlay = renderOverlay(w, h);
-          overlayKey = key;
-          overlayHadLogo = hasLogo;
-        }
-        ctx.drawImage(video, 0, 0, w, h);
-        if (overlay) {
-          ctx.drawImage(overlay, 0, 0);
-        }
-      }
-      schedule();
-    };
-
-    const schedule = () => {
-      if (stopped) {
-        return;
-      }
-      if (typeof video.requestVideoFrameCallback === 'function') {
-        video.requestVideoFrameCallback(draw);
-      } else {
-        rafId = requestAnimationFrame(draw);
-      }
-    };
-
-    canvas.width = settings.width ?? 1280;
-    canvas.height = settings.height ?? 720;
+    applyInitialSize_(canvas, settings);
     const out = canvas.captureStream(fps);
 
-    source.getAudioTracks?.().forEach((track) => out.addTrack(track));
+    passThroughAudio_(source, out);
     void video.play().catch(() => undefined);
-    schedule();
+    loop.start();
 
     return {
       stream: out,
       dispose: () => {
-        stopped = true;
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-        }
+        loop.stop();
         out.getVideoTracks().forEach((track) => {
           track.stop();
         });

@@ -1,4 +1,4 @@
-import { KeepTrack } from '@app/keeptrack';
+import { getContainerRoot } from '@engine/core/host';
 
 /**
  * Retrieves an array of HTMLElements with the specified class name.
@@ -7,7 +7,7 @@ import { KeepTrack } from '@app/keeptrack';
  *
  */
 export const getClass = (id: string): HTMLElement[] => {
-  const els = Array.from(KeepTrack.getInstance().containerRoot.querySelectorAll(`.${id}`));
+  const els = Array.from(getContainerRoot().querySelectorAll(`.${id}`));
 
   if (els.length) {
     return els as HTMLElement[];
@@ -19,7 +19,7 @@ export const getClass = (id: string): HTMLElement[] => {
    *   // TODO - This is a hack. Tests should provide the right environment.
    *   const el = document.createElement('div');
    *   el.id = id;
-   *   KeepTrack.getInstance().containerRoot.appendChild(el);
+   *   getContainerRoot().appendChild(el);
    *   return [<HTMLElement>(<unknown>el)];
    * }
    */

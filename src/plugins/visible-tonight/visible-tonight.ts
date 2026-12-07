@@ -29,17 +29,17 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { estimateStdMag } from '@app/app/analysis/std-mag-estimator';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
+import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
 import { getStaleGpThresholdHours, gpAgeHours, gpEpochMs, isGpStale } from '@app/engine/utils/gp-age';

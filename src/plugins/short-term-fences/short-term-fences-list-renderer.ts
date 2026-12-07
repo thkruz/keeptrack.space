@@ -9,6 +9,7 @@
  */
 
 import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 /** Translation lookup for the `fenceList.*` keys, injected by the plugin. */
 export type FenceListLabel = (key: string) => string;
@@ -38,8 +39,8 @@ export function renderStfList(fences: DetailedSensor[], l: FenceListLabel, remov
       (fence) => `
       <div class="stf-fence-card">
         <div class="stf-fence-head">
-          <span class="stf-fence-name">${fence.uiName ?? fence.objName}</span>
-          <button class="remove-fence" data-id="${fence.objName}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
+          <span class="stf-fence-name">${escapeHtml(fence.uiName ?? fence.objName)}</span>
+          <button class="remove-fence" data-id="${escapeHtml(fence.objName)}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
             <span class="stf-remove-glyph" style="--stf-remove-icon: url('${removeIconSrc}')"></span>
           </button>
         </div>

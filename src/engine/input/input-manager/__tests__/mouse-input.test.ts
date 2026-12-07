@@ -3,12 +3,13 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { InputManager } from '@app/engine/input/input-manager';
 import { MouseInput } from '@app/engine/input/input-manager/mouse-input';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -67,15 +68,8 @@ describe('MouseInput handlers', () => {
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ isUseGroupColorScheme: true } as never);
     vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue({ play: vi.fn() } as never);
 
-    selectSat = vi.fn();
-    setSecondarySat = vi.fn();
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((cls) => {
-      if (cls === SelectSatManager) {
-        return { selectSat, setSecondarySat, selectedSat: 0 } as never;
-      }
-
-      return null as never;
-    });
+    ({ selectSat, setSecondarySat } = captureSelectionRequests());
+    mockPrimaryFocus(0);
 
     settingsManager.disableNormalEvents = false;
     settingsManager.disableUI = false;
@@ -100,6 +94,50 @@ describe('MouseInput handlers', () => {
       m().canvasWheel_({ deltaY: 3, deltaMode: 1, preventDefault: vi.fn() } as never);
 
       expect(camera.zoomWheel).toHaveBeenCalledWith(expect.closeTo(100, 0));
+    });
+
+    it('prevents the default page scroll only when normal events are disabled and the UI is on', () => {
+      const preventDefault = vi.fn();
+
+      settingsManager.disableNormalEvents = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+
+      settingsManager.disableUI = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+    });
+
+    it('prevents the default inside an embed iframe but not in a plain iframe', () => {
+      const preventDefault = vi.fn();
+      const selfDescriptor = Object.getOwnPropertyDescriptor(window, 'self') as PropertyDescriptor;
+
+      Object.defineProperty(window, 'self', { value: {}, configurable: true });
+
+      settingsManager.isEmbedMode = false;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).not.toHaveBeenCalled();
+
+      settingsManager.isEmbedMode = true;
+      m().canvasWheel_({ deltaY: 1, deltaMode: 0, preventDefault } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+
+      settingsManager.isEmbedMode = false;
+      Object.defineProperty(window, 'self', selfDescriptor);
+    });
+
+    it('zooms the camera of the pane under the cursor when a viewport manager exists', () => {
+      const paneCamera = { zoomWheel: vi.fn() };
+      const cameraForInput = vi.fn(() => paneCamera);
+
+      vi.spyOn(MouseInput, 'getCanvasCoords').mockReturnValue({ x: 12, y: 34 } as never);
+      vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ cameraForInput } as never);
+
+      m().canvasWheel_({ deltaY: 7, deltaMode: 0, preventDefault: vi.fn() } as never);
+
+      expect(cameraForInput).toHaveBeenCalledWith(12, 34);
+      expect(paneCamera.zoomWheel).toHaveBeenCalledWith(7);
+      expect(camera.zoomWheel).not.toHaveBeenCalled();
     });
   });
 
@@ -136,7 +174,7 @@ describe('MouseInput handlers', () => {
     const press = (target: EventTarget | null = document.body) => m().deselectOnEscape_({ key: 'Escape', defaultPrevented: false, target } as never);
 
     beforeEach(() => {
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(() => ({ selectSat, setSecondarySat, selectedSat: 5 }) as never);
+      mockPrimaryFocus(5);
       inputManager.isRmbMenuOpen = false;
       // The standard environment replaces the global Element; the handler needs the DOM one.
       vi.stubGlobal('Element', window.Element);
@@ -241,7 +279,6 @@ describe('MouseInput handlers', () => {
     });
 
     it('consumes the left click that dismisses the menu so it does not select or deselect', () => {
-      vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
       inputManager.isRmbMenuOpen = true;
       mouse.mouseSat = -1;
 
@@ -271,12 +308,12 @@ describe('MouseInput handlers', () => {
       mouse.isStartedOnCanvas = true;
       m().dragHasMoved = false;
       mouse.mouseSat = 42;
-      const urlSpy = vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
+      const urlSpy = vi.spyOn(EventBus.getInstance(), 'emit');
 
       m().canvasMouseUp_({ button: 0, preventDefault: vi.fn() } as never);
 
       expect(selectSat).toHaveBeenCalledWith(42);
-      expect(urlSpy).toHaveBeenCalled();
+      expect(urlSpy).toHaveBeenCalledWith(EventBusEvent.urlUpdateRequested, true);
       expect(camera.state.isDragging).toBe(false);
     });
 
@@ -285,7 +322,6 @@ describe('MouseInput handlers', () => {
       mouse.isStartedOnCanvas = true;
       m().dragHasMoved = false;
       mouse.mouseSat = 42;
-      vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
 
       m().canvasMouseUp_({ button: 0, preventDefault: vi.fn() } as never);
 
@@ -298,7 +334,6 @@ describe('MouseInput handlers', () => {
       mouse.isStartedOnCanvas = true;
       m().dragHasMoved = false;
       mouse.mouseSat = -1;
-      vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
 
       m().canvasMouseUp_({ button: 0, preventDefault: vi.fn() } as never);
 
@@ -310,7 +345,6 @@ describe('MouseInput handlers', () => {
       mouse.isStartedOnCanvas = true;
       m().dragHasMoved = false;
       mouse.mouseSat = 7;
-      vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
 
       m().canvasMouseUp_({ button: 2, preventDefault: vi.fn() } as never);
 
@@ -323,7 +357,6 @@ describe('MouseInput handlers', () => {
       mouse.mouseSat = -1;
       camera.state.mouseX = 0;
       camera.state.mouseY = 0;
-      vi.spyOn(UrlManager, 'updateURL').mockImplementation(() => undefined);
       vi.spyOn(MouseInput, 'getCanvasCoords').mockImplementation((evt: MouseEvent) => ({ x: evt.clientX, y: evt.clientY }));
 
       m().canvasMouseUp_({ button: 2, clientX: 420, clientY: 310, preventDefault: vi.fn() } as never);

@@ -1,3 +1,4 @@
+import { Tooltips } from '@app/app/ui/tooltips';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -24,8 +25,8 @@
  */
 
 import { getHostLabel, getStationModule } from '@app/app/data/station-modules';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -39,8 +40,6 @@ import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import firePng from '@public/img/icons/fire.png';
 import i18next from 'i18next';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { TooltipsPlugin } from '../tooltips/tooltips';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
 
@@ -91,6 +90,7 @@ export const formatListAge = (generatedAt: Date, now = Date.now(), locale?: stri
 export class MostTracked extends KeepTrackPlugin {
   readonly id = 'MostTracked';
   dependencies_ = [];
+  optionalDependencies_ = [];
   /** Uses the base plugin's offline handling: the icon is disabled or hidden while offline. */
   requiresInternet = true;
 
@@ -245,22 +245,26 @@ export class MostTracked extends KeepTrackPlugin {
 
     for (const kind of ['top', 'trending'] as const) {
       getEl(`most-tracked-${kind}-list`, true)?.addEventListener('click', (evt: Event) => {
-        const target = evt.target as HTMLElement | null;
-
-        // A tap on a tap-to-toggle tooltip (the count on phones) opens the tooltip; it must not also select the row.
-        if (target?.closest('[kt-tooltip-tap]')) {
-          return;
-        }
-
-        const row = target?.closest<HTMLButtonElement>('button.most-tracked-row');
-
-        if (row?.dataset.norad && !row.disabled) {
-          this.selectByNorad_(row.dataset.norad);
-        }
+        this.onListClick_(evt);
       });
     }
 
     this.renderStatus_();
+  }
+
+  private onListClick_(evt: Event): void {
+    const target = evt.target as HTMLElement | null;
+
+    // A tap on a tap-to-toggle tooltip (the count on phones) opens the tooltip; it must not also select the row.
+    if (target?.closest('[kt-tooltip-tap]')) {
+      return;
+    }
+
+    const row = target?.closest<HTMLButtonElement>('button.most-tracked-row');
+
+    if (row?.dataset.norad && !row.disabled) {
+      this.selectByNorad_(row.dataset.norad);
+    }
   }
 
   // =========================================================================
@@ -457,25 +461,8 @@ export class MostTracked extends KeepTrackPlugin {
     label.className = 'most-tracked-label';
 
     const nameEl = document.createElement('span');
-    // Attached station modules (#459) resolve to their host; name the module so the row is not a second "ISS (ZARYA)".
-    const stationModule = getStationModule(entry.norad);
-
     nameEl.className = 'most-tracked-name';
-    if (stationModule) {
-      const hostLabel = getHostLabel(stationModule.host);
-      const hint = t7e('searchManager.moduleOf' as TranslationKey)
-        .replace('{module}', `${stationModule.name} ${entry.norad}`)
-        .replace('{host}', hostLabel);
-
-      nameEl.textContent = `${stationModule.name} (${hostLabel})`;
-      label.setAttribute('aria-label', hint);
-      if (id !== null) {
-        label.setAttribute('kt-tooltip', hint);
-        PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(label);
-      }
-    } else {
-      nameEl.textContent = name || tr('unknownObject');
-    }
+    MostTracked.fillName_(nameEl, label, entry, id, name);
 
     const noradEl = document.createElement('span');
 
@@ -499,6 +486,35 @@ export class MostTracked extends KeepTrackPlugin {
     row.append(rank, label, bar, count);
     item.appendChild(row);
 
+    MostTracked.markAvailability_(item, row, count, entry, id);
+
+    return item;
+  }
+
+  /** Names the row: a station module shows module and host, anything else its catalog name. */
+  private static fillName_(nameEl: HTMLElement, label: HTMLElement, entry: MostTrackedEntry, id: number | null, name: string | null | undefined): void {
+    // Attached station modules (#459) resolve to their host; name the module so the row is not a second "ISS (ZARYA)".
+    const stationModule = getStationModule(entry.norad);
+
+    if (stationModule) {
+      const hostLabel = getHostLabel(stationModule.host);
+      const hint = t7e('searchManager.moduleOf' as TranslationKey)
+        .replace('{module}', `${stationModule.name} ${entry.norad}`)
+        .replace('{host}', hostLabel);
+
+      nameEl.textContent = `${stationModule.name} (${hostLabel})`;
+      label.setAttribute('aria-label', hint);
+      if (id !== null) {
+        label.setAttribute('kt-tooltip', hint);
+        Tooltips.getInstance().createTooltip(label);
+      }
+    } else {
+      nameEl.textContent = name || tr('unknownObject');
+    }
+  }
+
+  /** Disables rows missing from the catalog and attaches the matching tooltip (tap-to-toggle on touch screens). */
+  private static markAvailability_(item: HTMLLIElement, row: HTMLButtonElement, count: HTMLElement, entry: MostTrackedEntry, id: number | null): void {
     if (id === null) {
       row.disabled = true;
       item.classList.add('most-tracked-item--missing');
@@ -506,17 +522,15 @@ export class MostTracked extends KeepTrackPlugin {
       if (isTouchOnly()) {
         item.setAttribute('kt-tooltip-tap', '');
       }
-      PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(item);
+      Tooltips.getInstance().createTooltip(item);
     } else {
       // Disabled rows get no pointer events, so only selectable rows carry the count tooltip.
       count.setAttribute('kt-tooltip', MostTracked.countDetail_(entry));
       if (isTouchOnly()) {
         count.setAttribute('kt-tooltip-tap', '');
       }
-      PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(count);
+      Tooltips.getInstance().createTooltip(count);
     }
-
-    return item;
   }
 
   /** "Selections: 9 · People: 3" (people omitted when the server did not send users). Plural-free in every locale. */
@@ -549,7 +563,7 @@ export class MostTracked extends KeepTrackPlugin {
       return;
     }
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    SatSelection.getInstance().select(id);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
   }
 }

@@ -43,6 +43,9 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
         this.setBottomIconToSelected();
       }
     });
+
+    // Earth presets write the political-map settings directly; keep the icon in step with them.
+    EventBus.getInstance().on(EventBusEvent.earthLookApplied, () => this.syncIconState());
   }
 
   getKeyboardShortcuts(): IKeyboardShortcut[] {
@@ -114,8 +117,8 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
   }
 
   /**
-   * Light the icon while any part of the overlay is visible, dim it otherwise. Public so code
-   * that writes the political-map settings directly (Earth presets) can keep the icon honest.
+   * Light the icon while any part of the overlay is visible, dim it otherwise. Also runs when Earth presets write
+   * the political-map settings directly (earthLookApplied).
    */
   syncIconState(): void {
     const isAnyVisible = settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels;

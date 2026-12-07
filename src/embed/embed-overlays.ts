@@ -2,7 +2,7 @@ import type { EmbedCatalog } from './embed-catalog';
 import type { EmbedEngine, EngineLine, EngineLineSpec } from './embed-engine';
 import type { EmbedSensors } from './embed-sensors';
 import { EmbedSurfaceOverlays, isSurfaceOverlay } from './embed-surface';
-import { type EmbedColor, EmbedError, type EmbedOverlay, type ObjectRef, type OverlayEndpoint } from './embed-types';
+import { type EmbedColor, EmbedError, type EmbedLineOverlay, type EmbedOverlay, type ObjectRef, type OverlayEndpoint } from './embed-types';
 
 /** How often garbage-collected lines are re-created. */
 export const OVERLAY_RECONCILE_MS = 500;
@@ -64,12 +64,7 @@ export class EmbedOverlays {
     if (overlay && isSurfaceOverlay(overlay)) {
       return this.surface.add(overlay);
     }
-    if (!overlay || overlay.type !== 'line') {
-      throw new EmbedError('INVALID_ARGUMENT', "Overlay type must be 'line', 'footprint', 'circle', 'marker', 'ellipse' or 'polyline'");
-    }
-    if (overlay.color !== undefined && !isColor(overlay.color)) {
-      throw new EmbedError('INVALID_ARGUMENT', 'color must be [r, g, b, a] with each channel 0..1');
-    }
+    this.assertLineOverlay_(overlay);
     const from = this.resolve_(overlay.from);
     const to = this.resolve_(overlay.to);
 
@@ -92,6 +87,15 @@ export class EmbedOverlays {
     this.overlays_.set(record.id, record);
 
     return record.id;
+  }
+
+  private assertLineOverlay_(overlay: EmbedOverlay): asserts overlay is EmbedLineOverlay {
+    if (!overlay || overlay.type !== 'line') {
+      throw new EmbedError('INVALID_ARGUMENT', "Overlay type must be 'line', 'footprint', 'circle', 'marker', 'ellipse' or 'polyline'");
+    }
+    if (overlay.color !== undefined && !isColor(overlay.color)) {
+      throw new EmbedError('INVALID_ARGUMENT', 'color must be [r, g, b, a] with each channel 0..1');
+    }
   }
 
   private resolve_(endpoint: OverlayEndpoint): Resolved {

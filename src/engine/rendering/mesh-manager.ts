@@ -1,12 +1,13 @@
 import { FLAG_ATLAS_PATH, type FlagSource, flagAtlasRect, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { t7e } from '@app/locales/keys';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { Layout, Mesh } from 'webgl-obj-loader';
-import { MissileObject } from '../../app/data/catalog-manager/MissileObject';
 import { SplashScreen } from '../../app/ui/splash-screen';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
@@ -17,11 +18,11 @@ import { OcclusionProgram } from './draw-manager/post-processing';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
+import { computeEarthshine, type EarthshineResult } from './mesh/earthshine';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
 import type { MeshBounds } from './mesh/mesh-bounds';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { MeshRenderer } from './mesh/mesh-renderer';
-
 export interface Geometry {
   positions: Float32Array;
   normals: Float32Array;
@@ -115,6 +116,8 @@ export class MeshManager {
    * means "use earth.lightDirection" (the satellite path).
    */
   lightDirection: vec3 | null = null;
+  /** Earthshine for the current mesh; strength 0 for anything not orbiting Earth. */
+  earthshine: EarthshineResult = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
   private modelResolver_: ModelResolver;
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
@@ -192,6 +195,7 @@ export class MeshManager {
     this.currentMeshObject.id = 0;
     this.setFlag_(null, -1);
     this.currentMeshObject.inSun = 1;
+    this.earthshine = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
     this.currentMeshObject.isRotationStable = false;
 
     // Light the mesh from the sun as seen from the BODY, not from Earth.
@@ -222,7 +226,7 @@ export class MeshManager {
     mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
-  update(selectedDate: Date, sat: Satellite | OemSatellite | MissileObject) {
+  update(selectedDate: Date, sat: Satellite | OemObject | MissileObject) {
     if (!sat.isSatellite() && !sat.isMissile()) {
       return;
     }
@@ -236,11 +240,7 @@ export class MeshManager {
       this.setFlag_(sat as unknown as FlagSource, this.currentMeshObject.id);
     }
 
-    const meshName = this.currentMeshObject.model?.name;
-
-    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
-      this.loadMesh_(meshName);
-    }
+    this.loadCurrentMeshIfNeeded_();
 
     this.fitCameraToModel_(sat);
 
@@ -256,6 +256,7 @@ export class MeshManager {
       y: renderedPos[1],
       z: renderedPos[2],
     };
+    this.earthshine = computeEarthshine(renderedPos, ServiceLocator.getScene().earth.lightDirection, settingsManager.meshEarthshineStrength);
     let drawPosition = [position.x, position.y, position.z] as EciArr3;
 
     // We need to avoid zero values. They break mat4.targetTo
@@ -270,6 +271,22 @@ export class MeshManager {
     this.mvMatrix_ = mat4.create();
     mat4.translate(this.mvMatrix_, this.mvMatrix_, [position.x + worldShift[0], position.y + worldShift[1], position.z + worldShift[2]]);
 
+    this.orientMesh_(sat, drawPosition);
+
+    // Assign the normal matrix the opposite of the this.mvMatrix_
+    this.nMatrix_ = mat3.create();
+    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
+  }
+
+  private loadCurrentMeshIfNeeded_(): void {
+    const meshName = this.currentMeshObject.model?.name;
+
+    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+      this.loadMesh_(meshName);
+    }
+  }
+
+  private orientMesh_(sat: Satellite | OemObject | MissileObject, drawPosition: EciArr3): void {
     if (sat.isMissile()) {
       // A missile is not tumbling debris: point the model's nose along its
       // trajectory so it reads as a vehicle flying its arc.
@@ -277,7 +294,7 @@ export class MeshManager {
     } else if (
       this.currentMeshObject.isRotationStable ||
       (sat.type === SpaceObjectType.PAYLOAD && (sat as Satellite).status === PayloadStatus.OPERATIONAL) ||
-      (sat as OemSatellite).isStable
+      (sat as OemObject).isStable
     ) {
       // Rotate the Satellite to Face Nadir if needed
       this.updateRotationToNadir_(drawPosition);
@@ -289,6 +306,10 @@ export class MeshManager {
       this.currentMeshObject.rotation.y = (sat as Satellite).inclination;
     }
 
+    this.applyStoredAndManualRotation_();
+  }
+
+  private applyStoredAndManualRotation_(): void {
     if (this.currentMeshObject.rotation?.x) {
       mat4.rotateX(this.mvMatrix_, this.mvMatrix_, this.currentMeshObject.rotation.x * DEG2RAD);
     }
@@ -303,10 +324,6 @@ export class MeshManager {
     mat4.rotateX(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.x * DEG2RAD);
     mat4.rotateY(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.y * DEG2RAD);
     mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.z * DEG2RAD);
-
-    // Assign the normal matrix the opposite of the this.mvMatrix_
-    this.nMatrix_ = mat3.create();
-    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
   private framedModelKey_ = '';
@@ -316,7 +333,7 @@ export class MeshManager {
    * models (ISS, HST). Once the drawn model's own bounds are known, raise the per-target floor to 3x the model
    * radius and, once per selected object and model, move out to the framing distance if closer.
    */
-  private fitCameraToModel_(sat: Satellite | OemSatellite | MissileObject): void {
+  private fitCameraToModel_(sat: Satellite | OemObject | MissileObject): void {
     const model = this.currentMeshObject.model;
     const radiusKm = model?.bounds?.radius;
 

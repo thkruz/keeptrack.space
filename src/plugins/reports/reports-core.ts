@@ -142,36 +142,8 @@ export const addWindowEdgePasses = (passes: ReportPass[], opts: ReportOptions, s
     return passes;
   }
 
-  /** Walks from `fromMs` toward `toMs` while in view; returns the last in-view time and the peak. */
-  const scan = (fromMs: number, toMs: number): { lastInMs: number; maxEl: number; maxElMs: number; reachedEnd: boolean } => {
-    const dir = toMs >= fromMs ? 1 : -1;
-    let lastInMs = fromMs;
-    let maxEl = Number.NEGATIVE_INFINITY;
-    let maxElMs = fromMs;
-    let ms = fromMs;
-
-    for (;;) {
-      const sample = sampleAt(new Date(ms));
-
-      if (!sample?.inView) {
-        return { lastInMs, maxEl, maxElMs, reachedEnd: false };
-      }
-      lastInMs = ms;
-      if (sample.el > maxEl) {
-        maxEl = sample.el;
-        maxElMs = ms;
-      }
-      if (ms === toMs) {
-        return { lastInMs, maxEl, maxElMs, reachedEnd: true };
-      }
-      const next = ms + dir * stepMs;
-
-      // Clamp so the final sample lands exactly on the far edge.
-      ms = dir > 0 ? Math.min(next, toMs) : Math.max(next, toMs);
-    }
-  };
-
   const result = [...passes];
+  const scan = (fromMs: number, toMs: number): EdgeScan => scanWhileInView(sampleAt, stepMs, fromMs, toMs);
 
   if (sampleAt(new Date(startMs))?.inView) {
     const fwd = scan(startMs, endMs);
@@ -179,24 +151,68 @@ export const addWindowEdgePasses = (passes: ReportPass[], opts: ReportOptions, s
     if (fwd.reachedEnd) {
       return [{ aos: new Date(startMs), los: new Date(endMs), maxEl: fwd.maxEl, maxElTime: new Date(fwd.maxElMs), edge: 'continuous' }];
     }
-
-    const first = result[0];
-
-    if (!first || first.aos.getTime() > fwd.lastInMs) {
-      result.unshift({ aos: new Date(startMs), los: new Date(fwd.lastInMs), maxEl: fwd.maxEl, maxElTime: new Date(fwd.maxElMs), edge: 'start' });
-    }
+    addStartEdgePass(result, startMs, fwd);
   }
 
   if (sampleAt(new Date(endMs))?.inView) {
-    const back = scan(endMs, startMs);
-    const last = result.at(-1);
-
-    if (!last || last.los.getTime() < back.lastInMs) {
-      result.push({ aos: new Date(back.lastInMs), los: new Date(endMs), maxEl: back.maxEl, maxElTime: new Date(back.maxElMs), edge: 'end' });
-    }
+    addEndEdgePass(result, endMs, scan(endMs, startMs));
   }
 
   return result;
+};
+
+interface EdgeScan {
+  lastInMs: number;
+  maxEl: number;
+  maxElMs: number;
+  reachedEnd: boolean;
+}
+
+/** Walks from `fromMs` toward `toMs` while in view; returns the last in-view time and the peak. */
+const scanWhileInView = (sampleAt: (date: Date) => ReportVisibilitySample | null, stepMs: number, fromMs: number, toMs: number): EdgeScan => {
+  const dir = toMs >= fromMs ? 1 : -1;
+  let lastInMs = fromMs;
+  let maxEl = Number.NEGATIVE_INFINITY;
+  let maxElMs = fromMs;
+  let ms = fromMs;
+
+  for (;;) {
+    const sample = sampleAt(new Date(ms));
+
+    if (!sample?.inView) {
+      return { lastInMs, maxEl, maxElMs, reachedEnd: false };
+    }
+    lastInMs = ms;
+    if (sample.el > maxEl) {
+      maxEl = sample.el;
+      maxElMs = ms;
+    }
+    if (ms === toMs) {
+      return { lastInMs, maxEl, maxElMs, reachedEnd: true };
+    }
+    const next = ms + dir * stepMs;
+
+    // Clamp so the final sample lands exactly on the far edge.
+    ms = dir > 0 ? Math.min(next, toMs) : Math.max(next, toMs);
+  }
+};
+
+/** Prepends the pass already in progress at the window start, unless the first pass already covers it. */
+const addStartEdgePass = (result: ReportPass[], startMs: number, fwd: EdgeScan): void => {
+  const first = result[0];
+
+  if (!first || first.aos.getTime() > fwd.lastInMs) {
+    result.unshift({ aos: new Date(startMs), los: new Date(fwd.lastInMs), maxEl: fwd.maxEl, maxElTime: new Date(fwd.maxElMs), edge: 'start' });
+  }
+};
+
+/** Appends the pass still in progress at the window end, unless the last pass already covers it. */
+const addEndEdgePass = (result: ReportPass[], endMs: number, back: EdgeScan): void => {
+  const last = result.at(-1);
+
+  if (!last || last.los.getTime() < back.lastInMs) {
+    result.push({ aos: new Date(back.lastInMs), los: new Date(endMs), maxEl: back.maxEl, maxElTime: new Date(back.maxElMs), edge: 'end' });
+  }
 };
 
 /** Time window controls shared by the time-series reports. */

@@ -208,4 +208,55 @@ describe('Inc2LonPlots_class', () => {
       expect(types.size).toBe(0);
     });
   });
+
+  describe('renderChart_', () => {
+    const data = [{ name: 'US', value: [[10, 20, 30, 'SAT A', 5]] }];
+
+    const renderWith = (plugin: Inc2LonPlots, active: boolean, hasChart: boolean) => {
+      const setOption = vi.fn();
+
+      plugin.chart = hasChart ? ({ setOption } as unknown as typeof plugin.chart) : null;
+      plugin['isMenuButtonActive'] = active;
+      plugin['renderChart_'](data as never);
+
+      return setOption;
+    };
+
+    it('does nothing without a chart', () => {
+      expect(renderWith(new Inc2LonPlots(), true, false)).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the menu is closed', () => {
+      expect(renderWith(new Inc2LonPlots(), false, true)).not.toHaveBeenCalled();
+    });
+
+    it('sets the option with swapped series values and replace-merge', () => {
+      const setOption = renderWith(new Inc2LonPlots(), true, true);
+
+      expect(setOption).toHaveBeenCalledTimes(1);
+      const [option, notMerge] = setOption.mock.calls[0];
+
+      expect(notMerge).toBe(true);
+      expect(option.series).toHaveLength(1);
+      expect(option.series[0].name).toBe('US');
+      expect(option.series[0].data).toEqual([{ name: 'SAT A', id: 5, value: [20, 10, 30] }]);
+      expect(option.visualMap[0].min).toBe(1240);
+      expect(option.visualMap[0].max).toBe(1640);
+    });
+
+    it('formats the tooltip and escapes the name', () => {
+      const setOption = renderWith(new Inc2LonPlots(), true, true);
+      const { formatter } = setOption.mock.calls[0][0].tooltip;
+
+      const out = formatter({ data: { name: '<b>X</b>', value: [1.23456, 2.34567, 3.456] }, color: '#abc' });
+
+      expect(out).toContain('#abc');
+      expect(out).not.toContain('<b>X</b>');
+      expect(out).toContain('2.346');
+      expect(out).toContain('1.235');
+      expect(out).toContain('3.46 min');
+      expect(formatter({ data: undefined, color: '#abc' })).toBe('');
+      expect(formatter({ data: { name: 'x' }, color: '#abc' })).toBe('');
+    });
+  });
 });

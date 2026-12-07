@@ -1,0 +1,165 @@
+/*
+ * Status bar: a 22px strip along the bottom edge for facts shown nowhere else.
+ * Hidden on phones (below 640px wide), where the bottom edge belongs to the drawer pill.
+ */
+.kt-status-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 4px;
+  background: var(--kt-bg-chrome, #0f1215);
+  border-top: 1px solid var(--kt-border-default, #313840);
+  color: var(--kt-text-secondary, #c4cad1);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 21px;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.kt-status-bar[hidden] {
+  display: none;
+}
+
+.kt-status-bar-side {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kt-status-bar-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kt-status-bar-item[hidden] {
+  display: none;
+}
+
+button.kt-status-bar-item {
+  cursor: pointer;
+}
+
+button.kt-status-bar-item:hover {
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
+  color: var(--kt-text-primary, #fff);
+}
+
+button.kt-status-bar-item:active {
+  background: var(--kt-accent, #ba160c);
+  color: var(--kt-on-accent, #fff);
+}
+
+button.kt-status-bar-item:focus-visible {
+  outline: 1px solid var(--kt-text-primary, #fff);
+  outline-offset: -1px;
+}
+
+.kt-status-bar-item[data-tone='accent'] {
+  background: var(--kt-accent, #ba160c);
+  color: var(--kt-on-accent, #fff);
+}
+
+.kt-status-bar-item[data-tone='warn'] {
+  color: var(--kt-warning, #f2b84a);
+}
+
+.kt-status-bar-item[data-tone='ok'] {
+  color: var(--kt-success, #6fd08c);
+}
+
+/* Right-click menu */
+.kt-status-bar-menu {
+  position: fixed;
+  z-index: 10001;
+  min-width: 200px;
+  padding: 4px 0;
+  background: var(--kt-bg-elevated, #16191d);
+  border: 1px solid var(--kt-border-strong, #4a535e);
+  border-radius: var(--kt-radius-sm, 4px);
+  box-shadow: 0 6px 20px var(--kt-shadow-lg, rgba(0, 0, 0, 0.45));
+}
+
+.kt-status-bar-menu-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 12px 0 28px;
+  border: 0;
+  background: none;
+  color: var(--kt-text-primary, #f5f5f5);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+
+.kt-status-bar-menu-row[aria-checked='true']::before {
+  content: '\2713';
+  position: absolute;
+  left: 10px;
+}
+
+.kt-status-bar-menu-row:hover,
+.kt-status-bar-menu-row:focus-visible {
+  background: var(--kt-bg-hover, color-mix(in srgb, var(--kt-text-strong) 8%, transparent));
+  outline: none;
+}
+
+.kt-status-bar-menu-row:active {
+  background: var(--kt-accent, #ba160c);
+}
+
+.kt-status-bar-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--kt-border-default, #313840);
+}
+
+/* Lift bottom-anchored UI above the bar while it is shown. */
+body.kt-status-bar-on {
+  --kt-status-bar-h: 22px;
+  --drawer-footer-bottom: 34px;
+}
+
+@media (min-width: 640px) {
+  /* Matches the drawer's own nesting under body.drawer-mode (and its rail rule) so this wins. */
+  html body.kt-status-bar-on.drawer-mode .plugin-drawer,
+  html body.kt-status-bar-on.drawer-mode .drawer-overlay {
+    height: auto !important;
+    bottom: var(--kt-status-bar-h);
+  }
+
+  body.kt-status-bar-on #copyright-notice {
+    bottom: calc(12px + var(--kt-status-bar-h));
+  }
+}
+
+@media (max-width: 639px) {
+  .kt-status-bar {
+    display: none;
+  }
+
+  body.kt-status-bar-on {
+    --kt-status-bar-h: 0px;
+    --drawer-footer-bottom: 12px;
+  }
+}

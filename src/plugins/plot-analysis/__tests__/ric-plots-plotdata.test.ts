@@ -1,9 +1,12 @@
 /* eslint-disable dot-notation */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { RicPlot } from '@app/plugins/plot-analysis/ric-plots';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import * as echarts from 'echarts';
 import { vi } from 'vitest';
@@ -42,8 +45,8 @@ describe('RicPlot getPlotData / createPlot', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('returns an empty data set when no secondary satellite is selected', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = -1;
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = -1;
 
     expect(plugin.getPlotData()).toEqual([]);
   });
@@ -51,19 +54,17 @@ describe('RicPlot getPlotData / createPlot', () => {
   it('warns and returns empty data when satellite objects are missing', () => {
     const warnSpy = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = null;
-
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: null });
     expect(plugin.getPlotData()).toEqual([]);
     expect(warnSpy).toHaveBeenCalled();
   });
 
   it('builds a RIC-over-time series for the secondary', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = satS;
-
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: satS });
     const data = plugin.getPlotData();
 
     expect(data).toHaveLength(2);
@@ -74,10 +75,9 @@ describe('RicPlot getPlotData / createPlot', () => {
   });
 
   it('propagates the selected number of orbits (default 5, 100 points each)', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = satS;
-
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: satS });
     plugin.getPlotData();
     expect(SatMathApi.getRicOfCurrentOrbit).toHaveBeenLastCalledWith(satS, satP, 500, 5);
 
@@ -87,9 +87,9 @@ describe('RicPlot getPlotData / createPlot', () => {
   });
 
   it('renders the chart via echarts and exercises the tooltip formatter', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = satS;
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: satS });
     const chartDom = document.createElement('div');
 
     plugin.createPlot(plugin.getPlotData(), chartDom);
@@ -104,9 +104,9 @@ describe('RicPlot getPlotData / createPlot', () => {
   });
 
   it('disposes the previous chart before re-initializing', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = satS;
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: satS });
     const chartDom = document.createElement('div');
 
     plugin.createPlot(plugin.getPlotData(), chartDom);
@@ -128,7 +128,7 @@ describe('RicPlot getPlotData / createPlot', () => {
   it('toasts when no primary satellite is selected', () => {
     const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
 
-    p().selectSatManager_.selectedSat = -1;
+    SatSelection.getInstance().selectedSat = -1;
     plugin.bottomIconCallback();
 
     expect(toast).toHaveBeenCalled();
@@ -137,8 +137,8 @@ describe('RicPlot getPlotData / createPlot', () => {
   it('toasts when no secondary satellite is selected', () => {
     const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
 
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySatObj = null;
+    SatSelection.getInstance().selectedSat = 0;
+    mockSelection({ secondarySatObj: null });
     plugin.bottomIconCallback();
 
     expect(toast).toHaveBeenCalled();
@@ -149,9 +149,9 @@ describe('RicPlot getPlotData / createPlot', () => {
 
     canvas.id = plugin.plotCanvasId;
     document.body.appendChild(canvas);
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySat = 1;
-    p().selectSatManager_.secondarySatObj = satS;
+    SatSelection.getInstance().selectedSat = 0;
+    SatSelection.getInstance().secondarySat = 1;
+    mockSelection({ secondarySatObj: satS });
     const spy = vi.spyOn(plugin, 'createPlot');
 
     plugin.bottomIconCallback();

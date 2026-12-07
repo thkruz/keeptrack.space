@@ -28,7 +28,8 @@
         "actionsHeader": "操作",
         "displayHeader": "表示",
         "labelsHeader": "ラベル",
-        "reportList": "ウォッチリストのレポート"
+        "reportList": "ウォッチリストのレポート",
+        "addSelectedCmd": "選択中の衛星をウォッチリストに追加"
       },
       "msgs": {
         "watchlistLoaded": "ウォッチリストに{count}個の衛星を読み込みました"

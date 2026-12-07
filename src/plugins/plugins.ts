@@ -102,6 +102,40 @@ export class PluginManager {
     plugin.init();
   }
 
+  private static selectEnabledDescriptors_(plugins: KeepTrackPluginsConfiguration): PluginDescriptor[] {
+    const enabledDescriptors: PluginDescriptor[] = [];
+
+    for (const descriptor of pluginManifest) {
+      const config = descriptor.alwaysEnabled ? { enabled: true } : (plugins as Record<string, { enabled: boolean } | undefined>)[descriptor.configKey];
+
+      if (config?.enabled) {
+        enabledDescriptors.push(descriptor);
+      }
+    }
+
+    return enabledDescriptors;
+  }
+
+  private static initResolvedPlugins_(enabledDescriptors: PluginDescriptor[], resolvedModules: (ResolvedPlugin | null)[]): void {
+    for (let i = 0; i < enabledDescriptors.length; i++) {
+      const resolved = resolvedModules[i];
+
+      if (!resolved) {
+        continue;
+      }
+
+      try {
+        PluginManager.initPlugin_(enabledDescriptors[i], resolved);
+      } catch (e) {
+        errorManagerInstance.warn(
+          loaderMsg_('initFailed')
+            .replace('{plugin}', () => enabledDescriptors[i].configKey)
+            .replace('{error}', () => (e as Error).message)
+        );
+      }
+    }
+  }
+
   async loadPlugins(plugins: KeepTrackPluginsConfiguration): Promise<void> {
     if (isThisNode()) {
       // Don't load plugins when running Jest in Node environment
@@ -111,15 +145,7 @@ export class PluginManager {
     plugins ??= <KeepTrackPluginsConfiguration>{};
     try {
       // Build list of enabled descriptors
-      const enabledDescriptors: PluginDescriptor[] = [];
-
-      for (const descriptor of pluginManifest) {
-        const config = descriptor.alwaysEnabled ? { enabled: true } : (plugins as Record<string, { enabled: boolean } | undefined>)[descriptor.configKey];
-
-        if (config?.enabled) {
-          enabledDescriptors.push(descriptor);
-        }
-      }
+      const enabledDescriptors = PluginManager.selectEnabledDescriptors_(plugins);
 
       // Phase 1: Download all plugin modules in parallel
       const resolvedModules = await Promise.all(
@@ -139,23 +165,7 @@ export class PluginManager {
       PluginManager.explainSkippedProPlugins_(enabledDescriptors, resolvedModules);
 
       // Phase 2: Initialize sequentially in manifest order (preserves dependency checks)
-      for (let i = 0; i < enabledDescriptors.length; i++) {
-        const resolved = resolvedModules[i];
-
-        if (!resolved) {
-          continue;
-        }
-
-        try {
-          PluginManager.initPlugin_(enabledDescriptors[i], resolved);
-        } catch (e) {
-          errorManagerInstance.warn(
-            loaderMsg_('initFailed')
-              .replace('{plugin}', () => enabledDescriptors[i].configKey)
-              .replace('{error}', () => (e as Error).message)
-          );
-        }
-      }
+      PluginManager.initResolvedPlugins_(enabledDescriptors, resolvedModules);
 
       if (!plugins.TopMenu) {
         // Set --nav-bar-height of :root to 0px if topMenu is not enabled and ensure it overrides any other value

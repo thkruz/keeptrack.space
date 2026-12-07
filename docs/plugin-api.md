@@ -67,16 +67,23 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 **Locales:** `t7e(key)` for host keys (e.g. `help.overview`), `pluginT7e(configKey)` for your own
 `plugins.<configKey>.*` keys (plain strings, no casts), `TranslationKey`.
 
-**Types:** `BaseObject`, `Satellite` (types only; import the classes from `ootk`), `DetailedSensor`.
+**Types:** `BaseObject`, `Satellite` (types only; import the classes from `ootk`), `DetailedSensor`,
+`FilterPluginSettings` (1.2.0, the `settingsManager.filter` shape).
 
 **Version:** `PLUGIN_API_VERSION`.
+
+**Other plugins (1.1.0):** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
+`this.requirePlugin_('Id')` (throws if undeclared or missing) or `this.optionalPlugin_('Id')` (`null` when absent;
+look it up at use time, do not cache it). Lookups are typed through `PluginApiMap`; a plugin that others use adds
+`declare module '@app/engine/plugins/plugin-api-map' { interface PluginApiMap { Id: MyPlugin } }` next to its class.
+Import other plugins' types only, never their values.
 
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `1.0.0`), separate from the app version:
+`PLUGIN_API_VERSION` is semver (currently `1.2.0`), separate from the app version:
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.
@@ -120,3 +127,22 @@ describe('MyPlugin', () => {
 ```
 
 Run them with `npm run plugin -- test <name>`.
+
+## v14 removals (migration table)
+
+These deprecated symbols are gone in v14. They were never part of the `@keeptrack/plugin-api` facade, but
+plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) or deep `@app/*` imports.
+
+| Removed | Use instead |
+| --- | --- |
+| `SatMath.pow2db(power)` | `pow2db(power)` from `ootk` (throws for `power <= 0`; the old shim returned `NaN`) |
+| `SatMath.distance(a, b)` | `linearDistance(a, b)` from `ootk` |
+| `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)` |
+| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)` (propagates to `date`; the shim used stored positions) |
+| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` |
+| `SatMath.getSunDirection(jd)` | `Sun.position(epoch)` from `ootk` (returns a `Vector3D`) |
+| `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
+| `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` / `padEnd` |
+| `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | `ServiceLocator.getUiManager()` etc.; `keepTrackApi` itself is unchanged |
+
+`settingsManager.touchCameraDecayFactor` stays deprecated but present: `settingsManager` is re-exported by the facade, so removing it waits for the plugin API 2.0 major release.

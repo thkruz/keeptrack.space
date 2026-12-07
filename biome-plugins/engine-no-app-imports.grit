@@ -1,0 +1,28 @@
+// Custom Biome lint plugin: the engine never imports the app (Pro #672).
+//
+// App may import engine; engine may not import app. Applies to non-test files under src/engine/
+// (ootk excluded: it is its own package). Reports any @app/ specifier outside @app/engine/, and
+// relative paths that reach app, plugins, settings or locales. settings and locales count as app:
+// the engine gets its settings passed in, and the t7e mechanism moves into the engine.
+// WARNING until the count is 0, then "error" and a release:check gate.
+language js
+
+or {
+    JsModuleSource() as $source,
+    `import($source)`
+} where {
+    $filename <: r".*[\\/]src[\\/]engine[\\/].*",
+    not $filename <: r".*(?:[\\/]ootk[\\/]|__tests__|\.test\.ts|\.spec\.ts).*",
+    or {
+        and {
+            $source <: r"['\"]@app/.*['\"]",
+            not $source <: r"['\"]@app/engine/.*['\"]"
+        },
+        $source <: r"['\"](?:\.\./)+(?:app|plugins|plugins-pro|settings|locales)(?:/.*)?['\"]"
+    },
+    register_diagnostic(
+        span = $source,
+        message = "The engine may not import app code (Pro #672). Move it into the engine, or have the app pass it in.",
+        severity = "warn"
+    )
+}

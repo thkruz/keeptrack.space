@@ -4,6 +4,19 @@
  */
 const UTC_DATE_TIME_PATTERN = /^(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?:[\sT]+(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.(?<ms>\d{1,3}))?)?)?\s*Z?$/u;
 
+/** An optional captured digit group as an integer, 0 when the group is absent or empty. */
+const parseOptionalInt_ = (value: string | undefined): number => (value ? parseInt(value, 10) : 0);
+
+/** True when the date is invalid or its UTC fields no longer match the requested [year, month, day, hour, minute, second]. */
+const hasRolledOver_ = (date: Date, [y, mo, d, h, mi, s]: number[]): boolean =>
+  Number.isNaN(date.getTime()) ||
+  date.getUTCFullYear() !== y ||
+  date.getUTCMonth() !== mo ||
+  date.getUTCDate() !== d ||
+  date.getUTCHours() !== h ||
+  date.getUTCMinutes() !== mi ||
+  date.getUTCSeconds() !== s;
+
 /**
  * Parses a typed date/time string as UTC (never local time).
  *
@@ -25,9 +38,9 @@ export const parseUtcDateTime = (input: string): Date | null => {
   const y = parseInt(year, 10);
   const mo = parseInt(month, 10) - 1;
   const d = parseInt(day, 10);
-  const h = hour ? parseInt(hour, 10) : 0;
-  const mi = minute ? parseInt(minute, 10) : 0;
-  const s = second ? parseInt(second, 10) : 0;
+  const h = parseOptionalInt_(hour);
+  const mi = parseOptionalInt_(minute);
+  const s = parseOptionalInt_(second);
   const msec = ms ? parseInt(ms.padEnd(3, '0'), 10) : 0;
 
   const date = new Date(Date.UTC(y, mo, d, h, mi, s, msec));
@@ -36,15 +49,7 @@ export const parseUtcDateTime = (input: string): Date | null => {
   date.setUTCFullYear(y);
 
   // Reject rollover (e.g. 2024-02-30 -> 2024-03-01, 25:00 -> next day).
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getUTCFullYear() !== y ||
-    date.getUTCMonth() !== mo ||
-    date.getUTCDate() !== d ||
-    date.getUTCHours() !== h ||
-    date.getUTCMinutes() !== mi ||
-    date.getUTCSeconds() !== s
-  ) {
+  if (hasRolledOver_(date, [y, mo, d, h, mi, s])) {
     return null;
   }
 

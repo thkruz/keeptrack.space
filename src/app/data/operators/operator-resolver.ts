@@ -23,15 +23,14 @@ export const operatorKey = (name: string, sccNum?: number, rules: readonly Opera
 
   const upper = (name ?? '').trim().toUpperCase();
 
-  if (upper === '' || upper.startsWith('OBJECT ') || NON_OPERATED_CONTAINS_.some((frag) => upper.includes(frag))) {
+  if (isNonOperated_(upper)) {
     return null;
   }
 
-  for (const rule of rules) {
-    if (rule.prefix?.some((p) => upper.startsWith(p)) || rule.contains?.some((c) => upper.includes(c))) {
-      return rule.slug;
-    }
-  }
-
-  return null;
+  return rules.find((rule) => matchesNameRule_(rule, upper))?.slug ?? null;
 };
+
+/** Empty names, `OBJECT x` placeholders, debris and rocket bodies have no operator. */
+const isNonOperated_ = (upper: string): boolean => upper === '' || upper.startsWith('OBJECT ') || NON_OPERATED_CONTAINS_.some((frag) => upper.includes(frag));
+
+const matchesNameRule_ = (rule: OperatorRule, upper: string): boolean => Boolean(rule.prefix?.some((p) => upper.startsWith(p)) || rule.contains?.some((c) => upper.includes(c)));

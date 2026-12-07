@@ -50,4 +50,47 @@ describe('proximity-ops-sort', () => {
     expect(sortEvents(input, 'pc', true).map((e) => e.pc)).toEqual([1e-9, 1e-5, null]);
     expect(sortEvents(input, 'pc', false).map((e) => e.pc)).toEqual([1e-5, 1e-9, null]);
   });
+
+  describe('every column key reads its own field', () => {
+    const lo = event({
+      sat1SccNum: '100',
+      sat1Name: 'AAA',
+      sat2SccNum: '200',
+      sat2Name: 'BBB',
+      dist: 1,
+      vel: 1,
+      pc: 1e-9,
+      ric: { position: { x: 1, y: 10, z: 100 }, velocity: { x: 0, y: 0, z: 0 } },
+      date: new Date('2026-01-01T00:00:00Z'),
+    });
+    const hi = event({
+      sat1SccNum: '300',
+      sat1Name: 'ZZZ',
+      sat2SccNum: '400',
+      sat2Name: 'YYY',
+      dist: 2,
+      vel: 2,
+      pc: 1e-5,
+      ric: { position: { x: 2, y: 20, z: 200 }, velocity: { x: 0, y: 0, z: 0 } },
+      date: new Date('2026-02-01T00:00:00Z'),
+    });
+
+    it.each(['target', 'targetName', 'chaser', 'chaserName', 'dist', 'radial', 'intrack', 'crosstrack', 'vel', 'pc', 'date'] as const)(
+      '%s orders lo before hi ascending and hi before lo descending',
+      (key) => {
+        expect(sortEvents([hi, lo], key, true)).toEqual([lo, hi]);
+        expect(sortEvents([lo, hi], key, false)).toEqual([hi, lo]);
+      }
+    );
+
+    it('sorts a missing name last, as an empty value', () => {
+      const unnamed = event({ sat1Name: undefined });
+
+      expect(sortEvents([unnamed, lo], 'targetName', true)).toEqual([lo, unnamed]);
+    });
+
+    it('leaves the order unchanged for an unknown column key', () => {
+      expect(sortEvents([hi, lo], 'bogus' as never, true)).toEqual([hi, lo]);
+    });
+  });
 });

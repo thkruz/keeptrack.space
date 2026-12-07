@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('FindSatPlugin', () => {
@@ -16,17 +17,7 @@ test.describe('FindSatPlugin', () => {
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
     // 2. Open drawer and find plugin in Catalog group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = page.locator('.drawer-group[data-group-key="mode-0"]');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="find-satellite-bottom-icon"]');
+    const drawerItem = await openDrawerItem(page, 'find-satellite-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

@@ -1,6 +1,7 @@
 /* eslint-disable dot-notation */
 
 import { SatMath } from '@app/app/analysis/sat-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Lat2LonPlots } from '@app/plugins/plot-analysis/lat2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -186,7 +187,7 @@ describe('Lat2LonPlots.createPlot', () => {
   });
 
   it('initializes the chart once, wires the click handler, and renders series', () => {
-    const selectSpy = vi.spyOn(p().selectSatManager_, 'selectSat').mockImplementation(() => undefined);
+    const selectSpy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
     const chartDom = document.createElement('div');
     const data = { USA: [{ name: 'GEOSAT', satId: 5, value: [100, 5] as [number, number] }] };
 

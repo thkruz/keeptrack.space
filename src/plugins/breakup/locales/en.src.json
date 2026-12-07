@@ -99,6 +99,10 @@
         "derivedSigma": "Per-axis σ = {sigma} m/s (the same in every frame)",
         "capRejects": "The cap redraws {percent}% of fragments",
         "capTooLow": "The cap is far below the spread: many fragments will sit exactly at the cap."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Breakup parent satellite {sccNum} not found",
+        "restored": "Breakup parameters restored. Re-run the breakup to regenerate the debris."
       }
     }
   }

@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "Status bar",
+      "commandPalette": {
+        "hide": "Hide Status Bar",
+        "show": "Show Status Bar"
+      },
+      "menu": {
+        "hideBar": "Hide status bar"
+      },
+      "items": {
+        "cursor": {
+          "name": "Cursor position",
+          "tooltip": "Latitude and longitude under the cursor. Click to copy.",
+          "copied": "Copied {coords}"
+        },
+        "objects": {
+          "name": "Object count",
+          "tooltip": "Active objects in the loaded catalog",
+          "text": "{count} objects"
+        },
+        "fps": {
+          "name": "Frame rate",
+          "tooltip": "Frames drawn per second",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

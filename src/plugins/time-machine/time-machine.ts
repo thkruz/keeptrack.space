@@ -1,5 +1,6 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GroupType } from '@app/app/data/object-group';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
@@ -74,6 +75,18 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
   menuMode: MenuMode[] = [MenuMode.TOOLS, MenuMode.ALL];
 
+  addJs(): void {
+    super.addJs();
+
+    // The engine keeps the group color scheme while a replay is open or playing, and Clear Screen stops it.
+    FeatureProviders.setTimeReplay({
+      isActive: () => this.isMenuButtonActive || this.isTimeMachineRunning,
+      stop: () => {
+        this.isTimeMachineRunning = false;
+      },
+    });
+  }
+
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
@@ -127,6 +140,12 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     colorSchemeManagerInstance.isUseGroupColorScheme = true;
     colorSchemeManagerInstance.calculateColorBuffers();
 
+    this.toastYear_(year);
+
+    this.scheduleAtPresentDay_(runCount, year);
+  }
+
+  private toastYear_(year: number): void {
     if (!settingsManager.isDisableTimeMachineToasts) {
       if (year >= 57 && year < 100) {
         const timeMachineString = <string>(settingsManager.timeMachineString(year.toString()) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `19${year}`));
@@ -139,7 +158,9 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
         ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       }
     }
+  }
 
+  private scheduleAtPresentDay_(runCount: number, year: number): void {
     if (year === parseInt(new Date().getUTCFullYear().toString().slice(2, 4))) {
       if (settingsManager.loopTimeMachine) {
         setTimeout(() => {
@@ -198,5 +219,11 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     const sccNum = Number(obj.sccNum);
 
     return Number.isInteger(sccNum) && sccNum >= CatalogManager.ANALYST_START_ID && sccNum < CatalogManager.ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TimeMachine: TimeMachine;
   }
 }

@@ -199,7 +199,26 @@ export class KeepTrackEmbed implements KeepTrackEmbedApi {
     this.tracks_.start();
 
     const mismatch = checkApiVersion(this.config_);
-    const { ownership, time, catalog, layers } = this.config_;
+
+    this.applyBootConfig_();
+
+    // Guards go in after boot writes so they never see them as user actions
+    this.installBootGuards_();
+
+    this.ready_ = true;
+    const readyPayload: EmbedEventMap['ready'] = { version: this.version, license: this.getLicense() };
+
+    this.dispatchReadyEvent_(readyPayload);
+    this.ctx_.emit('ready', readyPayload);
+    this.resolveReady_();
+    this.startRemote_();
+    if (mismatch) {
+      this.emitVersionMismatch_(mismatch);
+    }
+  }
+
+  private applyBootConfig_(): void {
+    const { time, catalog, layers } = this.config_;
 
     this.ctx_.runAsHost(() => {
       if (catalog?.objects?.length) {
@@ -215,29 +234,25 @@ export class KeepTrackEmbed implements KeepTrackEmbedApi {
         this.applyLayers_(layers);
       }
     });
+  }
 
-    // Guards go in after boot writes so they never see them as user actions
+  private installBootGuards_(): void {
+    const { ownership } = this.config_;
+
     this.engine_.installGuards({
       selection: ownership?.selection === 'host' ? (id) => this.selection_.reportUserAttempt(id) : undefined,
       time: ownership?.time === 'host' ? (change) => this.time_.reportUserAttempt(change) : undefined,
     });
+  }
 
-    this.ready_ = true;
-    const readyPayload: EmbedEventMap['ready'] = { version: this.version, license: this.getLicense() };
-
-    this.dispatchReadyEvent_(readyPayload);
-    this.ctx_.emit('ready', readyPayload);
-    this.resolveReady_();
-    this.startRemote_();
-    if (mismatch) {
-      // Deferred so hosts that subscribe in their whenReady() continuation still receive it
-      setTimeout(() => {
-        this.ctx_.emit('error', {
-          code: mismatch,
-          message: `Host requested embed API ${String(this.config_.apiVersion)}; this build provides ${this.version}.`,
-        });
-      }, 0);
-    }
+  private emitVersionMismatch_(mismatch: NonNullable<ReturnType<typeof checkApiVersion>>): void {
+    // Deferred so hosts that subscribe in their whenReady() continuation still receive it
+    setTimeout(() => {
+      this.ctx_.emit('error', {
+        code: mismatch,
+        message: `Host requested embed API ${String(this.config_.apiVersion)}; this build provides ${this.version}.`,
+      });
+    }, 0);
   }
 
   /** Dial the relay when the host configured one. There is deliberately no other way to enable it. */
@@ -580,21 +595,27 @@ export class KeepTrackEmbed implements KeepTrackEmbedApi {
 
   // ---- JSON channel -------------------------------------------------------
 
+  private resolveCommand_(command: EmbedCommand): { method: (...a: unknown[]) => unknown; args: unknown[] } {
+    const cmd = command?.cmd;
+
+    if (typeof cmd !== 'string' || !COMMANDS.includes(cmd)) {
+      throw new EmbedError('UNKNOWN_COMMAND', `Unknown command '${String(cmd)}'`);
+    }
+    if (!this.ready_ && !PRE_READY_COMMANDS.has(cmd)) {
+      throw new EmbedError('NOT_READY', 'KeepTrack is not ready yet.');
+    }
+    const args = Array.isArray(command.args) ? command.args : [];
+    const method = (this as unknown as Record<string, (...a: unknown[]) => unknown>)[cmd];
+
+    return { method, args };
+  }
+
   /** `source` is 'host' for in-page callers and 'remote' for relay commands (attributes the resulting *Changed events). */
   async execute(command: EmbedCommand, source: 'host' | 'remote' = 'host'): Promise<EmbedCommandResult> {
     const id = command?.id;
 
     try {
-      const cmd = command?.cmd;
-
-      if (typeof cmd !== 'string' || !COMMANDS.includes(cmd)) {
-        throw new EmbedError('UNKNOWN_COMMAND', `Unknown command '${String(cmd)}'`);
-      }
-      if (!this.ready_ && !PRE_READY_COMMANDS.has(cmd)) {
-        throw new EmbedError('NOT_READY', 'KeepTrack is not ready yet.');
-      }
-      const args = Array.isArray(command.args) ? command.args : [];
-      const method = (this as unknown as Record<string, (...a: unknown[]) => unknown>)[cmd];
+      const { method, args } = this.resolveCommand_(command);
       let result = await (source === 'remote' ? this.ctx_.runAsRemote(() => method.apply(this, args)) : method.apply(this, args));
 
       if (typeof Blob !== 'undefined' && result instanceof Blob) {

@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Show Help",
     "toggleFullscreen": "Toggle Fullscreen",
-    "searchPlaceholder": "Search..."
+    "searchPlaceholder": "Search...",
+    "searchPlaceholderCommands": "Search, or type > for commands"
   }
 }

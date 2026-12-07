@@ -1,7 +1,9 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { RicPlot } from '@app/plugins/plot-analysis/ric-plots';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSmokeSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -55,9 +57,9 @@ describe('RicPlot_class', () => {
       document.body.appendChild(canvas);
       p().isMenuButtonActive = true;
       p().isIconDisabled = false;
-      p().selectSatManager_.selectedSat = 1;
-      p().selectSatManager_.secondarySat = 2;
-      p().selectSatManager_.secondarySatObj = secondary;
+      SatSelection.getInstance().selectedSat = 1;
+      SatSelection.getInstance().secondarySat = 2;
+      mockSelection({ secondarySatObj: secondary });
     });
 
     afterEach(() => {
@@ -69,7 +71,7 @@ describe('RicPlot_class', () => {
       const createSpy = vi.spyOn(plot, 'createPlot').mockImplementation(() => undefined);
       const dataSpy = vi.spyOn(plot, 'getPlotData').mockReturnValue([]);
 
-      p().selectSatManager_.selectedSat = 3;
+      SatSelection.getInstance().selectedSat = 3;
       EventBus.getInstance().emit(EventBusEvent.selectSatData, { ...primary, id: 3 } as never, 3);
 
       expect(dataSpy).toHaveBeenCalled();
@@ -89,8 +91,8 @@ describe('RicPlot_class', () => {
       const createSpy = vi.spyOn(plot, 'createPlot').mockImplementation(() => undefined);
       const hideSpy = vi.spyOn(plot, 'hideSideMenus');
 
-      p().selectSatManager_.secondarySat = -1;
-      p().selectSatManager_.secondarySatObj = null;
+      SatSelection.getInstance().secondarySat = -1;
+      mockSelection({ secondarySatObj: null });
       EventBus.getInstance().emit(EventBusEvent.setSecondarySat, null as never, -1);
 
       expect(createSpy).not.toHaveBeenCalled();

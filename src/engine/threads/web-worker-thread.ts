@@ -1,7 +1,7 @@
-import { settingsManager } from '@app/settings/settings';
-import { SGP4_WASM_BACKEND_MSG_TYPE, Sgp4WasmBackendMsgData } from '@app/webworker/shared/sgp4-wasm-backend-messages';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '../utils/errorManager';
 import { isThisNode } from '../utils/isThisNode';
+import { SGP4_WASM_BACKEND_MSG_TYPE, Sgp4WasmBackendMsgData } from './sgp4-wasm-backend-messages';
 
 /**
  * sessionStorage key for a one-shot worker cache-bust token. Set by the boot

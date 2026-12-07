@@ -1,5 +1,5 @@
+import { StringifiedNumber } from '@app/engine/math/sat-math';
 import { FormatTle, Kilometers, Meters, MINUTES_PER_DAY, RAD2DEG, TAU, TemeVec3 } from '@ootk/src/main';
-import { StringifiedNumber } from '../../app/analysis/sat-math';
 import { TimeManager } from '../core/time-manager';
 import { EARTHS_GRAV_CONST, MASS_OF_EARTH } from '../utils/constants';
 

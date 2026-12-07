@@ -24,7 +24,7 @@
   max-width: 620px;
   width: 100%;
   padding: 2.5rem;
-  border: 2px solid #ba160c;
+  border: 2px solid var(--kt-danger, #ba160c);
   border-radius: 8px;
   background: #1a1a1a;
 }
@@ -57,7 +57,7 @@
   margin: 0 0 0.75rem;
   font-size: 1.5rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--kt-text-strong);
 }
 
 .a11y-error__description {
@@ -83,7 +83,7 @@
 }
 
 .a11y-error__list li::marker {
-  color: #ba160c;
+  color: var(--kt-danger, #ba160c);
 }
 
 /* ---------- Technical detail ---------- */
@@ -97,7 +97,7 @@
 .a11y-error__detail-label {
   display: block;
   margin-bottom: 0.25rem;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   font-weight: 600;
   color: #888;
   text-transform: uppercase;
@@ -126,7 +126,7 @@
   margin-top: 1.5rem;
   padding-top: 1rem;
   border-top: 1px solid #333;
-  font-size: 0.8rem;
+  font-size: max(12px, 0.8rem);
   color: #666;
 }
 
@@ -141,7 +141,7 @@
 /* ---------- Links & focus ---------- */
 
 .a11y-error a:focus-visible {
-  outline: 2px solid #ba160c;
+  outline: 2px solid var(--kt-danger, #ba160c);
   outline-offset: 2px;
 }
 

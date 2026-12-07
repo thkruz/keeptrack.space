@@ -87,12 +87,14 @@ export interface BatchMergeResult {
   rowsTruncated: boolean;
 }
 
-/**
- * Merges per-object report tables into one. Headers are the union of every object's headers in
- * first-seen order (after NORAD and Name); a cell an object's table lacks is left blank.
- */
-export const mergeBatchTables = (results: readonly BatchObjectResult[], maxRows = BATCH_MAX_ROWS): BatchMergeResult => {
-  const tables: { result: BatchObjectResult; table: ReportTable }[] = [];
+interface BatchTableEntry {
+  result: BatchObjectResult;
+  table: ReportTable;
+}
+
+/** Resolves each successful object's table and the union of their headers (first-seen order); counts the failed objects. */
+const collectBatchTables = (results: readonly BatchObjectResult[]): { tables: BatchTableEntry[]; headerIndex: Map<string, number>; headers: string[]; objectsFailed: number } => {
+  const tables: BatchTableEntry[] = [];
   const headerIndex = new Map<string, number>();
   const headers: string[] = [];
   let objectsFailed = 0;
@@ -113,6 +115,16 @@ export const mergeBatchTables = (results: readonly BatchObjectResult[], maxRows 
     tables.push({ result, table });
   }
 
+  return { tables, headerIndex, headers, objectsFailed };
+};
+
+/** Rows of every table laid out on the merged headers, stopping at `maxRows`; counts objects with and without rows. */
+const mergeBatchRows = (
+  tables: readonly BatchTableEntry[],
+  headerIndex: Map<string, number>,
+  headerCount: number,
+  maxRows: number
+): { rows: string[][]; objectsWithRows: number; objectsEmpty: number; rowsTruncated: boolean } => {
   const rows: string[][] = [];
   let objectsWithRows = 0;
   let objectsEmpty = 0;
@@ -131,7 +143,7 @@ export const mergeBatchTables = (results: readonly BatchObjectResult[], maxRows 
         rowsTruncated = true;
         break;
       }
-      const merged: string[] = new Array<string>(headers.length).fill('');
+      const merged: string[] = new Array<string>(headerCount).fill('');
 
       mapping.forEach((target, i) => {
         merged[target] = row[i] ?? '';
@@ -139,6 +151,17 @@ export const mergeBatchTables = (results: readonly BatchObjectResult[], maxRows 
       rows.push([result.sccNum, result.name, ...merged]);
     }
   }
+
+  return { rows, objectsWithRows, objectsEmpty, rowsTruncated };
+};
+
+/**
+ * Merges per-object report tables into one. Headers are the union of every object's headers in
+ * first-seen order (after NORAD and Name); a cell an object's table lacks is left blank.
+ */
+export const mergeBatchTables = (results: readonly BatchObjectResult[], maxRows = BATCH_MAX_ROWS): BatchMergeResult => {
+  const { tables, headerIndex, headers, objectsFailed } = collectBatchTables(results);
+  const { rows, objectsWithRows, objectsEmpty, rowsTruncated } = mergeBatchRows(tables, headerIndex, headers.length, maxRows);
 
   return {
     table: { headers: [...BATCH_ID_HEADERS, ...headers], rows },
@@ -169,15 +192,19 @@ export interface RunChunkedOptions<T> {
 
 const defaultYield = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+const resolveChunkOptions = <T>(options: RunChunkedOptions<T>): { sliceMs: number; now: () => number; yieldFn: () => Promise<void> } => ({
+  sliceMs: options.sliceMs ?? 12,
+  now: options.now ?? (() => performance.now()),
+  yieldFn: options.yieldFn ?? defaultYield,
+});
+
 /**
  * Runs `work` over `items`, yielding to the event loop whenever a slice exceeds `sliceMs` so the
  * UI keeps painting and the progress text updates. Returns the results of the items processed
  * (fewer than `items` when cancelled).
  */
 export const runChunked = async <T, R>(items: readonly T[], work: (item: T, index: number) => R, options: RunChunkedOptions<T> = {}): Promise<R[]> => {
-  const sliceMs = options.sliceMs ?? 12;
-  const now = options.now ?? (() => performance.now());
-  const yieldFn = options.yieldFn ?? defaultYield;
+  const { sliceMs, now, yieldFn } = resolveChunkOptions(options);
   const out: R[] = [];
   let sliceStart = now();
 

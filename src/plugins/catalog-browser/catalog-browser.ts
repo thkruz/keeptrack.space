@@ -1,8 +1,9 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +17,6 @@ import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Satellite } from '@ootk/src/main';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
@@ -42,6 +42,7 @@ const KEEPTRACK_CATALOGS: Readonly<Record<KeepTrackCatalogMode, { id: string; na
 export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CatalogBrowserPlugin';
   dependencies_: string[] = [];
+  optionalDependencies_ = [];
 
   private isLoading_ = false;
   private orbitalDataOnly_ = false;
@@ -119,27 +120,39 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
     const commands: ICommandPaletteCommand[] = [];
 
     if (!this.hideKeepTrackCatalogs_) {
-      commands.push(
-        {
-          id: 'CatalogBrowserPlugin.load.default',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.celestrak-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.vimpel-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
-        }
-      );
+      commands.push(...this.getKeepTrackCatalogCommands_(category));
     }
+
+    commands.push(...this.getCatalogEntryCommands_(category));
+
+    return commands;
+  }
+
+  private getKeepTrackCatalogCommands_(category: string): ICommandPaletteCommand[] {
+    return [
+      {
+        id: 'CatalogBrowserPlugin.load.default',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.celestrak-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.vimpel-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
+      },
+    ];
+  }
+
+  private getCatalogEntryCommands_(category: string): ICommandPaletteCommand[] {
+    const commands: ICommandPaletteCommand[] = [];
 
     // A constellation offered from both CelesTrak GP and SupGP shares one display name;
     // tag both rows with their source so the palette never shows two identical labels.
@@ -188,6 +201,13 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   }
 
   private uiManagerFinal_(): void {
+    this.bindModeToggle_();
+    this.bindCatalogList_();
+
+    this.renderCurrentCatalog_();
+  }
+
+  private bindModeToggle_(): void {
     const toggle = getEl('cb-orbital-data-only') as HTMLInputElement | null;
     const modeDesc = getEl('cb-mode-description');
 
@@ -199,7 +219,9 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
           : t7e('plugins.CatalogBrowserPlugin.labels.allDataDesc' as T7eKey);
       }
     });
+  }
 
+  private bindCatalogList_(): void {
     const listEl = getEl('cb-catalog-list');
 
     listEl?.addEventListener('click', (evt: Event) => {
@@ -217,18 +239,20 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
       ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
 
-      if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
-        this.loadKeepTrackCatalog_(queryParam);
-      } else {
-        const entry = CatalogBrowserPlugin.findEntry_(queryParam);
-
-        if (entry) {
-          this.fetchAndLoadCatalog_(entry);
-        }
-      }
+      this.loadFromQueryParam_(queryParam);
     });
+  }
 
-    this.renderCurrentCatalog_();
+  private loadFromQueryParam_(queryParam: string): void {
+    if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
+      this.loadKeepTrackCatalog_(queryParam);
+    } else {
+      const entry = CatalogBrowserPlugin.findEntry_(queryParam);
+
+      if (entry) {
+        this.fetchAndLoadCatalog_(entry);
+      }
+    }
   }
 
   private static findEntry_(queryParam: string): CatalogEntry | null {
@@ -385,14 +409,10 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
    * an unrelated object: clear the primary and secondary selection and the search.
    */
   private prepareForSwap_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (selectSatManager) {
-      if (selectSatManager.secondarySat !== -1) {
-        selectSatManager.setSecondarySat(-1, true);
-      }
-      selectSatManager.selectSat(-1);
+    if (FocusTarget.getInstance().secondaryId !== -1) {
+      SatSelection.getInstance().setSecondary(-1, { silent: true });
     }
+    SatSelection.getInstance().select(-1);
 
     this.clearSearch_();
   }

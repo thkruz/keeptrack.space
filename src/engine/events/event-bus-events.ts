@@ -24,6 +24,28 @@ export enum EventBusEvent {
    * Run at the end of catalogManager.setSecondarySat with parameters (sat: SatObject, satId: number)
    */
   setSecondarySat = 'setSecondarySat',
+  /**
+   * Run when the engine focus ids change (FocusTarget) with parameters (primaryId: number, secondaryId: number)
+   */
+  focusChanged = 'focusChanged',
+  /**
+   * Emitted by SatSelection when a planet or moon dot is selected, with parameters (body: SolarBody). The planets menu switches to it.
+   */
+  planetSelected = 'planetSelected',
+  /**
+   * Emitted by SatSelection when selecting a satellite or missile centres the view on Earth, with parameters (wasOffEarth: boolean).
+   * The planets menu drops heliocentric orbits (when wasOffEarth) and planet dot sizes.
+   */
+  earthCenteredForSelection = 'earthCenteredForSelection',
+  /**
+   * Emitted by EarthPresets after a preset wrote the night and political-map settings (no parameters).
+   * The Night and Political Map toggles bring their icons in step with the settings.
+   */
+  earthLookApplied = 'earthLookApplied',
+  /**
+   * Emitted by SatSelection once when a selected object is deselected (no parameters). The sat info box hides.
+   */
+  selectionCleared = 'selectionCleared',
   onKeepTrackReady = 'onKeepTrackReady',
   updateSelectBox = 'updateSelectBox',
   onCruncherReady = 'onCruncherReady',
@@ -200,6 +222,8 @@ export enum EventBusEvent {
    * Parameters: (scheme: ColorScheme)
    */
   colorSchemeChanged = 'colorSchemeChanged',
+  /** Engine asks the app to refresh the URL bar. Payload: isMaxData. The app's UrlManager listens. */
+  urlUpdateRequested = 'urlUpdateRequested',
   /**
    * Emitted when scenario start/end time bounds change via updateScenario().
    * Parameters: (scenario: ScenarioData)
@@ -243,6 +267,12 @@ export enum EventBusEvent {
    * are collected automatically the first time the settings menu opens.
    */
   settingsMenuRefresh = 'settingsMenuRefresh',
+  /**
+   * Emitted after cloud (account) preferences were applied to settingsManager and
+   * at least one value changed. Menus that mirror synced settings re-sync fully
+   * (Graphics menu: godrays and Earth re-apply, then re-render).
+   */
+  userPreferencesApplied = 'userPreferencesApplied',
   /**
    * Emitted when the loading/splash screen has actually been dismissed and the
    * globe is visible (start button clicked or auto-start). Unlike onKeepTrackReady,

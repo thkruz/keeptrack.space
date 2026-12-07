@@ -203,6 +203,12 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'EarthAtmosphere',
     defaultConfig: { enabled: true },
   },
+  {
+    configKey: 'TiledEarth',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/tiled-earth/tiled-earth') : undefined,
+    proClassName: 'TiledEarth',
+    defaultConfig: { enabled: true },
+  },
 
   // ── Bottom Menu Plugins ────────────────────────────────────────────────────
   {
@@ -584,6 +590,36 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'NightToggle',
     ossImport: () => import('./night-toggle/night-toggle'),
     ossClassName: 'NightToggle',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'StatusBar',
+    ossImport: () => import('./status-bar/status-bar'),
+    ossClassName: 'StatusBar',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'NotificationHistory',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/notification-history/notification-history') : undefined,
+    proClassName: 'NotificationHistory',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'ThemeSwitcher',
+    ossImport: () => import('./theme-switcher/theme-switcher'),
+    ossClassName: 'ThemeSwitcher',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'Layouts',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/layouts/layouts') : undefined,
+    proClassName: 'Layouts',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'ShortcutEditor',
+    ossImport: () => import('./shortcut-editor/shortcut-editor'),
+    ossClassName: 'ShortcutEditor',
     defaultConfig: { enabled: true, order: 310 },
   },
   {

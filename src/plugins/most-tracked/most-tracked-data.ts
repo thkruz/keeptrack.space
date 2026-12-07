@@ -72,6 +72,27 @@ const toNorad_ = (value: unknown): string | null => {
   return null;
 };
 
+/** A finite, non-negative count, or null. */
+const toCount_ = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
+
+/** A non-negative integer user count, or null. */
+const toUsers_ = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
+
+/** Competition ranks from the row above, so a tie never depends on where else an equal row sits. */
+const assignCompetitionRanks_ = (sorted: MostTrackedEntry[]): MostTrackedEntry[] => {
+  let rank = 0;
+
+  return sorted.map((entry, i) => {
+    const prev = sorted[i - 1];
+
+    if (!prev || prev.count !== entry.count || prev.users !== entry.users) {
+      rank = i + 1;
+    }
+
+    return { ...entry, rank };
+  });
+};
+
 /**
  * Validates one list. Bad rows are dropped rather than failing the whole
  * payload, duplicates keep their best rank, and the result is sorted by the
@@ -92,9 +113,9 @@ export const parseMostTrackedList = (value: unknown): MostTrackedEntry[] => {
     }
 
     const norad = toNorad_(row.norad_cat_id);
-    const count = typeof row.count === 'number' && Number.isFinite(row.count) && row.count >= 0 ? row.count : null;
+    const count = toCount_(row.count);
     const rank = typeof row.rank === 'number' && Number.isFinite(row.rank) ? row.rank : index + 1;
-    const users = typeof row.users === 'number' && Number.isInteger(row.users) && row.users >= 0 ? row.users : null;
+    const users = toUsers_(row.users);
 
     if (norad === null || count === null) {
       return;
@@ -109,18 +130,7 @@ export const parseMostTrackedList = (value: unknown): MostTrackedEntry[] => {
 
   const sorted = [...byNorad.values()].sort((a, b) => a.rank - b.rank).slice(0, MOST_TRACKED_MAX_ROWS);
 
-  // Competition ranks from the row above, so a tie never depends on where else an equal row sits.
-  let rank = 0;
-
-  return sorted.map((entry, i) => {
-    const prev = sorted[i - 1];
-
-    if (!prev || prev.count !== entry.count || prev.users !== entry.users) {
-      rank = i + 1;
-    }
-
-    return { ...entry, rank };
-  });
+  return assignCompetitionRanks_(sorted);
 };
 
 /**

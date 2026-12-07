@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('TheSpaceDevLaunchCalendarPlugin', () => {
@@ -13,18 +14,8 @@ test.describe('TheSpaceDevLaunchCalendarPlugin', () => {
 
     await expect(bottomIcon).toBeAttached();
 
-    // 2. Open drawer and find plugin item in Events group
-    await page.locator('#drawer-hamburger').click();
-
-    const group = page.locator('.drawer-group[data-group-key="mode-2"]');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-launch-calendar"]');
+    // 2. Open drawer and find plugin item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'menu-launch-calendar');
 
     await expect(drawerItem).toBeVisible();
 

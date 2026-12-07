@@ -1,8 +1,8 @@
 import { SatMath } from '@app/app/analysis/sat-math';
 import { SensorMath } from '@app/app/sensors/sensor-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { GetSatType, MenuMode, SatPassTimes, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +16,6 @@ import { t7e } from '@app/locales/keys';
 import { MILLISECONDS_PER_DAY, Satellite } from '@ootk/src/main';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
 
@@ -58,12 +57,9 @@ const tierLabel = (tier: string): string => tOverlay(TIER_LABEL_KEYS[tier] ?? ''
 
 export class WatchlistOverlay extends KeepTrackPlugin {
   readonly id = 'WatchlistOverlay';
-  dependencies_ = [WatchlistPlugin.name];
-  private watchlistPlugin_: WatchlistPlugin;
-
-  constructor() {
-    super();
-    this.watchlistPlugin_ = PluginRegistry.getPlugin(WatchlistPlugin)!;
+  dependencies_ = ['WatchlistPlugin'];
+  private get watchlistPlugin_(): WatchlistPlugin {
+    return this.requirePlugin_('WatchlistPlugin');
   }
 
   menuMode: MenuMode[] = [MenuMode.CATALOG, MenuMode.ALL];
@@ -166,9 +162,9 @@ export class WatchlistOverlay extends KeepTrackPlugin {
         return;
       }
 
-      const watchlist = PluginRegistry.getPlugin(WatchlistPlugin);
+      const watchlist = this.requirePlugin_('WatchlistPlugin');
 
-      if (!watchlist || watchlist.watchlistList.length === 0) {
+      if (watchlist.watchlistList.length === 0) {
         ServiceLocator.getUiManager().toast(tOverlay('addSatellitesToast'), ToastMsgType.caution);
 
         return;
@@ -199,7 +195,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       const satId = Number.parseInt(entry.dataset.satId ?? '-1');
 
       if (satId >= 0) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+        SatSelection.getInstance().select(satId);
       }
     });
   }
@@ -208,6 +204,10 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.updateLoop, this.updateLoop.bind(this));
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, this.onWatchlistUpdated_.bind(this));
+    // A time jump makes the cached pass list stale: backdate the last update so the next loop recalculates.
+    EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
+      this.lastOverlayUpdateTime = ServiceLocator.getTimeManager().realTime * 1 - 7000;
+    });
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, WatchlistOverlay.uiManagerFinal.bind(this));
 
     window.addEventListener(
@@ -448,6 +448,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       return;
     }
 
+    this.renderOverlay_(timeManagerInstance);
+  }
+
+  /** Rebuilds the overlay content from the current pass list (runs at most every 5 s unless the update is forced, which skips the gate; never on the idle path). */
+  private renderOverlay_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     const propTime = timeManagerInstance.simulationTimeObj.getTime();
 
     // Bucket entries by tier, then rotate the departed tier in place

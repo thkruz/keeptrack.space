@@ -118,20 +118,22 @@ export const getOperationalStatus = (sat: Satellite, isDecayed?: DecayedPredicat
     return 'inactive';
   }
 
-  switch (sat.status) {
-    case PayloadStatus.OPERATIONAL:
-    case PayloadStatus.PARTIALLY_OPERATIONAL:
-    case PayloadStatus.BACKUP_STANDBY:
-    case PayloadStatus.SPARE:
-    case PayloadStatus.EXTENDED_MISSION:
-      return 'active';
-    case PayloadStatus.NONOPERATIONAL:
-    case PayloadStatus.DECAYED:
-      return 'inactive';
-    default:
-      return 'unknown';
-  }
+  return statusCodeBucket_(sat.status);
 };
+
+/** Operational bucket per catalog payload status code; codes not listed here are 'unknown'. */
+const STATUS_CODE_BUCKETS_ = new Map<Satellite['status'], OperationalStatus>([
+  [PayloadStatus.OPERATIONAL, 'active'],
+  [PayloadStatus.PARTIALLY_OPERATIONAL, 'active'],
+  [PayloadStatus.BACKUP_STANDBY, 'active'],
+  [PayloadStatus.SPARE, 'active'],
+  [PayloadStatus.EXTENDED_MISSION, 'active'],
+  [PayloadStatus.NONOPERATIONAL, 'inactive'],
+  [PayloadStatus.DECAYED, 'inactive'],
+]);
+
+/** Buckets a catalog payload status code. */
+const statusCodeBucket_ = (status: Satellite['status']): OperationalStatus => STATUS_CODE_BUCKETS_.get(status) ?? 'unknown';
 
 /** Keep objects whose operational status bucket is in the requested list. */
 export const filterByOperationalStatus = (sats: Satellite[], statuses: OperationalStatus[], isDecayed?: DecayedPredicate): Satellite[] =>

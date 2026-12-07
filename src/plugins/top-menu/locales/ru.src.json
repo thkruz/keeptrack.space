@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Показать справку",
     "toggleFullscreen": "Переключить полноэкранный режим",
-    "searchPlaceholder": "Поиск..."
+    "searchPlaceholder": "Поиск...",
+    "searchPlaceholderCommands": "Поиск, или введите > для команд"
   }
 }

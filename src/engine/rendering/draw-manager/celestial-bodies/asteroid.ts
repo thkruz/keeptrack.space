@@ -19,10 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
-import { settingsManager } from '@app/settings/settings';
 import { DEG2RAD, SpaceObjectType } from '@ootk/src/main';
 import { ChebyshevBody } from './chebyshev-body';
 

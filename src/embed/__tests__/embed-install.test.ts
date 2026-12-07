@@ -77,6 +77,29 @@ describe('license wiring', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('stores the verified status before the apply steps run, so a throwing step cannot lose it', async () => {
+    const prepared = prepareEmbed(undefined, {
+      readConfig: () => config,
+      verify: vi.fn().mockResolvedValue({ state: 'invalid', edition: 'open', reason: 'no' }),
+      manifest: manifest(),
+      isProBuild: true,
+      hostname: 'h',
+      warn: vi.fn(),
+      setProContent: () => {
+        throw new Error('apply step failed');
+      },
+    });
+
+    await expect(prepared.resolveLicense()).rejects.toThrow('apply step failed');
+    const api = prepared.install();
+
+    try {
+      expect(api.getLicense()).toEqual({ state: 'invalid', edition: 'open' });
+    } finally {
+      delete (window as { keepTrackEmbed?: unknown }).keepTrackEmbed;
+    }
+  });
+
   it('does not touch the manifest in an open build', async () => {
     const { m, prepared } = prep({ verify: { state: 'missing', edition: 'open' }, isProBuild: false });
 

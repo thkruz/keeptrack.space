@@ -1,0 +1,19 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "Design"
+      },
+      "themes": {
+        "graphite": "Graphit",
+        "light": "Hell",
+        "highContrast": "Hoher Kontrast",
+        "nightVision": "Nachtsicht"
+      },
+      "statusBar": {
+        "name": "Design",
+        "tooltip": "Klicken, um das Farbdesign zu wechseln"
+      }
+    }
+  }
+}

@@ -311,35 +311,21 @@ class GpuTimer {
     this.activeStage_ = null;
   }
 
-  /** Resolves completed queries, feeding each stage's elapsed ms + frame to `sink`. */
-  poll(sink: (stage: string, ms: number, frameId: number) => void): void {
-    if (!this.supported_ || !this.gl_ || !this.ext_) {
+  /** Recover a query left open by an early return / throw between begin and end. */
+  private recoverOpenQuery_(gl: WebGL2RenderingContext): void {
+    if (this.activeStage_ === null) {
       return;
     }
-    const gl = this.gl_;
-
-    // Recover a query left open by an early return / throw between begin and end.
-    if (this.activeStage_ !== null) {
-      try {
-        gl.endQuery(this.ext_.TIME_ELAPSED_EXT);
-      } catch {
-        // Context may be lost; nothing to recover.
-      }
-      this.activeStage_ = null;
+    try {
+      gl.endQuery(this.ext_!.TIME_ELAPSED_EXT);
+    } catch {
+      // Context may be lost; nothing to recover.
     }
+    this.activeStage_ = null;
+  }
 
-    if (gl.getParameter(this.ext_.GPU_DISJOINT_EXT)) {
-      // A disjoint event invalidates all in-flight timings.
-      this.disjointEvents++;
-      for (const p of this.pending_) {
-        this.recycle_(p.query);
-      }
-      this.pending_.length = 0;
-
-      return;
-    }
-
-    // Queries resolve in submission order, so drain from the front.
+  /** Queries resolve in submission order, so drain from the front. */
+  private drainResolved_(gl: WebGL2RenderingContext, sink: (stage: string, ms: number, frameId: number) => void): void {
     while (this.pending_.length > 0) {
       const head = this.pending_[0];
 
@@ -352,6 +338,29 @@ class GpuTimer {
       this.recycle_(head.query);
       this.pending_.shift();
     }
+  }
+
+  /** Resolves completed queries, feeding each stage's elapsed ms + frame to `sink`. */
+  poll(sink: (stage: string, ms: number, frameId: number) => void): void {
+    if (!this.supported_ || !this.gl_ || !this.ext_) {
+      return;
+    }
+    const gl = this.gl_;
+
+    this.recoverOpenQuery_(gl);
+
+    if (gl.getParameter(this.ext_.GPU_DISJOINT_EXT)) {
+      // A disjoint event invalidates all in-flight timings.
+      this.disjointEvents++;
+      for (const p of this.pending_) {
+        this.recycle_(p.query);
+      }
+      this.pending_.length = 0;
+
+      return;
+    }
+
+    this.drainResolved_(gl, sink);
 
     if (this.pending_.length > MAX_PENDING_QUERIES) {
       const dropped = this.pending_.splice(0, this.pending_.length - MAX_PENDING_QUERIES);

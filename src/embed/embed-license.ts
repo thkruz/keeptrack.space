@@ -114,18 +114,16 @@ const resolveProBuild_ = (explicit?: boolean): boolean => {
   return typeof __IS_PRO__ !== 'undefined' && __IS_PRO__ === true;
 };
 
-/** Verify a license key and report the reason when it is not valid. */
-export async function verifyLicense(key: string | undefined, opts: VerifyLicenseOptions): Promise<LicenseVerification> {
-  const fail = (state: 'missing' | 'invalid', reason: string): LicenseVerification => ({ state, edition: 'open', reason });
+type ParsedKey_ = { fail: LicenseVerification } | { parts: string[]; payload: LicensePayload; signature: Uint8Array<ArrayBuffer> };
 
-  if (typeof key !== 'string' || key.trim() === '') {
-    return { state: 'missing', edition: 'open' };
-  }
+const failInvalid_ = (state: 'missing' | 'invalid', reason: string): LicenseVerification => ({ state, edition: 'open', reason });
 
+/** Split and decode a key into its parts, payload and signature, or the failure to report. */
+const parseKey_ = (key: string): ParsedKey_ => {
   const parts = key.trim().split('.');
 
   if (parts.length !== 3 || parts[0] !== PREFIX) {
-    return fail('invalid', 'malformed license key');
+    return { fail: failInvalid_('invalid', 'malformed license key') };
   }
 
   let payload: unknown;
@@ -135,12 +133,49 @@ export async function verifyLicense(key: string | undefined, opts: VerifyLicense
     payload = JSON.parse(new TextDecoder().decode(b64urlToBytes_(parts[1])));
     signature = b64urlToBytes_(parts[2]);
   } catch {
-    return fail('invalid', 'malformed license key');
+    return { fail: failInvalid_('invalid', 'malformed license key') };
   }
 
   if (!isValidPayload_(payload)) {
-    return fail('invalid', 'unsupported license payload');
+    return { fail: failInvalid_('invalid', 'unsupported license payload') };
   }
+
+  return { parts, payload, signature };
+};
+
+/** Judge expiry and domain of a payload whose signature already verified. */
+const classifyClaims_ = (payload: LicensePayload, opts: VerifyLicenseOptions): LicenseVerification => {
+  const base = { licensee: payload.sub, expiresAt: payload.exp };
+  const expMs = Date.parse(payload.exp);
+  const now = opts.now ?? Date.now();
+
+  if (Number.isNaN(expMs)) {
+    return { state: 'invalid', edition: 'open', ...base, reason: 'license expiry is not a valid date' };
+  }
+  if (now >= expMs) {
+    return { state: 'expired', edition: 'open', ...base, reason: `license expired on ${payload.exp}` };
+  }
+  if (!domainMatches_(opts.hostname, payload.dom)) {
+    return { state: 'wrong-domain', edition: 'open', ...base, reason: `license is not valid for host "${opts.hostname}"` };
+  }
+
+  return { state: 'valid', edition: resolveProBuild_(opts.isProBuild) ? 'pro' : 'open', ...base };
+};
+
+/** Verify a license key and report the reason when it is not valid. */
+export async function verifyLicense(key: string | undefined, opts: VerifyLicenseOptions): Promise<LicenseVerification> {
+  const fail = failInvalid_;
+
+  if (typeof key !== 'string' || key.trim() === '') {
+    return { state: 'missing', edition: 'open' };
+  }
+
+  const parsed = parseKey_(key);
+
+  if ('fail' in parsed) {
+    return parsed.fail;
+  }
+  const { parts, payload, signature } = parsed;
 
   const keys = opts.publicKeys ?? LICENSE_PUBLIC_KEYS;
   const pub = Object.hasOwn(keys, payload.kid) ? keys[payload.kid] : undefined;
@@ -163,21 +198,7 @@ export async function verifyLicense(key: string | undefined, opts: VerifyLicense
     return fail('invalid', 'license signature does not verify');
   }
 
-  const base = { licensee: payload.sub, expiresAt: payload.exp };
-  const expMs = Date.parse(payload.exp);
-  const now = opts.now ?? Date.now();
-
-  if (Number.isNaN(expMs)) {
-    return { state: 'invalid', edition: 'open', ...base, reason: 'license expiry is not a valid date' };
-  }
-  if (now >= expMs) {
-    return { state: 'expired', edition: 'open', ...base, reason: `license expired on ${payload.exp}` };
-  }
-  if (!domainMatches_(opts.hostname, payload.dom)) {
-    return { state: 'wrong-domain', edition: 'open', ...base, reason: `license is not valid for host "${opts.hostname}"` };
-  }
-
-  return { state: 'valid', edition: resolveProBuild_(opts.isProBuild) ? 'pro' : 'open', ...base };
+  return classifyClaims_(payload, opts);
 }
 
 /** Verify a license key and return the public status shape. */

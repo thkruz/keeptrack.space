@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import baseConfig from './vitest.config';
+import { baseConfig } from './vitest.config';
 
 /**
  * Vitest config for EXTERNAL plugin tests. The main config excludes

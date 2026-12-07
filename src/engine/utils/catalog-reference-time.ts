@@ -19,7 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { settingsManager } from '@app/settings/settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 
 /**
  * Returns the reference "now" used when computing the age of GP/TLE data.

@@ -4,7 +4,9 @@
  * re-implements app behaviour, so a plugin calling a helper gets exactly what
  * a built-in plugin calling the manager directly gets.
  */
+
 import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { type ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -14,7 +16,6 @@ import { getEl } from '@app/engine/utils/get-el';
 import { keepTrackApi } from '@app/keepTrackApi';
 import { type TranslationKey, t7e } from '@app/locales/keys';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import type { BaseObject, Satellite } from '@ootk/src/main';
 
@@ -29,7 +30,7 @@ import type { BaseObject, Satellite } from '@ootk/src/main';
  * selection plugin is not loaded.
  */
 export function getSelectedSat(): BaseObject | null {
-  const selected = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+  const selected = SatSelection.getInstance().primarySatObj;
 
   if (!selected || selected.id === -1) {
     return null;
@@ -45,7 +46,7 @@ export function getSelectedSat(): BaseObject | null {
  * @param id - Catalog index of the object.
  */
 export function selectSat(id: number): void {
-  PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+  SatSelection.getInstance().select(id);
 }
 
 /**

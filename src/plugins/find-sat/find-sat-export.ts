@@ -48,7 +48,12 @@ const payloadStatusDetail = (sat: Satellite, isDecayed?: DecayedPredicate): stri
     return decayedLabel();
   }
 
-  switch (sat.status) {
+  return payloadStatusCodeLabel_(sat.status);
+};
+
+/** English label for a catalog payload status code. */
+const payloadStatusCodeLabel_ = (status: Satellite['status']): string => {
+  switch (status) {
     case PayloadStatus.OPERATIONAL:
       return t7e('SatInfoBoxObject.Status.operational', EXPORT_LNG);
     case PayloadStatus.NONOPERATIONAL:

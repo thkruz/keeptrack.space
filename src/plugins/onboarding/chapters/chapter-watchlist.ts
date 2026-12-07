@@ -1,9 +1,9 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
-import { SelectSatManager } from '../../select-sat-manager/select-sat-manager';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {
@@ -27,13 +27,11 @@ const BEST_PASS_IDS = ['BestPassPlugin', 'BestPassPro'];
 
 /** Adds the selected satellite (or the ISS) to the watchlist for the user. */
 const addSelectedSatToWatchlist = (): void => {
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  if ((selectSatManager?.selectedSat ?? -1) < 0) {
+  if (FocusTarget.getInstance().primaryId < 0) {
     selectIssForUser();
   }
 
-  const id = selectSatManager?.selectedSat ?? -1;
+  const id = FocusTarget.getInstance().primaryId;
   const watchlist = PluginRegistry.plugins.find((plugin) => WATCHLIST_IDS.includes(plugin.id)) as { addSat?: (id: number) => void } | undefined;
 
   if (id >= 0) {

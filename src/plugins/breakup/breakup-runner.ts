@@ -92,6 +92,52 @@ export interface BreakupRunResult {
   error: BreakupRunError;
 }
 
+interface CloudInput {
+  rng: () => number;
+  dispersion: ReturnType<typeof dispersionFromParams>;
+  frameBasis: ReturnType<typeof computeFrameBasis>;
+  biasKms: Vec3;
+  position: Vec3;
+  velocity: Vec3;
+}
+
+/** Draws one delta-v per slot and injects the fragments; tallies created ids, reentered and failed pieces. */
+function injectCloud_(slots: number[], cloud: CloudInput, epoch: Date): { createdIds: number[]; reenteredCount: number; failedCount: number } {
+  const { rng, dispersion, frameBasis, biasKms, position, velocity } = cloud;
+  const createdIds: number[] = [];
+  let reenteredCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < slots.length; i++) {
+    const dvMps = frameToInertial(frameBasis, sampleDispersion(rng, dispersion));
+    const deltaVKms = { x: dvMps.x * MS_TO_KMS + biasKms.x, y: dvMps.y * MS_TO_KMS + biasKms.y, z: dvMps.z * MS_TO_KMS + biasKms.z };
+    const outcome = injectFragment_(slots[i], i + 1, { position, velocity, deltaVKms }, epoch);
+
+    if (outcome === 'reentered') {
+      reenteredCount++;
+    } else if (outcome === 'failed') {
+      failedCount++;
+    } else {
+      createdIds.push(outcome);
+    }
+  }
+
+  return { createdIds, reenteredCount, failedCount };
+}
+
+/** Fixed inertial velocity offset of a kinetic impact (impactor velocity relative to the target, in RIC), or zero for an explosion. */
+function impactBiasKms_(impact: KineticImpact | undefined, position: Vec3, velocity: Vec3): Vec3 {
+  const zero: Vec3 = { x: 0, y: 0, z: 0 };
+
+  if (!impact) {
+    return zero;
+  }
+  const ric = computeRicBasis(position, velocity);
+  const relativeVelocity = { x: impact.velocityTeme.x - velocity.x, y: impact.velocityTeme.y - velocity.y, z: impact.velocityTeme.z - velocity.z };
+
+  return applyDeltaV(zero, ric, computeImpactBias(relativeVelocity, ric, impact.transferFraction));
+}
+
 /**
  * Generate a debris cloud from `sat` at `epoch` and inject the fragments into
  * reserved analyst slots. Pure physics comes from {@link breakup-core}; this
@@ -138,34 +184,10 @@ export function runBreakup(sat: Satellite, params: BreakupVariationParams, epoch
   // A kinetic impact biases the whole cloud along the impactor's velocity relative
   // to the target (projected into RIC); an isotropic breakup has no bias. The bias
   // is a fixed inertial offset, so it adds after the frame rotation of each draw.
-  const zero: Vec3 = { x: 0, y: 0, z: 0 };
-  let biasKms = zero;
-
-  if (impact) {
-    const ric = computeRicBasis(position, velocity);
-    const relativeVelocity = { x: impact.velocityTeme.x - velocity.x, y: impact.velocityTeme.y - velocity.y, z: impact.velocityTeme.z - velocity.z };
-
-    biasKms = applyDeltaV(zero, ric, computeImpactBias(relativeVelocity, ric, impact.transferFraction));
-  }
+  const biasKms = impactBiasKms_(impact, position, velocity);
   const rng = makeRng(seedFor_(params));
 
-  const createdIds: number[] = [];
-  let reenteredCount = 0;
-  let failedCount = 0;
-
-  for (let i = 0; i < breakupCount; i++) {
-    const dvMps = frameToInertial(frameBasis, sampleDispersion(rng, dispersion));
-    const deltaVKms = { x: dvMps.x * MS_TO_KMS + biasKms.x, y: dvMps.y * MS_TO_KMS + biasKms.y, z: dvMps.z * MS_TO_KMS + biasKms.z };
-    const outcome = injectFragment_(slots[i], i + 1, { position, velocity, deltaVKms }, epoch);
-
-    if (outcome === 'reentered') {
-      reenteredCount++;
-    } else if (outcome === 'failed') {
-      failedCount++;
-    } else {
-      createdIds.push(outcome);
-    }
-  }
+  const { createdIds, reenteredCount, failedCount } = injectCloud_(slots, { rng, dispersion, frameBasis, biasKms, position, velocity }, epoch);
 
   return {
     createdIds,

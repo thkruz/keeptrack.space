@@ -12,3 +12,17 @@ describe('renderCustomSensorList precision', () => {
     expect(html).toContain('-20°');
   });
 });
+
+describe('renderCustomSensorList escaping', () => {
+  it('renders a hostile sensor name as text, not markup', () => {
+    const hostile = '"><img src=x onerror=alert(1)>';
+    const html = renderCustomSensorList(
+      [{ uiName: hostile, objName: hostile, lat: 0, lon: 0, alt: 0, minAz: 0, maxAz: 360, minEl: 0, maxEl: 90, minRng: 0, maxRng: 1000 } as never],
+      (k) => k,
+      ''
+    );
+
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+});

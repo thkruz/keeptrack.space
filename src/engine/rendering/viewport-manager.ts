@@ -1,9 +1,9 @@
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -224,9 +224,7 @@ export class ViewportManager {
       if (this.layout_ === ViewportLayout.PIP && this.isSatelliteFocusedType_(camera.cameraType)) {
         // A satellite-focused PIP follows the shared selection; hide the pane
         // when nothing is selected (other camera modes stay visible)
-        const primarySat = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
-
-        viewport.isVisible = (primarySat?.id ?? -1) !== -1;
+        viewport.isVisible = FocusTarget.getInstance().primaryId !== -1;
         if (!viewport.isVisible) {
           continue;
         }
@@ -238,8 +236,7 @@ export class ViewportManager {
 
       // Keep secondary satellite-focused cameras snapped without triggering
       // global side effects (selectedColor, near/far renderer switching)
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-      const primarySatObj = selectSatManager?.primarySatObj;
+      const primarySatObj = FocusTarget.getInstance().getPrimaryObject();
 
       if (primarySatObj && primarySatObj.id !== -1 && this.isSatelliteFocusedType_(camera.cameraType)) {
         const timeManager = ServiceLocator.getTimeManager();

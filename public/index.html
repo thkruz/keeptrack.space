@@ -56,6 +56,19 @@
 
     <script src=" settings/settingsOverride.js"></script>
 
+    <!-- Apply the saved colour theme before first paint (keep in sync with src/plugins/theme-switcher/theme.ts) -->
+    <script>
+      try {
+        var ktTheme = localStorage.getItem("v2-keepTrack-settings-theme");
+
+        if (ktTheme === "light" || ktTheme === "high-contrast" || ktTheme === "night-vision") {
+          document.documentElement.setAttribute("data-kt-theme", ktTheme);
+        }
+      } catch (e) {
+        /* storage unavailable: keep the default theme */
+      }
+    </script>
+
     <!-- Early SW update check: reload before the app bundle loads if a new version is waiting -->
     <script>
       if ('serviceWorker' in navigator && location.protocol === 'https:') {

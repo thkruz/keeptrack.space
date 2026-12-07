@@ -694,6 +694,33 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     );
   }
 
+  private static isRepeatSubmit_(last: { key: string; at: number } | null | undefined, submitKey: string, now: number): boolean {
+    return !!last && last.key === submitKey && now - last.at < DUPLICATE_SUBMIT_WINDOW_MS;
+  }
+
+  private static addedToastKey_(isReplaceSensor: boolean, isPrimary: boolean): string {
+    if (isReplaceSensor) {
+      return 'replaced';
+    }
+
+    return isPrimary ? 'addedPrimary' : 'addedSecondary';
+  }
+
+  private static warnInvalid_(values: ReturnType<typeof CustomSensorPlugin.readForm_>, errorKey: string): void {
+    // Mask errors name the offending pair; other messages have no placeholders
+    const pair = parseMask(values.mask, values.maskStep === true).badPair ?? '';
+
+    errorManagerInstance.warn(t7e(`plugins.CustomSensorPlugin.errorMsgs.${errorKey}` as Parameters<typeof t7e>[0], { pair }));
+  }
+
+  private static toastDuplicate_(values: ReturnType<typeof CustomSensorPlugin.readForm_>): void {
+    // Never a silent no-op: say why nothing was added
+    ServiceLocator.getUiManager().toast(
+      t7e('plugins.CustomSensorPlugin.toasts.duplicate' as Parameters<typeof t7e>[0], { name: resolveCustomSensorName(values.uiName) }),
+      ToastMsgType.caution
+    );
+  }
+
   private static processCustomSensorSubmit_(isReplaceSensor = false): 'added' | 'rejected' | 'duplicate' {
     const sensorManagerInstance = ServiceLocator.getSensorManager();
     const values = CustomSensorPlugin.readForm_();
@@ -701,28 +728,21 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     const now = Date.now();
     const last = CustomSensorPlugin.lastSubmit_;
 
-    if (last && last.key === submitKey && now - last.at < DUPLICATE_SUBMIT_WINDOW_MS) {
+    if (CustomSensorPlugin.isRepeatSubmit_(last, submitKey, now)) {
       return 'duplicate';
     }
 
     const errorKey = validateCustomSensor(values);
 
     if (errorKey) {
-      // Mask errors name the offending pair; other messages have no placeholders
-      const pair = parseMask(values.mask, values.maskStep === true).badPair ?? '';
-
-      errorManagerInstance.warn(t7e(`plugins.CustomSensorPlugin.errorMsgs.${errorKey}` as Parameters<typeof t7e>[0], { pair }));
+      CustomSensorPlugin.warnInvalid_(values, errorKey);
 
       return 'rejected';
     }
 
     // Same name and position as a sensor already active: adding it again would list it twice
     if (!isReplaceSensor && CustomSensorPlugin.findActiveTwin_(values)) {
-      // Never a silent no-op: say why nothing was added
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.CustomSensorPlugin.toasts.duplicate' as Parameters<typeof t7e>[0], { name: resolveCustomSensorName(values.uiName) }),
-        ToastMsgType.caution
-      );
+      CustomSensorPlugin.toastDuplicate_(values);
 
       return 'duplicate';
     }
@@ -749,13 +769,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.saveCustomSensors();
     CustomSensorPlugin.showFovLayerForLimitedSensor_(values);
 
-    let toastKey = 'addedSecondary';
-
-    if (isReplaceSensor) {
-      toastKey = 'replaced';
-    } else if (isPrimary) {
-      toastKey = 'addedPrimary';
-    }
+    const toastKey = CustomSensorPlugin.addedToastKey_(isReplaceSensor, isPrimary);
     ServiceLocator.getUiManager().toast(
       t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }),
       ToastMsgType.normal

@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('MissileSimulatorPlugin', () => {
@@ -13,18 +14,8 @@ test.describe('MissileSimulatorPlugin', () => {
 
     await expect(bottomIcon).toBeAttached();
 
-    // Open drawer and find item in Create group (mode-3)
-    await page.locator('#drawer-hamburger').click();
-
-    const createGroup = page.locator('.drawer-group[data-group-key="mode-3"]');
-    const groupItems = createGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await createGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="MissileSimulatorPlugin-bottom-icon"]');
+    // Open drawer and find item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'MissileSimulatorPlugin-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 

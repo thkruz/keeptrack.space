@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test';
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { expectCleanBoot, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 /*
@@ -23,16 +24,9 @@ const transitionsSettled = async (page: import('@playwright/test').Page) => {
  * group holding the item is expanded through its header first.
  */
 const tapDrawerItem = async (page: import('@playwright/test').Page, pluginId: string) => {
-  const item = page.locator(`.drawer-item[data-plugin-id="${pluginId}"]`).first();
-  const group = page.locator('.drawer-group', { has: item }).first();
+  const item = await openDrawerItem(page, pluginId, { touch: true });
 
-  // Items outside a group (pinned rows) have nothing to expand.
-  if ((await group.count()) > 0 && (await group.evaluate((el) => el.classList.contains('collapsed')))) {
-    await group.locator('.drawer-group-header').tap({ timeout: 10_000 });
-    await expect(group).not.toHaveClass(/collapsed/u);
-    await transitionsSettled(page);
-  }
-  await item.scrollIntoViewIfNeeded({ timeout: 10_000 });
+  await transitionsSettled(page);
   await item.tap({ timeout: 10_000 });
 };
 
@@ -41,6 +35,8 @@ const zoomTarget = (page: import('@playwright/test').Page) =>
 
 test.describe('Mobile smoke (Pixel 7 emulation)', () => {
   test('boots in mobile mode, pinch zooms both ways and opens a menu from the drawer', async ({ page, context }) => {
+    // Boot alone takes about 45 s on a loaded machine, so the 60 s default leaves no room for the pinch and the drawer taps.
+    test.setTimeout(150_000);
     await waitForAppReady(page, {
       settings: { isDisableLoginGate: true },
     });
@@ -91,10 +87,15 @@ test.describe('Mobile smoke (Pixel 7 emulation)', () => {
   });
 
   test('every phone drawer menu fits the screen width', async ({ page }) => {
-    test.setTimeout(300_000);
+    // The per-item budget below is set once the drawer items are known; boot gets the base until then.
+    test.setTimeout(150_000);
     await waitForAppReady(page, {
       settings: { isDisableLoginGate: true },
     });
+
+    // Menus opened earlier in the loop keep raising toasts (Time Machine posts one per decade), and a toast over a
+    // drawer item intercepts the tap until it fades. This test measures menu width, so toasts ignore pointer input here.
+    await page.addStyleTag({ content: '#toast-container, #toast-container * { pointer-events: none !important; }' });
 
     await page.locator('#drawer-hamburger').tap();
     const ids = await page.locator('.drawer-item[data-plugin-id]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.pluginId ?? ''));
@@ -103,6 +104,9 @@ test.describe('Mobile smoke (Pixel 7 emulation)', () => {
     for (const id of ['share-menu-bottom-icon', 'menu-constellations', 'menu-watchlist', 'ktoc-notices-icon', 'menu-color-scheme', 'find-satellite-bottom-icon']) {
       expect(ids, `drawer item ${id}`).toContain(id);
     }
+
+    // One tap, settle and measure per item costs 8 to 15 s on a loaded machine; a flat budget fails as items are added.
+    test.setTimeout(150_000 + ids.length * 20_000);
 
     const overflowing: Record<string, string[]> = {};
 

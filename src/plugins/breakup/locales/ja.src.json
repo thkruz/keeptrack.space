@@ -99,6 +99,10 @@
         "derivedSigma": "各軸の σ = {sigma} m/s (どの座標系でも同じ)",
         "capRejects": "上限により破片の {percent}% が再抽出されます",
         "capTooLow": "上限が広がりを大きく下回っています: 多くの破片がちょうど上限値になります。"
+      },
+      "restoreMsgs": {
+        "parentNotFound": "分裂の親衛星 {sccNum} が見つかりません",
+        "restored": "分裂のパラメータを復元しました。デブリを再生成するには分裂を再実行してください。"
       }
     }
   }

@@ -2,10 +2,10 @@ import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { OrbitCruncherThreadManager, OrbitEclipseParams } from '@app/app/threads/orbit-cruncher-thread-manager';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeepTrack } from '@app/keeptrack';
 import { TranslationKey, t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
@@ -13,7 +13,6 @@ import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main'
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../../engine/camera/camera';
 import { GetSatType } from '../../engine/core/interfaces';
-import { PluginRegistry } from '../../engine/core/plugin-registry';
 import { ServiceLocator } from '../../engine/core/service-locator';
 import { EventBus } from '../../engine/events/event-bus';
 import { EventBusEvent } from '../../engine/events/event-bus-events';
@@ -253,8 +252,6 @@ export class OrbitManager {
       return;
     }
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     gl.useProgram(this.lineManagerInstance_.program);
 
@@ -284,14 +281,14 @@ export class OrbitManager {
     gl.enable(gl.DEPTH_TEST);
 
     if (settingsManager.enableConstantSelectedSatRedraw) {
-      if ((selectSatManagerInstance?.selectedSat ?? -1) !== -1) {
+      if (FocusTarget.getInstance().primaryId !== -1) {
         this.clearSelectOrbit(false);
-        this.setSelectOrbit(selectSatManagerInstance?.selectedSat ?? -1, false);
+        this.setSelectOrbit(FocusTarget.getInstance().primaryId, false);
       }
 
-      if ((selectSatManagerInstance?.secondarySat ?? -1) !== -1) {
+      if (FocusTarget.getInstance().secondaryId !== -1) {
         this.clearSelectOrbit(true);
-        this.setSelectOrbit(selectSatManagerInstance?.secondarySat ?? -1, true);
+        this.setSelectOrbit(FocusTarget.getInstance().secondaryId, true);
       }
     }
   }
@@ -634,6 +631,8 @@ export class OrbitManager {
     const colorData = colorSchemeManagerInstance.colorData;
 
     if (groupManagerInstance.selectedGroup !== null && !groupManagerInstance.selectedGroup.isOverlayHidden && !settingsManager.isGroupOverlayDisabled) {
+      // One overlay strip per result: colour, ECF flag and anchor mode rarely change between strips, so skip their repeat writes.
+      this.lineManagerInstance_.beginOrbitBatch();
       groupManagerInstance.selectedGroup.ids.forEach((id: number) => {
         if (id === hoverManagerInstance.getHoverId() || id === this.currentSelectId_) {
           return;
@@ -687,6 +686,7 @@ export class OrbitManager {
         this.lineManagerInstance_.setColorUniforms([colorData[id * 4], colorData[id * 4 + 1], colorData[id * 4 + 2], colorData[id * 4 + 3] * settingsManager.orbitGroupAlpha]);
         this.writePathToGpu_(id);
       });
+      this.lineManagerInstance_.endOrbitBatch();
     }
   }
 
@@ -889,6 +889,8 @@ export class OrbitManager {
     // negative alpha flags the shader to skip the ECEF->ECI rotation for it. This
     // is what alignOrbitSelectedObject used to approximate with a whole-buffer
     // shift + GPU readback; anchored buffers make the head patch exact instead.
+    let isBufferBound = false;
+
     if (!obj.isStatic() && (!variableLengthPath || variableLengthPath.length >= 4)) {
       // The RENDERED dot position (dots-shader ground rotation applied below the
       // 6421 km band; identical to the stored value above it, i.e. all satellites).
@@ -907,6 +909,7 @@ export class OrbitManager {
 
         gl.bindBuffer(gl.ARRAY_BUFFER, this.glBuffers_[id]);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
+        isBufferBound = true;
       }
     }
 
@@ -914,9 +917,9 @@ export class OrbitManager {
     FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
 
     if (variableLengthPath) {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], variableLengthPath.length / 4);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], variableLengthPath.length / 4, isBufferBound);
     } else {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], settingsManager.orbitSegments + 1);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], settingsManager.orbitSegments + 1, isBufferBound);
     }
   }
 

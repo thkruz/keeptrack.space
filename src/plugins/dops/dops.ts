@@ -12,7 +12,6 @@ import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { showLoading } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
@@ -217,69 +216,69 @@ export class DopsPlugin extends KeepTrackPlugin {
 
   onContextMenuAction(targetId: string): void {
     switch (targetId) {
-      case 'dops-curdops-rmb': {
-        {
-          const inputManager = ServiceLocator.getInputManager();
-          let latLon = inputManager.mouse.latLon;
-          const dragPosition = inputManager.mouse.dragPosition;
-
-          if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
-            errorManagerInstance.debug('latLon undefined!');
-            const gmst = ServiceLocator.getTimeManager().gmst;
-
-            latLon = eci2lla(
-              {
-                x: dragPosition[0],
-                y: dragPosition[1],
-                z: dragPosition[2],
-              } as TemeVec3,
-              gmst
-            );
-          }
-          const gpsSatObjects = DopsPlugin.getGpsSats(ServiceLocator.getCatalogManager(), ServiceLocator.getGroupsManager());
-          const gpsDOP = DopMath.getDops(ServiceLocator.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
-
-          keepTrackApi
-            .getUiManager()
-            .toast(
-              t7e('plugins.DopsPlugin.toast.dopValues')
-                .replace('{hdop}', gpsDOP.hdop)
-                .replace('{vdop}', gpsDOP.vdop)
-                .replace('{pdop}', gpsDOP.pdop)
-                .replace('{gdop}', gpsDOP.gdop)
-                .replace('{tdop}', gpsDOP.tdop),
-              ToastMsgType.normal,
-              true
-            );
-        }
+      case 'dops-curdops-rmb':
+        this.showCurrentDopsToast_();
         break;
-      }
       case 'dops-24dops-rmb':
-        {
-          const latLon = ServiceLocator.getInputManager().mouse.latLon;
-
-          if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
-            errorManagerInstance.warn(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'));
-
-            return;
-          }
-
-          // Both branches move the form to the clicked point first, so the
-          // recompute below never reuses the previous location.
-          this.writeClickedLocation_(latLon.lat, latLon.lon);
-
-          if (!this.isMenuButtonActive) {
-            (<HTMLInputElement>getEl('dops-el')).value = settingsManager.gpsElevationMask.toString();
-            this.bottomMenuClicked();
-          } else {
-            showLoading(() => this.updateSideMenu());
-            this.setBottomIconToEnabled();
-            break;
-          }
-        }
+        this.show24HourDops_();
         break;
       default:
         break;
+    }
+  }
+
+  private showCurrentDopsToast_(): void {
+    const inputManager = ServiceLocator.getInputManager();
+    let latLon = inputManager.mouse.latLon;
+    const dragPosition = inputManager.mouse.dragPosition;
+
+    if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
+      errorManagerInstance.debug('latLon undefined!');
+      const gmst = ServiceLocator.getTimeManager().gmst;
+
+      latLon = eci2lla(
+        {
+          x: dragPosition[0],
+          y: dragPosition[1],
+          z: dragPosition[2],
+        } as TemeVec3,
+        gmst
+      );
+    }
+    const gpsSatObjects = DopsPlugin.getGpsSats(ServiceLocator.getCatalogManager(), ServiceLocator.getGroupsManager());
+    const gpsDOP = DopMath.getDops(ServiceLocator.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
+
+    ServiceLocator.getUiManager().toast(
+      t7e('plugins.DopsPlugin.toast.dopValues')
+        .replace('{hdop}', gpsDOP.hdop)
+        .replace('{vdop}', gpsDOP.vdop)
+        .replace('{pdop}', gpsDOP.pdop)
+        .replace('{gdop}', gpsDOP.gdop)
+        .replace('{tdop}', gpsDOP.tdop),
+      ToastMsgType.normal,
+      true
+    );
+  }
+
+  private show24HourDops_(): void {
+    const latLon = ServiceLocator.getInputManager().mouse.latLon;
+
+    if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
+      errorManagerInstance.warn(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'));
+
+      return;
+    }
+
+    // Both branches move the form to the clicked point first, so the
+    // recompute below never reuses the previous location.
+    this.writeClickedLocation_(latLon.lat, latLon.lon);
+
+    if (!this.isMenuButtonActive) {
+      (<HTMLInputElement>getEl('dops-el')).value = settingsManager.gpsElevationMask.toString();
+      this.bottomMenuClicked();
+    } else {
+      showLoading(() => this.updateSideMenu());
+      this.setBottomIconToEnabled();
     }
   }
 

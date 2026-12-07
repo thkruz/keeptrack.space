@@ -19,19 +19,19 @@
   padding: 6px 10px;
   border: none;
   border-radius: var(--kt-radius-sm, 4px);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-text-light, #f5f5f5);
+  background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
+  color: var(--kt-text-primary);
   font-size: 12px;
   cursor: pointer;
 }
 
 #ktoc-notices-menu .ktoc-segment:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 #ktoc-notices-menu .ktoc-segment.active {
   background: var(--color-primary, #b71c1c);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }
 
 #ktoc-notices-menu .ktoc-field-label {
@@ -58,8 +58,8 @@
   padding: 4px 10px;
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-text-light, #f5f5f5);
+  background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
+  color: var(--kt-text-primary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -76,7 +76,7 @@
 #ktoc-notices-menu .ktoc-status-msg.ktoc-status-msg-error {
   border-left: 3px solid var(--color-primary, #b71c1c);
   text-align: left;
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
 }
 
 /* ===== Table ===== */
@@ -118,18 +118,18 @@
 
 #ktoc-notices-table tr.ktoc-notice-row {
   /* Set explicitly: the .link class on the row would otherwise colour the cells accent red. */
-  color: var(--kt-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 #ktoc-notices-table tr.ktoc-notice-row:hover {
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 7%, transparent);
 }
 
 #ktoc-notices-table tr.ktoc-notice-row-selected {
   box-shadow: inset 3px 0 0 var(--color-primary, #b71c1c);
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
 }
 
 /* Canceled notices stay listed and readable: strikethrough on the event cell only, normal text colour. */
@@ -161,8 +161,8 @@
   font-weight: 600;
   white-space: nowrap;
   /* Set, not inherited: canceled rows and the info box muted line would otherwise grey it out. */
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--kt-text-strong);
+  background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
 }
 
 .ktoc-status-badge.ktoc-status-confirmed {
@@ -190,14 +190,14 @@
   padding: 6px 14px;
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-text-light, #f5f5f5);
+  background: color-mix(in srgb, var(--kt-text-strong) 5%, transparent);
+  color: var(--kt-text-primary);
   font-size: 12px;
   cursor: pointer;
 }
 
 #ktoc-notices-menu .ktoc-pagination-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--kt-text-strong) 9%, transparent);
   border-color: var(--color-primary-light, #e01a0e);
 }
 
@@ -228,7 +228,7 @@
 }
 
 #ktoc-notices-sat-info a.ktoc-sat-info-row:hover {
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 7%, transparent);
 }
 
 #ktoc-notices-sat-info .ktoc-sat-info-row-bottom {
@@ -257,7 +257,7 @@
 }
 
 #ktoc-notices-sat-info .ktoc-sat-info-show-all:hover {
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 7%, transparent);
 }
 
 #ktoc-notices-sat-info.collapsed .ktoc-sat-info-list,

@@ -1,16 +1,15 @@
 import { Camera } from '@app/engine/camera/camera';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { normalizeAngle } from '@app/engine/utils/transforms';
-import { KeepTrack } from '@app/keeptrack';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { getContainerRoot } from '@engine/core/host';
 import { eci2lla, Radians } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { InputManager } from '../input-manager';
 import { MouseInput } from './mouse-input';
-
 export interface TapTouchEvent {
   x: number;
   y: number;
@@ -193,6 +192,10 @@ export class TouchInput {
       }
     }
 
+    this.updateForRemainingTouches_(evt, mainCameraInstance);
+  }
+
+  private updateForRemainingTouches_(evt: TouchEvent, mainCameraInstance: Camera): void {
     // A finger lifted but two or more remain: re-anchor the pinch to the surviving pair
     // so zoom and roll don't jump when the pair geometry changes
     if (evt.touches?.length >= 2) {
@@ -341,7 +344,7 @@ export class TouchInput {
     const satId = inputManager.getSatIdFromCoord(evt.x, evt.y);
 
     if (userActionGate.allowSelection(satId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+      FocusTarget.getInstance().requestSelect(satId);
     }
   }
 
@@ -349,7 +352,7 @@ export class TouchInput {
     const gl = ServiceLocator.getRenderer().gl;
     const canvas = this.canvasDOM;
     const rect = canvas.getBoundingClientRect();
-    const container = KeepTrack.getInstance().containerRoot;
+    const container = getContainerRoot();
 
     // Compute corrected coordinates (matching mouse-input.ts offset logic)
     const rectCorrX = evt.x - rect.left;
@@ -400,7 +403,7 @@ export class TouchInput {
 
     // Use rect-corrected ID for selection (fix probe)
     if (userActionGate.allowSelection(rectId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(rectId);
+      FocusTarget.getInstance().requestSelect(rectId);
     }
   }
 

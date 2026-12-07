@@ -1,6 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SettingsManager } from '@app/settings/settings';
-
 declare global {
   module '*.css';
   module '*.jpg';
@@ -16,15 +14,10 @@ declare global {
     export default content;
   }
   interface Window {
-    settingsManager: SettingsManager;
-    settingsOverride: any;
     webkitAudioContext: any;
     adsbygoogle: any;
     googletag: typeof googletag;
   }
-  interface Global {
-    settingsManager: SettingsManager;
-    settingsOverride: any;
-  }
-  let settingsManager: SettingsManager;
 }
+
+export {};

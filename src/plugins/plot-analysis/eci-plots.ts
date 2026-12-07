@@ -1,5 +1,6 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { EChartsData, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
@@ -11,20 +12,13 @@ import 'echarts-gl';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { t7e } from '@app/locales/keys';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildOrbitPlotSeries, redrawOrbitPlotOnSelectionChange } from './orbit-plot-series';
 
 type EChartsOption = echarts.EChartsOption;
 
 export class EciPlot extends KeepTrackPlugin {
   readonly id = 'EciPlot';
-  dependencies_: string[] = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
+  dependencies_: string[] = [];
 
   isRequireSatelliteSelected = true;
   isIconDisabled = true;
@@ -47,7 +41,7 @@ export class EciPlot extends KeepTrackPlugin {
     // While the plot is open, follow the selection: a new primary or secondary redraws it.
     redrawOrbitPlotOnSelectionChange(
       () => this.isMenuButtonActive,
-      () => this.selectSatManager_.selectedSat,
+      () => FocusTarget.getInstance().primaryId,
       () => {
         const chartDom = getEl(this.plotCanvasId, true);
 
@@ -228,7 +222,7 @@ export class EciPlot extends KeepTrackPlugin {
     });
 
     // Achievement signal: ECI plot drawn for the selected object
-    const satId = this.selectSatManager_.selectedSat;
+    const satId = FocusTarget.getInstance().primaryId;
 
     if (satId !== -1) {
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId });
@@ -273,6 +267,6 @@ export class EciPlot extends KeepTrackPlugin {
 
   getPlotData(): EChartsData {
     // Primary, then the secondary only when it is a different object (never the primary twice).
-    return buildOrbitPlotSeries(this.selectSatManager_, (sat, points) => SatMathApi.getEciOfCurrentOrbit(sat, points), EciPlot.NUMBER_OF_POINTS);
+    return buildOrbitPlotSeries(SatSelection.getInstance(), (sat, points) => SatMathApi.getEciOfCurrentOrbit(sat, points), EciPlot.NUMBER_OF_POINTS);
   }
 }

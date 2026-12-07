@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "도움말 표시",
     "toggleFullscreen": "전체 화면 전환",
-    "searchPlaceholder": "검색..."
+    "searchPlaceholder": "검색...",
+    "searchPlaceholderCommands": "검색하거나 명령은 > 입력"
   }
 }

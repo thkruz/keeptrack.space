@@ -1,7 +1,7 @@
 import { GroupType } from '@app/app/data/object-group';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -9,7 +9,6 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsManager } from '@app/settings/settings';
 import disabledVisiblePng from '@public/img/icons/disabled-visible.png';
 
@@ -116,8 +115,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const ids = [selectSatManager?.selectedSat, selectSatManager?.secondarySat].filter((id): id is number => typeof id === 'number' && id >= 0);
+    const ids = HideOtherSatellitesPlugin.getSelectedIds_();
 
     if (ids.length > 0) {
       const colorSchemeManager = ServiceLocator.getColorSchemeManager();
@@ -131,6 +129,11 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       this.createdGroup_ = group;
       groupsManager.selectGroup(this.createdGroup_ as never);
     }
+  }
+
+  /** The primary and secondary selected object ids that are valid catalog indexes. */
+  private static getSelectedIds_(): number[] {
+    return [FocusTarget.getInstance().primaryId, FocusTarget.getInstance().secondaryId].filter((id): id is number => typeof id === 'number' && id >= 0);
   }
 
   /**

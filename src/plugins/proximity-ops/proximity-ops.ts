@@ -1,8 +1,9 @@
 import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -21,7 +22,6 @@ import { CatalogSource, Satellite, Seconds } from '@ootk/src/main';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
 import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import {
   buildRpoCsvRow,
@@ -85,12 +85,11 @@ interface ProximityOpsSettings {
 
 export class ProximityOps extends KeepTrackPlugin {
   readonly id = 'ProximityOps';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
 
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
   private readonly timeManagerInstance = ServiceLocator.getTimeManager()!;
-  private readonly selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager)!;
   private readonly catalogManagerInstance = ServiceLocator.getCatalogManager()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
@@ -294,12 +293,7 @@ export class ProximityOps extends KeepTrackPlugin {
 
     initMaterialSelects(menuRoot ?? document.body);
 
-    // The header button opens the results list, so name it for that (the base plugin labels it "Settings").
-    const resultsBtn = getEl('proximityOps-menu-secondary-btn', true);
-    const resultsLabel = t7e('plugins.ProximityOps.resultsButton');
-
-    resultsBtn?.querySelector('img')?.setAttribute('alt', resultsLabel);
-    resultsBtn?.setAttribute('aria-label', resultsLabel);
+    this.labelResultsButton_();
 
     this.restoreInputs_();
 
@@ -307,6 +301,21 @@ export class ProximityOps extends KeepTrackPlugin {
     // otherwise just reads the typed NORAD ID - no live selection required).
     getEl('proximity-ops-use-current')?.addEventListener('click', () => this.useCurrentSatellite_());
 
+    this.bindOrbitTypeLinkage_();
+
+    this.bindResultsTableClick_();
+  }
+
+  private labelResultsButton_(): void {
+    // The header button opens the results list, so name it for that (the base plugin labels it "Settings").
+    const resultsBtn = getEl('proximityOps-menu-secondary-btn', true);
+    const resultsLabel = t7e('plugins.ProximityOps.resultsButton');
+
+    resultsBtn?.querySelector('img')?.setAttribute('alt', resultsLabel);
+    resultsBtn?.setAttribute('aria-label', resultsLabel);
+  }
+
+  private bindOrbitTypeLinkage_(): void {
     // Keep the orbit type and "all vs all" toggle mutually consistent: all-vs-all
     // is GEO/LEO specific, and checking it locks the regime to a single survey.
     getEl('proximity-ops-type')!.addEventListener('change', () => {
@@ -332,7 +341,9 @@ export class ProximityOps extends KeepTrackPlugin {
 
       orbitTypeInput.dispatchEvent(new Event('change'));
     });
+  }
 
+  private bindResultsTableClick_(): void {
     // Delegated click handler on the results table: a header cell sorts, a body
     // row jumps to the encounter (the table is rebuilt each search / sort).
     getEl('proximity-ops-table')?.addEventListener('click', (e: MouseEvent) => {
@@ -919,6 +930,24 @@ export class ProximityOps extends KeepTrackPlugin {
     PersistenceManager.getInstance().saveItem(StorageKey.PROXIMITY_OPS_SETTINGS, JSON.stringify(settings));
   }
 
+  private static setInputValue_(id: string, value: string | undefined): void {
+    const el = getEl(id, true) as HTMLInputElement | null;
+
+    if (el && typeof value === 'string') {
+      el.value = value;
+    }
+  }
+
+  private static setInputChecked_(id: string, value: boolean | undefined): void {
+    if (typeof value === 'boolean') {
+      const el = getEl(id, true) as HTMLInputElement | null;
+
+      if (el) {
+        el.checked = value;
+      }
+    }
+  }
+
   /** Restore the last-used search inputs (thresholds, orbit type, toggles). */
   private restoreInputs_(): void {
     const raw = PersistenceManager.getInstance().getItem(StorageKey.PROXIMITY_OPS_SETTINGS);
@@ -935,22 +964,8 @@ export class ProximityOps extends KeepTrackPlugin {
       return;
     }
 
-    const setValue = (id: string, value: string | undefined) => {
-      const el = getEl(id, true) as HTMLInputElement | null;
-
-      if (el && typeof value === 'string') {
-        el.value = value;
-      }
-    };
-    const setChecked = (id: string, value: boolean | undefined) => {
-      if (typeof value === 'boolean') {
-        const el = getEl(id, true) as HTMLInputElement | null;
-
-        if (el) {
-          el.checked = value;
-        }
-      }
-    };
+    const setValue = ProximityOps.setInputValue_;
+    const setChecked = ProximityOps.setInputChecked_;
 
     setValue('proximity-ops-maxDis', settings.maxDis);
     setValue('proximity-ops-maxVel', settings.maxVel);
@@ -964,6 +979,42 @@ export class ProximityOps extends KeepTrackPlugin {
 
     // Re-sync the regime lock and the styled <select> with the restored values.
     getEl('proximity-ops-ava', true)?.dispatchEvent(new Event('change'));
+  }
+
+  /** GEO neighbours: similar longitude (within the drift window for the search length) and a geosynchronous period. */
+  private static filterGeoNeighbors_(allSats: Satellite[], lla: NonNullable<ReturnType<Satellite['lla']>>, searchDate: Date, duration: Seconds, primarySatID: number): Satellite[] {
+    return allSats.filter((sat) => {
+      const lla2 = sat.lla(searchDate);
+
+      if (!lla2) {
+        return false;
+      }
+
+      return (
+        sat.tle1 &&
+        sat.period > 23 * 60 &&
+        /*
+         * assuming max drift rate to be 3deg longitude/day then take large enough lon. window to capture
+         * all possible "fly-by" RPOs depends on length of search
+         */
+        180 - Math.abs(Math.abs(lla.lon - lla2.lon) - 180) < (3 * duration) / (24 * 60 ** 2) &&
+        sat.id !== primarySatID
+      );
+    });
+  }
+
+  /** LEO neighbours: similar inclination and RAAN to the primary. */
+  private static filterLeoNeighbors_(allSats: Satellite[], primarySat: Satellite, raan1: number, searchDate: Date, primarySatID: number): Satellite[] {
+    return allSats.filter((sat) => {
+      const raan2 = sat.normalizeRaan(searchDate);
+
+      return (
+        sat.tle1 &&
+        180 - Math.abs(Math.abs(primarySat.inclination - sat.inclination) - 180) < LEO_PLANE_TOLERANCE_DEG &&
+        360 - Math.abs(Math.abs(raan1 - raan2) - 360) < LEO_PLANE_TOLERANCE_DEG &&
+        sat.id !== primarySatID
+      );
+    });
   }
 
   /**
@@ -992,37 +1043,11 @@ export class ProximityOps extends KeepTrackPlugin {
         return [];
       }
 
-      sats = allSats.filter((sat) => {
-        const lla2 = sat.lla(searchDate);
-
-        if (!lla2) {
-          return false;
-        }
-
-        return (
-          sat.tle1 &&
-          sat.period > 23 * 60 &&
-          /*
-           * assuming max drift rate to be 3deg longitude/day then take large enough lon. window to capture
-           * all possible "fly-by" RPOs depends on length of search
-           */
-          180 - Math.abs(Math.abs(lla.lon - lla2.lon) - 180) < (3 * duration) / (24 * 60 ** 2) &&
-          sat.id !== primarySatID
-        );
-      });
+      sats = ProximityOps.filterGeoNeighbors_(allSats, lla, searchDate, duration, primarySatID);
     } else if (type === RPOType.LEO) {
       const raan1 = primarySat.normalizeRaan(searchDate);
 
-      sats = allSats.filter((sat) => {
-        const raan2 = sat.normalizeRaan(searchDate);
-
-        return (
-          sat.tle1 &&
-          180 - Math.abs(Math.abs(primarySat.inclination - sat.inclination) - 180) < LEO_PLANE_TOLERANCE_DEG &&
-          360 - Math.abs(Math.abs(raan1 - raan2) - 360) < LEO_PLANE_TOLERANCE_DEG &&
-          sat.id !== primarySatID
-        );
-      });
+      sats = ProximityOps.filterLeoNeighbors_(allSats, primarySat, raan1, searchDate, primarySatID);
     } else {
       errorManagerInstance.error(new Error('Unknown orbit type!'), 'ProximityOps');
     }
@@ -1105,12 +1130,12 @@ export class ProximityOps extends KeepTrackPlugin {
     jumpToTca(new Date(event.date).getTime());
 
     // Set the secondary first so that the primary shows secondary info in the sat-info-box
-    this.selectSatManagerInstance.setSecondarySat(event.sat2Id);
-    this.selectSatManagerInstance.selectSat(event.sat1Id);
+    SatSelection.getInstance().setSecondary(event.sat2Id);
+    SatSelection.getInstance().select(event.sat1Id);
 
     const uiManagerInstance = ServiceLocator.getUiManager();
 
-    const primary = this.selectSatManagerInstance.primarySatObj as Satellite | null;
+    const primary = SatSelection.getInstance().primarySatObj as Satellite | null;
 
     if (!settingsManager.isOrbitCruncherInEcf && (primary?.perigee ?? 0) > 6000) {
       uiManagerInstance.toast(t7e('plugins.ProximityOps.geoOrbitsEcf'), ToastMsgType.normal);
@@ -1143,7 +1168,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * is turned off.
    */
   private useCurrentSatellite_(): void {
-    const satellite = this.selectSatManagerInstance.getSelectedSat() as Satellite;
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!satellite?.isSatellite()) {
       ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.noSatSelected'), ToastMsgType.caution, true);
@@ -1160,7 +1185,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * fills the NORAD ID, or a "not supported" note for VIMPEL objects.
    */
   private updateNoradId_() {
-    const satellite = PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat() as Satellite;
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!satellite?.isSatellite()) {
       return;

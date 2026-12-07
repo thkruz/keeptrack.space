@@ -534,16 +534,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     let isAnyRowVisible = false;
 
     menu.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
-      let anyVisible = false;
-
-      section.querySelectorAll<HTMLElement>('.switch.row').forEach((row) => {
-        const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
-
-        row.style.display = isMatch ? '' : 'none';
-        if (isMatch) {
-          anyVisible = true;
-        }
-      });
+      const anyVisible = this.filterSectionRows_(section, needle);
 
       section.style.display = anyVisible ? '' : 'none';
       isAnyRowVisible ||= anyVisible;
@@ -555,6 +546,22 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     if (noResults) {
       noResults.style.display = isAnyRowVisible ? 'none' : '';
     }
+  }
+
+  /** Shows or hides each toggle row in a section by the needle; returns true when any row stays visible. */
+  private filterSectionRows_(section: HTMLElement, needle: string): boolean {
+    let anyVisible = false;
+
+    section.querySelectorAll<HTMLElement>('.switch.row').forEach((row) => {
+      const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
+
+      row.style.display = isMatch ? '' : 'none';
+      if (isMatch) {
+        anyVisible = true;
+      }
+    });
+
+    return anyVisible;
   }
 
   private updateFilterUI_(): void {

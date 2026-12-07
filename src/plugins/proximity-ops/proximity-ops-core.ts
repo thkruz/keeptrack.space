@@ -260,6 +260,16 @@ export function partitionCoLocated(events: ProximityOpsEvent[]): { visible: Prox
 /** Half-width (ms) of the assessment window bracketing the approach for the Pc estimate. */
 const PC_WINDOW_MS = 5 * 60 * 1000;
 
+/** True when both satellites carry a full TLE pair. */
+function hasBothTles_(sat1: Satellite, sat2: Satellite): boolean {
+  return Boolean(sat1.tle1 && sat1.tle2 && sat2.tle1 && sat2.tle2);
+}
+
+/** The TLE lines that drive an object's covariance: its override when supplied, else its own. */
+function covarianceSource_(sat: Satellite, covarianceTles?: Record<string, CovarianceTleLines>): CovarianceTleLines {
+  return covarianceTles?.[String(sat.id)] ?? sat;
+}
+
 /**
  * Probability of collision for a single approach via ootk's ConjunctionAssessment.
  * Covariance is derived from each TLE (the same capped model the debris-screening
@@ -275,11 +285,11 @@ export function computeEventPc(
   confidenceLevel?: CovarianceConfidence,
   covarianceTles?: Record<string, CovarianceTleLines>
 ): number | null {
-  if (!confidenceLevel || !sat1.tle1 || !sat1.tle2 || !sat2.tle1 || !sat2.tle2) {
+  if (!confidenceLevel || !hasBothTles_(sat1, sat2)) {
     return null;
   }
-  const cov1 = covarianceTles?.[String(sat1.id)] ?? sat1;
-  const cov2 = covarianceTles?.[String(sat2.id)] ?? sat2;
+  const cov1 = covarianceSource_(sat1, covarianceTles);
+  const cov2 = covarianceSource_(sat2, covarianceTles);
 
   try {
     const assessment = new ConjunctionAssessment(
@@ -309,6 +319,43 @@ export function computeEventPc(
   }
 }
 
+type RpoSearchFn_ = (a: Satellite, b: Satellite) => ProximityOpsEvent;
+type RpoKeepFn_ = (res: ProximityOpsEvent, primarySat: Satellite, secondarySat: Satellite) => void;
+
+/** True when the unordered pair was already recorded in the shared accumulator. */
+function hasScreenedPair_(satPairs: number[][], primarySat: Satellite, secondarySat: Satellite): boolean {
+  return satPairs.some((pair) => (pair[0] === primarySat.id && pair[1] === secondarySat.id) || (pair[0] === secondarySat.id && pair[1] === primarySat.id));
+}
+
+/** Cheap orbital pre-filters (apogee/perigee gap, inclination match) before the expensive TCA search. */
+function passesAvaPrefilter_(primarySat: Satellite, secondarySat: Satellite, maxDis: number): boolean {
+  if (secondarySat.perigee - primarySat.apogee > maxDis || primarySat.perigee - secondarySat.apogee > maxDis) {
+    return false;
+  }
+
+  return Math.abs(primarySat.inclination - secondarySat.inclination) < 1;
+}
+
+/** Screens every unordered pair once, recording each in `satPairs` to avoid duplicate work across bins. */
+function screenAllPairs_(sats: Satellite[], satPairs: number[][], maxDis: number, search: RpoSearchFn_, keep: RpoKeepFn_): void {
+  sats.forEach((primarySat, i) => {
+    sats.slice(i + 1).forEach((secondarySat) => {
+      if (hasScreenedPair_(satPairs, primarySat, secondarySat)) {
+        return;
+      }
+
+      // Record the pair as processed to avoid duplicate work across bins.
+      satPairs.push([primarySat.id, secondarySat.id]);
+
+      if (!passesAvaPrefilter_(primarySat, secondarySat, maxDis)) {
+        return;
+      }
+
+      keep(search(primarySat, secondarySat), primarySat, secondarySat);
+    });
+  });
+}
+
 /**
  * Screen a list of satellites for close approaches within the distance/velocity
  * thresholds.
@@ -332,28 +379,7 @@ export function findRpoPairs(sats: Satellite[], params: RpoSearchParams, baseDat
   };
 
   if (isAva && satPairs) {
-    sats.forEach((primarySat, i) => {
-      sats.slice(i + 1).forEach((secondarySat) => {
-        const pairExists = satPairs.some((pair) => (pair[0] === primarySat.id && pair[1] === secondarySat.id) || (pair[0] === secondarySat.id && pair[1] === primarySat.id));
-
-        if (pairExists) {
-          return;
-        }
-
-        // Record the pair as processed to avoid duplicate work across bins.
-        satPairs.push([primarySat.id, secondarySat.id]);
-
-        // Cheap orbital pre-filters before the expensive per-pair TCA search.
-        if (secondarySat.perigee - primarySat.apogee > maxDis || primarySat.perigee - secondarySat.apogee > maxDis) {
-          return;
-        }
-        if (!(Math.abs(primarySat.inclination - secondarySat.inclination) < 1)) {
-          return;
-        }
-
-        keep(search(primarySat, secondarySat), primarySat, secondarySat);
-      });
-    });
+    screenAllPairs_(sats, satPairs, maxDis, search, keep);
   } else {
     const primarySat = sats[0];
     const secondaries = sats.slice(1);

@@ -183,19 +183,18 @@ export class CameraControlWidget {
   private checkIfNeedsFlipped_(axis: string | null): string | null {
     if (axis) {
       const camera = ServiceLocator.getMainCamera();
+      const flips: { axis: string; target: number; flipped: string; usesPitch?: boolean }[] = [
+        { axis: 'X', target: Math.PI / 2, flipped: '-X' },
+        { axis: '-X', target: -Math.PI / 2, flipped: 'X' },
+        { axis: 'Y', target: Math.PI, flipped: '-Y' },
+        { axis: '-Y', target: 0, flipped: 'Y' },
+        { axis: 'Z', target: Math.PI / 2, flipped: '-Z', usesPitch: true },
+        { axis: '-Z', target: -Math.PI / 2, flipped: 'Z', usesPitch: true },
+      ];
+      const match = flips.find((flip) => flip.axis === axis && (flip.usesPitch ? camera.state.camPitchTarget : camera.state.camYawTarget) === flip.target);
 
-      if (axis === 'X' && camera.state.camYawTarget === ((Math.PI / 2) as Radians)) {
-        return '-X';
-      } else if (axis === '-X' && camera.state.camYawTarget === ((-Math.PI / 2) as Radians)) {
-        return 'X';
-      } else if (axis === 'Y' && camera.state.camYawTarget === (Math.PI as Radians)) {
-        return '-Y';
-      } else if (axis === '-Y' && camera.state.camYawTarget === (0 as Radians)) {
-        return 'Y';
-      } else if (axis === 'Z' && camera.state.camPitchTarget === ((Math.PI / 2) as Radians)) {
-        return '-Z';
-      } else if (axis === '-Z' && camera.state.camPitchTarget === ((-Math.PI / 2) as Radians)) {
-        return 'Z';
+      if (match) {
+        return match.flipped;
       }
     }
 
@@ -449,9 +448,11 @@ export class CameraControlWidget {
     ctx.restore();
   }
 
-  // -- Main draw loop --
-
-  private draw_() {
+  /**
+   * Updates canvas visibility on transitions only.
+   * @returns true when the widget should be drawn
+   */
+  private syncWidgetVisibility_(): boolean {
     if (!settingsManager.drawCameraWidget || !this.ctx_) {
       // Only touch the DOM on a visibility transition; this runs every frame even when the widget is off.
       if (this.lastWidgetVisible_ !== false) {
@@ -460,15 +461,18 @@ export class CameraControlWidget {
         this.lastWidgetVisible_ = false;
       }
 
-      return;
+      return false;
     }
     if (this.lastWidgetVisible_ !== true) {
       this.canvas_.style.display = 'block';
       this.canvas_.style.pointerEvents = 'auto';
       this.lastWidgetVisible_ = true;
     }
-    this.ctx_.clearRect(0, 0, this.canvas_.width, this.canvas_.height);
 
+    return true;
+  }
+
+  private projectAxesWithDepth_(): AxisProjection[] {
     const camera = ServiceLocator.getMainCamera();
     const rotationMatrix = mat4.create();
 
@@ -502,6 +506,36 @@ export class CameraControlWidget {
     // Sort farthest first (back-to-front)
     axesWithDepth.sort((a, b) => b.depth - a.depth);
 
+    return axesWithDepth;
+  }
+
+  private drawAxisSphere_(axis: AxisProjection) {
+    const baseRadius = axis.isPositive ? this.posSphereRadius_ : this.negSphereRadius_;
+    const radius = baseRadius * axis.depthScale + (axis.isHovered ? this.hoverGrowth_ : 0);
+    const color = this.colors_[axis.axisName];
+
+    this.drawSphere_(axis.screenX, axis.screenY, radius, color, axis.depthOpacity, axis.isHovered);
+
+    // Labels only on positive axes when front-facing enough
+    if (axis.isPositive && axis.depthScale > 0.6) {
+      const label = axis.axisName;
+
+      this.drawLabel_(axis.screenX, axis.screenY, label, axis.depthOpacity);
+    }
+  }
+
+  // -- Main draw loop --
+
+  private draw_() {
+    const shouldDraw = this.syncWidgetVisibility_();
+
+    if (!shouldDraw || !this.ctx_) {
+      return;
+    }
+    this.ctx_.clearRect(0, 0, this.canvas_.width, this.canvas_.height);
+
+    const axesWithDepth = this.projectAxesWithDepth_();
+
     // 1. Background circle
     this.drawBackground_();
 
@@ -510,18 +544,7 @@ export class CameraControlWidget {
 
     // 3. Axis spheres (back-to-front)
     for (const axis of axesWithDepth) {
-      const baseRadius = axis.isPositive ? this.posSphereRadius_ : this.negSphereRadius_;
-      const radius = baseRadius * axis.depthScale + (axis.isHovered ? this.hoverGrowth_ : 0);
-      const color = this.colors_[axis.axisName];
-
-      this.drawSphere_(axis.screenX, axis.screenY, radius, color, axis.depthOpacity, axis.isHovered);
-
-      // Labels only on positive axes when front-facing enough
-      if (axis.isPositive && axis.depthScale > 0.6) {
-        const label = axis.axisName;
-
-        this.drawLabel_(axis.screenX, axis.screenY, label, axis.depthOpacity);
-      }
+      this.drawAxisSphere_(axis);
     }
   }
 }

@@ -65,6 +65,30 @@ const MASK_PAIR_RE = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/u;
 /** Pairs are separated by newlines or semicolons. */
 const MASK_SPLIT_RE = /[\r\n;]/u;
 
+/** One `az,el` pair, or null when it is malformed or out of range. */
+function parseMaskPair_(pair: string): { az: number; el: number } | null {
+  const match = MASK_PAIR_RE.exec(pair);
+  const az = match ? parseFloat(match[1]) : NaN;
+  const el = match ? parseFloat(match[2]) : NaN;
+
+  if (!match || az < 0 || az >= 360 || el < 0 || el > MAX_INTERPOLATED_MASK_EL) {
+    return null;
+  }
+
+  return { az, el };
+}
+
+function maskCountError_(count: number): 'maskTooMany' | 'maskTooFew' | null {
+  if (count > MAX_INTERPOLATED_MASK_VERTICES) {
+    return 'maskTooMany';
+  }
+  if (count < MIN_INTERPOLATED_MASK_VERTICES) {
+    return 'maskTooFew';
+  }
+
+  return null;
+}
+
 /**
  * Parse a pasted horizon mask into interpolated ootk {@link ElevationMask} vertices
  * (`startAz` = `stopAz` = az, `minEl` = el). Blank lines are ignored and blank text means
@@ -87,13 +111,14 @@ export function parseMask(text: string | undefined, isStep = false): ParsedMask 
       continue;
     }
 
-    const match = MASK_PAIR_RE.exec(pair);
-    const az = match ? parseFloat(match[1]) : NaN;
-    const el = match ? parseFloat(match[2]) : NaN;
+    const parsed = parseMaskPair_(pair);
 
-    if (!match || az < 0 || az >= 360 || el < 0 || el > MAX_INTERPOLATED_MASK_EL) {
+    if (!parsed) {
       return { masks: [], error: 'maskBadPair', badPair: pair };
     }
+
+    const { az, el } = parsed;
+
     if (seen.has(az)) {
       return { masks: [], error: 'maskDuplicateAz', badPair: pair };
     }
@@ -101,11 +126,10 @@ export function parseMask(text: string | undefined, isStep = false): ParsedMask 
     masks.push({ startAz: az as Degrees, stopAz: az as Degrees, minEl: el as Degrees });
   }
 
-  if (masks.length > MAX_INTERPOLATED_MASK_VERTICES) {
-    return { masks: [], error: 'maskTooMany', badPair: null };
-  }
-  if (masks.length < MIN_INTERPOLATED_MASK_VERTICES) {
-    return { masks: [], error: 'maskTooFew', badPair: null };
+  const countError = maskCountError_(masks.length);
+
+  if (countError) {
+    return { masks: [], error: countError, badPair: null };
   }
 
   if (isStep) {
@@ -175,6 +199,21 @@ export function mapSensorType(type: string): SpaceObjectType {
   }
 }
 
+/** Range checks run in this order; the first failing rule names the error. */
+const CUSTOM_SENSOR_RANGE_RULES: ReadonlyArray<readonly [string, (v: CustomSensorFormValues) => boolean]> = [
+  ['latRange', (v) => v.lat > 90 || v.lat < -90],
+  ['lonRange', (v) => v.lon > 180 || v.lon < -180],
+  ['altRange', (v) => v.alt < 0],
+  ['minAzRange', (v) => v.minAz < -360 || v.minAz > 360],
+  ['maxAzRange', (v) => v.maxAz < -360 || v.maxAz > 360],
+  ['minElRange', (v) => v.minEl < -90 || v.minEl > 90],
+  ['maxElRange', (v) => v.maxEl < -90 || v.maxEl > 90],
+  ['minRangeValue', (v) => v.minRng < 0],
+  ['maxRangeValue', (v) => v.maxRng < 0],
+  ['elOrder', (v) => v.minEl > v.maxEl],
+  ['rangeOrder', (v) => v.minRng > v.maxRng],
+];
+
 /**
  * Validate the parsed form values. Returns the locale error key of the first
  * failing rule, or `null` when every field is acceptable.
@@ -193,38 +232,10 @@ export function validateCustomSensor(values: CustomSensorFormValues): string | n
     }
   }
 
-  if (values.lat > 90 || values.lat < -90) {
-    return 'latRange';
-  }
-  if (values.lon > 180 || values.lon < -180) {
-    return 'lonRange';
-  }
-  if (values.alt < 0) {
-    return 'altRange';
-  }
-  if (values.minAz < -360 || values.minAz > 360) {
-    return 'minAzRange';
-  }
-  if (values.maxAz < -360 || values.maxAz > 360) {
-    return 'maxAzRange';
-  }
-  if (values.minEl < -90 || values.minEl > 90) {
-    return 'minElRange';
-  }
-  if (values.maxEl < -90 || values.maxEl > 90) {
-    return 'maxElRange';
-  }
-  if (values.minRng < 0) {
-    return 'minRangeValue';
-  }
-  if (values.maxRng < 0) {
-    return 'maxRangeValue';
-  }
-  if (values.minEl > values.maxEl) {
-    return 'elOrder';
-  }
-  if (values.minRng > values.maxRng) {
-    return 'rangeOrder';
+  const rangeError = CUSTOM_SENSOR_RANGE_RULES.find(([, isInvalid]) => isInvalid(values));
+
+  if (rangeError) {
+    return rangeError[0];
   }
 
   const zone = (values.timeZone ?? '').trim();

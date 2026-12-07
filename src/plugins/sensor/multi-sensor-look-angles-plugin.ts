@@ -5,8 +5,8 @@ import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -23,8 +23,7 @@ import tableRowsPng from '@public/img/icons/table-rows.png';
 import { sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { SensorManager } from '../../app/sensors/sensorManager';
 import { ClickDragOptions, fileExcelPng, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { compactUtcStamp, roundOrNull } from './look-angles-plugin';
+import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 
 /** Shorthand for this plugin's locale keys. */
@@ -33,8 +32,7 @@ const l = (key: string): string => t7e(`plugins.MultiSensorLookAnglesPlugin.${ke
 export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   readonly id = 'MultiSensorLookAnglesPlugin';
   private lastActionKey_ = '';
-  dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
   // combine sensorListSsn, sesnorListLeoLabs, and SensorListRus
   private readonly sensorList_: DetailedSensor[] = [];
   isRequireSatelliteSelected = true;
@@ -49,7 +47,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
     this.sensorList_ = sensorGroups
       .map((group) => group.list)
       .flat()
@@ -71,7 +68,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   }
 
   bottomIconCallback: () => void = () => {
-    const sat = this.selectSatManager_?.getSelectedSat();
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!sat?.isSatellite()) {
       return;
@@ -116,7 +113,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
 
     ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
-    const sccNum6 = (this.selectSatManager_?.getSelectedSat() as Satellite | undefined)?.sccNum6 ?? '000000';
+    const sccNum6 = (FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite | undefined)?.sccNum6 ?? '000000';
     const { rows, fileName } = MultiSensorLookAnglesPlugin.buildExport_(lastArray, sccNum6);
 
     this.exportXlsx_(rows, fileName);
@@ -205,7 +202,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
-      const sat = this.selectSatManager_?.getSelectedSat();
+      const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
       if (!sat?.isSatellite()) {
         return;
@@ -237,60 +234,168 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     if (this.isMenuButtonActive) {
       if (sat) {
         showLoading(() => {
-          // TODO: This should be a class property that persists between refreshes
-          const sensorListDom = getEl('multi-sensor-look-angles-sensor-list');
-
-          if (!sensorListDom) {
-            errorManagerInstance.warn(l('msgs.sensorListMissing'));
-
-            return;
-          }
-
-          sensorListDom.innerHTML = '';
-
-          const allSensors: DetailedSensor[] = [];
-
-          for (const sensor of this.getSelectableSensors_()) {
-            if (!sensor.objName) {
-              continue;
-            }
-
-            const sensorButton = document.createElement('button');
-
-            sensorButton.type = 'button';
-            sensorButton.classList.add('msla-sensor-toggle', 'waves-effect');
-            sensorButton.classList.add(this.disabledSensors_.includes(sensor) ? 'is-off' : 'is-on');
-
-            allSensors.push(sensor);
-
-            sensorButton.innerText = sensor.uiName ?? sensor.shortName ?? sensor.objName;
-            sensorButton.addEventListener('click', () => {
-              if (sensorButton.classList.contains('is-off')) {
-                sensorButton.classList.remove('is-off');
-                sensorButton.classList.add('is-on');
-                this.disabledSensors_.splice(this.disabledSensors_.indexOf(sensor), 1);
-                ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-              } else {
-                sensorButton.classList.add('is-off');
-                sensorButton.classList.remove('is-on');
-                this.disabledSensors_.push(sensor);
-                ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-              }
-
-              this.getlookanglesMultiSite_(
-                sat,
-                allSensors.filter((s) => !this.disabledSensors_.includes(s))
-              );
-            });
-            sensorListDom.appendChild(sensorButton);
-            sensorListDom.appendChild(document.createTextNode(' '));
-          }
-
-          this.getlookanglesMultiSite_(
-            sat,
-            allSensors.filter((s) => !this.disabledSensors_.includes(s))
-          );
+          this.rebuildSensorList_(sat);
         });
+      }
+    }
+  }
+
+  private rebuildSensorList_(sat: Satellite): void {
+    // TODO: This should be a class property that persists between refreshes
+    const sensorListDom = getEl('multi-sensor-look-angles-sensor-list');
+
+    if (!sensorListDom) {
+      errorManagerInstance.warn(l('msgs.sensorListMissing'));
+
+      return;
+    }
+
+    sensorListDom.innerHTML = '';
+
+    const allSensors: DetailedSensor[] = [];
+
+    for (const sensor of this.getSelectableSensors_()) {
+      if (!sensor.objName) {
+        continue;
+      }
+
+      const sensorButton = document.createElement('button');
+
+      sensorButton.type = 'button';
+      sensorButton.classList.add('msla-sensor-toggle', 'waves-effect');
+      sensorButton.classList.add(this.disabledSensors_.includes(sensor) ? 'is-off' : 'is-on');
+
+      allSensors.push(sensor);
+
+      sensorButton.innerText = sensor.uiName ?? sensor.shortName ?? sensor.objName;
+      sensorButton.addEventListener('click', () => {
+        this.toggleSensorButton_(sensorButton, sensor);
+
+        this.getlookanglesMultiSite_(
+          sat,
+          allSensors.filter((s) => !this.disabledSensors_.includes(s))
+        );
+      });
+      sensorListDom.appendChild(sensorButton);
+      sensorListDom.appendChild(document.createTextNode(' '));
+    }
+
+    this.getlookanglesMultiSite_(
+      sat,
+      allSensors.filter((s) => !this.disabledSensors_.includes(s))
+    );
+  }
+
+  private toggleSensorButton_(sensorButton: HTMLButtonElement, sensor: DetailedSensor): void {
+    if (sensorButton.classList.contains('is-off')) {
+      sensorButton.classList.remove('is-off');
+      sensorButton.classList.add('is-on');
+      this.disabledSensors_.splice(this.disabledSensors_.indexOf(sensor), 1);
+      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    } else {
+      sensorButton.classList.add('is-off');
+      sensorButton.classList.remove('is-on');
+      this.disabledSensors_.push(sensor);
+      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    }
+  }
+
+  private static estimateOrbit_(sat: Satellite, satrec: Satellite['satrec'] | null): { orbitalPeriod: number; isHighOrbit: boolean } {
+    if (satrec) {
+      return { orbitalPeriod: MINUTES_PER_DAY / ((satrec.no * MINUTES_PER_DAY) / TAU), isHighOrbit: sat.semiMajorAxis > 30000 };
+    }
+
+    // Estimate from current position magnitude
+    const pos = (sat as unknown as OemSatellite).position;
+    const r = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
+
+    return { orbitalPeriod: (TAU * Math.sqrt((r * r * r) / 398600.4418)) / 60, isHighOrbit: r > 30000 }; // minutes
+  }
+
+  /** One OEM sample: null outside the ephemeris range, an empty-time pass when not in view. */
+  private static sampleOem_(oemSat: OemSatellite, now: Date, sensor: DetailedSensor): TearrData | null {
+    const rae = oemSat.getRae(now, sensor);
+
+    if (!rae) {
+      return null;
+    }
+    if (SatMath.checkIsInView(sensor, rae)) {
+      return {
+        time: now.toISOString(),
+        el: rae.el,
+        az: rae.az,
+        rng: rae.rng,
+        objName: sensor.objName ?? '',
+      };
+    }
+
+    return {
+      time: '',
+      el: <Degrees>0,
+      az: <Degrees>0,
+      rng: <Kilometers>0,
+      objName: '',
+    };
+  }
+
+  private static annotatePass_(multiSitePass: TearrData, sat: Satellite, isOemSat: boolean, now: Date, sensor: DetailedSensor): void {
+    // Geometric state: the pass is above the horizon / in the sensor's field of view
+    multiSitePass.visible = true;
+
+    // Lighting uses the satellite position propagated to this row's time, not the cached current one
+    const satPos = isOemSat ? (sat as unknown as OemSatellite).eci(now)?.position : SatMath.getEci(sat, now).position;
+    const lighting = SensorMath.getLightingState(satPos as TemeVec3 | undefined, sensor, now);
+
+    multiSitePass.sunlit = lighting.sunlit;
+    if (SensorMath.isOpticalSensor(sensor)) {
+      multiSitePass.opticalVisible = SensorMath.getOpticalVerdict(true, lighting);
+    }
+  }
+
+  /** Skip if satellite is above the max range of the sensor (not applicable for OEM satellites without perigee). */
+  private static isBeyondSensorRange_(sat: Satellite, sensor: DetailedSensor, isOemSat: boolean): boolean {
+    return !isOemSat && sensor.maxRng < sat.perigee && (!sensor.maxRng2 || sensor.maxRng2 < sat.perigee);
+  }
+
+  private scanSensor_(
+    sat: Satellite,
+    sensor: DetailedSensor,
+    {
+      isOemSat,
+      satrec,
+      maxSeconds,
+      orbitalPeriod,
+      isHighOrbit,
+    }: { isOemSat: boolean; satrec: Satellite['satrec'] | null; maxSeconds: number; orbitalPeriod: number; isHighOrbit: boolean },
+    multiSiteArray: TearrData[]
+  ): void {
+    const timeManagerInstance = ServiceLocator.getTimeManager();
+
+    SensorManager.updateSensorUiStyling([sensor]);
+    let offset = 0;
+
+    for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
+      offset = i * 1000; // Offset in seconds (msec * 1000)
+      const now = timeManagerInstance.getOffsetTimeObj(offset);
+
+      const multiSitePass = isOemSat
+        ? MultiSensorLookAnglesPlugin.sampleOem_(sat as unknown as OemSatellite, now, sensor)
+        : MultiSensorLookAnglesPlugin.propagateMultiSite_(now, satrec!, sensor);
+
+      if (!multiSitePass) {
+        continue; // outside ephemeris range
+      }
+
+      if (multiSitePass.time !== '') {
+        MultiSensorLookAnglesPlugin.annotatePass_(multiSitePass, sat, isOemSat, now, sensor);
+        multiSiteArray.push(multiSitePass);
+
+        // Jump ahead to avoid redundant calculations within the same pass
+        if (isHighOrbit) {
+          i += orbitalPeriod * 60 * 0.1;
+        } else {
+          i += orbitalPeriod * 60 * 0.75;
+        }
       }
     }
   }
@@ -318,93 +423,19 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
 
     // Estimate orbital period for skip-ahead optimization
-    let orbitalPeriod: number;
-    let isHighOrbit: boolean;
-
-    if (satrec) {
-      orbitalPeriod = MINUTES_PER_DAY / ((satrec.no * MINUTES_PER_DAY) / TAU);
-      isHighOrbit = sat.semiMajorAxis > 30000;
-    } else {
-      // Estimate from current position magnitude
-      const pos = (sat as unknown as OemSatellite).position;
-      const r = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
-
-      orbitalPeriod = (TAU * Math.sqrt((r * r * r) / 398600.4418)) / 60; // minutes
-      isHighOrbit = r > 30000;
-    }
+    const { orbitalPeriod, isHighOrbit } = MultiSensorLookAnglesPlugin.estimateOrbit_(sat, satrec);
 
     // Cap loop to OEM ephemeris end time so we don't propagate beyond available data
-    const maxSeconds = isOemSat
-      ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
-      : this.lengthOfLookAngles_ * 24 * 60 * 60;
+    const maxSeconds = lookSpanSeconds(sat, isOemSat, timeManagerInstance, this.lengthOfLookAngles_);
 
     const multiSiteArray = <TearrData[]>[];
 
     for (const sensor of sensors) {
-      // Skip if satellite is above the max range of the sensor (not applicable for OEM satellites without perigee)
-      if (!isOemSat && sensor.maxRng < sat.perigee && (!sensor.maxRng2 || sensor.maxRng2 < sat.perigee)) {
+      if (MultiSensorLookAnglesPlugin.isBeyondSensorRange_(sat, sensor, isOemSat)) {
         continue;
       }
 
-      SensorManager.updateSensorUiStyling([sensor]);
-      let offset = 0;
-
-      for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
-        offset = i * 1000; // Offset in seconds (msec * 1000)
-        const now = timeManagerInstance.getOffsetTimeObj(offset);
-
-        let multiSitePass: TearrData;
-
-        if (isOemSat) {
-          const oemSat = sat as unknown as OemSatellite;
-          const rae = oemSat.getRae(now, sensor);
-
-          if (!rae) {
-            continue; // outside ephemeris range
-          }
-          if (SatMath.checkIsInView(sensor, rae)) {
-            multiSitePass = {
-              time: now.toISOString(),
-              el: rae.el,
-              az: rae.az,
-              rng: rae.rng,
-              objName: sensor.objName ?? '',
-            };
-          } else {
-            multiSitePass = {
-              time: '',
-              el: <Degrees>0,
-              az: <Degrees>0,
-              rng: <Kilometers>0,
-              objName: '',
-            };
-          }
-        } else {
-          multiSitePass = MultiSensorLookAnglesPlugin.propagateMultiSite_(now, satrec!, sensor);
-        }
-
-        if (multiSitePass.time !== '') {
-          // Geometric state: the pass is above the horizon / in the sensor's field of view
-          multiSitePass.visible = true;
-
-          // Lighting uses the satellite position propagated to this row's time, not the cached current one
-          const satPos = isOemSat ? (sat as unknown as OemSatellite).eci(now)?.position : SatMath.getEci(sat, now).position;
-          const lighting = SensorMath.getLightingState(satPos as TemeVec3 | undefined, sensor, now);
-
-          multiSitePass.sunlit = lighting.sunlit;
-          if (SensorMath.isOpticalSensor(sensor)) {
-            multiSitePass.opticalVisible = SensorMath.getOpticalVerdict(true, lighting);
-          }
-          multiSiteArray.push(multiSitePass);
-
-          // Jump ahead to avoid redundant calculations within the same pass
-          if (isHighOrbit) {
-            i += orbitalPeriod * 60 * 0.1;
-          } else {
-            i += orbitalPeriod * 60 * 0.75;
-          }
-        }
-      }
+      this.scanSensor_(sat, sensor, { isOemSat, satrec, maxSeconds, orbitalPeriod, isHighOrbit }, multiSiteArray);
     }
 
     multiSiteArray.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
@@ -419,6 +450,10 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     this.populateMultiSiteTable_(multiSiteArray, sensors);
 
+    this.emitMultiSiteUsed_(sat, sensors);
+  }
+
+  private emitMultiSiteUsed_(sat: Satellite, sensors: DetailedSensor[]): void {
     // Achievement signal: multi-site look angles computed. Once per sat + sensor set.
     const key = `${sat.id}|${sensors.map((s) => s.objName).join(',')}`;
 
@@ -468,41 +503,11 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     const tbl = <HTMLTableElement>getEl('multi-sensor-look-angles-table'); // Identify the table to update
 
     tbl.innerHTML = ''; // Clear the table from old object data
-    let tr = tbl.insertRow();
-
-    tr.classList.add('msla-table-header');
-    let tdT = tr.insertCell();
-
-    tdT.appendChild(document.createTextNode(l('table.time')));
-    let tdE = tr.insertCell();
-
-    tdE.appendChild(document.createTextNode(l('table.el')));
-    let tdA = tr.insertCell();
-
-    tdA.appendChild(document.createTextNode(l('table.az')));
-    let tdR = tr.insertCell();
-
-    tdR.appendChild(document.createTextNode(l('table.rng')));
-    let tdS = tr.insertCell();
-
-    tdS.appendChild(document.createTextNode(l('table.sensor')));
-    let tdV = tr.insertCell();
-
-    tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit for every row; the optical verdict only when an optical or observer sensor is among the sites
     const showOptical = sensors.some((s) => SensorMath.isOpticalSensor(s));
 
-    tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
-    if (showOptical) {
-      tr.insertCell().appendChild(document.createTextNode(l('table.optical')));
-    }
-
-    const note = getEl('multi-sensor-look-angles-optical-note', true);
-
-    if (note) {
-      note.textContent = showOptical ? l('msgs.opticalNote').replace('{limit}', String(SensorMath.SITE_DARK_SUN_EL_DEG)) : '';
-      note.style.display = showOptical ? '' : 'none';
-    }
+    MultiSensorLookAnglesPlugin.addHeaderRow_(tbl, showOptical);
+    MultiSensorLookAnglesPlugin.updateOpticalNote_(showOptical);
 
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
@@ -512,32 +517,8 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
       if (!sensor) {
         continue;
       }
-      tr = tbl.insertRow();
-      tr.setAttribute('class', 'link');
-      tdT = tr.insertCell();
-      tdT.appendChild(document.createTextNode(dateFormat(entry.time, 'isoDateTime', true)));
-      tdE = tr.insertCell();
-      tdE.appendChild(document.createTextNode(entry.el?.toFixed(1) ?? l('msgs.na')));
-      tdA = tr.insertCell();
-      tdA.appendChild(document.createTextNode(entry.az?.toFixed(0) ?? l('msgs.na')));
-      tdR = tr.insertCell();
-      tdR.appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? l('msgs.na')));
-      tdS = tr.insertCell();
-      tdS.appendChild(document.createTextNode(sensor.uiName ?? sensor.shortName ?? sensor.objName ?? ''));
-      tdV = tr.insertCell();
-      MultiSensorLookAnglesPlugin.appendVerdictCell_(tdV, entry.visible === true, l('msgs.yes'), l('msgs.no'));
-      if (typeof entry.sunlit !== 'boolean') {
-        tr.insertCell().appendChild(document.createTextNode('-'));
-      } else {
-        MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.sunlit, l('msgs.yes'), l('msgs.eclipsed'));
-      }
-      if (showOptical) {
-        if (typeof entry.opticalVisible === 'boolean') {
-          MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.opticalVisible, l('msgs.yes'), l('msgs.no'));
-        } else {
-          tr.insertCell().appendChild(document.createTextNode('-'));
-        }
-      }
+      const tr = MultiSensorLookAnglesPlugin.addPassRow_(tbl, entry, sensor, showOptical);
+
       tr.addEventListener('click', () => {
         timeManagerInstance.changeSimulationTime(new Date(entry.time).getTime());
         sensorManagerInstance.setSensor(sensor, sensor.sensorId);
@@ -551,6 +532,61 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
       td.colSpan = showOptical ? 8 : 7;
       td.appendChild(document.createTextNode(l('msgs.notVisible').replace('{hours}', searchLength)));
+    }
+  }
+
+  private static addHeaderRow_(tbl: HTMLTableElement, showOptical: boolean): void {
+    const tr = tbl.insertRow();
+
+    tr.classList.add('msla-table-header');
+    for (const key of ['table.time', 'table.el', 'table.az', 'table.rng', 'table.sensor', 'table.visible', 'table.sunlit']) {
+      tr.insertCell().appendChild(document.createTextNode(l(key as Parameters<typeof l>[0])));
+    }
+    if (showOptical) {
+      tr.insertCell().appendChild(document.createTextNode(l('table.optical')));
+    }
+  }
+
+  private static updateOpticalNote_(showOptical: boolean): void {
+    const note = getEl('multi-sensor-look-angles-optical-note', true);
+
+    if (note) {
+      note.textContent = showOptical ? l('msgs.opticalNote').replace('{limit}', String(SensorMath.SITE_DARK_SUN_EL_DEG)) : '';
+      note.style.display = showOptical ? '' : 'none';
+    }
+  }
+
+  private static addPassRow_(tbl: HTMLTableElement, entry: TearrData, sensor: DetailedSensor, showOptical: boolean): HTMLTableRowElement {
+    const tr = tbl.insertRow();
+
+    tr.setAttribute('class', 'link');
+    tr.insertCell().appendChild(document.createTextNode(dateFormat(entry.time, 'isoDateTime', true)));
+    MultiSensorLookAnglesPlugin.appendMeasureCells_(tr, entry);
+    tr.insertCell().appendChild(document.createTextNode(sensor.uiName ?? sensor.shortName ?? sensor.objName ?? ''));
+    MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.visible === true, l('msgs.yes'), l('msgs.no'));
+    MultiSensorLookAnglesPlugin.appendLightingCells_(tr, entry, showOptical);
+
+    return tr;
+  }
+
+  private static appendMeasureCells_(tr: HTMLTableRowElement, entry: TearrData): void {
+    tr.insertCell().appendChild(document.createTextNode(entry.el?.toFixed(1) ?? l('msgs.na')));
+    tr.insertCell().appendChild(document.createTextNode(entry.az?.toFixed(0) ?? l('msgs.na')));
+    tr.insertCell().appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? l('msgs.na')));
+  }
+
+  private static appendLightingCells_(tr: HTMLTableRowElement, entry: TearrData, showOptical: boolean): void {
+    if (typeof entry.sunlit !== 'boolean') {
+      tr.insertCell().appendChild(document.createTextNode('-'));
+    } else {
+      MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.sunlit, l('msgs.yes'), l('msgs.eclipsed'));
+    }
+    if (showOptical) {
+      if (typeof entry.opticalVisible === 'boolean') {
+        MultiSensorLookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.opticalVisible, l('msgs.yes'), l('msgs.no'));
+      } else {
+        tr.insertCell().appendChild(document.createTextNode('-'));
+      }
     }
   }
 

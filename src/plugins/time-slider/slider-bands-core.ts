@@ -87,6 +87,37 @@ const edgeMs_ = (a: EclipseSample, b: EclipseSample): number => {
   return (a.ms + b.ms) / 2;
 };
 
+/** Index of the last sample in the run of equal status starting at i. */
+const shadowRunEnd_ = (samples: EclipseSample[], i: number, status: SunStatus): number => {
+  let j = i;
+
+  while (j + 1 < samples.length && samples[j + 1].status === status) {
+    j++;
+  }
+
+  return j;
+};
+
+/** The band for the shadow run samples[i..j] clipped to the window, or null when it has no width. */
+const shadowBand_ = (samples: EclipseSample[], i: number, j: number, windowStartMs: number, span: number): Band | null => {
+  const status = samples[i].status;
+  const startMs = i === 0 ? samples[0].ms : edgeMs_(samples[i - 1], samples[i]);
+  const endMs = j === samples.length - 1 ? samples[j].ms : edgeMs_(samples[j], samples[j + 1]);
+  const startFrac = clamp01_((startMs - windowStartMs) / span);
+  const endFrac = clamp01_((endMs - windowStartMs) / span);
+
+  if (endFrac > startFrac) {
+    return {
+      startFrac,
+      endFrac,
+      alpha: status === SunStatus.UMBRAL ? UMBRA_ALPHA : PENUMBRA_ALPHA,
+      kind: status === SunStatus.UMBRAL ? 'umbra' : 'penumbra',
+    };
+  }
+
+  return null;
+};
+
 /**
  * Turn time-ordered samples into one band per contiguous umbra or penumbra run,
  * clipped to the window. Edges between samples sit at the midpoint (or the
@@ -111,23 +142,11 @@ export const eclipseBands = (samples: EclipseSample[], windowStartMs: number, wi
       i++;
       continue;
     }
-    let j = i;
+    const j = shadowRunEnd_(samples, i, status);
+    const band = shadowBand_(samples, i, j, windowStartMs, span);
 
-    while (j + 1 < samples.length && samples[j + 1].status === status) {
-      j++;
-    }
-    const startMs = i === 0 ? samples[0].ms : edgeMs_(samples[i - 1], samples[i]);
-    const endMs = j === samples.length - 1 ? samples[j].ms : edgeMs_(samples[j], samples[j + 1]);
-    const startFrac = clamp01_((startMs - windowStartMs) / span);
-    const endFrac = clamp01_((endMs - windowStartMs) / span);
-
-    if (endFrac > startFrac) {
-      bands.push({
-        startFrac,
-        endFrac,
-        alpha: status === SunStatus.UMBRAL ? UMBRA_ALPHA : PENUMBRA_ALPHA,
-        kind: status === SunStatus.UMBRAL ? 'umbra' : 'penumbra',
-      });
+    if (band) {
+      bands.push(band);
     }
     i = j + 1;
   }

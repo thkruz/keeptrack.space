@@ -27,7 +27,7 @@ describe('TimeSlider behavior', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
 
-  const setScenario = (scenario: unknown) => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ scenario } as never);
+  const setScenario = (scenario: unknown) => vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ scenario } as never);
 
   beforeEach(() => {
     setupStandardEnvironment([ScenarioManagementPlugin, TopMenu]);

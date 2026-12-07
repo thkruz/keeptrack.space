@@ -22,7 +22,11 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { WatchlistDelegate, WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -53,21 +57,30 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { IContextMenuConfig, IHelpConfig, IKeyboardShortcut, ISettingsContribution, ISettingsContributor, RmbMenuContext } from '../../engine/plugins/core/plugin-capabilities';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
+import {
+  ICommandPaletteCapable,
+  ICommandPaletteCommand,
+  IContextMenuConfig,
+  IHelpConfig,
+  IKeyboardShortcut,
+  ISettingsContribution,
+  ISettingsContributor,
+  RmbMenuContext,
+} from '../../engine/plugins/core/plugin-capabilities';
 import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { TopMenu } from '../top-menu/top-menu';
 import './watchlist.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 
 export interface UpdateWatchlistParams {
   updateWatchlistList?: { id: number; inView: boolean }[];
   isSkipSearch?: boolean;
 }
 
-export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor {
+export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable, WatchlistDelegate {
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
+  optionalDependencies_ = ['SatInfoBox'];
 
   private static tRmb_(key: string): string {
     return t7e(`plugins.WatchlistPlugin.rmbMenu.${key}` as Parameters<typeof t7e>[0]);
@@ -201,6 +214,31 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     };
   }
 
+  getCommandPaletteCommands(): ICommandPaletteCommand[] {
+    const label = (key: string) => t7e(`plugins.WatchlistPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
+    const category = t7e('plugins.WatchlistPlugin.title' as Parameters<typeof t7e>[0]);
+    const selectedSat = () => FocusTarget.getInstance().primaryId;
+
+    return [
+      {
+        id: 'WatchlistPlugin.addSelected',
+        label: label('addSelectedCmd'),
+        category,
+        keywords: ['watch', 'bookmark', 'track'],
+        isAvailable: () => selectedSat() !== -1,
+        callback: () => this.addSat(selectedSat()),
+      },
+      {
+        id: 'WatchlistPlugin.clear',
+        label: label('clearList'),
+        category,
+        keywords: ['watch', 'remove', 'empty'],
+        isAvailable: () => this.watchlistList.length > 0,
+        callback: () => this.onClearClicked_(),
+      },
+    ];
+  }
+
   getKeyboardShortcuts(): IKeyboardShortcut[] {
     return [
       {
@@ -310,7 +348,21 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   };
 
   isFilterActive = false;
-  watchlistList: { id: number; inView: boolean }[] = [];
+  /** The active list lives in WatchlistStore; this accessor forwards for the code that still reads it here. */
+  get watchlistList(): WatchlistEntry[] {
+    return WatchlistStore.getInstance().entries;
+  }
+
+  set watchlistList(entries: WatchlistEntry[]) {
+    WatchlistStore.getInstance().setEntries(entries);
+  }
+
+  constructor() {
+    super();
+    // A new plugin instance is a fresh boot: start with an empty list and become the store's editor.
+    WatchlistStore.getInstance().setEntries([]);
+    WatchlistStore.getInstance().attach(this);
+  }
 
   /**
    * Centralized filter state management. Syncs the secondary menu checkbox,
@@ -398,7 +450,18 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   addJs(): void {
     super.addJs();
 
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    // The engine labels watched objects and draws orbits above the sensor for them. The getter stays live
+    // because setEntries (including the Pro subclass's list switch) replaces the array.
+    const plugin = this;
+
+    FeatureProviders.setWatchedObjects({
+      get entries() {
+        return plugin.watchlistList;
+      },
+      hasAnyInView: () => this.hasAnyInView(),
+    });
+
+    const satInfoBoxPlugin = this.optionalPlugin_('SatInfoBox')!;
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, () => {
       const toggleEl = getEl(this.EL.WATCHLIST_TOGGLE);
@@ -478,7 +541,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   protected addRemoveWatchlist_() {
-    const id = PluginRegistry.getPlugin(SelectSatManager)!.selectedSat;
+    const id = FocusTarget.getInstance().primaryId;
 
     ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
     if (this.isOnWatchlist(id)) {
@@ -591,6 +654,30 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     // in sideMenuSecondaryHtml as kt-section cards; the wrapper is generated).
     getEl('watchlist-menu-secondary')?.classList.add('kt-ui-v13');
 
+    this.bindSecondaryMenu_();
+
+    // Add button selected on watchlist menu
+    getEl('watchlist-add')?.addEventListener('click', () => {
+      this.onAddEvent_();
+    });
+    // Enter pressed/selected on watchlist menu
+    getEl('watchlist-content')?.addEventListener('submit', (evt: Event) => {
+      evt.preventDefault();
+      this.onAddEvent_();
+    });
+
+    this.bindListClick_();
+
+    if (this.watchlistList.length > 0) {
+      showEl('top-menu-watchlist-li');
+    } else {
+      hideEl('top-menu-watchlist-li');
+    }
+
+    this.bindFileActions_();
+  }
+
+  private bindSecondaryMenu_(): void {
     // Secondary menu: Hide non-watchlist objects toggle
     getEl('watchlist-hide-others')?.addEventListener('change', () => {
       const isChecked = (<HTMLInputElement>getEl('watchlist-hide-others')).checked;
@@ -610,47 +697,39 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     getEl('watchlist-label-off')?.addEventListener('change', () => {
       settingsManager.satLabelMode = SatLabelMode.OFF;
     });
+  }
 
-    // Add button selected on watchlist menu
-    getEl('watchlist-add')?.addEventListener('click', () => {
-      this.onAddEvent_();
-    });
-    // Enter pressed/selected on watchlist menu
-    getEl('watchlist-content')?.addEventListener('submit', (evt: Event) => {
-      evt.preventDefault();
-      this.onAddEvent_();
-    });
-
+  private bindListClick_(): void {
     // Remove button selected on watchlist menu
     getEl('watchlist-list')?.addEventListener('click', (evt: Event) => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-      const target = <HTMLElement>evt.target;
-
-      if (target.classList.contains('sat-name')) {
-        const satName = target.dataset.satName;
-
-        if (satName) {
-          this.selectSat(parseInt(satName, 10));
-        } else {
-          errorManagerInstance.debug('sat-name is null');
-        }
-      } else if (target.classList.contains('watchlist-remove')) {
-        const satId = target.dataset.satId;
-
-        if (satId) {
-          this.removeSat(parseInt(satId, 10));
-        } else {
-          errorManagerInstance.debug('sat-id is null');
-        }
-      }
+      this.onListClick_(evt);
     });
+  }
 
-    if (this.watchlistList.length > 0) {
-      showEl('top-menu-watchlist-li');
-    } else {
-      hideEl('top-menu-watchlist-li');
+  private onListClick_(evt: Event): void {
+    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    const target = <HTMLElement>evt.target;
+
+    if (target.classList.contains('sat-name')) {
+      const satName = target.dataset.satName;
+
+      if (satName) {
+        this.selectSat(parseInt(satName, 10));
+      } else {
+        errorManagerInstance.debug('sat-name is null');
+      }
+    } else if (target.classList.contains('watchlist-remove')) {
+      const satId = target.dataset.satId;
+
+      if (satId) {
+        this.removeSat(parseInt(satId, 10));
+      } else {
+        errorManagerInstance.debug('sat-id is null');
+      }
     }
+  }
 
+  private bindFileActions_(): void {
     getEl('watchlist-save')?.addEventListener('click', (evt: Event) => {
       this.onSaveClicked_(evt);
     });
@@ -664,6 +743,10 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       this.onClearClicked_();
     });
 
+    this.bindFileOpen_();
+  }
+
+  private bindFileOpen_(): void {
     getEl('watchlist-open')?.addEventListener('click', () => {
       ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
       getEl('watchlist-file')?.click();
@@ -691,12 +774,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     if (!this.watchlistList) {
       return;
     }
-    // A null flag means "never touched"; any earlier value counts as a change
-    if (this.isWatchlistChanged === null) {
-      this.isWatchlistChanged = false;
-    } else {
-      this.isWatchlistChanged = true;
-    }
+    this.markWatchlistChanged_();
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // Drop entries whose satellite is no longer in the catalog. Filtering up
@@ -704,34 +782,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     // entry immediately after every removed one.
     this.watchlistList = this.watchlistList.filter(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY) !== null);
 
-    let watchlistListHTML = '';
-
-    const referenceMs = ServiceLocator.getTimeManager()?.simulationTimeObj?.getTime() ?? Date.now();
-    const staleHours = getStaleGpThresholdHours();
-
-    for (const { id } of this.watchlistList) {
-      const sat = catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)!;
-      const age = gpAgeHours(gpEpochMs(sat.epochYear, sat.epochDay), referenceMs);
-      const staleClass = isGpStale(age, staleHours) ? ' watchlist-age-stale' : '';
-      const ageText = age === null ? '' : `${formatGpAge(age, staleHours).replace('STALE', t7e('plugins.WatchlistPlugin.stale.marker'))}`;
-      const ageTip = staleClass ? ` kt-tooltip="${t7e('plugins.WatchlistPlugin.stale.tooltip').replace('{hours}', String(staleHours))}"` : '';
-
-      watchlistListHTML += `
-        <div class="row">
-          <div class="col s3 m3 l3">
-            <span class="sat-sccnum" data-sat-sccnum="${sat.id}" style="cursor: pointer;">${sat.sccNum}</span>
-          </div>
-          <div class="col s5 m5 l5">
-             <span class="sat-name" data-sat-name="${sat.id}" style="cursor: pointer;">${sat.name || t7e('Common.unknown')}</span>
-          </div>
-          <div class="col s2 m2 l2">
-            <span class="watchlist-age${staleClass}" data-sat-age="${sat.id}"${ageTip}>${ageText}</span>
-          </div>
-          <div class="col s2 m2 l2 center-align remove-icon">
-            <img class="watchlist-remove" data-sat-id="${sat.id}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
-          </div>
-        </div>`;
-    }
+    const watchlistListHTML = this.renderWatchlistRows_(catalogManagerInstance);
 
     const watchlistElement = getEl('watchlist-list');
 
@@ -743,11 +794,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
 
-    if (this.watchlistList.length > 0) {
-      showEl('top-menu-watchlist-li');
-    } else {
-      hideEl('top-menu-watchlist-li');
-    }
+    this.updateTopMenuEntry_();
 
     if (!isSkipSearch || this.isFilterActive) {
       ServiceLocator.getUiManager().doSearch(watchlistString, true);
@@ -756,14 +803,67 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     colorSchemeManager.calculateColorBuffers(true); // force color recalc
 
-    PersistenceManager.getInstance().saveItem(StorageKey.WATCHLIST_LIST, this.serialize());
+    WatchlistStore.getInstance().persist();
+  }
+
+  private markWatchlistChanged_(): void {
+    // A null flag means "never touched"; any earlier value counts as a change
+    if (this.isWatchlistChanged === null) {
+      this.isWatchlistChanged = false;
+    } else {
+      this.isWatchlistChanged = true;
+    }
+  }
+
+  private renderWatchlistRows_(catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): string {
+    let watchlistListHTML = '';
+
+    const referenceMs = ServiceLocator.getTimeManager()?.simulationTimeObj?.getTime() ?? Date.now();
+    const staleHours = getStaleGpThresholdHours();
+
+    for (const { id } of this.watchlistList) {
+      const sat = catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)!;
+
+      watchlistListHTML += WatchlistPlugin.renderWatchlistRow_(sat, referenceMs, staleHours);
+    }
+
+    return watchlistListHTML;
+  }
+
+  private static renderWatchlistRow_(sat: Satellite, referenceMs: number, staleHours: number): string {
+    const age = gpAgeHours(gpEpochMs(sat.epochYear, sat.epochDay), referenceMs);
+    const staleClass = isGpStale(age, staleHours) ? ' watchlist-age-stale' : '';
+    const ageText = age === null ? '' : `${formatGpAge(age, staleHours).replace('STALE', t7e('plugins.WatchlistPlugin.stale.marker'))}`;
+    const ageTip = staleClass ? ` kt-tooltip="${t7e('plugins.WatchlistPlugin.stale.tooltip').replace('{hours}', String(staleHours))}"` : '';
+
+    return `
+        <div class="row">
+          <div class="col s3 m3 l3">
+            <span class="sat-sccnum" data-sat-sccnum="${sat.id}" style="cursor: pointer;">${escapeHtml(String(sat.sccNum ?? ''))}</span>
+          </div>
+          <div class="col s5 m5 l5">
+             <span class="sat-name" data-sat-name="${sat.id}" style="cursor: pointer;">${sat.name ? escapeHtml(sat.name) : t7e('Common.unknown')}</span>
+          </div>
+          <div class="col s2 m2 l2">
+            <span class="watchlist-age${staleClass}" data-sat-age="${sat.id}"${ageTip}>${ageText}</span>
+          </div>
+          <div class="col s2 m2 l2 center-align remove-icon">
+            <img class="watchlist-remove" data-sat-id="${sat.id}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
+          </div>
+        </div>`;
+  }
+
+  private updateTopMenuEntry_(): void {
+    if (this.watchlistList.length > 0) {
+      showEl('top-menu-watchlist-li');
+    } else {
+      hideEl('top-menu-watchlist-li');
+    }
   }
 
   /** Selects a satellite on the globe by catalog id. */
   selectSat(id: number) {
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-    selectSatManagerInstance?.selectSat(id);
+    SatSelection.getInstance().select(id);
   }
 
   /**
@@ -786,7 +886,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     });
 
     this.updateWatchlist();
-    EventBus.getInstance().emit(EventBusEvent.onWatchlistRemove, this.watchlistList);
+    WatchlistStore.getInstance().emitRemoved();
 
     const uiManagerInstance = ServiceLocator.getUiManager();
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
@@ -801,21 +901,25 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
   }
 
+  private static warnAlreadyInList_(id: number): void {
+    const sat = ServiceLocator.getCatalogManager().getSat(id);
+
+    if (sat?.sccNum) {
+      errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.NoradAlreadyInList' as Parameters<typeof t7e>[0]).replace('{sccNum}', `${sat.sccNum}`));
+    } else if (sat) {
+      const jscString = sat.source === CatalogSource.VIMPEL ? ` (JSC Vimpel ${sat.altId})` : '';
+
+      errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.ObjectAlreadyInList' as Parameters<typeof t7e>[0]).replace('{id}', `${id}${jscString}`));
+    }
+  }
+
   addSat(id: number, isMultiAdd = false) {
     const isDuplicate = this.watchlistList.some(({ id: id_ }) => id_ === id);
 
     if (!isDuplicate) {
       this.watchlistList.push({ id, inView: false });
     } else {
-      const sat = ServiceLocator.getCatalogManager().getSat(id);
-
-      if (sat?.sccNum) {
-        errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.NoradAlreadyInList' as Parameters<typeof t7e>[0]).replace('{sccNum}', `${sat.sccNum}`));
-      } else if (sat) {
-        const jscString = sat.source === CatalogSource.VIMPEL ? ` (JSC Vimpel ${sat.altId})` : '';
-
-        errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.ObjectAlreadyInList' as Parameters<typeof t7e>[0]).replace('{id}', `${id}${jscString}`));
-      }
+      WatchlistPlugin.warnAlreadyInList_(id);
     }
 
     if (!isMultiAdd) {
@@ -830,7 +934,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
         return satA.sccNum.localeCompare(satB.sccNum, 'en', { numeric: true });
       });
       this.updateWatchlist();
-      EventBus.getInstance().emit(EventBusEvent.onWatchlistAdd, this.watchlistList);
+      WatchlistStore.getInstance().emitAdded();
       if (!isDuplicate) {
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
       }
@@ -842,7 +946,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return false;
     }
 
-    return this.watchlistList.some(({ id: id_ }) => id_ === id);
+    return WatchlistStore.getInstance().has(id);
   }
 
   /**
@@ -856,11 +960,11 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   getSatellites() {
-    return this.watchlistList.map(({ id }) => id);
+    return WatchlistStore.getInstance().ids();
   }
 
   hasAnyInView() {
-    return this.watchlistList.some(({ inView }) => inView);
+    return WatchlistStore.getInstance().hasAnyInView();
   }
 
   protected syncLabelRadios_(): void {
@@ -973,6 +1077,37 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.updateWatchlist({ updateWatchlistList: [], isSkipSearch: true });
   }
 
+  /** Parses a saved list into entries to resolve, or warns and returns null when the file is empty or malformed. */
+  private parseWatchlistFile_(text: string): { id: string; inView: boolean }[] | null {
+    let newWatchlist: { id: string; inView: boolean }[];
+
+    try {
+      // We save it as an array of sccNums
+      const savedSatList: string[] = this.unserialize(text);
+
+      if (savedSatList.length > 0) {
+        // We need to convert it to an array of objects
+        const catalogManagerInstance = ServiceLocator.getCatalogManager();
+
+        newWatchlist = savedSatList.map((sccNum: string) => ({ id: String(catalogManagerInstance.sccNum2Id(sccNum) ?? '-1'), inView: false }));
+      } else {
+        newWatchlist = [];
+      }
+    } catch {
+      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
+
+      return null;
+    }
+
+    if (newWatchlist.length === 0) {
+      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
+
+      return null;
+    }
+
+    return newWatchlist;
+  }
+
   /**
    * Handles the event when the FileReader finishes loading a file.
    * @param evt - The ProgressEvent<FileReader> object.
@@ -996,29 +1131,9 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return;
     }
 
-    let newWatchlist: { id: string; inView: boolean }[];
+    const newWatchlist = this.parseWatchlistFile_(<string>evt.target.result);
 
-    try {
-      // We save it as an array of sccNums
-      const savedSatList: string[] = this.unserialize(<string>evt.target.result);
-
-      if (savedSatList.length > 0) {
-        // We need to convert it to an array of objects
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
-
-        newWatchlist = savedSatList.map((sccNum: string) => ({ id: String(catalogManagerInstance.sccNum2Id(sccNum) ?? '-1'), inView: false }));
-      } else {
-        newWatchlist = [];
-      }
-    } catch {
-      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
-
-      return;
-    }
-
-    if (newWatchlist.length === 0) {
-      errorManagerInstance.warn(t7e('plugins.WatchlistPlugin.errorMsgs.ListFileFormatIncorrect'));
-
+    if (!newWatchlist) {
       return;
     }
 
@@ -1060,12 +1175,17 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   serialize() {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    return WatchlistStore.getInstance().serializeEntries();
+  }
 
-    // Build from a filtered copy - serialize must not mutate watchlistList.
-    const satIds = this.watchlistList.map(({ id }) => catalogManager.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum).filter((sccNum): sccNum is string => typeof sccNum === 'string');
+  /** WatchlistDelegate: replace the active list and refresh the UI. */
+  replace(entries: WatchlistEntry[], isSkipSearch: boolean): void {
+    this.updateWatchlist({ updateWatchlistList: entries, isSkipSearch });
+  }
 
-    return JSON.stringify(satIds);
+  /** WatchlistDelegate: apply a serialized payload. */
+  restore(serialized: string): void {
+    this.updateWatchlist({ updateWatchlistList: this.createNewWatchlist(serialized), isSkipSearch: false });
   }
 
   unserialize(watchlistString: string): string[] {
@@ -1078,5 +1198,11 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
       return [];
     }
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    WatchlistPlugin: WatchlistPlugin;
   }
 }

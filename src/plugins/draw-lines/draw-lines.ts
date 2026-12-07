@@ -1,8 +1,9 @@
 import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -19,7 +20,6 @@ import { Kilometers, Satellite } from '@ootk/src/main';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './draw-lines.css';
 
 type ClickableObject = Satellite | MissileObject | OemSatellite;
@@ -56,6 +56,7 @@ const tDraw = (key: string): string => t7e(`plugins.DrawLinesPlugin.${key}` as P
 export class DrawLinesPlugin extends KeepTrackPlugin {
   readonly id = 'DrawLinesPlugin';
   dependencies_ = [];
+  optionalDependencies_ = [];
 
   menuMode: MenuMode[] = [MenuMode.TOOLS, MenuMode.ALL];
 
@@ -364,15 +365,14 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
 
     return {
       clickSatObj,
-      primarySatObj: PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj ?? null,
+      primarySatObj: SatSelection.getInstance().primarySatObj ?? null,
       sensor: ServiceLocator.getSensorManager().getSensor(),
       referenceFrame: this.getSelectedFrame_(),
     };
   }
 
   private buildMenuContext_(): DrawActionContext {
-    const selectManager = PluginRegistry.getPlugin(SelectSatManager);
-    const selectedSatObj = selectManager && selectManager.selectedSat !== -1 ? selectManager.primarySatObj : null;
+    const selectedSatObj = FocusTarget.getInstance().primaryId !== -1 ? SatSelection.getInstance().primarySatObj : null;
 
     return {
       clickSatObj: selectedSatObj,

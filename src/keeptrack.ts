@@ -32,9 +32,10 @@ import './engine/ui/menu-v13.css'; // v13+ menu UI standard (opt-in via .kt-ui-v
 import './engine/ui/theme-form-controls.css'; // global brand theming for native form controls
 import 'requestidlecallback-polyfill';
 
+import { escapeHtml } from '@app/engine/utils/escape-html';
+import { getContainerRoot, setActiveEngine, setContainerRoot } from '@engine/core/host';
 import logoPrimaryPng from '@public/img/logo-primary.png';
 import logoSecondaryPng from '@public/img/logo-secondary.png';
-
 import { CatalogLoader } from './app/data/catalog-loader';
 import { CatalogManager } from './app/data/catalog-manager';
 import { GroupsManager } from './app/data/groups-manager';
@@ -44,6 +45,7 @@ import { SensorManager } from './app/sensors/sensorManager';
 import { BottomMenu } from './app/ui/bottom-menu';
 import { CameraControlWidget } from './app/ui/camera-control-widget';
 import { HoverManager } from './app/ui/hover-manager';
+import { SatSelection } from './app/ui/sat-selection';
 import { SplashScreen } from './app/ui/splash-screen';
 import { UiManager } from './app/ui/ui-manager';
 import { Container } from './engine/core/container';
@@ -64,17 +66,28 @@ import { errorManagerInstance } from './engine/utils/errorManager';
 import { getEl } from './engine/utils/get-el';
 import { isThisNode } from './engine/utils/isThisNode';
 import { keepTrackApi } from './keepTrackApi';
+import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
+import { PluginManager } from './plugins/plugins';
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
 
 export class KeepTrack {
-  private static instance: KeepTrack;
   private settingsOverride_: SettingsManagerOverride;
 
   isInitialized = false;
   engine: Engine;
+  /** The app's plugin loader. The engine has no plugin list of its own: the app loads plugins and they register with it. */
+  readonly pluginManager = new PluginManager();
   api = keepTrackApi;
-  containerRoot: HTMLDivElement;
+  /** The element the app renders into. Stored in the engine host handles so engine code can read it. */
+  get containerRoot(): HTMLDivElement {
+    return getContainerRoot() as HTMLDivElement;
+  }
+
+  set containerRoot(root: HTMLDivElement) {
+    setContainerRoot(root);
+  }
+
   isReady: boolean = false;
   threads: WebWorkerThreadManager[] = [];
 
@@ -83,15 +96,13 @@ export class KeepTrack {
   }
 
   static getInstance(): KeepTrack {
-    if (!KeepTrack.instance) {
-      KeepTrack.instance = new KeepTrack();
-    }
-
-    return KeepTrack.instance;
+    return currentKeepTrack ?? setCurrentKeepTrack(new KeepTrack());
   }
 
   static reset(): void {
-    KeepTrack.instance = new KeepTrack();
+    setContainerRoot(undefined);
+    setActiveEngine(undefined);
+    setCurrentKeepTrack(new KeepTrack());
   }
 
   init(
@@ -107,6 +118,7 @@ export class KeepTrack {
     this.settingsOverride_ = settingsOverride;
     Localization.getInstance(); // Initialize localization early
     this.engine = new Engine(this);
+    setActiveEngine(this.engine);
 
     settingsManager.init(this.settingsOverride_);
 
@@ -205,10 +217,6 @@ export class KeepTrack {
             <aside id="left-menus"></aside>
           </div>
         </div>
-        <figcaption id="info-overlays">
-          <div id="camera-status-box" class="start-hidden status-box">${t7e('toasts.cameraEarthCentered')}</div>
-          <div id="propRate-status-box" class="start-hidden status-box">${t7e('toasts.propagationRate').replace('{rate}', '1.00')}</div>
-        </figcaption>
       </main>
       <footer id="nav-footer" class="page-footer resizable">
         <div id="footer-handle" class="ui-resizable-handle ui-resizable-n"></div>
@@ -239,7 +247,6 @@ export class KeepTrack {
     }
   }
 
-  /* istanbul ignore next */
   static async initCss(): Promise<void> {
     try {
       if (!isThisNode()) {
@@ -332,9 +339,9 @@ theodore.kruczek at gmail dot com.
 
     let errorHtml = '';
 
-    errorHtml += error?.message ? `${error.message}<br>` : '';
+    errorHtml += error?.message ? `${escapeHtml(error.message)}<br>` : '';
     errorHtml += error?.lineNumber ? `${t7e('errorMsgs.Boot.line').replace('{line}', String(error.lineNumber))}<br>` : '';
-    errorHtml += error?.stack ? `${error.stack}<br>` : '';
+    errorHtml += error?.stack ? `${escapeHtml(error.stack)}<br>` : '';
     const LoaderText = getEl('loader-text');
 
     if (LoaderText) {
@@ -371,7 +378,7 @@ theodore.kruczek at gmail dot com.
        * builds its whole side menu inside its own init(), so content contributed by a plugin
        * would race it. See registerSolarSystemContent().
        */
-      await registerSolarSystemContent();
+      await registerSolarSystemContent(__IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined);
 
       /*
        * Same reasoning for satellite mesh packs: the ephemeris-import menus build their model
@@ -379,8 +386,11 @@ theodore.kruczek at gmail dot com.
        */
       await registerMeshPacks();
 
+      // Selection is an app service, not a plugin feature: register it before any plugin can ask for a selection.
+      SatSelection.getInstance().init();
+
       // Load all the plugins now that we have the API initialized
-      await this.engine.pluginManager.loadPlugins(settingsManager.plugins);
+      await this.pluginManager.loadPlugins(settingsManager.plugins);
 
       SplashScreen.loadStr(SplashScreen.msg.science2);
       /*
@@ -462,61 +472,13 @@ theodore.kruczek at gmail dot com.
     const optionalsResolved = optionalThreads.every((t) => t.isReady || t.isDisabled);
 
     if (essentialsReady && optionalsResolved) {
-      if (settingsManager.isDisableCanvas) {
-        const canvasHolderDom = getEl('keeptrack-canvas');
-
-        if (canvasHolderDom) {
-          canvasHolderDom.style.display = 'none';
-        }
-      }
-
-      // Update any CSS now that we know what is loaded
-      EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
-
-      ServiceLocator.getUiManager().initMenuController();
-
-      // Style every plugin menu's <select> (Tabs/Dropdown are initialized per-plugin)
-      try {
-        initMaterialSelects();
-      } catch {
-        // intentionally left blank
-      }
-
-      window.addEventListener('resize', () => {
-        EventBus.getInstance().emit(EventBusEvent.resize);
-      });
-      EventBus.getInstance().emit(EventBusEvent.resize);
-
-      this.isInitialized = true;
-
-      EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
-
-      // Register runtime internet connectivity detection
-      window.addEventListener('online', () => {
-        EventBus.getInstance().emit(EventBusEvent.connectivityChange, true);
-      });
-      window.addEventListener('offline', () => {
-        EventBus.getInstance().emit(EventBusEvent.connectivityChange, false);
-      });
-
-      if (settingsManager.onLoadCb) {
-        settingsManager.onLoadCb();
-      }
-
-      this.isReady = true;
-      // Boot succeeded: clear the self-heal marker so a genuine future failure in
-      // this session still gets its one reload attempt. (The cache-bust token is
-      // left in place so reloads keep using the fresh worker URL.)
-      KeepTrack.clearWorkerSelfHealFlag_();
-      SplashScreen.hideSplashScreen();
+      this.completeBoot_();
     } else {
       this.postStartElapsed_ += 100;
 
       // Note when the essential workers first became ready, so optional workers get
       // their grace window measured from that moment (not from boot start).
-      if (essentialsReady && this.essentialsReadyAtMs_ < 0) {
-        this.essentialsReadyAtMs_ = this.postStartElapsed_;
-      }
+      this.noteEssentialsReady_(essentialsReady);
 
       // Optional-worker safety net: essentials are up but one or more OPTIONAL
       // workers never signalled ready within the grace window. Drop them and boot
@@ -527,19 +489,7 @@ theodore.kruczek at gmail dot com.
       // required. Disabling them makes optionalsResolved true, so the next tick
       // takes the normal-boot branch above.
       if (essentialsReady && this.postStartElapsed_ - this.essentialsReadyAtMs_ >= KeepTrack.OPTIONAL_WORKER_GRACE_MS_) {
-        const stalled = optionalThreads.filter((t) => !t.isReady && !t.isDisabled);
-
-        if (stalled.length > 0) {
-          for (const t of stalled) {
-            t.disableDueToStall();
-          }
-          errorManagerInstance.warn(
-            t7e('errorMsgs.Boot.optionalWorkersStalled')
-              .replace('{seconds}', String(KeepTrack.OPTIONAL_WORKER_GRACE_MS_ / 1000))
-              .replace('{workers}', stalled.map((t) => t.WEB_WORKER_CODE).join(', '))
-          );
-          KeepTrack.reportWorkerBootFailure_('degraded', stalled, this.postStartElapsed_);
-        }
+        this.dropStalledOptionalWorkers_(optionalThreads);
 
         setTimeout(() => {
           this.postStart_();
@@ -553,30 +503,7 @@ theodore.kruczek at gmail dot com.
       // usual stale/broken cached-worker cause gets one cache-bust reload, then a
       // one-click boot-failure screen.
       if (!essentialsReady && this.postStartElapsed_ >= KeepTrack.POST_START_TIMEOUT_MS_) {
-        const stalled = essentialThreads.filter((t) => !t.isReady);
-        const notReady = stalled.map((t) => t.WEB_WORKER_CODE);
-
-        errorManagerInstance.warn(
-          t7e('errorMsgs.Boot.essentialWorkersStalled')
-            .replace('{seconds}', String(KeepTrack.POST_START_TIMEOUT_MS_ / 1000))
-            .replace('{workers}', notReady.join(', '))
-        );
-
-        // Peek (without mutating the guard flag) whether a self-heal reload is still
-        // available, so the reported telemetry outcome matches what happens next.
-        KeepTrack.reportWorkerBootFailure_(KeepTrack.isWorkerSelfHealAvailable_() ? 'self-heal-reload' : 'boot-failure', stalled, this.postStartElapsed_);
-
-        // First failure this session: the usual cause is a stale/broken cached
-        // worker script (they load by a stable URL). Self-heal by reloading ONCE
-        // with a cache-bust token so the worker URLs refetch fresh. sessionStorage-
-        // guarded, so it can never loop.
-        if (KeepTrack.tryWorkerSelfHeal_()) {
-          return;
-        }
-
-        // Self-heal already ran and it still failed: give the user a one-click fix
-        // instead of a dead-end "hard refresh" hint (which does not refetch workers).
-        SplashScreen.showBootFailure(notReady.join(', '));
+        this.failStalledEssentialWorkers_(essentialThreads);
 
         return;
       }
@@ -585,6 +512,105 @@ theodore.kruczek at gmail dot com.
         this.postStart_();
       }, 100);
     }
+  }
+
+  private completeBoot_(): void {
+    if (settingsManager.isDisableCanvas) {
+      const canvasHolderDom = getEl('keeptrack-canvas');
+
+      if (canvasHolderDom) {
+        canvasHolderDom.style.display = 'none';
+      }
+    }
+
+    // Update any CSS now that we know what is loaded
+    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+
+    ServiceLocator.getUiManager().initMenuController();
+
+    // Style every plugin menu's <select> (Tabs/Dropdown are initialized per-plugin)
+    try {
+      initMaterialSelects();
+    } catch {
+      // intentionally left blank
+    }
+
+    window.addEventListener('resize', () => {
+      EventBus.getInstance().emit(EventBusEvent.resize);
+    });
+    EventBus.getInstance().emit(EventBusEvent.resize);
+
+    this.isInitialized = true;
+
+    EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
+
+    // Register runtime internet connectivity detection
+    window.addEventListener('online', () => {
+      EventBus.getInstance().emit(EventBusEvent.connectivityChange, true);
+    });
+    window.addEventListener('offline', () => {
+      EventBus.getInstance().emit(EventBusEvent.connectivityChange, false);
+    });
+
+    if (settingsManager.onLoadCb) {
+      settingsManager.onLoadCb();
+    }
+
+    this.isReady = true;
+    // Boot succeeded: clear the self-heal marker so a genuine future failure in
+    // this session still gets its one reload attempt. (The cache-bust token is
+    // left in place so reloads keep using the fresh worker URL.)
+    KeepTrack.clearWorkerSelfHealFlag_();
+    SplashScreen.hideSplashScreen();
+  }
+
+  private noteEssentialsReady_(essentialsReady: boolean): void {
+    if (essentialsReady && this.essentialsReadyAtMs_ < 0) {
+      this.essentialsReadyAtMs_ = this.postStartElapsed_;
+    }
+  }
+
+  private dropStalledOptionalWorkers_(optionalThreads: WebWorkerThreadManager[]): void {
+    const stalled = optionalThreads.filter((t) => !t.isReady && !t.isDisabled);
+
+    if (stalled.length > 0) {
+      for (const t of stalled) {
+        t.disableDueToStall();
+      }
+      errorManagerInstance.warn(
+        t7e('errorMsgs.Boot.optionalWorkersStalled')
+          .replace('{seconds}', String(KeepTrack.OPTIONAL_WORKER_GRACE_MS_ / 1000))
+          .replace('{workers}', stalled.map((t) => t.WEB_WORKER_CODE).join(', '))
+      );
+      KeepTrack.reportWorkerBootFailure_('degraded', stalled, this.postStartElapsed_);
+    }
+  }
+
+  private failStalledEssentialWorkers_(essentialThreads: WebWorkerThreadManager[]): void {
+    const stalled = essentialThreads.filter((t) => !t.isReady);
+    const notReady = stalled.map((t) => t.WEB_WORKER_CODE);
+
+    errorManagerInstance.warn(
+      t7e('errorMsgs.Boot.essentialWorkersStalled')
+        .replace('{seconds}', String(KeepTrack.POST_START_TIMEOUT_MS_ / 1000))
+        .replace('{workers}', notReady.join(', '))
+    );
+
+    // Peek (without mutating the guard flag) whether a self-heal reload is still
+    // available, so the reported telemetry outcome matches what happens next.
+    KeepTrack.reportWorkerBootFailure_(KeepTrack.isWorkerSelfHealAvailable_() ? 'self-heal-reload' : 'boot-failure', stalled, this.postStartElapsed_);
+
+    // First failure this session: the usual cause is a stale/broken cached
+    // worker script (they load by a stable URL). Self-heal by reloading ONCE
+    // with a cache-bust token so the worker URLs refetch fresh. sessionStorage-
+    // guarded, so it can never loop.
+    if (KeepTrack.tryWorkerSelfHeal_()) {
+      return;
+    }
+
+    // Self-heal already ran and it still failed: give the user a one-click fix
+    // instead of a dead-end "hard refresh" hint (which does not refetch workers).
+    SplashScreen.showBootFailure(notReady.join(', '));
   }
 
   /** sessionStorage flag marking that this session already tried a self-heal reload. */

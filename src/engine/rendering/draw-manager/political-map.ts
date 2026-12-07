@@ -1,6 +1,6 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
 
 /** One country from the slimmed Natural Earth data (see scripts/slim-natural-earth.ts). */
 export interface PoliticalCountry {

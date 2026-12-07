@@ -8,6 +8,7 @@ import { BuildError, ConsoleStyles, ErrorCodes, handleBuildError, logWithStyle }
 import { BuildConfig, ConfigManager } from './lib/config-manager';
 import { assertNoApiKeyInDist } from './lib/dev-api-key';
 import { FileSystemManager } from './lib/filesystem-manager';
+import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
 import { VersionManager } from './lib/version-manager';
 import { WebpackManager } from './webpack-manager';
@@ -49,20 +50,20 @@ class BuildManager {
 
       reporter.banner('KeepTrack', `v${appVersion} · ${config.edition} · ${config.mode}`);
 
-      reporter.phase('Prepare dist', () => fileManager.prepareBuildDirectory('./dist'));
+      reporter.phase('Prepare dist', () => fileManager.prepareBuildDirectory(buildDirectory));
 
       reporter.phase('Copy static assets', () => {
-        fileManager.copyTopLevelFiles('./public', './dist');
+        fileManager.copyTopLevelFiles('./public', buildDirectory);
 
         // Copy resource directories
         const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle'];
 
         resourceDirs.forEach((dir) => {
-          fileManager.copyDirectory(`public/${dir}`, `dist/${dir}`, { recursive: true });
+          fileManager.copyDirectory(`public/${dir}`, `${buildDirectory}/${dir}`, { recursive: true });
         });
 
         // Copy pro examples if available
-        fileManager.copyDirectory('src/plugins-pro/examples', 'dist/examples', { isOptional: true, recursive: true });
+        fileManager.copyDirectory('src/plugins-pro/examples', `${buildDirectory}/examples`, { isOptional: true, recursive: true });
 
         /*
          * Bundle the USSF Astro Standards Sgp4Prop WebAssembly artifacts for Pro
@@ -73,15 +74,15 @@ class BuildManager {
          * ship without them and fall back to ootk's pure-TypeScript SGP4.
          */
         if (config.isPro) {
-          fileManager.copyDirectory('src/plugins-pro/wasm/sgp4prop', 'dist/wasm/sgp4prop', { isOptional: true, recursive: true });
+          fileManager.copyDirectory('src/plugins-pro/wasm/sgp4prop', `${buildDirectory}/wasm/sgp4prop`, { isOptional: true, recursive: true });
         }
 
         // Copy profile-specific runtime files (not bundled by webpack)
         if (config.settingsPath && config.settingsPath !== 'public/settings/settingsOverride.js') {
-          fileManager.copyFile(config.settingsPath, './dist/settings/settingsOverride.js', { force: true });
+          fileManager.copyFile(config.settingsPath, `${buildDirectory}/settings/settingsOverride.js`, { force: true });
         }
         if (config.favIconPath && config.favIconPath !== 'public/img/favicons/favicon.ico') {
-          fileManager.copyFile(config.favIconPath, './dist/img/favicons/favicon.ico', { force: true });
+          fileManager.copyFile(config.favIconPath, `${buildDirectory}/img/favicons/favicon.ico`, { force: true });
         }
       });
 
@@ -238,7 +239,7 @@ class BuildManager {
         }
 
         try {
-          assertNoApiKeyInDist(resolve('dist'), config.mode, config.isWatch, `./${config.envFilePath}`);
+          assertNoApiKeyInDist(resolve(buildDirectory), config.mode, config.isWatch, `./${config.envFilePath}`);
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);
           process.exit(1);
@@ -263,10 +264,10 @@ class BuildManager {
     }
 
     // Asset names are relative to each child's own output dir (dist/js or dist/auth)
-    const distDir = resolve('dist');
+    const distDir = resolve(buildDirectory);
     const assets = children
       .flatMap((child) => {
-        const outDir = child.outputPath ?? resolve('dist/js');
+        const outDir = child.outputPath ?? resolve(buildDirectory, 'js');
 
         return (child.assets ?? []).map((asset) => ({
           path: resolve(outDir, asset.name),
@@ -279,7 +280,7 @@ class BuildManager {
       .sort((a, b) => b.size - a.size)
       .slice(0, ASSET_TABLE_ROWS)
       .map((asset) => ({
-        name: `dist/${relative(distDir, asset.path).replaceAll('\\', '/')}`,
+        name: `${buildDirectory}/${relative(distDir, asset.path).replaceAll('\\', '/')}`,
         size: asset.size,
         gzipSize: BuildManager.tryGzipSize_(asset.path),
       }));

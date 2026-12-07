@@ -312,16 +312,28 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
   }
 
   protected uiManagerFinal_(): void {
-    // Snapshot the running state so we know when a toggle diverges from it.
+    this.snapshotBootState_();
+
+    const menu = getEl('plugin-manager-menu');
+
+    this.bindToggleListeners_(menu);
+    this.bindTabAndCopyListeners_(menu);
+
+    // Initialize the banner (0 pending → hidden, and resolves the {count} label).
+    this.updateReloadBanner_();
+  }
+
+  /** Snapshot the running state so we know when a toggle diverges from it. */
+  private snapshotBootState_(): void {
     for (const r of this.builtinRows_) {
       this.bootState_.set(r.configKey, this.isEnabled_(r.configKey));
     }
     for (const key of Object.keys(externalPluginMeta)) {
       this.bootState_.set(key, this.isEnabled_(key));
     }
+  }
 
-    const menu = getEl('plugin-manager-menu');
-
+  private bindToggleListeners_(menu: HTMLElement | null): void {
     menu?.querySelectorAll<HTMLInputElement>('input[data-config-key]').forEach((input) => {
       input.addEventListener('change', () => this.onToggle_(input.dataset.configKey ?? '', input.checked));
     });
@@ -329,7 +341,9 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     getEl(PluginManagerPlugin.RELOAD_BTN_ID)?.addEventListener('click', () => location.reload());
     getEl(PluginManagerPlugin.INSTALL_COPY_ID)?.addEventListener('click', () => this.copyInstallCommand_());
     getEl(PluginManagerPlugin.SEARCH_ID)?.addEventListener('input', (e) => this.filterRows_((e.target as HTMLInputElement).value));
+  }
 
+  private bindTabAndCopyListeners_(menu: HTMLElement | null): void {
     menu?.querySelectorAll<HTMLElement>('[data-pm-tab]').forEach((tab) => {
       tab.addEventListener('click', (e) => {
         e.preventDefault();
@@ -340,9 +354,6 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     menu?.querySelectorAll<HTMLElement>('.pm-copy-btn').forEach((btn) => {
       btn.addEventListener('click', () => this.copyCommand_(btn.dataset.copy ?? ''));
     });
-
-    // Initialize the banner (0 pending → hidden, and resolves the {count} label).
-    this.updateReloadBanner_();
   }
 
   private switchTab_(tab: string): void {

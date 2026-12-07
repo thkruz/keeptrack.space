@@ -28,6 +28,7 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '#hc-date, #hc-range', reason: 'Historic Catalog archive date and range line come from the wall-clock date (yesterday, UTC)' },
 ];
 
 /** The full-screen WebGL scene is hidden during the shot (screenshot `style` option; hiding it for good stalls menu closing), not masked (a mask covers the whole page box): scene baselines are #617. */
@@ -178,24 +179,50 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       }
       let note = 'ok';
       const before = failures.length;
+      // [probe] per-step timing inside the limited block
+      const t0 = Date.now();
+      const steps: string[] = [];
+      let step = 'start';
+      let stepStart = t0;
+      const mark = (label: string) => {
+        const now = Date.now();
+
+        steps.push(`${step}=${now - stepStart}ms`);
+        step = label;
+        stepStart = now;
+      };
 
       try {
         // biome-ignore lint/performance/noAwaitInLoops: one menu open at a time
         await withLimit(MENU_LIMIT_MS, `${menu.plugin} open, shot and close`, async () => {
+          mark('openMenu');
           await openMenu(page, menu);
+          mark('shoot');
           const el = page.locator(`#${menu.sideMenuId}`);
 
           await shoot(
             testInfo,
             menuShot(menu.plugin),
-            () => el.screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 }),
+            async () => {
+              mark('el.screenshot');
+              const png = await el.screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 });
+
+              mark('compare');
+
+              return png;
+            },
             flaky,
             taken,
             failures
           );
+          mark('closeMenu');
           await closeMenu(page, menu);
+          mark('done');
         });
       } catch (e) {
+        if ((e as Error).message.includes('time limit')) {
+          console.log(`[probe] ${menu.plugin} ${project} step=${step} (in progress ${Date.now() - stepStart}ms) elapsed per step: ${steps.join(' ')}`);
+        }
         const problem = (e as Error).message.split('\n')[0];
 
         note = `error ${problem}`;
@@ -210,6 +237,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
           break;
         }
       }
+      console.log(`[probe-total] ${menu.plugin} ${project} total=${Date.now() - t0}ms steps: ${steps.join(' ')}`);
       // Progress line: a full loop takes minutes and a silent run looks hung to a bounded runner.
       console.log(`[baseline ${project}] ${menu.plugin}: ${note}${note === 'ok' && failures.length > before ? ' DIFF' : ''}`);
     }
@@ -257,7 +285,11 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     await shoot(
       testInfo,
       'chrome-infobox',
-      () => page.locator('#sat-infobox').screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, '#sat-infobox') }),
+      // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
+      () =>
+        page
+          .locator('#sat-infobox')
+          .screenshot({ ...shotOptions, mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')] }),
       flaky,
       taken,
       failures

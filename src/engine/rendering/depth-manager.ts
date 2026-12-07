@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 export interface DepthConfig {
   readonly logDepthBufFC: number;
   readonly near: number;

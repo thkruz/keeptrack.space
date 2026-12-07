@@ -99,6 +99,10 @@
         "derivedSigma": "σ na osu = {sigma} m/s (stejná ve všech systémech)",
         "capRejects": "Limit znovu losuje {percent}% fragmentů",
         "capTooLow": "Limit je hluboko pod rozptylem: mnoho fragmentů bude přesně na limitu."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Mateřský satelit rozpadu {sccNum} nebyl nalezen",
+        "restored": "Parametry rozpadu byly obnoveny. Spusťte rozpad znovu, aby se trosky vygenerovaly znovu."
       }
     }
   }

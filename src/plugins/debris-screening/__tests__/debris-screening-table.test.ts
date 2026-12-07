@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -138,7 +139,7 @@ describe('DebrisScreening results table', () => {
   });
 
   it('selects a no-NORAD secondary by its catalog id on row click', () => {
-    const setSecondary = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'setSecondarySat').mockImplementation(() => undefined);
+    const setSecondary = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
 
     internals().beginScreeningRun_(defaultSat);
     internals().renderRows_([row(internals().registerSecondary_(vimpel), 1e-6)]);
@@ -150,7 +151,7 @@ describe('DebrisScreening results table', () => {
   });
 
   it('says why a row cannot be selected instead of failing silently', () => {
-    const setSecondary = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'setSecondarySat').mockImplementation(() => undefined);
+    const setSecondary = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
     internals().beginScreeningRun_(defaultSat);

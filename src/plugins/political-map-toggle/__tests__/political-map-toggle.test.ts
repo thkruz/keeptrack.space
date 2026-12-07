@@ -30,6 +30,16 @@ describe('PoliticalMapToggle methods', () => {
     vi.restoreAllMocks();
   });
 
+  it('follows the political-map settings when Earth presets announce a new look', () => {
+    settingsManager.isDrawPoliticalMap = true;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(true);
+    settingsManager.isDrawPoliticalMap = false;
+    settingsManager.isDrawPoliticalLabels = false;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(false);
+  });
+
   it('exposes its bottom-icon config and "l" shortcut and commands', () => {
     expect(plugin.getBottomIconConfig().elementName).toBe('political-map-toggle-bottom-icon');
     expect(plugin.getKeyboardShortcuts()[0].key).toBe('l');

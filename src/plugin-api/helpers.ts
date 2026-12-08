@@ -13,8 +13,8 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { type TranslationKey, t7e } from '@app/engine/locales/keys';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import type { BaseObject, Satellite } from '@ootk/src/main';
@@ -158,7 +158,15 @@ export function getSensor(): DetailedSensor | null {
  * @param action - Optional action button (e.g. "Undo").
  */
 export function toast(message: string, type: ToastMsgType = ToastMsgType.normal, isLong = false, action?: ToastAction): void {
-  keepTrackApi.toast(message, type, isLong, action);
+  const uiManager = ServiceLocator.getUiManager();
+
+  if (!uiManager) {
+    errorManagerInstance.warn(message);
+
+    return;
+  }
+
+  uiManager.toast(message, type, isLong, action);
 }
 
 // ---------------------------------------------------------------------------

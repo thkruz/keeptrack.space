@@ -23,7 +23,6 @@ import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
-import { Sun } from './draw-manager/sun';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
@@ -687,28 +686,6 @@ export class WebGLRenderer {
     } catch {
       // A failed reallocation leaves the target unallocated; the next frame retries or falls back to the plain path.
     }
-  }
-
-  /**
-   * @deprecated
-   */
-  resizePostProcessingTexture(gl: WebGL2RenderingContext, sun: Sun, postProcessingManagerRef: PostProcessingManager): void {
-    if (typeof gl === 'undefined' || gl === null) {
-      throw new Error('gl is undefined or null');
-    }
-    if (typeof sun === 'undefined' || sun === null) {
-      throw new Error('sun is undefined or null');
-    }
-    if (typeof postProcessingManagerRef === 'undefined' || postProcessingManagerRef === null) {
-      throw new Error('postProcessingManager is undefined or null');
-    }
-
-    // Post Processing Texture Needs Scaled
-    ServiceLocator.getScene().godrays?.init(gl, sun);
-    postProcessingManagerRef.init(gl);
-
-    // Reset Flag now that textures are reinitialized
-    this.isPostProcessingResizeNeeded = false;
   }
 
   /**

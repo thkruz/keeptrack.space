@@ -1,4 +1,4 @@
-import { mat4, vec3 } from 'gl-matrix';
+import { mat4 } from 'gl-matrix';
 import { v4 as uuidv4 } from 'uuid';
 import { BufferAttribute } from './buffer-attribute';
 import { GlUtils } from './gl-utils';
@@ -166,22 +166,5 @@ export class BufferGeometry {
 
   scale(x: number, y: number, z: number) {
     this.localMvMatrix = mat4.scale(this.localMvMatrix, this.localMvMatrix, [x, y, z]);
-  }
-
-  /**
-   * @deprecated
-   * TODO: Fix this
-   */
-  lookAt(vector: vec3) {
-    let up = vec3.fromValues(0, 0, 1);
-    const center = vec3.fromValues(vector[0], vector[1], vector[2]);
-
-    // Check if we are trying to aim up
-    if (vector[0] === 0 && vector[1] === 0 && vector[2] > 0) {
-      up = vec3.fromValues(0, 1, 0);
-      mat4.lookAt(this.localMvMatrix, [0, 0, 0], vec3.fromValues(0, 0, 0), up);
-    } else {
-      mat4.lookAt(this.localMvMatrix, [0, 0, 0], center, up);
-    }
   }
 }

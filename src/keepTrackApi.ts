@@ -42,12 +42,6 @@ declare global {
 }
 
 export class KeepTrackApi {
-  analytics: { track: (event: string, params?: Record<string, unknown>) => void } = {
-    track: () => {
-      // no-op when telemetry not initialized
-    },
-  };
-
   // UI related methods
   toast(toastText: string, type: ToastMsgType, isLong = false, action?: ToastAction) {
     const uiManagerInstance = ServiceLocator.getUiManager();

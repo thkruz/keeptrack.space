@@ -131,6 +131,11 @@ export {
   /** One tab of `buildSideMenuTabsHtml`. */
   type SideMenuTabDef,
 } from '@app/engine/ui/side-menu-tabs';
+/** Product analytics. */
+export {
+  /** Record a product-analytics event; a no-op when telemetry is not initialized. */
+  trackEvent,
+} from '@app/engine/utils/analytics';
 /** The modal "colorbox" viewer. */
 export {
   /** Close the colorbox opened by `openColorbox`. */

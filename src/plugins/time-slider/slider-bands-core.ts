@@ -5,7 +5,7 @@
  * satellite and hands plain numbers in, so everything here is unit-testable.
  */
 
-import { SunStatus } from 'ootk';
+import { SunStatus } from '@ootk/src/main';
 
 export type BandKind = 'umbra' | 'penumbra' | 'trust';
 

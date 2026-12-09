@@ -1,11 +1,22 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import scatterPlot3Png from '@public/img/icons/scatter-plot3.png';
 import * as echarts from 'echarts';
 import { BaseObject, Satellite } from 'ootk';

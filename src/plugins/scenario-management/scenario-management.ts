@@ -20,13 +20,7 @@
  */
 
 import { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 
 export type { ScenarioData };
 

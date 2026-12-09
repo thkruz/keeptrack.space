@@ -10,10 +10,8 @@
  * The mod-10 computation is reused from ootk (FormatTle.tleChecksum); this
  * module only compares it against the trailing digit and raises the toast.
  */
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/engine/locales/keys';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { FormatTle } from 'ootk';
+import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { FormatTle } from '@ootk/src/main';
 
 type T7eKey = Parameters<typeof t7e>[0];
 

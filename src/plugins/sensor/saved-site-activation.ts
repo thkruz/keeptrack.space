@@ -10,8 +10,7 @@
  */
 
 import { formatCustomSensorLocation, isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { DetailedSensor, keepTrackApi } from '@keeptrack/plugin-api';
 import { customSensorParamsFromRecord } from './custom-sensor-persistence';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
 import { getSavedSite, getSavedSites, SavedSite } from './custom-site-registry';

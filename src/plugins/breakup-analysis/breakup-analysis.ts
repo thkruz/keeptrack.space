@@ -1,9 +1,5 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { saveCsv } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, saveCsv, showLoading, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
 import * as echarts from 'echarts';

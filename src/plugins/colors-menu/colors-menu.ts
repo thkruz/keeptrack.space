@@ -11,8 +11,7 @@ import {
   IStatusBarItem,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
 

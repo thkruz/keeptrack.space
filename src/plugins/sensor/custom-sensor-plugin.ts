@@ -1,19 +1,31 @@
 import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
 import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IContextMenuConfig, IHelpConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
-import { hideEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { slideInRight } from '@app/engine/utils/slide';
 import { triggerSubmit } from '@app/engine/utils/trigger-submit';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SoundNames,
+  setInnerHtml,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';

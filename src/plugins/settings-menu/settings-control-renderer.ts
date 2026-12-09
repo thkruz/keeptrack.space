@@ -19,9 +19,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import {
   ISettingButtonControl,
   ISettingControl,
@@ -30,7 +27,7 @@ import {
   ISettingsContribution,
   ISettingToggleControl,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { EventBus, EventBusEvent, keepTrackApi, SoundNames } from '@keeptrack/plugin-api';
 
 /**
  * Builds the stable DOM id used for a plugin-contributed control.

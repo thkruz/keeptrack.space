@@ -1,9 +1,7 @@
 import { buildCountryCodeGroups, countryFlagIconMap, getCountryDisplayName } from '@app/app/data/catalogs/countries';
 import { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
-import { SoundNames } from '@app/engine/audio/sounds';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -13,8 +11,7 @@ import {
   IKeyboardShortcut,
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, SoundNames, settingsManager, t7e } from '@keeptrack/plugin-api';
 import flagPng from '@public/img/icons/flag.png';
 import './countries.css';
 

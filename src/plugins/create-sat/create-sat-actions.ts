@@ -6,11 +6,8 @@
  */
 
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { getActiveTabId, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { getEl } from '@keeptrack/plugin-api';
+import { FocusTarget, GetSatType, getEl, keepTrackApi } from '@keeptrack/plugin-api';
 import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { computePresetElements, OrbitPresetId, rawIntlDesFromTle, sunSyncInclinationDeg, tleToElementFields } from './create-sat-orbits';
 import { parseEccentricityField } from './create-sat-validation';

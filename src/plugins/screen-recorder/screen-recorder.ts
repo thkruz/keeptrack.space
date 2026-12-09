@@ -1,6 +1,5 @@
 import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import videocamPng from '@public/img/icons/videocam.png';
 import { RecordingNotice, RecordingState, StreamManager } from './stream-manager';
 import './screen-recorder.css';

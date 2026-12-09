@@ -1,15 +1,12 @@
 import { getCountryMapList } from '@app/app/data/catalogs/countries';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, escapeHtml, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';
 import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 type T7eKey = Parameters<typeof t7e>[0];
 

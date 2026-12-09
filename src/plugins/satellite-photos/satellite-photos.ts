@@ -1,13 +1,25 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, openColorbox, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  openColorbox,
+  SatSelection,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import satellitePng from '@public/img/icons/satellite.png';
 import { Degrees } from 'ootk';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface DiscvrResponse {
   centroid_coordinates: {

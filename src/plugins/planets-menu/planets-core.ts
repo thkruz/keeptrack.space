@@ -1,5 +1,5 @@
-import { SolarBody } from '@app/engine/core/interfaces';
-import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from 'ootk';
+import { SolarBody } from '@keeptrack/plugin-api';
+import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from '@ootk/src/main';
 
 /**
  * planets-core.ts holds the DOM-free, GL-free view configuration for centering

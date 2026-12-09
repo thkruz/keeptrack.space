@@ -1,6 +1,6 @@
-import { SolarBody } from '@app/engine/core/interfaces';
 import { isBodyRegistered } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 import { allPlanetMoons, PLANET_SYSTEM_MOONS } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { SolarBody } from '@keeptrack/plugin-api';
 
 /**
  * planets-bodies.ts is the single source of truth for the solar-system body

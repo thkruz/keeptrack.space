@@ -1,7 +1,5 @@
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { keepTrackApi, ModalConfirm, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
 /** Remove everything the registered cleaners own, then toast the result. Returns the total removed. */

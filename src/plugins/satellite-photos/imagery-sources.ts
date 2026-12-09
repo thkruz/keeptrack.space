@@ -9,7 +9,7 @@
  * a single entry in {@link IMAGERY_SOURCES}.
  */
 
-import { Degrees } from 'ootk';
+import { Degrees } from '@ootk/src/main';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;

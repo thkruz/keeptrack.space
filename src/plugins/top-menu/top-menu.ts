@@ -1,12 +1,6 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { TOP_RIGHT_NAV_ID } from '../../engine/plugins/top-menu-plugin';
 
 export class TopMenu extends KeepTrackPlugin {

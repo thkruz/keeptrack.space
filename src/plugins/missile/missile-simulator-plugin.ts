@@ -1,6 +1,5 @@
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { type MaterialSelectItem, setMaterialSelectItems } from '@app/engine/ui/material-select';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { type MaterialSelectItem } from '@app/engine/ui/material-select';
 import {
   EventBus,
   EventBusEvent,
@@ -10,7 +9,9 @@ import {
   html,
   initMaterialSelects,
   KeepTrackPlugin,
+  keepTrackApi,
   MenuMode,
+  setMaterialSelectItems,
   showLoading,
   ToastMsgType,
   t7e,

@@ -28,7 +28,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { type TranslationKey, t7e } from '@app/engine/locales/keys';
+import { type TranslationKey, t7e } from '@keeptrack/plugin-api';
 import enLocale from './locales/en.src.json';
 
 const DOC_PREFIX = 'plugins.ReportsPlugin.doc';

@@ -1,10 +1,9 @@
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IBottomIconConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';
 import {

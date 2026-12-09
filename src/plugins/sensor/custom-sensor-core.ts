@@ -13,7 +13,16 @@
 import { CUSTOM_SENSOR_DEFAULT_NAME, CUSTOM_SENSOR_OBJNAME_PREFIX, formatCustomSensorLocation, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
 import { isValidTimeZone, normalizeTimeZone } from '@app/app/sensors/site-time-zone';
 import type { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
-import { Degrees, ElevationMask, Kilometers, MAX_INTERPOLATED_MASK_EL, MAX_INTERPOLATED_MASK_VERTICES, MIN_INTERPOLATED_MASK_VERTICES, SpaceObjectType, ZoomValue } from 'ootk';
+import {
+  Degrees,
+  ElevationMask,
+  Kilometers,
+  MAX_INTERPOLATED_MASK_EL,
+  MAX_INTERPOLATED_MASK_VERTICES,
+  MIN_INTERPOLATED_MASK_VERTICES,
+  SpaceObjectType,
+  ZoomValue,
+} from '@ootk/src/main';
 
 /** The four sensor archetypes the menu offers. */
 export type CustomSensorType = 'Observer' | 'Optical' | 'Mechanical' | 'Phased Array Radar';

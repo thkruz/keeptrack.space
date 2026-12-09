@@ -3,18 +3,27 @@
 /* eslint-disable max-lines */
 
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import {
+  createBrandedCsvBlob,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
   angularVelocityOfEarth,

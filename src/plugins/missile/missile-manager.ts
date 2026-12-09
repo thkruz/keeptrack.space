@@ -4,13 +4,11 @@
 
 import { fetchJson } from '@app/app/data/fetch-json';
 import { ScenarioWindow } from '@app/app/data/scenario-window';
-import { MissileParams, ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/engine/locales/keys';
+import { MissileParams } from '@app/engine/core/interfaces';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { DetailedSensor, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import {
   DEG2RAD,
   Degrees,
@@ -26,7 +24,7 @@ import {
   Sgp4,
   SpaceObjectType,
   TemeVec3,
-} from 'ootk';
+} from '@ootk/src/main';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';

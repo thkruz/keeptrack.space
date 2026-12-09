@@ -1,14 +1,26 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
-import { EventBus, EventBusEvent, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, toast } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  hideEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+  toast,
+} from '@keeptrack/plugin-api';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
 import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import { ClickDragOptions } from '../../engine/plugins/base-plugin';

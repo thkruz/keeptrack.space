@@ -1,26 +1,29 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogSearch } from '@app/app/data/catalog-search';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { hideLoading, showLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { showLoadingSticky } from '@app/engine/utils/showLoading';
 import {
   buildSideMenuTabsHtml,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   getEl,
+  hideEl,
+  hideLoading,
   html,
   initSideMenuTabs,
   KeepTrackPlugin,
+  keepTrackApi,
   MenuMode,
+  SatSelection,
   settingsManager,
+  showEl,
+  showLoading,
   ToastMsgType,
   t7e,
+  updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import sputnickPng from '@public/img/icons/sputnick.png';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';

@@ -7,8 +7,7 @@
 
 import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
 import { greatCircleCoordinates } from './missile-geometry';
 import { missileManager } from './missile-manager';

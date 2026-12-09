@@ -19,11 +19,20 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import viewInAirPng from '@public/img/icons/view-in-air.png';
 import { ICommandPaletteCommand, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
 

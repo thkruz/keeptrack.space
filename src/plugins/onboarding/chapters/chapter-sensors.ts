@@ -1,7 +1,5 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBusEvent, getEl } from '@keeptrack/plugin-api';
+import { DetailedSensor, EventBusEvent, getEl, keepTrackApi } from '@keeptrack/plugin-api';
 import { buildCustomSensorParams } from '../../sensor/custom-sensor-core';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';

@@ -1,14 +1,25 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { jumpToTca } from '@app/engine/conjunction/conjunction-row-actions';
 import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { keepTrackApi } from '@app/keepTrackApi';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
+import {
+  createBrandedCsvBlob,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SatSelection,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {

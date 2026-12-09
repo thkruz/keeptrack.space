@@ -1,5 +1,4 @@
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBusEvent, getEl } from '@keeptrack/plugin-api';
+import { EventBusEvent, getEl, keepTrackApi } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import { advanceWhenMenuOpens, DO_IT_FOR_ME_HINT_MS, drawerItemTarget, isPluginUsable, isVisible, openDrawerAt, TASK_RESULT_DWELL_MS } from '../tour-steps';

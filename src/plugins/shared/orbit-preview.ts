@@ -13,11 +13,10 @@
  * own orbit line, and `clear()` returns the slot to its inactive reserved state,
  * so nothing is left behind.
  */
-import { SolarBody } from '@app/engine/core/interfaces';
-import { t7e } from '@app/engine/locales/keys';
+
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';
+import { keepTrackApi, SolarBody, t7e } from '@keeptrack/plugin-api';
+import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Number of samples around the orbit; 128 is smooth without being costly. */
 const ORBIT_SAMPLES = 128;

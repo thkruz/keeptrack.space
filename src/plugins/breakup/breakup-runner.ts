@@ -31,7 +31,7 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { SatMath } from '@app/engine/math/sat-math';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { keepTrackApi } from '@keeptrack/plugin-api';
 import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';
 import {
   applyDeltaV,

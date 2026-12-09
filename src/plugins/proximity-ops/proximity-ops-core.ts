@@ -19,7 +19,7 @@
  */
 
 import { findTca } from '@app/engine/conjunction/conjunction-tca';
-import { CatalogSource, ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, RIC, Satellite, Seconds, Tle, TleLine1, TleLine2 } from 'ootk';
+import { CatalogSource, ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, RIC, Satellite, Seconds, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Covariance confidence level accepted by ootk's TLE-derived covariance helper. */
 export type CovarianceConfidence = Parameters<typeof cappedScreeningCovarianceFromTle>[2];

@@ -3,22 +3,33 @@
 import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
-import { FocusTarget } from '@app/engine/core/focus-target';
 import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
 import { estimateStdMagWithSource, StdMagWithSource } from '@app/engine/math/std-mag-estimator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { writeHtmlIfChanged } from '@app/engine/utils/get-el';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, type ISettingsContribution, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  type ISettingsContribution,
+  KeepTrackPlugin,
+  keepTrackApi,
+  openColorbox,
+  showEl,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 /** RCS (m^2) to dBsm; NaN for non-positive input (ootk throws). */
 const rcsToDbsm_ = (rcs: number): number => (rcs > 0 ? pow2db(rcs) : Number.NaN);

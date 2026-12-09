@@ -1,9 +1,7 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, KeepTrackPlugin, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, SatSelection, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
 import './epoch-age.css';

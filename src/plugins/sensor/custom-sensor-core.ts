@@ -10,9 +10,15 @@
  * @license AGPL-3.0-or-later
  */
 
-import { CUSTOM_SENSOR_DEFAULT_NAME, CUSTOM_SENSOR_OBJNAME_PREFIX, formatCustomSensorLocation, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
-import { isValidTimeZone, normalizeTimeZone } from '@app/app/sensors/site-time-zone';
-import type { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
+import {
+  CUSTOM_SENSOR_DEFAULT_NAME,
+  CUSTOM_SENSOR_OBJNAME_PREFIX,
+  type DetailedSensorParams,
+  formatCustomSensorLocation,
+  isValidTimeZone,
+  normalizeTimeZone,
+  resolveCustomSensorName,
+} from '@keeptrack/plugin-api/catalog';
 import {
   Degrees,
   ElevationMask,

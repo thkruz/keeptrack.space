@@ -1,9 +1,8 @@
-import { describeZoneAt, describeZoneShort, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@app/app/sensors/display-time-zone';
-import { formatInTimeZone } from '@app/app/sensors/site-time-zone';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, setInnerHtml, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { Milliseconds } from 'ootk';
 import { TopMenu } from '../top-menu/top-menu';
 import { Calendar } from './calendar';

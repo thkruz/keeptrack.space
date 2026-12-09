@@ -35,7 +35,11 @@ const render = (list, mod) => {
 };
 const FACADE_ENTRY = 'src/plugin-api/index.ts';
 // Facade subpaths: specifier -> entry file. Names they export import from the subpath, not the root.
-const SUBPATHS = new Map([['@keeptrack/plugin-api/storage', 'src/plugin-api/storage.ts']]);
+const SUBPATHS = new Map([
+  ['@keeptrack/plugin-api/storage', 'src/plugin-api/storage.ts'],
+  ['@keeptrack/plugin-api/catalog', 'src/plugin-api/catalog.ts'],
+  ['@keeptrack/plugin-api/analysis', 'src/plugin-api/analysis.ts'],
+]);
 // Old re-export shims: [file, name] -> canonical [file, name] the facade lists.
 const CANON = new Map([
   ['src/engine/utils/persistence-manager.ts#PersistenceManager', 'src/engine/persistence/persistence-manager.ts#PersistenceManager'],
@@ -270,19 +274,21 @@ while (queue.length > 0) {
 }
 
 /** Remember that every same-feature test mocking `target` must overlay `facadeName` -> `orig` on the facade. */
-function noteOverlay(file, target, facadeName, orig) {
+function noteOverlay(file, target, facadeName, orig, mod) {
   const mine = ownFolder(file)?.split('/').pop() ?? '';
 
   for (const c of mockCalls) {
     const other = c.own.split('/').pop();
 
     if (c.target === target && (other === mine || other.startsWith(`${mine}-`) || mine.startsWith(`${other}-`))) {
-      const bySpec = overlays.get(c.testFile) ?? new Map();
+      const byMod = overlays.get(c.testFile) ?? new Map();
+      const bySpec = byMod.get(mod) ?? new Map();
       const names = bySpec.get(c.spec) ?? new Map();
 
       names.set(facadeName, orig);
       bySpec.set(c.spec, names);
-      overlays.set(c.testFile, bySpec);
+      byMod.set(mod, bySpec);
+      overlays.set(c.testFile, byMod);
     }
   }
 }
@@ -377,12 +383,9 @@ for (const file of files) {
       const pick = reverse.get(canon)?.find((c) => !c.type || isType || isTypeDecl(target, orig));
       const forceType = pick?.type && !isType;
 
-      if (pick && mockedHere && pick.mod !== FACADE) {
-        // Subpath modules are plain re-exports the test overlay does not cover: keep the direct import.
-        keep.push(el);
-      } else if (pick) {
+      if (pick) {
         if (mockedHere && !pick.type && !isType && !isTypeDecl(target, orig)) {
-          noteOverlay(file, target, pick.name, orig);
+          noteOverlay(file, target, pick.name, orig, pick.mod);
         }
         const one = forceType ? `type ${fmt(el, pick.name)}` : fmt(el, pick.name);
 
@@ -446,42 +449,46 @@ for (const file of files) {
   }
 }
 
-/** Add one facade vi.mock to each test whose mocked module's names now flow through the facade. */
+/** Add one vi.mock per facade module (root or subpath) to each test whose mocked module's names now flow through it. */
 function addFacadeOverlays() {
   const done = [];
 
-  for (const [testFile, bySpec] of overlays) {
-    const text = readFileSync(testFile, 'utf8');
+  for (const [testFile, byMod] of overlays) {
+    let text = readFileSync(testFile, 'utf8');
+    let wrote = false;
 
-    if (text.includes("vi.mock('@keeptrack/plugin-api'")) {
-      console.error(`overlay skipped (facade already mocked): ${testFile}`);
-      continue;
-    }
-    const body = parseTs(text);
-    let at = -1;
-
-    for (const st of body) {
-      const call = st.type === 'ExpressionStatement' ? st.expression : null;
-      const lit = call?.type === 'CallExpression' ? call.arguments[0] : null;
-
-      if (lit && bySpec.has(lit.value) && /^vi.(?:mock|doMock)$/u.test(text.slice(call.callee.start, call.callee.end))) {
-        at = Math.max(at, st.end);
+    for (const [mod, bySpec] of byMod) {
+      if (text.includes(`vi.mock('${mod}'`)) {
+        console.error(`overlay skipped (${mod} already mocked): ${testFile}`);
+        continue;
       }
-    }
-    if (at < 0) {
-      console.error(`overlay: mock statement not found at top level: ${testFile}`);
-      continue;
-    }
-    const items = [...bySpec].map(([spec, names]) => {
-      const map = [...names].map(([k, v]) => `${k}: '${v}'`).join(', ');
+      const body = parseTs(text);
+      let at = -1;
 
-      return `    [await import('${spec}'), { ${map} }],`;
-    });
-    const block = `
+      for (const st of body) {
+        const call = st.type === 'ExpressionStatement' ? st.expression : null;
+        const lit = call?.type === 'CallExpression' ? call.arguments[0] : null;
+
+        if (lit && /^vi.(?:mock|doMock)$/u.test(text.slice(call.callee.start, call.callee.end))) {
+          if (bySpec.has(lit.value) || lit.value === FACADE) {
+            at = Math.max(at, st.end);
+          }
+        }
+      }
+      if (at < 0) {
+        console.error(`overlay: mock statement not found at top level: ${testFile}`);
+        continue;
+      }
+      const items = [...bySpec].map(([spec, names]) => {
+        const map = [...names].map(([k, v]) => `${k}: '${v}'`).join(', ');
+
+        return `    [await import('${spec}'), { ${map} }],`;
+      });
+      const block = `
 
 // The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
-// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
-vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+// '${mod}' still sees it (test/environment/facade-overlay.ts).
+vi.mock('${mod}', async (importOriginal) => {
   const { overlayFacade } = await import('@test/environment/facade-overlay');
 
   return overlayFacade(await importOriginal<object>(), [
@@ -489,9 +496,14 @@ ${items.join('\n')}
   ]);
 });`;
 
-    done.push(testFile);
-    if (!dry) {
-      writeFileSync(testFile, text.slice(0, at) + block + text.slice(at));
+      text = text.slice(0, at) + block + text.slice(at);
+      wrote = true;
+    }
+    if (wrote) {
+      done.push(testFile);
+      if (!dry) {
+        writeFileSync(testFile, text);
+      }
     }
   }
   console.log(`${dry ? '[dry] ' : ''}tests with facade overlay: ${done.length}`);

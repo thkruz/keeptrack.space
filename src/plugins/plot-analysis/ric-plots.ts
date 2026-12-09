@@ -1,6 +1,4 @@
 import { TranslationKey } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
@@ -17,6 +15,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath, SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlot3Png from '@public/img/icons/scatter-plot3.png';
 import * as echarts from 'echarts';
 import { BaseObject, Satellite } from 'ootk';

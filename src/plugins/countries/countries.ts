@@ -1,5 +1,3 @@
-import { buildCountryCodeGroups, countryFlagIconMap, getCountryDisplayName } from '@app/app/data/catalogs/countries';
-import { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
 import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import {
@@ -12,6 +10,7 @@ import {
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, SoundNames, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { buildCountryCodeGroups, countryFlagIconMap, GroupType, getCountryDisplayName, getCountryGroupValues } from '@keeptrack/plugin-api/catalog';
 import flagPng from '@public/img/icons/flag.png';
 import './countries.css';
 

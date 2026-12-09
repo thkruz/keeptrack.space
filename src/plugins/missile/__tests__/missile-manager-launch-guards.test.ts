@@ -11,6 +11,14 @@ const fetchJsonMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@app/app/data/fetch-json', () => ({ fetchJson: fetchJsonMock }));
 
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api/catalog' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api/catalog', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/app/data/fetch-json'), { fetchJson: 'fetchJson' }]]);
+});
+
 const SLOTS = 20;
 
 const seedSlots = () => {

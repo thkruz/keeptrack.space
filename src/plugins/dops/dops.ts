@@ -1,7 +1,4 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import type { GroupsManager } from '@app/app/data/groups-manager';
-import { GroupType } from '@app/app/data/object-group';
-import { DopMath, ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, GnssConstellation } from '@app/engine/math/dop-math';
+import { ElevationMaskFn, GnssConstellation } from '@app/engine/math/dop-math';
 import { IBottomIconConfig, IContextMenuConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
@@ -17,6 +14,8 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { DopMath, GNSS_CONSTELLATION_PATTERNS } from '@keeptrack/plugin-api/analysis';
+import { CatalogManager, type GroupsManager, GroupType } from '@keeptrack/plugin-api/catalog';
 import gpsPng from '@public/img/icons/gps.png';
 import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { isValidLocation } from './dops-analysis';

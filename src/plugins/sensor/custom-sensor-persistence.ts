@@ -15,12 +15,12 @@
 import {
   CUSTOM_SENSOR_DEFAULT_NAME,
   CUSTOM_SENSOR_OBJNAME_PREFIX,
+  type DetailedSensorParams,
   formatCustomSensorLocation,
   isCustomSensor,
+  normalizeTimeZone,
   resolveCustomSensorName,
-} from '@app/app/sensors/custom-sensor-identity';
-import { normalizeTimeZone } from '@app/app/sensors/site-time-zone';
-import type { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
+} from '@keeptrack/plugin-api/catalog';
 import { Degrees, ElevationMask, Kilometers, SpaceObjectType, ZoomValue } from '@ootk/src/main';
 
 /** Bump when the record shape changes incompatibly; older documents are ignored. */

@@ -1,8 +1,4 @@
-import { sensors } from '@app/app/data/catalogs/sensors';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
-import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
-import { SatMath } from '@app/engine/math/sat-math';
+import { TearrData } from '@app/app/sensors/sensor-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
@@ -23,6 +19,8 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
+import { isCustomSensor, OemSatellite, sensors } from '@keeptrack/plugin-api/catalog';
 import tableRowsPng from '@public/img/icons/table-rows.png';
 import { BaseObject, Degrees, Kilometers, MINUTES_PER_DAY, Satellite, SatelliteRecord, Seconds, TAU, TemeVec3 } from 'ootk';
 import { sensorGroups } from '../../app/data/catalogs/sensor-groups';

@@ -1,8 +1,7 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { GroupType } from '@app/app/data/object-group';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { errorManagerInstance, getEl, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { CatalogManager, GroupType } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import historyPng from '@public/img/icons/history.png';
 

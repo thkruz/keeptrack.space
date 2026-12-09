@@ -1,7 +1,5 @@
-import { SensorMath } from '@app/app/sensors/sensor-math';
 import { SatPassTimes } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SatMath } from '@app/engine/math/sat-math';
 import { ICommandPaletteCommand } from '@app/engine/plugins/core';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
@@ -20,6 +18,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';

@@ -1,0 +1,65 @@
+/**
+ * `@keeptrack/plugin-api/catalog`: the object catalog and the data that describes it.
+ *
+ * Satellite, missile and OEM objects, the catalog manager, the sensor catalog, groups, the watchlist, country, launch-site and time-zone data. Re-exports of the app modules, so `instanceof` keeps working.
+ *
+ * Versioned together with `@keeptrack/plugin-api` (`PLUGIN_API_VERSION`).
+ *
+ * @packageDocumentation
+ */
+
+export { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
+export { apiFetch } from '@app/app/data/api-fetch';
+export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
+export { CatalogManager } from '@app/app/data/catalog-manager';
+export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
+export { CatalogSearch } from '@app/app/data/catalog-search';
+export {
+  buildCountryCodeGroups,
+  country2flagIcon,
+  countryCodeList,
+  countryFlagIconMap,
+  countryNameList,
+  getCountryDisplayName,
+  getCountryMapList,
+} from '@app/app/data/catalogs/countries';
+export { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
+
+export { launchSites } from '@app/app/data/catalogs/launch-sites';
+export { ownerCodeMap } from '@app/app/data/catalogs/owner-codes';
+export { sensors } from '@app/app/data/catalogs/sensors';
+export { stars } from '@app/app/data/catalogs/stars';
+export { fetchJson } from '@app/app/data/fetch-json';
+export { GroupsManager } from '@app/app/data/groups-manager';
+export { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
+export { operatorKey } from '@app/app/data/operators/operator-resolver';
+export { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
+export { hasRealSccNum, isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
+export { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
+export { type OemCovarianceMatrix, type OemDataBlock, type OemHeader, type OemMetadata, OemSatellite, type ParsedOem } from '@app/app/objects/oem-satellite';
+export { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
+export { type OrbitPhase, OrbitPhaseType, PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
+export {
+  CUSTOM_SENSOR_DEFAULT_NAME,
+  CUSTOM_SENSOR_OBJNAME_PREFIX,
+  formatCustomSensorLocation,
+  getCustomSensorDefaultDisplayName,
+  isCustomSensor,
+  resolveCustomSensorName,
+} from '@app/app/sensors/custom-sensor-identity';
+export {
+  DISPLAY_TIME_ZONE_EVENT,
+  describeZoneAt,
+  describeZoneShort,
+  displayZoneColumns,
+  displayZoneHeaders,
+  getDisplayTimeZone,
+  getDisplayZoneChoices,
+  isUtcZone,
+  setDisplayTimeZone,
+} from '@app/app/sensors/display-time-zone';
+export { formatInTimeZone, isValidTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@app/app/sensors/site-time-zone';
+export { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
+export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
+export { MissileObject } from '@app/engine/objects/MissileObject';
+export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';

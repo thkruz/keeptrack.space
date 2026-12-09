@@ -1,6 +1,6 @@
 import { EChartsData } from '@app/engine/core/interfaces';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { EventBus, EventBusEvent, FocusTarget, getEl, html, KeepTrackPlugin, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlot2Png from '@public/img/icons/scatter-plot2.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';

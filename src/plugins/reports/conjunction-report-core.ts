@@ -32,10 +32,12 @@ import {
   type AnalysisKind,
   type AnalysisObjectRole,
   type AnalysisObjectSummary,
+  analystParentSccNum,
   type BurnSummary,
   CONJUNCTION_ANALYSIS_SCHEMA_VERSION,
   type ConjunctionAnalysisState,
   type ConjunctionEncounter,
+  findApproachMinima,
   type ManeuverOption,
   type MeanElements,
   type MissionImpact,
@@ -45,9 +47,7 @@ import {
   RIC_CONVENTION,
   type RicVector,
   type ScreeningDiff,
-} from '@app/engine/conjunction/analysis-state';
-import { findApproachMinima } from '@app/engine/conjunction/conjunction-tca';
-import { analystParentSccNum } from '@app/engine/conjunction/uncertainty-source';
+} from '@keeptrack/plugin-api/analysis';
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from '@ootk/src/main';
 import { isPlaceholderIntlDes } from '../sat-info-box/placeholder-intl-des';
 import { screeningSigmasKm } from '../sat-info-box-orbital/screening-sigmas';

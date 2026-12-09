@@ -2,8 +2,6 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable max-lines */
 
-import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
-import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
@@ -23,6 +21,8 @@ import {
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {

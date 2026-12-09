@@ -1,6 +1,3 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { ReferenceFrame } from '@app/engine/math/reference-frames';
-import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IContextMenuConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
@@ -22,6 +19,8 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
+import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
+import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { Kilometers, Satellite } from 'ootk';

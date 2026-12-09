@@ -113,7 +113,8 @@ function walk(dir, out) {
     const p = `${dir}/${e.name}`;
 
     if (e.isDirectory()) {
-      if (e.name !== 'node_modules' && e.name !== '__tests__') {
+      // offline-scenario-creator is a standalone tsx/bun CLI whose tsconfig has no @keeptrack/plugin-api path: leave it alone.
+      if (e.name !== 'node_modules' && e.name !== '__tests__' && e.name !== 'offline-scenario-creator') {
         walk(p, out);
       }
     } else if (/\.ts$/u.test(e.name) && !/\.(?:test|spec|d)\.ts$/u.test(e.name)) {
@@ -168,6 +169,9 @@ for (const [name, v] of facade) {
 
 // Modules a plugin folder's tests replace with vi.mock: the facade re-export would bypass the mock (the facade
 // is already loaded by test setup), so names from those modules stay as direct imports in that folder.
+// Web worker bundles must not pull the facade (tipAndCueWorker grew to 6.2 MB when it imported it).
+const WORKER_KEEP = /tip-and-cue\/(?:tipAndCueWorker|tip-and-cue-prefilter)\.ts$/u;
+
 /** True when a test of the same feature (OSS folder x, Pro folder x or x-*) mocks `target`. */
 function isMockedFor(file, target) {
   const base = (p) => p.split('/').pop();
@@ -214,14 +218,13 @@ for (const tf of testFiles) {
   }
 }
 
-// Tests listed in the node-test-files lists run without a DOM; the facade pulls in DOM code at import time
-// (HTMLSelectElement in material-select), so source files those tests reach inside src/plugins* keep direct imports.
+// Source files reached from the node-test / bun-test lists keep `@ootk/src/main`: bun does not read the tsconfig `ootk`
+// path. The facade itself imports without a DOM (lazy draggabilly, guarded material-select), so they may use it.
 const nodeProtected = new Set();
 const listed = (list) => [
   ...JSON.parse(readFileSync(`test/${list}`, 'utf8')),
   ...(existsSync(`src/plugins-pro/${list}`) ? JSON.parse(readFileSync(`src/plugins-pro/${list}`, 'utf8')).map((f) => `src/plugins-pro/${f}`) : []),
 ];
-// bun tests too: the facade reaches draggabilly (via base-plugin), which needs a global `window` at load.
 const nodeTests = [...listed('node-test-files.json'), ...listed('bun-test-files.json')].filter((f) => f.startsWith('src/') && existsSync(f));
 const seenNode = new Set();
 const queue = [...nodeTests];
@@ -308,7 +311,7 @@ for (const file of files) {
     }
     const target = resolveFile(file, spec);
 
-    if (!target || nodeProtected.has(file) || isMockedFor(file, target)) {
+    if (!target || WORKER_KEEP.test(file) || isMockedFor(file, target)) {
       continue;
     }
     const keep = [];

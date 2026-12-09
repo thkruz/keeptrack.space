@@ -87,8 +87,10 @@ const hookedSelects_ = new WeakSet<HTMLSelectElement>();
 const resetDocuments_ = new WeakSet<Document>();
 let idCounter_ = 0;
 
-const nativeValue_ = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') as PropertyDescriptor;
-const nativeSelectedIndex_ = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex') as PropertyDescriptor;
+// Guarded so the module imports without a DOM (bun and node-env tests reach it through the plugin API facade).
+const selectProto_ = typeof HTMLSelectElement === 'undefined' ? null : HTMLSelectElement.prototype;
+const nativeValue_ = (selectProto_ ? Object.getOwnPropertyDescriptor(selectProto_, 'value') : undefined) as PropertyDescriptor;
+const nativeSelectedIndex_ = (selectProto_ ? Object.getOwnPropertyDescriptor(selectProto_, 'selectedIndex') : undefined) as PropertyDescriptor;
 
 /*
  * Tag checks instead of `instanceof`: unit tests run the DOM from a second jsdom window, whose element classes are not

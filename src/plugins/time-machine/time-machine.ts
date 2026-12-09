@@ -2,8 +2,8 @@ import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GroupType } from '@app/app/data/object-group';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { errorManagerInstance, getEl, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import historyPng from '@public/img/icons/history.png';
 
 export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor {

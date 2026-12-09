@@ -272,13 +272,19 @@ export {
    */
   keepTrackApi,
 } from '@app/keepTrackApi';
-
+/** Settings enums and shapes plugins read or write on `settingsManager`. */
+export { OfflineIconBehavior, type SearchableFields, type SearchableTypes } from '@app/settings/core-settings';
+/** The settings class (type only; use `settingsManager` for the live instance). */
+export type {
+  /** The app settings class; use it to type `settingsManager` parameters. */
+  SettingsManager,
+} from '@app/settings/settings';
 /** App settings. */
 export {
   /** The live app settings (`settingsManager.apiServer`, `settingsManager.plugins[configKey]`, ...). Treat as read-mostly. */
   settingsManager,
 } from '@app/settings/settings';
-
+export { SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
 /** Catalog object types (runtime ootk classes come from the `ootk` package itself). */
 export type {
   /** Any catalog object (type only; import the class from `ootk` for `instanceof`). */
@@ -286,7 +292,6 @@ export type {
   /** A TLE-propagated catalog satellite (type only; import the class from `ootk` for `instanceof`). */
   Satellite,
 } from '@ootk/src/main';
-
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
   addSatInfoBoxSection,
@@ -304,9 +309,7 @@ export {
   selectSatByNorad,
   toast,
 } from './helpers';
-
 /** Namespaced per-plugin storage (documented in ./plugin-storage). */
 export { createPluginStorage, type PluginStorage } from './plugin-storage';
-
 /** Semver of this facade. A plugin declares the range it needs as `pluginApi` in keeptrack-plugin.json. */
 export { PLUGIN_API_VERSION } from './version';

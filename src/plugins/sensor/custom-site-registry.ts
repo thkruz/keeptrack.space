@@ -17,8 +17,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { CustomSensorRecord, CustomSensorSource, parseCustomSensorStore, toCustomSensorRecord } from './custom-sensor-persistence';
 
 /** Bump when the registry document shape changes incompatibly; older documents are ignored. */

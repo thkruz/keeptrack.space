@@ -28,7 +28,6 @@ import { Tooltips } from '@app/app/ui/tooltips';
 import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
 import {
   buildSideMenuTabsHtml,
   EventBus,
@@ -39,6 +38,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  OfflineIconBehavior,
   SatSelection,
   settingsManager,
   t7e,

@@ -31,13 +31,13 @@
  */
 
 import { ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { defaultCameraSettings } from '@app/settings/camera-settings';
 import { defaultCoreSettings } from '@app/settings/core-settings';
 import { defaultOrbitalSettings } from '@app/settings/orbital-settings';
 import { SettingsManager } from '@app/settings/settings';
-import { defaultUiSettings, SatLabelMode } from '@app/settings/ui-settings';
-import { EventBus, EventBusEvent, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { defaultUiSettings } from '@app/settings/ui-settings';
+import { EventBus, EventBusEvent, keepTrackApi, SatLabelMode, t7e } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { collectSettingsContributions } from './settings-contributions';
 
 /** Section ids for the Settings menu's own contributions. */

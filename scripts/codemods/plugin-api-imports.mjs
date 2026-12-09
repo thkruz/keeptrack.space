@@ -34,6 +34,15 @@ const render = (list, mod) => {
 `;
 };
 const FACADE_ENTRY = 'src/plugin-api/index.ts';
+// Facade subpaths: specifier -> entry file. Names they export import from the subpath, not the root.
+const SUBPATHS = new Map([['@keeptrack/plugin-api/storage', 'src/plugin-api/storage.ts']]);
+// Old re-export shims: [file, name] -> canonical [file, name] the facade lists.
+const CANON = new Map([
+  ['src/engine/utils/persistence-manager.ts#PersistenceManager', 'src/engine/persistence/persistence-manager.ts#PersistenceManager'],
+  ['src/engine/utils/persistence-manager.ts#StorageKey', 'src/engine/persistence/storage-key.ts#StorageKey'],
+  ['src/engine/persistence/index.ts#PersistenceManager', 'src/engine/persistence/persistence-manager.ts#PersistenceManager'],
+  ['src/engine/persistence/index.ts#StorageKey', 'src/engine/persistence/storage-key.ts#StorageKey'],
+]);
 const OOTK_MAIN = 'src/engine/ootk/src/main.ts';
 const OOTK_SPECS = new Set(['@ootk/src/main', '@app/engine/ootk/src/main', 'ootk']);
 const FACADE_SPECS = new Set([FACADE, '@app/plugin-api']);
@@ -167,7 +176,14 @@ for (const [name, v] of facade) {
   }
   const key = `${v.file}#${v.orig}`;
 
-  reverse.set(key, [...(reverse.get(key) ?? []), { name, type: v.type }]);
+  reverse.set(key, [...(reverse.get(key) ?? []), { name, type: v.type, mod: FACADE }]);
+}
+for (const [mod, entry] of SUBPATHS) {
+  for (const [name, v] of loadFacade(entry)) {
+    const key = `${v.file}#${v.orig}`;
+
+    reverse.set(key, [{ name, type: v.type, mod }, ...(reverse.get(key) ?? [])]);
+  }
 }
 
 // Modules a plugin folder's tests replace with vi.mock: the facade re-export would bypass the mock (the facade
@@ -296,6 +312,10 @@ for (const file of files) {
   let facadeTouched = false;
   let ootkTouched = false;
   const facadeDrops = [];
+  const subSpecs = new Map(); // subpath module -> specifiers
+  const subDrops = [];
+  let subAt = -1;
+  let subTouched = false;
   const ootkDrops = [];
   // Bun does not read the tsconfig `ootk` path (bare 'ootk' is not found), so bun/node-test files keep the alias.
   const ootkMod = nodeProtected.has(file) ? '@ootk/src/main' : 'ootk';
@@ -326,6 +346,12 @@ for (const file of files) {
       ootkDrops.push(stmtRange(text, st));
       continue;
     }
+    if (SUBPATHS.has(spec)) {
+      subAt = subAt < 0 ? st.start : subAt;
+      subSpecs.set(spec, [...(subSpecs.get(spec) ?? []), ...st.specifiers.map((el) => fmt(el))]);
+      subDrops.push(stmtRange(text, st));
+      continue;
+    }
     if (FACADE_SPECS.has(spec)) {
       facadeAt = facadeAt < 0 ? st.start : facadeAt;
       facadeTouched ||= spec !== FACADE;
@@ -342,28 +368,44 @@ for (const file of files) {
     }
     const keep = [];
     const take = [];
+    let subTaken = 0;
 
     for (const el of st.specifiers) {
       const orig = el.imported.name ?? el.imported.value;
       const isType = stmtType || el.importKind === 'type';
-      const pick = reverse.get(`${target}#${orig}`)?.find((c) => !c.type || isType || isTypeDecl(target, orig));
+      const canon = CANON.get(`${target}#${orig}`) ?? `${target}#${orig}`;
+      const pick = reverse.get(canon)?.find((c) => !c.type || isType || isTypeDecl(target, orig));
       const forceType = pick?.type && !isType;
 
-      if (pick) {
+      if (pick && mockedHere && pick.mod !== FACADE) {
+        // Subpath modules are plain re-exports the test overlay does not cover: keep the direct import.
+        keep.push(el);
+      } else if (pick) {
         if (mockedHere && !pick.type && !isType && !isTypeDecl(target, orig)) {
           noteOverlay(file, target, pick.name, orig);
         }
-        take.push(forceType ? `type ${fmt(el, pick.name)}` : fmt(el, pick.name));
+        const one = forceType ? `type ${fmt(el, pick.name)}` : fmt(el, pick.name);
+
+        if (pick.mod === FACADE) {
+          take.push(one);
+        } else {
+          subSpecs.set(pick.mod, [...(subSpecs.get(pick.mod) ?? []), one]);
+          subTouched = true;
+          subAt = subAt < 0 ? st.start : subAt;
+          subTaken++;
+        }
       } else {
         keep.push(el);
       }
     }
-    if (take.length === 0) {
+    if (take.length === 0 && subTaken === 0) {
       continue;
     }
-    facadeAt = facadeAt < 0 ? st.start : facadeAt;
-    facadeTouched = true;
-    facadeSpecs.push(...take);
+    if (take.length > 0) {
+      facadeAt = facadeAt < 0 ? st.start : facadeAt;
+      facadeTouched = true;
+      facadeSpecs.push(...take);
+    }
     if (keep.length === 0) {
       edits.push({ ...stmtRange(text, st), text: '' });
     } else {
@@ -375,6 +417,12 @@ for (const file of files) {
   if (ootkTouched) {
     edits.push(...ootkDrops.map((r) => ({ ...r, text: '' })));
     edits.push({ start: ootkAt, end: ootkAt, text: render(ootkSpecs, ootkMod) });
+  }
+  if (subTouched) {
+    edits.push(...subDrops.map((r) => ({ ...r, text: '' })));
+    for (const [mod, list] of subSpecs) {
+      edits.push({ start: subAt, end: subAt, text: render(list, mod) });
+    }
   }
   if (facadeTouched) {
     edits.push(...facadeDrops.map((r) => ({ ...r, text: '' })));

@@ -1,8 +1,8 @@
 import { GroupType } from '@app/app/data/object-group';
 import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SettingsManager } from '@app/settings/settings';
 import { EventBus, EventBusEvent, FocusTarget, IconPlacement, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import disabledVisiblePng from '@public/img/icons/disabled-visible.png';
 
 /**

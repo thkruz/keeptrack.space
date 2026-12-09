@@ -1,8 +1,6 @@
 import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import {
@@ -23,6 +21,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
 import { CatalogSource, Satellite, Seconds } from 'ootk';

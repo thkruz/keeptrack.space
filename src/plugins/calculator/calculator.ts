@@ -1,4 +1,3 @@
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { appendTextBrandFooter } from '@app/engine/utils/branding';
 import {
@@ -16,6 +15,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 import calculatorPng from '@public/img/icons/calculator.png';
 import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from 'ootk';
 import { ClickDragOptions } from '../../engine/plugins/base-plugin';

@@ -39,8 +39,6 @@ import {
   setStaleGpThresholdHours,
 } from '@app/engine/utils/gp-age';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { SatLabelMode } from '@app/settings/ui-settings';
 import {
   EventBus,
   EventBusEvent,
@@ -55,12 +53,14 @@ import {
   keepTrackApi,
   MenuMode,
   PluginRegistry,
+  SatLabelMode,
   SatSelection,
   SoundNames,
   showEl,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';

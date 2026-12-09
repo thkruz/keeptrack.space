@@ -1,8 +1,8 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { EventBus, EventBusEvent, escapeHtml, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import categoryPng from '@public/img/icons/category.png';
 import { Satellite } from 'ootk';
 import './sat-constellations.css';

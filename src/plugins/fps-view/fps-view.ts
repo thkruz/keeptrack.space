@@ -1,7 +1,6 @@
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { CameraType, EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, SoundNames, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import videocamPng from '@public/img/icons/videocam.png';
 
 export class FpsView extends KeepTrackPlugin {

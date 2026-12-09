@@ -6,7 +6,6 @@ import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import {
   createBrandedCsvBlob,
@@ -24,6 +23,7 @@ import {
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
   angularVelocityOfEarth,

@@ -1,6 +1,6 @@
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { EventBus, EventBusEvent, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, showEl, t7e } from '@keeptrack/plugin-api';
+import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';

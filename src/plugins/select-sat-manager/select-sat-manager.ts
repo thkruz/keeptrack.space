@@ -1,8 +1,8 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IKeyboardShortcut, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { CameraType, EventBus, EventBusEvent, FocusTarget, GetSatType, getEl, KeepTrackPlugin, keepTrackApi, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { vec3 } from 'gl-matrix';
 import { Satellite } from 'ootk';
 import { TopMenu } from '../top-menu/top-menu';

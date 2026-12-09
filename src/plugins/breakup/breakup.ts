@@ -1,6 +1,4 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -28,6 +26,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import streamPng from '@public/img/icons/stream.png';
 import { BaseObject, Satellite } from 'ootk';
 import {

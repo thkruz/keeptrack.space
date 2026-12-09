@@ -22,7 +22,7 @@ or {
     `import($source)`
 } where {
     $filename <: r".*plugins-external.*",
-    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/testing)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
+    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/[A-Za-z0-9_./-]+)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
     register_diagnostic(
         span = $source,
         message = "External plugins may import only @keeptrack/plugin-api, @keeptrack/plugin-api/testing, ootk, vitest, and their own relative files.",

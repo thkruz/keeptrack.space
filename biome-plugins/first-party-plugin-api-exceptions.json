@@ -1,0 +1,26 @@
+{
+  "$comment": "Exceptions for scripts/check-plugin-api-boundary.mjs (Pro #671). Mirror what grit can express in first-party-plugin-api-imports.grit. Every entry needs a reason.",
+  "exemptPaths": [
+    { "glob": "src/plugins-pro/docs/**", "reason": "Pro documentation examples, not shipped plugin code" },
+    { "glob": "src/plugins-pro/scripts/**", "reason": "Pro build and maintenance scripts, not plugin runtime" },
+    { "glob": "src/plugins-pro/.github/**", "reason": "CI helper scripts, not plugin runtime" },
+    { "glob": "src/plugins-pro/e2e/**", "reason": "Playwright specs run outside the app bundle" },
+    { "glob": "src/plugins-pro/offline-scenario-creator/src/**", "reason": "Standalone offline tool with its own app" },
+    { "glob": "src/plugins/plugins.ts", "reason": "Host registry that wires plugins in" },
+    { "glob": "src/plugins/plugin-manifest*.ts", "reason": "Host registry that wires plugins in" },
+    { "glob": "src/plugins/keeptrack-plugins-configuration.ts", "reason": "Host registry that wires plugins in" },
+    { "glob": "src/plugins/plugin-descriptor.ts", "reason": "Host registry type shared with the loader" }
+  ],
+  "exemptSpecifiers": [
+    { "pattern": "^@public/.*[.]png$", "reason": "Static image assets bundled by Vite, not code" },
+    { "pattern": "^(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/]+|eruda|gremlins[.]js)(?:/.*)?$", "reason": "D4: named npm dependency allowlist (file-saver and i18next are not exempt)" }
+  ],
+  "proToOss": {
+    "reason": "D3: Pro plugin extending the OSS plugin of the same feature (same name, or Pro name = OSS name plus a suffix); reviewed in v15",
+    "sameFeature": {}
+  },
+  "proShared": {
+    "reason": "D3: Pro shared/ folder is common code for Pro plugins; reviewed in v15",
+    "folder": "src/plugins-pro/shared"
+  }
+}

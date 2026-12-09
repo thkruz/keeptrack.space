@@ -10,6 +10,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
 import { DraggableBox } from '@app/engine/ui/draggable-box';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -20,7 +21,7 @@ import { KeepTrack } from '@app/keeptrack';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
-import Draggabilly from 'draggabilly';
+import type Draggabilly from 'draggabilly';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
@@ -328,45 +329,54 @@ export class SatInfoBox extends KeepTrackPlugin {
 
   private initDraggabilly() {
     if (!settingsManager.isMobileModeEnabled) {
-      const draggie = new Draggabilly(getEl(SatInfoBox.containerId_)!, {
-        containment: KeepTrack.getInstance().containerRoot,
-      });
-
-      this.draggie_ = draggie;
-
-      draggie.on('dragStart', () => {
-        const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
-
-        // Only write what changes: a repeat drag finds the floating geometry already in place.
-        if (satInfoBoxElement.style.height !== 'fit-content') {
-          satInfoBoxElement.style.height = 'fit-content';
-        }
-        if (satInfoBoxElement.style.maxHeight !== '80%') {
-          satInfoBoxElement.style.maxHeight = '80%';
-        }
-        SatInfoBox.setSearchBoxBottom('0px');
-        satInfoBoxElement.classList.remove('satinfo-fixed');
-
-        const searchResults = getEl('search-results')!;
-
-        if (searchResults.style.maxHeight !== '85%') {
-          searchResults.style.maxHeight = '85%';
-        }
-
-        // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
-        // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
-        const containerRoot = KeepTrack.getInstance().containerRoot;
-        const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
-
-        SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
-        SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
-      });
-
-      draggie.on('pointerDown', () => {
-        getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
-      });
+      withDraggabilly((Ctor) =>
+        this.attachDraggie_(
+          new Ctor(getEl(SatInfoBox.containerId_)!, {
+            containment: KeepTrack.getInstance().containerRoot,
+          })
+        )
+      );
     }
 
+    this.initDraggieEvents_();
+  }
+
+  private attachDraggie_(draggie: Draggabilly) {
+    this.draggie_ = draggie;
+    draggie.on('dragStart', () => {
+      const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
+
+      // Only write what changes: a repeat drag finds the floating geometry already in place.
+      if (satInfoBoxElement.style.height !== 'fit-content') {
+        satInfoBoxElement.style.height = 'fit-content';
+      }
+      if (satInfoBoxElement.style.maxHeight !== '80%') {
+        satInfoBoxElement.style.maxHeight = '80%';
+      }
+      SatInfoBox.setSearchBoxBottom('0px');
+      satInfoBoxElement.classList.remove('satinfo-fixed');
+
+      const searchResults = getEl('search-results')!;
+
+      if (searchResults.style.maxHeight !== '85%') {
+        searchResults.style.maxHeight = '85%';
+      }
+
+      // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
+      // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
+      const containerRoot = KeepTrack.getInstance().containerRoot;
+      const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
+
+      SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
+      SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
+    });
+
+    draggie.on('pointerDown', () => {
+      getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    });
+  }
+
+  private initDraggieEvents_() {
     // If right click kill and reinit
     const satInfobox = getEl(SatInfoBox.containerId_)!;
 

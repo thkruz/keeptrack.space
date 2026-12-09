@@ -31,7 +31,7 @@ import { registerSolarSystemContent } from './engine/rendering/draw-manager/cele
 import 'material-icons/iconfont/material-icons.css';
 import './engine/ui/menu-v13.css'; // v13+ menu UI standard (opt-in via .kt-ui-v13)
 import './engine/ui/theme-form-controls.css'; // global brand theming for native form controls
-import 'requestidlecallback-polyfill';
+import '@app/engine/utils/idle-callback-polyfill';
 
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getContainerRoot, setActiveEngine, setContainerRoot } from '@engine/core/host';

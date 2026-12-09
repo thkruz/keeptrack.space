@@ -3,7 +3,7 @@
 // Drops the ServiceLocator import when nothing else uses it and adds `keepTrackApi` from '@app/keepTrackApi' when it
 // is not imported yet; run plugin-api-imports.mjs afterwards to move that import onto the facade, then biome.
 // usage: node scripts/codemods/plugin-service-locator.mjs [--dry] <root...>
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const { parse } = createRequire(import.meta.url)('@babel/parser');
@@ -38,13 +38,21 @@ function walk(dir, out) {
     const p = `${dir}/${e.name}`;
 
     if (e.isDirectory()) {
-      if (e.name !== 'node_modules' && e.name !== '__tests__') {
+      if (e.name !== 'node_modules' && e.name !== '__tests__' && e.name !== 'offline-scenario-creator') {
         walk(p, out);
       }
     } else if (/\.ts$/u.test(e.name) && !/\.(?:test|spec|d)\.ts$/u.test(e.name)) {
       out.push(p);
     }
   }
+}
+
+/** True when a test beside the file vi.mocks service-locator: the file must keep calling ServiceLocator directly. */
+function mocksServiceLocator(file) {
+  const dir = `${file.slice(0, file.lastIndexOf('/'))}/__tests__`;
+
+  return existsSync(dir) && readdirSync(dir).some((n) => /\.test\.ts$/u.test(n)
+    && /vi\.mock\(\s*['"][^'"]*service-locator['"]/u.test(readFileSync(`${dir}/${n}`, 'utf8')));
 }
 
 const files = [];
@@ -57,7 +65,7 @@ let changed = 0;
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
 
-  if (!text.includes('ServiceLocator.get')) {
+  if (!text.includes('ServiceLocator.get') || mocksServiceLocator(file)) {
     continue;
   }
   const body = parse(text, { sourceType: 'module', plugins: ['typescript', 'decorators-legacy'] }).program.body;

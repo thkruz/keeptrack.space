@@ -1,5 +1,5 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import soundOffPng from '@public/img/icons/sound-off.png';
 import soundOnPng from '@public/img/icons/sound-on.png';
@@ -47,7 +47,7 @@ export class SoundToggle extends KeepTrackPlugin {
   }
 
   toggleMute(): void {
-    const soundManager = ServiceLocator.getSoundManager();
+    const soundManager = keepTrackApi.getSoundManager();
 
     if (!soundManager) {
       errorManagerInstance.warn(this.t_('errorMsgs.notEnabled'));

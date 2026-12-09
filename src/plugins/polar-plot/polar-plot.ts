@@ -1,12 +1,12 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
 import { EventBus, EventBusEvent, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, toast } from '@keeptrack/plugin-api';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
@@ -172,7 +172,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      if (obj?.isSatellite() && ServiceLocator.getSensorManager().isSensorSelected()) {
+      if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
         getEl(this.bottomIconElementName)?.classList.remove('bmenu-item-disabled');
         this.isIconDisabled = false;
         // If it is open then refresh the plot
@@ -191,7 +191,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
 
-    if (!ServiceLocator.getSensorManager().isSensorSelected()) {
+    if (!keepTrackApi.getSensorManager().isSensorSelected()) {
       return;
     }
 
@@ -199,11 +199,11 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       this.openSideMenu();
       this.setBottomIconToSelected();
       this.onMenuOpened_();
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     } else {
       this.closeSideMenu();
       this.setBottomIconToUnselected();
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     }
   }
 
@@ -232,7 +232,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Achievement signal: a pass was plotted for the selected sat/sensor. Once per sat+sensor pair. */
   private emitActionUsed_(): void {
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
     const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const sensorId = sensor?.objName ?? sensor?.name;
 
@@ -250,7 +250,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Finds the current and upcoming passes for the selected satellite/sensor. */
   private computePasses_(): PolarPass[] {
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
     const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!sensor?.isSensor() || !sat?.isSatellite()) {
@@ -265,7 +265,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     let satrec: SatelliteRecord;
 
     try {
-      satrec = ServiceLocator.getCatalogManager().calcSatrec(sat);
+      satrec = keepTrackApi.getCatalogManager().calcSatrec(sat);
     } catch {
       return [];
     }
@@ -278,10 +278,10 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Assembles the application-state dependencies the pure pass finder needs (mirrors Best Pass / Polar View). */
   private buildPassDeps_(): BestPassDeps {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     return {
-      baseTimeMs: ServiceLocator.getTimeManager().simulationTimeObj.getTime(),
+      baseTimeMs: keepTrackApi.getTimeManager().simulationTimeObj.getTime(),
       // Suppress toasts: the search probes many times and a near-decay satellite legitimately fails at some.
       getRae: (date, satrec, sensor) => SatMath.getRae(date, satrec, sensor, true),
       checkIsInView: (sensor, rae) => SatMath.checkIsInView(sensor, rae as Parameters<typeof SatMath.checkIsInView>[1]),
@@ -328,7 +328,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** The current sensor's horizon mask as an az -> el function for the chart, or undefined when unmasked. */
   private static maskOption_(): ((azDeg: number) => number) | undefined {
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!sensor?.isSensor() || typeof sensor.hasElevationMask !== 'function' || !sensor.hasElevationMask()) {
       return undefined;
@@ -350,7 +350,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private buildLabels_(sat: Satellite | null, passes: PolarPass[], index: number): PolarChartLabels {
-    const sensorName = ServiceLocator.getSensorManager().getSensor()?.name ?? l('labels.unknownSensor');
+    const sensorName = keepTrackApi.getSensorManager().getSensor()?.name ?? l('labels.unknownSensor');
 
     return {
       sensorName,
@@ -405,7 +405,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     }
     this.currentIndex_ = nextIndex;
     this.renderCurrent_();
-    ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
   }
 
   /** Renders the active pass into a fresh off-DOM canvas sized to the selected export preset. */
@@ -482,7 +482,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Picks the satellite for a head-less render: explicit id, then sccNum, then the current selection. */
   private resolveRenderSat_(opts: { sccNum?: string; satId?: number }): Satellite | null {
-    const catalog = ServiceLocator.getCatalogManager();
+    const catalog = keepTrackApi.getCatalogManager();
     let sat: Satellite | null = null;
 
     if (typeof opts.satId === 'number') {
@@ -522,8 +522,8 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
    * touching the menu. Used by automated content-generation scripts.
    */
   renderToDataUrl(opts: { sccNum?: string; satId?: number; passIndex?: number; size?: number; windowDays?: number } = {}): string | null {
-    const catalog = ServiceLocator.getCatalogManager();
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const catalog = keepTrackApi.getCatalogManager();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!sensor?.isSensor()) {
       return null;

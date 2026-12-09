@@ -1,7 +1,6 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -13,6 +12,7 @@ import {
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
@@ -114,7 +114,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         label: this.t_('commands.toggleMenu'),
         category,
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -153,7 +153,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         key: 'p',
         description: this.t_('help.shortcutToggle'),
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -283,7 +283,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       return;
     }
 
-    ServiceLocator.getScene().getBodyById(parent)?.useHighestQualityTexture();
+    keepTrackApi.getScene().getBodyById(parent)?.useHighestQualityTexture();
   }
 
   changePlanet(planetName: SolarBody) {
@@ -292,7 +292,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       return;
     }
 
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     // Resolve the body object (and radius) up front; Earth and Sun do not need it.
     let selectedBody: CelestialBody | null = null;
@@ -319,13 +319,13 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBody | null): void {
     if (view.clearLines) {
-      ServiceLocator.getLineManager().clear();
+      keepTrackApi.getLineManager().clear();
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const camera = ServiceLocator.getMainCamera();
+    const catalogManager = keepTrackApi.getCatalogManager();
+    const camera = keepTrackApi.getMainCamera();
 
-    ServiceLocator.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
+    keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
     SatSelection.getInstance().select(-1);
 
     /*
@@ -340,7 +340,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
     settingsManager.centerBody = planetName;
     camera.cameraType = CameraType.FIXED_TO_EARTH;
-    ServiceLocator.getUiManager().hideSideMenus();
+    keepTrackApi.getUiManager().hideSideMenus();
 
     if (view.useHighestQualityTexture) {
       selectedBody?.useHighestQualityTexture();
@@ -372,7 +372,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * solar system.
    */
   private refreshCatalogVisibility_(): void {
-    ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
+    keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
   }
 
   showBottomIcon(): void {
@@ -533,7 +533,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private runtimeDisableForPlanetsOff_(): void {
     if (this.isMenuButtonActive) {
-      ServiceLocator.getUiManager().hideSideMenus();
+      keepTrackApi.getUiManager().hideSideMenus();
     }
     this.setBottomIconToDisabled();
   }
@@ -562,7 +562,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * take unrelated lines (sensor FOVs, user-drawn lines) with it.
    */
   clearHeliocentricOrbits(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     // Same set drawOrbits_ draws, plus the deep-space probes, whose paths the
     // pro missions menu can turn on. The Sun is excluded - it has no orbit path.
@@ -579,8 +579,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // NOTE: Don't use changePlanet() here to avoid infinite loop
     settingsManager.centerBody = SolarBody.Sun; // Temporarily set to Sun to draw orbits relative to Sun
 
-    const scene = ServiceLocator.getScene();
-    const gl = ServiceLocator.getRenderer().gl;
+    const scene = keepTrackApi.getScene();
+    const gl = keepTrackApi.getRenderer().gl;
     const moon = scene.getBodyById(SolarBody.Moon);
 
     if (moon) {
@@ -610,7 +610,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * resampled to track its planet, so leaving nineteen of them on would be pure cost.
    */
   private updatePlanetMoonOrbits_(planetName: SolarBody): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     for (const bodyId of allPlanetMoons()) {
       const body = scene.getBodyById(bodyId) as CelestialBody | null;
@@ -630,8 +630,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   }
 
   setAllPlanetsDotSize(size = 1): void {
-    const scene = ServiceLocator.getScene();
-    const gl = ServiceLocator.getRenderer().gl;
+    const scene = keepTrackApi.getScene();
+    const gl = keepTrackApi.getRenderer().gl;
 
     // Earth lives in PLANETS and every moon in MOONS, so the union already covers
     // them - no need to special-case either.

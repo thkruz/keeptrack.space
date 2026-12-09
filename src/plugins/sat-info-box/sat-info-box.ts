@@ -6,7 +6,6 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
@@ -16,6 +15,7 @@ import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl, hideEl, showEl, writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -177,7 +177,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   withClickSound<T extends unknown[]>(handler: (...args: T) => unknown): (...args: T) => unknown {
     return (...args: T) => {
       // This code will run before the handler
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
       return handler.apply(this, args);
     };
@@ -421,7 +421,7 @@ export class SatInfoBox extends KeepTrackPlugin {
    */
   /** Copies every visible key/value row of the info box, with the object name and UTC time, as plain text. A secondary object, when chosen, is appended as its own block. */
   private copyAllValues_(): void {
-    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), ServiceLocator.getTimeManager().simulationTimeObj);
+    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), keepTrackApi.getTimeManager().simulationTimeObj);
     const secondary = SatSelection.getInstance().secondarySatObj;
 
     if (secondary) {
@@ -430,7 +430,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     navigator.clipboard
       .writeText(text)
-      .then(() => ServiceLocator.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
+      .then(() => keepTrackApi.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
       });
@@ -455,7 +455,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       .then(() => {
         const message = t7e('satInfoBox.copy.copied' as Parameters<typeof t7e>[0]);
 
-        ServiceLocator.getUiManager().toast(message, ToastMsgType.normal);
+        keepTrackApi.getUiManager().toast(message, ToastMsgType.normal);
       })
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
@@ -809,7 +809,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   private static syncSearchBoxBottom_(): void {
     const satInfoBoxDom = getEl(SatInfoBox.containerId_);
     // Get the height of the DOM
-    const searchBoxHeight = (ServiceLocator.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
+    const searchBoxHeight = (keepTrackApi.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
     const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
 
     SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);

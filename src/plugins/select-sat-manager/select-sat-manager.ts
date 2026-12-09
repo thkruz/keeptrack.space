@@ -3,10 +3,10 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IKeyboardShortcut, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { vec3 } from 'gl-matrix';
 import { Satellite } from 'ootk';
@@ -158,7 +158,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 
   checkIfSelectSatVisible() {
     if (this.optionalPlugin_('TopMenu')) {
-      const searchManager = ServiceLocator.getUiManager().searchManager;
+      const searchManager = keepTrackApi.getUiManager().searchManager;
       // Dropdown visibility, not the retained query: a folded list must not leave an empty box showing
       const currentSearch = searchManager.isResultsOpen ? searchManager.getCurrentSearch() : '';
 

@@ -1,8 +1,8 @@
 import { apiFetch } from '@app/app/data/api-fetch';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { hideEl, showEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
@@ -304,14 +304,14 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private eventClicked_(row: number) {
-    ServiceLocator.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    keepTrackApi.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
+    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
     const sat1 = this.collisionList_[row].SAT1.toString().padStart(5, '0');
     const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');
 
-    ServiceLocator.getUiManager().doSearch(`${sat1},${sat2}`);
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    keepTrackApi.getUiManager().doSearch(`${sat1},${sat2}`);
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     this.selectSatIdOnCruncher_ = catalogManagerInstance.sccNum2Id(parseInt(sat1));
 

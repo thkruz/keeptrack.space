@@ -2,11 +2,11 @@ import { countryCodeList, countryNameList, getCountryDisplayName } from '@app/ap
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { SideMenuTabDef, selectSideMenuTab, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
+import { keepTrackApi } from '@app/keepTrackApi';
 import {
   buildSideMenuTabsHtml,
   EventBus,
@@ -350,7 +350,7 @@ export class CreateSat extends KeepTrackPlugin {
    */
   private wireAdvancedTools_(): void {
     const p = CreateSat.elementPrefix;
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     getEl(`${p}-preset`)?.addEventListener('change', (e) => {
       const id = (e.target as HTMLSelectElement).value as OrbitPresetId;
@@ -415,7 +415,7 @@ export class CreateSat extends KeepTrackPlugin {
 
       if (!fields) {
         isoEl.classList.add('invalid');
-        ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.invalidEpochTimestamp' as T7eKey), ToastMsgType.caution, true);
+        keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.invalidEpochTimestamp' as T7eKey), ToastMsgType.caution, true);
 
         return;
       }
@@ -650,7 +650,7 @@ export class CreateSat extends KeepTrackPlugin {
 
     const params = CreateSat.buildBasicParams(
       { scc: raw.scc, name: raw.name, inc: Number.parseFloat(raw.inc), apogee: Number.parseFloat(raw.apogee), perigee: Number.parseFloat(raw.perigee) },
-      new Date(ServiceLocator.getTimeManager().simulationTimeObj)
+      new Date(keepTrackApi.getTimeManager().simulationTimeObj)
     );
 
     CreateSat.submitTle_(
@@ -661,7 +661,7 @@ export class CreateSat extends KeepTrackPlugin {
         snapshot: () => JSON.stringify(CreateSat.readBasicInputs_()),
         resubmit: (sat) => this.createSatBasicSubmit_(sat),
         // Basic validation covers every value it derives, so this is only a backstop.
-        onFieldError: (error) => ServiceLocator.getUiManager().toast(error.message, ToastMsgType.error, true),
+        onFieldError: (error) => keepTrackApi.getUiManager().toast(error.message, ToastMsgType.error, true),
       },
       confirmedObject
     );
@@ -692,7 +692,7 @@ export class CreateSat extends KeepTrackPlugin {
       return;
     }
 
-    const plan = planWalker(raw, new Date(ServiceLocator.getTimeManager().simulationTimeObj), getFreeAnalystSccs(parsed.total));
+    const plan = planWalker(raw, new Date(keepTrackApi.getTimeManager().simulationTimeObj), getFreeAnalystSccs(parsed.total));
 
     if ('code' in plan) {
       CreateSat.setWalkerMessage_(walkerErrorMessage(plan));
@@ -725,10 +725,10 @@ export class CreateSat extends KeepTrackPlugin {
     const prefix = plan[0].params.name.replace(/-P1-S1$/u, '');
 
     if (created > 0) {
-      ServiceLocator.getUiManager().doSearch(prefix);
+      keepTrackApi.getUiManager().doSearch(prefix);
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat');
     }
-    ServiceLocator.getUiManager().toast(
+    keepTrackApi.getUiManager().toast(
       t7e('plugins.CreateSat.walker.created' as T7eKey)
         .replace('{count}', String(created))
         .replace('{prefix}', prefix)
@@ -863,7 +863,7 @@ export class CreateSat extends KeepTrackPlugin {
       return;
     }
 
-    const { year, day } = dateToEpochFields(new Date(ServiceLocator.getTimeManager().simulationTimeObj));
+    const { year, day } = dateToEpochFields(new Date(keepTrackApi.getTimeManager().simulationTimeObj));
 
     yearEl.value = year;
     dayEl.value = day;
@@ -1065,7 +1065,7 @@ export class CreateSat extends KeepTrackPlugin {
       CreateSat.advancedErrors_.report(errors);
       selectSideMenuTab('createSat-tabs', 'createSat-advanced-tab');
     } else {
-      ServiceLocator.getUiManager().toast(errors.map((error) => error.message).join(' '), ToastMsgType.error, true);
+      keepTrackApi.getUiManager().toast(errors.map((error) => error.message).join(' '), ToastMsgType.error, true);
     }
   }
 
@@ -1074,7 +1074,7 @@ export class CreateSat extends KeepTrackPlugin {
    * and install the satellite in its analyst slot.
    */
   private static submitTle_(request: CreateRequest, confirmedObject?: Satellite): void {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const inputParams = request.params;
 
     try {
@@ -1196,7 +1196,7 @@ export class CreateSat extends KeepTrackPlugin {
       return false;
     }
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const inputParams = request.params;
 
     if (request.quiet) {
@@ -1220,7 +1220,7 @@ export class CreateSat extends KeepTrackPlugin {
         const unchanged = CreateSat.isSlotUnchanged_(current, sat, { oldTle1, oldTle2, oldIdentity }, request, formSnapshot);
 
         if (!unchanged) {
-          ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.confirm.changed' as T7eKey), ToastMsgType.caution);
+          keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.confirm.changed' as T7eKey), ToastMsgType.caution);
 
           return;
         }
@@ -1253,8 +1253,8 @@ export class CreateSat extends KeepTrackPlugin {
     }
 
     // Validate altitude is reasonable
-    if (SatMath.altitudeCheck(satrec, ServiceLocator.getTimeManager().simulationTimeObj) <= 1) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.propagationFailed' as T7eKey), ToastMsgType.caution, true);
+    if (SatMath.altitudeCheck(satrec, keepTrackApi.getTimeManager().simulationTimeObj) <= 1) {
+      keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.propagationFailed' as T7eKey), ToastMsgType.caution, true);
 
       return null;
     }
@@ -1288,8 +1288,8 @@ export class CreateSat extends KeepTrackPlugin {
   }
 
   private static syncWorkerBuffers_(satId: number, tle1: TleLine1, tle2: TleLine2): void {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
     // Update satellite cruncher
     try {
@@ -1322,7 +1322,7 @@ export class CreateSat extends KeepTrackPlugin {
     }
 
     // Search for the new satellite
-    ServiceLocator.getUiManager().doSearch(inputParams.scc);
+    keepTrackApi.getUiManager().doSearch(inputParams.scc);
 
     // Show success message
     const createdText = t7e('plugins.CreateSat.successMsgs.satCreated' as T7eKey)
@@ -1333,7 +1333,7 @@ export class CreateSat extends KeepTrackPlugin {
     // Two sentences need a full stop between them (satCreated has none); CJK text takes a full-width stop.
     const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
 
-    ServiceLocator.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
+    keepTrackApi.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
   }
 
@@ -1343,7 +1343,7 @@ export class CreateSat extends KeepTrackPlugin {
   private static exportTLE_(e: Event): void {
     e.preventDefault();
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     try {
       const scc = (getEl(`${CreateSat.elementPrefix}-scc`) as HTMLInputElement).value;
@@ -1352,7 +1352,7 @@ export class CreateSat extends KeepTrackPlugin {
       const sat = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY) as Satellite;
 
       if (!sat || !sat.tle1 || !sat.tle2) {
-        ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.noValidTle' as T7eKey), ToastMsgType.error, true);
+        keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.noValidTle' as T7eKey), ToastMsgType.error, true);
 
         return;
       }
@@ -1362,10 +1362,10 @@ export class CreateSat extends KeepTrackPlugin {
       const blob = new Blob([tleText], { type: 'text/plain;charset=utf-8' });
 
       saveAs(blob, `${scc}.tle`);
-      ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.successMsgs.tleExported' as T7eKey), ToastMsgType.normal, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.successMsgs.tleExported' as T7eKey), ToastMsgType.normal, true);
     } catch (error) {
       errorManagerInstance.error(error as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.exportFailed' as T7eKey));
-      ServiceLocator.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.exportFailed' as T7eKey), ToastMsgType.error, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.CreateSat.errorMsgs.exportFailed' as T7eKey), ToastMsgType.error, true);
     }
   }
 }

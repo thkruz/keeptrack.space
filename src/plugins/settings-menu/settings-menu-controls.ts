@@ -30,12 +30,12 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { defaultCameraSettings } from '@app/settings/camera-settings';
 import { defaultCoreSettings } from '@app/settings/core-settings';
 import { defaultOrbitalSettings } from '@app/settings/orbital-settings';
@@ -61,7 +61,7 @@ const persist_ = (): void => {
  * which is the one case that needs the heavier {@link drawOrbitsSettingChanged}.
  */
 const applyOrbitChange_ = (drawOrbitsChanged = false): void => {
-  const orbitManager = ServiceLocator.getOrbitManager();
+  const orbitManager = keepTrackApi.getOrbitManager();
 
   if (drawOrbitsChanged) {
     orbitManager.drawOrbitsSettingChanged();
@@ -71,7 +71,7 @@ const applyOrbitChange_ = (drawOrbitsChanged = false): void => {
 
 /** Recompute color buffers so confidence-level coloring takes effect immediately. */
 const applyColorRecalc_ = (): void => {
-  const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+  const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
   colorSchemeManager.calculateColorBuffers(true);
   colorSchemeManager.reloadColors();
@@ -153,7 +153,7 @@ export const OWN_SETTING_DEFAULTS = {
 const ecfOrbitsSelect_ = (): OwnSettingDescriptor => {
   const setCount = (count: number): void => {
     if (count !== settingsManager.numberOfEcfOrbitsToDraw) {
-      ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
+      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
     }
     settingsManager.numberOfEcfOrbitsToDraw = count;
     applyOrbitChange_();

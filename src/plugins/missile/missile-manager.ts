@@ -5,12 +5,12 @@
 import { fetchJson } from '@app/app/data/fetch-json';
 import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { MissileParams, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
+import { keepTrackApi } from '@app/keepTrackApi';
 import {
   DEG2RAD,
   Degrees,
@@ -80,7 +80,7 @@ let isMassRaidLoaded = false;
  * bounds in that case.
  */
 const activeMissileWindow_ = (): { minStartMs: number; maxEndMs: number } => {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
   const firstMissileId = catalogManagerInstance.missileSats - settingsManager.maxMissiles;
   let minStartMs = Infinity;
   let maxEndMs = -Infinity;
@@ -181,9 +181,9 @@ interface RaidMissileArgs_ {
 }
 
 const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: RaidMissileArgs_): void => {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const dotsManagerInstance = ServiceLocator.getDotsManager();
-  const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const dotsManagerInstance = keepTrackApi.getDotsManager();
+  const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
   // Build the real MissileObject directly from the sim data and store that in the
   // catalog. Never stage raw JSON in the cache: a plain object has no class methods, so any
@@ -249,7 +249,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   const url = /^(?:https?:)?\/\//u.test(simFile) || simFile.startsWith('/') ? simFile : `${settingsManager.installDirectory}${simFile}`;
 
   await fetchJson<RawMassRaidMissile[]>(url).then((newMissileArray) => {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const satSetLen = catalogManagerInstance.missileSats;
 
     // Collect the real MissileObjects we build below (not the raw JSON) so the
@@ -306,7 +306,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
     missileManager.missileArray = builtMissiles;
   });
 
-  ServiceLocator.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
+  keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   settingsManager.searchLimit = Math.max(settingsManager.searchLimit, settingsManager.maxMissiles);
   SettingsMenuPlugin.syncOnLoad();
 
@@ -321,14 +321,14 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   // the typed-array snapshot taken at catalog init (active=0 for these slots). Without this nudge
   // it keeps coloring them transparent, so the group orbit overlay skips them on alpha (they only
   // appear on hover, which ignores the color buffer). Rebuilds the worker's catalog + recolors.
-  ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+  keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
 
-  ServiceLocator.getUiManager().doSearch('RV_');
+  keepTrackApi.getUiManager().doSearch('RV_');
 };
 
 export const clearMissiles = () => {
-  const uiManagerInstance = ServiceLocator.getUiManager();
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const uiManagerInstance = keepTrackApi.getUiManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
   uiManagerInstance.doSearch('');
   const satSetLen = catalogManagerInstance.missileSats;
@@ -362,7 +362,7 @@ export const clearMissiles = () => {
     });
 
     if (missileObj.id) {
-      const orbitManagerInstance = ServiceLocator.getOrbitManager();
+      const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
       orbitManagerInstance.updateOrbitBuffer(missileObj.id, missileObj);
     }
@@ -490,7 +490,7 @@ const writeMissileToSlot_ = (
   desc: string,
   country?: string
 ): MissileObject | null => {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
   const missileObj = catalogManagerInstance.getObject(slot) as MissileObject | null;
 
   if (!missileObj) {
@@ -523,11 +523,11 @@ const writeMissileToSlot_ = (
     startTime,
   });
 
-  ServiceLocator.getOrbitManager().updateOrbitBuffer(slot, { latList, lonList, altList });
+  keepTrackApi.getOrbitManager().updateOrbitBuffer(slot, { latList, lonList, altList });
 
   // Seed the initial position on the main thread so the missile reads as active immediately,
   // rather than "decayed" (position {0,0,0}) until the async position-cruncher's first cycle.
-  const dotsManagerInstance = ServiceLocator.getDotsManager();
+  const dotsManagerInstance = keepTrackApi.getDotsManager();
   const pv = missileObj.eci();
 
   if (pv && dotsManagerInstance.positionData) {
@@ -577,7 +577,7 @@ export const Missile = (
 ) => {
   if (isMassRaidLoaded) {
     clearMissiles();
-    const satSetLen = ServiceLocator.getCatalogManager().missileSats;
+    const satSetLen = keepTrackApi.getCatalogManager().missileSats;
 
     MissileObjectNum = satSetLen - settingsManager.maxMissiles;
   }
@@ -751,7 +751,7 @@ const writeRvFan_ = ({ params, count, bus, footprint, base, sepIdx }: RvFanArgs_
  * number of reentry vehicles actually created (0 on validation/range failure).
  */
 export const MirvAttack = (params: MirvLaunchParams): number => {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
   if (isMassRaidLoaded) {
     clearMissiles();
@@ -796,7 +796,7 @@ export const MirvAttack = (params: MirvLaunchParams): number => {
  * @returns An object containing the current TEARR data for the missile.
  */
 export const getMissileTEARR = (missile: MissileObject, sensors?: DetailedSensor[]) => {
-  const now = ServiceLocator.getTimeManager().simulationTimeObj;
+  const now = keepTrackApi.getTimeManager().simulationTimeObj;
   const currentTEARR: MissileTearr = {
     objName: '',
     time: '',
@@ -855,7 +855,7 @@ const resolveTearrSensors_ = (sensors?: DetailedSensor[]): DetailedSensor[] => {
   if (sensors !== undefined) {
     return sensors;
   }
-  const current = ServiceLocator.getSensorManager().currentSensors;
+  const current = keepTrackApi.getSensorManager().currentSensors;
 
   if (current === undefined) {
     throw new TypeError('getTEARR requires a sensor or for a sensor to be currently selected.');
@@ -877,7 +877,7 @@ const missileTimeIndex_ = (missile: MissileObject, nowMs: number): number | unde
 
 /** Store the TEARR on the sensor manager when there is one, and return it. */
 const publishTearr_ = (tearr: MissileTearr): MissileTearr => {
-  const sensorManagerInstance = ServiceLocator.getSensorManager();
+  const sensorManagerInstance = keepTrackApi.getSensorManager();
 
   if (sensorManagerInstance) {
     sensorManagerInstance.currentTEARR = tearr;

@@ -3,9 +3,9 @@ import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager'
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import type { T2lSatData } from '@app/webworker/time2lon-messages';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import waterfallPng from '@public/img/icons/waterfall.png';
@@ -211,7 +211,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
 
-    const obj = ServiceLocator.getCatalogManager().getObject(selectedId);
+    const obj = keepTrackApi.getCatalogManager().getObject(selectedId);
 
     if (!obj?.isSatellite()) {
       return;
@@ -280,7 +280,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Off-thread propagation: streams per-satellite lines, renders on completion. */
   private runWorkerCompute_(filters: Time2LonFilters): void {
-    const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
     const candidates = this.gatherCandidates_(filters);
     const sats: T2lSatData[] = [];
 
@@ -413,7 +413,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Screens the catalog and resolves each survivor's top-N display country. */
   private gatherCandidates_(filters: Time2LonFilters): Time2LonCandidate[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const objData = catalogManager.objectCache;
     const allowedTypes = buildAllowedTypes(filters);
     const matched: { index: number; sat: Satellite }[] = [];
@@ -452,8 +452,8 @@ export class Time2LonPlots extends KeepTrackPlugin {
    */
   getPlotDataAsync_(filters: Time2LonFilters): Promise<Time2LonSatLine[]> {
     return new Promise((resolve) => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
       const candidates = this.gatherCandidates_(filters);
       const satLines: Time2LonSatLine[] = [];
       let offset = 0;

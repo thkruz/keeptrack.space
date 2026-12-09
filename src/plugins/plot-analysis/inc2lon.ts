@@ -1,7 +1,7 @@
 import { getCountryMapList } from '@app/app/data/catalogs/countries';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';
@@ -396,8 +396,8 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   private getPlotDataAsync_(filters: Inc2LonFilters): Promise<Inc2LonCountryData[]> {
     return new Promise((resolve) => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const now = ServiceLocator.getTimeManager().simulationTimeObj;
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const now = keepTrackApi.getTimeManager().simulationTimeObj;
       const objData = catalogManager.objectCache;
       const allowedTypes = Inc2LonPlots.buildAllowedTypes_(filters);
 

@@ -24,9 +24,9 @@
 
 import { Classification } from '@app/app/ui/classification';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ICommandPaletteCommand, IContextMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { drawBrandUrl } from '@app/engine/utils/branding';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import { EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
@@ -176,7 +176,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private watermarkedDataUrl_() {
-    const canvas = ServiceLocator.getRenderer().domElement;
+    const canvas = keepTrackApi.getRenderer().domElement;
 
     // Stage 1: Composite WebGL + plugin overlays onto a source canvas
     const srcCanvas = document.createElement('canvas');
@@ -288,7 +288,7 @@ export class Screenshot extends KeepTrackPlugin {
 
       this.pushNoradLine_(lines, sat);
 
-      const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+      const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
 
       this.pushUtcLine_(lines, simTime);
       this.pushSiteLine_(lines);
@@ -314,7 +314,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private pushSiteLine_(lines: string[]): void {
-    const sensor = ServiceLocator.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const sensor = keepTrackApi.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
     const site = sensor?.uiName || sensor?.name;
 
     if (site) {

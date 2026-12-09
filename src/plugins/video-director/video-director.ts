@@ -2,6 +2,7 @@ import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
@@ -148,7 +149,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
         shift: true,
         description: t7e('keyboard.toggleMenu' as Parameters<typeof t7e>[0], { name: this.bottomIconLabel }),
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -208,7 +209,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       }
     }
 
-    ServiceLocator.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
   }
 
   /** Parse, clamp and store the three speed fields (NaN-safe). */
@@ -260,7 +261,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
   /** Apply Black Earth / Milky Way scene toggles, re-initializing only the affected renderer. */
   private applySceneToggle_(elementId: string): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     if (elementId === 'video-director-blackEarth') {
       settingsManager.isBlackEarth = (getEl('video-director-blackEarth') as HTMLInputElement).checked;
@@ -273,15 +274,15 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
   private applyMilkyWay_(elementId: string, scene: ReturnType<typeof ServiceLocator.getScene>): void {
     if (elementId === 'video-director-milkyWay') {
       settingsManager.isDrawMilkyWay = (getEl('video-director-milkyWay') as HTMLInputElement).checked;
-      scene?.skybox?.init?.(ServiceLocator.getRenderer()?.gl);
+      scene?.skybox?.init?.(keepTrackApi.getRenderer()?.gl);
     }
   }
 
   /** Toggle auto-rotate on/off, seeding a direction if none is active, and update the button label. */
   private toggleAutoRotate_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
     const willStart = !camera.state.isAutoRotate;
 
     if (willStart && !this.hasRotateDirection_()) {
@@ -359,7 +360,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       milkyWay.checked = settingsManager.isDrawMilkyWay;
     }
 
-    this.updateRotateButtonLabel_(ServiceLocator.getMainCamera().state.isAutoRotate);
+    this.updateRotateButtonLabel_(keepTrackApi.getMainCamera().state.isAutoRotate);
   }
 
   /** Test seam: drive the change handler with a synthetic event. */

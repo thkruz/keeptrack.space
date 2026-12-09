@@ -26,11 +26,11 @@ import { Tooltips } from '@app/app/ui/tooltips';
  */
 
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
 import { buildSideMenuTabsHtml, EventBus, EventBusEvent, getEl, html, initSideMenuTabs, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
 import firePng from '@public/img/icons/fire.png';
@@ -438,7 +438,7 @@ export class MostTracked extends KeepTrackPlugin {
    */
   private buildRow_(entry: MostTrackedEntry, maxCount: number): HTMLLIElement {
     const id = MostTracked.findObjectId_(entry.norad);
-    const name = id === null ? null : ServiceLocator.getCatalogManager().getObject(id)?.name;
+    const name = id === null ? null : keepTrackApi.getCatalogManager().getObject(id)?.name;
     const item = document.createElement('li');
     const row = document.createElement('button');
 
@@ -541,7 +541,7 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** Catalog index of the loaded object with this NORAD, or null when it is not loaded. */
   private static findObjectId_(norad: string): number | null {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const id = catalogManager.sccNum2Id(norad, false);
 
     if (id === null || !catalogManager.getObject(id)) {

@@ -1,6 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
@@ -11,6 +10,7 @@ import { initMaterialSelects } from '@app/engine/ui/material-select';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
 import settingsPng from '@public/img/icons/settings.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
@@ -177,10 +177,10 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
 
     if (needsOrbitRedraw) {
-      ServiceLocator.getOrbitManager().drawOrbitsSettingChanged();
+      keepTrackApi.getOrbitManager().drawOrbitsSettingChanged();
     }
     if (needsOrbitTypeUpdate) {
-      ServiceLocator.getOrbitManager().updateOrbitType();
+      keepTrackApi.getOrbitManager().updateOrbitType();
     }
     if (anyApplied) {
       SettingsMenuPlugin.renderAllSections_();
@@ -197,7 +197,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
     if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
       // The orbit worker keeps its own copy of the count.
-      ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
 
       return 'orbitType';
     }
@@ -330,7 +330,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
   }
 
   static resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
     EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);

@@ -2,7 +2,6 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ReferenceFrame } from '@app/engine/math/reference-frames';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IContextMenuConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
@@ -10,6 +9,7 @@ import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { hideEl, showEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
@@ -209,7 +209,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: [],
-      run: () => ServiceLocator.getScene().moons?.Moon?.drawFullOrbitPathRelativeToEarth(),
+      run: () => keepTrackApi.getScene().moons?.Moon?.drawFullOrbitPathRelativeToEarth(),
     },
   ];
 
@@ -236,7 +236,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
   }
 
   onContextMenuOpen(ctx: RmbMenuContext): void {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     const flags: Record<DrawRequirement, boolean> = {
       earth: ctx.surface === 'earth',
@@ -354,13 +354,13 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
   }
 
   private buildRmbContext_(clickedSat?: number): DrawActionContext {
-    const obj = ServiceLocator.getCatalogManager().getObject(clickedSat);
+    const obj = keepTrackApi.getCatalogManager().getObject(clickedSat);
     const clickSatObj = obj instanceof Satellite || obj instanceof OemSatellite || obj instanceof MissileObject ? obj : null;
 
     return {
       clickSatObj,
       primarySatObj: SatSelection.getInstance().primarySatObj ?? null,
-      sensor: ServiceLocator.getSensorManager().getSensor(),
+      sensor: keepTrackApi.getSensorManager().getSensor(),
       referenceFrame: this.getSelectedFrame_(),
     };
   }
@@ -371,7 +371,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
     return {
       clickSatObj: selectedSatObj,
       primarySatObj: selectedSatObj,
-      sensor: ServiceLocator.getSensorManager().getSensor(),
+      sensor: keepTrackApi.getSensorManager().getSensor(),
       referenceFrame: this.getSelectedFrame_(),
     };
   }

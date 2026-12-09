@@ -1,6 +1,6 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
 import { SettingsManager } from '@app/settings/settings';
 import { EventBus, EventBusEvent, KeepTrackPlugin, ToastMsgType, t7e } from '@keeptrack/plugin-api';
@@ -84,7 +84,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
 
-    const days = sat.ageOfElset(ServiceLocator.getTimeManager().simulationTimeObj, 'days');
+    const days = sat.ageOfElset(keepTrackApi.getTimeManager().simulationTimeObj, 'days');
     const level = ageLevel(days);
 
     this.maybeToast_(sat, level);
@@ -113,7 +113,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
     this.toastedSccNums_.add(sat.sccNum);
-    ServiceLocator.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
+    keepTrackApi.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
   }
 
   private updateTicker_(propRate: number): void {

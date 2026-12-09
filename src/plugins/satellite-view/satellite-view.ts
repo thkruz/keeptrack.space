@@ -22,7 +22,7 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import viewInAirPng from '@public/img/icons/view-in-air.png';
 import { ICommandPaletteCommand, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
@@ -65,14 +65,14 @@ export class SatelliteViewPlugin extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
 
     // Disable satellite mesh rendering in satellite-first-person view
     EventBus.getInstance().on(EventBusEvent.shouldSkipSatelliteModels, () => camera.cameraType === CameraType.SATELLITE_FIRST_PERSON);
 
     // Keep icon state in sync with camera type
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
-      const isSatelliteView = ServiceLocator.getMainCamera().cameraType === CameraType.SATELLITE_FIRST_PERSON;
+      const isSatelliteView = keepTrackApi.getMainCamera().cameraType === CameraType.SATELLITE_FIRST_PERSON;
 
       if (isSatelliteView && !this.isMenuButtonActive && !this.isIconDisabled) {
         this.setBottomIconToSelected();
@@ -85,14 +85,14 @@ export class SatelliteViewPlugin extends KeepTrackPlugin {
 
   bottomIconCallback = (): void => {
     if (FocusTarget.getInstance().primaryId === -1) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
       this.shakeBottomIcon();
 
       return;
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    ServiceLocator.getMainCamera().cameraType = CameraType.SATELLITE_FIRST_PERSON;
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getMainCamera().cameraType = CameraType.SATELLITE_FIRST_PERSON;
     this.setBottomIconToSelected();
   };
 }

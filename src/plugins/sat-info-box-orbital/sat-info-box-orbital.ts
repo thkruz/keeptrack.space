@@ -6,12 +6,12 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SolarBody } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { writeAttrIfChanged, writeHtmlIfChanged, writeTextIfChanged } from '@app/engine/utils/get-el';
 import { getStaleGpThresholdHours, isGpStale } from '@app/engine/utils/gp-age';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import i18next from 'i18next';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from 'ootk';
@@ -348,7 +348,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
    * obj.totalVelocity come from the worker and trail a time jump, so the panel does not read them for a Satellite.
    */
   private static currentState_(obj: Satellite): { position: Parameters<typeof eci2lla>[0]; speed: number } {
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const pv = simTime ? obj.eci(simTime) : null;
 
     if (pv && pv.position && pv.velocity) {
@@ -432,7 +432,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   private updateElsetAgeElement_(obj: Satellite): void {
     // Age of GP is measured against the SIMULATION clock, not the wall clock, so it follows time jumps and reads
     // negative when the sim time is before the element set epoch.
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const ageText = SatInfoBoxOrbital.formatElsetAge(obj.ageOfElset(simTime));
 
     const elsetAgeDom = getEl(EL.ELSET_AGE);
@@ -506,7 +506,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateLatLonElements_(position: Parameters<typeof eci2lla>[0]): void {
-    const gmst = ServiceLocator.getTimeManager().gmst;
+    const gmst = keepTrackApi.getTimeManager().gmst;
     const lla = eci2lla(position, gmst);
 
     const satLonElement = getEl(EL.LONGITUDE);
@@ -609,11 +609,11 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateSatelliteAltitudeAndVelocity_(obj: Satellite | OemSatellite, satAltitudeElement: HTMLElement, satVelocityElement: HTMLElement): boolean {
-    const gmst = ServiceLocator.getTimeManager().gmst;
+    const gmst = keepTrackApi.getTimeManager().gmst;
     let speedKmS = obj.totalVelocity;
 
     if (((obj as OemSatellite).centerBody ?? SolarBody.Earth) !== SolarBody.Earth) {
-      const centerBody = ServiceLocator.getScene().getBodyById((obj as OemSatellite).centerBody) as CelestialBody | null;
+      const centerBody = keepTrackApi.getScene().getBodyById((obj as OemSatellite).centerBody) as CelestialBody | null;
 
       if (!centerBody) {
         errorManagerInstance.debug(`Error calculating altitude for non-Earth centered object ${obj.name}: center body not found.`);
@@ -643,7 +643,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateMissileAltitudeAndVelocity_(misl: MissileObject, satAltitudeElement: HTMLElement, satVelocityElement: HTMLElement): void {
-    setElHtml(satAltitudeElement, `${(ServiceLocator.getSensorManager().currentTEARR?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
+    setElHtml(satAltitudeElement, `${(keepTrackApi.getSensorManager().currentTEARR?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
     if (misl.totalVelocity) {
       setElHtml(satVelocityElement, `${misl.totalVelocity.toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}/${t7e('SatInfoBoxOrbital.second')}`);
     } else {
@@ -705,7 +705,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     }
 
     const sat = obj as Satellite;
-    const ric = secondarySatObj.toRIC(sat, ServiceLocator.getTimeManager().simulationTimeObj);
+    const ric = secondarySatObj.toRIC(sat, keepTrackApi.getTimeManager().simulationTimeObj);
     /*
      * Linear range comes from the same main-thread SGP4 states as R/I/C. The cruncher-buffer positions lag a
      * time jump by up to two cruncher cycles, so mixing the two sources showed a stale range on first paint.

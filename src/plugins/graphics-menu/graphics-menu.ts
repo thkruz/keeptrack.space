@@ -1,6 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import {
   IHelpConfig,
   ISettingControl,
@@ -9,6 +8,7 @@ import {
   ISettingsContribution,
   ISettingToggleControl,
 } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import { GraphicsSettings } from '@app/settings/graphics-settings';
@@ -194,7 +194,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
    * then the menu re-renders once.
    */
   selectQualityLevel(level: GraphicsQualityLevel): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       applyQualityLevel(level, this.allControls_());
@@ -207,7 +207,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Restore every setting this menu owns to its default, in one batch. */
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       this.resetOwnSettings_();
@@ -246,7 +246,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     return [
       this.boolToggle_('dimOrbitInEclipse', 'isDrawOrbitEclipse', {
         quality: { minLevel: 'low' },
-        apply: () => ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged(),
+        apply: () => keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged(),
       }),
       this.numberControl_(
         'orbitEclipseAlpha',
@@ -256,7 +256,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         () => settingsManager.orbitEclipseAlpha,
         (next) => {
           settingsManager.orbitEclipseAlpha = next;
-          ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged();
+          keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged();
         }
       ),
       this.numberControl_(
@@ -267,7 +267,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         () => settingsManager.orbitFadeFactor,
         (next) => {
           settingsManager.orbitFadeFactor = next;
-          ServiceLocator.getOrbitManager()?.orbitFadeSettingChanged();
+          keepTrackApi.getOrbitManager()?.orbitFadeSettingChanged();
         }
       ),
     ];
@@ -374,7 +374,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */
   protected requestEarthInit_(): void {
-    ServiceLocator.getScene()?.earth?.init();
+    keepTrackApi.getScene()?.earth?.init();
   }
 
   // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import satellitePng from '@public/img/icons/satellite.png';
 
@@ -86,15 +86,15 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
 
     if (watchlistPlugin.watchlistList.length === 0) {
       this.setBottomIconToDisabled();
-      ServiceLocator.getUiManager().toast(t7e('plugins.WatchlistFilter.errorMsgs.noSatellitesInList' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.WatchlistFilter.errorMsgs.noSatellitesInList' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }
 
     if (this.isMenuButtonActive) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     } else {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     }
 
     // Delegate to centralized filter management (syncs checkbox + applies/clears filter)

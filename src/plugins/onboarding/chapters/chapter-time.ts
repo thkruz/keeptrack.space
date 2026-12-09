@@ -1,4 +1,4 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBusEvent, getEl } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
@@ -39,7 +39,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => ServiceLocator.getTimeManager().changePropRate(10),
+        action: () => keepTrackApi.getTimeManager().changePropRate(10),
       },
     },
     {
@@ -56,7 +56,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => ServiceLocator.getTimeManager().changePropRate(0),
+        action: () => keepTrackApi.getTimeManager().changePropRate(0),
       },
     },
     {
@@ -73,7 +73,7 @@ export const timeChapter: ChapterDefinition = {
       actionButton: {
         label: l('buttons.doItForMe'),
         action: () => {
-          const timeManager = ServiceLocator.getTimeManager();
+          const timeManager = keepTrackApi.getTimeManager();
 
           timeManager.changeStaticOffset(timeManager.staticOffset + 60 * 60 * 1000);
         },
@@ -107,7 +107,7 @@ export const timeChapter: ChapterDefinition = {
       actionButton: {
         label: l('buttons.doItForMe'),
         action: () => {
-          const timeManager = ServiceLocator.getTimeManager();
+          const timeManager = keepTrackApi.getTimeManager();
 
           timeManager.changeStaticOffset(0);
           timeManager.changePropRate(1);

@@ -18,6 +18,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { showLoading } from '@app/engine/utils/showLoading';
+import { keepTrackApi } from '@app/keepTrackApi';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { ClickDragOptions, fileExcelPng, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
@@ -162,7 +163,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     </section>`;
   downloadIconSrc = fileExcelPng;
   downloadIconCb = () => {
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!this.lastlooksArray_) {
       this.refreshSideMenuData_();
@@ -199,7 +200,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private readFramingInput_(): { startMs: number; lengthSec: number } | null {
     const startText = (getEl('look-angles-exposure-start', true) as HTMLInputElement | null)?.value ?? '';
     const lengthText = (getEl('look-angles-exposure-length', true) as HTMLInputElement | null)?.value ?? '';
-    const startMs = parseExposureStart(startText, ServiceLocator.getTimeManager().simulationTimeObj.getTime());
+    const startMs = parseExposureStart(startText, keepTrackApi.getTimeManager().simulationTimeObj.getTime());
     const lengthSec = Number.parseFloat(lengthText);
 
     if (!Number.isFinite(startMs) || !Number.isFinite(lengthSec) || lengthSec <= 0) {
@@ -213,7 +214,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private hasUnreadableExposureStart_(): boolean {
     const startText = ((getEl('look-angles-exposure-start', true) as HTMLInputElement | null)?.value ?? '').trim();
 
-    return startText !== '' && !Number.isFinite(parseExposureStart(startText, ServiceLocator.getTimeManager().simulationTimeObj.getTime()));
+    return startText !== '' && !Number.isFinite(parseExposureStart(startText, keepTrackApi.getTimeManager().simulationTimeObj.getTime()));
   }
 
   /** Recompute the in-frame seconds for the exposure window against the rows now in the table. */
@@ -402,7 +403,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject | null) {
-    if (obj?.isSatellite() && ServiceLocator.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.getlookangles_(obj as Satellite);
@@ -433,7 +434,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return sensors;
     }
 
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     // Error Checking
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -493,7 +494,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private getlookangles_(sat: Satellite, sensors?: DetailedSensor[]): TearrData[] {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     const resolvedSensors = LookAnglesPlugin.resolveLookSensors_(sensors);
 
@@ -566,7 +567,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return; // The pass starts inside the window; its Rise row already says so
     }
 
-    const start = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const start = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
     const probe = this.getTearrAt_(sat, isOemSat, start, sensors, false, false);
 
     if (!probe || probe.time === '' || !probe.inView) {
@@ -725,7 +726,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(ServiceLocator.getSensorManager().currentSensors?.[0]);
+    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {

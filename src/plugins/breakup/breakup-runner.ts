@@ -30,8 +30,8 @@
 
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';
 import {
   applyDeltaV,
@@ -205,7 +205,7 @@ const breakupPieces_ = new WeakSet<object>();
  * skipping reserved ids and active objects the caller did not create (`reusableIds`).
  */
 function pickWritableSlots_(startNum: number, count: number, requestedReusable: ReadonlySet<number>): number[] | null {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
   const blockEnd = CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats;
   // A reusable id only counts while its slot still holds a piece a breakup made: if another tool
   // replaced the piece since, that object is protected like any other.
@@ -251,8 +251,8 @@ interface FragmentInput {
  * @param epoch - Breakup time (fragment TLE epoch).
  */
 function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInput, epoch: Date): number | 'reentered' | 'failed' {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const orbitManagerInstance = keepTrackApi.getOrbitManager();
   const a5Num = Tle.convert6DigitToA5(sccNum6.toString());
   const pieceSatId = catalogManagerInstance.sccNum2Id(a5Num);
 
@@ -314,8 +314,8 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
  * @param pieceIds - Analyst catalog ids created by a prior {@link runBreakup}.
  */
 export function clearBreakupPieces(pieceIds: number[]): void {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
   for (const id of pieceIds) {
     const obj = catalogManagerInstance.objectCache[id];

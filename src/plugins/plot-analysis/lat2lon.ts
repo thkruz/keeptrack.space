@@ -1,7 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
@@ -39,7 +39,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
   bottomIconCallback = () => {
     const chartDom = getEl(this.plotCanvasId)!;
     // The plot is a snapshot: take one sim time and use it for both the positions and the subtitle.
-    const snapshotTime = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const snapshotTime = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     this.createPlot(Lat2LonPlots.getPlotData(snapshotTime), chartDom, snapshotTime);
   };
@@ -83,7 +83,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     return t7e('plugins.Lat2LonPlots.chart.snapshotTime').replace('{time}', utc);
   }
 
-  createPlot(data: Record<string, SatPoint[]>, chartDom: HTMLElement, snapshotTime: Date = ServiceLocator.getTimeManager().getOffsetTimeObj(0)) {
+  createPlot(data: Record<string, SatPoint[]>, chartDom: HTMLElement, snapshotTime: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)) {
     // Dont Load Anything if the Chart is Closed
     if (!this.isMenuButtonActive) {
       return;
@@ -283,8 +283,8 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     }
   }
 
-  static getPlotData(now: Date = ServiceLocator.getTimeManager().getOffsetTimeObj(0)): Record<string, SatPoint[]> {
-    const catalogManager = ServiceLocator.getCatalogManager();
+  static getPlotData(now: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)): Record<string, SatPoint[]> {
+    const catalogManager = keepTrackApi.getCatalogManager();
     const countryData: Record<string, SatPoint[]> = {};
     const regionName = Lat2LonPlots.regionNameResolver_();
     const otherLabel = t7e('plugins.Lat2LonPlots.chart.other');

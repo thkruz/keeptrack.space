@@ -1,7 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { SatMath } from '@app/engine/math/sat-math';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { Satellite, Sun } from 'ootk';
@@ -50,7 +50,7 @@ export class TimeSlider extends KeepTrackPlugin {
                 <div id="${TimeSlider.BAND_LAYER_ID}" class="time-slider-bands" aria-hidden="true"></div>
                 <span
                   tabindex="0" class="ui-slider-handle ui-corner-all ui-state-default"
-                  style="left: ${(this.getSliderValue(ServiceLocator.getTimeManager().simulationTimeObj)).toString()}%;">
+                  style="left: ${(this.getSliderValue(keepTrackApi.getTimeManager().simulationTimeObj)).toString()}%;">
                 </span>
               </div>
             </div>
@@ -168,7 +168,7 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!sat) {
       return '';
     }
-    const { startMs, endMs } = this.getSliderWindow(ServiceLocator.getTimeManager().simulationTimeObj);
+    const { startMs, endMs } = this.getSliderWindow(keepTrackApi.getTimeManager().simulationTimeObj);
 
     return `${sat.id}|${sat.tle1}|${startMs}|${endMs}`;
   }
@@ -194,7 +194,7 @@ export class TimeSlider extends KeepTrackPlugin {
     }
     this.lastBandKey_ = key;
 
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const { startMs, endMs } = this.getSliderWindow(simTime);
     const samples = TimeSlider.sampleEclipse(sat, startMs, endMs);
     const epochMs = simTime.getTime() - sat.ageOfElset(simTime, 'days') * 86400e3;
@@ -276,7 +276,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private sliderWithoutBounds(value: number) {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const currentDate = timeManager.simulationTimeObj;
 
     // Calculate new hours and minutes based on slider value
@@ -299,7 +299,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private sliderWithBounds(value: number) {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     const minPosition = this.scenario!.startTime as Date;
     const maxPosition = this.scenario!.endTime as Date;
@@ -322,7 +322,7 @@ export class TimeSlider extends KeepTrackPlugin {
     const handle = slider?.querySelector('.ui-slider-handle') as HTMLElement | null;
 
     if (slider && handle) {
-      const sliderValue = this.getSliderValue(ServiceLocator.getTimeManager().simulationTimeObj);
+      const sliderValue = this.getSliderValue(keepTrackApi.getTimeManager().simulationTimeObj);
 
       handle.style.left = `${sliderValue}%`;
     }

@@ -22,10 +22,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { getUnique } from '@app/engine/utils/get-unique';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import { Kilometers, Satellite, TemeVec3 } from 'ootk';
@@ -145,7 +145,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   protected findCsoBtnClick_() {
     const searchStr = this.findCloseObjects_();
 
-    ServiceLocator.getUiManager().doSearch(searchStr);
+    keepTrackApi.getUiManager().doSearch(searchStr);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
@@ -199,9 +199,9 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   }
 
   protected static getValidSats_(): Satellite[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     // Positions come from the cruncher at simulation time; a back-filled position must use the same clock.
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const satList = <Satellite[]>[];
 
     for (let i = 0; i < catalogManager.orbitalSats; i++) {
@@ -277,7 +277,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   protected static getActualCSOs_(csoListUnique: { sat1: Satellite; sat2: Satellite }[], searchRadius: number): string[] {
     const csoStrArr = [] as string[];
     // Phase-1 positions are at simulation time, so the verification epoch uses the simulation clock too.
-    const verifyTime = ServiceLocator.getTimeManager().getOffsetTimeObj(CloseObjectsPlugin.VERIFY_OFFSET_MS);
+    const verifyTime = keepTrackApi.getTimeManager().getOffsetTimeObj(CloseObjectsPlugin.VERIFY_OFFSET_MS);
 
     for (const posCso of csoListUnique) {
       const pos1 = CloseObjectsPlugin.positionAt_(posCso.sat1, verifyTime);

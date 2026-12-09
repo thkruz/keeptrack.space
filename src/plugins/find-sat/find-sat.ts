@@ -16,6 +16,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { getUnique } from '@app/engine/utils/get-unique';
 import { hideLoading, showLoading } from '@app/engine/utils/showLoading';
+import { keepTrackApi } from '@app/keepTrackApi';
 import findSatPng from '@public/img/icons/database-search.png';
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from 'ootk';
 import './find-sat.css';
@@ -191,7 +192,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
         key: 'f',
         ctrl: true,
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -208,7 +209,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
     }
     if (this.lastAllMatches_.length === 0 && this.lastResults_.length === 0) {
       // A search ran but matched nothing: say so instead of silently skipping the download.
-      ServiceLocator.getUiManager().toast(t7e('plugins.FindSatPlugin.errorMsgs.NoMatchesToExport' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.FindSatPlugin.errorMsgs.NoMatchesToExport' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }
@@ -500,7 +501,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   }
 
   protected uiManagerFinal_() {
-    const satData = ServiceLocator.getCatalogManager().objectCache;
+    const satData = keepTrackApi.getCatalogManager().objectCache;
 
     getEl('fbl-error')!.addEventListener('click', () => {
       getEl('fbl-error')!.style.display = 'none';
@@ -765,9 +766,9 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * @returns false if the search was blocked (no sensor); true otherwise.
    */
   protected runSearch_(searchParams: SearchSatParams, needsSensor: boolean): boolean {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
-    if (needsSensor && !ServiceLocator.getSensorManager().isSensorSelected()) {
+    if (needsSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
       uiManagerInstance.toast(t7e('errorMsgs.SelectSensorFirst'), ToastMsgType.critical);
 
       return false;
@@ -817,13 +818,13 @@ export class FindSatPlugin extends KeepTrackPlugin {
       searchInput.value = '';
     }
     // An empty search hides the result list and clears the selected group.
-    ServiceLocator.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().doSearch('');
   }
 
   /** Reports search results to the user (empty-result toast + result count). */
   protected onSearchComplete_(results: Satellite[]): void {
     if (results.length === 0) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.FindSatPlugin.errorMsgs.NoSatellitesFound'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('plugins.FindSatPlugin.errorMsgs.NoSatellitesFound'), ToastMsgType.critical);
     }
     this.updateResultCount_(results.length, Math.max(this.lastAllMatches_.length, results.length));
   }
@@ -865,7 +866,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   }
 
   protected static checkInview_(posAll: Satellite[]) {
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const dotsManagerInstance = keepTrackApi.getDotsManager();
 
     return posAll.filter((pos) => dotsManagerInstance.inViewData[pos.id] === 1);
   }
@@ -876,9 +877,9 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * filters so the predicate logic stays pure and testable.
    */
   protected static buildLookAngleResolver_(): LookAngleResolver {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const timeObj = ServiceLocator.getTimeManager().simulationTimeObj;
-    const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const timeObj = keepTrackApi.getTimeManager().simulationTimeObj;
+    const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     return (sat: Satellite) => {
       const positioned = catalogManagerInstance.getSat(sat.id, GetSatType.POSITION_ONLY);
@@ -899,7 +900,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * Static objects never live in that buffer and are never treated as decayed.
    */
   protected static buildDecayedPredicate_(): DecayedPredicate {
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const dotsManagerInstance = keepTrackApi.getDotsManager();
 
     if (!dotsManagerInstance?.positionData) {
       return () => false;
@@ -922,7 +923,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   }
 
   protected static limitPossibles_(possibles: Satellite[], limit: number): Satellite[] {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     if (possibles.length > limit) {
       const msg = t7e('plugins.FindSatPlugin.errorMsgs.TooManyResults').replace('{limit}', limit.toString()).replace('{total}', possibles.length.toString());
@@ -1130,7 +1131,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
     });
 
     (<HTMLInputElement>getEl('search')).value = result;
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     uiManagerInstance.doSearch((<HTMLInputElement>getEl('search')).value);
   }
@@ -1166,7 +1167,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
     const margins = FindSatPlugin.buildSearchMargins_(searchParams);
 
-    let res = ServiceLocator.getCatalogManager().getSats();
+    let res = keepTrackApi.getCatalogManager().getSats();
 
     res = FindSatPlugin.needsInviewCheck_(flags) ? FindSatPlugin.checkInview_(res) : res;
 

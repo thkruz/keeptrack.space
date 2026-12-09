@@ -8,10 +8,10 @@
  * "Reload" banner appears whenever the pending state differs from the running one.
  */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { pluginManifest } from '@app/plugins/plugin-manifest';
 import { externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
@@ -464,7 +464,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
 
   /** Synchronous DOM + toast update from an install result (no awaits here). */
   private static applyInstallResult_(btn: HTMLButtonElement, result: { ok: boolean; message?: string }): void {
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     if (result.ok) {
       uiManager.toast(l('browse.installed'), ToastMsgType.normal);
@@ -493,7 +493,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)
@@ -567,7 +567,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     const input = getEl(PluginManagerPlugin.INSTALL_INPUT_ID) as HTMLInputElement | null;
     const url = (input?.value || '<git-url>').trim();
     const command = `npm run plugin -- add ${url}`;
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)

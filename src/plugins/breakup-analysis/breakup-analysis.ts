@@ -1,8 +1,8 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { saveCsv } from '@app/engine/utils/saveVariable';
 import { showLoading } from '@app/engine/utils/showLoading';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
@@ -342,7 +342,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     this.showDetailView_();
 
     // Achievement signal: a historical breakup event was opened; satId is the parent when it is in the catalog
-    const parentId = ServiceLocator.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const parentId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
 
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
   }
@@ -381,11 +381,11 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
 
   /** Clear the globe search when returning to the event list. */
   protected resetGlobeSearch_(): void {
-    ServiceLocator.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().doSearch('');
   }
 
   private findDebrisForEvent_(event: BreakupEvent): Satellite[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const results: Satellite[] = [];
     const numSats = catalogManager.numSatellites;
 
@@ -425,7 +425,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
 
     const sccNums = this.debrisResults_.map((s) => s.sccNum).join(',');
 
-    ServiceLocator.getUiManager().doSearch(sccNums);
+    keepTrackApi.getUiManager().doSearch(sccNums);
   }
 
   /** Restore the search limit the plugin bumped in {@link filterDebrisOnGlobe_}. */
@@ -480,7 +480,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
    * Historic Catalog snapshot is loaded.
    */
   protected decayReferenceMs_(): number {
-    return ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    return keepTrackApi.getTimeManager().simulationTimeObj.getTime();
   }
 
   protected renderDispersion_(): void {
@@ -596,7 +596,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     const scc = row?.dataset.scc;
 
     if (scc) {
-      const catalogManager = ServiceLocator.getCatalogManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
       const satId = catalogManager.sccNum2Id(scc);
 
       if (satId !== null) {
@@ -636,7 +636,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    ServiceLocator.getTimeManager().changeSimulationTime(targetMs);
+    keepTrackApi.getTimeManager().changeSimulationTime(targetMs);
   }
 
   /** Select the parent object on the globe if it is present in the catalog. */
@@ -647,18 +647,18 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    const satId = ServiceLocator.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const satId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
 
     if (satId !== null) {
       SatSelection.getInstance().select(satId);
     } else {
-      ServiceLocator.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.parentNotFound' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.parentNotFound' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
     }
   }
 
   protected exportCsv_(): void {
     if (this.debrisResults_.length === 0) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.noDataToExport' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.BreakupAnalysis.errorMsgs.noDataToExport' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }

@@ -27,17 +27,12 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SensorToSatLine } from '@app/engine/rendering/line-manager/sensor-to-sat-line';
 import { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl, writeAttrIfChanged } from '@app/engine/utils/get-el';
+import { hideEl, showEl, writeAttrIfChanged } from '@app/engine/utils/get-el';
 import {
   formatGpAge,
   getStaleGpThresholdHours,
@@ -51,12 +46,12 @@ import {
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SatLabelMode } from '@app/settings/ui-settings';
-import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import {
   ICommandPaletteCapable,
   ICommandPaletteCommand,

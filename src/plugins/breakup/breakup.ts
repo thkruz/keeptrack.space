@@ -1,13 +1,9 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -18,13 +14,11 @@ import {
   IScenarioCapable,
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
+import { refreshMaterialSelect } from '@app/engine/ui/material-select';
 import { showLoading } from '@app/engine/utils/showLoading';
-import { BaseObject, Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import streamPng from '@public/img/icons/stream.png';
+import { BaseObject, Satellite } from 'ootk';
 import {
   BREAKUP_PRESETS,
   BreakupRawForm,

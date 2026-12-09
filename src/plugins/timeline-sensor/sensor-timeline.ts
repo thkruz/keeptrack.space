@@ -5,21 +5,17 @@
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
   angularVelocityOfEarth,
   BaseObject,
@@ -38,11 +34,9 @@ import {
   Seconds,
   SpaceObjectType,
   Sun,
-} from '@ootk/src/main';
-import viewTimelinePng from '@public/img/icons/view_timeline.png';
+} from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
 import { SensorManager } from '../../app/sensors/sensorManager';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './sensor-timeline.css';
 
 interface Pass {

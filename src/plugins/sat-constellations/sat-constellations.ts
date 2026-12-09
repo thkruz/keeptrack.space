@@ -1,19 +1,12 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { settingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import categoryPng from '@public/img/icons/category.png';
+import { Satellite } from 'ootk';
 import './sat-constellations.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 

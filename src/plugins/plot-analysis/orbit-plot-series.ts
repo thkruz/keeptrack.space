@@ -1,9 +1,8 @@
 import type { SatSelection } from '@app/app/ui/sat-selection';
 import { EChartsData } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
+import { Satellite } from 'ootk';
 
 /** Samples one orbit of a satellite as `points` positions (km), starting at the sim time. */
 export type OrbitSampler = (sat: Satellite, points: number) => { x: number; y: number; z: number }[];

@@ -3,7 +3,7 @@
  * conversion to the mesh factory's parameters. No DOM or ServiceLocator imports.
  */
 import type { SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
-import { fovFromSwathWidth, RAD2DEG, SWATH_MEAN_EARTH_RADIUS_KM, swathWidthFromFov } from '@ootk/src/main';
+import { fovFromSwathWidth, RAD2DEG, SWATH_MEAN_EARTH_RADIUS_KM, swathWidthFromFov } from 'ootk';
 
 export type SwathPresetId = 'hr-eo' | 'mr-eo' | 'wide' | 'custom';
 /** Whether the nadir footprint is entered as a ground width (km) or a sensor FOV (deg). */

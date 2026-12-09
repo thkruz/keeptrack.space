@@ -3,25 +3,30 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { settingsManager } from '@app/settings/settings';
-import { CatalogSource, Satellite, Seconds } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  MenuMode,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
-import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { CatalogSource, Satellite, Seconds } from 'ootk';
+import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import {
   buildRpoCsvRow,

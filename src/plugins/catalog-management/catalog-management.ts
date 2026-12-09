@@ -27,22 +27,28 @@ import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-lo
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
+import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  initMaterialSelects,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  MenuMode,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import folderCodePng from '@public/img/icons/folder-code.png';
+import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';
 import './catalog-management.css';
 

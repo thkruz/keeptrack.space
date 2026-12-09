@@ -7,7 +7,7 @@
  * caller-supplied resolver so the sensor/time/position lookup stays in the
  * plugin while the filtering logic lives here.
  */
-import { Degrees, Hours, Kilometers, Minutes, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Hours, Kilometers, Minutes, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 /** Range-azimuth-elevation triple as produced by the plugin's resolver. */
 export interface LookAngle {

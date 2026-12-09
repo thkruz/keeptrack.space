@@ -1,4 +1,4 @@
-import { cappedScreeningCovarianceFromTle, RicSigmas } from '@ootk/src/main';
+import { cappedScreeningCovarianceFromTle, RicSigmas } from 'ootk';
 
 /**
  * The single source for the 1-sigma position uncertainty KeepTrack shows next to an object.

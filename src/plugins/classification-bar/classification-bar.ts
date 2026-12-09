@@ -1,11 +1,6 @@
 import { Classification, ClassificationString } from '@app/app/ui/classification';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin } from '@keeptrack/plugin-api';
 
 export class ClassificationBar extends KeepTrackPlugin {
   readonly id = 'ClassificationBar';

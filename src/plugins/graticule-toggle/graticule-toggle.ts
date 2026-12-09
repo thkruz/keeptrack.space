@@ -1,11 +1,8 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
+import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { SettingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import backgroundGridImage from '@public/img/icons/background-grid-small.png';
 
 export class GraticuleToggle extends KeepTrackPlugin {

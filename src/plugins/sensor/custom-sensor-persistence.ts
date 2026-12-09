@@ -21,7 +21,7 @@ import {
 } from '@app/app/sensors/custom-sensor-identity';
 import { normalizeTimeZone } from '@app/app/sensors/site-time-zone';
 import type { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
-import { Degrees, ElevationMask, Kilometers, SpaceObjectType, ZoomValue } from '@ootk/src/main';
+import { Degrees, ElevationMask, Kilometers, SpaceObjectType, ZoomValue } from 'ootk';
 
 /** Bump when the record shape changes incompatibly; older documents are ignored. */
 export const CUSTOM_SENSOR_STORE_VERSION = 1;

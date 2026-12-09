@@ -1,21 +1,16 @@
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { GetSatType, MenuMode, SatPassTimes, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType, SatPassTimes } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { ICommandPaletteCommand } from '@app/engine/plugins/core';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { dateFormat } from '@app/engine/utils/dateFormat';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { MILLISECONDS_PER_DAY, Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent, getEl, KeepTrackPlugin, MenuMode, showLoading, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
 

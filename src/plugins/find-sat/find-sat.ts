@@ -16,8 +16,8 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { getUnique } from '@app/engine/utils/get-unique';
 import { hideLoading, showLoading } from '@app/engine/utils/showLoading';
-import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
+import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from 'ootk';
 import './find-sat.css';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {

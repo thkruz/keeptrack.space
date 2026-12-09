@@ -1,28 +1,23 @@
 import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
 import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IContextMenuConfig, IHelpConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { initMaterialSelects, syncMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, setInnerHtml } from '@app/engine/utils/get-el';
+import { syncMaterialSelect } from '@app/engine/ui/material-select';
+import { hideEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { slideInRight } from '@app/engine/utils/slide';
 import { triggerSubmit } from '@app/engine/utils/trigger-submit';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
-import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import type { SensorFov } from '../sensor-fov/sensor-fov';
 import {
   buildCustomSensorParams,

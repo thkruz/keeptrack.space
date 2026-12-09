@@ -1,11 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IHelpConfig,
   ISettingControl,
@@ -14,14 +9,12 @@ import {
   ISettingsContribution,
   ISettingToggleControl,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import { GraphicsSettings } from '@app/settings/graphics-settings';
 import { OrbitalSettings } from '@app/settings/orbital-settings';
 import { SettingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';

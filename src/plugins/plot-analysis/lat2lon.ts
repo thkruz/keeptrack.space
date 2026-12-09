@@ -1,17 +1,14 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
+import { getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
+import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';
 import 'echarts-gl';
-import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import i18next from 'i18next';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './lat2lon.css';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 

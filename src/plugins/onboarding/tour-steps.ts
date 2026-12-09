@@ -2,12 +2,7 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { trackEvent } from '@app/engine/utils/analytics';
-import { getEl } from '@app/engine/utils/get-el';
-import { settingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, getEl, KeepTrackPlugin, settingsManager, trackEvent } from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 

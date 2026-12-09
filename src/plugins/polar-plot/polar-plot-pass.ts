@@ -34,7 +34,7 @@
 import { lookanglesRow } from '@app/engine/core/interfaces';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BestPassDeps, findPassesForSat, PassRae } from '@app/plugins/best-pass/best-pass-calculator';
-import { Degrees, Kilometers, SatelliteRecord } from '@ootk/src/main';
+import { Degrees, Kilometers, SatelliteRecord } from 'ootk';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

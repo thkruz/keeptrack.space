@@ -2,13 +2,9 @@
 /* eslint-disable class-methods-use-this */
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { Radians } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { Radians } from 'ootk';
 
 export class GamepadPlugin {
   readonly id = 'GamepadPlugin';

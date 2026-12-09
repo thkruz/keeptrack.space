@@ -1,12 +1,7 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import videocamPng from '@public/img/icons/videocam.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { RecordingNotice, RecordingState, StreamManager } from './stream-manager';
 import './screen-recorder.css';
 

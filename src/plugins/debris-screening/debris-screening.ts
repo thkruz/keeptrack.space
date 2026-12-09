@@ -2,21 +2,15 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { jumpToTca } from '@app/engine/conjunction/conjunction-row-actions';
 import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
+import frameInspectPng from '@public/img/icons/frame-inspect.png';
+import tableChartPng from '@public/img/icons/table-chart.png';
 import {
   BaseObject,
   CatalogObject,
@@ -29,9 +23,7 @@ import {
   Satellite,
   ScreeningResult,
   Seconds,
-} from '@ootk/src/main';
-import frameInspectPng from '@public/img/icons/frame-inspect.png';
-import tableChartPng from '@public/img/icons/table-chart.png';
+} from 'ootk';
 import './debris-screening.css';
 
 interface RiskLevel {

@@ -1,15 +1,11 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { InputManager } from '@app/engine/input/input-manager';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { hasStatusBarItems, ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle, StatusBarTone } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { eci2lla } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import { eci2lla } from 'ootk';
 import './status-bar.css';
 
 /** Shorthand for this plugin's locale keys. */

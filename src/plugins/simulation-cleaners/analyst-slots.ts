@@ -3,9 +3,9 @@ import { CatalogManager } from '@app/app/data/catalog-manager';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getEl } from '@app/engine/utils/get-el';
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
-import { Satellite } from '@ootk/src/main';
+import { getEl } from '@keeptrack/plugin-api';
+import { Satellite } from 'ootk';
 
 /** Name prefix runBreakup gives every generated fragment (see breakup-runner.ts). */
 export const BREAKUP_PIECE_NAME_PREFIX = 'Breakup Piece';

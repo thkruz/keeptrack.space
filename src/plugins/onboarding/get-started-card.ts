@@ -1,4 +1,4 @@
-import { getEl } from '@app/engine/utils/get-el';
+import { getEl } from '@keeptrack/plugin-api';
 import type { ChecklistMission } from './checklist';
 import type { OnboardingState } from './onboarding-state';
 import { l } from './onboarding-t7e';

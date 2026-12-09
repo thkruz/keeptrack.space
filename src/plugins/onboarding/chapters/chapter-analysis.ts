@@ -1,6 +1,6 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { EventBusEvent } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {

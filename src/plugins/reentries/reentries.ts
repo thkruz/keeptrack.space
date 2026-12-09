@@ -2,22 +2,28 @@ import { apiFetch } from '@app/app/data/api-fetch';
 import { CatalogSearch } from '@app/app/data/catalog-search';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
+import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
+import { hideEl, showEl } from '@app/engine/utils/get-el';
 import { hideLoading, showLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  MenuMode,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import sputnickPng from '@public/img/icons/sputnick.png';
+import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';
 import { unwrapApiDetail } from '../../app/data/catalogs/sat-detail-service';
 import './reentries.css';
 

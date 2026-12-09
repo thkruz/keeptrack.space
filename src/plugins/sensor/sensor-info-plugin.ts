@@ -11,8 +11,8 @@ import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-su
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
+import { SpaceObjectType } from 'ootk';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './sensor-info.css';
 

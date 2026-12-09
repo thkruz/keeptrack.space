@@ -20,6 +20,7 @@ import { getEl } from '@app/engine/utils/get-el';
 import { hideLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import {
   BaseObject,
   calcGmst,
@@ -41,8 +42,7 @@ import {
   TemeVec3,
   TleLine1,
   TleLine2,
-} from '@ootk/src/main';
-import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
+} from 'ootk';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { IHelpConfig, IKeyboardShortcut, IScenarioCapable } from '../../engine/plugins/core/plugin-capabilities';
 import './new-launch.css';

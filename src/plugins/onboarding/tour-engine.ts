@@ -1,7 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { settingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, settingsManager } from '@keeptrack/plugin-api';
 
 export type StepExitReason = 'next' | 'back' | 'action' | 'skip' | 'button' | 'missing-target';
 

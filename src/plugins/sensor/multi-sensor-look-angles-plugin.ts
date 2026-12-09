@@ -2,21 +2,32 @@ import { sensors } from '@app/app/data/catalogs/sensors';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  fileExcelPng,
+  GetSatType,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  saveXlsx,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
 import tableRowsPng from '@public/img/icons/table-rows.png';
 import { BaseObject, Degrees, Kilometers, MINUTES_PER_DAY, Satellite, SatelliteRecord, Seconds, TAU, TemeVec3 } from 'ootk';
 import { sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { SensorManager } from '../../app/sensors/sensorManager';
-import { ClickDragOptions, fileExcelPng, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 

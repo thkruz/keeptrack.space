@@ -1,7 +1,5 @@
-import type { SatSelection } from '@app/app/ui/sat-selection';
 import { EChartsData } from '@app/engine/core/interfaces';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, keepTrackApi, type SatSelection } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 
 /** Samples one orbit of a satellite as `points` positions (km), starting at the sim time. */

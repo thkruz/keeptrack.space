@@ -1,10 +1,7 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
-import { getEl } from '@keeptrack/plugin-api';
+import { FocusTarget, getEl, keepTrackApi, SatSelection } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 
 /** Name prefix runBreakup gives every generated fragment (see breakup-runner.ts). */

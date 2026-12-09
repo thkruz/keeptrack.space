@@ -24,9 +24,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { withBrandComment } from '@app/engine/utils/branding';
+import { withBrandComment } from '@keeptrack/plugin-api';
+import { Satellite } from '@ootk/src/main';
 import { saveAs } from 'file-saver';
-import { Satellite } from 'ootk';
 
 /** Default ephemeris span (hours) used when the input is blank or invalid. */
 export const DEFAULT_EPHEM_SPAN_HOURS = 24;

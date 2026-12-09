@@ -1,6 +1,3 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { SolarBody } from '@app/engine/core/interfaces';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -12,8 +9,7 @@ import {
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { CameraType, EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, SolarBody, settingsManager, t7e } from '@keeptrack/plugin-api';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
 import {

@@ -24,14 +24,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import type {
-  GraphicsQualityLevel,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingQualityRule,
-  ISettingSelectControl,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
+import type { GraphicsQualityLevel, ISettingQualityRule } from '@app/engine/plugins/core/plugin-capabilities';
+import type { ISettingControl, ISettingNumberControl, ISettingSelectControl, ISettingToggleControl } from '@keeptrack/plugin-api';
 
 export type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
 

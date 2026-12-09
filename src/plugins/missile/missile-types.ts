@@ -1,5 +1,5 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { Degrees, Kilometers } from 'ootk';
+import { ToastMsgType } from '@keeptrack/plugin-api';
+import { Degrees, Kilometers } from '@ootk/src/main';
 
 /**
  * Input contract for creating a missile.

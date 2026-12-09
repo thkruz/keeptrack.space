@@ -1,9 +1,6 @@
 /* eslint-disable no-console */
 /* eslint-disable class-methods-use-this */
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { CameraType, EventBus, EventBusEvent, errorManagerInstance, keepTrackApi, SatSelection, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { Radians } from 'ootk';
 
 export class GamepadPlugin {

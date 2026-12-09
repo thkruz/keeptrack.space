@@ -19,16 +19,28 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
-import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { setInnerHtml } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { buildSideMenuTabsHtml, EventBus, EventBusEvent, getEl, html, initSideMenuTabs, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  setInnerHtml,
+  ToastMsgType,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
 import { BaseObject, Degrees } from 'ootk';
@@ -38,7 +50,6 @@ import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
 import './satellite-fov.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 const SAT_FOV_TABS_ID = 'sat-fov-tabs';
 

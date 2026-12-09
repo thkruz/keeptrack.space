@@ -1,18 +1,10 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { EventBus, EventBusEvent, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, showEl, t7e } from '@keeptrack/plugin-api';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';
 import filterPng from '@public/img/icons/filter.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { TopMenu } from '../top-menu/top-menu';
 import {
   COUNTRY_FILTERS,

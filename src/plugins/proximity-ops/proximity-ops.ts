@@ -1,24 +1,24 @@
 import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { keepTrackApi } from '@app/keepTrackApi';
 import {
+  createBrandedCsvBlob,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  FocusTarget,
+  GetSatType,
   getEl,
   html,
   initMaterialSelects,
   KeepTrackPlugin,
+  keepTrackApi,
   MenuMode,
+  SatSelection,
   settingsManager,
   ToastMsgType,
   t7e,

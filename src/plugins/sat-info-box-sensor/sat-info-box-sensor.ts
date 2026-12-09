@@ -2,19 +2,31 @@
 
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { DetailedSensor, RfSensor } from '@app/engine/sensors/DetailedSensor';
+import { RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
-import { hideEl, requestIdleWrite, showEl, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { requestIdleWrite, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SatSelection,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import type { SensorManager } from '../../app/sensors/sensorManager';
 import { missileManager } from '../missile/missile-manager';

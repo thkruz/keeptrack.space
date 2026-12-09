@@ -48,7 +48,7 @@ import {
 } from '@app/engine/conjunction/analysis-state';
 import { findApproachMinima } from '@app/engine/conjunction/conjunction-tca';
 import { analystParentSccNum } from '@app/engine/conjunction/uncertainty-source';
-import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from 'ootk';
+import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from '@ootk/src/main';
 import { isPlaceholderIntlDes } from '../sat-info-box/placeholder-intl-des';
 import { screeningSigmasKm } from '../sat-info-box-orbital/screening-sigmas';
 import { doc, docEn, fillDoc } from './report-i18n';

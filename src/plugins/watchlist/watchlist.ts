@@ -23,16 +23,11 @@
  */
 
 import { WatchlistDelegate, WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SensorToSatLine } from '@app/engine/rendering/line-manager/sensor-to-sat-line';
 import { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
-import { hideEl, showEl, writeAttrIfChanged } from '@app/engine/utils/get-el';
+import { writeAttrIfChanged } from '@app/engine/utils/get-el';
 import {
   formatGpAge,
   getStaleGpThresholdHours,
@@ -45,9 +40,27 @@ import {
 } from '@app/engine/utils/gp-age';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { SatLabelMode } from '@app/settings/ui-settings';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SatSelection,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
@@ -66,7 +79,6 @@ import {
 import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
 import { TopMenu } from '../top-menu/top-menu';
 import './watchlist.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 export interface UpdateWatchlistParams {
   updateWatchlistList?: { id: number; inView: boolean }[];

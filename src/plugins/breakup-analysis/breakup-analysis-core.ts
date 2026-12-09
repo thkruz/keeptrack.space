@@ -13,7 +13,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { Satellite, SpaceObjectType } from 'ootk';
+import { Satellite, SpaceObjectType } from '@ootk/src/main';
 import { BreakupEvent } from './breakup-events';
 
 export interface FieldStats {

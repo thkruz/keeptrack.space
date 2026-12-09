@@ -1,5 +1,4 @@
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, settingsManager } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, keepTrackApi, settingsManager } from '@keeptrack/plugin-api';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
 export type StepExitReason = 'next' | 'back' | 'action' | 'skip' | 'button' | 'missing-target';

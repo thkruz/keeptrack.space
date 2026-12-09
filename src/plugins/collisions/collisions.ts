@@ -1,9 +1,20 @@
 import { apiFetch } from '@app/app/data/api-fetch';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  showEl,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
 

@@ -1,8 +1,4 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, KeepTrackPlugin, settingsManager, trackEvent } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, FocusTarget, getEl, KeepTrackPlugin, keepTrackApi, PluginRegistry, SatSelection, settingsManager, trackEvent } from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 

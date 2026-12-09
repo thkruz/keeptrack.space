@@ -1,10 +1,7 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { FocusTarget } from '@app/engine/core/focus-target';
 import { StringifiedNumber } from '@app/engine/math/sat-math';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, showEl, t7e } from '@keeptrack/plugin-api';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 

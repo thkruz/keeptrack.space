@@ -1,8 +1,7 @@
 import { ICommandPaletteCommand, IContextMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { AtmosphereSettings, EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 
 export type EarthPresetId = 'satellite' | 'nadir' | 'engineer' | 'opscenter' | '90sGraphics';
 

@@ -19,12 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { compressToGzip, decompressFromGzip } from '@app/engine/utils/compression';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import landscape3Png from '@public/img/icons/landscape3.png';
 import { saveAs } from 'file-saver';
 import { syncFormFields, validateDateInput } from './scenario-form-utils';

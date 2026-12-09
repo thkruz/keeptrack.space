@@ -1,15 +1,25 @@
 import { WatchlistStore } from '@app/app/data/watchlist-store';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { shake } from '@app/engine/utils/shake';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  brandedCanvasDataUrl,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';

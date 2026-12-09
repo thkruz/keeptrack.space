@@ -25,14 +25,25 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
-import { buildSideMenuTabsHtml, EventBus, EventBusEvent, getEl, html, initSideMenuTabs, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  settingsManager,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
 import firePng from '@public/img/icons/fire.png';
 import i18next from 'i18next';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';

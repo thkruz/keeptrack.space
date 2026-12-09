@@ -23,12 +23,9 @@
  */
 
 import { Classification } from '@app/app/ui/classification';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { ICommandPaletteCommand, IContextMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { drawBrandUrl } from '@app/engine/utils/branding';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrack } from '@app/keeptrack';
-import { EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import { drawBrandUrl, EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 

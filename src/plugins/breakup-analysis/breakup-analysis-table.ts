@@ -12,8 +12,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { html } from '@keeptrack/plugin-api';
+import { escapeHtml, html } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 import { EventSummary, FragmentSortKey, isLikelyDecayed, LIKELY_DECAYED_EPOCH_AGE_DAYS, LIKELY_DECAYED_PERIGEE_KM, SortDir } from './breakup-analysis-core';
 import { BreakupEvent } from './breakup-events';

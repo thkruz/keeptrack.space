@@ -2,26 +2,31 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 import { refinePeakMs } from '@app/app/sensors/pass-peak';
 import { SensorMath, TearrData, TearrType } from '@app/app/sensors/sensor-math';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
+import {
+  DetailedSensor,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  fileExcelPng,
+  GetSatType,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  saveXlsx,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
-import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
-import { ClickDragOptions, fileExcelPng, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
 

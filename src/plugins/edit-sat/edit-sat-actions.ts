@@ -7,12 +7,9 @@
  * place.
  */
 
-import { GetSatType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from 'ootk';
+import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
 export type ApplyTleResult = 'applied' | 'satrec-error' | 'too-low';

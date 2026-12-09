@@ -1,16 +1,27 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { SolarBody } from '@app/engine/core/interfaces';
 import { ReferenceFrame } from '@app/engine/math/reference-frames';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IContextMenuConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SolarBody,
+  showEl,
+  t7e,
+} from '@keeptrack/plugin-api';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { Kilometers, Satellite } from 'ootk';

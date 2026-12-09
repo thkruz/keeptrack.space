@@ -1,8 +1,5 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBusEvent, getEl } from '@keeptrack/plugin-api';
+import { EventBusEvent, FocusTarget, getEl, keepTrackApi, PluginRegistry } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {

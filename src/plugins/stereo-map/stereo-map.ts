@@ -43,16 +43,26 @@
  */
 
 import { Classification } from '@app/app/ui/classification';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import {
+  brandedCanvasDataUrl,
+  DetailedSensor,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SatSelection,
+  showEl,
+  t7e,
+} from '@keeptrack/plugin-api';
 import mapPng from '@public/img/icons/map.png';
 import radar1 from '@public/img/radar-1.png';
 import redSquare from '@public/img/red-square.png';

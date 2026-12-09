@@ -1,14 +1,10 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import { escapeHtml, GetSatType, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
 import waterfall2Png from '@public/img/icons/waterfall2.png';
 import * as echarts from 'echarts';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
 import './inc2alt.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 // Constellation detection patterns
 const CONSTELLATION_PATTERNS: { name: string; regex: RegExp }[] = [

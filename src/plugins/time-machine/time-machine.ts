@@ -3,8 +3,7 @@ import { GroupType } from '@app/app/data/object-group';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { errorManagerInstance, getEl, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { errorManagerInstance, getEl, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import historyPng from '@public/img/icons/history.png';
 
 export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor {

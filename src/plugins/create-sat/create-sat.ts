@@ -1,24 +1,26 @@
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@app/app/data/catalogs/countries';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { SideMenuTabDef, selectSideMenuTab, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { SideMenuTabDef, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
 import {
   buildSideMenuTabsHtml,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  GetSatType,
   getEl,
   html,
   initSideMenuTabs,
   KeepTrackPlugin,
+  keepTrackApi,
   MenuMode,
+  ModalConfirm,
+  SatSelection,
   ToastMsgType,
   t7e,
+  updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';

@@ -19,9 +19,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import {
@@ -34,9 +31,24 @@ import {
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, getEl, html, IconPlacement, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  IconPlacement,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
 import { BaseObject, Satellite } from 'ootk';

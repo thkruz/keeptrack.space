@@ -1,6 +1,5 @@
 import { computeSideTooltipPlacement, type SideTooltipRects, Tooltips } from '@app/app/ui/tooltips';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { KeepTrackPlugin, MenuMode } from '@keeptrack/plugin-api';
 
 export { computeSideTooltipPlacement, type SideTooltipRects };
 

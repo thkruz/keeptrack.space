@@ -1,7 +1,5 @@
-import { SoundNames } from '@app/engine/audio/sounds';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, SoundNames, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import mapImage from '@public/img/icons/map.png';
 
 /** Cycle order for the political overlay: borders first, then both, then labels alone. */

@@ -1,7 +1,7 @@
-import { KeyboardShortcutRegistry, RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
+import { RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
 import { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, KeyboardShortcutRegistry, MenuMode, t7e } from '@keeptrack/plugin-api';
 import keyboardPng from '@public/img/icons/key-visualizer.png';
 import './shortcut-editor.css';
 

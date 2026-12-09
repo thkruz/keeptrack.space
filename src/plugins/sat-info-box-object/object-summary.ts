@@ -1,4 +1,4 @@
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
+import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 /**
  * Plain-words description of what an object is ("Inactive weather satellite"), built from the

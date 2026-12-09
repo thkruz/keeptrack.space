@@ -2,28 +2,34 @@
 import { country2flagIcon } from '@app/app/data/catalogs/countries';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
+import { NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
 import { DraggableBox } from '@app/engine/ui/draggable-box';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { getEl, hideEl, showEl, writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SatSelection,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
 import type Draggabilly from 'draggabilly';
-import { BaseObject, CatalogSource, Satellite } from 'ootk';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
 import { watchPhoneHelpIcons } from './phone-help-icons';
 import { isPlaceholderIntlDes } from './placeholder-intl-des';

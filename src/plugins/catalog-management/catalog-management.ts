@@ -26,26 +26,26 @@ import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { keepTrackApi } from '@app/keepTrackApi';
 import {
   buildSideMenuTabsHtml,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  FocusTarget,
+  GetSatType,
   getEl,
   html,
   initMaterialSelects,
   initSideMenuTabs,
   KeepTrackPlugin,
+  keepTrackApi,
   MenuMode,
   showLoading,
   ToastMsgType,
   t7e,
+  updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import folderCodePng from '@public/img/icons/folder-code.png';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';

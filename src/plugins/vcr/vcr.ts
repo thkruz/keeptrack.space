@@ -1,8 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { ICommandPaletteCapable, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import fastForwardPng from '@public/img/icons/fast-forward.png';
 import pausePng from '@public/img/icons/pause.png';
 import playPng from '@public/img/icons/play.png';

@@ -1,6 +1,4 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import {
@@ -13,10 +11,23 @@ import {
   IScenarioCapable,
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  refreshMaterialSelect,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import streamPng from '@public/img/icons/stream.png';
 import { BaseObject, Satellite } from 'ootk';
 import {

@@ -1,14 +1,11 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, escapeHtml, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import categoryPng from '@public/img/icons/category.png';
 import { Satellite } from 'ootk';
 import './sat-constellations.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface ConstellationStats {
   count: number;

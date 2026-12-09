@@ -18,7 +18,7 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/testing)?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/[\w./-]+)?|ootk|vitest|\.\.?\/.*)$/u;
 
 const BIOME_CONFIG_DIR = resolve(REPO_ROOT, 'biome-plugins', 'plugin-api');
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/u;

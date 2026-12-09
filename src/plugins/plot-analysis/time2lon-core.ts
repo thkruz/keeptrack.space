@@ -8,7 +8,7 @@
  * on the main thread, inside the time2lon web worker, and under vitest.
  */
 
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 /** A single data point: [longitude, timeFromNowMinutes] with metadata. */
 export interface Time2LonDataPoint {

@@ -2,14 +2,10 @@ import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { StringifiedNumber } from '@app/engine/math/sat-math';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { BaseObject, FormatTle, Satellite, Tle } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { hideEl, showEl } from '@app/engine/utils/get-el';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 export class OrbitReferences extends KeepTrackPlugin {

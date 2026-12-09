@@ -1,24 +1,17 @@
 import { WatchlistStore } from '@app/app/data/watchlist-store';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { shake } from '@app/engine/utils/shake';
-import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';
 
 interface Pass {

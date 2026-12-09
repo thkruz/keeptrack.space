@@ -1,16 +1,10 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
 import { SettingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';
 import {

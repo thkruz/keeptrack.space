@@ -1,8 +1,7 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/engine/locales/keys';
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
+import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 

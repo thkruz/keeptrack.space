@@ -1,4 +1,4 @@
-import { Satellite, Tle } from '@ootk/src/main';
+import { Satellite, Tle } from 'ootk';
 
 /** Designator ootk writes into every synthesized TLE ("58001A", Explorer 1). */
 const PLACEHOLDER_INTL_DES = '1958-001A';

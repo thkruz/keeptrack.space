@@ -1,10 +1,7 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { settingsManager } from '@app/settings/settings';
+import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
+import { IconPlacement, KeepTrackPlugin, MenuMode, settingsManager, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import toasterPng from '@public/img/icons/toaster.png';
 
 export class SkipInterpolationToggle extends KeepTrackPlugin {

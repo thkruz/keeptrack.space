@@ -22,20 +22,17 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { BaseObject, Degrees } from '@ootk/src/main';
+import { updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
+import { setInnerHtml } from '@app/engine/utils/get-el';
+import { buildSideMenuTabsHtml, EventBus, EventBusEvent, getEl, html, initSideMenuTabs, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees } from 'ootk';
+import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);

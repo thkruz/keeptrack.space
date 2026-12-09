@@ -1,5 +1,5 @@
 import { ToastMsgType } from '@app/engine/core/interfaces';
-import { Degrees, Kilometers } from '@ootk/src/main';
+import { Degrees, Kilometers } from 'ootk';
 
 /**
  * Input contract for creating a missile.

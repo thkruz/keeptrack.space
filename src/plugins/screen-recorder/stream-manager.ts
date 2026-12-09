@@ -1,5 +1,5 @@
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { KeepTrack } from '@app/keeptrack';
+import { errorManagerInstance } from '@keeptrack/plugin-api';
 import { createWatermarkedStream, WatermarkedStream } from './recording-watermark';
 import { injectWebmDuration } from './webm-duration';
 

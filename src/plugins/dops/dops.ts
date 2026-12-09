@@ -1,21 +1,12 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import type { GroupsManager } from '@app/app/data/groups-manager';
 import { GroupType } from '@app/app/data/object-group';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { DopMath, ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, GnssConstellation } from '@app/engine/math/dop-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IContextMenuConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, showLoading, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import gpsPng from '@public/img/icons/gps.png';
+import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { isValidLocation } from './dops-analysis';
 import './dops.css';
 

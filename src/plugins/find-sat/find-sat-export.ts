@@ -10,7 +10,7 @@
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import { DecayedPredicate, getOperationalStatus, OperationalStatus } from './find-sat-filters';
 
 /** One exported spreadsheet row. */

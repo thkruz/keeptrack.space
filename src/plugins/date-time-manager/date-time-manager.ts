@@ -2,16 +2,10 @@ import { describeZoneAt, describeZoneShort, getDisplayTimeZone, getDisplayZoneCh
 import { formatInTimeZone } from '@app/app/sensors/site-time-zone';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
+import { setInnerHtml } from '@app/engine/utils/get-el';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { settingsManager } from '@app/settings/settings';
-import { Milliseconds } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { Milliseconds } from 'ootk';
 import { TopMenu } from '../top-menu/top-menu';
 import { Calendar } from './calendar';
 

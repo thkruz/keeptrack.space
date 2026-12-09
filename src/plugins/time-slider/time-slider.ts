@@ -1,15 +1,10 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-import { Satellite, Sun } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
+import { Satellite, Sun } from 'ootk';
 import { ScenarioData } from '../scenario-management/scenario-management';
 import { TopMenu } from '../top-menu/top-menu';
 import { bandsToGradient, type EclipseSample, eclipseBands, trustBands } from './slider-bands-core';

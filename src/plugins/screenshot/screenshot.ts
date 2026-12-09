@@ -24,18 +24,12 @@
 
 import { Classification } from '@app/app/ui/classification';
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { ICommandPaletteCommand, IContextMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { drawBrandUrl } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { KeepTrack } from '@app/keeptrack';
+import { EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };

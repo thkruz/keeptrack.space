@@ -17,7 +17,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
+import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';
 
 /** Number of samples around the orbit; 128 is smooth without being costly. */
 const ORBIT_SAMPLES = 128;

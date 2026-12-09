@@ -4,12 +4,7 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -19,9 +14,7 @@ import {
   IKeyboardShortcut,
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { settingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
 import flagPng from '@public/img/icons/flag.png';
 import './countries.css';
 

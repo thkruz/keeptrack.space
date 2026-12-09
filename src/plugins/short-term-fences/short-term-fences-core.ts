@@ -25,7 +25,7 @@
  */
 
 import { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
-import { DEG2RAD, Degrees, EpochUTC, J2000, Kilometers, RAE, Radians, SpaceObjectType, ZoomValue } from '@ootk/src/main';
+import { DEG2RAD, Degrees, EpochUTC, J2000, Kilometers, RAE, Radians, SpaceObjectType, ZoomValue } from 'ootk';
 
 /** The two axes an extent can be measured along. */
 export type StfExtentAxis = 'az' | 'el';

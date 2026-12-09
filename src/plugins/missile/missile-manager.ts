@@ -26,7 +26,7 @@ import {
   Sgp4,
   SpaceObjectType,
   TemeVec3,
-} from '@ootk/src/main';
+} from 'ootk';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';

@@ -16,7 +16,7 @@ import {
   rae2ecef,
   TEME,
   Vector3D,
-} from '@ootk/src/main';
+} from 'ootk';
 
 /** Coordinate frames the calculator can convert between. */
 export enum CoordFrame {

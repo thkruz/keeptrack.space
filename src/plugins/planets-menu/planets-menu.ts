@@ -1,11 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
+import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IBottomIconConfig,
   ICommandPaletteCapable,
@@ -17,11 +13,9 @@ import {
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { settingsManager } from '@app/settings/settings';
-import { Kilometers, WGS84_A } from '@ootk/src/main';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
 import planetPng from '@public/img/icons/planet.png';
+import { Kilometers, WGS84_A } from 'ootk';
 import {
   allBodies,
   asteroids,

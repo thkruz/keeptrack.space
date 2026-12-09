@@ -4,16 +4,12 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { IKeyboardShortcut, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { Satellite } from '@ootk/src/main';
+import { EventBus, EventBusEvent, getEl, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { vec3 } from 'gl-matrix';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { Satellite } from 'ootk';
 import { TopMenu } from '../top-menu/top-menu';
 
 /**

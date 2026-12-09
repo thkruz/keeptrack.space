@@ -19,22 +19,15 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { lookanglesRow, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { lookanglesRow } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, showLoading, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import eventNotePng from '@public/img/icons/event-note.png';
+import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, trackRaeFailure } from './best-pass-calculator';
 import './best-pass.css';
 

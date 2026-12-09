@@ -56,7 +56,14 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **DOM/UI:** `getEl`, `html`, `showLoading`, `hideLoading`, `initMaterialSelects`, `buildSideMenuTabsHtml`,
 `initSideMenuTabs`, `SideMenuTabDef`, `openColorbox`, `closeColorbox`.
 
-**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`.
+**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`, `createBrandedCsvBlob`.
+
+**Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
+`SolarBody`, `lookanglesRow`, `PluginRegistry`, `KeyboardShortcutRegistry`, `ModalConfirm`,
+`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
+`hideEl`, `setInnerHtml`, `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
+export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
+`brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
 **Errors/logging:** `errorManagerInstance`.
 

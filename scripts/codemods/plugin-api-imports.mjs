@@ -141,6 +141,19 @@ function stmtRange(text, st) {
   return { start: st.start, end };
 }
 
+const declCache = new Map();
+
+/** True when `file` declares `name` as an interface or type alias, so a plain import of it is type-only. */
+function isTypeDecl(file, name) {
+  const key = `${file}#${name}`;
+
+  if (!declCache.has(key)) {
+    declCache.set(key, new RegExp(`export\s+(?:declare\s+)?(?:interface|type)\s+${name}\b`, 'u').test(readFileSync(file, 'utf8')));
+  }
+
+  return declCache.get(key);
+}
+
 const facade = loadFacade(FACADE_ENTRY);
 const reverse = new Map(); // "file#orig" -> [{ name, type }]
 
@@ -304,10 +317,11 @@ for (const file of files) {
     for (const el of st.specifiers) {
       const orig = el.imported.name ?? el.imported.value;
       const isType = stmtType || el.importKind === 'type';
-      const pick = reverse.get(`${target}#${orig}`)?.find((c) => !c.type || isType);
+      const pick = reverse.get(`${target}#${orig}`)?.find((c) => !c.type || isType || isTypeDecl(target, orig));
+      const forceType = pick?.type && !isType;
 
       if (pick) {
-        take.push(fmt(el, pick.name));
+        take.push(forceType ? `type ${fmt(el, pick.name)}` : fmt(el, pick.name));
       } else {
         keep.push(el);
       }

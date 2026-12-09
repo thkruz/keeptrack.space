@@ -4,9 +4,9 @@ import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
+import { keepTrackApi } from '@app/keepTrackApi';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, initMaterialSelects, KeepTrackPlugin, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
@@ -669,7 +669,7 @@ export class DebrisScreening extends KeepTrackPlugin {
    * lookup for keys that are NORAD numbers. Returns null when neither works.
    */
   protected resolveSecondaryId_(key: string): number | null {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const mappedId = this.secondaryIdMap_.get(key);
 
     if (typeof mappedId === 'number') {
@@ -698,7 +698,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return null;
     }
 
-    const obj = ServiceLocator.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
+    const obj = keepTrackApi.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -749,8 +749,8 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   onFormSubmit(): void {
     showLoading(() => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const timeManager = ServiceLocator.getTimeManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const timeManager = keepTrackApi.getTimeManager();
 
       const satId = catalogManager.sccNum2Id((<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value.trim());
       const timeVal = <Hours>parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-time`)).value);
@@ -930,7 +930,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   // =========================================================================
 
   private updateSccNumInMenu_(): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {
@@ -1112,7 +1112,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private drawSearchBox_(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     const uVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-u`)).value) as Kilometers;
     const vVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-v`)).value) as Kilometers;
@@ -1122,7 +1122,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private clearSearchBox_(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
   }

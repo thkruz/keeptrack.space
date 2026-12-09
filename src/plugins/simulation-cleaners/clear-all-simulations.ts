@@ -1,6 +1,6 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
@@ -10,11 +10,13 @@ export const clearAllSimulations = (): number => {
   const cleared = SimulationCleaners.clearAll();
   const total = cleared.reduce((sum, c) => sum + c.count, 0);
 
-  ServiceLocator.getUiManager().doSearch('');
-  ServiceLocator.getUiManager().toast(
-    total > 0 ? t7e('simulationCleaners.cleared').replace('{count}', total.toString()) : t7e('simulationCleaners.nothingToClear'),
-    total > 0 ? ToastMsgType.normal : ToastMsgType.standby
-  );
+  keepTrackApi.getUiManager().doSearch('');
+  keepTrackApi
+    .getUiManager()
+    .toast(
+      total > 0 ? t7e('simulationCleaners.cleared').replace('{count}', total.toString()) : t7e('simulationCleaners.nothingToClear'),
+      total > 0 ? ToastMsgType.normal : ToastMsgType.standby
+    );
 
   return total;
 };
@@ -33,7 +35,7 @@ export const confirmAndClearAllSimulations = (): void => {
   registerBuiltInSimulationCleaners();
 
   if (SimulationCleaners.totalCount() === 0) {
-    ServiceLocator.getUiManager().toast(t7e('simulationCleaners.nothingToClear'), ToastMsgType.standby);
+    keepTrackApi.getUiManager().toast(t7e('simulationCleaners.nothingToClear'), ToastMsgType.standby);
 
     return;
   }

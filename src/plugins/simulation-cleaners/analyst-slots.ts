@@ -2,7 +2,7 @@ import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
 import { getEl } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
@@ -26,7 +26,7 @@ export const classifyAnalystSat = (sat: Satellite): AnalystSatKind => {
  * has reserved (a New Launch trajectory is a separate object that merely borrows the id).
  */
 export const getActiveAnalystSats = (kind?: AnalystSatKind): Satellite[] => {
-  const catalog = ServiceLocator.getCatalogManager();
+  const catalog = keepTrackApi.getCatalogManager();
   const first = catalog.sccNum2Id(CatalogManager.ANALYST_START_ID);
   const found: Satellite[] = [];
 
@@ -71,8 +71,8 @@ export const clearAnalystSats = (ids: number[]): void => {
 
   if (searchInput && searchInput.value.trim() !== '') {
     searchInput.value = '';
-    ServiceLocator.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().doSearch('');
   }
 
-  ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+  keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
 };

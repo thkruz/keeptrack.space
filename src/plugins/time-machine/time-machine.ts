@@ -1,9 +1,9 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GroupType } from '@app/app/data/object-group';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { errorManagerInstance, getEl, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import historyPng from '@public/img/icons/history.png';
 
@@ -13,9 +13,9 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   dependencies_ = [];
 
   bottomIconCallback = () => {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
     if (this.isMenuButtonActive) {
       this.clearSearch_();
@@ -86,7 +86,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
-    ServiceLocator.getOrbitManager().tempTransColor = settingsManager.colors.transparent;
+    keepTrackApi.getOrbitManager().tempTransColor = settingsManager.colors.transparent;
     settingsManager.colors.transparent = [0, 0, 0, 0];
     for (let yy = 0; yy <= 200; yy++) {
       let year = 57 + yy;
@@ -118,15 +118,15 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
       return;
     }
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     // Kill all old async calls if run count updates
     if (runCount !== this.historyOfSatellitesRunCount) {
       return;
     }
     const yearGroup = groupManagerInstance.createGroup(GroupType.YEAR_OR_LESS, year);
-    const objectCache = ServiceLocator.getCatalogManager().objectCache;
+    const objectCache = keepTrackApi.getCatalogManager().objectCache;
 
     // Unfilled analyst slots carry a placeholder 1958 designator: they are not history.
     yearGroup.ids = yearGroup.ids.filter((id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
@@ -146,12 +146,12 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
       if (year >= 57 && year < 100) {
         const timeMachineString = <string>(settingsManager.timeMachineString(year.toString()) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `19${year}`));
 
-        ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
+        keepTrackApi.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       } else {
         const yearStr = year < 10 ? `0${year}` : `${year}`;
         const timeMachineString = <string>(settingsManager.timeMachineString(yearStr) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `20${yearStr}`));
 
-        ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
+        keepTrackApi.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       }
     }
   }
@@ -171,9 +171,9 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   }
 
   removeSatellite(runCount: number): void {
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (runCount !== this.historyOfSatellitesRunCount) {
       return;
@@ -201,7 +201,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
     try {
       // doSearch('') hides the results, clears the group and tells listeners (URL bar) the search is gone.
-      ServiceLocator.getUiManager().searchManager.doSearch('');
+      keepTrackApi.getUiManager().searchManager.doSearch('');
     } catch (error) {
       errorManagerInstance.log(error);
     }

@@ -257,6 +257,8 @@ for (const file of files) {
   let ootkTouched = false;
   const facadeDrops = [];
   const ootkDrops = [];
+  // Bun does not read the tsconfig `ootk` path (bare 'ootk' is not found), so bun/node-test files keep the alias.
+  const ootkMod = nodeProtected.has(file) ? '@ootk/src/main' : 'ootk';
 
   for (const st of body) {
     if (st.type !== 'ImportDeclaration') {
@@ -279,7 +281,7 @@ for (const file of files) {
 
     if (OOTK_SPECS.has(spec)) {
       ootkAt = ootkAt < 0 ? st.start : ootkAt;
-      ootkTouched ||= spec !== 'ootk';
+      ootkTouched ||= spec !== ootkMod;
       ootkSpecs.push(...st.specifiers.map((el) => fmt(el)));
       ootkDrops.push(stmtRange(text, st));
       continue;
@@ -326,7 +328,7 @@ for (const file of files) {
   }
   if (ootkTouched) {
     edits.push(...ootkDrops.map((r) => ({ ...r, text: '' })));
-    edits.push({ start: ootkAt, end: ootkAt, text: render(ootkSpecs, 'ootk') });
+    edits.push({ start: ootkAt, end: ootkAt, text: render(ootkSpecs, ootkMod) });
   }
   if (facadeTouched) {
     edits.push(...facadeDrops.map((r) => ({ ...r, text: '' })));

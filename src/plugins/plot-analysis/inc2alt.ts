@@ -1,7 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import waterfall2Png from '@public/img/icons/waterfall2.png';
 import * as echarts from 'echarts';
@@ -505,8 +505,8 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       Other: [],
     };
 
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const now = ServiceLocator.getTimeManager().simulationTimeObj;
+    const catalogManager = keepTrackApi.getCatalogManager();
+    const now = keepTrackApi.getTimeManager().simulationTimeObj;
     const filters = this.currentFilters_;
     const allowedTypes = Inc2AltPlots.buildAllowedTypes_(filters);
 

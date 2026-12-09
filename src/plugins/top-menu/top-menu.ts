@@ -1,10 +1,10 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { TOP_RIGHT_NAV_ID } from '../../engine/plugins/top-menu-plugin';
@@ -85,7 +85,7 @@ export class TopMenu extends KeepTrackPlugin {
     const sensorSelectedDom = getEl('sensor-selected', true);
 
     if (sensorSelectedDom) {
-      const sensorTitle = ServiceLocator.getSensorManager()?.sensorTitle;
+      const sensorTitle = keepTrackApi.getSensorManager()?.sensorTitle;
 
       // If this.sensorTitle is empty hide the div
       if (!sensorTitle || sensorTitle === '') {

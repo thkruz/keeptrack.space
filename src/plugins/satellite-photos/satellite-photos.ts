@@ -1,7 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, openColorbox, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import satellitePng from '@public/img/icons/satellite.png';
 import { Degrees } from 'ootk';
@@ -174,16 +174,16 @@ export class SatellitePhotos extends KeepTrackPlugin {
   // =========================================================================
 
   private loadSource_(source: ImagerySource, bustCache = false): void {
-    const timeManager = ServiceLocator.getTimeManager();
-    const uiManager = ServiceLocator.getUiManager();
-    const camera = ServiceLocator.getMainCamera();
+    const timeManager = keepTrackApi.getTimeManager();
+    const uiManager = keepTrackApi.getUiManager();
+    const camera = keepTrackApi.getMainCamera();
     const result = source.buildImage(timeManager.simulationTimeObj, Date.now());
 
     this.lastSource_ = source;
     uiManager.searchManager.hideResults();
 
     if (source.sccNum !== null) {
-      const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
+      const id = keepTrackApi.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
 
       SatSelection.getInstance().select(id);
     }

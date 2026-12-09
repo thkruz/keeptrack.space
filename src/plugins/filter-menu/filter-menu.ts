@@ -1,6 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
@@ -8,6 +7,7 @@ import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortc
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
+import { keepTrackApi } from '@app/keepTrackApi';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';
@@ -474,7 +474,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       this.setFilterValue_(filterId, checked);
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -485,7 +485,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const next = !current;
 
     this.setFilterValue_(filterId, next);
-    ServiceLocator.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -506,7 +506,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const filterId = checkbox.id.replace('filter-', '');
 
     this.setFilterValue_(filterId, checkbox.checked);
-    ServiceLocator.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
@@ -583,7 +583,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     getFilters().forEach((filter) => {
       this.writeFilterValue_(filter.id!, defaultFilterValue(filter));

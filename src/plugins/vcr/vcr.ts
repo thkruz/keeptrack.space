@@ -1,6 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { ICommandPaletteCapable, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import fastForwardPng from '@public/img/icons/fast-forward.png';
 import pausePng from '@public/img/icons/pause.png';
@@ -120,7 +121,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
         keywords: [...keywords, 'now'],
         callback: () => {
           if (this.verifyTimeControl() && userActionGate.allowTime({ timeMs: Date.now() })) {
-            ServiceLocator.getTimeManager().changeSimulationTime(Date.now());
+            keepTrackApi.getTimeManager().changeSimulationTime(Date.now());
           }
         },
       },
@@ -207,10 +208,10 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   verifyTimeControl(): boolean {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!timeManager.isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return false;
     }
@@ -223,10 +224,10 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (this.isAtScenarioEnd_(timeManager)) {
-      ServiceLocator.getUiManager().toast(t7e('VcrPlugin.endOfScenario'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('VcrPlugin.endOfScenario'), ToastMsgType.caution, true);
 
       return;
     }
@@ -249,7 +250,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!userActionGate.allowTime({ rate: this.isRewinding ? 1 : -this.forwardRewindSpeed })) {
       return;
@@ -274,7 +275,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!userActionGate.allowTime({ rate: this.isFastForwarding ? 1 : this.forwardRewindSpeed })) {
       return;
@@ -323,7 +324,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     this.playPauseBtn_.classList.remove('bmenu-item-help');
 
@@ -364,7 +365,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private onStaticOffsetChanged_(): void {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const scenarioEndTime = this.scenario_?.endTime?.getTime() ?? -Infinity;
 
     if (scenarioEndTime >= timeManager.simulationTimeObj.getTime()) {
@@ -373,7 +374,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private onPropRateChanged_(propRate?: number): void {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     propRate ??= timeManager.propRate;
 

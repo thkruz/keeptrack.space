@@ -1,5 +1,5 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import videocamPng from '@public/img/icons/videocam.png';
 import { RecordingNotice, RecordingState, StreamManager } from './stream-manager';
@@ -120,7 +120,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     const timestamp = new Date().toISOString().replace(/[:.]/gu, '-');
 
     if (this.streamManagerInstance_.save(`keeptrack-${timestamp}.webm`)) {
-      ServiceLocator.getUiManager()?.toast(t7e('ScreenRecorder.saved'), ToastMsgType.normal);
+      keepTrackApi.getUiManager()?.toast(t7e('ScreenRecorder.saved'), ToastMsgType.normal);
     }
     this.setBottomIconToUnselected();
   }
@@ -135,7 +135,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     };
     const { key, type } = messages[notice];
 
-    ServiceLocator.getUiManager()?.toast(t7e(key), type);
+    keepTrackApi.getUiManager()?.toast(t7e(key), type);
   }
 
   private onStateChange_(state: RecordingState): void {

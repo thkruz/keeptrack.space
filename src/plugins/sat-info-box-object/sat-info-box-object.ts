@@ -4,13 +4,13 @@ import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-res
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
 import { estimateStdMagWithSource, StdMagWithSource } from '@app/engine/math/std-mag-estimator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { openColorbox } from '@app/engine/utils/colorbox';
 import { hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { SettingsManager } from '@app/settings/settings';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, type ISettingsContribution, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
@@ -419,7 +419,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     if (!sensorManager.isSensorSelected()) {
       appMagRow.style.display = 'none';
@@ -449,8 +449,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     try {
-      const timeManager = ServiceLocator.getTimeManager();
-      const sun = ServiceLocator.getScene().sun;
+      const timeManager = keepTrackApi.getTimeManager();
+      const sun = keepTrackApi.getScene().sun;
       const reading = SensorMath.getVisMagReading(sat, sensor, timeManager.simulationTimeObj, sun, intrinsicOverride);
 
       writeHtmlIfChanged(
@@ -692,7 +692,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   private rcsStatsCache_: { objectCache: unknown; count: number; stats: ReturnType<typeof buildCatalogRcsStats> } | null = null;
 
   private getRcsStats_() {
-    const catalog = ServiceLocator.getCatalogManager();
+    const catalog = keepTrackApi.getCatalogManager();
     const cache = this.rcsStatsCache_;
 
     if (cache && cache.objectCache === catalog.objectCache && cache.count === catalog.numSatellites) {

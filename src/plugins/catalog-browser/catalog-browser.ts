@@ -3,9 +3,9 @@ import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-lo
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, settingsManager, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 import { Satellite } from 'ootk';
@@ -229,7 +229,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
         return;
       }
 
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
       this.loadFromQueryParam_(queryParam);
     });
@@ -270,7 +270,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const catalog = KEEPTRACK_CATALOGS[mode];
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
@@ -332,7 +332,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
 
@@ -411,7 +411,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
   /** Empties #search and its result rows without closing the side menus (closeSearch would). */
   private clearSearch_(): void {
-    const searchManager = ServiceLocator.getUiManager().searchManager;
+    const searchManager = keepTrackApi.getUiManager().searchManager;
     const searchInput = getEl('search', true) as HTMLInputElement | null;
 
     if (searchInput) {
@@ -563,7 +563,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
 
     this.cachedCatalog_ = [];
 

@@ -1,9 +1,9 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { StringifiedNumber } from '@app/engine/math/sat-math';
 import { hideEl, showEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
@@ -67,7 +67,7 @@ export class OrbitReferences extends KeepTrackPlugin {
   }
 
   orbitReferencesLinkClick() {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     // Determine which satellite is selected
     const sat = catalogManagerInstance.getSat(FocusTarget.getInstance().primaryId);
@@ -124,7 +124,7 @@ export class OrbitReferences extends KeepTrackPlugin {
 
     // Remove the last comma
     searchStr = searchStr.slice(0, -1);
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     uiManagerInstance.doSearch(searchStr);
 

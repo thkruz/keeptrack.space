@@ -1,6 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import mapImage from '@public/img/icons/map.png';
 
@@ -95,21 +95,21 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
     settingsManager.isDrawPoliticalLabels = next.labels;
 
     this.syncIconState();
-    ServiceLocator.getSoundManager()?.play(next.borders || next.labels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
-    ServiceLocator.getUiManager()?.toast(t7e(`plugins.PoliticalMapToggle.${next.toastKey}` as Parameters<typeof t7e>[0]), ToastMsgType.normal);
+    keepTrackApi.getSoundManager()?.play(next.borders || next.labels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getUiManager()?.toast(t7e(`plugins.PoliticalMapToggle.${next.toastKey}` as Parameters<typeof t7e>[0]), ToastMsgType.normal);
   }
 
   toggleBorders(): void {
     settingsManager.isDrawPoliticalMap = !settingsManager.isDrawPoliticalMap;
     this.syncIconState();
-    ServiceLocator.getSoundManager()?.play(settingsManager.isDrawPoliticalMap ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(settingsManager.isDrawPoliticalMap ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
   }
 
   /** Country name labels are independent of the border overlay so either can be shown alone. */
   toggleCountryLabels(): void {
     settingsManager.isDrawPoliticalLabels = !settingsManager.isDrawPoliticalLabels;
     this.syncIconState();
-    ServiceLocator.getSoundManager()?.play(settingsManager.isDrawPoliticalLabels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(settingsManager.isDrawPoliticalLabels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
   }
 
   /**

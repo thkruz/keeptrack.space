@@ -1,9 +1,9 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { InputManager } from '@app/engine/input/input-manager';
 import { hasStatusBarItems, ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle, StatusBarTone } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, KeepTrackPlugin, t7e } from '@keeptrack/plugin-api';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
@@ -401,7 +401,7 @@ export class StatusBar extends KeepTrackPlugin {
 
   /** Satellites, debris and other catalog objects that are active, leaving out reserved empty slots. */
   private static countActiveObjects_(): number {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const cache = catalogManager?.objectCache;
 
     if (!cache) {
@@ -453,7 +453,7 @@ export class StatusBar extends KeepTrackPlugin {
   }
 
   private static cursorLatLonText_(): string {
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
 
     if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
       return '';
@@ -463,7 +463,7 @@ export class StatusBar extends KeepTrackPlugin {
     if (!point || Number.isNaN(point[0])) {
       return '';
     }
-    const lla = eci2lla({ x: point[0], y: point[1], z: point[2] }, ServiceLocator.getTimeManager().gmst);
+    const lla = eci2lla({ x: point[0], y: point[1], z: point[2] }, keepTrackApi.getTimeManager().gmst);
 
     return StatusBar.formatLatLon(lla.lat, lla.lon);
   }

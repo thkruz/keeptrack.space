@@ -46,12 +46,12 @@ import { Classification } from '@app/app/ui/classification';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
 import { dateFormat } from '@app/engine/utils/dateFormat';
 import { hideEl, showEl } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import mapPng from '@public/img/icons/map.png';
 import radar1 from '@public/img/radar-1.png';
@@ -383,7 +383,7 @@ export class StereoMap extends KeepTrackPlugin {
 
   /** Redraw at most every 30 seconds while the map is open, even when the cruncher is quiet. */
   private updateMapIfDue_(): void {
-    const realTime = ServiceLocator.getTimeManager().realTime;
+    const realTime = keepTrackApi.getTimeManager().realTime;
 
     if (this.isMenuButtonActive && realTime > settingsManager.lastMapUpdateTime + 30000) {
       this.updateMap();
@@ -460,8 +460,8 @@ export class StereoMap extends KeepTrackPlugin {
     const selectableInterval = Math.ceil(totalPoints / 50);
     let selectableIdx = 1;
 
-    const sat = ServiceLocator.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
-    const sensorList = ServiceLocator.getSensorManager().currentSensors;
+    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
+    const sensorList = keepTrackApi.getSensorManager().currentSensors;
 
     if (!sat || !sensorList) {
       return;
@@ -473,7 +473,7 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const periodMs = sat.period * 60 * 1000;
     const traceDurationMs = periodMs * this.orbitMultiplier_;
 
@@ -531,7 +531,7 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const points: GroundTracePoint[] = [];
 
     for (let i = 1; i < totalPoints; i++) {
@@ -630,7 +630,7 @@ export class StereoMap extends KeepTrackPlugin {
     const visible = t7e('plugins.StereoMap.labels.inView' as Parameters<typeof t7e>[0]);
     const hidden = t7e('plugins.StereoMap.labels.outOfView' as Parameters<typeof t7e>[0]);
     const names = targets.map((target) => `${target.sat.name} (${(target.sat as Satellite).sccNum ?? target.sat.id})`);
-    const utc = `${ServiceLocator.getTimeManager().simulationTimeObj.toISOString()} UTC`;
+    const utc = `${keepTrackApi.getTimeManager().simulationTimeObj.toISOString()} UTC`;
 
     ctx.save();
     ctx.font = '14px sans-serif';
@@ -697,7 +697,7 @@ export class StereoMap extends KeepTrackPlugin {
 
   /** Pixel centres of the icons drawn over the map: ground stations, plus the satellite marker itself. */
   private collectMapIcons_(w: number, h: number): { x: number; y: number }[] {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
     const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
     const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
     const satDom = getEl('map-sat', true) as HTMLImageElement | null;
@@ -812,7 +812,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private static updateSensorPosition_() {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const templateDom = getEl('map-sensor') as HTMLImageElement | null;
     let markerNumber = 1;
 
@@ -847,7 +847,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private updateSatPosition_() {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     const sat = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId);
 
@@ -862,7 +862,7 @@ export class StereoMap extends KeepTrackPlugin {
     }
 
     const satWithPos = sat as unknown as { position: TemeVec3 };
-    const gmst = ServiceLocator.getTimeManager().gmst;
+    const gmst = keepTrackApi.getTimeManager().gmst;
     const lla = eci2lla(satWithPos.position, gmst);
     const map = {
       x: ((lla.lon + 180) / 360) * settingsManager.mapWidth,
@@ -1126,7 +1126,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private mapMenuClick_(evt: Event) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     this.isMapUpdateOverride_ = true;
     if (!(<HTMLElement>evt.target)?.dataset.time) {
@@ -1147,7 +1147,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   protected getSelectedSatPeriod_(): number {
-    const sat = ServiceLocator.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
+    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
 
     return sat?.period ?? 0;
   }

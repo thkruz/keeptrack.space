@@ -22,7 +22,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import {
@@ -35,6 +34,7 @@ import {
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { SettingsManager } from '@app/settings/settings';
 import { EventBus, EventBusEvent, getEl, html, IconPlacement, initMaterialSelects, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
@@ -167,7 +167,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           set: (next) => {
             settingsManager.isDrawSwathFieldOfRegard = next;
             SettingsManager.preserveSettings();
-            ServiceLocator.getScene()?.swathFactory?.refresh();
+            keepTrackApi.getScene()?.swathFactory?.refresh();
           },
         },
       ],
@@ -222,7 +222,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       const sat = this.getSelectedSatellite_();
 
       if (sat) {
-        ServiceLocator.getScene().swathFactory.setParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+        keepTrackApi.getScene().swathFactory.setParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
       }
     }
     const swathSat = settingsManager.isDrawSwath ? this.getSelectedSatellite_() : null;
@@ -235,7 +235,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       return;
     }
     // Close every other side menu first; our own listener ignores it while we are closed.
-    ServiceLocator.getUiManager().hideSideMenus();
+    keepTrackApi.getUiManager().hideSideMenus();
     this.isSettingsMenuOpen_ = true;
     this.writeForm_();
     slideInRight(getEl(MENU_ID, true), 300);
@@ -276,22 +276,22 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
 
       return;
     }
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     settingsManager.isDrawSwath = true;
     this.loadSettingsFor_(sat);
-    ServiceLocator.getScene().swathFactory.setTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+    keepTrackApi.getScene().swathFactory.setTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
     this.openSettingsMenu();
   }
 
   private off_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     this.stopLayer_();
     this.closeSettingsMenu();
   }
 
   private stopLayer_(): void {
     settingsManager.isDrawSwath = false;
-    ServiceLocator.getScene()?.swathFactory?.clear();
+    keepTrackApi.getScene()?.swathFactory?.clear();
   }
 
   private onSelectSatData_(obj: BaseObject | null): void {
@@ -300,11 +300,11 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     }
     if (!(obj instanceof Satellite)) {
       // A missile or ground object: nothing to image from, but keep the toggle for the next satellite.
-      ServiceLocator.getScene().swathFactory.setTarget(-1, null);
+      keepTrackApi.getScene().swathFactory.setTarget(-1, null);
 
       return;
     }
-    const factory = ServiceLocator.getScene().swathFactory;
+    const factory = keepTrackApi.getScene().swathFactory;
 
     if (factory.targetId === obj.id) {
       return;
@@ -463,7 +463,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
 
     if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
-      ServiceLocator.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
 
       return fallback;
     }
@@ -493,7 +493,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     if (next.swathKm === prev.swathKm || !isSwathBeyondHorizon(next, alt)) {
       return;
     }
-    ServiceLocator.getUiManager().toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
+    keepTrackApi.getUiManager().toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
     next.swathKm = prev.swathKm;
   }
 

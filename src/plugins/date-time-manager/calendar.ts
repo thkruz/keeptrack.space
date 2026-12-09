@@ -1,6 +1,6 @@
 import { ScenarioWindow } from '@app/app/data/scenario-window';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { setInnerHtml } from '@app/engine/utils/get-el';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { errorManagerInstance, html, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import './date-time-manager.css';
 import { userActionGate } from '@app/engine/core/user-action-gate';
@@ -32,7 +32,7 @@ export class Calendar {
   constructor(containerId: string) {
     this.containerId = containerId;
     this.calendarDate = new Date();
-    this.simulationDate = new Date(ServiceLocator.getTimeManager().simulationTimeObj);
+    this.simulationDate = new Date(keepTrackApi.getTimeManager().simulationTimeObj);
   }
 
   private render(date?: Date): void {
@@ -403,7 +403,7 @@ export class Calendar {
       classes = `${classes} ui-datepicker-current-day`.trim();
     }
 
-    const jday = ServiceLocator.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
+    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
 
     const dayCountPadded = dayCount.toString().padStart(2, '0');
     const jdayPadded = jday.toString().padStart(3, '0');
@@ -602,7 +602,7 @@ export class Calendar {
 
     if (!parsed) {
       input.classList.add('invalid');
-      ServiceLocator.getUiManager().toast(dt('calendar.goToInvalid'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(dt('calendar.goToInvalid'), ToastMsgType.caution);
 
       return;
     }
@@ -679,7 +679,7 @@ export class Calendar {
       return;
     }
 
-    const selectedDate = ServiceLocator.getTimeManager().getUTCDateFromDayOfYear(this.calendarDate.getUTCFullYear(), dayOfYear);
+    const selectedDate = keepTrackApi.getTimeManager().getUTCDateFromDayOfYear(this.calendarDate.getUTCFullYear(), dayOfYear);
 
     selectedDate.setUTCHours(this.simulationDate.getUTCHours());
     selectedDate.setUTCMinutes(this.simulationDate.getUTCMinutes());
@@ -718,8 +718,8 @@ export class Calendar {
   }
 
   toggleDatePicker(): void {
-    if (!ServiceLocator.getTimeManager().isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+    if (!keepTrackApi.getTimeManager().isTimeChangingEnabled) {
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return;
     }
@@ -732,8 +732,8 @@ export class Calendar {
   }
 
   showDatePicker(): void {
-    if (!ServiceLocator.getTimeManager().isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+    if (!keepTrackApi.getTimeManager().isTimeChangingEnabled) {
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return;
     }
@@ -777,7 +777,7 @@ export class Calendar {
   }
 
   updatePropRate(propRate: number): void {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     propRate = Math.max(this.propRateLimitMin, Math.min(propRate, this.propRateLimitMax));
     if (!userActionGate.allowTime({ rate: propRate })) {
@@ -896,8 +896,8 @@ export class Calendar {
   }
 
   datetimeInputFormChange() {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (!userActionGate.allowTime({ timeMs: this.simulationDate.getTime() })) {
       return;
@@ -908,7 +908,7 @@ export class Calendar {
     colorSchemeManagerInstance.calculateColorBuffers(true);
 
     try {
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      const uiManagerInstance = keepTrackApi.getUiManager();
 
       // The watchlist overlay forces its own refresh on the staticOffsetChange the jump above emitted.
       uiManagerInstance.updateNextPassOverlay(true);

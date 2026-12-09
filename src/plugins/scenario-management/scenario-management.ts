@@ -22,10 +22,10 @@
 import { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 
 export type { ScenarioData };
@@ -73,19 +73,19 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
 
       if (startTime && simulationTimeObj.getTime() < startTime.getTime()) {
         simulationTimeObj.setTime(startTime.getTime());
-        ServiceLocator.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.beforeStartTime'), ToastMsgType.caution, true);
+        keepTrackApi.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.beforeStartTime'), ToastMsgType.caution, true);
         isOutsideBoundaries = true;
       }
 
       if (endTime && simulationTimeObj.getTime() > endTime.getTime()) {
         simulationTimeObj.setTime(endTime.getTime());
-        ServiceLocator.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.afterStopTime'), ToastMsgType.caution, true);
+        keepTrackApi.getUiManager().toast(t7e('plugins.ScenarioManagementMenu.core.afterStopTime'), ToastMsgType.caution, true);
         isOutsideBoundaries = true;
       }
 
       if (isOutsideBoundaries) {
         const today = new Date();
-        const timeManagerInstance = ServiceLocator.getTimeManager();
+        const timeManagerInstance = keepTrackApi.getTimeManager();
 
         timeManagerInstance.dynamicOffsetEpoch = Date.now();
         timeManagerInstance.staticOffset = timeManagerInstance.simulationTimeObj.getTime() - today.getTime();

@@ -20,10 +20,10 @@
  */
 
 import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { compressToGzip, decompressFromGzip } from '@app/engine/utils/compression';
 import { isThisNode } from '@app/engine/utils/isThisNode';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import landscape3Png from '@public/img/icons/landscape3.png';
 import { saveAs } from 'file-saver';
@@ -219,7 +219,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
 
     // Only show toast if button was clicked
     if (e && isUpdateSuccess) {
-      ServiceLocator.getUiManager().toast(l('msgs.settingsUpdated'), ToastMsgType.normal);
+      keepTrackApi.getUiManager().toast(l('msgs.settingsUpdated'), ToastMsgType.normal);
     }
   }
 
@@ -245,15 +245,15 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
     }
 
     if (this.corePlugin_.updateScenario({ startTime: null, endTime: null })) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      ServiceLocator.getUiManager().toast(l('msgs.boundsCleared'), ToastMsgType.normal);
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getUiManager().toast(l('msgs.boundsCleared'), ToastMsgType.normal);
     }
   }
 
   protected async onSave_(evt: Event): Promise<void> {
     evt.preventDefault();
     this.onSubmit_();
-    ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
     const scenario = this.corePlugin_.scenario;
     const file = {
@@ -315,7 +315,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
       };
 
       if (this.corePlugin_.updateScenario(scenarioData)) {
-        ServiceLocator.getUiManager().toast(l('msgs.scenarioLoaded'), ToastMsgType.normal);
+        keepTrackApi.getUiManager().toast(l('msgs.scenarioLoaded'), ToastMsgType.normal);
       }
     } catch (error) {
       errorManagerInstance.error(error, 'scenario-management-menu.ts', l('errorMsgs.loadingScenarioFile'));
@@ -323,7 +323,7 @@ export class ScenarioManagementMenu extends KeepTrackPlugin {
   }
 
   protected onLoad_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
     const input = document.createElement('input');
 
     input.type = 'file';

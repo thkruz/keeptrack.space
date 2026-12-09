@@ -1,10 +1,10 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 import { dateFormat } from '@app/engine/utils/dateFormat';
 import { hideEl, showEl } from '@app/engine/utils/get-el';
 import { truncateString } from '@app/engine/utils/truncate-string';
+import { keepTrackApi } from '@app/keepTrackApi';
 import type { WorkSheet } from '@e965/xlsx';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, openColorbox, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import calendar2Png from '@public/img/icons/calendar2.png';
@@ -258,12 +258,12 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   /** Writes the launch list to launchList.xlsx, or explains why there is nothing to write. */
   private exportLaunchList_(): Promise<void> {
     if (this.launchList.length === 0) {
-      ServiceLocator.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
+      keepTrackApi.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
 
       return Promise.resolve();
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
+    keepTrackApi.getSoundManager()?.play(SoundNames.EXPORT);
     const launchList = this.launchList;
 
     return import('@e965/xlsx')

@@ -1,6 +1,6 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import cloudPng from '@public/img/icons/cloud.png';
 
@@ -56,11 +56,11 @@ export class CloudsToggle extends KeepTrackPlugin {
 
   onBottomIconClick(): void {
     if (this.isMenuButtonActive) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       settingsManager.isDrawCloudsMap = true;
       this.setBottomIconToSelected();
     } else {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
       settingsManager.isDrawCloudsMap = false;
       this.setBottomIconToUnselected();
     }

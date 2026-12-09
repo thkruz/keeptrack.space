@@ -5,9 +5,9 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
 import { greatCircleCoordinates } from './missile-geometry';
@@ -1057,7 +1057,7 @@ export class Missile {
     country: string;
     minAltitude: number;
   }) {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const missileObj = catalogManagerInstance.getMissile(MissileObjectNum);
 
     if (!missileObj) {

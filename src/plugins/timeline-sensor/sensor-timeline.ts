@@ -6,7 +6,6 @@ import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app
 import { SoundNames } from '@app/engine/audio/sounds';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
@@ -14,6 +13,7 @@ import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, MenuMode, t7e } from '@keeptrack/plugin-api';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
@@ -128,23 +128,24 @@ export class SensorTimeline extends KeepTrackPlugin {
   constructor() {
     super();
 
-    this.allSensorLists_ = ServiceLocator.getSensorManager()
+    this.allSensorLists_ = keepTrackApi
+      .getSensorManager()
       .getSensorList('ssn')
       .concat(
-        ServiceLocator.getSensorManager().getSensorList('mw'),
-        ServiceLocator.getSensorManager().getSensorList('md'),
-        ServiceLocator.getSensorManager().getSensorList('OWL-Net'),
-        ServiceLocator.getSensorManager().getSensorList('leolabs'),
-        ServiceLocator.getSensorManager().getSensorList('esoc'),
-        ServiceLocator.getSensorManager().getSensorList('rus'),
-        ServiceLocator.getSensorManager().getSensorList('prc'),
-        ServiceLocator.getSensorManager().getSensorList('other')
+        keepTrackApi.getSensorManager().getSensorList('mw'),
+        keepTrackApi.getSensorManager().getSensorList('md'),
+        keepTrackApi.getSensorManager().getSensorList('OWL-Net'),
+        keepTrackApi.getSensorManager().getSensorList('leolabs'),
+        keepTrackApi.getSensorManager().getSensorList('esoc'),
+        keepTrackApi.getSensorManager().getSensorList('rus'),
+        keepTrackApi.getSensorManager().getSensorList('prc'),
+        keepTrackApi.getSensorManager().getSensorList('other')
       );
 
     // remove duplicates in sensorList
     this.allSensorLists_ = this.allSensorLists_.filter((sensor, index, self) => index === self.findIndex((t) => t.uiName === sensor.uiName));
 
-    this.enabledSensors_ = this.allSensorLists_.filter((s) => ServiceLocator.getSensorManager().getSensorList('mw').includes(s));
+    this.enabledSensors_ = this.allSensorLists_.filter((s) => keepTrackApi.getSensorManager().getSensorList('mw').includes(s));
   }
 
   menuMode: MenuMode[] = [MenuMode.DISPLAY, MenuMode.ALL];
@@ -480,11 +481,11 @@ export class SensorTimeline extends KeepTrackPlugin {
     if (sensorButton.classList.contains('is-off')) {
       sensorButton.classList.replace('is-off', 'is-on');
       this.enabledSensors_.push(sensor);
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     } else {
       sensorButton.classList.replace('is-on', 'is-off');
       this.enabledSensors_.splice(this.enabledSensors_.indexOf(sensor), 1);
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     }
 
     this.ctxStatic_.reset();
@@ -499,7 +500,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   private emitActionUsed_(): void {
     const satId = FocusTarget.getInstance().primaryId;
     // Prefer the user's chosen sensor when it is enabled in the timeline
-    const current = ServiceLocator.getSensorManager().getSensor();
+    const current = keepTrackApi.getSensorManager().getSensor();
     const shown = this.enabledSensors_.find((s) => s.objName === current?.objName) ?? this.enabledSensors_[0];
     const sensorId = shown?.objName ?? shown?.name;
     const key = `${satId}|${this.enabledSensors_.map((s) => s.objName).join(',')}`;
@@ -518,7 +519,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     const AllSensorNights: Passes[] = [];
     const AllClearSkies: Passes[] = [];
     const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
-    const startDate = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const startDate = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
     startDate.setMinutes(0, 0, 0);
     /*
      * console.log('start date', startDate);
@@ -860,7 +861,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   }
 
   private drawTimeline_(Passes: Passes[], SatinFoVs: Passes[], SatinSuns: Passes[], StationInNights: Passes[], clearSkies: Passes[]): void {
-    const startDate = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const startDate = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     startDate.setMinutes(0, 0, 0);
     const startTime = startDate.getTime() as Milliseconds;
@@ -1092,7 +1093,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     this.ctx_.lineTo(this.leftOffset + this.width, this.topOffset + this.height - 20);
     this.ctx_.stroke();
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const initialHour = timeManager.simulationTimeObj.getUTCHours();
 
     for (let i = 0; i <= this.lengthOfLookAngles_ + 1; i++) {
@@ -1164,12 +1165,12 @@ export class SensorTimeline extends KeepTrackPlugin {
 
         // If the mouse is over a pass change the sensor
         if (drawEvent(mouseX, mouseY)) {
-          const timeManagerInstance = ServiceLocator.getTimeManager();
+          const timeManagerInstance = keepTrackApi.getTimeManager();
           // Jump the clock first: setSensor re-emits selectSatData for the selected satellite, which redraws this
           // timeline from the new time. No deselect/reselect: deselecting closed this menu (it needs a satellite).
           timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
           timeManagerInstance.calculateSimulationTime();
-          ServiceLocator.getSensorManager().setSensor(sensorPass.sensor);
+          keepTrackApi.getSensorManager().setSensor(sensorPass.sensor);
         }
       });
     });

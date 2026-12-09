@@ -2,8 +2,8 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, MenuMode, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 
@@ -53,7 +53,7 @@ export class SatelliteFixedView extends KeepTrackPlugin {
 
     // Keep icon state in sync with camera type
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
-      const isFixedToSat = ServiceLocator.getMainCamera().cameraType === CameraType.FIXED_TO_SAT_LVLH;
+      const isFixedToSat = keepTrackApi.getMainCamera().cameraType === CameraType.FIXED_TO_SAT_LVLH;
 
       if (isFixedToSat && !this.isIconDisabled) {
         this.setBottomIconToSelected();
@@ -66,19 +66,19 @@ export class SatelliteFixedView extends KeepTrackPlugin {
 
   bottomIconCallback = (): void => {
     if (FocusTarget.getInstance().primaryId === -1) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
       this.shakeBottomIcon();
 
       return;
     }
 
-    if (ServiceLocator.getMainCamera().cameraType === CameraType.FIXED_TO_SAT_LVLH) {
+    if (keepTrackApi.getMainCamera().cameraType === CameraType.FIXED_TO_SAT_LVLH) {
       // Ignore if already in satellite-fixed view
       return;
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    ServiceLocator.getMainCamera().cameraType = CameraType.FIXED_TO_SAT_LVLH;
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getMainCamera().cameraType = CameraType.FIXED_TO_SAT_LVLH;
     SatSelection.getInstance().select(FocusTarget.getInstance().primaryId); // Force update of selected satellite to update camera delegate
     this.setBottomIconToSelected();
   };

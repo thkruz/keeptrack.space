@@ -4,12 +4,12 @@ import { drawPairLine, jumpToTca, RemovableLine } from '@app/engine/conjunction/
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
+import { keepTrackApi } from '@app/keepTrackApi';
 import {
   EventBus,
   EventBusEvent,
@@ -94,8 +94,8 @@ export class ProximityOps extends KeepTrackPlugin {
 
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
-  private readonly timeManagerInstance = ServiceLocator.getTimeManager()!;
-  private readonly catalogManagerInstance = ServiceLocator.getCatalogManager()!;
+  private readonly timeManagerInstance = keepTrackApi.getTimeManager()!;
+  private readonly catalogManagerInstance = keepTrackApi.getCatalogManager()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
   /** True while an all-vs-all worker survey is running (the submit row acts as Cancel). */
@@ -413,7 +413,7 @@ export class ProximityOps extends KeepTrackPlugin {
     if (this.RPOs.length === 0) {
       const key = this.hasCompletedSearch_ ? 'plugins.ProximityOps.noRposToDownload' : 'plugins.ProximityOps.runSearchFirst';
 
-      ServiceLocator.getUiManager().toast(t7e(key), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e(key), ToastMsgType.caution, true);
 
       return;
     }
@@ -521,7 +521,7 @@ export class ProximityOps extends KeepTrackPlugin {
       const input = getEl(field.id, true) as HTMLInputElement | null;
 
       if (input && ProximityOps.parsePositive_(input.value) === null) {
-        ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.invalidThreshold').replace('{field}', t7e(field.labelKey)), ToastMsgType.caution, true);
+        keepTrackApi.getUiManager().toast(t7e('plugins.ProximityOps.invalidThreshold').replace('{field}', t7e(field.labelKey)), ToastMsgType.caution, true);
 
         return false;
       }
@@ -591,7 +591,7 @@ export class ProximityOps extends KeepTrackPlugin {
     const primarySatSccNum = (<HTMLInputElement>getEl('proximity-ops-norad')).value.trim();
 
     if (primarySatSccNum === '') {
-      ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.noradRequired'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.ProximityOps.noradRequired'), ToastMsgType.caution, true);
 
       return null;
     }
@@ -599,7 +599,7 @@ export class ProximityOps extends KeepTrackPlugin {
     const satelliteId = this.resolvePrimaryId_(primarySatSccNum);
 
     if (satelliteId === null) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.satNotFound').replace('{sccNum}', primarySatSccNum), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.ProximityOps.satNotFound').replace('{sccNum}', primarySatSccNum), ToastMsgType.caution, true);
 
       return null;
     }
@@ -798,7 +798,7 @@ export class ProximityOps extends KeepTrackPlugin {
     this.updateUncertaintyNote_();
 
     if (this.RPOs.length === 0) {
-      ServiceLocator.getUiManager().toast(this.emptyResultMessage_(), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(this.emptyResultMessage_(), ToastMsgType.caution, true);
     }
 
     // Achievement signal: RPO search completed; the subject is the primary (none for all-vs-all searches)
@@ -1035,7 +1035,7 @@ export class ProximityOps extends KeepTrackPlugin {
    */
   private findSatsById_(primarySatID: number, type: string, duration: Seconds, searchDate: Date = this.timeManagerInstance.getOffsetTimeObj(0)): Satellite[] {
     const allSats = this.getFilteredSatellites();
-    const primarySat = ServiceLocator.getCatalogManager().getSat(primarySatID)!;
+    const primarySat = keepTrackApi.getCatalogManager().getSat(primarySatID)!;
 
     let sats: Satellite[] = [];
 
@@ -1072,7 +1072,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * "No Vimpel" toggles, in a single pass when either is active.
    */
   private getFilteredSatellites(): Satellite[] {
-    let allSats = ServiceLocator.getCatalogManager().getSats();
+    let allSats = keepTrackApi.getCatalogManager().getSats();
     const isPayloadOnlyChecked = (<HTMLInputElement>getEl('proximity-ops-payload-only')).checked;
     const isVimpelChecked = (<HTMLInputElement>getEl('proximity-ops-no-vimpel')).checked;
 
@@ -1138,7 +1138,7 @@ export class ProximityOps extends KeepTrackPlugin {
     SatSelection.getInstance().setSecondary(event.sat2Id);
     SatSelection.getInstance().select(event.sat1Id);
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     const primary = SatSelection.getInstance().primarySatObj as Satellite | null;
 
@@ -1176,7 +1176,7 @@ export class ProximityOps extends KeepTrackPlugin {
     const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!satellite?.isSatellite()) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.noSatSelected'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.ProximityOps.noSatSelected'), ToastMsgType.caution, true);
 
       return;
     }
@@ -1214,7 +1214,7 @@ export class ProximityOps extends KeepTrackPlugin {
     // Vimpel objects have no NORAD to search by: say so instead of writing the message into the field.
     if (satellite.source === CatalogSource.VIMPEL) {
       (<HTMLInputElement>getEl('proximity-ops-norad')).value = '';
-      ServiceLocator.getUiManager().toast(t7e('plugins.ProximityOps.vimpelNotSupported'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.ProximityOps.vimpelNotSupported'), ToastMsgType.caution, true);
 
       return;
     }

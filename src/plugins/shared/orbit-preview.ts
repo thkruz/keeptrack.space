@@ -14,9 +14,9 @@
  * so nothing is left behind.
  */
 import { SolarBody } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
+import { keepTrackApi } from '@app/keepTrackApi';
 import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';
 
 /** Number of samples around the orbit; 128 is smooth without being costly. */
@@ -86,7 +86,7 @@ export class OrbitPreview {
     this.clearLines_();
 
     try {
-      const lineManager = ServiceLocator.getLineManager();
+      const lineManager = keepTrackApi.getLineManager();
       // Inertial ring for the 3D views, Earth-fixed ground track for the flat map.
       const orbit = lineManager.createOrbitPath(points, LineColors.ORANGE, SolarBody.Earth) as RemovableLine | null;
       const track = lineManager.createOrbitPath(groundTrack, LineColors.ORANGE, SolarBody.Earth) as RemovableLine | null;
@@ -128,7 +128,7 @@ export class OrbitPreview {
    */
   private updateDot_(tle1: TleLine1, tle2: TleLine2): void {
     try {
-      const catalogManager = ServiceLocator.getCatalogManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
 
       if (this.analystId_ === null) {
         const slot = catalogManager.getNextAvailableAnalystSat();
@@ -158,13 +158,13 @@ export class OrbitPreview {
           // addAnalystSat builds a fresh Satellite with the default name.
           sat.name = t7e('Common.orbitPreview');
           this.analystActive_ = true;
-          ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+          keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
         }
       } else {
         // Already visible: just move it. The cruncher re-propagates from the new
         // elements, so the dot tracks the edit without a full recolor.
         catalogManager.satCruncherThread.sendSatEdit(this.analystId_, t1, t2, true);
-        ServiceLocator.getOrbitManager().changeOrbitBufferData(this.analystId_, t1, t2);
+        keepTrackApi.getOrbitManager().changeOrbitBufferData(this.analystId_, t1, t2);
 
         const sat = catalogManager.objectCache[this.analystId_];
 
@@ -185,7 +185,7 @@ export class OrbitPreview {
     }
 
     try {
-      const catalogManager = ServiceLocator.getCatalogManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
       const obj = catalogManager.objectCache[this.analystId_];
 
       if (obj instanceof Satellite) {
@@ -193,9 +193,9 @@ export class OrbitPreview {
 
         catalogManager.objectCache[this.analystId_] = reset;
         catalogManager.satCruncherThread.sendSatEdit(this.analystId_, obj.tle1, obj.tle2, false);
-        ServiceLocator.getOrbitManager().changeOrbitBufferData(this.analystId_, obj.tle1, obj.tle2);
+        keepTrackApi.getOrbitManager().changeOrbitBufferData(this.analystId_, obj.tle1, obj.tle2);
       }
-      ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+      keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
     } catch {
       // Best-effort cleanup.
     }
@@ -228,7 +228,7 @@ export class OrbitPreview {
      * passed. Starting the sweep at "minutes past epoch == now" makes the ghost
      * orbit coincide with the live orbit.
      */
-    const simTimeMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    const simTimeMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
     const jdNow = simTimeMs / 86_400_000 + 2_440_587.5;
     const startMinutesAfterEpoch = (jdNow - satrec.jdsatepoch) * 1440;
 

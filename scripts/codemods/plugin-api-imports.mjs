@@ -204,12 +204,12 @@ for (const tf of testFiles) {
 // Tests listed in the node-test-files lists run without a DOM; the facade pulls in DOM code at import time
 // (HTMLSelectElement in material-select), so source files those tests reach inside src/plugins* keep direct imports.
 const nodeProtected = new Set();
-const nodeTests = [
-  ...JSON.parse(readFileSync('test/node-test-files.json', 'utf8')),
-  ...(existsSync('src/plugins-pro/node-test-files.json')
-    ? JSON.parse(readFileSync('src/plugins-pro/node-test-files.json', 'utf8')).map((f) => `src/plugins-pro/${f}`)
-    : []),
-].filter((f) => f.startsWith('src/') && existsSync(f));
+const listed = (list) => [
+  ...JSON.parse(readFileSync(`test/${list}`, 'utf8')),
+  ...(existsSync(`src/plugins-pro/${list}`) ? JSON.parse(readFileSync(`src/plugins-pro/${list}`, 'utf8')).map((f) => `src/plugins-pro/${f}`) : []),
+];
+// bun tests too: the facade reaches draggabilly (via base-plugin), which needs a global `window` at load.
+const nodeTests = [...listed('node-test-files.json'), ...listed('bun-test-files.json')].filter((f) => f.startsWith('src/') && existsSync(f));
 const seenNode = new Set();
 const queue = [...nodeTests];
 // Static imports and re-exports only: dynamic import() is not evaluated when the test loads.

@@ -14,6 +14,7 @@ A plugin's files may import only:
 | Specifier | Use |
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
+| `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/testing` | unit tests only |
 | `ootk` | astrodynamics classes and math (`Satellite`, `CatalogSource`, `Degrees`, ...) |
 | `vitest` | tests |

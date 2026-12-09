@@ -72,7 +72,7 @@ const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
   { match: /engine\/utils\/colorbox$/u, hint: `openColorbox, closeColorbox from ${FACADE}` },
   { match: /engine\/utils\/saveVariable$/u, hint: `saveCsv, saveXlsx, saveVariable, copyTsvToClipboard from ${FACADE}` },
   { match: /engine\/utils\/errorManager$/u, hint: `errorManagerInstance from ${FACADE}` },
-  { match: /persistence(?:-manager|\/.*)?$/u, hint: `createPluginStorage(configKey) from ${FACADE}` },
+  { match: /persistence(?:-manager|\/.*)?$/u, hint: `createPluginStorage(configKey) from ${FACADE}, or PersistenceManager and StorageKey from '@keeptrack/plugin-api/storage'` },
   { match: /locales\/keys$/u, hint: `t7e, or pluginT7e(configKey) for your own keys, from ${FACADE}` },
   { match: /settings\/settings$/u, hint: `settingsManager from ${FACADE}` },
   { match: /select-sat-manager(?:\/.*)?$/u, hint: `getSelectedSat, selectSat, selectSatByNorad, isCurrentSelection from ${FACADE}` },

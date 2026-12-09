@@ -3,6 +3,7 @@
 // Applies to files under src/plugins-external/ (scoped by $filename). Allowed
 // module specifiers:
 //   - @keeptrack/plugin-api           the public plugin facade
+//   - @keeptrack/plugin-api/storage   persisted settings (PersistenceManager, StorageKey)
 //   - @keeptrack/plugin-api/testing   the unit-test kit (tests only, by convention)
 //   - ootk                            the public astrodynamics package
 //   - vitest                          the test runner

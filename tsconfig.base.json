@@ -79,6 +79,9 @@
       "@keeptrack/plugin-api": [
         "./src/plugin-api/index.ts"
       ],
+      "@keeptrack/plugin-api/storage": [
+        "./src/plugin-api/storage.ts"
+      ],
       "@keeptrack/plugin-api/testing": [
         "./src/plugin-api/testing.ts"
       ],

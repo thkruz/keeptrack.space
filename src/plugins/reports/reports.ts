@@ -28,8 +28,6 @@ import type { BurnSummary, MissionImpact, ScreeningDiff } from '@app/engine/conj
 import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   createBrandedCsvBlob,
@@ -49,6 +47,7 @@ import {
   SatSelection,
   t7e,
 } from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
 import { Kilometers, Satellite, TemeVec3 } from 'ootk';

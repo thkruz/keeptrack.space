@@ -1,6 +1,5 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { StorageKey } from '@app/engine/persistence/storage-key';
 import { ICommandPaletteCapable, ICommandPaletteCommand, IContextMenuConfig, IHelpConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { getClass } from '@app/engine/utils/get-class';
 import {
@@ -23,6 +22,7 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';

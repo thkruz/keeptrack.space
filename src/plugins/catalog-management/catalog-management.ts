@@ -23,10 +23,7 @@
  */
 
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
-import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { SatMath } from '@app/engine/math/sat-math';
+import { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   buildSideMenuTabsHtml,
@@ -47,6 +44,8 @@ import {
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { CatalogLoader, CatalogManager, isSyntheticVimpel } from '@keeptrack/plugin-api/catalog';
 import folderCodePng from '@public/img/icons/folder-code.png';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';

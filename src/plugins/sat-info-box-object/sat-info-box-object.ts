@@ -1,11 +1,7 @@
 /* eslint-disable max-lines */
 
-import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
-import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
-import { estimateStdMagWithSource, StdMagWithSource } from '@app/engine/math/std-mag-estimator';
-import { MissileObject } from '@app/engine/objects/MissileObject';
+import { StdMagWithSource } from '@app/engine/math/std-mag-estimator';
 import type { ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { writeHtmlIfChanged } from '@app/engine/utils/get-el';
 import { SettingsManager } from '@app/settings/settings';
@@ -25,6 +21,8 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
+import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath } from '@keeptrack/plugin-api/analysis';
+import { type FlagSource, MissileObject, resolveFlagKey } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';

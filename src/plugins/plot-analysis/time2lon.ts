@@ -1,6 +1,4 @@
-import { getCountryMapList } from '@app/app/data/catalogs/countries';
 import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import type { T2lSatData } from '@app/webworker/time2lon-messages';
 import {
@@ -17,6 +15,8 @@ import {
   SatSelection,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
+import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';
 import { Satellite, SpaceObjectType } from 'ootk';

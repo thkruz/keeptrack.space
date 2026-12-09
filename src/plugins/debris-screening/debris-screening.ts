@@ -1,5 +1,3 @@
-import { jumpToTca } from '@app/engine/conjunction/conjunction-row-actions';
-import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
 import {
@@ -20,6 +18,7 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
+import { covarianceSourceOf, jumpToTca, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {

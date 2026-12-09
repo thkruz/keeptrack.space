@@ -1,4 +1,3 @@
-import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
 import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
@@ -21,6 +20,7 @@ import {
   t7e,
   toast,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
 import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import { ClickDragOptions } from '../../engine/plugins/base-plugin';

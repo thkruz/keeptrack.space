@@ -1,13 +1,8 @@
 /* eslint-disable max-lines */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
+import { TearrData } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
-import { SatMath, SunStatus } from '@app/engine/math/sat-math';
-import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
-import { MissileObject } from '@app/engine/objects/MissileObject';
-import { RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
 import { requestIdleWrite, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
@@ -27,6 +22,8 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { estimateStdMag, SatMath, SensorMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import type { SensorManager } from '../../app/sensors/sensorManager';
 import { missileManager } from '../missile/missile-manager';

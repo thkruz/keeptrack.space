@@ -1,5 +1,5 @@
-import { SatMath } from '@app/engine/math/sat-math';
 import { escapeHtml, GetSatType, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
 import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';

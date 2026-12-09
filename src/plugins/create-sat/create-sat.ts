@@ -1,5 +1,3 @@
-import { countryCodeList, countryNameList, getCountryDisplayName } from '@app/app/data/catalogs/countries';
-import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { SideMenuTabDef, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
 import {
@@ -22,6 +20,8 @@ import {
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { countryCodeList, countryNameList, getCountryDisplayName } from '@keeptrack/plugin-api/catalog';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
 import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';

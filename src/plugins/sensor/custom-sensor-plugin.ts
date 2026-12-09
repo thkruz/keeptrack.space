@@ -1,4 +1,3 @@
-import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
 import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
 import { IContextMenuConfig, IHelpConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
@@ -24,6 +23,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';

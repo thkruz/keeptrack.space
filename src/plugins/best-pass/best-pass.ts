@@ -20,7 +20,6 @@
  */
 
 import { lookanglesRow } from '@app/engine/core/interfaces';
-import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
@@ -37,6 +36,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import eventNotePng from '@public/img/icons/event-note.png';
 import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, trackRaeFailure } from './best-pass-calculator';

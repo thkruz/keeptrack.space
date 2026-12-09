@@ -22,10 +22,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { getUnique } from '@app/engine/utils/get-unique';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, showLoading, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import { Kilometers, Satellite, TemeVec3 } from 'ootk';
 

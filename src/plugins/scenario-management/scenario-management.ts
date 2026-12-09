@@ -19,8 +19,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
 import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 
 export type { ScenarioData };
 

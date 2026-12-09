@@ -7,8 +7,8 @@
  * place.
  */
 
-import { SatMath } from '@app/engine/math/sat-math';
 import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */

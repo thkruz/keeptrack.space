@@ -1,7 +1,6 @@
 /* eslint-disable prefer-const */
 /* eslint-disable complexity */
 
-import { buildCountryCodeGroups } from '@app/app/data/catalogs/countries';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { getMaterialSelectItems, syncMaterialSelect } from '@app/engine/ui/material-select';
@@ -24,6 +23,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
 import './find-sat.css';

@@ -1,5 +1,3 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { GroupType } from '@app/app/data/object-group';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
@@ -17,6 +15,7 @@ import {
   saveXlsx,
   t7e,
 } from '@keeptrack/plugin-api';
+import { apiFetch, GroupType } from '@keeptrack/plugin-api/catalog';
 import transponderChannelDataPng from '@public/img/icons/sat-channel-freq.png';
 import { BaseObject, Satellite } from 'ootk';
 import { buildExportRows, CHANNEL_COLUMNS, ChannelColumnKey, ChannelInfo, dedupeChannels, filterChannels, SortDirection, sortChannels } from './transponder-channel-data-core';

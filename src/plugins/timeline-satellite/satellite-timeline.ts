@@ -1,6 +1,4 @@
-import { WatchlistStore } from '@app/app/data/watchlist-store';
 import type { TimeManager } from '@app/engine/core/time-manager';
-import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { shake } from '@app/engine/utils/shake';
@@ -20,6 +18,8 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';

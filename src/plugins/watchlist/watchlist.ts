@@ -22,7 +22,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { WatchlistDelegate, WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
+import { WatchlistDelegate, WatchlistEntry } from '@app/app/data/watchlist-store';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SensorToSatLine } from '@app/engine/rendering/line-manager/sensor-to-sat-line';
@@ -60,6 +60,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';

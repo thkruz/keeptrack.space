@@ -1,7 +1,5 @@
 /* eslint-disable max-lines */
-import { country2flagIcon } from '@app/app/data/catalogs/countries';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
+
 import { NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
@@ -25,6 +23,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';

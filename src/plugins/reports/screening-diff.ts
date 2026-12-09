@@ -24,7 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import type { ScreeningDiff, ScreeningDiffEntry, ScreeningDiffStatus, ScreeningEventSummary, ScreeningRiskLevel } from '@app/engine/conjunction/analysis-state';
+import type { ScreeningDiff, ScreeningDiffEntry, ScreeningDiffStatus, ScreeningEventSummary, ScreeningRiskLevel } from '@keeptrack/plugin-api/analysis';
 
 /**
  * One screening event as the diff needs it. Structurally compatible with the

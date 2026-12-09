@@ -1,10 +1,6 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
-import { refinePeakMs } from '@app/app/sensors/pass-peak';
-import { SensorMath, TearrData, TearrType } from '@app/app/sensors/sensor-math';
+import { TearrData } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
-import { SatMath } from '@app/engine/math/sat-math';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
@@ -24,6 +20,8 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
+import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, TearrType } from '@keeptrack/plugin-api/analysis';
+import { OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { ClickDragOptions } from '../../engine/plugins/base-plugin';

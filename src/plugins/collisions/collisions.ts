@@ -1,4 +1,3 @@
-import { apiFetch } from '@app/app/data/api-fetch';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
@@ -15,6 +14,7 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
+import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
 

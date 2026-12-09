@@ -1,7 +1,3 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { CatalogSearch } from '@app/app/data/catalog-search';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { showLoadingSticky } from '@app/engine/utils/showLoading';
 import {
@@ -25,6 +21,8 @@ import {
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { apiFetch, CatalogSearch, isSyntheticVimpel } from '@keeptrack/plugin-api/catalog';
 import sputnickPng from '@public/img/icons/sputnick.png';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';
 import { unwrapApiDetail } from '../../app/data/catalogs/sat-detail-service';

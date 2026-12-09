@@ -1,7 +1,7 @@
 import { userActionGate } from '@app/engine/core/user-action-gate';
-import { SatMath } from '@app/engine/math/sat-math';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { Satellite, Sun } from 'ootk';
 import { ScenarioData } from '../scenario-management/scenario-management';
 import { TopMenu } from '../top-menu/top-menu';

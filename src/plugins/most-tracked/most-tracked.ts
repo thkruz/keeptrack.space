@@ -25,7 +25,6 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 import { TranslationKey } from '@app/engine/locales/keys';
 import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
@@ -44,6 +43,7 @@ import {
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
+import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from '@public/img/icons/fire.png';
 import i18next from 'i18next';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';

@@ -1,4 +1,3 @@
-import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { IContextMenuCapable, IContextMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
@@ -16,6 +15,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { LaunchSite } from '@keeptrack/plugin-api/catalog';
 import { eci2lla, Satellite } from 'ootk';
 
 export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCapable {

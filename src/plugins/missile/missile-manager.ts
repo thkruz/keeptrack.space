@@ -2,13 +2,11 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { fetchJson } from '@app/app/data/fetch-json';
-import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { MissileParams } from '@app/engine/core/interfaces';
-import { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
 import { DetailedSensor, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import {
   DEG2RAD,
   Degrees,

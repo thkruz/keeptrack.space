@@ -35,7 +35,6 @@ import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keybo
 import { KtToast } from '@app/engine/ui/kt-toast';
 import { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { Dropdown } from '@materializecss/materialize';
 import { BaseObject, MILLISECONDS_PER_SECOND, Milliseconds } from '@ootk/src/main';
 import cancelPng from '@public/img/icons/cancel.png';
 import checkCirclePng from '@public/img/icons/check-circle.png';
@@ -459,9 +458,6 @@ export class UiManager {
 
     UiManager.initBottomMenuResizing_();
 
-    // Initialize Navigation and Select Menus
-    const elems = document.querySelectorAll('.dropdown-button');
-
     new KeyboardComponent('UiManager', [
       {
         key: 'F2',
@@ -471,7 +467,6 @@ export class UiManager {
       },
     ]).init();
 
-    Dropdown.init(elems);
     this.isInitialized_ = true;
   }
 

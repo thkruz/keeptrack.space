@@ -136,17 +136,10 @@ window.matchMedia = vi.fn().mockImplementation((query) => ({
   dispatchEvent: vi.fn(),
 }));
 
-// Mock @materializecss/materialize (v2 is a pure ESM module; stub its DOM-touching components in jsdom)
-vi.mock('@materializecss/materialize', () => {
-  const instance = { destroy: vi.fn(), updateTabIndicator: vi.fn(), select: vi.fn() };
-
-  return {
-    AutoInit: vi.fn(),
-    Dropdown: { init: vi.fn(), getInstance: vi.fn(() => instance) },
-    Tabs: { init: vi.fn(), getInstance: vi.fn(() => instance) },
-    FormSelect: { init: vi.fn(), getInstance: vi.fn(() => instance) },
-  };
-});
+// Mock KtDropdown with a plain object so selects stay unstyled in jsdom; the select tests load the real class.
+vi.mock('@app/engine/ui/kt-dropdown', () => ({
+  KtDropdown: { init: vi.fn() },
+}));
 
 // Mock echarts to avoid noisy console warnings and side effects during tests
 vi.mock('echarts', () => {

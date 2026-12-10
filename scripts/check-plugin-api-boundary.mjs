@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOTS = ['src/plugins', 'src/plugins-pro'];
 const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
 const FACADE = /^@keeptrack\/plugin-api(?:\/[\w./-]+)?$/u;
-const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
+const IMPORT_RE = /(?<![\w$.'"-])(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
 const ALIASES = [
   ['@app/', 'src/'],
   ['@plugins-pro/', 'src/plugins-pro/'],

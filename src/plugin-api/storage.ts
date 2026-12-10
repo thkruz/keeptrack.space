@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+export type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
 /** Persisted-value store and its key names. */
 export {
   /** Read, write and clear persisted values (`PersistenceManager.getInstance().saveItem(StorageKey.X, v)`). */
@@ -20,3 +21,4 @@ export {
   /** Names of the app's persisted values. Do not change the string values (saved user data). */
   StorageKey,
 } from '@app/engine/persistence/storage-key';
+export { registerAccountMergeHook } from '@app/engine/persistence/storage-scope';

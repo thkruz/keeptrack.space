@@ -202,7 +202,7 @@ for (const [mod, entry] of SUBPATHS) {
 // Modules a plugin folder's tests replace with vi.mock: the facade re-export would bypass the mock (the facade
 // is already loaded by test setup), so names from those modules stay as direct imports in that folder.
 // Web worker bundles must not pull the facade (tipAndCueWorker grew to 6.2 MB when it imported it).
-const WORKER_KEEP = /(?:tip-and-cue\/(?:tipAndCueWorker|tip-and-cue-prefilter)|best-pass\/best-pass-calculator|proximity-ops\/proximity-ops-core|toca-poca-plugin\/toca-poca-core)\.ts$/u;
+const WORKER_KEEP = /(?:tip-and-cue\/(?:tipAndCueWorker|tip-and-cue-prefilter)|eclipse-solar-analysis\/eclipseWorker|overflight\/overflightWorker|site-access-search\/siteAccessWorker|transit-finder\/transitFinderWorker|best-pass\/best-pass-calculator|proximity-ops\/proximity-ops-core|toca-poca-plugin\/toca-poca-core)\.ts$/u;
 
 /** True when a test of the same feature (OSS folder x, Pro folder x or x-*) mocks `target`. */
 function isMockedFor(file, target) {

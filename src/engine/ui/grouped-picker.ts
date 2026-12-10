@@ -7,7 +7,7 @@
  */
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import './grouped-picker.css';
 
 export interface GroupedPickerOptions {

@@ -61,9 +61,9 @@ export function loadExceptions(config) {
   };
 }
 
-/** True when Pro folder `pro` may import OSS folder `oss` (same name, Pro name = OSS name + suffix, or listed). */
+/** True when Pro folder `pro` may import OSS folder `oss` (same name, or an explicit pair in the exceptions map). */
 function sameFeature(pro, oss, listed) {
-  return pro === oss || pro.startsWith(`${oss}-`) || (listed[pro] ?? []).includes(oss);
+  return pro === oss || (listed[pro] ?? []).includes(oss);
 }
 
 /**

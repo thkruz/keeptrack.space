@@ -12,6 +12,8 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { createRequire } from 'node:module';
 import path from 'node:path/posix';
 
+import { declaresOnlyType } from './type-decl.mjs';
+
 const { parse } = createRequire(import.meta.url)('@babel/parser');
 
 const parseTs = (code) => parse(code, { sourceType: 'module', plugins: ['typescript', 'decorators-legacy'] }).program.body;
@@ -160,12 +162,18 @@ function stmtRange(text, st) {
 
 const declCache = new Map();
 
-/** True when `file` declares `name` as an interface or type alias, so a plain import of it is type-only. */
+const sameFeatureMap = JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')).proToOss?.sameFeature ?? {};
+
+/** True when plugin folders a and b (base names) are the same feature: equal, or an explicit Pro -> OSS pair (either order). */
+const sameFeatureFolders = (a, b) => a === b || (sameFeatureMap[a] ?? []).includes(b) || (sameFeatureMap[b] ?? []).includes(a);
+
+
+/** True when `file` declares `name` only as an interface or type alias, so a plain import of it is type-only. */
 function isTypeDecl(file, name) {
   const key = `${file}#${name}`;
 
   if (!declCache.has(key)) {
-    declCache.set(key, new RegExp(`export\s+(?:declare\s+)?(?:interface|type)\s+${name}\b`, 'u').test(readFileSync(file, 'utf8')));
+    declCache.set(key, declaresOnlyType(readFileSync(file, 'utf8'), name));
   }
 
   return declCache.get(key);
@@ -203,7 +211,7 @@ function isMockedFor(file, target) {
   for (const [folder, set] of mocked) {
     const other = base(folder);
 
-    if (set.has(target) && (other === mine || other.startsWith(`${mine}-`) || mine.startsWith(`${other}-`))) {
+    if (set.has(target) && sameFeatureFolders(other, mine)) {
       return true;
     }
   }
@@ -280,7 +288,7 @@ function noteOverlay(file, target, facadeName, orig, mod) {
   for (const c of mockCalls) {
     const other = c.own.split('/').pop();
 
-    if (c.target === target && (other === mine || other.startsWith(`${mine}-`) || mine.startsWith(`${other}-`))) {
+    if (c.target === target && sameFeatureFolders(other, mine)) {
       const byMod = overlays.get(c.testFile) ?? new Map();
       const bySpec = byMod.get(mod) ?? new Map();
       const names = bySpec.get(c.spec) ?? new Map();

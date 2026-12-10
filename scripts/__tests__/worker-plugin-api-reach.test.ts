@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path/posix';
 
 /**
- * Web worker bundles must not pull the root plugin API facade (tipAndCueWorker grew to 6.2 MB when it did); the narrow subpaths (analysis, ...) import only the modules they re-export. Walks the
+ * Web worker bundles must not pull the plugin API facade or its subpaths (tipAndCueWorker grew to 6.2 MB; analysis re-exports grew proximityOpsWorker 277 KB to 437 KB). Walks the
  * runtime import graph (type-only imports are erased) from each worker entry in build/webpack-manager.ts.
  */
 const ENTRIES: Record<string, string> = {
@@ -80,7 +80,7 @@ const reachesFacade = (entry: string): string | null => {
         continue;
       }
       parent.set(r, file);
-      if (r === 'src/plugin-api/index.ts') {
+      if (r.startsWith('src/plugin-api/')) {
         const chain: string[] = [];
 
         for (let c: string | null = r; c; c = parent.get(c) ?? null) {
@@ -100,7 +100,7 @@ const workerEntries = [...readFileSync('build/webpack-manager.ts', 'utf8').match
   .map((m) => m[1])
   .filter((f) => existsSync(f));
 
-describe('web worker bundles do not reach the root plugin API facade', () => {
+describe('web worker bundles do not reach src/plugin-api', () => {
   it('finds the worker entries', () => {
     expect(workerEntries.length).toBeGreaterThanOrEqual(10);
   });

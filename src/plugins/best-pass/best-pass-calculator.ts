@@ -26,8 +26,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 import type { DetailedSensor, lookanglesRow } from '@keeptrack/plugin-api';
-import { refinePassEdgeMs } from '@keeptrack/plugin-api/analysis';
 import { Degrees, eci2rae, Kilometers, MINUTES_PER_DAY, SatelliteRecord, TAU } from '@ootk/src/main';
 
 /** Default per-satellite cap on how many passes are collected before truncating. */

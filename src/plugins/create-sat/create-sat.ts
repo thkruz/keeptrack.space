@@ -4,7 +4,6 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  escapeHtml,
   FocusTarget,
   GetSatType,
   getEl,
@@ -324,7 +323,7 @@ export class CreateSat extends KeepTrackPlugin {
       })
       .sort((a, b) => a.label.localeCompare(b.label))
       .forEach(({ countryCode, label }) => {
-        getEl(`${CreateSat.elementPrefix}-country`)!.insertAdjacentHTML('beforeend', `<option value="${countryCode}">${label}</option>`);
+        getEl(`${CreateSat.elementPrefix}-country`)!.append(new Option(label, countryCode));
       });
 
     // Presets, clone, sun-sync, live preview, and inline validation
@@ -1234,8 +1233,8 @@ export class CreateSat extends KeepTrackPlugin {
       {
         title: t7e('plugins.CreateSat.confirm.title' as T7eKey),
         message: t7e('plugins.CreateSat.confirm.message' as T7eKey)
-          .replace('{name}', escapeHtml(sat.name ?? ''))
-          .replace('{scc}', escapeHtml(inputParams.scc)),
+          .replace('{name}', sat.name ?? '')
+          .replace('{scc}', inputParams.scc),
         confirmText: t7e('plugins.CreateSat.confirm.replace' as T7eKey),
         cancelText: t7e('plugins.CreateSat.confirm.cancel' as T7eKey),
         isDestructive: true,

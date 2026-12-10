@@ -389,7 +389,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     const satConfigurationElement = getEl(EL.CONFIGURATION);
 
     if (satConfigurationElement) {
-      satConfigurationElement.innerHTML = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
+      satConfigurationElement.textContent = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
     }
   }
 
@@ -589,7 +589,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
         openColorbox((<HTMLAnchorElement>launchSiteElement.firstChild).href);
       });
     } else {
-      launchSiteElement.innerHTML = site.site;
+      launchSiteElement.innerHTML = escapeHtml(site.site);
       launchSiteElement.classList.remove('pointable');
     }
   }
@@ -604,11 +604,11 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     if (obj.country?.length > 4) {
-      satCountryElement.innerHTML = obj.country;
+      satCountryElement.innerHTML = escapeHtml(obj.country);
     } else {
       const country = StringExtractor.extractCountry(obj.country);
 
-      satCountryElement.innerHTML = country;
+      satCountryElement.innerHTML = escapeHtml(country);
     }
   }
   /** The flag the 3D model shows: catalog override, then country, else unknown. */

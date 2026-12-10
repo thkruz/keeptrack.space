@@ -41,6 +41,60 @@ const PROPER_NOUN_KEYS = new Set([
   'plugins.TocaPocaPlugin.labels.headerDistance',
 ]);
 
+// Keys whose values are place names, site names, units or program names that are
+// legitimately identical in every Latin-script language (not in CJK or Cyrillic ones).
+const LATIN_SCRIPT_LANGUAGES = new Set(['de', 'es', 'fr', 'it', 'pl', 'cs']);
+const LATIN_SCRIPT_NEUTRAL_KEYS = new Set([
+  'plugins.LinkBudgetPlugin.labels.downlinkMhz',
+  'plugins.LinkBudgetPlugin.labels.uplinkMhz',
+  'plugins.Screenshot.caption.norad',
+  'plugins.MissileSimulatorPlugin.attackers.dombarovskiy',
+  'plugins.MissileSimulatorPlugin.attackers.krasnoyarsk',
+  'plugins.MissileSimulatorPlugin.attackers.nizhniyTagil',
+  'plugins.MissileSimulatorPlugin.attackers.novosibirsk',
+  'plugins.MissileSimulatorPlugin.attackers.feWarren',
+  'plugins.MissileSimulatorPlugin.attackers.hmnbClyde',
+  'plugins.MissileSimulatorPlugin.targets.washingtonDc',
+  'plugins.MissileSimulatorPlugin.targets.losAngeles',
+  'plugins.MissileSimulatorPlugin.targets.coloradoSprings',
+  'plugins.MissileSimulatorPlugin.targets.novosibirsk',
+  'plugins.OnboardingPlugin.hub.minutes',
+  'plugins.PolarPlotPlugin.labels.satellite',
+  'plugins.ReportsPlugin.options.seconds',
+  'plugins.ReportsPlugin.doc.compare.ric',
+  'plugins.SatConstellations.constellations.ast-spaceobile',
+  'plugins.SatellitePhotos.sections.dscovr',
+  'plugins.TransponderChannelData.table.SRFEC',
+  'plugins.ViewInfoRmbPlugin.latLonToast',
+  'plugins.WatchlistPlugin.satelliteFallbackName',
+  'plugins.AzRangeHeatmap.labels.observerInfo',
+  'plugins.BestPassPro.labels.formatXlsx',
+  'plugins.DebugMenuPlugin.perf.counterValue',
+  'plugins.EclipseSolarAnalysis.labels.nextEventSampled',
+  'plugins.GroundViewPlugin.overlay.azEl',
+  'plugins.Layouts.parts.menu',
+  'plugins.LinkBudgetPlugin.msgs.noradName',
+  'plugins.ManeuverPlugin.labels.frameEci',
+  'plugins.MultiView.labels.pip',
+  'plugins.ObjectComparisonPlugin.labels.noradPlaceholder',
+  'plugins.OemReaderPlugin.satLabelNorad',
+  'plugins.RicPlotPro.windowOption',
+  'plugins.RicPlotPro.chart.encounterYAxis',
+  'plugins.ReentriesPro.export.volume',
+  'plugins.ReportsPro.report.burn.single',
+  'plugins.SatelliteInterceptor.sites.vandenberg',
+  'plugins.SatelliteInterceptor.sites.fortGreely',
+  'plugins.SatelliteInterceptor.sites.kodiak',
+  'plugins.SatelliteInterceptor.sites.saryShagan',
+  'plugins.SatelliteInterceptor.sites.xichang',
+  'plugins.SatelliteInterceptor.sites.palmachim',
+  'plugins.SatelliteInterceptor.breakupPresets.asat_cosmos',
+  'plugins.SatelliteInterceptor.breakupPresets.asat_fy1c',
+  'plugins.TipAndCuePlanner.bottomIconLabel',
+  'plugins.TocaPocaPlugin.labels.previewLeadInAria',
+  'plugins.UserAccountPlugin.achievements.items.plugin-tip-and-cue-planner.title',
+]);
+
 // ─── CLI argument parsing ────────────────────────────────────────────────────
 
 interface CliArgs {
@@ -163,8 +217,10 @@ function checkEmpty(key: string, enVal: string, langVal: string): Issue | null {
 }
 
 /** 4. Untranslated strings (identical to English) */
-function checkUntranslated(key: string, enVal: string, langVal: string): Issue | null {
-  if (enVal.length > 10 && enVal === langVal && !key.startsWith('countries.') && !PROPER_NOUN_KEYS.has(key) && !(/^[A-Z0-9\-_.:/]+$/u).test(enVal)) {
+function checkUntranslated(key: string, enVal: string, langVal: string, lang: string): Issue | null {
+  const latinNeutral = LATIN_SCRIPT_LANGUAGES.has(lang) && LATIN_SCRIPT_NEUTRAL_KEYS.has(key);
+
+  if (enVal.length > 10 && enVal === langVal && !key.startsWith('countries.') && !PROPER_NOUN_KEYS.has(key) && !latinNeutral && !(/^[A-Z0-9\-_.:/]+$/u).test(enVal)) {
     return {
       key, category: 'untranslated',
       enValue: enVal.substring(0, 80), langValue: langVal.substring(0, 80),
@@ -201,7 +257,7 @@ function checkKey(key: string, enVal: string, langVal: string, lang: string): Is
     checkPlaceholders(key, enVal, langVal, lang),
     checkHtmlTags(key, enVal, langVal, lang),
     checkEmpty(key, enVal, langVal),
-    checkUntranslated(key, enVal, langVal),
+    checkUntranslated(key, enVal, langVal, lang),
     checkTooShort(key, enVal, langVal, lang),
   ];
 

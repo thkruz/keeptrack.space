@@ -1,6 +1,7 @@
 import {
   EventBus,
   EventBusEvent,
+  escapeHtml,
   getEl,
   html,
   type IBottomIconConfig,
@@ -260,10 +261,10 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
       const flagClass = `fi fi-${flagCode.toLowerCase()}`;
 
       return (
-        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${dataGroup}" aria-pressed="false">` +
+        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${escapeHtml(dataGroup)}" aria-pressed="false">` +
         '<span class="kt-action-label">' +
         `<span class="${flagClass} country-flag"></span>` +
-        `<span class="country-name">${country}</span>` +
+        `<span class="country-name">${escapeHtml(country)}</span>` +
         '</span>' +
         `<span class="country-count">${satCount.toLocaleString()}</span>` +
         '</button>'

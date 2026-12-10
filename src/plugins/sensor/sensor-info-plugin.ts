@@ -385,7 +385,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       hideEl(beamwidthElement.parentElement ?? '');
     } else {
       showEl(sensorBandElement.parentElement ?? '');
-      sensorBandElement.innerHTML = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
+      sensorBandElement.textContent = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
       SensorInfoPlugin.writeBeamwidth_(beamwidthElement, firstSensor);
     }
   }

@@ -102,8 +102,8 @@
         "tooltipHorizonMask": "Volitelné. Body azimut,elevace ve stupních, jeden na řádek nebo oddělené středníky. Minimální elevace se mezi body interpoluje a přechází přes 360. 2 až 72 bodů, 0 <= az < 360, 0 <= el <= 89.",
         "maskStep": "Stupňovité pásy (elevace platí do dalšího azimutu)",
         "tooltipMaskStep": "Vypnuto: elevace se mezi body interpoluje. Zapnuto: každý azimut začíná pás s danou elevací až do dalšího azimutu, přes 360 se pokračuje (0,10 a 90,35 znamená 10 stupňů od 0 do 90, poté 35 stupňů).",
-        "timeZone": "Time zone (IANA, optional)",
-        "tooltipTimeZone": "Optional. IANA time zone name of the site, for example America/New_York. Leave empty to use the browser time zone. Used only when a report asks for site local time; all tables stay in UTC by default.",
+        "timeZone": "Časové pásmo (IANA, volitelné)",
+        "tooltipTimeZone": "Volitelné. Název časového pásma stanoviště podle IANA, například America/New_York. Nechte prázdné, chcete-li použít časové pásmo prohlížeče. Používá se jen tehdy, když zpráva vyžaduje místní čas stanoviště; všechny tabulky ve výchozím stavu zůstávají v UTC.",
         "latPlaceholder": "např. 41.75",
         "lonPlaceholder": "např. -70.54",
         "telescopeHint": "Zapnuto: celý azimut 360°, elevační maska 10° a neomezený dosah. Vypnuto: meze azimutu, elevace a dosahu nastavíte sami."
@@ -143,7 +143,7 @@
         "maskDuplicateAz": "Maska horizontu: azimut v \"{{pair}}\" se vyskytuje vícekrát.",
         "maskTooFew": "Maska horizontu potřebuje alespoň 2 body.",
         "maskTooMany": "Maska horizontu umožňuje nejvýše 72 bodů.",
-        "timeZoneInvalid": "Custom Sensor time zone must be a valid IANA name such as America/New_York, or empty."
+        "timeZoneInvalid": "Časové pásmo vlastního senzoru musí být platný název IANA, například America/New_York, nebo prázdné."
       },
       "sections": {
         "identity": "Identita",

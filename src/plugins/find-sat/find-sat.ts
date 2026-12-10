@@ -6,6 +6,7 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  escapeHtml,
   GetSatType,
   getEl,
   getMaterialSelectItems,
@@ -539,7 +540,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
     // Values stay the catalog codes; only the option text follows the UI language.
     FindSatPlugin.buildCountryOptions_().forEach(({ code, label }) => {
-      getEl('fbl-country')!.insertAdjacentHTML('beforeend', `<option value="${code}">${label}</option>`);
+      getEl('fbl-country')!.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(code)}">${escapeHtml(label)}</option>`);
     });
 
     FindSatPlugin.wireAllOptionExclusivity_('fbl-type', '0');
@@ -556,7 +557,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
     getUnique(satData.filter((obj: BaseObject) => (obj as Satellite)?.source).map((obj) => (obj as Satellite).source))
       .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
       .forEach((source) => {
-        getEl('fbl-source')!.insertAdjacentHTML('beforeend', `<option value="${source}">${source}</option>`);
+        getEl('fbl-source')!.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(source)}">${escapeHtml(source)}</option>`);
       });
 
     const payloadPartials = satData

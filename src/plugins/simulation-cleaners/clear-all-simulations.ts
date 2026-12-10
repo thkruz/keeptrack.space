@@ -1,4 +1,4 @@
-import { keepTrackApi, ModalConfirm, SimulationCleaners, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { escapeHtml, keepTrackApi, ModalConfirm, SimulationCleaners, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
 /** Remove everything the registered cleaners own, then toast the result. Returns the total removed. */
@@ -21,7 +21,7 @@ export const clearAllSimulations = (): number => {
 /** Confirmation text: one line per category with its count. */
 export const buildClearAllMessage = (): string => {
   const lines = SimulationCleaners.getActive()
-    .map((c) => `<li>${c.label}: ${c.count}</li>`)
+    .map((c) => `<li>${escapeHtml(c.label)}: ${c.count}</li>`)
     .join('');
 
   return `${t7e('simulationCleaners.confirmMessage')}<ul>${lines}</ul>`;
@@ -39,7 +39,7 @@ export const confirmAndClearAllSimulations = (): void => {
 
   ModalConfirm.getInstance().open(() => clearAllSimulations(), {
     title: t7e('simulationCleaners.confirmTitle'),
-    message: buildClearAllMessage(),
+    messageHtml: buildClearAllMessage(),
     confirmText: t7e('simulationCleaners.confirmButton'),
     cancelText: t7e('modalConfirm.cancel'),
     isDestructive: true,

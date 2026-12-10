@@ -1,0 +1,9 @@
+/**
+ * Type-checks the example plugins under docs/examples against the current plugin API facade.
+ * Run with `npm run typecheck:examples`.
+ */
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src/**/*.ts", "src/**/*.png", "docs/examples/**/*.ts"]
+}

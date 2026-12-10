@@ -56,6 +56,7 @@
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",
+    "typecheck:examples": "tsgo --noEmit -p tsconfig.examples.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
     "build:lib": "tsgo -p tsconfig.library.json",

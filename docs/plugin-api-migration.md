@@ -4,10 +4,6 @@ This guide is for authors of community plugins. KeepTrack v14 ships plugin API 2
 (`PLUGIN_API_VERSION`). The reference for every export is [plugin-api.md](plugin-api.md); this page lists
 what you have to change and in what order.
 
-Some parts depend on the plugin API boundary PR, which is not merged yet. Each one is marked
-"(arrives with the plugin API boundary PR)". Until that PR is merged, only the root
-`@keeptrack/plugin-api` import and the `/testing` subpath exist on `develop`.
-
 ## Checklist
 
 1. Move every import to `@keeptrack/plugin-api` or one of its subpaths (next section).
@@ -22,14 +18,14 @@ Some parts depend on the plugin API boundary PR, which is not merged yet. Each o
 
 A plugin may import only the specifiers below, `ootk`, `vitest`, and its own files.
 
-| Specifier | Contents | Status |
-| --- | --- | --- |
-| `@keeptrack/plugin-api` | Plugin base classes, capability types, events, helpers, DOM and file helpers, `keepTrackApi`, `settingsManager`, `createPluginStorage`, locales | on `develop` |
-| `@keeptrack/plugin-api/testing` | Test environment and standard suites | on `develop` |
-| `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` | (arrives with the plugin API boundary PR) |
-| `@keeptrack/plugin-api/catalog` | `CatalogManager`, sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data | (arrives with the plugin API boundary PR) |
-| `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results | (arrives with the plugin API boundary PR) |
-| `@keeptrack/plugin-api/rendering` | WebGL building blocks (`Scene`, `CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release | (arrives with the plugin API boundary PR) |
+| Specifier | Contents |
+| --- | --- |
+| `@keeptrack/plugin-api` | Plugin base classes, capability types, events, helpers, DOM and file helpers, `keepTrackApi`, `settingsManager`, `createPluginStorage`, locales |
+| `@keeptrack/plugin-api/testing` | Test environment and standard suites |
+| `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
+| `@keeptrack/plugin-api/catalog` | `CatalogManager`, sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
+| `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
+| `@keeptrack/plugin-api/rendering` | WebGL building blocks (`Scene`, `CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release |
 
 `@app/*`, `@engine/*`, `@ootk/*`, `@public/*` and `@test/*` are rejected. For `ootk` use the public
 package name; it resolves to the copy inside KeepTrack, so `instanceof` works across the boundary.
@@ -52,10 +48,10 @@ Copy your icons and CSS into the plugin folder and import them with a relative p
 | `ServiceLocator.getSensorManager().currentSensors[0]` | `getSensor()` from `@keeptrack/plugin-api` |
 | `SelectSatManager` methods through `PluginRegistry.getPlugin(...)` | `getSelectedSat()`, `selectSat(id)`, `selectSatByNorad(norad)` from `@keeptrack/plugin-api` |
 | `localStorage.getItem('my-key')` or `PersistenceManager` | `createPluginStorage(configKey)` from `@keeptrack/plugin-api` |
-| `import { PersistenceManager } from '@app/engine/persistence/persistence-manager'` | `import { PersistenceManager } from '@keeptrack/plugin-api/storage'` (arrives with the plugin API boundary PR) |
-| `import { CatalogManager } from '@app/app/data/catalog-manager'` | `import { CatalogManager } from '@keeptrack/plugin-api/catalog'` (arrives with the plugin API boundary PR) |
-| `import { SatMath } from '@app/engine/math/sat-math'` | `import { SatMath } from '@keeptrack/plugin-api/analysis'` (arrives with the plugin API boundary PR) |
-| `import { Scene } from '@app/engine/rendering/scene'` | `import { Scene } from '@keeptrack/plugin-api/rendering'` (arrives with the plugin API boundary PR) |
+| `import { PersistenceManager } from '@app/engine/persistence/persistence-manager'` | `import { PersistenceManager } from '@keeptrack/plugin-api/storage'` |
+| `import { CatalogManager } from '@app/app/data/catalog-manager'` | `import { CatalogManager } from '@keeptrack/plugin-api/catalog'` |
+| `import { SatMath } from '@app/engine/math/sat-math'` | `import { SatMath } from '@keeptrack/plugin-api/analysis'` |
+| `import { Scene } from '@app/engine/rendering/scene'` | `import { Scene } from '@keeptrack/plugin-api/rendering'` |
 | `import { Satellite } from '@ootk/src/main'` | `import { Satellite } from 'ootk'` |
 | `import { setupStandardEnvironment } from '@test/environment/standard-env'` | `import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing'` |
 
@@ -156,10 +152,9 @@ export class MyPlugin extends KeepTrackPlugin {
 - Test your plugin with each optional dependency absent.
 - Required dependencies load first. An optional dependency loads before yours when it is present.
 
-The set of ids you can ask for grows as built-in plugins move to this pattern. Check `src/engine/plugins/plugin-api-map.ts` and the plugins' `declare module` blocks on your target version. (arrives with the plugin API boundary PR)
+The set of ids you can ask for grows as built-in plugins move to this pattern. Check `src/engine/plugins/plugin-api-map.ts` and the plugins' `declare module` blocks on your target version.
 
 ## Example plugin
 
 [`examples/brightest-satellites`](examples/brightest-satellites/README.md) is a complete small plugin
-written against this API. It uses `@keeptrack/plugin-api` and `@keeptrack/plugin-api/analysis`, so it
-builds once the plugin API boundary PR is merged.
+written against this API. It uses `@keeptrack/plugin-api` and `@keeptrack/plugin-api/analysis`, and is type-checked against the facade with `npm run typecheck:examples`.

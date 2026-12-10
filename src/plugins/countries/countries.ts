@@ -20,6 +20,7 @@ import {
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { html } from '@app/engine/utils/development/formatter';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { settingsManager } from '@app/settings/settings';
 import flagPng from '@public/img/icons/flag.png';
@@ -253,10 +254,10 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
       const flagClass = `fi fi-${flagCode.toLowerCase()}`;
 
       return (
-        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${dataGroup}" aria-pressed="false">` +
+        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${escapeHtml(dataGroup)}" aria-pressed="false">` +
         '<span class="kt-action-label">' +
         `<span class="${flagClass} country-flag"></span>` +
-        `<span class="country-name">${country}</span>` +
+        `<span class="country-name">${escapeHtml(country)}</span>` +
         '</span>' +
         `<span class="country-count">${satCount.toLocaleString()}</span>` +
         '</button>'

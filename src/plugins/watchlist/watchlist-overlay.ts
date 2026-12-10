@@ -11,6 +11,7 @@ import { ICommandPaletteCommand } from '@app/engine/plugins/core';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { dateFormat } from '@app/engine/utils/dateFormat';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { showLoading } from '@app/engine/utils/showLoading';
 import { MILLISECONDS_PER_DAY, Satellite } from '@ootk/src/main';
@@ -538,7 +539,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const listColor = this.watchlistPlugin_.getListColor();
     const dotHtml = listColor ? `<span class="wl-list-dot" style="background:${listColor}"></span>` : '';
 
-    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${name}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
+    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
   }
 
   /** Rotate departed entries in place: show up to 5, advancing offset every 10 seconds. */

@@ -43,7 +43,7 @@ export class ClassificationBar extends KeepTrackPlugin {
       return;
     }
 
-    textStringDom.innerHTML = classificationString;
+    textStringDom.textContent = classificationString;
     classificationContainerDom.style.fontWeight = '500';
 
     if (Classification.isValidClassification(classificationString)) {

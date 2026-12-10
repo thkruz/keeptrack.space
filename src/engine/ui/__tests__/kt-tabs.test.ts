@@ -49,4 +49,21 @@ describe('KtTabs', () => {
     expect(link(0).classList.contains('active')).toBe(true);
     expect(document.activeElement).toBe(link(0));
   });
+
+  const key = (k: string) => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+  it('ArrowLeft wraps, Home and End jump, other keys and unfocused bars do nothing', () => {
+    link(0).focus();
+    key('ArrowLeft');
+    expect(document.activeElement).toBe(link(1));
+    key('Home');
+    expect(document.activeElement).toBe(link(0));
+    key('End');
+    expect(document.activeElement).toBe(link(1));
+    key('x');
+    expect(document.activeElement).toBe(link(1));
+    (document.activeElement as HTMLElement).blur();
+    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    expect(link(1).classList.contains('active')).toBe(true);
+  });
 });

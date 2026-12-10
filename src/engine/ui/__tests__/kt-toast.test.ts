@@ -46,4 +46,38 @@ describe('KtToast', () => {
     fire('pointerup', 150);
     expect(toast.el.classList.contains('kt-toast-dismissing')).toBe(true);
   });
+
+  it('dismissAll removes every toast and the container', () => {
+    new KtToast({ templateId: 'tpl' });
+    new KtToast({ templateId: 'tpl' });
+    KtToast.dismissAll();
+    expect(document.getElementById('toast-container')).toBeNull();
+    KtToast.dismissAll();
+  });
+
+  it('ignores drags that start on a button or without a pointerdown, and swallows the click after a drag', () => {
+    const toast = new KtToast({ templateId: 'tpl' });
+    const btn = document.createElement('button');
+
+    toast.el.append(btn);
+    const fire = (el: Element, type: string, x: number) => el.dispatchEvent(new MouseEvent(type, { clientX: x, bubbles: true, cancelable: true }));
+
+    fire(toast.el, 'pointermove', 50);
+    fire(toast.el, 'pointerup', 50);
+    fire(btn, 'pointerdown', 0);
+    fire(toast.el, 'pointermove', 90);
+    expect(toast.el.style.transform).toBe('');
+    fire(toast.el, 'pointerdown', 0);
+    fire(toast.el, 'pointermove', 30);
+    expect(toast.el.style.transform).toBe('translateX(30px)');
+    fire(toast.el, 'pointerup', 30);
+    expect(toast.el.style.transform).toBe('');
+    const onClick = vi.fn();
+
+    toast.el.addEventListener('click', onClick);
+    fire(toast.el, 'click', 30);
+    expect(onClick).not.toHaveBeenCalled();
+    fire(toast.el, 'click', 30);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
 });

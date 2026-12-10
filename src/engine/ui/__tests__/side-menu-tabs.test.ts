@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { KtTabs } from '../kt-tabs';
-import { initSideMenuTabs, updateSideMenuTabIndicator } from '../side-menu-tabs';
+import { initSideMenuTabs, selectSideMenuTab, updateSideMenuTabIndicator } from '../side-menu-tabs';
 
 describe('updateSideMenuTabIndicator', () => {
   let tabsEl: HTMLElement;
@@ -130,5 +130,24 @@ describe('initSideMenuTabs', () => {
     initSideMenuTabs('init-tabs');
     expect(init).toHaveBeenCalledTimes(1);
     expect(observed).toHaveLength(0);
+  });
+});
+
+describe('selectSideMenuTab', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('switches the named bar to a panel and ignores a missing bar or one without an instance', () => {
+    document.body.innerHTML =
+      '<ul class="tabs" id="sel-tabs"><li class="tab"><a href="#sp1" class="active">1</a></li><li class="tab"><a href="#sp2">2</a></li></ul><div id="sp1"></div><div id="sp2"></div><ul id="bare"></ul>';
+    const bar = document.getElementById('sel-tabs') as HTMLElement;
+
+    KtTabs.init(bar);
+    selectSideMenuTab('missing', 'sp2');
+    selectSideMenuTab('bare', 'sp2');
+    selectSideMenuTab('sel-tabs', 'sp2');
+    expect(document.getElementById('sp2')?.style.display).toBe('block');
+    KtTabs.getInstance(bar)?.destroy();
   });
 });

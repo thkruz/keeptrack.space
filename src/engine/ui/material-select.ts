@@ -310,6 +310,15 @@ function restoreSelectLabel_(select: HTMLSelectElement): void {
   }
 }
 
+/** Carry the native select's aria-* attributes over to the visible trigger input. */
+function copyAriaAttributes_(from: HTMLElement, to: HTMLElement): void {
+  for (const attr of Array.from(from.attributes)) {
+    if (attr.name.startsWith('aria-')) {
+      to.setAttribute(attr.name, attr.value);
+    }
+  }
+}
+
 /** The styled control for one select. Created by {@link refreshMaterialSelect}. */
 class KtMaterialSelect {
   readonly el: HTMLSelectElement;
@@ -400,11 +409,7 @@ class KtMaterialSelect {
       this.input.disabled = true;
     }
     this.input.setAttribute('tabindex', nativeTabIndex.toString());
-    for (const attr of Array.from(select.attributes)) {
-      if (attr.name.startsWith('aria-')) {
-        this.input.setAttribute(attr.name, attr.value);
-      }
-    }
+    copyAriaAttributes_(select, this.input);
     this.input.setAttribute('role', 'combobox');
     this.input.setAttribute('aria-expanded', 'false');
     this.input.setAttribute('aria-owns', this.listId_);

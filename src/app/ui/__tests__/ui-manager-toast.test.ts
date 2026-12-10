@@ -3,7 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
-import type { Toast } from '@materializecss/materialize';
+import type { KtToast as Toast } from '@app/engine/ui/kt-toast';
 import { Mock, vi } from 'vitest';
 import { UiManager } from '../ui-manager';
 

@@ -138,18 +138,10 @@ window.matchMedia = vi.fn().mockImplementation((query) => ({
 
 // Mock @materializecss/materialize (v2 is a pure ESM module; stub its DOM-touching components in jsdom)
 vi.mock('@materializecss/materialize', () => {
-  class Toast {
-    el = document.createElement('div');
-    timeRemaining = 0;
-    dismiss = vi.fn();
-    static dismissAll = vi.fn();
-  }
-
   const instance = { destroy: vi.fn(), updateTabIndicator: vi.fn(), select: vi.fn() };
 
   return {
     AutoInit: vi.fn(),
-    Toast,
     Dropdown: { init: vi.fn(), getInstance: vi.fn(() => instance) },
     Tabs: { init: vi.fn(), getInstance: vi.fn(() => instance) },
     FormSelect: { init: vi.fn(), getInstance: vi.fn(() => instance) },

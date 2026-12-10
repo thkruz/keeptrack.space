@@ -32,9 +32,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
+import { KtToast } from '@app/engine/ui/kt-toast';
 import { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { Dropdown, Toast } from '@materializecss/materialize';
+import { Dropdown } from '@materializecss/materialize';
 import { BaseObject, MILLISECONDS_PER_SECOND, Milliseconds } from '@ootk/src/main';
 import cancelPng from '@public/img/icons/cancel.png';
 import checkCirclePng from '@public/img/icons/check-circle.png';
@@ -146,22 +147,16 @@ export class UiManager {
   }
 
   /**
-   * Tracks toasts that have already been dismissed so a single toast is never
-   * dismissed twice. Materialize's `Toast.dismiss()` is not idempotent: each call
-   * schedules a teardown timer, and a second teardown runs `_removeContainer()`
-   * against an already-null `_container`, throwing "Cannot read properties of null
-   * (reading 'remove')". See issue #1394.
+   * Tracks toasts that have already been dismissed so a single toast is never dismissed twice (#1394, #1425).
+   * KtToast.dismiss() is idempotent itself; this also keeps the active list in step for every caller.
    */
-  private readonly dismissedToasts_ = new WeakSet<Toast>();
+  private readonly dismissedToasts_ = new WeakSet<KtToast>();
 
   /**
-   * Replaces the toast's own `dismiss()` with a once-only version. Guarding only
-   * KeepTrack's callers is not enough: a swipe or mouse drag makes Materialize call
-   * `toast.dismiss()` itself from `Toast._onDragEnd`, and KeepTrack's auto-dismiss timer
-   * then queued a second teardown (#1425). Wrapping the instance routes every caller,
-   * the library included, through `dismissedToasts_`.
+   * Replaces the toast's `dismiss()` with a once-only version that also drops it from the active list, so every
+   * caller (click, timer, swipe, action button) goes through `dismissedToasts_`.
    */
-  private guardDismiss_(toast: Toast) {
+  private guardDismiss_(toast: KtToast) {
     const libraryDismiss = toast.dismiss.bind(toast);
 
     toast.dismiss = () => {
@@ -170,11 +165,7 @@ export class UiManager {
         return;
       }
       this.dismissedToasts_.add(toast);
-      /*
-       * Materialize fades the toast out by transitioning `margin` and `opacity` inline, and margin cannot be
-       * composited (every dismissal was a main-thread animation). This class makes materialize-local.css
-       * override those inline styles with a transform + opacity transition of the same length and look.
-       */
+      // The exit animates transform + opacity (see .toast.kt-toast-dismissing in materialize-local.css).
       toast.el?.classList.add('kt-toast-dismissing');
       try {
         libraryDismiss();
@@ -199,8 +190,7 @@ export class UiManager {
 
   /**
    * Ensure the toast template exists. Injected from code (not index.html) so every
-   * entry point (main, embed, celestrak) gets it. Toast clones this per toast via
-   * the v2 toastId option.
+   * entry point (main, embed, celestrak) gets it. KtToast clones this per toast.
    */
   private static ensureToastTemplate_(): void {
     if (document.getElementById(UiManager.TOAST_TEMPLATE_ID)) {
@@ -257,7 +247,7 @@ export class UiManager {
    * operable with Enter/Space; the click must not bubble to the toast's own
    * click-to-dismiss handler, and the callback runs at most once.
    */
-  private static attachToastAction_(toastEl: HTMLElement, toastMsg: Toast, action: ToastAction): void {
+  private static attachToastAction_(toastEl: HTMLElement, toastMsg: KtToast, action: ToastAction): void {
     const button = document.createElement('button');
     let isDone = false;
 
@@ -337,18 +327,10 @@ export class UiManager {
     // Icon source is based on type
     const iconSrc = UiManager.toastIconSrc_(type);
 
-    /*
-     * Clone the toast structure from the template (v2 toastId option). `text` must
-     * stay empty — Toast renders it via innerText, which would wipe the children.
-     */
+    // KtToast clones the toast structure from the template.
     UiManager.ensureToastTemplate_();
-    /*
-     * displayLength: Infinity disables Materialize's own 20 ms auto-dismiss interval. The
-     * library's dismiss() is not idempotent, and its timer never consulted dismissedToasts_,
-     * so a tap on a toast that was already fading tore the container down twice (#1425,
-     * #1433). KeepTrack owns the auto-dismiss below; guardDismiss_ makes every dismiss once-only.
-     */
-    const toastMsg = new Toast({ text: '', toastId: UiManager.TOAST_TEMPLATE_ID, displayLength: Infinity });
+    // KeepTrack owns the auto-dismiss timer below; guardDismiss_ makes every dismiss once-only (#1425, #1433).
+    const toastMsg = new KtToast({ templateId: UiManager.TOAST_TEMPLATE_ID });
 
     this.guardDismiss_(toastMsg);
     const toastEl = toastMsg.el;
@@ -671,11 +653,11 @@ export class UiManager {
     }
   }
 
-  private activeToastList_ = [] as Toast[];
+  private activeToastList_ = [] as KtToast[];
   /** #483: "Select a satellite/sensor first!" toasts by text, so they clear once the prerequisite is met. */
-  private readonly prerequisiteToasts_ = new Map<string, Toast[]>();
+  private readonly prerequisiteToasts_ = new Map<string, KtToast[]>();
 
-  private trackPrerequisiteToast_(toastText: string, toast: Toast): void {
+  private trackPrerequisiteToast_(toastText: string, toast: KtToast): void {
     if (toastText !== t7e('errorMsgs.SelectSatelliteFirst') && toastText !== t7e('errorMsgs.SelectSensorFirst')) {
       return;
     }

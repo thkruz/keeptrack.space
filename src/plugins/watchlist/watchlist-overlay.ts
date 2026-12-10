@@ -3,6 +3,7 @@ import {
   dateFormat,
   EventBus,
   EventBusEvent,
+  escapeHtml,
   GetSatType,
   getEl,
   KeepTrackPlugin,
@@ -542,7 +543,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const listColor = this.watchlistPlugin_.getListColor();
     const dotHtml = listColor ? `<span class="wl-list-dot" style="background:${listColor}"></span>` : '';
 
-    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${name}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
+    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
   }
 
   /** Rotate departed entries in place: show up to 5, advancing offset every 10 seconds. */

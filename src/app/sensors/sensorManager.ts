@@ -462,12 +462,12 @@ export class SensorManager {
       }
 
       if (this.currentSensors[0].type) {
-        setInnerHtml('sensor-type', this.currentSensors[0].getTypeString());
+        setInnerHtml('sensor-type', escapeHtml(this.currentSensors[0].getTypeString()));
       } else {
         setInnerHtml('sensor-type', 'Unknown Sensor');
       }
 
-      setInnerHtml('sensor-country', this.currentSensors[0]?.country ?? '');
+      setInnerHtml('sensor-country', escapeHtml(this.currentSensors[0]?.country ?? ''));
     }
 
     this.sensorTitle = this.currentSensors[0].name;
@@ -543,7 +543,7 @@ export class SensorManager {
       } else {
         setInnerHtml('sensor-type', 'Unknown Sensor');
       }
-      setInnerHtml('sensor-country', this.currentSensors[0].country ?? '');
+      setInnerHtml('sensor-country', escapeHtml(this.currentSensors[0].country ?? ''));
     }
   }
 

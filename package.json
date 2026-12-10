@@ -49,7 +49,7 @@
     "changelog": "auto-changelog",
     "generate-t7e": "tsx ./build/generate-translation.ts",
     "lcov": "tsx ./build/utils/open-lcov.ts",
-    "lint": "biome check ./src",
+    "lint": "biome check ./src && node scripts/check-innerhtml.mjs",
     "lint:fix": "biome check --write ./src",
     "check:engine-boundary": "node scripts/check-engine-boundary.mjs",
     "lint:pro": "tsx ./scripts/pro.ts lint",

@@ -76,7 +76,7 @@ export abstract class StringExtractor {
       return `<a href="${escapeHtml(userUrl.url)}" target="_blank">${escapeHtml(label)}</a>`;
     }
 
-    return label;
+    return escapeHtml(label);
   }
 
   /**

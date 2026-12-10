@@ -3,6 +3,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
+import { sanitizeTooltipHtml } from '@app/engine/utils/sanitize-tooltip-html';
 
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -519,7 +520,7 @@ export class Tooltips {
     }
 
     // Set tooltip content
-    tooltipDiv.innerHTML = text;
+    tooltipDiv.replaceChildren(sanitizeTooltipHtml(text));
 
     // Make the tooltip measurable, then read both rects back-to-back. The target's
     // bounds are independent of the measuring class, so reading them before removing

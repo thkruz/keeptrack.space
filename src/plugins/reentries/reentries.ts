@@ -1,4 +1,3 @@
-import { showLoadingSticky } from '@app/engine/utils/showLoading';
 import {
   buildSideMenuTabsHtml,
   EventBus,
@@ -21,15 +20,15 @@ import {
   settingsManager,
   showEl,
   showLoading,
+  showLoadingSticky,
   ToastMsgType,
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
-import { apiFetch, CatalogSearch, isSyntheticVimpel } from '@keeptrack/plugin-api/catalog';
+import { apiFetch, CatalogSearch, isSyntheticVimpel, unwrapApiDetail } from '@keeptrack/plugin-api/catalog';
 import sputnickPng from '@public/img/icons/sputnick.png';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';
-import { unwrapApiDetail } from '../../app/data/catalogs/sat-detail-service';
 import './reentries.css';
 
 const TABS_ID = 'reentries-tabs';

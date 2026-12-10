@@ -1,4 +1,3 @@
-import { IScenarioCapable } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -13,6 +12,7 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type IKeyboardShortcut,
+  type IScenarioCapable,
   type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,

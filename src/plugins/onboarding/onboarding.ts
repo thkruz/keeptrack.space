@@ -1,9 +1,9 @@
-import { getPresetOpenGroups } from '@app/app/ui/drawer-presets';
-import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import {
+  adviceManagerInstance,
   EventBus,
   EventBusEvent,
   getEl,
+  getPresetOpenGroups,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCapable,

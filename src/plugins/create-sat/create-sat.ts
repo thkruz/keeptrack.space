@@ -1,4 +1,3 @@
-import { selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
 import {
   buildSideMenuTabsHtml,
   type ClickDragOptions,
@@ -20,6 +19,7 @@ import {
   ModalConfirm,
   SatSelection,
   type SideMenuTabDef,
+  selectSideMenuTab,
   ToastMsgType,
   t7e,
   updateSideMenuTabIndicator,

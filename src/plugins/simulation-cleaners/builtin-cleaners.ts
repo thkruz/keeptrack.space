@@ -1,6 +1,5 @@
-import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { missileManager } from '@app/plugins/missile/missile-manager';
-import { t7e } from '@keeptrack/plugin-api';
+import { SimulationCleaners, t7e } from '@keeptrack/plugin-api';
 import { clearAnalystSats, getActiveAnalystSats } from './analyst-slots';
 
 export const MISSILE_CLEANER_ID = 'missiles';

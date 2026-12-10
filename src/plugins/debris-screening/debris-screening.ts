@@ -1,4 +1,3 @@
-import type { DsResultRow } from '@app/webworker/debris-screening-messages';
 import {
   createBrandedCsvBlob,
   EventBus,
@@ -22,7 +21,7 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
-import { covarianceSourceOf, jumpToTca, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -92,8 +91,8 @@ export class DebrisScreening extends KeepTrackPlugin {
    * is used. Both screening paths read these, and the results footnote prints
    * them, so the on-screen Pc inputs can never drift from the computation.
    */
-  static readonly PRIMARY_HARD_BODY_RADIUS_KM = 0.01;
-  static readonly SECONDARY_HARD_BODY_RADIUS_KM = 0.005;
+  static readonly PRIMARY_HARD_BODY_RADIUS_KM = PRIMARY_HARD_BODY_RADIUS_KM;
+  static readonly SECONDARY_HARD_BODY_RADIUS_KM = SECONDARY_HARD_BODY_RADIUS_KM;
 
   // Normalized screening results (top 100, sorted by Pc desc) - the single
   // source of truth for both the results table and the CSV export. The sync

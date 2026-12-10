@@ -1,6 +1,6 @@
-import { FeatureProviders } from '@app/engine/core/feature-providers';
 import {
   errorManagerInstance,
+  FeatureProviders,
   getEl,
   type ICommandPaletteCommand,
   type ISettingsContribution,

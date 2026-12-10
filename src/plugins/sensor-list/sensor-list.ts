@@ -1,5 +1,3 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getClass } from '@app/engine/utils/get-class';
 import {
   CameraType,
   type ClickDragOptions,
@@ -10,6 +8,7 @@ import {
   escapeHtml,
   FocusTarget,
   GetSatType,
+  getClass,
   getEl,
   hideEl,
   html,
@@ -23,15 +22,24 @@ import {
   MenuMode,
   PluginRegistry,
   type RmbMenuContext,
+  ServiceLocator,
   SoundNames,
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
-import { getSavedSite, onSavedSitesChanged, removeSavedSite, sensors } from '@keeptrack/plugin-api/catalog';
+import {
+  getSavedSite,
+  getSensorGroupHeader,
+  getSensorGroupTopLinkName,
+  onSavedSitesChanged,
+  removeSavedSite,
+  type SensorGroup,
+  sensorGroups,
+  sensors,
+} from '@keeptrack/plugin-api/catalog';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
-import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
 

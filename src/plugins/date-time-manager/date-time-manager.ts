@@ -1,7 +1,18 @@
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { isThisNode } from '@app/engine/utils/isThisNode';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, setInnerHtml, settingsManager, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FeatureProviders,
+  getEl,
+  html,
+  isThisNode,
+  KeepTrackPlugin,
+  keepTrackApi,
+  ServiceLocator,
+  setInnerHtml,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';

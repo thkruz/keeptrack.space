@@ -1,5 +1,3 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { userActionGate } from '@app/engine/core/user-action-gate';
 import {
   EventBus,
   EventBusEvent,
@@ -10,17 +8,19 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  ServiceLocator,
   TOP_NAV_WRAPPER_ID,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
+  userActionGate,
 } from '@keeptrack/plugin-api';
+import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
 import fastForwardPng from '@public/img/icons/fast-forward.png';
 import pausePng from '@public/img/icons/pause.png';
 import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
-import { ScenarioData } from '../scenario-management/scenario-management';
 import './vcr.css';
 
 // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.

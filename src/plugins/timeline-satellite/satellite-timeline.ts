@@ -1,6 +1,3 @@
-import type { TimeManager } from '@app/engine/core/time-manager';
-import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
-import { shake } from '@app/engine/utils/shake';
 import {
   brandedCanvasDataUrl,
   DetailedSensor,
@@ -14,7 +11,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  readPositiveNumberInput,
   SatSelection,
+  shake,
+  type TimeManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

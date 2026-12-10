@@ -1,5 +1,17 @@
-import { EChartsData } from '@app/engine/core/interfaces';
-import { type ClickDragOptions, EventBus, EventBusEvent, FocusTarget, getEl, html, type IHelpConfig, KeepTrackPlugin, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import {
+  type ClickDragOptions,
+  type EChartsData,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlot2Png from '@public/img/icons/scatter-plot2.png';
 import * as echarts from 'echarts';

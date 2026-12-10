@@ -1,9 +1,3 @@
-import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-import { syncMaterialSelect } from '@app/engine/ui/material-select';
-import { slideInRight } from '@app/engine/utils/slide';
-import { triggerSubmit } from '@app/engine/utils/trigger-submit';
-import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import {
   type ClickDragOptions,
   DetailedSensor,
@@ -19,13 +13,20 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type PluginApiMap,
   PluginRegistry,
   type RmbMenuContext,
+  type SideMenuSettingsOptions,
   SoundNames,
   setInnerHtml,
+  slideInRight,
+  syncMaterialSelect,
   ToastMsgType,
   t7e,
+  triggerSubmit,
 } from '@keeptrack/plugin-api';
+import type { PositionCruncherOutgoingMsg } from '@keeptrack/plugin-api/analysis';
+import { waitForCruncher } from '@keeptrack/plugin-api/analysis';
 import {
   buildCustomSensorParams,
   buildCustomSensorStore,
@@ -43,14 +44,13 @@ import {
   parseMask,
   resolveCustomSensorName,
   saveSites,
+  UiGeolocation,
   validateCustomSensor,
 } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
-import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import type { SensorFov } from '../sensor-fov/sensor-fov';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import './custom-sensor.css';
 
@@ -803,7 +803,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const fovPlugin = PluginRegistry.getPluginByName<SensorFov>('SensorFov');
+    const fovPlugin = PluginRegistry.getPluginByName<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
 
     if (fovPlugin && !fovPlugin.isIconDisabled && !fovPlugin.isMenuButtonActive) {
       fovPlugin.enableFovView();

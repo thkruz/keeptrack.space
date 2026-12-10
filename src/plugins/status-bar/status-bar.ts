@@ -1,6 +1,19 @@
-import { InputManager } from '@app/engine/input/input-manager';
-import { hasStatusBarItems, IStatusBarItem, IStatusBarItemHandle, StatusBarTone } from '@app/engine/plugins/core/plugin-capabilities';
-import { CameraType, EventBus, EventBusEvent, errorManagerInstance, type ICommandPaletteCommand, KeepTrackPlugin, keepTrackApi, PluginRegistry, t7e } from '@keeptrack/plugin-api';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  hasStatusBarItems,
+  type ICommandPaletteCommand,
+  InputManager,
+  type IStatusBarItem,
+  type IStatusBarItemHandle,
+  KeepTrackPlugin,
+  keepTrackApi,
+  PluginRegistry,
+  type StatusBarTone,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';

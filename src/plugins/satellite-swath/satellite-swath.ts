@@ -1,4 +1,30 @@
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SettingsManager,
+  SoundNames,
+  slideInRight,
+  slideOutLeft,
+  syncMaterialSelect,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -20,31 +46,6 @@ import { SettingsManager } from '@app/settings/settings';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { syncMaterialSelect } from '@app/engine/ui/material-select';
-import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import {
-  EventBus,
-  EventBusEvent,
-  FocusTarget,
-  GetSatType,
-  getEl,
-  html,
-  type IBottomIconConfig,
-  type ICommandPaletteCommand,
-  IconPlacement,
-  type IHelpConfig,
-  type IKeyboardShortcut,
-  type ISettingsContribution,
-  type ISettingsContributor,
-  initMaterialSelects,
-  KeepTrackPlugin,
-  keepTrackApi,
-  MenuMode,
-  SoundNames,
-  ToastMsgType,
-  t7e,
-  UtilityGroup,
-} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';

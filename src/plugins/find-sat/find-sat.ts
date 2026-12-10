@@ -1,9 +1,6 @@
 /* eslint-disable prefer-const */
 /* eslint-disable complexity */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getMaterialSelectItems, syncMaterialSelect } from '@app/engine/ui/material-select';
-import { getUnique } from '@app/engine/utils/get-unique';
 import {
   CameraType,
   EventBus,
@@ -11,6 +8,8 @@ import {
   errorManagerInstance,
   GetSatType,
   getEl,
+  getMaterialSelectItems,
+  getUnique,
   hideLoading,
   html,
   type IBottomIconConfig,
@@ -22,8 +21,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  ServiceLocator,
   setMaterialSelectItems,
   showLoading,
+  syncMaterialSelect,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

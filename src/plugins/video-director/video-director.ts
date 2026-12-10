@@ -1,4 +1,3 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import {
   CameraType,
   EventBus,
@@ -10,6 +9,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  ServiceLocator,
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';

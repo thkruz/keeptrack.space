@@ -1,6 +1,15 @@
-import { IStatusBarItem, IStatusBarItemHandle } from '@app/engine/plugins/core/plugin-capabilities';
-import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, type ICommandPaletteCommand, KeepTrackPlugin, t7e, UI_THEME_IDS, type UiThemeId } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  type ICommandPaletteCommand,
+  type IStatusBarItem,
+  type IStatusBarItemHandle,
+  KeepTrackPlugin,
+  SettingsManager,
+  t7e,
+  UI_THEME_IDS,
+  type UiThemeId,
+} from '@keeptrack/plugin-api';
 import { applyTheme, isThemeId, nextTheme } from './theme';
 
 /** Locale key suffix per theme. */

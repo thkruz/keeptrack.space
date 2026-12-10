@@ -1,7 +1,7 @@
-import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
 import {
   type ClickDragOptions,
   DetailedSensor,
+  drawBrandLogo,
   EventBus,
   EventBusEvent,
   FocusTarget,
@@ -15,6 +15,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  preloadBrandLogo,
   SoundNames,
   showEl,
   ToastMsgType,

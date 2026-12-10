@@ -27,7 +27,7 @@
  * if-blocks + switch), and opposite-direction resolution.
  */
 
-import { CameraSettings } from '@app/settings/camera-settings';
+import { CameraSettings } from '@keeptrack/plugin-api';
 
 /** A camera direction toggle, its backing settings flag, and its mutually-exclusive opposite. */
 export interface DirectionToggle {

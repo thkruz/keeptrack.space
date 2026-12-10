@@ -1,4 +1,3 @@
-import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import {
   EventBus,
   EventBusEvent,
@@ -20,6 +19,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { lat2pitch, lon2yaw } from '@keeptrack/plugin-api/analysis';
 import satellitePng from '@public/img/icons/satellite.png';
 import { Degrees } from 'ootk';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';

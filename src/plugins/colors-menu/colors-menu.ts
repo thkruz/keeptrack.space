@@ -1,4 +1,3 @@
-import { IStatusBarCapable, IStatusBarItem } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -13,6 +12,8 @@ import {
   type IHelpConfig,
   type IKeyboardShortcut,
   type ISideMenuConfig,
+  type IStatusBarCapable,
+  type IStatusBarItem,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

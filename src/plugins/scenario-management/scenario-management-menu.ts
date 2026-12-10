@@ -19,15 +19,16 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { compressToGzip, decompressFromGzip } from '@app/engine/utils/compression';
-import { isThisNode } from '@app/engine/utils/isThisNode';
 import {
+  compressToGzip,
+  decompressFromGzip,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   getEl,
   html,
   type IHelpConfig,
+  isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

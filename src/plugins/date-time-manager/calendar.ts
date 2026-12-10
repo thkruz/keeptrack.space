@@ -1,7 +1,6 @@
-import { errorManagerInstance, html, keepTrackApi, setInnerHtml, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { errorManagerInstance, html, keepTrackApi, setInnerHtml, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import './date-time-manager.css';
-import { userActionGate } from '@app/engine/core/user-action-gate';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
 
 const dt = (key: string) => t7e(`plugins.DateTimeManager.${key}` as Parameters<typeof t7e>[0]);

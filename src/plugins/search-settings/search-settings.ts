@@ -1,4 +1,3 @@
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
@@ -11,6 +10,7 @@ import {
   MenuMode,
   type SearchableFields,
   type SearchableTypes,
+  SettingsManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

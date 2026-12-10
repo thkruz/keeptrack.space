@@ -1,6 +1,4 @@
-import { SatPassTimes } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { ICommandPaletteCommand } from '@app/engine/plugins/core';
+import type { ICommandPaletteCommand } from '@keeptrack/plugin-api';
 import {
   dateFormat,
   EventBus,
@@ -10,7 +8,9 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type SatPassTimes,
   SatSelection,
+  ServiceLocator,
   SoundNames,
   showLoading,
   ToastMsgType,

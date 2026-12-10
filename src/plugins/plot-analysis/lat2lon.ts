@@ -4,7 +4,7 @@ import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
 import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';
 import 'echarts-gl';
-import i18next from 'i18next';
+import { i18next } from '@keeptrack/plugin-api';
 import './lat2lon.css';
 
 interface SatPoint {

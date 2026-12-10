@@ -1,16 +1,13 @@
 /* eslint-disable max-lines */
 
-import { NO_FOCUS_ID } from '@app/engine/core/focus-target';
-import { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
-import { DraggableBox } from '@app/engine/ui/draggable-box';
-import { writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
 import {
+  DraggableBox,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   escapeHtml,
   FocusTarget,
+  getContainerRoot,
   getEl,
   hideEl,
   html,
@@ -18,12 +15,16 @@ import {
   INFO_CIRCLE_CLASS,
   KeepTrackPlugin,
   keepTrackApi,
+  NO_FOCUS_ID,
   plainValueText,
   SatSelection,
   SoundNames,
   showEl,
   ToastMsgType,
   t7e,
+  withDraggabilly,
+  writeAttrIfChanged,
+  writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
@@ -338,7 +339,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       withDraggabilly((Ctor) =>
         this.attachDraggie_(
           new Ctor(getEl(SatInfoBox.containerId_)!, {
-            containment: KeepTrack.getInstance().containerRoot,
+            containment: getContainerRoot(),
           })
         )
       );
@@ -370,7 +371,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
       // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
       // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
-      const containerRoot = KeepTrack.getInstance().containerRoot;
+      const containerRoot = getContainerRoot();
       const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
 
       SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
@@ -685,8 +686,8 @@ export class SatInfoBox extends KeepTrackPlugin {
        * visibility per selection (apparent magnitude, sun) are skipped: forcing them to flex here and
        * letting their owner hide them again later changed the box height twice on every selection.
        */
-      KeepTrack.getInstance()
-        .containerRoot.querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
+      getContainerRoot()
+        .querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
         .forEach((el) => {
           showEl(el, 'flex');
         });

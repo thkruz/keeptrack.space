@@ -14,18 +14,16 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type SideMenuSettingsOptions,
   SoundNames,
   saveXlsx,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
 import { SatMath, SensorMath, type TearrData } from '@keeptrack/plugin-api/analysis';
-import { isCustomSensor, OemSatellite, sensors } from '@keeptrack/plugin-api/catalog';
+import { isCustomSensor, OemSatellite, SensorManager, sensorGroups, sensors } from '@keeptrack/plugin-api/catalog';
 import tableRowsPng from '@public/img/icons/table-rows.png';
 import { BaseObject, Degrees, Kilometers, MINUTES_PER_DAY, Satellite, SatelliteRecord, Seconds, TAU, TemeVec3 } from 'ootk';
-import { sensorGroups } from '../../app/data/catalogs/sensor-groups';
-import { SensorManager } from '../../app/sensors/sensorManager';
-import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 

@@ -1,4 +1,3 @@
-import { IContextMenuCapable } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
   EventBus,
@@ -7,6 +6,7 @@ import {
   GetSatType,
   hideEl,
   html,
+  type IContextMenuCapable,
   type IContextMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,

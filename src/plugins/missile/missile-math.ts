@@ -5,8 +5,8 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import type { MissileObject } from '@keeptrack/plugin-api/catalog';
 import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
 import { greatCircleCoordinates } from './missile-geometry';

@@ -1,5 +1,3 @@
-import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
-import { isThisNode } from '@app/engine/utils/isThisNode';
 import {
   type ClickDragOptions,
   createBrandedCsvBlob,
@@ -13,21 +11,21 @@ import {
   type IHelpConfig,
   type IKeyboardShortcut,
   initMaterialSelects,
+  isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
+  type SideMenuSettingsOptions,
   settingsManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { drawPairLine, jumpToTca, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { drawPairLine, jumpToTca, ProximityOpsThreadManager, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
 import { CatalogSource, Satellite, Seconds } from 'ootk';
-import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import {
   buildRpoCsvRow,
   CovarianceTleLines,
@@ -91,6 +89,7 @@ interface ProximityOpsSettings {
 export class ProximityOps extends KeepTrackPlugin {
   readonly id = 'ProximityOps';
   dependencies_ = [];
+  optionalDependencies_ = ['SettingsMenuPlugin'];
 
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
@@ -1145,7 +1144,7 @@ export class ProximityOps extends KeepTrackPlugin {
     if (!settingsManager.isOrbitCruncherInEcf && (primary?.perigee ?? 0) > 6000) {
       uiManagerInstance.toast(t7e('plugins.ProximityOps.geoOrbitsEcf'), ToastMsgType.normal);
       settingsManager.isOrbitCruncherInEcf = true;
-      SettingsMenuPlugin.syncOnLoad();
+      this.optionalPlugin_('SettingsMenuPlugin')?.syncSettings();
     }
 
     uiManagerInstance.doSearch(`${event.sat1SccNum},${event.sat2SccNum}`);

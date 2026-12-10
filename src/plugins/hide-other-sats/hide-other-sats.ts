@@ -1,4 +1,3 @@
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
@@ -9,6 +8,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  SettingsManager,
   SoundNames,
   t7e,
   UtilityGroup,

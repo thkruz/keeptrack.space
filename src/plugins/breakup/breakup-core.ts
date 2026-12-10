@@ -33,6 +33,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { RvVector, rv2tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Convert metres-per-second (UI units) to kilometres-per-second (ootk units). */

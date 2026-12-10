@@ -28,6 +28,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -953,6 +954,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SatInfoBox: SatInfoBox;

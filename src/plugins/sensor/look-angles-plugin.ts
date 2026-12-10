@@ -22,6 +22,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
 import { OemSatellite } from '@keeptrack/plugin-api/catalog';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';

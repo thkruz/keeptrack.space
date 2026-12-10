@@ -1,3 +1,4 @@
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import {
   EventBus,
@@ -801,6 +802,7 @@ export class SatConstellations extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SatConstellations: SatConstellations;

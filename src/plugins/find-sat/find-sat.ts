@@ -29,6 +29,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
 import './find-sat.css';

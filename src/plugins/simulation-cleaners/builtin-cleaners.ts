@@ -1,3 +1,4 @@
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { missileManager } from '@app/plugins/missile/missile-manager';
 import { SimulationCleaners, t7e } from '@keeptrack/plugin-api';
 import { clearAnalystSats, getActiveAnalystSats } from './analyst-slots';

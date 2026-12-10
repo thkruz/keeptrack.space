@@ -8,6 +8,7 @@
  * on the main thread, inside the time2lon web worker, and under vitest.
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 /** A single data point: [longitude, timeFromNowMinutes] with metadata. */

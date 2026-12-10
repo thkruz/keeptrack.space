@@ -8,7 +8,9 @@
  * "Reload" banner appears whenever the pending state differs from the running one.
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { pluginManifest } from '@app/plugins/plugin-manifest';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
 import {
   EventBus,

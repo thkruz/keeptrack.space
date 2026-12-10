@@ -22,6 +22,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import {
   buildSideMenuTabsHtml,

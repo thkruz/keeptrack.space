@@ -16,6 +16,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
 import './sensor-info.css';
@@ -449,6 +450,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SensorInfoPlugin: SensorInfoPlugin;

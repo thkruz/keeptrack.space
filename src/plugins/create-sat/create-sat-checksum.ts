@@ -11,6 +11,7 @@
  * module only compares it against the trailing digit and raises the toast.
  */
 import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { FormatTle } from '@ootk/src/main';
 
 type T7eKey = Parameters<typeof t7e>[0];

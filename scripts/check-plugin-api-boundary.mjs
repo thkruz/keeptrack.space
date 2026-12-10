@@ -2,6 +2,7 @@
 // their own folder. Counts every other import in src/plugins and src/plugins-pro, minus the reviewed exceptions in
 // biome-plugins/first-party-plugin-api-exceptions.json. The Biome rule first-party-plugin-api-imports.grit warns
 // on the same imports at lint time (but cannot resolve relative escapes or the exceptions).
+// Exits 1 on any non-exempt violation (release gate, Pro #671 Q8) and on an exception entry without a reason.
 // usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path/posix';
@@ -47,6 +48,27 @@ export function resolveSpecifier(file, spec) {
   }
 
   return null;
+}
+
+/** List exception entries that lack a non-empty reason (returns human-readable problems; empty when valid). */
+export function validateExceptions(config) {
+  const problems = [];
+  const need = (label, entry) => {
+    if (typeof entry?.reason !== 'string' || entry.reason.trim() === '') {
+      problems.push(`${label} needs a non-empty "reason"`);
+    }
+  };
+
+  (config.exemptPaths ?? []).forEach((e, i) => need(`exemptPaths[${i}] (${e.glob})`, e));
+  (config.exemptSpecifiers ?? []).forEach((e, i) => need(`exemptSpecifiers[${i}] (${e.pattern})`, e));
+  (config.exemptImports ?? []).forEach((e, i) => need(`exemptImports[${i}] (${e.file} ${e.pattern})`, e));
+  for (const key of ['ossPairs', 'proToOss', 'proShared']) {
+    if (config[key]) {
+      need(key, config[key]);
+    }
+  }
+
+  return problems;
 }
 
 /** Compile the exceptions config into matchers. */
@@ -152,6 +174,12 @@ function main() {
   const maxIdx = args.indexOf('--max');
   const max = maxIdx >= 0 ? Number(args[maxIdx + 1]) : null;
   const config = JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8'));
+  const problems = validateExceptions(config);
+
+  if (problems.length > 0) {
+    process.stderr.write(`plugin api boundary: invalid exceptions file:\n  ${problems.join('\n  ')}\n`);
+    process.exit(1);
+  }
   const ex = loadExceptions(config);
   const violations = [];
   let exempt = 0;
@@ -191,8 +219,13 @@ function main() {
       process.stdout.write(`top ${top.length} modules:\n${top.map(([k, n]) => `${String(n).padStart(6)}  ${k}`).join('\n')}\n`);
     }
   }
-  if (max !== null && violations.length > max) {
-    process.stderr.write(`plugin api boundary: ${violations.length} exceeds --max ${max}\n`);
+  const limit = max ?? 0;
+
+  if (violations.length > limit) {
+    for (const v of violations.slice(0, 20)) {
+      process.stderr.write(`  ${v.file}:${v.line} ${v.spec} (${v.reason})\n`);
+    }
+    process.stderr.write(`plugin api boundary: ${violations.length} violations exceed the limit of ${limit}. Import from @keeptrack/plugin-api or add a reviewed exception (docs/plugin-api.md).\n`);
     process.exit(1);
   }
 }

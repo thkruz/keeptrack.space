@@ -24,6 +24,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import editSatellitePng from '@public/img/icons/edit-satellite.png';
 import { saveAs } from 'file-saver';

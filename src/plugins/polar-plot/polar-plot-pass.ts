@@ -33,6 +33,7 @@
 
 import { DetailedSensor, type lookanglesRow } from '@keeptrack/plugin-api';
 import { BestPassDeps, findPassesForSat, PassRae } from '@keeptrack/plugin-api/analysis';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, Kilometers, SatelliteRecord } from '@ootk/src/main';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

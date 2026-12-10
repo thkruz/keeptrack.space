@@ -1,9 +1,9 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';

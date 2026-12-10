@@ -1,6 +1,6 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-look-angles-plugin';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';

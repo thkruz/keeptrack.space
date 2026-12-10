@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SatMath } from '@app/app/analysis/sat-math';
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { findTca } from '@app/engine/math/tca-search';
 import { CloseObjectsPlugin } from '@app/plugins/close-objects/close-objects';
 import { CatalogScreener, DEFAULT_SHELL_PAD_KM, EpochUTC, Kilometers, Satellite, Seconds, TemeVec3, TleLine1, TleLine2 } from '@ootk/src/main';

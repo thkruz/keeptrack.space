@@ -1,4 +1,3 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { launchSites } from '@app/app/data/catalogs/launch-sites';
 import { SatSelection } from '@app/app/ui/sat-selection';
@@ -9,6 +8,8 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
 import { GroupedPicker } from '@app/engine/ui/grouped-picker';
 import { initMaterialSelects } from '@app/engine/ui/material-select';
 import { dateFormat } from '@app/engine/utils/dateFormat';
@@ -18,7 +19,6 @@ import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { hideLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { t7e } from '@app/locales/keys';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import {
   BaseObject,

@@ -1,7 +1,7 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 
 declare module '@app/engine/core/interfaces' {
   interface UserSettings {

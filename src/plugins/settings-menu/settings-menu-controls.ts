@@ -33,9 +33,9 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
 import { defaultCameraSettings } from '@app/settings/camera-settings';
 import { defaultCoreSettings } from '@app/settings/core-settings';
 import { defaultOrbitalSettings } from '@app/settings/orbital-settings';

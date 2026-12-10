@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
 
 /** Structured help dialog content for the Edit Satellite plugin. */
 export const buildEditSatHelp = (): IHelpConfig => ({

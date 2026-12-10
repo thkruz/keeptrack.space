@@ -4,6 +4,7 @@ import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
   IBottomIconConfig,
@@ -18,7 +19,6 @@ import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodi
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { settingsManager } from '@app/settings/settings';
 import { Kilometers, WGS84_A } from '@ootk/src/main';
 import planetPng from '@public/img/icons/planet.png';

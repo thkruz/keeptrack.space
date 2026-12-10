@@ -1,6 +1,6 @@
 /* eslint-disable guard-for-in */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Keys, TranslationKey } from '@app/locales/keys';
+import { Keys, TranslationKey } from '@app/engine/locales/keys';
 
 /**
  * Checks if a nested property exists in an object using a dot-notation path

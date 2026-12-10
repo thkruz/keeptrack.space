@@ -2,12 +2,12 @@
 /* eslint-disable dot-notation */
 /* eslint-disable no-new */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { getEl } from '@app/engine/utils/get-el';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';

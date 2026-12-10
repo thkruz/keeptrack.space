@@ -1,4 +1,4 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Missile } from '@app/plugins/missile/missile-math';
 import { SpaceObjectType } from '@ootk/src/main';
 

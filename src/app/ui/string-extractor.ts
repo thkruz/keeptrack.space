@@ -1,4 +1,4 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { BaseObject, SpaceObjectType } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';

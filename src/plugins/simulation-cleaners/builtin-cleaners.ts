@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
-import { t7e } from '@app/locales/keys';
 import { missileManager } from '@app/plugins/missile/missile-manager';
 import { clearAnalystSats, getActiveAnalystSats } from './analyst-slots';
 

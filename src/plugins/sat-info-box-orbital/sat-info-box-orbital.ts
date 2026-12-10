@@ -2,8 +2,6 @@
 /* eslint-disable max-lines */
 
 import { findGeoRegion, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
-import { SatMath } from '@app/app/analysis/sat-math';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
 import { SatSelection } from '@app/app/ui/sat-selection';
@@ -11,12 +9,14 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, writeAttrIfChanged, writeHtmlIfChanged, writeTextIfChanged } from '@app/engine/utils/get-el';
 import { getStaleGpThresholdHours, isGpStale } from '@app/engine/utils/gp-age';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from '@ootk/src/main';
 import i18next from 'i18next';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';

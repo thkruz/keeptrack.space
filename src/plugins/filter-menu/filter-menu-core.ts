@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
 import type { FilterPluginSettings } from '@keeptrack/plugin-api';
 
 /**

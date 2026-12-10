@@ -6,11 +6,12 @@
  * Satellite, Update Epoch to Now, Load TLE) so the apply pipeline lives in one
  * place.
  */
-import { SatMath } from '@app/app/analysis/sat-math';
+
 import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */

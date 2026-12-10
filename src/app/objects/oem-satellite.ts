@@ -3,6 +3,7 @@ import { rgbaArray, SolarBody, ToastMsgType } from '@app/engine/core/interfaces'
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { OEM_OBJECT_BRAND, type OemObject } from '@app/engine/objects/oem-object';
 import type { ClassicalElements } from '@app/engine/ootk/src/coordinate/ClassicalElements';
 import type { ITRF } from '@app/engine/ootk/src/coordinate/ITRF';
@@ -12,7 +13,6 @@ import { StateInterpolator } from '@app/engine/ootk/src/interpolator/StateInterp
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { OrbitPathLine } from '@app/engine/rendering/line-manager/orbit-path';
 import { dateFormat } from '@app/engine/utils/dateFormat';
-import { t7e } from '@app/locales/keys';
 import {
   calcGmst,
   Degrees,
@@ -33,9 +33,9 @@ import {
   TemeVec3,
 } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
-import { SatMath } from '../analysis/sat-math';
+import { SatMath } from '../../engine/math/sat-math';
+import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { SatelliteModels } from '../rendering/mesh/model-resolver';
-import { DetailedSensor } from '../sensors/DetailedSensor';
 import { TearrData, TearrType } from '../sensors/sensor-math';
 
 export interface OemHeader {

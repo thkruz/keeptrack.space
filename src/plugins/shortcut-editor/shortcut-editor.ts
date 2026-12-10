@@ -3,11 +3,11 @@ import { KeyboardShortcutRegistry, RegisteredShortcut } from '@app/engine/core/k
 import { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import keyboardPng from '@public/img/icons/key-visualizer.png';
 import './shortcut-editor.css';
 

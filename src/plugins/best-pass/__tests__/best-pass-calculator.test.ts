@@ -1,5 +1,5 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { lookanglesRow } from '@app/engine/core/interfaces';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BestPassDeps, emptyPassRow, findPassesForSat, normalizePassRows, PassRae, scorePass } from '@app/plugins/best-pass/best-pass-calculator';
 import { REPORT_PASS_DETECT_STEP_SEC } from '@app/plugins/reports/reports-core';
 import { Degrees, ElevationMask, Kilometers, SatelliteRecord, SpaceObjectType } from '@ootk/src/main';

@@ -1,8 +1,5 @@
 /* eslint-disable max-lines */
 
-import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/app/analysis/rcs-estimator';
-import { estimateStdMagWithSource, StdMagWithSource } from '@app/app/analysis/std-mag-estimator';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { StringExtractor } from '@app/app/ui/string-extractor';
@@ -10,12 +7,15 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
+import { estimateStdMagWithSource, StdMagWithSource } from '@app/engine/math/std-mag-estimator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { ISettingsContribution, ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { openColorbox } from '@app/engine/utils/colorbox';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { SettingsManager } from '@app/settings/settings';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';

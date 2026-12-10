@@ -1,6 +1,6 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import * as core from '@app/plugins/breakup/breakup-core';
 import { runBreakup } from '@app/plugins/breakup/breakup-runner';
 import { settingsManager } from '@app/settings/settings';

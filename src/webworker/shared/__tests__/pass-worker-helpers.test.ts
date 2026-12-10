@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { workerCheckIsInView, workerGetRae } from '@app/webworker/shared/pass-worker-helpers';
 import { Degrees, Kilometers, Sgp4 } from '@ootk/src/main';
 

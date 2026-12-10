@@ -17,7 +17,7 @@
  * @license AGPL-3.0-or-later (KeepTrack code); station data MIT (SODA), see above.
  */
 
-import { DetailedSensor, DetailedSensorParams } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor, DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, Kilometers, SpaceObjectType, ZoomValue } from '@ootk/src/main';
 import { SensorList } from './types';
 

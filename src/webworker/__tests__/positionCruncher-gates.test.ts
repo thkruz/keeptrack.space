@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { checkForNaN, onmessageProcessing, PositionCruncherIncomingMsg, propagationLoop, resetInactiveMarkers, sendDataToSatSet } from '@app/webworker/positionCruncher';
 import { Sgp4, SpaceObjectType, Sun } from '@ootk/src/main';
 import { vi } from 'vitest';

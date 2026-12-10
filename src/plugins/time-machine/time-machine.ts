@@ -3,11 +3,11 @@ import { GroupType } from '@app/app/data/object-group';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
 import historyPng from '@public/img/icons/history.png';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 

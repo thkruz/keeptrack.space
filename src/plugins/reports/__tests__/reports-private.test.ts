@@ -1,6 +1,7 @@
 /* eslint-disable dot-notation */
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { getEl } from '@app/engine/utils/get-el';
 import { CONJUNCTION_DEFAULT_HALF_WIDTH_SEC } from '@app/plugins/reports/conjunction-report-core';
 import { ReportsPlugin } from '@app/plugins/reports/reports';

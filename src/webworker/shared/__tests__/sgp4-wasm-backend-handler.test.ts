@@ -1,5 +1,5 @@
+import { Sgp4WasmBackendMsgData } from '@app/engine/threads/sgp4-wasm-backend-messages';
 import { handleSgp4WasmBackendMsg, SGP4_WASM_BACKEND_MSG_TYPE } from '@app/webworker/shared/sgp4-wasm-backend-handler';
-import { Sgp4WasmBackendMsgData } from '@app/webworker/shared/sgp4-wasm-backend-messages';
 import { Sgp4, Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
 import { vi } from 'vitest';
 

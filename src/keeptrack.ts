@@ -1,4 +1,4 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { registerMeshPacks } from './app/rendering/mesh/mesh-packs';
 import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';

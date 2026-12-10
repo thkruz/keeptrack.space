@@ -3,11 +3,11 @@ import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';

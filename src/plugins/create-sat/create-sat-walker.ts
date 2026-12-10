@@ -5,7 +5,7 @@
  * DOM-free so it can be unit-tested.
  */
 
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { ConstellationGenerator, Degrees, Kilometers } from '@ootk/src/main';
 import { dateToEpochFields, rawIntlDesFromTle, tleToElementFields } from './create-sat-orbits';
 import type { TleInputParams } from './create-sat-validation';

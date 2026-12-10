@@ -1,8 +1,5 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { satDetailService } from '@app/app/data/catalogs/sat-detail-service';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { CameraType } from '@app/engine/camera/camera-type';
@@ -13,12 +10,15 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { Planet } from '@app/engine/objects/planet';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { COVARIANCE_RADII_FALLBACK, covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { estimateObjectRadiusKm, initialFramingDistanceKm, targetStandoffDistanceKm } from '@app/engine/utils/transforms';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, createSampleCovarianceFromTle, Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 

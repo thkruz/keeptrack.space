@@ -1,6 +1,6 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, Satellite, Tle } from '@ootk/src/main';
 import { saveAs } from 'file-saver';
 import { errorManagerInstance } from '../../engine/utils/errorManager';

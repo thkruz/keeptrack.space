@@ -1,5 +1,5 @@
 import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { advancedFieldMessage, TleInputParams, validateAdvancedFields } from '@app/plugins/create-sat/create-sat-validation';
 
 const valid = (): TleInputParams => ({

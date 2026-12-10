@@ -51,6 +51,7 @@
     "lcov": "tsx ./build/utils/open-lcov.ts",
     "lint": "biome check ./src",
     "lint:fix": "biome check --write ./src",
+    "check:engine-boundary": "node scripts/check-engine-boundary.mjs",
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",

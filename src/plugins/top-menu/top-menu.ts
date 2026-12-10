@@ -1,15 +1,15 @@
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
-import { TOP_RIGHT_NAV_ID } from '../../engine/plugins/top-menu-plugin';
+import { TOP_NAV_WRAPPER_ID, TOP_RIGHT_NAV_ID, TOP_SEARCH_RESULT_ID } from '../../engine/plugins/top-menu-plugin';
 
 export class TopMenu extends KeepTrackPlugin {
   readonly id = 'TopMenu';
   dependencies_ = [];
-  static readonly SEARCH_RESULT_ID = 'search-results';
+  static readonly SEARCH_RESULT_ID = TOP_SEARCH_RESULT_ID;
   static readonly TOP_CENTER_ID = 'nav-top-center';
   static readonly TOP_RIGHT_ID = TOP_RIGHT_NAV_ID;
-  static readonly NAV_WRAPPER_ID = 'nav-wrapper';
+  static readonly NAV_WRAPPER_ID = TOP_NAV_WRAPPER_ID;
 
   navItems: {
     id: string;

@@ -1,5 +1,4 @@
 import { drawBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
-import { BestPassDeps } from '@app/plugins/best-pass/best-pass-calculator';
 import {
   type ClickDragOptions,
   DetailedSensor,
@@ -22,7 +21,7 @@ import {
   t7e,
   toast,
 } from '@keeptrack/plugin-api';
-import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { BestPassDeps, SatMath } from '@keeptrack/plugin-api/analysis';
 import polarPlotPng from '@public/img/icons/polar-plot.png';
 import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import { findPolarPasses, PolarPass } from './polar-plot-pass';

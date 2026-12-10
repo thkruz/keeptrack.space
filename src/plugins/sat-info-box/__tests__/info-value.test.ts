@@ -1,5 +1,5 @@
 import { getEl } from '@app/engine/utils/get-el';
-import { createInfoCircle, INFO_CIRCLE_CLASS, infoCircleHtml, plainValueText, setValueWithInfo } from '../info-value';
+import { createInfoCircle, INFO_CIRCLE_CLASS, infoCircleHtml, plainValueText, setValueWithInfo } from '../../../app/ui/info-value';
 
 describe('info-value helper (#191)', () => {
   beforeEach(() => {

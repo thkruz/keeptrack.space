@@ -39,10 +39,9 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, SatMath, trackRaeFailure } from '@keeptrack/plugin-api/analysis';
 import eventNotePng from '@public/img/icons/event-note.png';
 import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
-import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, trackRaeFailure } from './best-pass-calculator';
 import './best-pass.css';
 
 /** Inputs and running result shared by the per-satellite search steps. */

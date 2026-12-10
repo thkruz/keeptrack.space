@@ -3,17 +3,15 @@
 
 import { writeAttrIfChanged, writeHtmlIfChanged, writeTextIfChanged } from '@app/engine/utils/get-el';
 import { getStaleGpThresholdHours, isGpStale } from '@app/engine/utils/gp-age';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, SolarBody, t7e } from '@keeptrack/plugin-api';
-import { findGeoRegion, getGeoRegionName, SatMath } from '@keeptrack/plugin-api/analysis';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, SolarBody, setValueWithInfo, t7e } from '@keeptrack/plugin-api';
+import { findGeoRegion, getGeoRegionName, SatMath, screeningSigmasKm } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, PhasedOrbitSatellite } from '@keeptrack/plugin-api/catalog';
 import { CelestialBody } from '@keeptrack/plugin-api/rendering';
 import i18next from 'i18next';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from 'ootk';
-import { setValueWithInfo } from '../sat-info-box/info-value';
 import { classifyOrbitRegime } from './orbit-regime';
 import { getMarineIndex, getRegionIndex, loadMarineIndex, loadRegionIndex } from './region-data';
 import { EL, SECTIONS } from './sat-info-box-orbital-html';
-import { screeningSigmasKm } from './screening-sigmas';
 import { findWaterBody } from './water-bodies';
 
 /** Localized placeholder for values that cannot be shown. */

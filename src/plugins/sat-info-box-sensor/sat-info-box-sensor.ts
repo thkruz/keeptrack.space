@@ -14,6 +14,8 @@ import {
   getEl,
   hideEl,
   html,
+  infoCircleHtml,
+  isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
@@ -26,8 +28,6 @@ import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/cat
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import type { SensorManager } from '../../app/sensors/sensorManager';
 import { missileManager } from '../missile/missile-manager';
-import { infoCircleHtml } from '../sat-info-box/info-value';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 const SECTIONS = {
   SENSOR: 'sensor-sat-info',
@@ -151,12 +151,12 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.updateSensorInfo_(obj);
       }
     });
     EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.updateSelectBox_(obj);
       }
     });

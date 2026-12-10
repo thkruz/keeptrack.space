@@ -23,11 +23,11 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
 import { BaseObject, Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import editSatellitePng from '@public/img/icons/edit-satellite.png';
 import { saveAs } from 'file-saver';
 import { wireInlineValidation } from '../create-sat/create-sat-validation';
-import { OrbitPreview } from '../shared/orbit-preview';
 import { applyTleToSat, buildEditedTle, buildPreviewTleFromForm, buildSaveBlob, calculateDerivedParams, parseLoadedTle, pickZoomForApogee, reEpochToNow } from './edit-sat-actions';
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';

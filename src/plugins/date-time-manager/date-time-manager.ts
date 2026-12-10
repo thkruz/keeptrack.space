@@ -4,7 +4,6 @@ import { isThisNode } from '@app/engine/utils/isThisNode';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, setInnerHtml, settingsManager, t7e } from '@keeptrack/plugin-api';
 import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { Milliseconds } from 'ootk';
-import { TopMenu } from '../top-menu/top-menu';
 import { Calendar } from './calendar';
 
 export type ClockMode = 'live' | 'paused' | 'simulated';
@@ -26,7 +25,7 @@ export const formatPlaybackRate = (propRate: number): string => `${Number(propRa
 
 export class DateTimeManager extends KeepTrackPlugin {
   readonly id = 'DateTimeManager';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
   isEditTimeOpen = false;
   private readonly dateTimeContainerId_ = 'datetime';
   private readonly dateTimeInputTbId_ = 'datetime-input-tb';

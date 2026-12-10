@@ -63,6 +63,7 @@ import {
   SatSelection,
   SoundNames,
   showEl,
+  TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -75,7 +76,6 @@ import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
-import { TopMenu } from '../top-menu/top-menu';
 import './watchlist.css';
 
 export interface UpdateWatchlistParams {
@@ -417,7 +417,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       }
 
       // Optional if top-menu is enabled
-      getEl(TopMenu.TOP_RIGHT_ID, true)?.insertAdjacentHTML(
+      getEl(TOP_RIGHT_NAV_ID, true)?.insertAdjacentHTML(
         'afterbegin',
         html`
                 <li id="top-menu-watchlist-li" class="hidden">

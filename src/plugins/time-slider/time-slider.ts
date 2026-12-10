@@ -1,11 +1,9 @@
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, t7e } from '@keeptrack/plugin-api';
-import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e } from '@keeptrack/plugin-api';
+import { bandsToGradient, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
 import { Satellite, Sun } from 'ootk';
 import { ScenarioData } from '../scenario-management/scenario-management';
-import { TopMenu } from '../top-menu/top-menu';
-import { bandsToGradient, type EclipseSample, eclipseBands, trustBands } from './slider-bands-core';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
@@ -34,7 +32,7 @@ export class TimeSlider extends KeepTrackPlugin {
   addHtml() {
     super.addHtml();
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
-      const navWrapperElement = getEl(TopMenu.NAV_WRAPPER_ID);
+      const navWrapperElement = getEl(TOP_NAV_WRAPPER_ID);
 
       if (navWrapperElement) {
         navWrapperElement.parentElement!.insertAdjacentHTML(

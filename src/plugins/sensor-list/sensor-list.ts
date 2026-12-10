@@ -27,12 +27,11 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
-import { sensors } from '@keeptrack/plugin-api/catalog';
+import { getSavedSite, onSavedSitesChanged, removeSavedSite, sensors } from '@keeptrack/plugin-api/catalog';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';
-import { getSavedSite, onSavedSitesChanged, removeSavedSite } from '../sensor/custom-site-registry';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
 

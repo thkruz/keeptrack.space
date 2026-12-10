@@ -2,11 +2,10 @@ import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlu
 import type { StringifiedNumber } from '@keeptrack/plugin-api/analysis';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 export class OrbitReferences extends KeepTrackPlugin {
   readonly id = 'OrbitReferences';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
 
   doOnce = false;
   isReferenceSatsActive = false;

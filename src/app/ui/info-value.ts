@@ -1,6 +1,5 @@
 import { Tooltips } from '@app/app/ui/tooltips';
-import { requestIdleWrite } from '@app/engine/utils/get-el';
-import { getEl } from '@keeptrack/plugin-api';
+import { getEl, requestIdleWrite } from '@app/engine/utils/get-el';
 
 /**
  * Shared pattern for info box values that need an explanation: the value shows only the short term

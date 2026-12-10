@@ -11,13 +11,13 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
+  TOP_SEARCH_RESULT_ID,
   t7e,
 } from '@keeptrack/plugin-api';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { vec3 } from 'gl-matrix';
 import { Satellite } from 'ootk';
-import { TopMenu } from '../top-menu/top-menu';
 
 /**
  * UI shell for object selection: keyboard shortcuts, the focus-on-select setting and the
@@ -178,7 +178,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
       }
 
       // Avoid unnecessary dom updates
-      if (cssStyle !== this.lastCssStyle && getEl(TopMenu.SEARCH_RESULT_ID, true)) {
+      if (cssStyle !== this.lastCssStyle && getEl(TOP_SEARCH_RESULT_ID, true)) {
         this.lastCssStyle = cssStyle;
       }
     }

@@ -38,6 +38,7 @@ import {
   type ConjunctionAnalysisState,
   type ConjunctionEncounter,
   findApproachMinima,
+  isPlaceholderIntlDes,
   type ManeuverOption,
   type MeanElements,
   type MissionImpact,
@@ -47,10 +48,9 @@ import {
   RIC_CONVENTION,
   type RicVector,
   type ScreeningDiff,
+  screeningSigmasKm,
 } from '@keeptrack/plugin-api/analysis';
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from '@ootk/src/main';
-import { isPlaceholderIntlDes } from '../sat-info-box/placeholder-intl-des';
-import { screeningSigmasKm } from '../sat-info-box-orbital/screening-sigmas';
 import { doc, docEn, fillDoc } from './report-i18n';
 import { formatReportTime, ReportData, ReportTable, ReportText, tleEpochFromLine1 } from './reports-core';
 import { formatPc, riskLevelFromPc } from './screening-diff';

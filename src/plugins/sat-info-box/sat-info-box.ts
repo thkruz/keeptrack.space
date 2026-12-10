@@ -15,23 +15,24 @@ import {
   hideEl,
   html,
   type IKeyboardShortcut,
+  INFO_CIRCLE_CLASS,
   KeepTrackPlugin,
   keepTrackApi,
+  plainValueText,
   SatSelection,
   SoundNames,
   showEl,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
 import type Draggabilly from 'draggabilly';
-import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
 import { watchPhoneHelpIcons } from './phone-help-icons';
-import { isPlaceholderIntlDes } from './placeholder-intl-des';
 import { CONTAINER_ID, EL, SECTIONS } from './sat-info-box-html';
 import './sat-info-box.css';
 

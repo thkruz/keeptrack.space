@@ -10,10 +10,8 @@
  */
 
 import { DetailedSensor, keepTrackApi } from '@keeptrack/plugin-api';
-import { formatCustomSensorLocation, isCustomSensor } from '@keeptrack/plugin-api/catalog';
-import { customSensorParamsFromRecord } from './custom-sensor-persistence';
+import { customSensorParamsFromRecord, formatCustomSensorLocation, getSavedSite, getSavedSites, isCustomSensor, SavedSite } from '@keeptrack/plugin-api/catalog';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
-import { getSavedSite, getSavedSites, SavedSite } from './custom-site-registry';
 
 export type SavedSiteState = 'current' | 'active' | 'saved';
 

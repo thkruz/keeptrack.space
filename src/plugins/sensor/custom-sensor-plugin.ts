@@ -26,26 +26,32 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@keeptrack/plugin-api/catalog';
+import {
+  buildCustomSensorParams,
+  buildCustomSensorStore,
+  CustomSensorFormValues,
+  customSensorFormFromSensor,
+  customSensorParamsFromRecord,
+  customSensorSubmitKey,
+  DUPLICATE_SUBMIT_WINDOW_MS,
+  formatCustomSensorLocation,
+  getCustomSensorDefaultDisplayName,
+  isCustomSensor,
+  isStepBinMask,
+  notifySavedSitesReloaded,
+  parseCustomSensorStore,
+  parseMask,
+  resolveCustomSensorName,
+  saveSites,
+  validateCustomSensor,
+} from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import type { SensorFov } from '../sensor-fov/sensor-fov';
-import {
-  buildCustomSensorParams,
-  CustomSensorFormValues,
-  customSensorFormFromSensor,
-  customSensorSubmitKey,
-  DUPLICATE_SUBMIT_WINDOW_MS,
-  isStepBinMask,
-  parseMask,
-  validateCustomSensor,
-} from './custom-sensor-core';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
-import { buildCustomSensorStore, customSensorParamsFromRecord, parseCustomSensorStore } from './custom-sensor-persistence';
-import { notifySavedSitesReloaded, saveSites } from './custom-site-registry';
 import './custom-sensor.css';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {

@@ -1,5 +1,5 @@
 import { getEl } from '@app/engine/utils/get-el';
-import { INFO_CIRCLE_CLASS, plainValueText, setValueWithInfo } from '../info-value';
+import { INFO_CIRCLE_CLASS, plainValueText, setValueWithInfo } from '../../../app/ui/info-value';
 
 describe('info-value row writing and plain text edge cases', () => {
   beforeEach(() => {

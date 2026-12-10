@@ -44,6 +44,14 @@ describe('check-plugin-api-boundary classify', () => {
     expect(status(pro, '@app/plugins-pro/shared/sensor-chip-selector')).toBe('exempt');
     expect(status(oss, '@app/plugins-pro/shared/x')).toBe('violation');
   });
+
+  it('does not treat a shared name prefix as the same feature', () => {
+    // breakup-analysis-pro extends breakup-analysis (listed), not breakup; satellite-interceptor is not breakup-*
+    expect(status('src/plugins-pro/breakup-analysis-pro/a.ts', '@app/plugins/breakup-analysis/x')).toBe('exempt');
+    expect(status('src/plugins-pro/breakup-analysis-pro/a.ts', '@app/plugins/breakup/x')).toBe('violation');
+    expect(status('src/plugins-pro/unlisted-pro/a.ts', '@app/plugins/unlisted/x')).toBe('violation');
+    expect(status('src/plugins-pro/sat-info-box-sensor/a.ts', '@app/plugins/sat-info-box/x')).toBe('violation');
+  });
 });
 
 describe('check-plugin-api-boundary extractImports', () => {

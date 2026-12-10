@@ -16,8 +16,19 @@
     { "pattern": "^(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/]+|eruda|gremlins[.]js)(?:/.*)?$", "reason": "D4: named npm dependency allowlist (file-saver and i18next are not exempt)" }
   ],
   "proToOss": {
-    "reason": "D3: Pro plugin extending the OSS plugin of the same feature (same name, or Pro name = OSS name plus a suffix); reviewed in v15",
-    "sameFeature": {}
+    "reason": "D3: Pro plugin extending the OSS plugin of the same feature (same folder name, or an explicit pair listed here); reviewed in v15",
+    "sameFeature": {
+      "breakup-analysis-pro": ["breakup-analysis"],
+      "collisions-pro": ["collisions"],
+      "debris-screening-pro": ["debris-screening"],
+      "reports-pro": ["reports"],
+      "scenario-management-pro": ["scenario-management"],
+      "sat-info-box-actions": ["sat-info-box"],
+      "sat-info-box-doppler": ["sat-info-box"],
+      "sat-info-box-links": ["sat-info-box"],
+      "sat-info-box-mission": ["sat-info-box"],
+      "sat-info-box-sponsor": ["sat-info-box"]
+    }
   },
   "proShared": {
     "reason": "D3: Pro shared/ folder is common code for Pro plugins; reviewed in v15",

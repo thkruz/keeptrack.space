@@ -472,3 +472,38 @@ describe('TourEngine', () => {
     engine.stop();
   });
 });
+
+describe('TourEngine external values (#676)', () => {
+  beforeEach(() => {
+    setupStandardEnvironment();
+    document.body.innerHTML = '<div id="tour-target"></div>';
+  });
+
+  afterEach(() => {
+    document.getElementById('kt-tour-root')?.remove();
+  });
+
+  it('renders titleText and bodyText as inert text', () => {
+    const payload = '<img src=x onerror=alert(1)>';
+    const engine = new TourEngine({
+      steps: [coachmark('ext', { titleText: payload, bodyText: `Name ${payload}` })],
+      texts: TEXTS,
+    });
+
+    engine.start();
+
+    expect(document.querySelector('#kt-tour-root img')).toBeNull();
+    expect(document.querySelector('.kt-tour-popover-title')?.textContent).toBe(payload);
+    expect(document.querySelector('.kt-tour-popover-body')?.textContent).toBe(`Name ${payload}`);
+    engine.stop();
+  });
+
+  it('still renders trusted inline markup in body', () => {
+    const engine = new TourEngine({ steps: [coachmark('html', { body: 'Press <kbd>K</kbd>' })], texts: TEXTS });
+
+    engine.start();
+
+    expect(document.querySelector('.kt-tour-popover-body kbd')?.textContent).toBe('K');
+    engine.stop();
+  });
+});

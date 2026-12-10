@@ -270,3 +270,16 @@ html[data-kt-theme="night-vision"] .user-account__profile-btn img,
 html[data-kt-theme="night-vision"] #top-menu-user-account-icon img {
   filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"a\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.9 1.77 0.33 0 -0.15  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#a") !important;
 }
+
+/*
+ * Night vision, 3D view and remaining colour: the WebGL canvas (globe, satellite dots, in-canvas flag
+ * decals), CSS-background country flags and Settings switch knobs get the same red-only matrix as
+ * images, so nothing blue or green reaches the eye. Removing the theme attribute removes the filter,
+ * which restores the canvas exactly (the filter is a display effect; no GL state is changed).
+ */
+html[data-kt-theme="night-vision"] #keeptrack-canvas,
+html[data-kt-theme="night-vision"] .country-flag,
+html[data-kt-theme="night-vision"] [class*="flag-icon"],
+html[data-kt-theme="night-vision"] .switch label .lever::after {
+  filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"c\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.6 1.18 0.22 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#c") !important;
+}

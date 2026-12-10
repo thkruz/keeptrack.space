@@ -4,7 +4,7 @@
     "unknown": "Невідомо",
     "close": "Закрити",
     "dock": "Закріпити",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Довідка щодо цього меню",
     "download": "Завантажити",
     "downloadNamed": "Завантажити {name}",
     "loading": "Завантаження…"
@@ -346,7 +346,7 @@
     "noResultsSensors": "Нічого не знайдено. У цьому режимі пошук датчиків недоступний.",
     "noResultsSensorsHidden": "Нічого не знайдено. Наземні датчики приховані в меню «Фільтр» або в налаштуваннях пошуку.",
     "decayed": "Зійшов з орбіти",
-    "partialMatch": "Partial match",
+    "partialMatch": "Часткове збігання",
     "moduleOf": "{module} входить до складу {host}",
     "dockedTo": "приєднаний до {host}",
     "typeStar": "Зоря",
@@ -433,8 +433,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Ви не в мережі. Як і раніше працюють: завантажений каталог і поширення орбіт. Недоступні до повторного підключення: оновлення каталогу, синхронізація облікового запису та вхід.",
+    "catalogAge": "Дані каталогу збережено {{age}}.",
+    "catalogStale": "Дані каталогу збережено {{age}}; вони можуть бути застарілими."
   }
 }

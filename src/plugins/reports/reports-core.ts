@@ -81,11 +81,11 @@ export interface ReportData {
    * their ConjunctionAnalysisState here).
    */
   json?: unknown;
-  /** @deprecated Legacy raw CSV-ish body. Prefer {@link table}. */
+  /** @deprecated Legacy raw CSV-ish body. Prefer {@link table}. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
   body?: string;
-  /** @deprecated Legacy fixed-width column count. */
+  /** @deprecated Legacy fixed-width column count. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
   columns?: number;
-  /** @deprecated Legacy "first row is a header" flag. */
+  /** @deprecated Legacy "first row is a header" flag. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
   isHeaders?: boolean;
 }
 

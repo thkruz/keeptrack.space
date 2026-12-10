@@ -106,7 +106,7 @@ export interface SerializedBreakup {
   meanSpeed?: number;
   /** Total-speed cap (m/s); 0 or absent means no cap. */
   maxTotalSpeed?: number;
-  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. */
+  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696 */
   incVariation?: number;
   rascVariation?: number;
   meanmoVariation?: number;

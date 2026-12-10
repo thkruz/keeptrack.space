@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { DetailedSensor } from '@keeptrack/plugin-api';
 import {
   ClassicalElements,
   DEG2RAD,

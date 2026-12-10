@@ -5,13 +5,9 @@
  * clone, sun-sync, live preview) and the Pro import flows (TLE / OMM).
  */
 
-import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getActiveTabId, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
-import { getEl } from '@app/engine/utils/get-el';
-import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
+import { FocusTarget, GetSatType, getActiveTabId, getEl, keepTrackApi, selectSideMenuTab } from '@keeptrack/plugin-api';
+import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
+import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { computePresetElements, OrbitPresetId, rawIntlDesFromTle, sunSyncInclinationDeg, tleToElementFields } from './create-sat-orbits';
 import { parseEccentricityField } from './create-sat-validation';
 
@@ -37,7 +33,7 @@ export interface AdvancedFieldWrite {
 function freeAnalystSccNumbers_(): number[] {
   const free: number[] = [];
 
-  for (const obj of ServiceLocator.getCatalogManager().objectCache) {
+  for (const obj of keepTrackApi.getCatalogManager().objectCache) {
     if (!isFreeAnalystSlot_(obj)) {
       continue;
     }

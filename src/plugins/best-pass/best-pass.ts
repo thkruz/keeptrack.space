@@ -19,23 +19,29 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { lookanglesRow, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  type lookanglesRow,
+  MenuMode,
+  saveXlsx,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, SatMath, trackRaeFailure } from '@keeptrack/plugin-api/analysis';
 import eventNotePng from '@public/img/icons/event-note.png';
-import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, normalizePassRows, trackRaeFailure } from './best-pass-calculator';
+import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import './best-pass.css';
 
 /** Inputs and running result shared by the per-satellite search steps. */
@@ -205,10 +211,10 @@ export class BestPassPlugin extends KeepTrackPlugin {
     }
 
     const sats = satsEl.value;
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (!sensorManagerInstance.isSensorSelected()) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorRequired' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorRequired' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
 
       return;
     }
@@ -229,7 +235,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
    * each carrying the sensor the search ran from.
    */
   protected emitActionUsed_(sats: string, sensor: DetailedSensor | null): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const sensorId = sensor?.objName ?? sensor?.name;
     const seen = new Set<number>();
 
@@ -255,10 +261,9 @@ export class BestPassPlugin extends KeepTrackPlugin {
       return;
     }
 
-    ServiceLocator.getUiManager().toast(
-      t7e('plugins.BestPassPlugin.errorMsgs.ResultsTruncated' as Parameters<typeof t7e>[0]).replace('{limit}', DEFAULT_MAX_RESULTS.toString()),
-      ToastMsgType.caution
-    );
+    keepTrackApi
+      .getUiManager()
+      .toast(t7e('plugins.BestPassPlugin.errorMsgs.ResultsTruncated' as Parameters<typeof t7e>[0]).replace('{limit}', DEFAULT_MAX_RESULTS.toString()), ToastMsgType.caution);
   }
 
   protected static updateSensorButton_(sensor: DetailedSensor | string): void {
@@ -317,13 +322,13 @@ export class BestPassPlugin extends KeepTrackPlugin {
     const sensors = this.getSearchSensors_(sensor).filter(BestPassPlugin.isUsableSensor_);
 
     if (sensors.length === 0) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorFormatError' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorFormatError' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
 
       return [];
     }
 
     const satArray = sats.replace(/ /gu, ',').split(',');
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const deps = this.buildBestPassDeps_();
     const options: BestPassOptions = { lengthDays: this.looksLength_, intervalSec: this.looksInterval_, includeClippedPasses: true };
     const passes: lookanglesRow[] = [];
@@ -399,8 +404,8 @@ export class BestPassPlugin extends KeepTrackPlugin {
 
   /** Assembles the application-state dependencies the pure calculator needs. */
   protected buildBestPassDeps_(): BestPassDeps {
-    const timeManager = ServiceLocator.getTimeManager();
-    const scene = ServiceLocator.getScene();
+    const timeManager = keepTrackApi.getTimeManager();
+    const scene = keepTrackApi.getScene();
 
     return {
       baseTimeMs: timeManager.simulationTimeObj.getTime(),

@@ -24,7 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { withBrandComment } from '@app/engine/utils/branding';
+import { withBrandComment } from '@keeptrack/plugin-api';
 import { Satellite } from '@ootk/src/main';
 import { saveAs } from 'file-saver';
 

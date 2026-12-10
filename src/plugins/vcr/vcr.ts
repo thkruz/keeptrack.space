@@ -1,20 +1,26 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { userActionGate } from '@app/engine/core/user-action-gate';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { ICommandPaletteCapable, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  ServiceLocator,
+  TOP_NAV_WRAPPER_ID,
+  TOP_RIGHT_NAV_ID,
+  ToastMsgType,
+  t7e,
+  userActionGate,
+} from '@keeptrack/plugin-api';
+import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
 import fastForwardPng from '@public/img/icons/fast-forward.png';
 import pausePng from '@public/img/icons/pause.png';
 import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ScenarioData } from '../scenario-management/scenario-management';
-import { TopMenu } from '../top-menu/top-menu';
 import './vcr.css';
 
 // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
@@ -37,8 +43,8 @@ const closeVcrPopover = () => {
   vcr.classList.remove('vcr-popover-open');
   if (vcr.dataset.vcrHome) {
     delete vcr.dataset.vcrHome;
-    const navRight = document.getElementById(TopMenu.TOP_RIGHT_ID);
-    const navWrapper = document.getElementById(TopMenu.NAV_WRAPPER_ID);
+    const navRight = document.getElementById(TOP_RIGHT_NAV_ID);
+    const navWrapper = document.getElementById(TOP_NAV_WRAPPER_ID);
 
     if (navRight?.parentElement) {
       navRight.before(vcr);
@@ -126,7 +132,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
         keywords: [...keywords, 'now'],
         callback: () => {
           if (this.verifyTimeControl() && userActionGate.allowTime({ timeMs: Date.now() })) {
-            ServiceLocator.getTimeManager().changeSimulationTime(Date.now());
+            keepTrackApi.getTimeManager().changeSimulationTime(Date.now());
           }
         },
       },
@@ -136,8 +142,8 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   addHtml(): void {
     super.addHtml();
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
-      const navWrapper = getEl(TopMenu.NAV_WRAPPER_ID);
-      const navRight = getEl(TopMenu.TOP_RIGHT_ID);
+      const navWrapper = getEl(TOP_NAV_WRAPPER_ID);
+      const navRight = getEl(TOP_RIGHT_NAV_ID);
 
       if (navWrapper) {
         const vcrEl = document.createElement('div');
@@ -213,10 +219,10 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   verifyTimeControl(): boolean {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!timeManager.isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return false;
     }
@@ -229,10 +235,10 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (this.isAtScenarioEnd_(timeManager)) {
-      ServiceLocator.getUiManager().toast(t7e('VcrPlugin.endOfScenario'), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('VcrPlugin.endOfScenario'), ToastMsgType.caution, true);
 
       return;
     }
@@ -255,7 +261,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!userActionGate.allowTime({ rate: this.isRewinding ? 1 : -this.forwardRewindSpeed })) {
       return;
@@ -280,7 +286,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (!userActionGate.allowTime({ rate: this.isFastForwarding ? 1 : this.forwardRewindSpeed })) {
       return;
@@ -329,7 +335,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     this.playPauseBtn_.classList.remove('bmenu-item-help');
 
@@ -370,7 +376,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private onStaticOffsetChanged_(): void {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const scenarioEndTime = this.scenario_?.endTime?.getTime() ?? -Infinity;
 
     if (scenarioEndTime >= timeManager.simulationTimeObj.getTime()) {
@@ -379,7 +385,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private onPropRateChanged_(propRate?: number): void {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
 
     propRate ??= timeManager.propRate;
 

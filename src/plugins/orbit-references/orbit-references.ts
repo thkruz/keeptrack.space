@@ -1,20 +1,11 @@
-import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { StringifiedNumber } from '@app/engine/math/sat-math';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { BaseObject, FormatTle, Satellite, Tle } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
+import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, showEl, t7e } from '@keeptrack/plugin-api';
+import type { StringifiedNumber } from '@keeptrack/plugin-api/analysis';
+import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 
 export class OrbitReferences extends KeepTrackPlugin {
   readonly id = 'OrbitReferences';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
 
   doOnce = false;
   isReferenceSatsActive = false;
@@ -71,7 +62,7 @@ export class OrbitReferences extends KeepTrackPlugin {
   }
 
   orbitReferencesLinkClick() {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     // Determine which satellite is selected
     const sat = catalogManagerInstance.getSat(FocusTarget.getInstance().primaryId);
@@ -128,7 +119,7 @@ export class OrbitReferences extends KeepTrackPlugin {
 
     // Remove the last comma
     searchStr = searchStr.slice(0, -1);
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     uiManagerInstance.doSearch(searchStr);
 

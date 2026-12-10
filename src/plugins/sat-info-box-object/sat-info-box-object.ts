@@ -1,29 +1,32 @@
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  type ISettingsContribution,
+  type ISettingsMultiContributor,
+  isCurrentSelection,
+  KeepTrackPlugin,
+  keepTrackApi,
+  openColorbox,
+  SettingsManager,
+  showEl,
+  t7e,
+  writeHtmlIfChanged,
+} from '@keeptrack/plugin-api';
+
 /* eslint-disable max-lines */
 
-import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { SensorMath } from '@app/app/sensors/sensor-math';
-import { StringExtractor } from '@app/app/ui/string-extractor';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/engine/math/rcs-estimator';
-import { estimateStdMagWithSource, StdMagWithSource } from '@app/engine/math/std-mag-estimator';
-import { MissileObject } from '@app/engine/objects/MissileObject';
-import type { ISettingsContribution, ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { SettingsManager } from '@app/settings/settings';
-import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
+import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath, type StdMagWithSource } from '@keeptrack/plugin-api/analysis';
+import { type FlagSource, MissileObject, resolveFlagKey, StringExtractor } from '@keeptrack/plugin-api/catalog';
+import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 /** RCS (m^2) to dBsm; NaN for non-positive input (ootk throws). */
 const rcsToDbsm_ = (rcs: number): number => (rcs > 0 ? pow2db(rcs) : Number.NaN);
@@ -113,13 +116,13 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj?: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.scheduleObjectData_(obj);
       }
     });
     EventBus.getInstance().on(EventBusEvent.setSecondarySat, this.updateSecondaryVisibility_.bind(this));
     EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.refreshApparentMag_(obj);
       }
     });
@@ -328,7 +331,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (revision !== this.objectDataRevision_ || !SatInfoBox.isCurrentSelection(obj)) {
+        if (revision !== this.objectDataRevision_ || !isCurrentSelection(obj)) {
           return;
         }
         this.updateObjectData_(obj);
@@ -424,7 +427,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     if (!sensorManager.isSensorSelected()) {
       appMagRow.style.display = 'none';
@@ -454,8 +457,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     try {
-      const timeManager = ServiceLocator.getTimeManager();
-      const sun = ServiceLocator.getScene().sun;
+      const timeManager = keepTrackApi.getTimeManager();
+      const sun = keepTrackApi.getScene().sun;
       const reading = SensorMath.getVisMagReading(sat, sensor, timeManager.simulationTimeObj, sun, intrinsicOverride);
 
       writeHtmlIfChanged(
@@ -697,7 +700,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   private rcsStatsCache_: { objectCache: unknown; count: number; stats: ReturnType<typeof buildCatalogRcsStats> } | null = null;
 
   private getRcsStats_() {
-    const catalog = ServiceLocator.getCatalogManager();
+    const catalog = keepTrackApi.getCatalogManager();
     const cache = this.rcsStatsCache_;
 
     if (cache && cache.objectCache === catalog.objectCache && cache.count === catalog.numSatellites) {

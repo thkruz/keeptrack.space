@@ -22,35 +22,47 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import type { BurnSummary, MissionImpact, ScreeningDiff } from '@app/engine/conjunction/analysis-state';
-import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMath, SunStatus } from '@app/engine/math/sat-math';
-import { MissileObject } from '@app/engine/objects/MissileObject';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
+import {
+  createBrandedCsvBlob,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  refreshMaterialSelect,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
+import {
+  BestPassDeps,
+  type BurnSummary,
+  findPassesForSat,
+  findPassPeakMs,
+  type MissionImpact,
+  PRIMARY_HARD_BODY_RADIUS_KM,
+  refinePeakMs,
+  SatMath,
+  type ScreeningDiff,
+  SECONDARY_HARD_BODY_RADIUS_KM,
+  SunStatus,
+  uncertaintyParentOf,
+} from '@keeptrack/plugin-api/analysis';
+import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
-
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { BestPassDeps, findPassesForSat } from '../best-pass/best-pass-calculator';
-import { DebrisScreening } from '../debris-screening/debris-screening';
+import { Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { applyBatchCap, BATCH_MAX_ROWS, BatchObjectResult, BatchSource, batchTableToCsv, mergeBatchTables, resolveBatchIds, runChunked } from './batch-report-core';
 import {
   AnalysisEnv,
@@ -308,7 +320,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** Catalog ids of the current search results (empty when there are none). */
   private searchIds_(): number[] {
     try {
-      return [...(ServiceLocator.getUiManager().searchManager.getLastResultGroup()?.ids ?? [])];
+      return [...(keepTrackApi.getUiManager().searchManager.getLastResultGroup()?.ids ?? [])];
     } catch {
       return [];
     }
@@ -380,7 +392,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
     this.isBatchRunning_ = true;
     this.batchCancelled_ = false;
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const generatedAt = this.getStartTime_();
 
     try {
@@ -521,7 +533,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
           if (!target || !ReportsPlugin.isReportSupported_(report, target) || ReportsPlugin.safeReason_(report, target) !== null) {
             return false;
           }
-          if (report.requiresSensor && !ServiceLocator.getSensorManager().isSensorSelected()) {
+          if (report.requiresSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
             return false;
           }
 
@@ -766,7 +778,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const limitNote = getEl('reports-limit-note', true);
 
     if (limitNote) {
-      const sensor = hasSensor ? ServiceLocator.getSensorManager().currentSensors[0] : null;
+      const sensor = hasSensor ? keepTrackApi.getSensorManager().currentSensors[0] : null;
 
       limitNote.textContent = sensor
         ? l('sensorLimitNote')
@@ -801,7 +813,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   private static isSensorSelectedSafe_(): boolean {
     try {
-      return ServiceLocator.getSensorManager().isSensorSelected();
+      return keepTrackApi.getSensorManager().isSensorSelected();
     } catch {
       return false;
     }
@@ -1079,7 +1091,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Selected sensors the report does not cover: the other primaries plus every secondary sensor. */
   static otherSensorCount_(): number {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     return Math.max(0, (sensorManager.currentSensors?.length ?? 0) - 1) + (sensorManager.secondarySensors?.length ?? 0);
   }
@@ -1090,7 +1102,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
    * `continuous` window spanning the whole interval instead of an empty table.
    */
   protected findReportPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const satrec = ServiceLocator.getCatalogManager().calcSatrec(sat);
+    const satrec = keepTrackApi.getCatalogManager().calcSatrec(sat);
     const sampleAt = (date: Date) => {
       const rae = SatMath.getRae(date, satrec, sensor, true);
 
@@ -1142,9 +1154,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Finds in-view passes via the shared best-pass finder, mapping rows to {@link ReportPass}. */
   protected findPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const satrec = catalogManager.calcSatrec(sat);
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
     const deps: BestPassDeps = {
       baseTimeMs: opts.startTime.getTime(),
       getRae: (date, sr, sen) => SatMath.getRae(date, sr, sen),
@@ -1206,7 +1218,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
       return null;
     }
 
-    const sunPosArr = ServiceLocator.getScene().sun.getEci(date);
+    const sunPosArr = keepTrackApi.getScene().sun.getEci(date);
     const sunPos = { x: sunPosArr[0], y: sunPosArr[1], z: sunPosArr[2] } as TemeVec3<Kilometers>;
     const status = SatMath.calculateIsInSun(stateVector, sunPos);
     const sunAngleDeg = SatMath.sunSatEarthAngle(stateVector.position, sunPos);
@@ -1371,8 +1383,8 @@ export class ReportsPlugin extends KeepTrackPlugin {
       wallClock: new Date(),
       appVersion: __VERSION__,
       covarianceConfidenceLevel: typeof k === 'number' ? k : 1,
-      primaryHardBodyRadiusKm: DebrisScreening.PRIMARY_HARD_BODY_RADIUS_KM,
-      secondaryHardBodyRadiusKm: DebrisScreening.SECONDARY_HARD_BODY_RADIUS_KM,
+      primaryHardBodyRadiusKm: PRIMARY_HARD_BODY_RADIUS_KM,
+      secondaryHardBodyRadiusKm: SECONDARY_HARD_BODY_RADIUS_KM,
     };
   }
 
@@ -1491,7 +1503,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const ids = new Set<string>([parentScc, ...analystSccs]);
 
     try {
-      for (const obj of ServiceLocator.getCatalogManager().objectCache) {
+      for (const obj of keepTrackApi.getCatalogManager().objectCache) {
         if (obj instanceof Satellite && obj.sccNum && analystParentSccNum(obj) === parentScc) {
           ids.add(obj.sccNum);
         }
@@ -1545,7 +1557,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** Looks up a TLE-backed catalog object by NORAD number. */
   protected findSatellite_(scc: string): Satellite | null {
     try {
-      const catalogManager = ServiceLocator.getCatalogManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
       const id = catalogManager.sccNum2Id(scc);
 
       if (id === null || id === -1) {
@@ -1573,7 +1585,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** The selected sensor, without the "select a sensor" toast. */
   private getSelectedSensorQuiet_(): DetailedSensor | null {
     try {
-      const sensorManager = ServiceLocator.getSensorManager();
+      const sensorManager = keepTrackApi.getSensorManager();
 
       return sensorManager.isSensorSelected() ? (sensorManager.currentSensors[0] ?? null) : null;
     } catch {
@@ -1651,7 +1663,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getStartTime_(): Date {
-    const time = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const time = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     // Whole seconds: the report Date prints them (the tables round to the minute in buildContext_).
     time.setMilliseconds(0);
@@ -1672,7 +1684,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getSensor_(): DetailedSensor | null {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     if (!sensorManager.isSensorSelected()) {
       errorManagerInstance.warn(t7e('errorMsgs.SelectSensorFirst'));

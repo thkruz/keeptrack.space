@@ -1,27 +1,27 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import {
-  IHelpConfig,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingQualityRule,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
-import { GraphicsSettings } from '@app/settings/graphics-settings';
-import { OrbitalSettings } from '@app/settings/orbital-settings';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  GraphicsSettings,
+  getEl,
+  html,
+  type IHelpConfig,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingQualityRule,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  OrbitalSettings,
+  PluginRegistry,
+  SettingsManager,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
@@ -201,7 +201,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
    * then the menu re-renders once.
    */
   selectQualityLevel(level: GraphicsQualityLevel): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       applyQualityLevel(level, this.allControls_());
@@ -214,7 +214,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Restore every setting this menu owns to its default, in one batch. */
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       this.resetOwnSettings_();
@@ -253,7 +253,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     return [
       this.boolToggle_('dimOrbitInEclipse', 'isDrawOrbitEclipse', {
         quality: { minLevel: 'low' },
-        apply: () => ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged(),
+        apply: () => keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged(),
       }),
       this.numberControl_(
         'orbitEclipseAlpha',
@@ -263,7 +263,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         () => settingsManager.orbitEclipseAlpha,
         (next) => {
           settingsManager.orbitEclipseAlpha = next;
-          ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged();
+          keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged();
         }
       ),
       this.numberControl_(
@@ -274,7 +274,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         () => settingsManager.orbitFadeFactor,
         (next) => {
           settingsManager.orbitFadeFactor = next;
-          ServiceLocator.getOrbitManager()?.orbitFadeSettingChanged();
+          keepTrackApi.getOrbitManager()?.orbitFadeSettingChanged();
         }
       ),
     ];
@@ -381,7 +381,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */
   protected requestEarthInit_(): void {
-    ServiceLocator.getScene()?.earth?.init();
+    keepTrackApi.getScene()?.earth?.init();
   }
 
   // ---------------------------------------------------------------------------

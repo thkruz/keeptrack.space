@@ -1,11 +1,14 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { type TranslationKey, t7e } from '@app/engine/locales/keys';
-import { isThisNode } from '@app/engine/utils/isThisNode';
-import { KeepTrackPlugin } from '../engine/plugins/base-plugin';
-import { errorManagerInstance } from '../engine/utils/errorManager';
-import { getEl } from '../engine/utils/get-el';
-import type { KeepTrackPluginsConfiguration } from './keeptrack-plugins-configuration';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  isThisNode,
+  KeepTrackPlugin,
+  type KeepTrackPluginsConfiguration,
+  type TranslationKey,
+  t7e,
+} from '@keeptrack/plugin-api';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 

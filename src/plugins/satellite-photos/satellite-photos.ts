@@ -1,22 +1,29 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  openColorbox,
+  SatSelection,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { lat2pitch, lon2yaw } from '@keeptrack/plugin-api/analysis';
 import satellitePng from '@public/img/icons/satellite.png';
+import { Degrees } from 'ootk';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface DiscvrResponse {
   centroid_coordinates: {
@@ -183,16 +190,16 @@ export class SatellitePhotos extends KeepTrackPlugin {
   // =========================================================================
 
   private loadSource_(source: ImagerySource, bustCache = false): void {
-    const timeManager = ServiceLocator.getTimeManager();
-    const uiManager = ServiceLocator.getUiManager();
-    const camera = ServiceLocator.getMainCamera();
+    const timeManager = keepTrackApi.getTimeManager();
+    const uiManager = keepTrackApi.getUiManager();
+    const camera = keepTrackApi.getMainCamera();
     const result = source.buildImage(timeManager.simulationTimeObj, Date.now());
 
     this.lastSource_ = source;
     uiManager.searchManager.hideResults();
 
     if (source.sccNum !== null) {
-      const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
+      const id = keepTrackApi.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
 
       SatSelection.getInstance().select(id);
     }

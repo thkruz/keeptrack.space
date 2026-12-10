@@ -1,4 +1,4 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
+import { ToastMsgType } from '@keeptrack/plugin-api';
 import { Degrees, Kilometers } from '@ootk/src/main';
 
 /**

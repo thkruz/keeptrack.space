@@ -18,7 +18,7 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/testing)?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/[\w./-]+)?|ootk|vitest|\.\.?\/.*)$/u;
 
 const BIOME_CONFIG_DIR = resolve(REPO_ROOT, 'biome-plugins', 'plugin-api');
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/u;
@@ -72,7 +72,7 @@ const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
   { match: /engine\/utils\/colorbox$/u, hint: `openColorbox, closeColorbox from ${FACADE}` },
   { match: /engine\/utils\/saveVariable$/u, hint: `saveCsv, saveXlsx, saveVariable, copyTsvToClipboard from ${FACADE}` },
   { match: /engine\/utils\/errorManager$/u, hint: `errorManagerInstance from ${FACADE}` },
-  { match: /persistence(?:-manager|\/.*)?$/u, hint: `createPluginStorage(configKey) from ${FACADE}` },
+  { match: /persistence(?:-manager|\/.*)?$/u, hint: `createPluginStorage(configKey) from ${FACADE}, or PersistenceManager and StorageKey from '@keeptrack/plugin-api/storage'` },
   { match: /locales\/keys$/u, hint: `t7e, or pluginT7e(configKey) for your own keys, from ${FACADE}` },
   { match: /settings\/settings$/u, hint: `settingsManager from ${FACADE}` },
   { match: /select-sat-manager(?:\/.*)?$/u, hint: `getSelectedSat, selectSat, selectSatByNorad, isCurrentSelection from ${FACADE}` },

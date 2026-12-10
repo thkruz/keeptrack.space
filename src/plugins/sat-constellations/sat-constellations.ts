@@ -1,21 +1,28 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
-import { GroupType } from '@app/app/data/object-group';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { settingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISecondaryMenuConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import categoryPng from '@public/img/icons/category.png';
+import { Satellite } from 'ootk';
 import './sat-constellations.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface ConstellationStats {
   count: number;
@@ -155,8 +162,8 @@ export class SatConstellations extends KeepTrackPlugin {
     if (!this.selectedGroupName_) {
       return;
     }
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
@@ -360,7 +367,7 @@ export class SatConstellations extends KeepTrackPlugin {
   // ── Private: Constellation Selection ────────────────────────────────
 
   private constellationMenuClick_(groupName: string, skipCloseMenus = false): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
 
     if (typeof groupManagerInstance === 'undefined') {
       return;
@@ -391,7 +398,7 @@ export class SatConstellations extends KeepTrackPlugin {
    * uncreated (so the caller throws) when the name is unknown.
    */
   private createConstellationGroup_(groupName: string): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
 
     const regexDef = SatConstellations.REGEX_GROUP_DEFS_[groupName];
 
@@ -429,7 +436,7 @@ export class SatConstellations extends KeepTrackPlugin {
    * membership is computed from the catalog rather than a static name pattern.
    */
   private computedConstellationIds_(groupName: string): string[] | null {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const slm = catalogManagerInstance.satLinkManager;
 
     switch (groupName) {
@@ -448,8 +455,8 @@ export class SatConstellations extends KeepTrackPlugin {
     if (typeof groupName === 'undefined') {
       return;
     }
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
 
     if (typeof groupManagerInstance.groupList[groupName] === 'undefined') {
       throw new Error(`Unknown group name: ${groupName}`);
@@ -462,13 +469,13 @@ export class SatConstellations extends KeepTrackPlugin {
     const sats = groupManagerInstance.groupList[groupName].ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
     if (sats.length === 0) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.SatConstellations.errorMsgs.ConstellationEmpty' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.SatConstellations.errorMsgs.ConstellationEmpty' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
     }
 
     this.updateSearchBar_(sats);
 
     if (!skipCloseMenus && settingsManager.isMobileModeEnabled) {
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      const uiManagerInstance = keepTrackApi.getUiManager();
 
       uiManagerInstance.searchManager.closeSearch();
       uiManagerInstance.hideSideMenus();
@@ -486,8 +493,8 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
     const group = groupManagerInstance.groupList[groupName];
 
     if (!group) {
@@ -656,8 +663,8 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
@@ -778,7 +785,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     const sccNums = sats.map((sat) => sat.sccNum).join(',');
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     // doSearch sets the input's value itself and emits searchUpdated with
     // this exact string, which the listener above uses to tell our own

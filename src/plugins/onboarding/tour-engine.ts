@@ -1,8 +1,4 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { settingsManager } from '@app/settings/settings';
+import { EventBus, EventBusEvent, escapeHtml, keepTrackApi, settingsManager } from '@keeptrack/plugin-api';
 
 export type StepExitReason = 'next' | 'back' | 'action' | 'skip' | 'button' | 'missing-target';
 
@@ -506,7 +502,7 @@ export class TourEngine {
     this.rootEl_.classList.toggle('kt-tour-card-mode', this.isCardStep_(step));
     this.popoverEl_.setAttribute('aria-modal', String(this.isCardStep_(step)));
     if (this.isCardStep_(step)) {
-      ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
+      keepTrackApi.getInputManager()?.keyboard?.keyStates.clear();
     }
     this.wireButtons_(step);
     this.position_(step, true);

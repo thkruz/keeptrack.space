@@ -3,6 +3,10 @@
 // Applies to files under src/plugins-external/ (scoped by $filename). Allowed
 // module specifiers:
 //   - @keeptrack/plugin-api           the public plugin facade
+//   - @keeptrack/plugin-api/storage   persisted settings (PersistenceManager, StorageKey)
+//   - @keeptrack/plugin-api/catalog   catalog objects and data (CatalogManager, sensors, groups)
+//   - @keeptrack/plugin-api/analysis  orbital maths and analysis (SatMath, SensorMath, conjunction)
+//   - @keeptrack/plugin-api/rendering WebGL building blocks (experimental: Scene, DepthManager, CustomMesh, lines)
 //   - @keeptrack/plugin-api/testing   the unit-test kit (tests only, by convention)
 //   - ootk                            the public astrodynamics package
 //   - vitest                          the test runner
@@ -22,7 +26,7 @@ or {
     `import($source)`
 } where {
     $filename <: r".*plugins-external.*",
-    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/testing)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
+    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/[A-Za-z0-9_./-]+)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
     register_diagnostic(
         span = $source,
         message = "External plugins may import only @keeptrack/plugin-api, @keeptrack/plugin-api/testing, ootk, vitest, and their own relative files.",

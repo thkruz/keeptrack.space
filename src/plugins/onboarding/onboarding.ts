@@ -1,24 +1,25 @@
-import { getPresetOpenGroups } from '@app/app/ui/drawer-presets';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IHelpConfig,
-  ISettingsContribution,
-  ISettingsContributor,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { trackEvent } from '@app/engine/utils/analytics';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { toast } from '@app/plugin-api';
-import { settingsManager } from '@app/settings/settings';
+  adviceManagerInstance,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  getPresetOpenGroups,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  settingsManager,
+  ToastMsgType,
+  toast,
+  trackEvent,
+} from '@keeptrack/plugin-api';
 import checkCirclePng from '@public/img/icons/check-circle.png';
 import type { User } from '@supabase/supabase-js';
 import { buildBasicsRecapHtml } from './basics-recap';
@@ -336,7 +337,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
    * toggled themselves keep their state; clearing the role restores the app default.
    */
   private applyDrawerPreset_(): void {
-    ServiceLocator.getUiManager()?.pluginDrawer?.setDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
+    keepTrackApi.getUiManager()?.pluginDrawer?.setDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
   }
 
   private startWelcome_(): void {
@@ -858,7 +859,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
-    ServiceLocator.getUiManager()?.pluginDrawer?.close();
+    keepTrackApi.getUiManager()?.pluginDrawer?.close();
 
     if (this.needsMissionLogin_(mission)) {
       this.showMissionLogin_(mission);
@@ -970,11 +971,11 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
   private wireChecklistMenu_(): void {
     getEl('onboarding-restart-tour', true)?.addEventListener('click', () => {
-      ServiceLocator.getUiManager()?.hideSideMenus();
+      keepTrackApi.getUiManager()?.hideSideMenus();
       this.restartTour();
     });
     getEl('onboarding-start-power', true)?.addEventListener('click', () => {
-      ServiceLocator.getUiManager()?.hideSideMenus();
+      keepTrackApi.getUiManager()?.hideSideMenus();
       this.startPowerTour(true);
     });
     getEl('onboarding-restore-card', true)?.addEventListener('click', () => {
@@ -989,7 +990,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     this.card_?.render();
     this.renderChecklistMenu_();
     this.track_('onboarding_card_restored');
-    ServiceLocator.getUiManager()?.hideSideMenus();
+    keepTrackApi.getUiManager()?.hideSideMenus();
     openDrawer();
   }
 
@@ -1021,7 +1022,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
         const missionId = (el as HTMLElement).dataset.missionId;
 
         if (missionId) {
-          ServiceLocator.getUiManager()?.hideSideMenus();
+          keepTrackApi.getUiManager()?.hideSideMenus();
           this.launchMission_(missionId);
         }
       });

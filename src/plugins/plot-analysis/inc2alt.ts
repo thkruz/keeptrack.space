@@ -1,17 +1,23 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  escapeHtml,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import waterfall2Png from '@public/img/icons/waterfall2.png';
 import * as echarts from 'echarts';
+import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
 import './inc2alt.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 // Constellation detection patterns
 const CONSTELLATION_PATTERNS: { name: string; regex: RegExp }[] = [
@@ -508,8 +514,8 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       Other: [],
     };
 
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const now = ServiceLocator.getTimeManager().simulationTimeObj;
+    const catalogManager = keepTrackApi.getCatalogManager();
+    const now = keepTrackApi.getTimeManager().simulationTimeObj;
     const filters = this.currentFilters_;
     const allowedTypes = Inc2AltPlots.buildAllowedTypes_(filters);
 

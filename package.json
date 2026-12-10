@@ -52,6 +52,7 @@
     "lint": "biome check ./src && node scripts/check-innerhtml.mjs",
     "lint:fix": "biome check --write ./src",
     "check:engine-boundary": "node scripts/check-engine-boundary.mjs",
+    "check:plugin-api-boundary": "node scripts/check-plugin-api-boundary.mjs",
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",

@@ -1,22 +1,30 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { settingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  hideAsyncIndicator,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  settingsManager,
+  showAsyncIndicator,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
+import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
@@ -237,7 +245,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
         return;
       }
 
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
       this.loadFromQueryParam_(queryParam);
     });
@@ -278,7 +286,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const catalog = KEEPTRACK_CATALOGS[mode];
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
@@ -340,7 +348,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
 
@@ -419,7 +427,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
   /** Empties #search and its result rows without closing the side menus (closeSearch would). */
   private clearSearch_(): void {
-    const searchManager = ServiceLocator.getUiManager().searchManager;
+    const searchManager = keepTrackApi.getUiManager().searchManager;
     const searchInput = getEl('search', true) as HTMLInputElement | null;
 
     if (searchInput) {
@@ -571,7 +579,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
 
     this.cachedCatalog_ = [];
 

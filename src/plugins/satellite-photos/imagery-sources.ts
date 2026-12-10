@@ -9,6 +9,7 @@
  * a single entry in {@link IMAGERY_SOURCES}.
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees } from '@ootk/src/main';
 
 const MINUTE_MS = 60 * 1000;

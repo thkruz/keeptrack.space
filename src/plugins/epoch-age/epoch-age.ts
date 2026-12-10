@@ -1,14 +1,17 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { KeepTrack } from '@app/keeptrack';
-import { SettingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import {
+  EventBus,
+  EventBusEvent,
+  getContainerRoot,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SatSelection,
+  SettingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { Satellite } from 'ootk';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
 import './epoch-age.css';
 
@@ -88,7 +91,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
 
-    const days = sat.ageOfElset(ServiceLocator.getTimeManager().simulationTimeObj, 'days');
+    const days = sat.ageOfElset(keepTrackApi.getTimeManager().simulationTimeObj, 'days');
     const level = ageLevel(days);
 
     this.maybeToast_(sat, level);
@@ -117,7 +120,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
     this.toastedSccNums_.add(sat.sccNum);
-    ServiceLocator.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
+    keepTrackApi.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
   }
 
   private updateTicker_(propRate: number): void {
@@ -145,7 +148,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
      * root sits in a higher stacking context than every side menu, so z-index could never put the
      * menus above it (#204).
      */
-    (document.getElementById('ui-wrapper') ?? KeepTrack.getInstance().containerRoot).appendChild(badge);
+    (document.getElementById('ui-wrapper') ?? getContainerRoot()).appendChild(badge);
     this.badge_ = badge;
     this.watchMenus_();
     this.refresh();

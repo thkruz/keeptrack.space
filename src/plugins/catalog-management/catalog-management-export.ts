@@ -24,7 +24,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { withBrandComment } from '@app/engine/utils/branding';
+import { withBrandComment } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Satellite } from '@ootk/src/main';
 import { saveAs } from 'file-saver';
 

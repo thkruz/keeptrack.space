@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 
-// The global setup replaces Materialize with plain objects; the styled control needs the real Dropdown.
-vi.mock('@materializecss/materialize', async (importOriginal) => importOriginal());
+// The global setup replaces KtDropdown with a plain object; the styled control needs the real KtDropdown.
+vi.mock('@app/engine/ui/kt-dropdown', async (importOriginal) => importOriginal());
 
 /*
- * The setup file imports settings, which pulls this module in with the mocked Materialize. Reload it so it binds to
+ * The setup file imports settings, which pulls this module in with the mocked KtDropdown. Reload it so it binds to
  * the real Dropdown.
  */
 type MaterialSelectModule = typeof import('@app/engine/ui/material-select');

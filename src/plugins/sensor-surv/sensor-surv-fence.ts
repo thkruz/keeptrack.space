@@ -19,14 +19,18 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  FeatureProviders,
+  type IBottomIconConfig,
+  IconPlacement,
+  KeepTrackPlugin,
+  MenuMode,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import fencePng from '@public/img/icons/fence.png';
 
 export class SensorSurvFence extends KeepTrackPlugin {
@@ -96,6 +100,7 @@ export class SensorSurvFence extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SensorSurvFence: SensorSurvFence;

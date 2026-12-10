@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { DetailedSensor } from '@keeptrack/plugin-api';
 import {
   ClassicalElements,
   DEG2RAD,
@@ -16,6 +16,7 @@ import {
   rae2ecef,
   TEME,
   Vector3D,
+  // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 } from '@ootk/src/main';
 
 /** Coordinate frames the calculator can convert between. */

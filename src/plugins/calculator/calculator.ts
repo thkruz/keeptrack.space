@@ -1,20 +1,24 @@
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { appendTextBrandFooter } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from '@ootk/src/main';
+import {
+  appendTextBrandFooter,
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 import calculatorPng from '@public/img/icons/calculator.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from 'ootk';
 import {
   CARTESIAN_FRAMES,
   ConversionContext,
@@ -438,7 +442,7 @@ export class Calculator extends KeepTrackPlugin {
     const sensorInput = getEl('calc-in-sensor', true) as HTMLInputElement | null;
 
     if (sensorInput) {
-      const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
       sensorInput.value = sensor?.name ?? l('msgs.noSensorSelected');
     }
@@ -555,8 +559,8 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private buildContext_(epoch: EpochUTC): ConversionContext {
-    const timeManager = ServiceLocator.getTimeManager();
-    const rawSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const timeManager = keepTrackApi.getTimeManager();
+    const rawSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     return {
       epoch,
@@ -570,7 +574,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private convert_(): void {
     try {
-      const timeManager = ServiceLocator.getTimeManager();
+      const timeManager = keepTrackApi.getTimeManager();
       const epoch = EpochUTC.fromDateTime(timeManager.simulationTimeObj);
       const values = this.readInputs_(this.currentInputFrame_);
       const validationError = validateFrameInput(this.currentInputFrame_, values);
@@ -663,7 +667,7 @@ export class Calculator extends KeepTrackPlugin {
     }
 
     this.lastRae_ = { rng: rae.range, az: rae.az, el: rae.el } as RaeVec3<Kilometers, Degrees>;
-    this.sensorUsedInCalculation_ = this.buildContext_(EpochUTC.fromDateTime(ServiceLocator.getTimeManager().simulationTimeObj)).sensor ?? null;
+    this.sensorUsedInCalculation_ = this.buildContext_(EpochUTC.fromDateTime(keepTrackApi.getTimeManager().simulationTimeObj)).sensor ?? null;
 
     set('rae-sensor', rae.sensorName);
     set('rae-r', fmt(rae.range));
@@ -760,7 +764,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private copyText_(text: string): void {
     navigator.clipboard?.writeText(text).then(
-      () => ServiceLocator.getUiManager().toast(l('msgs.copied'), ToastMsgType.normal),
+      () => keepTrackApi.getUiManager().toast(l('msgs.copied'), ToastMsgType.normal),
       () => errorManagerInstance.warn(l('errorMsgs.copyFailed'))
     );
   }
@@ -774,7 +778,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    ServiceLocator.getLineManager().createSensorToRae(this.sensorUsedInCalculation_, this.lastRae_);
+    keepTrackApi.getLineManager().createSensorToRae(this.sensorUsedInCalculation_, this.lastRae_);
   }
 
   // ── Load Selected Satellite ──
@@ -786,7 +790,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    const sat = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
+    const sat = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat || !sat.isSatellite()) {
       errorManagerInstance.warn(l('errorMsgs.notASatellite'));
@@ -794,7 +798,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const pv = (sat as Satellite).eci(timeManager.simulationTimeObj);
 
     if (!pv) {

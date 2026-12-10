@@ -8,6 +8,8 @@ import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE } from '@app/settings/p
 import { SettingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { vi } from 'vitest';
 
 describe('ThemeSwitcher', () => {
@@ -114,5 +116,27 @@ describe('ThemeSwitcher behaviour', () => {
     item.onClick?.();
     expect(settingsManager.theme).toBe('light');
     expect(item.text).toBeDefined();
+  });
+});
+
+describe('night vision canvas filter', () => {
+  const css = readFileSync(resolve(__dirname, '../../../../public/css/design-tokens.css'), 'utf8');
+
+  it('styles the WebGL canvas, flags and switch knobs only under the night-vision attribute', () => {
+    const rule = css.split('}').find((block) => block.includes('#keeptrack-canvas') && block.includes('night-vision'));
+
+    expect(rule).toBeDefined();
+    expect(rule).toContain(`html[${THEME_ATTRIBUTE}="night-vision"] #keeptrack-canvas`);
+    expect(rule).toContain('.country-flag');
+    expect(rule).toContain('.lever::after');
+    expect(rule).toContain('feColorMatrix');
+  });
+
+  it('toggling night vision on and off sets then restores the root attribute', () => {
+    applyTheme('graphite');
+    applyTheme('night-vision');
+    expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('night-vision');
+    applyTheme('graphite');
+    expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('graphite');
   });
 });

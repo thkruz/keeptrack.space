@@ -1,8 +1,8 @@
+import * as calculator from '@app/app/analysis/best-pass-calculator';
+import { type PassRae, trackRaeFailure } from '@app/app/analysis/best-pass-calculator';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { BestPassPlugin } from '@app/plugins/best-pass/best-pass';
-import * as calculator from '@app/plugins/best-pass/best-pass-calculator';
-import { type PassRae, trackRaeFailure } from '@app/plugins/best-pass/best-pass-calculator';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';

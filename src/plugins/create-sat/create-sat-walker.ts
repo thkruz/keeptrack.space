@@ -5,8 +5,8 @@
  * DOM-free so it can be unit-tested.
  */
 
-import { t7e } from '@app/engine/locales/keys';
-import { ConstellationGenerator, Degrees, Kilometers } from '@ootk/src/main';
+import { t7e } from '@keeptrack/plugin-api';
+import { ConstellationGenerator, Degrees, Kilometers } from 'ootk';
 import { dateToEpochFields, rawIntlDesFromTle, tleToElementFields } from './create-sat-orbits';
 import type { TleInputParams } from './create-sat-validation';
 

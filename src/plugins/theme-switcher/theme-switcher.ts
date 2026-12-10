@@ -1,10 +1,15 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle } from '@app/engine/plugins/core/plugin-capabilities';
-import { SettingsManager } from '@app/settings/settings';
-import { UI_THEME_IDS, UiThemeId } from '@app/settings/ui-settings';
+import {
+  EventBus,
+  EventBusEvent,
+  type ICommandPaletteCommand,
+  type IStatusBarItem,
+  type IStatusBarItemHandle,
+  KeepTrackPlugin,
+  SettingsManager,
+  t7e,
+  UI_THEME_IDS,
+  type UiThemeId,
+} from '@keeptrack/plugin-api';
 import { applyTheme, isThemeId, nextTheme } from './theme';
 
 /** Locale key suffix per theme. */

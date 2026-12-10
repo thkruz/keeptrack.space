@@ -1,24 +1,27 @@
-import { WatchlistStore } from '@app/app/data/watchlist-store';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
-import { shake } from '@app/engine/utils/shake';
-import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from '@ootk/src/main';
+import {
+  brandedCanvasDataUrl,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  readPositiveNumberInput,
+  SatSelection,
+  shake,
+  type TimeManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';
 
 interface Pass {
@@ -90,7 +93,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     }
 
     if (!this.hasSomethingToPlot_()) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.SatelliteTimeline.errorMsgs.addSatellitesOrSelect'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.SatelliteTimeline.errorMsgs.addSatellitesOrSelect'), ToastMsgType.caution);
       shake(getEl(this.bottomIconElementName));
       // Nothing to plot: refuse the open, as the no-sensor case does. The icon normally stays disabled (see
       // setBottomIconToEnabled) so the menu never opens; this covers an icon enabled before the list emptied.
@@ -126,7 +129,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   getDisabledReason(): string | null {
     // The missing sensor is explained by the base plugin first
-    if (!ServiceLocator.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
+    if (!keepTrackApi.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
       return null;
     }
 
@@ -187,7 +190,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const link = document.createElement('a');
 
     link.href = image;
-    link.download = `sensor-${ServiceLocator.getSensorManager().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
+    link.download = `sensor-${keepTrackApi.getSensorManager().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
     link.click();
   };
 
@@ -314,7 +317,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   updateTimeline(): void {
     try {
-      if (ServiceLocator.getSensorManager().isSensorSelected() === false) {
+      if (keepTrackApi.getSensorManager().isSensorSelected() === false) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -351,7 +354,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     for (let i = 0; i < durationInSeconds; i += this.angleCalculationInterval_) {
       // 5second Looks
       offset = i * 1000; // Offset in seconds (msec * 1000)
-      const now = ServiceLocator.getTimeManager().getOffsetTimeObj(offset);
+      const now = keepTrackApi.getTimeManager().getOffsetTimeObj(offset);
       const multiSitePass = SatelliteTimeline.propagateMultiSite(now, satellite.satrec, sensor);
 
       // Check if in FOV
@@ -385,7 +388,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   private calculatePasses_(): SatellitePasses[] {
     const satellitePasses: SatellitePasses[] = [];
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!sensor) {
       return satellitePasses;
@@ -394,7 +397,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const satellites = SatelliteTimeline.getTimelineSatelliteIds_();
 
     for (const sat of satellites) {
-      const satellite = ServiceLocator.getCatalogManager().getSat(sat);
+      const satellite = keepTrackApi.getCatalogManager().getSat(sat);
 
       if (!satellite) {
         continue;
@@ -558,7 +561,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
       // If the mouse is over a pass change the sensor
       if (drawEvent(mouseX, mouseY)) {
-        const timeManagerInstance = ServiceLocator.getTimeManager();
+        const timeManagerInstance = keepTrackApi.getTimeManager();
 
         timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
         timeManagerInstance.calculateSimulationTime();
@@ -609,7 +612,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const topOffset = 0; // Canvas is already offset from the top
     const width = this.canvas_.width * 0.75;
     const height = this.canvas_.height * 0.85;
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const startTime = timeManager.simulationTimeObj.getTime();
     const endTime = startTime + this.lengthOfLookAngles_ * 60 * 60 * 1000; // 24 hours from now
 

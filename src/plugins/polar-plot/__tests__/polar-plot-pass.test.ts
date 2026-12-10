@@ -1,5 +1,5 @@
+import * as bestPass from '@app/app/analysis/best-pass-calculator';
 import { lookanglesRow } from '@app/engine/core/interfaces';
-import * as bestPass from '@app/plugins/best-pass/best-pass-calculator';
 import { buildPolarPass, findPolarPasses, PolarSample, samplePassTrack } from '@app/plugins/polar-plot/polar-plot-pass';
 import { vi } from 'vitest';
 

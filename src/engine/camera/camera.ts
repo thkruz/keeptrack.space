@@ -444,7 +444,14 @@ export class Camera {
     const isZoomingOut = delta > 0;
     const zoomSensitivity = isZoomingOut ? Math.max(this.state.zoomLevel, Camera.zoomOutSensitivityFloor_()) : Math.max(this.state.zoomLevel, 0.001);
 
-    if (settingsManager.isZoomStopsSnappedOnSat || FocusTarget.getInstance().primaryId === -1 || !this.state.camZoomSnappedOnSat) {
+    const unsnappedStandoff = this.getUnsnappedStandoff_();
+
+    if (unsnappedStandoff !== null && unsnappedStandoff.standoff <= settingsManager.nearZoomLevel) {
+      // Snap cleared (axis widget, gamepad, snapZoomToDistance) but the camera is still close to the
+      // satellite: keep the proportional standoff dolly. The Earth-centered path below has a high
+      // zoom-out sensitivity floor, so a first notch from a 30 m standoff jumped ~26 km.
+      this.applyStandoffZoom_(unsnappedStandoff.targetDist, <Kilometers>(unsnappedStandoff.standoff * (1 + delta / 500)));
+    } else if (settingsManager.isZoomStopsSnappedOnSat || FocusTarget.getInstance().primaryId === -1 || !this.state.camZoomSnappedOnSat) {
       // No satellite selected, not snapped, or snapping disabled — standard Earth-centered zoom
       this.state.zoomTarget += (delta / 100 / 25 / this.state.speedModifier) * zoomSensitivity;
     } else {
@@ -455,6 +462,49 @@ export class Camera {
       const fraction = delta / 500;
 
       this.state.camDistBuffer = <Kilometers>(this.state.camDistBuffer * (1 + fraction));
+    }
+  }
+
+  /**
+   * Standoff distance (camera to focused satellite) while the camera orbits the satellite but
+   * camZoomSnappedOnSat is false. Null when snapped (camDistBuffer is authoritative then), when no
+   * satellite is focused, or in a mode that does not orbit the satellite.
+   */
+  private getUnsnappedStandoff_(): { targetDist: number; standoff: number } | null {
+    if (this.state.camZoomSnappedOnSat || (this.cameraType !== CameraType.FIXED_TO_SAT_ECI && this.cameraType !== CameraType.FIXED_TO_SAT_LVLH)) {
+      return null;
+    }
+
+    const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
+
+    if (!target || target.id === -1 || !target.position) {
+      return null;
+    }
+
+    const targetDist = Math.sqrt(target.position.x ** 2 + target.position.y ** 2 + target.position.z ** 2);
+
+    if (targetDist <= 0) {
+      return null;
+    }
+
+    return { targetDist, standoff: Math.max(this.calcDistanceBasedOnZoom(this.state.zoomLevel) - targetDist, this.state.effectiveMinDistanceFromTarget) };
+  }
+
+  /**
+   * snapToSat() only maintains camDistBuffer while camZoomSnappedOnSat is true. Once the snap is
+   * cleared the buffer froze at its close value while the camera moved away, so the mesh gates that
+   * read it (scene.ts, mesh-renderer.ts) kept treating a far camera as close. Mirror the real
+   * standoff into it every frame instead.
+   */
+  private syncCamDistBufferToStandoff_(): void {
+    if (settingsManager.isAutoZoomIn || settingsManager.isAutoZoomOut) {
+      return;
+    }
+
+    const unsnapped = this.getUnsnappedStandoff_();
+
+    if (unsnapped) {
+      this.state.camDistBuffer = <Kilometers>unsnapped.standoff;
     }
   }
 
@@ -1248,6 +1298,7 @@ export class Camera {
     this.updateAutoRotate_(dt);
 
     this.updateZoom_(dt);
+    this.syncCamDistBufferToStandoff_();
     this.updateFovLerp_(dt);
 
     this.updateCameraSnapMode(dt);

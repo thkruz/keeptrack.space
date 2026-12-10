@@ -1,30 +1,32 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  IScenarioCapable,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { BaseObject, Satellite } from '@ootk/src/main';
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type IScenarioCapable,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  refreshMaterialSelect,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import streamPng from '@public/img/icons/stream.png';
+import { BaseObject, Satellite } from 'ootk';
 import {
   BREAKUP_PRESETS,
   BreakupRawForm,
@@ -90,7 +92,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     if (!params) {
       return {};
     }
-    const parentSat = ServiceLocator.getCatalogManager().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
+    const parentSat = keepTrackApi.getCatalogManager().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
 
     if (!parentSat?.sccNum) {
       return {};
@@ -116,7 +118,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
 
   /** Store the saved parameters for re-generation; the breakup itself runs only when the user asks. */
   restoreScenario(state: BreakupScenarioState, warnings: string[]): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
 
     for (const b of state.breakups ?? []) {
       const satId = catalogManager.sccNum2Id(b.parentSccNum);
@@ -490,16 +492,14 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
   /** No silent caps: tell the user when fragments were dropped because they reentered or failed. */
   private static toastDroppedFragments_(result: BreakupRunResult): void {
     if (result.reenteredCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()),
-        ToastMsgType.caution
-      );
+      keepTrackApi
+        .getUiManager()
+        .toast(t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()), ToastMsgType.caution);
     }
     if (result.failedCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()),
-        ToastMsgType.caution
-      );
+      keepTrackApi
+        .getUiManager()
+        .toast(t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()), ToastMsgType.caution);
     }
   }
 
@@ -519,8 +519,8 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
   }
 
   private onSubmit_(): void {
-    const timeManager = ServiceLocator.getTimeManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const timeManager = keepTrackApi.getTimeManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const { simulationTimeObj } = timeManager;
 
     const { satId, startNumWasInvalid, ...variation } = Breakup.getFormData_(catalogManagerInstance);
@@ -543,7 +543,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
       return;
     }
 
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
     // The breakup happens at the parent's exact position/velocity at the current sim
     // time. The catalog-facing orchestration lives in runBreakup so other plugins
@@ -566,7 +566,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
      * snapshot taken at init. Without this nudge they'd keep rendering as
      * orange "inactive payloads" in the Celestrak scheme.
      */
-    ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+    keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
 
     /*
      * Search immediately. Each piece's render-buffer position was seeded
@@ -575,7 +575,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
      * wait on the async position cruncher (the old waitForCruncher approach was
      * racy and showed nothing until a manual re-search). Same pattern as create-sat.
      */
-    ServiceLocator.getUiManager().doSearch(`${mainsat.sccNum},Breakup Piece`);
+    keepTrackApi.getUiManager().doSearch(`${mainsat.sccNum},Breakup Piece`);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: mainsat.id });
   }
 
@@ -597,9 +597,9 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     this.lastBreakup_ = null;
     this.updateClearButton_();
 
-    ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
-    ServiceLocator.getUiManager().doSearch('');
-    ServiceLocator.getUiManager().toast(t7e('plugins.Breakup.toasts.cleared' as Parameters<typeof t7e>[0]), ToastMsgType.normal);
+    keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
+    keepTrackApi.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().toast(t7e('plugins.Breakup.toasts.cleared' as Parameters<typeof t7e>[0]), ToastMsgType.normal);
   }
 
   /**

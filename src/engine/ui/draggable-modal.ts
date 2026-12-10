@@ -1,10 +1,10 @@
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import Draggabilly from 'draggabilly';
 import { ServiceLocator } from '../core/service-locator';
 import { html } from '../utils/development/formatter';
 import { showEl } from '../utils/get-el';
+import { withDraggabilly } from './draggabilly-loader';
 import { DraggableBox } from './draggable-box';
 
 export abstract class DraggableModal extends DraggableBox {
@@ -285,8 +285,15 @@ export abstract class DraggableModal extends DraggableBox {
     const boxContent = getEl(`${this.boxId}`);
 
     if (boxContent && !this.draggie) {
-      this.draggie = new Draggabilly(boxContent, {
-        containment: getEl(`${this.boxId}-container`)!,
+      withDraggabilly((Ctor) => {
+        // Bind the element that is current now: the modal may have been rebuilt while the loader ran.
+        const current = getEl(`${this.boxId}`);
+
+        if (!this.draggie && current?.isConnected) {
+          this.draggie = new Ctor(current, {
+            containment: getEl(`${this.boxId}-container`)!,
+          });
+        }
       });
 
       boxContent.addEventListener('mousedown', (e: MouseEvent) => {

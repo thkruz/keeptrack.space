@@ -17,6 +17,16 @@ vi.mock('@app/engine/utils/compression', () => ({
   decompressFromGzip: vi.fn(() => Promise.resolve('{"scenario":{"name":"X"}}')),
 }));
 
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [
+    [await import('@app/engine/utils/compression'), { compressToGzip: 'compressToGzip', decompressFromGzip: 'decompressFromGzip' }],
+  ]);
+});
+
 describe('ScenarioManagementMenu', () => {
   let plugin: ScenarioManagementMenu;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

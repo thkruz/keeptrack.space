@@ -1,4 +1,4 @@
-import { type TranslationKey, t7e } from '@app/engine/locales/keys';
+import { type TranslationKey, t7e } from '@keeptrack/plugin-api';
 
 /**
  * Shorthand for this plugin's locale keys. All onboarding strings live under

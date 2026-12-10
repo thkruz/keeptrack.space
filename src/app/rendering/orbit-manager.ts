@@ -172,7 +172,7 @@ export class OrbitManager {
 
     // Grow the slot table only; buffers for the new ids are allocated when first used
     if (this.glBuffers_.length < newSize) {
-      this.glBuffers_.length = newSize;
+      this.glBuffers_.length = OrbitManager.slotCount_(newSize);
     }
 
     // Clear state
@@ -344,7 +344,7 @@ export class OrbitManager {
 
     // One slot per satellite. The GL buffer itself is allocated on first use (getGlBuffer):
     // creating tens of thousands of buffers up front cost about 1 s of boot for orbits nobody draws.
-    this.glBuffers_.length = catalogManagerInstance.missileSats;
+    this.glBuffers_.length = OrbitManager.slotCount_(catalogManagerInstance.missileSats);
 
     const objDataString = OrbitManager.getObjDataString(ServiceLocator.getCatalogManager().objectCache);
 
@@ -611,6 +611,10 @@ export class OrbitManager {
         };
       })
     );
+  }
+
+  private static slotCount_(count: number): number {
+    return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   }
 
   /** Returns the orbit line buffer for an object, allocating it on first use. Undefined when the id has no slot. */

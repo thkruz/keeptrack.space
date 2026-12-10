@@ -1,5 +1,4 @@
-import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
-import { keepTrackApi, ModalConfirm, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { keepTrackApi, ModalConfirm, SimulationCleaners, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 

@@ -1,13 +1,13 @@
-import { KeepTrack } from '@app/keeptrack';
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
+  getContainerRoot,
   type ISettingsContribution,
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
+  SettingsManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -148,7 +148,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
      * root sits in a higher stacking context than every side menu, so z-index could never put the
      * menus above it (#204).
      */
-    (document.getElementById('ui-wrapper') ?? KeepTrack.getInstance().containerRoot).appendChild(badge);
+    (document.getElementById('ui-wrapper') ?? getContainerRoot()).appendChild(badge);
     this.badge_ = badge;
     this.watchMenus_();
     this.refresh();

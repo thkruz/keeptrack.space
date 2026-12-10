@@ -1,5 +1,3 @@
-import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
-import { StringExtractor } from '@app/app/ui/string-extractor';
 import {
   EventBus,
   EventBusEvent,
@@ -20,7 +18,16 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { buildCountryCodeGroups, countryFlagIconMap, GroupType, getCountryDisplayName, getCountryGroupValues } from '@keeptrack/plugin-api/catalog';
+import {
+  buildCountryCodeGroups,
+  countryFlagIconMap,
+  GroupType,
+  getCountryDisplayName,
+  getCountryGroupValues,
+  type SearchResult,
+  SearchResultType,
+  StringExtractor,
+} from '@keeptrack/plugin-api/catalog';
 import flagPng from '@public/img/icons/flag.png';
 import './countries.css';
 

@@ -22,29 +22,20 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
-import { writeAttrIfChanged } from '@app/engine/utils/get-el';
 import {
-  formatGpAge,
-  getStaleGpThresholdHours,
-  gpAgeHours,
-  gpEpochMs,
-  isGpStale,
-  MAX_STALE_GP_HOURS,
-  MIN_STALE_GP_HOURS,
-  setStaleGpThresholdHours,
-} from '@app/engine/utils/gp-age';
-import { isThisNode } from '@app/engine/utils/isThisNode';
-import {
+  clickAndDragWidth,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   escapeHtml,
+  FeatureProviders,
   FocusTarget,
+  formatGpAge,
   GetSatType,
   getEl,
+  getStaleGpThresholdHours,
+  gpAgeHours,
+  gpEpochMs,
   hideEl,
   html,
   type ICommandPaletteCapable,
@@ -54,18 +45,25 @@ import {
   type IKeyboardShortcut,
   type ISettingsContribution,
   type ISettingsContributor,
+  isGpStale,
+  isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
+  MAX_STALE_GP_HOURS,
   MenuMode,
+  MIN_STALE_GP_HOURS,
   PluginRegistry,
   type RmbMenuContext,
   SatLabelMode,
   SatSelection,
+  ServiceLocator,
   SoundNames,
+  setStaleGpThresholdHours,
   showEl,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
+  writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
@@ -75,8 +73,10 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
-import { EL as SAT_INFO_EL } from '../sat-info-box/sat-info-box-html';
 import './watchlist.css';
+
+/** Element id of the sat info box title name (owned by the sat-info-box plugin). */
+const SAT_INFO_TITLE_NAME_ID = 'sat-info-title-name';
 
 export interface UpdateWatchlistParams {
   updateWatchlistList?: { id: number; inView: boolean }[];
@@ -496,7 +496,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   protected satInfoBoxFinal_() {
-    getEl(SAT_INFO_EL.NAME)?.insertAdjacentHTML(
+    getEl(SAT_INFO_TITLE_NAME_ID)?.insertAdjacentHTML(
       'beforebegin',
       html`
       <img id="${this.EL.WATCHLIST_TOGGLE}" src="${bookmarkAddPng}" class="sat-watchlist-icon off-watchlist" role="button" tabindex="0"

@@ -1,6 +1,5 @@
-import { RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
-import { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import {
+  applyOverride,
   EventBus,
   EventBusEvent,
   getEl,
@@ -12,6 +11,9 @@ import {
   KeepTrackPlugin,
   KeyboardShortcutRegistry,
   MenuMode,
+  overrideFromEvent,
+  type RegisteredShortcut,
+  ShortcutOverrides,
   t7e,
 } from '@keeptrack/plugin-api';
 import keyboardPng from '@public/img/icons/key-visualizer.png';

@@ -1,7 +1,17 @@
-import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import {
+  adviceManagerInstance,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  TOP_NAV_WRAPPER_ID,
+  TOP_RIGHT_NAV_ID,
+  TOP_SEARCH_RESULT_ID,
+  t7e,
+} from '@keeptrack/plugin-api';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
-import { TOP_NAV_WRAPPER_ID, TOP_RIGHT_NAV_ID, TOP_SEARCH_RESULT_ID } from '../../engine/plugins/top-menu-plugin';
 
 export class TopMenu extends KeepTrackPlugin {
   readonly id = 'TopMenu';

@@ -1,5 +1,5 @@
-import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
 import {
+  applyPersistedSetting,
   EventBus,
   EventBusEvent,
   getEl,
@@ -262,6 +262,11 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     SettingsMenuPlugin.renderAllSections_();
   }
 
+  /** Instance entry point for other plugins (`PluginApiMap['SettingsMenuPlugin']`); same as {@link syncOnLoad}. */
+  syncSettings(): void {
+    SettingsMenuPlugin.syncOnLoad();
+  }
+
   private static onFilterInput_(e: Event): void {
     SettingsMenuPlugin.filterQuery_ = (e.target as HTMLInputElement).value;
     SettingsMenuPlugin.applyFilter_(SettingsMenuPlugin.filterQuery_);
@@ -338,5 +343,11 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
     EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SettingsMenuPlugin: SettingsMenuPlugin;
   }
 }

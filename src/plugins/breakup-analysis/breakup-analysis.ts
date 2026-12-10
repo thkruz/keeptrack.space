@@ -9,6 +9,7 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
+  i18next,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -21,7 +22,6 @@ import {
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
 import * as echarts from 'echarts';
-import i18next from 'i18next';
 import { Satellite } from 'ootk';
 import { buildCsvRows, buildGabbardData, calcYearsBetween, FragmentSortKey, GabbardData, SortDir, sortFragments, summarizeEvent } from './breakup-analysis-core';
 import { BreakupLabels, buildEventInfoCard, buildEventListTable, buildFragmentTable, buildStatsCard, FRAGMENT_DEFAULT_MAX_ROWS } from './breakup-analysis-table';

@@ -1,5 +1,3 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { TimeManager } from '@app/engine/core/time-manager';
 import {
   type ClickDragOptions,
   DetailedSensor,
@@ -16,8 +14,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  ServiceLocator,
   saveXlsx,
   showLoading,
+  TimeManager,
   t7e,
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';

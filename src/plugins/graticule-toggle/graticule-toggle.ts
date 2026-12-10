@@ -1,4 +1,3 @@
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
@@ -8,6 +7,7 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  SettingsManager,
   SoundNames,
   t7e,
   UtilityGroup,

@@ -1,10 +1,10 @@
-import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   FocusTarget,
   getEl,
+  hideAsyncIndicator,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCapable,
@@ -18,6 +18,7 @@ import {
   SatSelection,
   SoundNames,
   settingsManager,
+  showAsyncIndicator,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

@@ -1,4 +1,3 @@
-import { type MaterialSelectItem } from '@app/engine/ui/material-select';
 import {
   EventBus,
   EventBusEvent,
@@ -13,6 +12,7 @@ import {
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
+  type MaterialSelectItem,
   MenuMode,
   setMaterialSelectItems,
   showLoading,

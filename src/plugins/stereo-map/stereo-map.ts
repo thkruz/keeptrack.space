@@ -42,9 +42,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { Classification } from '@app/app/ui/classification';
 import {
   brandedCanvasDataUrl,
+  Classification,
   DetailedSensor,
   dateFormat,
   EventBus,

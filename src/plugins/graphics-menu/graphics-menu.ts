@@ -1,24 +1,24 @@
-import { ISettingQualityRule } from '@app/engine/plugins/core/plugin-capabilities';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
-import { GraphicsSettings } from '@app/settings/graphics-settings';
-import { OrbitalSettings } from '@app/settings/orbital-settings';
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
+  GraphicsSettings,
   getEl,
   html,
   type IHelpConfig,
   type ISettingControl,
   type ISettingNumberControl,
+  type ISettingQualityRule,
   type ISettingsContribution,
   type ISettingToggleControl,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  OrbitalSettings,
   PluginRegistry,
+  SettingsManager,
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';

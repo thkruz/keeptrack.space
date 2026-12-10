@@ -1,4 +1,3 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import {
   CameraType,
   EventBus,
@@ -18,6 +17,7 @@ import {
   MenuMode,
   type RmbMenuContext,
   SatSelection,
+  ServiceLocator,
   SoundNames,
   showLoading,
   ToastMsgType,

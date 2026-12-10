@@ -1,9 +1,3 @@
-import { SettingsManager } from '@app/settings/settings';
-/* eslint-disable max-lines */
-
-import { StringExtractor } from '@app/app/ui/string-extractor';
-import type { ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { writeHtmlIfChanged } from '@app/engine/utils/get-el';
 import {
   EventBus,
   EventBusEvent,
@@ -14,15 +8,21 @@ import {
   hideEl,
   html,
   type ISettingsContribution,
+  type ISettingsMultiContributor,
   isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
   openColorbox,
+  SettingsManager,
   showEl,
   t7e,
+  writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
+
+/* eslint-disable max-lines */
+
 import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath, type StdMagWithSource } from '@keeptrack/plugin-api/analysis';
-import { type FlagSource, MissileObject, resolveFlagKey } from '@keeptrack/plugin-api/catalog';
+import { type FlagSource, MissileObject, resolveFlagKey, StringExtractor } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';

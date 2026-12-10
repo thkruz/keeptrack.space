@@ -24,7 +24,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { UrlManager } from '@app/app/input/url-manager';
 import {
   EventBus,
   EventBusEvent,
@@ -40,6 +39,7 @@ import {
   MenuMode,
   ToastMsgType,
   t7e,
+  UrlManager,
 } from '@keeptrack/plugin-api';
 import externalPng from '@public/img/icons/external.png';
 import './share-menu.css';

@@ -1,16 +1,13 @@
 /* eslint-disable max-lines */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { TimeManager } from '@app/engine/core/time-manager';
-import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
-import { requestIdleWrite, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
 import {
+  currentKeepTrack,
   DetailedSensor,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   FocusTarget,
+  formatLocaleNumber,
   getEl,
   hideEl,
   html,
@@ -18,15 +15,19 @@ import {
   isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
+  requestIdleWrite,
   SatSelection,
+  ServiceLocator,
   showEl,
+  type TimeManager,
   ToastMsgType,
   t7e,
+  writeHtmlIfChanged,
+  writeTitleIfChanged,
 } from '@keeptrack/plugin-api';
 import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
-import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/catalog';
+import { MissileObject, OemSatellite, RfSensor, type SensorManager } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
-import type { SensorManager } from '../../app/sensors/sensorManager';
 import { missileManager } from '../missile/missile-manager';
 
 const SECTIONS = {
@@ -375,7 +376,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private static isSelectBoxUpdatable_(obj: BaseObject): boolean {
-    if (!KeepTrack.getInstance().isInitialized) {
+    if (!currentKeepTrack?.isInitialized) {
       return false;
     }
 

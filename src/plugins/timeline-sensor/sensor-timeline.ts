@@ -2,8 +2,6 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable max-lines */
 
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import {
   createBrandedCsvBlob,
   DetailedSensor,
@@ -18,11 +16,12 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  readPositiveNumberInput,
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
-import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
+import { RADIUS_OF_EARTH, SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone, SensorManager } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
@@ -45,7 +44,6 @@ import {
   Sun,
 } from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
-import { SensorManager } from '../../app/sensors/sensorManager';
 import './sensor-timeline.css';
 
 interface Pass {

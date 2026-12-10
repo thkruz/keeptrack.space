@@ -1,9 +1,7 @@
-import { userActionGate } from '@app/engine/core/user-action-gate';
-import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e } from '@keeptrack/plugin-api';
-import { bandsToGradient, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
+import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
+import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
 import { Satellite, Sun } from 'ootk';
-import { ScenarioData } from '../scenario-management/scenario-management';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {

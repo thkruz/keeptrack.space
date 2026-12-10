@@ -1,4 +1,25 @@
-import { Tooltips } from '@app/app/ui/tooltips';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  OfflineIconBehavior,
+  SatSelection,
+  settingsManager,
+  Tooltips,
+  type TranslationKey,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
 
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -25,30 +46,9 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import {
-  buildSideMenuTabsHtml,
-  EventBus,
-  EventBusEvent,
-  getEl,
-  html,
-  type IBottomIconConfig,
-  type IDragOptions,
-  type IHelpConfig,
-  type ISideMenuConfig,
-  initSideMenuTabs,
-  KeepTrackPlugin,
-  keepTrackApi,
-  MenuMode,
-  OfflineIconBehavior,
-  SatSelection,
-  settingsManager,
-  type TranslationKey,
-  t7e,
-  updateSideMenuTabIndicator,
-} from '@keeptrack/plugin-api';
+import { i18next } from '@keeptrack/plugin-api';
 import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from '@public/img/icons/fire.png';
-import i18next from 'i18next';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
 

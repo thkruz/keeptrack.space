@@ -1,8 +1,7 @@
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
+  FeatureProviders,
   type IBottomIconConfig,
   type ICommandPaletteCommand,
   IconPlacement,
@@ -10,6 +9,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  SettingsManager,
   SoundNames,
   t7e,
   UtilityGroup,

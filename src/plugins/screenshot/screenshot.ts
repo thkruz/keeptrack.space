@@ -22,14 +22,14 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { Classification } from '@app/app/ui/classification';
-import { KeepTrack } from '@app/keeptrack';
 import {
+  Classification,
   drawBrandUrl,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   formatCatalogSourceName,
+  getContainerRoot,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
@@ -242,7 +242,7 @@ export class Screenshot extends KeepTrackPlugin {
 
     Screenshot.drawClassification_(outCtx, ow, oh);
 
-    KeepTrack.getInstance().containerRoot.appendChild(outCanvas);
+    getContainerRoot().appendChild(outCanvas);
     const image = outCanvas.toDataURL();
 
     outCanvas.parentNode!.removeChild(outCanvas);

@@ -1,5 +1,5 @@
-import { appendTextBrandFooter } from '@app/engine/utils/branding';
 import {
+  appendTextBrandFooter,
   type ClickDragOptions,
   DetailedSensor,
   EventBus,

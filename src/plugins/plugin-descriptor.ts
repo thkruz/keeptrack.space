@@ -1,4 +1,4 @@
-import type { PluginConfiguration } from './keeptrack-plugins-configuration';
+import type { PluginConfiguration } from '@keeptrack/plugin-api';
 
 /**
  * Describes a single plugin for the manifest.

@@ -24,10 +24,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import type { GraphicsQualityLevel, ISettingQualityRule } from '@app/engine/plugins/core/plugin-capabilities';
-import type { ISettingControl, ISettingNumberControl, ISettingSelectControl, ISettingToggleControl } from '@keeptrack/plugin-api';
+import type { GraphicsQualityLevel, ISettingControl, ISettingNumberControl, ISettingQualityRule, ISettingSelectControl, ISettingToggleControl } from '@keeptrack/plugin-api';
 
-export type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
+export type { GraphicsQualityLevel };
 
 /** Quality levels, lowest first. */
 export const GRAPHICS_QUALITY_ORDER: readonly GraphicsQualityLevel[] = ['low', 'medium', 'high', 'ultra'];

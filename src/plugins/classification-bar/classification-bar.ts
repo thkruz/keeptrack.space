@@ -1,6 +1,4 @@
-import { Classification, ClassificationString } from '@app/app/ui/classification';
-import { KeepTrack } from '@app/keeptrack';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin } from '@keeptrack/plugin-api';
+import { Classification, type ClassificationString, EventBus, EventBusEvent, errorManagerInstance, getContainerRoot, getEl, html, KeepTrackPlugin } from '@keeptrack/plugin-api';
 
 export class ClassificationBar extends KeepTrackPlugin {
   readonly id = 'ClassificationBar';
@@ -73,12 +71,12 @@ export class ClassificationBar extends KeepTrackPlugin {
       justify-content: center;
       `;
 
-    const navEl = KeepTrack.getInstance().containerRoot.querySelector('nav');
+    const navEl = getContainerRoot().querySelector('nav');
 
     if (navEl) {
       navEl.insertBefore(node, navEl.firstChild);
     } else {
-      KeepTrack.getInstance().containerRoot.insertBefore(node, KeepTrack.getInstance().containerRoot.firstChild);
+      getContainerRoot().insertBefore(node, getContainerRoot().firstChild);
     }
 
     this.isClassificationContainerLoaded_ = true;

@@ -19,8 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { EventBus, EventBusEvent, type IBottomIconConfig, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, FeatureProviders, type IBottomIconConfig, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import fovPng from '@public/img/icons/fov.png';
 
 export class SensorFov extends KeepTrackPlugin {

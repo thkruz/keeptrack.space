@@ -2,10 +2,8 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { MissileParams } from '@app/engine/core/interfaces';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { jday } from '@app/engine/utils/transforms';
-import { DetailedSensor, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { DetailedSensor, keepTrackApi, type MissileParams, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import {
   DEG2RAD,
@@ -23,7 +21,6 @@ import {
   SpaceObjectType,
   TemeVec3,
 } from '@ootk/src/main';
-import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';
 import {
@@ -304,7 +301,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   settingsManager.searchLimit = Math.max(settingsManager.searchLimit, settingsManager.maxMissiles);
-  SettingsMenuPlugin.syncOnLoad();
+  PluginRegistry.getPluginById('SettingsMenuPlugin')?.syncSettings();
 
   isMassRaidLoaded = true;
 

@@ -50,9 +50,11 @@ import {
   findPassesForSat,
   findPassPeakMs,
   type MissionImpact,
+  PRIMARY_HARD_BODY_RADIUS_KM,
   refinePeakMs,
   SatMath,
   type ScreeningDiff,
+  SECONDARY_HARD_BODY_RADIUS_KM,
   SunStatus,
   uncertaintyParentOf,
 } from '@keeptrack/plugin-api/analysis';
@@ -61,8 +63,6 @@ import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
 import { Kilometers, Satellite, TemeVec3 } from 'ootk';
-
-import { DebrisScreening } from '../debris-screening/debris-screening';
 import { applyBatchCap, BATCH_MAX_ROWS, BatchObjectResult, BatchSource, batchTableToCsv, mergeBatchTables, resolveBatchIds, runChunked } from './batch-report-core';
 import {
   AnalysisEnv,
@@ -1383,8 +1383,8 @@ export class ReportsPlugin extends KeepTrackPlugin {
       wallClock: new Date(),
       appVersion: __VERSION__,
       covarianceConfidenceLevel: typeof k === 'number' ? k : 1,
-      primaryHardBodyRadiusKm: DebrisScreening.PRIMARY_HARD_BODY_RADIUS_KM,
-      secondaryHardBodyRadiusKm: DebrisScreening.SECONDARY_HARD_BODY_RADIUS_KM,
+      primaryHardBodyRadiusKm: PRIMARY_HARD_BODY_RADIUS_KM,
+      secondaryHardBodyRadiusKm: SECONDARY_HARD_BODY_RADIUS_KM,
     };
   }
 

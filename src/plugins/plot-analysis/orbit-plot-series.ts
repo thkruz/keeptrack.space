@@ -1,5 +1,4 @@
-import { EChartsData } from '@app/engine/core/interfaces';
-import { EventBus, EventBusEvent, keepTrackApi, type SatSelection } from '@keeptrack/plugin-api';
+import { type EChartsData, EventBus, EventBusEvent, keepTrackApi, type SatSelection } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 
 /** Samples one orbit of a satellite as `points` positions (km), starting at the sim time. */

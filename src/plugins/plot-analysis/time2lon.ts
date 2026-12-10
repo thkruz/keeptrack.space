@@ -1,5 +1,3 @@
-import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
-import type { T2lSatData } from '@app/webworker/time2lon-messages';
 import {
   EventBus,
   EventBusEvent,
@@ -18,7 +16,7 @@ import {
   SatSelection,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMathApi } from '@keeptrack/plugin-api/analysis';
+import { SatMathApi, type T2lSatData, Time2LonThreadManager } from '@keeptrack/plugin-api/analysis';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';

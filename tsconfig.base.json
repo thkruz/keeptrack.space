@@ -85,6 +85,9 @@
       "@keeptrack/plugin-api/catalog": [
         "./src/plugin-api/catalog.ts"
       ],
+      "@keeptrack/plugin-api/rendering": [
+        "./src/plugin-api/rendering.ts"
+      ],
       "@keeptrack/plugin-api/storage": [
         "./src/plugin-api/storage.ts"
       ],

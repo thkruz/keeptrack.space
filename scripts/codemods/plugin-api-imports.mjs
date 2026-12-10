@@ -41,6 +41,7 @@ const SUBPATHS = new Map([
   ['@keeptrack/plugin-api/storage', 'src/plugin-api/storage.ts'],
   ['@keeptrack/plugin-api/catalog', 'src/plugin-api/catalog.ts'],
   ['@keeptrack/plugin-api/analysis', 'src/plugin-api/analysis.ts'],
+  ['@keeptrack/plugin-api/rendering', 'src/plugin-api/rendering.ts'],
 ]);
 // Old re-export shims: [file, name] -> canonical [file, name] the facade lists.
 const CANON = new Map([

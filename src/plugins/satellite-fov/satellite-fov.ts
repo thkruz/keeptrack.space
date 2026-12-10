@@ -19,7 +19,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 import {
   buildSideMenuTabsHtml,
   type ClickDragOptions,
@@ -43,6 +42,7 @@ import {
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
+import { ConeMesh } from '@keeptrack/plugin-api/rendering';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
 import { BaseObject, Degrees } from 'ootk';

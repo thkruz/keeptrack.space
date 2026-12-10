@@ -1,6 +1,3 @@
-import { LineManager } from '@app/engine/rendering/line-manager';
-import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
-import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
 import {
   type ClickDragOptions,
   DetailedSensor,
@@ -18,6 +15,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
+import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
 import './sensor-info.css';

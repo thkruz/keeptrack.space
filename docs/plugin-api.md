@@ -16,6 +16,7 @@ A plugin's files may import only:
 | `@keeptrack/plugin-api` | everything app-related (below) |
 | `@keeptrack/plugin-api/catalog` | the object catalog: `CatalogManager`, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/testing` | unit tests only |
 | `ootk` | astrodynamics classes and math (`Satellite`, `CatalogSource`, `Degrees`, ...) |

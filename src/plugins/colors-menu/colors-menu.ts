@@ -1,5 +1,4 @@
 import { IStatusBarCapable, IStatusBarItem } from '@app/engine/plugins/core/plugin-capabilities';
-import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 import {
   EventBus,
   EventBusEvent,
@@ -20,6 +19,7 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
+import { ColorScheme } from '@keeptrack/plugin-api/rendering';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
 

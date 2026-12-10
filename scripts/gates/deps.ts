@@ -25,6 +25,7 @@ export interface ImportRef { specifier: string; line: number }
 /** Path aliases (tsconfig.base.json / vitest.config.ts). Order matters: longer prefixes first. */
 const ALIASES: [string, string][] = [
   ['@keeptrack/plugin-api/analysis', 'src/plugin-api/analysis'],
+  ['@keeptrack/plugin-api/rendering', 'src/plugin-api/rendering'],
   ['@keeptrack/plugin-api/catalog', 'src/plugin-api/catalog'],
   ['@keeptrack/plugin-api/storage', 'src/plugin-api/storage'],
   ['@keeptrack/plugin-api/testing', 'src/plugin-api/testing'],

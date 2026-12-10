@@ -14,8 +14,8 @@
  * so nothing is left behind.
  */
 
-import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { keepTrackApi, SolarBody, t7e } from '@keeptrack/plugin-api';
+import { LineColors } from '@keeptrack/plugin-api/rendering';
 import { Satellite, Sgp4, SpaceObjectType, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Number of samples around the orbit; 128 is smooth without being costly. */

@@ -2,7 +2,7 @@
  * Pure helpers for the SatelliteSwath plugin: presets, per-satellite settings storage and the
  * conversion to the mesh factory's parameters. No DOM or ServiceLocator imports.
  */
-import type { SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
+import type { SwathParams } from '@keeptrack/plugin-api/rendering';
 import { fovFromSwathWidth, RAD2DEG, SWATH_MEAN_EARTH_RADIUS_KM, swathWidthFromFov } from 'ootk';
 
 export type SwathPresetId = 'hr-eo' | 'mr-eo' | 'wide' | 'custom';

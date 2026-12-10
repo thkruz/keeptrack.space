@@ -1,5 +1,3 @@
-import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
-import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
 import {
   CameraType,
   EventBus,
@@ -21,6 +19,7 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
+import { allPlanetMoons, CelestialBody, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
 import {

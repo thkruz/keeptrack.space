@@ -83,3 +83,26 @@ for conventions when adding a plugin or translation.
 Use Biome for linting, TypeScript for type checks, Vitest for unit tests, and
 Playwright for browser tests. Commands and a manual checklist are in the
 [testing guide](regression-testing.md).
+
+## Load-time budget
+
+`npm run check:load-budget` boots a built `dist/` five times in a fresh headless Brave, Chrome or
+Edge (CPU throttled 4x, local TLEs, all remote requests blocked) and compares the median of each
+boot phase with `scripts/load-budget.json`. The budget is the recorded baseline median plus 15
+percent; any phase over budget exits 1. Phases, in milliseconds since navigation start:
+
+| Phase | Meaning |
+| --- | --- |
+| `dom_ready` | DOMContentLoaded end (main bundle download and parse) |
+| `catalog` | catalog manager holds objects |
+| `ui_init` | `uiManagerInit` fired (plugins loaded, menus built) |
+| `ready` | `keepTrack.isReady`, the moment the `app_ready` event reports as `load_time_ms` |
+| `long_task` | summed main-thread long tasks up to ready |
+
+Build first (`npx tsx ./build/build-manager.ts production --profile=oss --skip-locales`, or
+`npm run build:pro` with `--profile pro`), then run the check. Options: `--dist`, `--profile`,
+`--runs`, `--port` (default 5622), `--throttle`, `--json <file>`. Only the oss profile has a recorded budget so far; `--profile pro` exits 2 until a baseline is written with `--write-baseline`. Re-record the baseline after an
+intended change with `--write-baseline`. Run it on a quiet machine: other load widens the run
+spread, which can exceed the 15 percent margin. It takes about a minute per profile and is not part
+of pre-push. The field budget (GA4 `load_time_ms`, desktop, visible tab: median under 8 s, p75
+under 12 s, p95 under 25 s) is tracked in the issue, not by this script.

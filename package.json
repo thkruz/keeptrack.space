@@ -57,6 +57,7 @@
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
+    "check:load-budget": "node scripts/check-load-budget.mjs",
     "build:lib": "tsgo -p tsconfig.library.json",
     "createtest": "tsx ./build/utils/create-test-file.ts",
     "pro": "tsx ./scripts/pro.ts",

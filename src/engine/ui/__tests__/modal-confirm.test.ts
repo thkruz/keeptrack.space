@@ -183,3 +183,54 @@ describe('ModalConfirm reuse across callers', () => {
     expect((modal as unknown as { boxEl: HTMLElement }).boxEl.style.display).toBe('none');
   });
 });
+
+describe('ModalConfirm external values (#676)', () => {
+  const PAYLOAD = '<img src=x onerror=alert(1)>';
+  let modal: ModalConfirm;
+
+  beforeEach(() => {
+    (ModalConfirm as unknown as { instance_: ModalConfirm | null }).instance_ = null;
+    setupStandardEnvironment();
+    modal = ModalConfirm.getInstance();
+  });
+
+  const expectInert = (): void => {
+    expect(document.querySelector('#modal-confirm img')).toBeNull();
+    expect(document.querySelector('.confirm-modal__message')!.textContent).toContain(PAYLOAD);
+  };
+
+  it('renders a plain-text message as text on the first open', () => {
+    modal.open(vi.fn(), { title: PAYLOAD, message: `Delete ${PAYLOAD}?`, confirmText: PAYLOAD, cancelText: PAYLOAD });
+
+    expectInert();
+    expect(document.querySelector('.draggable-box__title h3')!.textContent).toBe(PAYLOAD);
+    expect(document.querySelector('#confirm-action-btn img')).toBeNull();
+  });
+
+  it('renders a plain-text message as text on a later open', () => {
+    modal.open(vi.fn(), { message: 'first' });
+    modal.close();
+    modal.open(vi.fn(), { title: PAYLOAD, message: PAYLOAD });
+
+    expectInert();
+    expect(document.querySelector('.draggable-box__title h3 img')).toBeNull();
+  });
+
+  it('keeps the named delete message inert', () => {
+    modal.openDeleteConfirm(vi.fn(), PAYLOAD);
+
+    expectInert();
+  });
+
+  it('keeps the legacy clear target inert', () => {
+    modal.openClearConfirm(vi.fn(), PAYLOAD);
+
+    expectInert();
+  });
+
+  it('still renders trusted messageHtml markup', () => {
+    modal.open(vi.fn(), { messageHtml: '<ul><li>one</li></ul>' });
+
+    expect(document.querySelector('.confirm-modal__message ul li')!.textContent).toBe('one');
+  });
+});

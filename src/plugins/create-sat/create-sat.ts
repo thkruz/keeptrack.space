@@ -12,7 +12,6 @@ import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { buildSideMenuTabsHtml, initSideMenuTabs, SideMenuTabDef, selectSideMenuTab, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
@@ -313,7 +312,7 @@ export class CreateSat extends KeepTrackPlugin {
       })
       .sort((a, b) => a.label.localeCompare(b.label))
       .forEach(({ countryCode, label }) => {
-        getEl(`${CreateSat.elementPrefix}-country`)!.insertAdjacentHTML('beforeend', `<option value="${countryCode}">${label}</option>`);
+        getEl(`${CreateSat.elementPrefix}-country`)!.append(new Option(label, countryCode));
       });
 
     // Presets, clone, sun-sync, live preview, and inline validation
@@ -1223,8 +1222,8 @@ export class CreateSat extends KeepTrackPlugin {
       {
         title: t7e('plugins.CreateSat.confirm.title' as T7eKey),
         message: t7e('plugins.CreateSat.confirm.message' as T7eKey)
-          .replace('{name}', escapeHtml(sat.name ?? ''))
-          .replace('{scc}', escapeHtml(inputParams.scc)),
+          .replace('{name}', sat.name ?? '')
+          .replace('{scc}', inputParams.scc),
         confirmText: t7e('plugins.CreateSat.confirm.replace' as T7eKey),
         cancelText: t7e('plugins.CreateSat.confirm.cancel' as T7eKey),
         isDestructive: true,

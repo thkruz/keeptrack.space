@@ -2,7 +2,7 @@ import { type Page, type TestInfo } from '@playwright/test';
 import { bootMenuScene } from './menu-scene';
 
 /** Per-menu time limit of the menu loops (open, check or shot, close). A hung menu is reported and the loop goes on. */
-export const MENU_LIMIT_MS = 20_000;
+export const MENU_LIMIT_MS = 40_000;
 /** Limit for a reload and scene rebuild after a failed menu. */
 export const RELOAD_LIMIT_MS = 90_000;
 

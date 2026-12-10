@@ -28,6 +28,7 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '#share-url-input', reason: 'Share menu link prints the dev server host and port' },
   { selector: '#hc-date, #hc-range', reason: 'Historic Catalog archive date and range line come from the wall-clock date (yesterday, UTC)' },
 ];
 
@@ -110,6 +111,32 @@ async function clipShot(page: Page, locator: Locator, mask: Locator[]): Promise<
 
 const shotOptions = { animations: 'disabled', caret: 'hide', style: HIDDEN_SCENE_CSS } as const;
 
+/**
+ * Captures until two consecutive shots are byte-identical (up to 6 tries), so a late repaint (plot relayout, font swap, a
+ * slide that finished after the settle check) does not end up in the baseline or in the compare. Logs when it needed more than two
+ * captures, which is the probe for what is still moving.
+ */
+async function stableShot(name: string, capture: () => Promise<Buffer>): Promise<Buffer> {
+  let prev = await capture();
+
+  for (let i = 2; i <= 6; i++) {
+    // biome-ignore lint/performance/noAwaitInLoops: each capture depends on the previous one
+    const next = await capture();
+
+    if (next.equals(prev)) {
+      if (i > 2) {
+        console.log(`[stable] ${name}: settled after ${i} captures`);
+      }
+
+      return next;
+    }
+    prev = next;
+  }
+  console.log(`[stable] ${name}: still changing after 6 captures`);
+
+  return prev;
+}
+
 /** Takes one shot, compares or records it, and notes flaky ones as taken but not compared. */
 async function shoot(
   testInfo: Parameters<typeof compareOrRecord>[0],
@@ -119,7 +146,7 @@ async function shoot(
   taken: string[],
   failures: string[]
 ): Promise<void> {
-  const png = await take();
+  const png = await stableShot(name, take);
 
   taken.push(name);
   if (flaky.has(name) && !UPDATE) {

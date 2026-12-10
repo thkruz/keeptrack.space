@@ -1,6 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import { settingsManager } from '@app/settings/settings';
 
 export type StepExitReason = 'next' | 'back' | 'action' | 'skip' | 'button' | 'missing-target';
@@ -16,10 +17,14 @@ export interface TourStepButton {
 export interface TourStep {
   /** Stable id used for analytics and resume. */
   id: string;
-  /** Pre-translated title. */
+  /** Pre-translated title, written as HTML. Static or translated copy only; use `titleText` for any external value. */
   title: string;
-  /** Pre-translated body. May contain simple inline HTML. */
+  /** Pre-translated body, written as HTML (simple inline markup). Static or translated copy only; use `bodyText` for any external value. */
   body: string;
+  /** Plain-text title; escaped by the engine and used instead of `title` when set. */
+  titleText?: string;
+  /** Plain-text body; escaped by the engine and used instead of `body` when set. */
+  bodyText?: string;
   /** Coachmarks anchor to a target element; cards render centered. */
   kind: 'coachmark' | 'card';
   target?: () => HTMLElement | null;
@@ -57,7 +62,7 @@ export interface TourStep {
   };
   /** Optional "Do it for me" style helper button. */
   actionButton?: { label: string; action: () => void };
-  /** Extra HTML rendered between the body and the buttons (e.g. persona chips). */
+  /** Extra HTML between the body and the buttons (e.g. persona chips). Trusted markup: escapeHtml every external value. */
   extraHtml?: string;
   /** Custom buttons (cards). When set, the default Back/Next nav is not rendered. */
   buttons?: TourStepButton[];
@@ -518,8 +523,8 @@ export class TourEngine {
 
     return (
       '<div class="kt-tour-popover-header">' +
-      `<span class="kt-tour-popover-title" id="kt-tour-title">${step.title}</span>${step.buttons ? '' : `<span class="kt-tour-step-label">${stepLabel}</span>`}</div>` +
-      `<div class="kt-tour-popover-body" id="kt-tour-body">${step.body}</div>${step.extraHtml ?? ''}<div class="kt-tour-confirm-skip start-hidden">` +
+      `<span class="kt-tour-popover-title" id="kt-tour-title">${step.titleText === undefined ? step.title : escapeHtml(step.titleText)}</span>${step.buttons ? '' : `<span class="kt-tour-step-label">${stepLabel}</span>`}</div>` +
+      `<div class="kt-tour-popover-body" id="kt-tour-body">${step.bodyText === undefined ? step.body : escapeHtml(step.bodyText)}</div>${step.extraHtml ?? ''}<div class="kt-tour-confirm-skip start-hidden">` +
       `<span>${this.options_.texts.skipConfirm}</span>` +
       `<button type="button" class="kt-tour-btn" data-tour-action="confirm-skip">${this.options_.texts.skipYes}</button>` +
       `<button type="button" class="kt-tour-btn" data-tour-action="cancel-skip">${this.options_.texts.skipNo}</button>` +

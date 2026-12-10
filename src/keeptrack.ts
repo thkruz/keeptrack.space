@@ -258,7 +258,7 @@ export class KeepTrack {
       // Load the CSS
       if (!settingsManager.isDisableCss) {
         import('@css/fonts.css');
-        import(/* webpackMode: "eager" */ '@materializecss/materialize/dist/css/materialize.css').catch(() => {
+        import(/* webpackMode: "eager" */ '@css/materialize-vendored.css').catch(() => {
           // This is intentional
         });
         import(/* webpackMode: "eager" */ '@css/astroux/css/astro.css').catch(() => {

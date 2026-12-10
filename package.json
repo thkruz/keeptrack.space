@@ -142,7 +142,7 @@
     "@types/semver": "^7.8.0",
     "@types/webgl2": "^0.0.12",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "@vitest/coverage-v8": "^4.0.18",
+    "@vitest/coverage-v8": "^4.1.12",
     "auto-changelog-thkruz": "^1.0.0",
     "conventional-changelog-conventionalcommits": "^10.4.1",
     "cross-env": "^7.0.3",
@@ -167,7 +167,7 @@
     "typedoc-plugin-merge-modules": "^7.0.0",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@^5.9.3",
-    "vitest": "^4.0.18",
+    "vitest": "^4.1.12",
     "vitest-canvas-mock": "^0.3.3",
     "webgl-lint": "^1.11.3",
     "webgl-mock": "^0.1.7",
@@ -201,7 +201,15 @@
   },
   "pnpm": {
     "overrides": {
-      "esbuild": "0.28.1"
+      "esbuild": "0.28.1",
+      "fast-uri@3": "^3.1.9",
+      "qs@6": "^6.16.1",
+      "js-yaml@4": "^4.3.2",
+      "browserslist@4": "^4.28.7",
+      "baseline-browser-mapping@2": "^2.11.0",
+      "source-map-js@1": "^1.2.2",
+      "postcss-selector-parser@7": "^7.1.6",
+      "vite@8": "^8.1.6"
     },
     "ignoredBuiltDependencies": [
       "core-js",

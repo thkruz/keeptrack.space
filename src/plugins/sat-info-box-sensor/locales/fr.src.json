@@ -6,7 +6,7 @@
         "range": "Portée",
         "azimuth": "Azimut",
         "elevation": "Élévation",
-        "ra": "RA (topo, J2000)",
+        "ra": "AD (topo, J2000)",
         "dec": "Déc (topocentrique, J2000)",
         "beamWidth": "Largeur du Faisceau",
         "maxTmxTime": "Temps Tmx Max.",

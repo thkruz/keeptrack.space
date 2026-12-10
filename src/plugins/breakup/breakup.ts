@@ -1,13 +1,4 @@
-import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  IScenarioCapable,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
+import { IScenarioCapable } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -16,6 +7,13 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

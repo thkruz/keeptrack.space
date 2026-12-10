@@ -1,4 +1,3 @@
-import { IContextMenuConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import {
@@ -10,10 +9,13 @@ import {
   getEl,
   hideEl,
   html,
+  type IContextMenuConfig,
+  type IKeyboardShortcut,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type RmbMenuContext,
   SatSelection,
   SolarBody,
   showEl,

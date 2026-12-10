@@ -1,11 +1,11 @@
 import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-import { IContextMenuConfig, IHelpConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
 import { slideInRight } from '@app/engine/utils/slide';
 import { triggerSubmit } from '@app/engine/utils/trigger-submit';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import {
+  type ClickDragOptions,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -13,11 +13,14 @@ import {
   getEl,
   hideEl,
   html,
+  type IContextMenuConfig,
+  type IHelpConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   PluginRegistry,
+  type RmbMenuContext,
   SoundNames,
   setInnerHtml,
   ToastMsgType,
@@ -28,7 +31,7 @@ import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
-import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import type { SensorFov } from '../sensor-fov/sensor-fov';
 import {
   buildCustomSensorParams,

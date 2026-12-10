@@ -1,6 +1,5 @@
 /* eslint-disable max-lines */
 
-import { TearrData } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
@@ -22,7 +21,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { estimateStdMag, SatMath, SensorMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import type { SensorManager } from '../../app/sensors/sensorManager';

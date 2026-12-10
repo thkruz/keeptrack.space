@@ -1,5 +1,16 @@
-import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, SoundNames, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import cloudPng from '@public/img/icons/cloud.png';
 
 export class CloudsToggle extends KeepTrackPlugin {

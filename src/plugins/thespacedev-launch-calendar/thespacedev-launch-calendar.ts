@@ -1,8 +1,8 @@
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 import { truncateString } from '@app/engine/utils/truncate-string';
 import type { WorkSheet } from '@e965/xlsx';
 import {
+  type ClickDragOptions,
   dateFormat,
   EventBus,
   EventBusEvent,
@@ -10,6 +10,7 @@ import {
   getEl,
   hideEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -20,7 +21,6 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import calendar2Png from '@public/img/icons/calendar2.png';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import './thespacedev-launch-calendar.css';
 
 /** Shorthand for this plugin's locale keys. */

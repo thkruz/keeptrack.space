@@ -2,7 +2,6 @@
 /* eslint-disable complexity */
 
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { getMaterialSelectItems, syncMaterialSelect } from '@app/engine/ui/material-select';
 import { getUnique } from '@app/engine/utils/get-unique';
 import {
@@ -14,6 +13,11 @@ import {
   getEl,
   hideLoading,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

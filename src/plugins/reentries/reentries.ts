@@ -1,4 +1,3 @@
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { showLoadingSticky } from '@app/engine/utils/showLoading';
 import {
   buildSideMenuTabsHtml,
@@ -9,6 +8,11 @@ import {
   hideEl,
   hideLoading,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   initSideMenuTabs,
   KeepTrackPlugin,
   keepTrackApi,

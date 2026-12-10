@@ -43,7 +43,6 @@
  */
 
 import { Classification } from '@app/app/ui/classification';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   brandedCanvasDataUrl,
   DetailedSensor,
@@ -55,6 +54,11 @@ import {
   getEl,
   hideEl,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

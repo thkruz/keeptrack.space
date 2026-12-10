@@ -1,6 +1,21 @@
-import { ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
 import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
-import { EventBus, EventBusEvent, getEl, html, initMaterialSelects, KeepTrackPlugin, keepTrackApi, MenuMode, ModalConfirm, SoundNames, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ModalConfirm,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
 import { collectSettingsContributions } from './settings-contributions';

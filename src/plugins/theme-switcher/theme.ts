@@ -1,5 +1,4 @@
-import { UiThemeId } from '@app/settings/ui-settings';
-import { UI_THEME_IDS } from '@keeptrack/plugin-api';
+import { UI_THEME_IDS, type UiThemeId } from '@keeptrack/plugin-api';
 
 /** Attribute on the root element that selects a token set in public/css/design-tokens.css. */
 export const THEME_ATTRIBUTE = 'data-kt-theme';

@@ -1,4 +1,3 @@
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -6,6 +5,10 @@ import {
   getEl,
   hideEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

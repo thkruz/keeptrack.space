@@ -1,5 +1,5 @@
-import { StringifiedNumber } from '@app/engine/math/sat-math';
 import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, showEl, t7e } from '@keeptrack/plugin-api';
+import type { StringifiedNumber } from '@keeptrack/plugin-api/analysis';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';

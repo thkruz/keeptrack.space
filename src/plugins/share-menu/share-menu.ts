@@ -25,8 +25,22 @@
  */
 
 import { UrlManager } from '@app/app/input/url-manager';
-import { IBottomIconConfig, ICommandPaletteCommand, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, errorManagerInstance, FocusTarget, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import externalPng from '@public/img/icons/external.png';
 import './share-menu.css';
 

@@ -1,6 +1,18 @@
-import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, FocusTarget, IconPlacement, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import { GroupType } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import disabledVisiblePng from '@public/img/icons/disabled-visible.png';

@@ -1,17 +1,25 @@
-import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IContextMenuConfig,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-  IStatusBarCapable,
-  IStatusBarItem,
-} from '@app/engine/plugins/core/plugin-capabilities';
+import { IStatusBarCapable, IStatusBarItem } from '@app/engine/plugins/core/plugin-capabilities';
 import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, settingsManager, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IContextMenuConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
 

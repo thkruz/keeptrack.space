@@ -1,5 +1,4 @@
 import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import type { T2lSatData } from '@app/webworker/time2lon-messages';
 import {
   EventBus,
@@ -9,6 +8,10 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

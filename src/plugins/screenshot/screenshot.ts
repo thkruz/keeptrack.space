@@ -23,9 +23,21 @@
  */
 
 import { Classification } from '@app/app/ui/classification';
-import { ICommandPaletteCommand, IContextMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { KeepTrack } from '@app/keeptrack';
-import { drawBrandUrl, EventBus, EventBusEvent, errorManagerInstance, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import {
+  drawBrandUrl,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  html,
+  type ICommandPaletteCommand,
+  type IContextMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';
 

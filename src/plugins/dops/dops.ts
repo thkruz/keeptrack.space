@@ -1,20 +1,25 @@
-import { ElevationMaskFn, GnssConstellation } from '@app/engine/math/dop-math';
-import { IBottomIconConfig, IContextMenuConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IContextMenuConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type RmbMenuContext,
   settingsManager,
   showLoading,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { DopMath, GNSS_CONSTELLATION_PATTERNS } from '@keeptrack/plugin-api/analysis';
+import { DopMath, type ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, type GnssConstellation } from '@keeptrack/plugin-api/analysis';
 import { CatalogManager, type GroupsManager, GroupType } from '@keeptrack/plugin-api/catalog';
 import gpsPng from '@public/img/icons/gps.png';
 import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from 'ootk';

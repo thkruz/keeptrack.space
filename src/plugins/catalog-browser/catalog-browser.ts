@@ -1,5 +1,3 @@
-import { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 import {
   EventBus,
@@ -8,6 +6,12 @@ import {
   FocusTarget,
   getEl,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -17,7 +21,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { apiFetch, CatalogLoader } from '@keeptrack/plugin-api/catalog';
+import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';

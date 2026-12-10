@@ -1,5 +1,3 @@
-import { TranslationKey } from '@app/engine/locales/keys';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -7,12 +5,14 @@ import {
   FocusTarget,
   getEl,
   html,
+  type IHelpConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
   ToastMsgType,
+  type TranslationKey,
   t7e,
 } from '@keeptrack/plugin-api';
 import { SatMath, SatMathApi } from '@keeptrack/plugin-api/analysis';

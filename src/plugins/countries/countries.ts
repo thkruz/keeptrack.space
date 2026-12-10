@@ -1,15 +1,25 @@
 import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, SoundNames, settingsManager, t7e } from '@keeptrack/plugin-api';
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { buildCountryCodeGroups, countryFlagIconMap, GroupType, getCountryDisplayName, getCountryGroupValues } from '@keeptrack/plugin-api/catalog';
 import flagPng from '@public/img/icons/flag.png';
 import './countries.css';

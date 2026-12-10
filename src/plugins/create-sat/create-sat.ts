@@ -1,7 +1,7 @@
-import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { SideMenuTabDef, selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
+import { selectSideMenuTab } from '@app/engine/ui/side-menu-tabs';
 import {
   buildSideMenuTabsHtml,
+  type ClickDragOptions,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -10,12 +10,16 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type ISideMenuConfig,
   initSideMenuTabs,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   ModalConfirm,
   SatSelection,
+  type SideMenuTabDef,
   ToastMsgType,
   t7e,
   updateSideMenuTabIndicator,
@@ -25,7 +29,6 @@ import { countryCodeList, countryNameList, getCountryDisplayName } from '@keeptr
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
 import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import { OrbitPreview } from '../shared/orbit-preview';
 import { applyOrbitPreset, applySunSyncInclination, buildActivePreviewTle, cloneSelectedSatellite, getFreeAnalystScc, getFreeAnalystSccs } from './create-sat-actions';
 import { warnOnTleChecksumMismatch } from './create-sat-checksum';

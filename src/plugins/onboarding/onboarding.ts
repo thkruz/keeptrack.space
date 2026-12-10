@@ -1,15 +1,25 @@
 import { getPresetOpenGroups } from '@app/app/ui/drawer-presets';
-import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IHelpConfig,
-  ISettingsContribution,
-  ISettingsContributor,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, settingsManager, ToastMsgType, toast, trackEvent } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  settingsManager,
+  ToastMsgType,
+  toast,
+  trackEvent,
+} from '@keeptrack/plugin-api';
 import checkCirclePng from '@public/img/icons/check-circle.png';
 import type { User } from '@supabase/supabase-js';
 import { buildBasicsRecapHtml } from './basics-recap';

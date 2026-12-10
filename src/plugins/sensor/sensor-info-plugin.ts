@@ -1,14 +1,15 @@
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { LineManager } from '@app/engine/rendering/line-manager';
 import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
 import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
 import {
+  type ClickDragOptions,
   DetailedSensor,
   EventBus,
   EventBusEvent,
   getEl,
   hideEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -19,7 +20,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import './sensor-info.css';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);

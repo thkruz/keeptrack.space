@@ -1,4 +1,3 @@
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { type MaterialSelectItem } from '@app/engine/ui/material-select';
 import {
   EventBus,
@@ -7,6 +6,10 @@ import {
   getEl,
   hideLoading,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

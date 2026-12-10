@@ -1,5 +1,4 @@
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@keeptrack/plugin-api';
+import { type IHelpConfig, t7e } from '@keeptrack/plugin-api';
 
 /** Structured help dialog content for the Create Satellite plugin. */
 export const buildCreateSatHelp = (): IHelpConfig => ({

@@ -1,6 +1,18 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { CameraType, EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, t7e } from '@keeptrack/plugin-api';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
 import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS, SPEED_CONFIGS, speedDefault } from './video-director-core';

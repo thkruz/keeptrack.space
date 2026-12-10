@@ -27,7 +27,7 @@ export {
 } from '@app/app/analysis/best-pass-calculator';
 export { buildGeoRegionIndex, findGeoRegion, type GeoRegionFeature, type GeoRegionIndex, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
 export { isPlaceholderIntlDes } from '@app/app/analysis/placeholder-intl-des';
-export { screeningSigmasKm } from '@app/app/analysis/screening-sigmas';
+export { PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, screeningSigmasKm } from '@app/app/analysis/screening-sigmas';
 export {
   bandsToGradient,
   type EclipseSample,
@@ -39,6 +39,10 @@ export {
 export { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 export { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 export { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
+/** Proximity ops thread manager. */
+export { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
+/** Time-to-longitude thread manager. */
+export { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
 export {
   type AnalysisKind,
   type AnalysisObjectRole,
@@ -79,3 +83,17 @@ export { ReferenceFrame } from '@app/engine/math/reference-frames';
 export { SatMath, type StringifiedNumber, SunStatus } from '@app/engine/math/sat-math';
 export { SatMathApi } from '@app/engine/math/sat-math-api';
 export { estimateStdMag, estimateStdMagWithSource, type StdMagWithSource } from '@app/engine/math/std-mag-estimator';
+/** Earth radius constant. */
+export { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
+/** Coordinate and date transforms. */
+export { jday, lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
+/** Wait for the position cruncher. */
+export { waitForCruncher } from '@app/engine/utils/waitForCruncher';
+/** Position cruncher message ids. */
+export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+/** Debris screening result row. */
+export { type DsResultRow } from '@app/webworker/debris-screening-messages';
+/** Eclipse cylinder radius. */
+export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
+/** Time-to-longitude worker data. */
+export { type T2lSatData } from '@app/webworker/time2lon-messages';

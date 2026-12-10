@@ -15,7 +15,7 @@ or {
     $filename <: r".*[\\/]src[\\/]plugins[\\/].*",
     not $filename <: r".*(?:__tests__|\.test\.ts|\.spec\.ts).*",
     not $filename <: r".*[\\/]src[\\/]plugins[\\/](?:plugins|plugin-manifest[^\\/]*|keeptrack-plugins-configuration|plugin-descriptor)[.]ts",
-    not $source <: r"['\"](?:@public/[^'\"]*[.]png|(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/'\"]+|eruda|gremlins[.]js)(?:/[^'\"]*)?)['\"]",
+    not $source <: r"['\"](?:@public/[^'\"]*[.]png|(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|@e965/xlsx|file-saver|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/'\"]+|eruda|gremlins[.]js)(?:/[^'\"]*)?)['\"]",
     not $source <: r"['\"](?:@keeptrack/plugin-api(?:/[A-Za-z0-9_./-]+)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
     register_diagnostic(
         span = $source,

@@ -31,7 +31,8 @@ describe('check-plugin-api-boundary classify', () => {
     expect(status(oss, '@public/img/icons/a.png')).toBe('exempt');
     expect(status(oss, '@public/img/a.svg')).toBe('violation');
     expect(status(oss, 'echarts/core')).toBe('exempt');
-    expect(status(oss, 'file-saver')).toBe('violation');
+    expect(status(oss, 'file-saver')).toBe('exempt');
+    expect(status(oss, 'i18next')).toBe('violation');
     expect(status('src/plugins/plugins.ts', '@app/engine/x')).toBe('exempt');
     expect(status('src/plugins-pro/docs/best-pass/x.ts', '@app/engine/x')).toBe('exempt');
   });

@@ -1,8 +1,8 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { ICommandPaletteCapable, ICommandPaletteCommand, IContextMenuConfig, IHelpConfig, IKeyboardShortcut, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import { getClass } from '@app/engine/utils/get-class';
 import {
   CameraType,
+  type ClickDragOptions,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -13,10 +13,16 @@ import {
   getEl,
   hideEl,
   html,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IContextMenuConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   PluginRegistry,
+  type RmbMenuContext,
   SoundNames,
   showEl,
   t7e,
@@ -26,7 +32,6 @@ import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { getSensorGroupHeader, getSensorGroupTopLinkName, SensorGroup, sensorGroups } from '../../app/data/catalogs/sensor-groups';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import { getSavedSite, onSavedSitesChanged, removeSavedSite } from '../sensor/custom-site-registry';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';

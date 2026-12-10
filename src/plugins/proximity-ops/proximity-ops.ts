@@ -1,8 +1,7 @@
 import { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
-import { RemovableLine } from '@app/engine/conjunction/conjunction-row-actions';
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import {
+  type ClickDragOptions,
   createBrandedCsvBlob,
   EventBus,
   EventBusEvent,
@@ -11,6 +10,8 @@ import {
   GetSatType,
   getEl,
   html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
@@ -20,12 +21,12 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { drawPairLine, jumpToTca, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { drawPairLine, jumpToTca, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
 import { CatalogSource, Satellite, Seconds } from 'ootk';
-import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { SettingsMenuPlugin } from '../settings-menu/settings-menu';
 import {
   buildRpoCsvRow,

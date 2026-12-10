@@ -19,10 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 import {
   buildSideMenuTabsHtml,
+  type ClickDragOptions,
   EventBus,
   EventBusEvent,
   escapeHtml,
@@ -30,6 +30,8 @@ import {
   GetSatType,
   getEl,
   html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
   initSideMenuTabs,
   KeepTrackPlugin,
   keepTrackApi,
@@ -44,7 +46,6 @@ import {
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
 import { BaseObject, Degrees } from 'ootk';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);

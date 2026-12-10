@@ -1,7 +1,6 @@
 /* eslint-disable max-lines */
 
 import { NO_FOCUS_ID } from '@app/engine/core/focus-target';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
 import { DraggableBox } from '@app/engine/ui/draggable-box';
 import { writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
@@ -15,6 +14,7 @@ import {
   getEl,
   hideEl,
   html,
+  type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,

@@ -1,4 +1,3 @@
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
 import {
   createBrandedCsvBlob,
@@ -9,6 +8,11 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISecondaryMenuConfig,
+  type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

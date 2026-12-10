@@ -1,5 +1,20 @@
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, escapeHtml, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';

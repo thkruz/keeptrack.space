@@ -1,5 +1,4 @@
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, errorManagerInstance, getEl, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, type IKeyboardShortcut, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 import soundOffPng from '@public/img/icons/sound-off.png';
 import soundOnPng from '@public/img/icons/sound-on.png';
 

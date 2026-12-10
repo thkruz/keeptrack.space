@@ -20,8 +20,7 @@
  */
 
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { IBottomIconConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor, EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import { DetailedSensor, EventBus, EventBusEvent, type IBottomIconConfig, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import fencePng from '@public/img/icons/fence.png';
 
 export class SensorSurvFence extends KeepTrackPlugin {

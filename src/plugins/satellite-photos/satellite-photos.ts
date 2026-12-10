@@ -1,4 +1,3 @@
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import {
   EventBus,
@@ -7,6 +6,11 @@ import {
   escapeHtml,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

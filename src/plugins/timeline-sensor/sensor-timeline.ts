@@ -2,7 +2,6 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable max-lines */
 
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import {
@@ -15,6 +14,7 @@ import {
   GetSatType,
   getEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

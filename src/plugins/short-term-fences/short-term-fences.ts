@@ -1,6 +1,6 @@
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
 import {
+  type ClickDragOptions,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -8,6 +8,7 @@ import {
   getEl,
   hideEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -20,7 +21,7 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import wifiFindPng from '@public/img/icons/wifi-find.png';
 import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from 'ootk';
-import { ClickDragOptions, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
 import './short-term-fences.css';

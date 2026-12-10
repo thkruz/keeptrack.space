@@ -1,7 +1,19 @@
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import dayNightPng from '@public/img/icons/day-night.png';
 
 export class NightToggle extends KeepTrackPlugin {

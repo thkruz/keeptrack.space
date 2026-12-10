@@ -1,5 +1,15 @@
-import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
-import { IconPlacement, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, settingsManager, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  settingsManager,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import toasterPng from '@public/img/icons/toaster.png';
 
 export class SkipInterpolationToggle extends KeepTrackPlugin {

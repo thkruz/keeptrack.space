@@ -1,5 +1,4 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { IBottomIconConfig, IContextMenuConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   CameraType,
   EventBus,
@@ -9,9 +8,15 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IContextMenuConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type RmbMenuContext,
   SatSelection,
   SoundNames,
   showLoading,

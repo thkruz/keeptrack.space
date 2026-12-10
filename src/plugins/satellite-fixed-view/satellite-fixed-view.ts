@@ -1,10 +1,12 @@
-import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   CameraType,
   EventBus,
   EventBusEvent,
   FocusTarget,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
   IconPlacement,
+  type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

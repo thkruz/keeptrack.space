@@ -1,5 +1,3 @@
-import { TranslationKey } from '@app/engine/locales/keys';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   EventBus,
   EventBusEvent,
@@ -8,11 +6,17 @@ import {
   fileExcelPng,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   MenuMode,
   SatSelection,
   saveCsv,
   saveXlsx,
+  type TranslationKey,
   t7e,
 } from '@keeptrack/plugin-api';
 import { apiFetch, GroupType } from '@keeptrack/plugin-api/catalog';

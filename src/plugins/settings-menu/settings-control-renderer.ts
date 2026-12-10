@@ -20,14 +20,17 @@
  */
 
 import {
-  ISettingButtonControl,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingSelectControl,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, keepTrackApi, SoundNames } from '@keeptrack/plugin-api';
+  EventBus,
+  EventBusEvent,
+  type ISettingButtonControl,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingSelectControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  keepTrackApi,
+  SoundNames,
+} from '@keeptrack/plugin-api';
 
 /**
  * Builds the stable DOM id used for a plugin-contributed control.

@@ -1,10 +1,9 @@
+import { SettingsManager } from '@app/settings/settings';
 /* eslint-disable max-lines */
 
 import { StringExtractor } from '@app/app/ui/string-extractor';
-import { StdMagWithSource } from '@app/engine/math/std-mag-estimator';
 import type { ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
 import { writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
@@ -21,7 +20,7 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
-import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath } from '@keeptrack/plugin-api/analysis';
+import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath, type StdMagWithSource } from '@keeptrack/plugin-api/analysis';
 import { type FlagSource, MissileObject, resolveFlagKey } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { SatInfoBox } from '../sat-info-box/sat-info-box';

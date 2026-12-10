@@ -1,3 +1,4 @@
+import { SettingsManager } from '@app/settings/settings';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -30,13 +31,20 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { defaultCameraSettings } from '@app/settings/camera-settings';
 import { defaultCoreSettings } from '@app/settings/core-settings';
 import { defaultOrbitalSettings } from '@app/settings/orbital-settings';
-import { SettingsManager } from '@app/settings/settings';
 import { defaultUiSettings } from '@app/settings/ui-settings';
-import { EventBus, EventBusEvent, keepTrackApi, SatLabelMode, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  type ISettingSelectControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  keepTrackApi,
+  SatLabelMode,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { collectSettingsContributions } from './settings-contributions';
 

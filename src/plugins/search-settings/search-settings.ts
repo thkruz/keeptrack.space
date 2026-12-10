@@ -1,7 +1,19 @@
-import { IBottomIconConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type SearchableFields,
+  type SearchableTypes,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';

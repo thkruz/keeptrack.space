@@ -8,11 +8,24 @@
  * "Reload" banner appears whenever the pending state differs from the running one.
  */
 
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
 import { pluginManifest } from '@app/plugins/plugin-manifest';
 import { externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, MenuMode, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import extensionPng from '@public/img/icons/extension.png';
 import i18next from 'i18next';

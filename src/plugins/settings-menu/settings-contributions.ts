@@ -23,8 +23,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { hasSettingsContribution, hasSettingsContributions, ISettingsContribution, SettingsMenuTarget } from '@app/engine/plugins/core/plugin-capabilities';
-import { PluginRegistry } from '@keeptrack/plugin-api';
+import { hasSettingsContribution, hasSettingsContributions, SettingsMenuTarget } from '@app/engine/plugins/core/plugin-capabilities';
+import { type ISettingsContribution, PluginRegistry } from '@keeptrack/plugin-api';
 
 interface CollectedContribution_ {
   contribution: ISettingsContribution;

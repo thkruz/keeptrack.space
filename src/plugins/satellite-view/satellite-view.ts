@@ -24,7 +24,9 @@ import {
   EventBus,
   EventBusEvent,
   FocusTarget,
+  type ICommandPaletteCommand,
   IconPlacement,
+  type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -34,7 +36,6 @@ import {
   UtilityGroup,
 } from '@keeptrack/plugin-api';
 import viewInAirPng from '@public/img/icons/view-in-air.png';
-import { ICommandPaletteCommand, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
 
 export class SatelliteViewPlugin extends KeepTrackPlugin {
   readonly id = 'SatelliteViewPlugin';

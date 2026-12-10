@@ -19,8 +19,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { lookanglesRow } from '@app/engine/core/interfaces';
-import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   DetailedSensor,
   EventBus,
@@ -28,8 +26,13 @@ import {
   errorManagerInstance,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
   KeepTrackPlugin,
   keepTrackApi,
+  type lookanglesRow,
   MenuMode,
   saveXlsx,
   showLoading,

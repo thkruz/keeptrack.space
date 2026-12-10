@@ -1,5 +1,5 @@
-import { ElevationMaskFn } from '@app/engine/math/dop-math';
 import { ElevationMask } from '@app/engine/ootk/src/sensor/FieldOfView';
+import type { ElevationMaskFn } from '@keeptrack/plugin-api/analysis';
 import { Degrees } from '@ootk/src/main';
 
 export interface TerrainMaskProfile {

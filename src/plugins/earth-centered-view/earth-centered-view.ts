@@ -1,5 +1,18 @@
-import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { CameraType, EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, SatSelection, SoundNames, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SatSelection,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import globePng from '@public/img/icons/globe.png';
 
 export class EarthCenteredView extends KeepTrackPlugin {

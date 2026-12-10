@@ -18,7 +18,7 @@
  * approach.
  */
 
-import { findTca } from '@app/engine/conjunction/conjunction-tca';
+import { findTca } from '@keeptrack/plugin-api/analysis';
 import { CatalogSource, ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, RIC, Satellite, Seconds, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Covariance confidence level accepted by ootk's TLE-derived covariance helper. */

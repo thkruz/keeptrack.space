@@ -1,17 +1,27 @@
-import {
-  IHelpConfig,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingQualityRule,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
+import { ISettingQualityRule } from '@app/engine/plugins/core/plugin-capabilities';
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import { GraphicsSettings } from '@app/settings/graphics-settings';
 import { OrbitalSettings } from '@app/settings/orbital-settings';
 import { SettingsManager } from '@app/settings/settings';
-import { EventBus, EventBusEvent, getEl, html, initMaterialSelects, KeepTrackPlugin, keepTrackApi, MenuMode, PluginRegistry, SoundNames, t7e } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IHelpConfig,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';

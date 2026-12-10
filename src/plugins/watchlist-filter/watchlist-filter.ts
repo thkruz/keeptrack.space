@@ -1,5 +1,18 @@
-import { IBottomIconConfig, ICommandPaletteCommand, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { EventBus, EventBusEvent, IconPlacement, KeepTrackPlugin, keepTrackApi, MenuMode, SoundNames, ToastMsgType, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import satellitePng from '@public/img/icons/satellite.png';
 
 export class WatchlistFilterPlugin extends KeepTrackPlugin {

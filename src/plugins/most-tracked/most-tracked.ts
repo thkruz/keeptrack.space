@@ -25,14 +25,16 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { TranslationKey } from '@app/engine/locales/keys';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   buildSideMenuTabsHtml,
   EventBus,
   EventBusEvent,
   getEl,
   html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
   initSideMenuTabs,
   KeepTrackPlugin,
   keepTrackApi,
@@ -40,6 +42,7 @@ import {
   OfflineIconBehavior,
   SatSelection,
   settingsManager,
+  type TranslationKey,
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';

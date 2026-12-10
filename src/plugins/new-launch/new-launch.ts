@@ -4,6 +4,7 @@ import { showLoadingSticky } from '@app/engine/utils/showLoading';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import {
+  type ClickDragOptions,
   dateFormat,
   EventBus,
   EventBusEvent,
@@ -14,6 +15,8 @@ import {
   getEl,
   hideLoading,
   html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
@@ -48,8 +51,7 @@ import {
   TleLine2,
 } from '@ootk/src/main';
 import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
-import { IHelpConfig, IKeyboardShortcut, IScenarioCapable } from '../../engine/plugins/core/plugin-capabilities';
+import { IScenarioCapable } from '../../engine/plugins/core/plugin-capabilities';
 import './new-launch.css';
 
 type T7eKey = Parameters<typeof t7e>[0];

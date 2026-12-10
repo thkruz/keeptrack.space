@@ -1,6 +1,6 @@
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { appendTextBrandFooter } from '@app/engine/utils/branding';
 import {
+  type ClickDragOptions,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -8,6 +8,7 @@ import {
   FocusTarget,
   getEl,
   html,
+  type IHelpConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,
@@ -18,7 +19,6 @@ import {
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import calculatorPng from '@public/img/icons/calculator.png';
 import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from 'ootk';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import {
   CARTESIAN_FRAMES,
   ConversionContext,

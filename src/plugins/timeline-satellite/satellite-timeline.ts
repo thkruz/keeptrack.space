@@ -1,5 +1,4 @@
 import type { TimeManager } from '@app/engine/core/time-manager';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 import { shake } from '@app/engine/utils/shake';
 import {
@@ -11,6 +10,7 @@ import {
   FocusTarget,
   getEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,

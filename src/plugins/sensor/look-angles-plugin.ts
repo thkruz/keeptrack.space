@@ -1,8 +1,7 @@
-import { TearrData } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
+  type ClickDragOptions,
   DetailedSensor,
   dateFormat,
   EventBus,
@@ -13,6 +12,7 @@ import {
   GetSatType,
   getEl,
   html,
+  type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -20,11 +20,10 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
-import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, TearrType } from '@keeptrack/plugin-api/analysis';
+import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
 import { OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
-import { ClickDragOptions } from '../../engine/plugins/base-plugin';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
 

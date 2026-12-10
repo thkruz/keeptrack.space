@@ -22,7 +22,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import {
   createBrandedCsvBlob,
   DetailedSensor,
@@ -32,6 +31,10 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

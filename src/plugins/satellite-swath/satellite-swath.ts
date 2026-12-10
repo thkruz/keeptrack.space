@@ -1,3 +1,4 @@
+import { SettingsManager } from '@app/settings/settings';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -19,17 +20,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import {
-  IBottomIconConfig,
-  ICommandPaletteCommand,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISettingsContribution,
-  ISettingsContributor,
-} from '@app/engine/plugins/core/plugin-capabilities';
 import { syncMaterialSelect } from '@app/engine/ui/material-select';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { SettingsManager } from '@app/settings/settings';
 import {
   EventBus,
   EventBusEvent,
@@ -37,7 +29,13 @@ import {
   GetSatType,
   getEl,
   html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
   IconPlacement,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  type ISettingsContributor,
   initMaterialSelects,
   KeepTrackPlugin,
   keepTrackApi,

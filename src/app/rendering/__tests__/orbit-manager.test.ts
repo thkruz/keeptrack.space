@@ -89,12 +89,26 @@ describe('OrbitManager', () => {
   });
 
   describe('init', () => {
-    it('allocates a GL buffer per satellite and sends the init payload', () => {
+    it('reserves a buffer slot per satellite and sends the init payload', () => {
       initialized();
 
       expect(o().isInitialized_).toBe(true);
       expect(o().glBuffers_.length).toBe(6);
       expect(om.orbitThreadMgr.sendInit).toHaveBeenCalled();
+    });
+
+    it('allocates the GL buffer for an id only on first use', () => {
+      initialized();
+      const create = vi.spyOn(gl, 'createBuffer');
+
+      expect(o().glBuffers_[2]).toBeUndefined();
+      const first = om.getGlBuffer(2);
+
+      expect(first).toBeDefined();
+      expect(om.getGlBuffer(2)).toBe(first);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(om.getGlBuffer(6)).toBeUndefined();
+      expect(om.getGlBuffer(-1)).toBeUndefined();
     });
 
     it('does not re-initialize on a second call', () => {

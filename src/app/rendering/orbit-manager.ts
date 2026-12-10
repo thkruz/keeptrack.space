@@ -170,9 +170,9 @@ export class OrbitManager {
       }
     }
 
-    // Allocate additional GL buffers if new catalog is larger
-    while (this.glBuffers_.length < newSize) {
-      (this.glBuffers_ as WebGLBuffer[]).push(this.allocateBuffer());
+    // Grow the slot table only; buffers for the new ids are allocated when first used
+    if (this.glBuffers_.length < newSize) {
+      this.glBuffers_.length = newSize;
     }
 
     // Clear state
@@ -342,10 +342,9 @@ export class OrbitManager {
     this.gl_.bindBuffer(this.gl_.ARRAY_BUFFER, this.hoverOrbitBuf_);
     this.gl_.bufferData(this.gl_.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), this.gl_.DYNAMIC_DRAW);
 
-    // Allocate one buffer for every satellite
-    for (let i = 0; i < catalogManagerInstance.missileSats; i++) {
-      this.glBuffers_.push(this.allocateBuffer());
-    }
+    // One slot per satellite. The GL buffer itself is allocated on first use (getGlBuffer):
+    // creating tens of thousands of buffers up front cost about 1 s of boot for orbits nobody draws.
+    this.glBuffers_.length = catalogManagerInstance.missileSats;
 
     const objDataString = OrbitManager.getObjDataString(ServiceLocator.getCatalogManager().objectCache);
 
@@ -614,6 +613,17 @@ export class OrbitManager {
     );
   }
 
+  /** Returns the orbit line buffer for an object, allocating it on first use. Undefined when the id has no slot. */
+  getGlBuffer(satId: number): WebGLBuffer | undefined {
+    if (!(satId >= 0 && satId < this.glBuffers_.length)) {
+      return undefined;
+    }
+
+    this.glBuffers_[satId] ??= this.allocateBuffer();
+
+    return this.glBuffers_[satId];
+  }
+
   private allocateBuffer(bufferLength = (settingsManager.orbitSegments + 1) * 4): WebGLBuffer {
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
     const buf = gl.createBuffer();
@@ -781,7 +791,7 @@ export class OrbitManager {
 
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.glBuffers_[satId]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(satId) ?? null);
 
     // Compare against the CPU-side mirror instead of
     // gl.getBufferParameter(BUFFER_SIZE): that query forces a synchronous CPU/GPU
@@ -809,7 +819,7 @@ export class OrbitManager {
   /** Returns the current data from the buffer for the given satId. */
   getBufferData(satId: number): Float32Array | null {
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-    const buffer = this.glBuffers_[satId];
+    const buffer = this.getGlBuffer(satId);
 
     if (!buffer) {
       return null;
@@ -833,7 +843,7 @@ export class OrbitManager {
     if (id === -1) {
       return;
     } // no hover object
-    if (typeof this.glBuffers_[id] === 'undefined') {
+    if (!this.getGlBuffer(id)) {
       // colorData is sized to numObjects but glBuffers_ is sized to missileSats,
       // so an id can pass an upstream colorData check yet have no orbit buffer
       // (e.g. FOV markers, or stale picking values). Skip rather than crash the render loop.
@@ -907,7 +917,7 @@ export class OrbitManager {
 
         const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
 
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.glBuffers_[id]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(Number(id)) ?? null);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
         isBufferBound = true;
       }
@@ -917,9 +927,9 @@ export class OrbitManager {
     FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
 
     if (variableLengthPath) {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], variableLengthPath.length / 4, isBufferBound);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, variableLengthPath.length / 4, isBufferBound);
     } else {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.glBuffers_[id], settingsManager.orbitSegments + 1, isBufferBound);
+      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, settingsManager.orbitSegments + 1, isBufferBound);
     }
   }
 

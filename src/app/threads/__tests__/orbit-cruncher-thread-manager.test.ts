@@ -16,6 +16,7 @@ const stubServiceLocator = () => {
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({
     orbitCache,
     glBuffers_: glBuffers,
+    getGlBuffer: (id: number) => glBuffers[id],
     inProgress_: inProgress,
     setOrbitAnchor,
   } as unknown as ReturnType<typeof ServiceLocator.getOrbitManager>);

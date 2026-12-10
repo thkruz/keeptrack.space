@@ -26,6 +26,7 @@ export class SoundManager {
   private readonly audioBuffers: Map<string, AudioBuffer> = new Map();
   private readonly playingSounds: Map<string, PlayingSound[]> = new Map();
   private isAudioReady = false;
+  private isInitScheduled_ = false;
   private audioLoadingPromise: Promise<void> | null = null;
 
   // Fallback to HTML5 Audio for speech and complex sounds
@@ -70,13 +71,33 @@ export class SoundManager {
   }
 
   init() {
-    if (this.isAudioReady) {
+    if (this.isAudioReady || this.isInitScheduled_) {
       return;
     }
 
     // Deployments that ship no audio/ assets (e.g. the companion embed) set this so
     // the SoundManager never opens an AudioContext or 404s ~40 clips at boot.
     if (settingsManager.isDisableSounds) {
+      return;
+    }
+
+    this.isInitScheduled_ = true;
+
+    // Voice initialization via EventBus
+    EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
+      this.voices = this.speech_?.getVoices() ?? [];
+    });
+
+    // Nothing plays during boot, and creating the AudioContext plus starting ~40 clip fetches
+    // competes with the catalog and shader work that decide how soon the app is usable
+    // (about 280 ms of main-thread time at 4x CPU throttle). Start once the app is ready.
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      this.startAudio_();
+    });
+  }
+
+  private startAudio_() {
+    if (this.isAudioReady) {
       return;
     }
 
@@ -94,11 +115,6 @@ export class SoundManager {
       this.preloadHtmlAudio();
       this.isAudioReady = true;
     }
-
-    // Voice initialization via EventBus
-    EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
-      this.voices = this.speech_?.getVoices() ?? [];
-    });
   }
 
   /**

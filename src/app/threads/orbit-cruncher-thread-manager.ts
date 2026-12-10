@@ -155,7 +155,7 @@ export class OrbitCruncherThreadManager extends WebWorkerThreadManager {
 
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, orbitManager.glBuffers_[satId]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, orbitManager.getGlBuffer(satId) ?? null);
     gl.bufferData(gl.ARRAY_BUFFER, pointsOut, gl.DYNAMIC_DRAW);
 
     orbitManager.inProgress_[satId] = false;

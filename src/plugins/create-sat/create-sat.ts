@@ -312,7 +312,7 @@ export class CreateSat extends KeepTrackPlugin {
       })
       .sort((a, b) => a.label.localeCompare(b.label))
       .forEach(({ countryCode, label }) => {
-        getEl(`${CreateSat.elementPrefix}-country`)!.insertAdjacentHTML('beforeend', `<option value="${countryCode}">${label}</option>`);
+        getEl(`${CreateSat.elementPrefix}-country`)!.append(new Option(label, countryCode));
       });
 
     // Presets, clone, sun-sync, live preview, and inline validation

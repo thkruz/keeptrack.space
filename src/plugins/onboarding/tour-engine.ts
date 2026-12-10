@@ -413,7 +413,12 @@ export class TourEngine {
     const dotsEl = this.popoverEl_?.querySelector('.kt-tour-dots');
 
     if (dotsEl) {
-      dotsEl.innerHTML = `<span class="kt-tour-done-note">&#x2713; ${this.options_.texts.stepDone}</span>`;
+      dotsEl.replaceChildren();
+      const noteEl = document.createElement('span');
+
+      noteEl.className = 'kt-tour-done-note';
+      noteEl.textContent = `✓ ${this.options_.texts.stepDone}`;
+      dotsEl.append(noteEl);
     }
     this.popoverEl_?.querySelector('[data-tour-action="do-it"]')?.classList.add('start-hidden');
 

@@ -286,8 +286,11 @@ export abstract class DraggableModal extends DraggableBox {
 
     if (boxContent && !this.draggie) {
       withDraggabilly((Ctor) => {
-        if (!this.draggie) {
-          this.draggie = new Ctor(boxContent, {
+        // Bind the element that is current now: the modal may have been rebuilt while the loader ran.
+        const current = getEl(`${this.boxId}`);
+
+        if (!this.draggie && current?.isConnected) {
+          this.draggie = new Ctor(current, {
             containment: getEl(`${this.boxId}-container`)!,
           });
         }

@@ -19,6 +19,7 @@ export abstract class DraggableBox {
   protected boxEl: HTMLElement | null = null;
   protected draggie: Draggabilly | null = null;
   private draggiePending_ = false;
+  private mouseWired_ = new WeakSet<HTMLElement>();
   private lastZIndex_: number | null = null;
   protected width: string | null = null;
   protected title: string = '';
@@ -108,18 +109,12 @@ export abstract class DraggableBox {
   protected initDraggabilly_() {
     const boxContent = getEl(`${this.boxId}`);
 
-    if (boxContent && !this.draggie && !this.draggiePending_) {
-      this.draggiePending_ = true;
-      withDraggabilly((Ctor) => {
-        this.draggiePending_ = false;
-        if (this.draggie) {
-          return;
-        }
-        this.draggie = new Ctor(boxContent, {
-          containment: getEl('canvas-holder')!,
-        });
-        this.attachBoxDragHandlers_(boxContent);
-      });
+    if (!boxContent) {
+      return;
+    }
+
+    if (!this.mouseWired_.has(boxContent)) {
+      this.mouseWired_.add(boxContent);
       boxContent.addEventListener('mousedown', (e: MouseEvent) => {
         if (e.button === 2) {
           boxContent.style.top = `${(window.innerHeight - boxContent.offsetHeight) / 2}px`;
@@ -127,6 +122,28 @@ export abstract class DraggableBox {
           this.sendToFront();
         }
       });
+    }
+
+    if (!this.draggie && !this.draggiePending_) {
+      this.draggiePending_ = true;
+      withDraggabilly(
+        (Ctor) => {
+          this.draggiePending_ = false;
+          // Bind the element that is current now: the box may have been rebuilt while the loader ran.
+          const current = getEl(`${this.boxId}`);
+
+          if (this.draggie || !current?.isConnected) {
+            return;
+          }
+          this.draggie = new Ctor(current, {
+            containment: getEl('canvas-holder')!,
+          });
+          this.attachBoxDragHandlers_(current);
+        },
+        () => {
+          this.draggiePending_ = false;
+        }
+      );
     }
   }
 

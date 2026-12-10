@@ -130,6 +130,7 @@ export const baseConfig = defineConfig({
       '**/node_modules/**',
       // Private MCP harness tests use node:test and run separately.
       'src/plugins-pro/scripts/browser-agent/*.test.js',
+      'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
       'dist/**',
       'src/admin/**',

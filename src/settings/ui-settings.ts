@@ -183,7 +183,7 @@ export class UiSettings {
   // Labels
   /**
    * Determines whether or not to show the satellite labels.
-   * @deprecated Use satLabelMode instead. Kept for backward compatibility.
+   * @deprecated Use satLabelMode instead. Kept for backward compatibility. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/694
    */
   isSatLabelModeOn = true;
   /**

@@ -414,7 +414,7 @@ export class CatalogManager {
   }
 
   /**
-   * @deprecated - Stars are not currently working
+   * @deprecated - Stars are not currently working. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696
    *
    * Converts a star name to its corresponding ID within a given range.
    * @param starName - The name of the star.

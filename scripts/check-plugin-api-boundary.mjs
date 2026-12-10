@@ -54,6 +54,9 @@ export function loadExceptions(config) {
   return {
     paths: config.exemptPaths.map((e) => ({ re: globToRegExp(e.glob), reason: e.reason })),
     specifiers: config.exemptSpecifiers.map((e) => ({ re: new RegExp(e.pattern, 'u'), reason: e.reason })),
+    imports: (config.exemptImports ?? []).map((e) => ({ file: globToRegExp(e.file), re: new RegExp(e.pattern, 'u'), reason: e.reason })),
+    ossPairs: config.ossPairs?.pairs ?? {},
+    ossPairsReason: config.ossPairs?.reason ?? 'OSS plugin pair',
     sameFeature: config.proToOss?.sameFeature ?? {},
     proToOssReason: config.proToOss?.reason ?? 'Pro to OSS same feature',
     sharedFolder: config.proShared?.folder ?? 'src/plugins-pro/shared',
@@ -84,6 +87,11 @@ export function classify(file, spec, ex) {
   if (specExempt) {
     return { status: 'exempt', reason: specExempt.reason };
   }
+  const importExempt = ex.imports.find((e) => e.file.test(file) && e.re.test(spec));
+
+  if (importExempt) {
+    return { status: 'exempt', reason: importExempt.reason };
+  }
   const target = resolveSpecifier(file, spec);
 
   if (target === null) {
@@ -93,6 +101,13 @@ export function classify(file, spec, ex) {
 
   if (own && (target === own || target.startsWith(`${own}/`))) {
     return { status: 'ok', reason: 'own-folder' };
+  }
+  if (own?.startsWith('src/plugins/')) {
+    const sibling = /^src\/plugins\/([^/]+)/u.exec(target);
+
+    if (sibling && (ex.ossPairs[own.split('/')[2]] ?? []).includes(sibling[1])) {
+      return { status: 'exempt', reason: ex.ossPairsReason };
+    }
   }
   if (own?.startsWith('src/plugins-pro/')) {
     if (target === ex.sharedFolder || target.startsWith(`${ex.sharedFolder}/`)) {

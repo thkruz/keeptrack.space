@@ -48,3 +48,7 @@ export const screeningSigmasKm = (tle1: string, tle2: string): ScreeningSigmasKm
 
   return value;
 };
+
+/** Hard-body radii (km) used for every screened pair; no per-object size data is used. */
+export const PRIMARY_HARD_BODY_RADIUS_KM = 0.01;
+export const SECONDARY_HARD_BODY_RADIUS_KM = 0.005;

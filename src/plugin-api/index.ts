@@ -20,6 +20,12 @@
  * @packageDocumentation
  */
 
+/** URL parameter manager. */
+export { UrlManager } from '@app/app/input/url-manager';
+/** Classification banner levels. */
+export { Classification, type ClassificationString } from '@app/app/ui/classification';
+/** Drawer preset groups. */
+export { getPresetOpenGroups } from '@app/app/ui/drawer-presets';
 export {
   INFO_CIRCLE_CLASS,
   infoCircleHtml,
@@ -31,6 +37,8 @@ export {
   /** The app's selection logic: routes selection by object type, moves the camera, highlights the dot. */
   SatSelection,
 } from '@app/app/ui/sat-selection';
+/** Tooltip engine and placement. */
+export { computeSideTooltipPlacement, type SideTooltipRects, Tooltips } from '@app/app/ui/tooltips';
 /** Sound names. */
 export {
   /** Names of the app's sound effects (`getSoundManager().play(SoundNames.CLICK)`). */
@@ -46,19 +54,29 @@ export type {
   /** Which object categories the filter menu shows (`settingsManager.filter`). */
   FilterPluginSettings,
 } from '@app/engine/core/engine-settings';
+/** Feature provider registry. */
+export { FeatureProviders } from '@app/engine/core/feature-providers';
 /** Selection and camera targets. */
+/** Id meaning no focus. */
 export {
   /** The engine's primary and secondary focus ids (written by `SatSelection`). */
   FocusTarget,
+  NO_FOCUS_ID,
 } from '@app/engine/core/focus-target';
+/** The element the app renders into (the old `KeepTrack.getInstance().containerRoot`). */
+export { getContainerRoot } from '@app/engine/core/host';
 /** Menu groups and toast types. */
+/** Shared data shapes. */
 export {
+  type EChartsData,
   /** Which catalog slice `getSat`-style lookups return (`GetSatType.DEFAULT`, `EXTRA_ONLY`, ...). */
   GetSatType,
   /** One row of a look-angles table (azimuth, elevation, range at a time). */
   type lookanglesRow,
   /** Drawer/bottom-menu groups a plugin icon is listed under (`IBottomIconConfig.menuMode`). */
   MenuMode,
+  type MissileParams,
+  type SatPassTimes,
   /** Bodies of the solar system a view or calculation can target. */
   SolarBody,
   /** Optional action button on a toast (e.g. "Undo"). */
@@ -66,15 +84,25 @@ export {
   /** Toast severity/style for `toast()`. */
   ToastMsgType,
 } from '@app/engine/core/interfaces';
+/** Registered shortcut type. */
 export {
   /** Registry of keyboard shortcuts across plugins. */
   KeyboardShortcutRegistry,
+  type RegisteredShortcut,
 } from '@app/engine/core/keyboard-shortcut-registry';
 /** Registries. */
 export {
   /** Loaded-plugin registry (`PluginRegistry.getPlugin(...)`). */
   PluginRegistry,
 } from '@app/engine/core/plugin-registry';
+/** Engine service locator (prefer keepTrackApi getters). */
+export { ServiceLocator } from '@app/engine/core/service-locator';
+/** Shortcut override helpers. */
+export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
+/** Time manager class (statics and types). */
+export { TimeManager } from '@app/engine/core/time-manager';
+/** Gate for actions that need a user gesture. */
+export { userActionGate } from '@app/engine/core/user-action-gate';
 /** The app-wide event bus. */
 export {
   /** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
@@ -87,6 +115,8 @@ export {
   /** Every event the bus emits (`uiManagerInit`, `uiManagerFinal`, `selectSatData`, `update`, ...). */
   EventBusEvent,
 } from '@app/engine/events/event-bus-events';
+/** Input manager. */
+export { InputManager } from '@app/engine/input/input-manager';
 /** Host locales. */
 export {
   /** Union of every host locale key. */
@@ -95,6 +125,7 @@ export {
   t7e,
 } from '@app/engine/locales/keys';
 /** Plugin base class. */
+/** Side menu options of a plugin. */
 export {
   /** Options for a side menu's click-and-drag resize. */
   type ClickDragOptions,
@@ -102,15 +133,22 @@ export {
   fileExcelPng,
   /** Base class every plugin extends. Capabilities are opt-in getters (`getBottomIconConfig()`, `getSideMenuConfig()`, ...). */
   KeepTrackPlugin,
+  type SideMenuSettingsOptions,
 } from '@app/engine/plugins/base-plugin';
 /** Capability config types returned by the plugin's getters. */
+/** Plugin capability interfaces and guards (status bar, settings, scenario, context menu). */
 export {
+  type GraphicsQualityLevel,
+  hasSettingsContribution,
+  hasSettingsContributions,
+  hasStatusBarItems,
   /** Return type of `getBottomIconConfig()`: the drawer icon. */
   type IBottomIconConfig,
   /** A plugin that registers command-palette commands (`getCommandPaletteCommands()`). */
   type ICommandPaletteCapable,
   /** One entry of `getCommandPaletteCommands()`. */
   type ICommandPaletteCommand,
+  type IContextMenuCapable,
   /** Return type of `getContextMenuConfig()`: right-click menu entries. */
   type IContextMenuConfig,
   /** Where a plugin's icon is placed (drawer, utility strip, both). */
@@ -127,6 +165,7 @@ export {
   type IHelpShortcut,
   /** One entry of `getKeyboardShortcuts()`. */
   type IKeyboardShortcut,
+  type IScenarioCapable,
   /** Return type of `getSecondaryMenuConfig()`: a second panel beside the side menu. */
   type ISecondaryMenuConfig,
   /** A button control in a settings contribution. */
@@ -135,18 +174,25 @@ export {
   type ISettingControl,
   /** A number control in a settings contribution. */
   type ISettingNumberControl,
+  type ISettingQualityRule,
   /** A select control in a settings contribution. */
   type ISettingSelectControl,
   /** Return type of `getSettingsContribution()`: controls added to the Settings menu. */
   type ISettingsContribution,
   /** A plugin that contributes one section to the Settings menu. */
   type ISettingsContributor,
+  type ISettingsMultiContributor,
   /** A toggle control in a settings contribution. */
   type ISettingToggleControl,
   /** Return type of `getSideMenuConfig()`: the side menu. */
   type ISideMenuConfig,
+  type IStatusBarCapable,
+  type IStatusBarItem,
+  type IStatusBarItemHandle,
   /** Context passed to right-click menu visibility predicates. */
   type RmbMenuContext,
+  type SettingsMenuTarget,
+  type StatusBarTone,
   /** Utility-strip group for icons placed with `IconPlacement.UTILITY_ONLY`. */
   UtilityGroup,
 } from '@app/engine/plugins/core/plugin-capabilities';
@@ -168,14 +214,26 @@ export {
   /** A ground sensor with KeepTrack's display metadata, as returned by `getSensor()`. Also the class for `instanceof`. */
   DetailedSensor,
 } from '@app/engine/sensors/DetailedSensor';
+/** Simulation cleaner registry. */
+export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
+/** Lazy Draggabilly loader. */
+export { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
+/** Draggable box widget. */
+export { DraggableBox } from '@app/engine/ui/draggable-box';
+/** Grouped picker widget. */
+export { GroupedPicker } from '@app/engine/ui/grouped-picker';
 /** Styled dropdowns. */
+/** Material select helpers. */
 export {
+  getMaterialSelectItems,
   /** Style the `<select>` elements under `root` (call in your `uiManagerFinal` handler). */
   initMaterialSelects,
+  type MaterialSelectItem,
   /** Re-render a styled `<select>` after changing its options or value from code. */
   refreshMaterialSelect,
   /** Replace the options of a styled `<select>` (optionally selecting `value`). */
   setMaterialSelectItems,
+  syncMaterialSelect,
 } from '@app/engine/ui/material-select';
 /** Confirm dialog. */
 export {
@@ -183,23 +241,33 @@ export {
   ModalConfirm,
 } from '@app/engine/ui/modal-confirm';
 /** Side-menu tab bars. */
+/** Side menu tab control. */
 export {
   /** Build the HTML for a tab bar plus panels inside a side menu. */
   buildSideMenuTabsHtml,
+  getActiveTabId,
   /** Activate a tab bar built by `buildSideMenuTabsHtml` (call after the DOM exists). */
   initSideMenuTabs,
   /** One tab of `buildSideMenuTabsHtml`. */
   type SideMenuTabDef,
+  selectSideMenuTab,
   /** Move the active-tab indicator of a tab bar (call after changing the active tab from code). */
   updateSideMenuTabIndicator,
 } from '@app/engine/ui/side-menu-tabs';
+/** Advice (hint) manager. */
+export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 /** Product analytics. */
 export {
   /** Record a product-analytics event; a no-op when telemetry is not initialized. */
   trackEvent,
 } from '@app/engine/utils/analytics';
+/** Small busy indicator for async work. */
+export { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 /** Brand marks for exports (CSV rows, JSON meta, report headers, chart images). */
+/** Brand footer and logo helpers for exports and recordings. */
 export {
+  appendCsvBrandFooter,
+  appendTextBrandFooter,
   /** A copy of `canvas` as a data URL with the KeepTrack logo and URL drawn on it. */
   brandedCanvasDataUrl,
   /** Brand an HTML document string (logo header and URL footer). */
@@ -208,11 +276,17 @@ export {
   brandImageDataUrl,
   /** Top-level `meta` field for JSON exports whose root is an object. */
   brandJsonMeta,
+  drawBrandLogo,
+  drawBrandMark,
   /** Draw the brand URL in the bottom-right corner of a canvas. */
   drawBrandUrl,
+  getBrandLogo,
+  preloadBrandLogo,
   /** Prepend the brand line to a comment list (CCSDS `COMMENT`, STK `#` lines). */
   withBrandComment,
 } from '@app/engine/utils/branding';
+/** Drag-resize a panel. */
+export { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
 /** The modal "colorbox" viewer. */
 export {
   /** Close the colorbox opened by `openColorbox`. */
@@ -220,6 +294,8 @@ export {
   /** Open a URL (iframe) or image (`{ image: true }`) in the app's modal viewer. */
   openColorbox,
 } from '@app/engine/utils/colorbox';
+/** Gzip helpers. */
+export { compressToGzip, decompressFromGzip } from '@app/engine/utils/compression';
 /** Date formatting. */
 export {
   /** Format a date with a mask (`dateFormat(d, 'isoDateTime', true)` for UTC). */
@@ -242,17 +318,46 @@ export {
   /** Escape `& < > " '` before putting text in an HTML string. */
   escapeHtml,
 } from '@app/engine/utils/escape-html';
+/** Locale number formatting. */
+export { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
+/** Class lookup helper. */
+export { getClass } from '@app/engine/utils/get-class';
 /** DOM lookup. */
+/** DOM write helpers that skip unchanged values. */
 export {
   /** `document.getElementById` that logs a warning on a missing id (pass `true` as the 2nd arg when absence is expected). */
   getEl,
   /** Hide an element by id or reference (`display: none`). */
   hideEl,
+  requestIdleWrite,
   /** Set `innerHTML` of an element by id (no-op with a warning when the id is missing). */
   setInnerHtml,
   /** Show an element by id or reference (`display` defaults to `block`). */
   showEl,
+  writeAttrIfChanged,
+  writeHtmlIfChanged,
+  writeTextIfChanged,
+  writeTitleIfChanged,
 } from '@app/engine/utils/get-el';
+/** Unique-values helper. */
+export { getUnique } from '@app/engine/utils/get-unique';
+/** Stale GP data helpers. */
+export {
+  formatGpAge,
+  getStaleGpThresholdHours,
+  gpAgeHours,
+  gpEpochMs,
+  isGpStale,
+  MAX_STALE_GP_HOURS,
+  MIN_STALE_GP_HOURS,
+  setStaleGpThresholdHours,
+} from '@app/engine/utils/gp-age';
+/** True when running under Node (tests). */
+export { isThisNode } from '@app/engine/utils/isThisNode';
+/** Plugin manager search normalisation. */
+export { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
+/** Read a positive number from an input. */
+export { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
 /** File export. */
 export {
   /** Copy an array of row objects to the clipboard as tab-separated text (pastes into spreadsheets). */
@@ -266,13 +371,23 @@ export {
   /** Download an array of row objects as an .xlsx file. */
   saveXlsx,
 } from '@app/engine/utils/saveVariable';
+/** Shake an element. */
+export { shake } from '@app/engine/utils/shake';
 /** The loading overlay. */
+/** Loading overlay that stays until hidden. */
 export {
   /** Hide the loading overlay shown by `showLoading`. */
   hideLoading,
   /** Show the loading overlay, run `callback`, then hide it (pass `delay = -1` to keep it up). */
   showLoading,
+  showLoadingSticky,
 } from '@app/engine/utils/showLoading';
+/** Side panel slide animations. */
+export { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
+/** Submit a form element. */
+export { triggerSubmit } from '@app/engine/utils/trigger-submit';
+/** Truncate text. */
+export { truncateString } from '@app/engine/utils/truncate-string';
 /** The service entry point. */
 export {
   /** Type of `keepTrackApi`. */
@@ -284,21 +399,30 @@ export {
    */
   keepTrackApi,
 } from '@app/keepTrackApi';
+/** Boot state without loading the application (`currentKeepTrack?.isInitialized`). */
+export { currentKeepTrack } from '@app/keeptrack-instance';
 /** Plugin configuration shapes (`settingsManager.plugins`). */
 export type { KeepTrackPluginsConfiguration, PluginConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
+/** Camera settings shape and defaults. */
+export { CameraSettings, defaultCameraSettings } from '@app/settings/camera-settings';
 /** Settings enums and shapes plugins read or write on `settingsManager`. */
-export { OfflineIconBehavior, type SearchableFields, type SearchableTypes } from '@app/settings/core-settings';
-/** The settings class (type only; use `settingsManager` for the live instance). */
-export type {
-  /** The app settings class; use it to type `settingsManager` parameters. */
-  SettingsManager,
-} from '@app/settings/settings';
+/** Core settings defaults. */
+export { defaultCoreSettings, OfflineIconBehavior, type SearchableFields, type SearchableTypes } from '@app/settings/core-settings';
+/** Graphics settings shape. */
+export { GraphicsSettings } from '@app/settings/graphics-settings';
+/** Orbital settings shape and defaults. */
+export { defaultOrbitalSettings, OrbitalSettings } from '@app/settings/orbital-settings';
+/** Apply one persisted setting. */
+export { applyPersistedSetting } from '@app/settings/persisted-settings-table';
 /** App settings. */
 export {
+  /** The app settings class: type `settingsManager` parameters, and static helpers such as `SettingsManager.preserveSettings()`. */
+  SettingsManager,
   /** The live app settings (`settingsManager.apiServer`, `settingsManager.plugins[configKey]`, ...). Treat as read-mostly. */
   settingsManager,
 } from '@app/settings/settings';
-export { SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
+/** UI settings defaults. */
+export { defaultUiSettings, SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
 /** Catalog object types (runtime ootk classes come from the `ootk` package itself). */
 export type {
   /** Any catalog object (type only; import the class from `ootk` for `instanceof`). */
@@ -306,6 +430,8 @@ export type {
   /** A TLE-propagated catalog satellite (type only; import the class from `ootk` for `instanceof`). */
   Satellite,
 } from '@ootk/src/main';
+/** The i18next instance (`i18next.t`, `i18next.language`). Prefer `t7e` for translated strings. */
+export { default as i18next } from 'i18next';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
   addSatInfoBoxSection,

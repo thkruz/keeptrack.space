@@ -1,37 +1,281 @@
 {
   "$comment": "Exceptions for scripts/check-plugin-api-boundary.mjs (Pro #671). Mirror what grit can express in first-party-plugin-api-imports.grit. Every entry needs a reason.",
   "exemptPaths": [
-    { "glob": "src/plugins-pro/docs/**", "reason": "Pro documentation examples, not shipped plugin code" },
-    { "glob": "src/plugins-pro/scripts/**", "reason": "Pro build and maintenance scripts, not plugin runtime" },
-    { "glob": "src/plugins-pro/.github/**", "reason": "CI helper scripts, not plugin runtime" },
-    { "glob": "src/plugins-pro/e2e/**", "reason": "Playwright specs run outside the app bundle" },
-    { "glob": "src/plugins-pro/offline-scenario-creator/src/**", "reason": "Standalone offline tool with its own app" },
-    { "glob": "src/plugins/plugins.ts", "reason": "Host registry that wires plugins in" },
-    { "glob": "src/plugins/plugin-manifest*.ts", "reason": "Host registry that wires plugins in" },
-    { "glob": "src/plugins/keeptrack-plugins-configuration.ts", "reason": "Host registry that wires plugins in" },
-    { "glob": "src/plugins/plugin-descriptor.ts", "reason": "Host registry type shared with the loader" }
+    {
+      "glob": "src/plugins-pro/docs/**",
+      "reason": "Pro documentation examples, not shipped plugin code"
+    },
+    {
+      "glob": "src/plugins-pro/scripts/**",
+      "reason": "Pro build and maintenance scripts, not plugin runtime"
+    },
+    {
+      "glob": "src/plugins-pro/.github/**",
+      "reason": "CI helper scripts, not plugin runtime"
+    },
+    {
+      "glob": "src/plugins-pro/e2e/**",
+      "reason": "Playwright specs run outside the app bundle"
+    },
+    {
+      "glob": "src/plugins-pro/offline-scenario-creator/src/**",
+      "reason": "Standalone offline tool with its own app"
+    },
+    {
+      "glob": "src/plugins/plugins.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/plugin-manifest*.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/keeptrack-plugins-configuration.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/plugin-descriptor.ts",
+      "reason": "Host registry type shared with the loader"
+    }
   ],
   "exemptSpecifiers": [
-    { "pattern": "^@public/.*[.]png$", "reason": "Static image assets bundled by Vite, not code" },
-    { "pattern": "^(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/]+|eruda|gremlins[.]js)(?:/.*)?$", "reason": "D4: named npm dependency allowlist (file-saver and i18next are not exempt)" }
+    {
+      "pattern": "^@public/.*[.]png$",
+      "reason": "Static image assets bundled by Vite, not code"
+    },
+    {
+      "pattern": "^(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|@e965/xlsx|file-saver|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/]+|eruda|gremlins[.]js)(?:/.*)?$",
+      "reason": "D4: named npm dependency allowlist (file-saver is exempt because plugins import it directly and tests mock it; i18next is not exempt)"
+    }
   ],
   "proToOss": {
     "reason": "D3: Pro plugin extending the OSS plugin of the same feature (same folder name, or an explicit pair listed here); reviewed in v15",
     "sameFeature": {
-      "breakup-analysis-pro": ["breakup-analysis"],
-      "collisions-pro": ["collisions"],
-      "debris-screening-pro": ["debris-screening"],
-      "reports-pro": ["reports"],
-      "scenario-management-pro": ["scenario-management"],
-      "sat-info-box-actions": ["sat-info-box"],
-      "sat-info-box-doppler": ["sat-info-box"],
-      "sat-info-box-links": ["sat-info-box"],
-      "sat-info-box-mission": ["sat-info-box"],
-      "sat-info-box-sponsor": ["sat-info-box"]
+      "breakup-analysis-pro": [
+        "breakup-analysis"
+      ],
+      "collisions-pro": [
+        "collisions"
+      ],
+      "debris-screening-pro": [
+        "debris-screening"
+      ],
+      "reports-pro": [
+        "reports"
+      ],
+      "scenario-management-pro": [
+        "scenario-management"
+      ],
+      "sat-info-box-actions": [
+        "sat-info-box"
+      ],
+      "sat-info-box-doppler": [
+        "sat-info-box"
+      ],
+      "sat-info-box-links": [
+        "sat-info-box"
+      ],
+      "sat-info-box-mission": [
+        "sat-info-box"
+      ],
+      "sat-info-box-sponsor": [
+        "sat-info-box"
+      ]
     }
   },
   "proShared": {
     "reason": "D3: Pro shared/ folder is common code for Pro plugins; reviewed in v15",
     "folder": "src/plugins-pro/shared"
+  },
+  "exemptImports": [
+    {
+      "file": "src/plugins/breakup-analysis/breakup-analysis-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/breakup/breakup-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/calculator/calculator-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/catalog-management/catalog-management-export.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/create-sat/create-sat-checksum.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/create-sat/create-sat-orbits.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/dops/terrain-mask-profile.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/edit-sat/edit-sat-actions.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/edit-sat/edit-sat.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/find-sat/find-sat-export.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/find-sat/find-sat-filters.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/find-sat/find-sat.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/missile/ballistic-trajectory.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/missile/missile-manager.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/missile/missile-simulation.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/missile/missile-types.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/new-launch/new-launch.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/planets-menu/planets-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/plot-analysis/time2lon-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/polar-plot/polar-plot-pass.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/reports/conjunction-report-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/reports/reports-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/sat-info-box-object/object-summary.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/sat-info-box/sat-info-box.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/satellite-photos/imagery-sources.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/sensor/look-angles-plugin.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/sensor/sensor-info-plugin.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/short-term-fences/short-term-fences-core.ts",
+      "pattern": "^@ootk/src/main$",
+      "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "pattern": "^@app/engine/conjunction/conjunction-tca$",
+      "reason": "Worker keep list: proximityOpsWorker bundles this file, and importing the facade grew worker bundles (Q4)"
+    },
+    {
+      "file": "src/plugins/plugin-manager/plugin-manager.ts",
+      "pattern": "^@app/plugins/plugin-manifest(?:[.]external[.]generated)?$",
+      "reason": "The plugin manager lists the manifest; exporting it from the facade would make the facade depend on every plugin"
+    },
+    {
+      "file": "src/plugins/catalog-management/catalog-management.ts",
+      "pattern": "^@app/app/data/catalog-exporter$",
+      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
+    },
+    {
+      "file": "src/plugins/sat-constellations/sat-constellations.ts",
+      "pattern": "^@app/app/data/catalog-exporter$",
+      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
+    }
+  ],
+  "ossPairs": {
+    "reason": "Reviewed OSS pairs: one plugin builds on another plugin's internals (singleton, renderer or action module) that is not public API. Revisit when the owning plugin publishes a PluginApiMap type",
+    "pairs": {
+      "graphics-menu": [
+        "settings-menu"
+      ],
+      "edit-sat": [
+        "create-sat"
+      ],
+      "sensor-list": [
+        "sensor"
+      ],
+      "sat-info-box-sensor": [
+        "missile"
+      ],
+      "missile": [
+        "simulation-cleaners"
+      ],
+      "simulation-cleaners": [
+        "missile",
+        "breakup"
+      ]
+    }
   }
 }

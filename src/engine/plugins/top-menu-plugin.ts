@@ -28,6 +28,10 @@ import { KeepTrackPlugin } from './base-plugin';
 
 /** DOM id of the top-right nav list that top-menu plugins insert their buttons into. */
 export const TOP_RIGHT_NAV_ID = 'nav-top-right';
+/** DOM id of the wrapper around the top nav items. */
+export const TOP_NAV_WRAPPER_ID = 'nav-wrapper';
+/** DOM id of the search results list under the top search box. */
+export const TOP_SEARCH_RESULT_ID = 'search-results';
 
 export abstract class TopMenuPlugin extends KeepTrackPlugin {
   id: string = '';

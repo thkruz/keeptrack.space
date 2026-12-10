@@ -1,19 +1,27 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  hideEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  showEl,
+  TOP_RIGHT_NAV_ID,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';
 import filterPng from '@public/img/icons/filter.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { TopMenu } from '../top-menu/top-menu';
 import {
   COUNTRY_FILTERS,
   defaultFilterValue,
@@ -64,7 +72,7 @@ export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
   readonly id = 'FilterMenuPlugin';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
 
   /** Current text in the filter search box, preserved across re-opens. */
   private searchQuery_ = '';
@@ -369,7 +377,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   private uiManagerInitHtml_(): void {
-    getEl(TopMenu.TOP_RIGHT_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
+    getEl(TOP_RIGHT_NAV_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
   }
 
   private uiManagerFinalHtml_(): void {
@@ -474,7 +482,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       this.setFilterValue_(filterId, checked);
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -485,7 +493,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const next = !current;
 
     this.setFilterValue_(filterId, next);
-    ServiceLocator.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -506,7 +514,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const filterId = checkbox.id.replace('filter-', '');
 
     this.setFilterValue_(filterId, checkbox.checked);
-    ServiceLocator.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
@@ -583,7 +591,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     getFilters().forEach((filter) => {
       this.writeFilterValue_(filter.id!, defaultFilterValue(filter));

@@ -19,17 +19,23 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import viewInAirPng from '@public/img/icons/view-in-air.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '../../engine/plugins/core/plugin-capabilities';
 
 export class SatelliteViewPlugin extends KeepTrackPlugin {
   readonly id = 'SatelliteViewPlugin';
@@ -69,14 +75,14 @@ export class SatelliteViewPlugin extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
 
     // Disable satellite mesh rendering in satellite-first-person view
     EventBus.getInstance().on(EventBusEvent.shouldSkipSatelliteModels, () => camera.cameraType === CameraType.SATELLITE_FIRST_PERSON);
 
     // Keep icon state in sync with camera type
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
-      const isSatelliteView = ServiceLocator.getMainCamera().cameraType === CameraType.SATELLITE_FIRST_PERSON;
+      const isSatelliteView = keepTrackApi.getMainCamera().cameraType === CameraType.SATELLITE_FIRST_PERSON;
 
       if (isSatelliteView && !this.isMenuButtonActive && !this.isIconDisabled) {
         this.setBottomIconToSelected();
@@ -89,14 +95,14 @@ export class SatelliteViewPlugin extends KeepTrackPlugin {
 
   bottomIconCallback = (): void => {
     if (FocusTarget.getInstance().primaryId === -1) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.serious, true);
       this.shakeBottomIcon();
 
       return;
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    ServiceLocator.getMainCamera().cameraType = CameraType.SATELLITE_FIRST_PERSON;
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getMainCamera().cameraType = CameraType.SATELLITE_FIRST_PERSON;
     this.setBottomIconToSelected();
   };
 }

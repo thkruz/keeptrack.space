@@ -24,7 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
+import type { DetailedSensorParams } from '@keeptrack/plugin-api/catalog';
 import { DEG2RAD, Degrees, EpochUTC, J2000, Kilometers, RAE, Radians, SpaceObjectType, ZoomValue } from '@ootk/src/main';
 
 /** The two axes an extent can be measured along. */

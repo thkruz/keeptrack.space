@@ -1,26 +1,29 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
-import { refinePeakMs } from '@app/app/sensors/pass-peak';
-import { SensorMath, TearrData, TearrType } from '@app/app/sensors/sensor-math';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  fileExcelPng,
+  GetSatType,
+  getEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ServiceLocator,
+  saveXlsx,
+  showLoading,
+  TimeManager,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
+import { OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
-import { ClickDragOptions, fileExcelPng, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
 
@@ -162,7 +165,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     </section>`;
   downloadIconSrc = fileExcelPng;
   downloadIconCb = () => {
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!this.lastlooksArray_) {
       this.refreshSideMenuData_();
@@ -199,7 +202,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private readFramingInput_(): { startMs: number; lengthSec: number } | null {
     const startText = (getEl('look-angles-exposure-start', true) as HTMLInputElement | null)?.value ?? '';
     const lengthText = (getEl('look-angles-exposure-length', true) as HTMLInputElement | null)?.value ?? '';
-    const startMs = parseExposureStart(startText, ServiceLocator.getTimeManager().simulationTimeObj.getTime());
+    const startMs = parseExposureStart(startText, keepTrackApi.getTimeManager().simulationTimeObj.getTime());
     const lengthSec = Number.parseFloat(lengthText);
 
     if (!Number.isFinite(startMs) || !Number.isFinite(lengthSec) || lengthSec <= 0) {
@@ -213,7 +216,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private hasUnreadableExposureStart_(): boolean {
     const startText = ((getEl('look-angles-exposure-start', true) as HTMLInputElement | null)?.value ?? '').trim();
 
-    return startText !== '' && !Number.isFinite(parseExposureStart(startText, ServiceLocator.getTimeManager().simulationTimeObj.getTime()));
+    return startText !== '' && !Number.isFinite(parseExposureStart(startText, keepTrackApi.getTimeManager().simulationTimeObj.getTime()));
   }
 
   /** Recompute the in-frame seconds for the exposure window against the rows now in the table. */
@@ -402,7 +405,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject | null) {
-    if (obj?.isSatellite() && ServiceLocator.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.getlookangles_(obj as Satellite);
@@ -433,7 +436,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return sensors;
     }
 
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     // Error Checking
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -493,7 +496,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private getlookangles_(sat: Satellite, sensors?: DetailedSensor[]): TearrData[] {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     const resolvedSensors = LookAnglesPlugin.resolveLookSensors_(sensors);
 
@@ -566,7 +569,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return; // The pass starts inside the window; its Rise row already says so
     }
 
-    const start = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const start = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
     const probe = this.getTearrAt_(sat, isOemSat, start, sensors, false, false);
 
     if (!probe || probe.time === '' || !probe.inView) {
@@ -725,7 +728,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(ServiceLocator.getSensorManager().currentSensors?.[0]);
+    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {

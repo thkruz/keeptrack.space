@@ -1,19 +1,23 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
+import {
+  applyPersistedSetting,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ModalConfirm,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { collectSettingsContributions } from './settings-contributions';
 import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
 import './settings-menu.css';
@@ -177,10 +181,10 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
 
     if (needsOrbitRedraw) {
-      ServiceLocator.getOrbitManager().drawOrbitsSettingChanged();
+      keepTrackApi.getOrbitManager().drawOrbitsSettingChanged();
     }
     if (needsOrbitTypeUpdate) {
-      ServiceLocator.getOrbitManager().updateOrbitType();
+      keepTrackApi.getOrbitManager().updateOrbitType();
     }
     if (anyApplied) {
       SettingsMenuPlugin.renderAllSections_();
@@ -197,7 +201,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
     if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
       // The orbit worker keeps its own copy of the count.
-      ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
 
       return 'orbitType';
     }
@@ -256,6 +260,11 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
    */
   static syncOnLoad(): void {
     SettingsMenuPlugin.renderAllSections_();
+  }
+
+  /** Instance entry point for other plugins (`PluginApiMap['SettingsMenuPlugin']`); same as {@link syncOnLoad}. */
+  syncSettings(): void {
+    SettingsMenuPlugin.syncOnLoad();
   }
 
   private static onFilterInput_(e: Event): void {
@@ -330,9 +339,15 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
   }
 
   static resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
     EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+  }
+}
+
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SettingsMenuPlugin: SettingsMenuPlugin;
   }
 }

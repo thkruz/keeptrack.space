@@ -19,29 +19,38 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { BaseObject, Degrees } from '@ootk/src/main';
+import {
+  buildSideMenuTabsHtml,
+  type ClickDragOptions,
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  setInnerHtml,
+  ToastMsgType,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
+import { ConeMesh } from '@keeptrack/plugin-api/rendering';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees } from 'ootk';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
 import './satellite-fov.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 const SAT_FOV_TABS_ID = 'sat-fov-tabs';
 
@@ -350,21 +359,21 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private resetEarthCenterCones_(): void {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
 
     coneFactory.earthCenterMeshes.forEach((mesh) => {
       coneFactory.removeBySourceAndTarget(mesh.obj.id, -1);
     });
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
   private resetSatToSatCones_(): void {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
 
     coneFactory.satToSatMeshes.forEach((mesh) => {
       coneFactory.removeBySourceAndTarget(mesh.obj.id, mesh.targetObj!.id);
     });
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
   addJs(): void {
@@ -398,16 +407,16 @@ export class SatelliteFov extends KeepTrackPlugin {
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (currentSat) {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
+      const coneFactory = keepTrackApi.getScene().coneFactory;
       const cone = coneFactory.checkCacheForMesh_(currentSat);
 
       if (cone) {
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
         // Remove by source (+ no target) rather than cone.id: the id is the array index at creation and goes
         // stale once an earlier cone is removed.
         coneFactory.removeBySourceAndTarget(currentSat.id, -1);
       } else {
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
         coneFactory.generateMesh(currentSat);
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id });
       }
@@ -422,19 +431,19 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
     const existing = coneFactory.checkCacheForMesh_(currentSat, secondarySat);
 
     if (existing) {
       coneFactory.removeBySourceAndTarget(currentSat.id, secondarySat.id);
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     } else {
       coneFactory.generateMesh(currentSat, {
         fieldOfView: this.readS2sFov_(),
         color: this.readS2sColor_(),
         targetObj: secondarySat,
       });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: secondarySat.id });
     }
   }
@@ -449,7 +458,7 @@ export class SatelliteFov extends KeepTrackPlugin {
 
   private handleUseSecondarySat_() {
     const secondarySat = SatSelection.getInstance().secondarySatObj;
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
 
     if (!secondarySat) {
       toast(l('errorMsgs.noSecondary'), ToastMsgType.caution);
@@ -472,7 +481,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       return null;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     // sccNum2Id handles numeric / alpha-5 / extended; parseInt would drop alpha-5.
     const targetId = catalogManager.sccNum2Id(sccInput);
 
@@ -500,7 +509,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private handleCreateSatToSat_() {
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!currentSat) {
@@ -523,7 +532,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
 
     coneFactory.generateMesh(currentSat, {
       fieldOfView: fovAngle as Degrees,
@@ -531,7 +540,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       targetObj,
     });
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: targetObj.id });
   }
 
@@ -556,7 +565,7 @@ export class SatelliteFov extends KeepTrackPlugin {
     };
 
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
 
     if (currentSat) {
       const cone = coneFactory.checkCacheForMesh_(currentSat);
@@ -577,7 +586,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   ];
 
   private handleDefaultFormChange_() {
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
     const values: number[] = [];
 
     for (const rule of SatelliteFov.DEFAULT_FORM_RULES_) {
@@ -602,7 +611,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       color: [red, green, blue, opacity] as [number, number, number, number],
     };
 
-    ServiceLocator.getScene().coneFactory.editSettings(coneSettings);
+    keepTrackApi.getScene().coneFactory.editSettings(coneSettings);
   }
 
   private updateListOfFovMeshes_() {
@@ -611,7 +620,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private updateEarthCenterConesList_() {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
     const meshes = coneFactory.earthCenterMeshes;
 
     if (meshes.length === 0) {
@@ -638,7 +647,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private updateSatToSatConesList_() {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
+    const coneFactory = keepTrackApi.getScene().coneFactory;
     const meshes = coneFactory.satToSatMeshes;
 
     if (meshes.length === 0) {
@@ -710,7 +719,7 @@ export class SatelliteFov extends KeepTrackPlugin {
         const targetId = parseInt(el.dataset.targetId ?? '-1', 10);
 
         removeFn(id, targetId);
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
       });
     });
 

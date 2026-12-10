@@ -19,18 +19,18 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import {
-  ISettingButtonControl,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingSelectControl,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
+  EventBus,
+  EventBusEvent,
+  type ISettingButtonControl,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingSelectControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  keepTrackApi,
+  SoundNames,
+} from '@keeptrack/plugin-api';
 
 /**
  * Builds the stable DOM id used for a plugin-contributed control.
@@ -190,7 +190,7 @@ const attachToggleListeners_ = (c: ISettingToggleControl, el: HTMLInputElement):
   el.addEventListener('change', () => {
     const next = el.checked;
 
-    ServiceLocator.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     c.set(next);
     emitSettingChanged_(el);
   });
@@ -230,7 +230,7 @@ const attachNumberListeners_ = (c: ISettingNumberControl, el: HTMLInputElement):
 
 const attachSelectListeners_ = (c: ISettingSelectControl, el: HTMLSelectElement): void => {
   el.addEventListener('change', () => {
-    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     c.set(el.value);
     emitSettingChanged_(el);
   });
@@ -238,7 +238,7 @@ const attachSelectListeners_ = (c: ISettingSelectControl, el: HTMLSelectElement)
 
 const attachButtonListeners_ = (c: ISettingButtonControl, el: HTMLButtonElement): void => {
   el.addEventListener('click', () => {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     c.onClick();
     emitSettingChanged_(el);
   });

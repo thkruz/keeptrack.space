@@ -22,21 +22,24 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { Classification } from '@app/app/ui/classification';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { ICommandPaletteCommand, IContextMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { drawBrandUrl } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { KeepTrack } from '@app/keeptrack';
+import {
+  Classification,
+  drawBrandUrl,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  formatCatalogSourceName,
+  getContainerRoot,
+  html,
+  type ICommandPaletteCommand,
+  type IContextMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
 
@@ -182,7 +185,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private watermarkedDataUrl_() {
-    const canvas = ServiceLocator.getRenderer().domElement;
+    const canvas = keepTrackApi.getRenderer().domElement;
 
     // Stage 1: Composite WebGL + plugin overlays onto a source canvas
     const srcCanvas = document.createElement('canvas');
@@ -239,7 +242,7 @@ export class Screenshot extends KeepTrackPlugin {
 
     Screenshot.drawClassification_(outCtx, ow, oh);
 
-    KeepTrack.getInstance().containerRoot.appendChild(outCanvas);
+    getContainerRoot().appendChild(outCanvas);
     const image = outCanvas.toDataURL();
 
     outCanvas.parentNode!.removeChild(outCanvas);
@@ -294,7 +297,7 @@ export class Screenshot extends KeepTrackPlugin {
 
       this.pushNoradLine_(lines, sat);
 
-      const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+      const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
 
       this.pushUtcLine_(lines, simTime);
       this.pushSiteLine_(lines);
@@ -320,7 +323,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private pushSiteLine_(lines: string[]): void {
-    const sensor = ServiceLocator.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const sensor = keepTrackApi.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
     const site = sensor?.uiName || sensor?.name;
 
     if (site) {
@@ -346,7 +349,7 @@ export class Screenshot extends KeepTrackPlugin {
 
   private pushSourceLine_(lines: string[], sat: CaptionSat_ | undefined): void {
     if (sat?.name && sat.source) {
-      lines.push(this.t_('caption.source').replace('{source}', SatInfoBox.formatSourceName(sat.source)));
+      lines.push(this.t_('caption.source').replace('{source}', formatCatalogSourceName(sat.source)));
     }
   }
 

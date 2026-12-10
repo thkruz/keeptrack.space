@@ -26,8 +26,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { formatInTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@app/app/sensors/site-time-zone';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { DetailedSensor } from '@keeptrack/plugin-api';
+import { formatInTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@keeptrack/plugin-api/catalog';
 import { Degrees, J2000, Kilometers, LlaVec3, MILLISECONDS_PER_SECOND, PosVel, Satellite, Tle, TleLine1 } from '@ootk/src/main';
 import { doc, docEn, fillDoc } from './report-i18n';
 

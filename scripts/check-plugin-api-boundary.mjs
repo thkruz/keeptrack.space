@@ -1,0 +1,202 @@
+// Plugin API boundary count (Pro #671): first-party plugins should import only @keeptrack/plugin-api, ootk and
+// their own folder. Counts every other import in src/plugins and src/plugins-pro, minus the reviewed exceptions in
+// biome-plugins/first-party-plugin-api-exceptions.json. The Biome rule first-party-plugin-api-imports.grit warns
+// on the same imports at lint time (but cannot resolve relative escapes or the exceptions).
+// usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path/posix';
+import { fileURLToPath } from 'node:url';
+
+const ROOTS = ['src/plugins', 'src/plugins-pro'];
+const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
+const FACADE = /^@keeptrack\/plugin-api(?:\/[\w./-]+)?$/u;
+const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
+const ALIASES = [
+  ['@app/', 'src/'],
+  ['@plugins-pro/', 'src/plugins-pro/'],
+  ['@plugins-external/', 'src/plugins-external/'],
+];
+
+/** Convert a path glob (** and *) to a RegExp. */
+export function globToRegExp(glob) {
+  const body = glob
+    .replace(/[.+^${}()|[\]\\]/gu, '\\$&')
+    .replace(/\*\*/gu, '\u0000')
+    .replace(/\*/gu, '[^/]*')
+    .replaceAll('\u0000', '.*');
+
+  return new RegExp(`^${body}$`, 'u');
+}
+
+/** The plugin's own top-level folder, e.g. src/plugins/foo, or null for a file directly under the root. */
+export function ownFolder(file) {
+  const m = /^(src\/plugins(?:-pro)?\/[^/]+)\//u.exec(file);
+
+  return m ? m[1] : null;
+}
+
+/** Resolve a specifier to a repo-relative path, or null when it is a bare (package or unknown alias) specifier. */
+export function resolveSpecifier(file, spec) {
+  if (spec.startsWith('.')) {
+    return path.join(path.dirname(file), spec);
+  }
+  for (const [alias, dir] of ALIASES) {
+    if (spec.startsWith(alias)) {
+      return dir + spec.slice(alias.length);
+    }
+  }
+
+  return null;
+}
+
+/** Compile the exceptions config into matchers. */
+export function loadExceptions(config) {
+  return {
+    paths: config.exemptPaths.map((e) => ({ re: globToRegExp(e.glob), reason: e.reason })),
+    specifiers: config.exemptSpecifiers.map((e) => ({ re: new RegExp(e.pattern, 'u'), reason: e.reason })),
+    imports: (config.exemptImports ?? []).map((e) => ({ file: globToRegExp(e.file), re: new RegExp(e.pattern, 'u'), reason: e.reason })),
+    ossPairs: config.ossPairs?.pairs ?? {},
+    ossPairsReason: config.ossPairs?.reason ?? 'OSS plugin pair',
+    sameFeature: config.proToOss?.sameFeature ?? {},
+    proToOssReason: config.proToOss?.reason ?? 'Pro to OSS same feature',
+    sharedFolder: config.proShared?.folder ?? 'src/plugins-pro/shared',
+    sharedReason: config.proShared?.reason ?? 'Pro shared',
+  };
+}
+
+/** True when Pro folder `pro` may import OSS folder `oss` (same name, or an explicit pair in the exceptions map). */
+function sameFeature(pro, oss, listed) {
+  return pro === oss || (listed[pro] ?? []).includes(oss);
+}
+
+/**
+ * Classify one import. Returns { status: 'ok' | 'exempt' | 'violation', reason }.
+ * `ex` comes from loadExceptions.
+ */
+export function classify(file, spec, ex) {
+  if (FACADE.test(spec) || spec === 'ootk') {
+    return { status: 'ok', reason: 'facade' };
+  }
+  const pathExempt = ex.paths.find((p) => p.re.test(file));
+
+  if (pathExempt) {
+    return { status: 'exempt', reason: pathExempt.reason };
+  }
+  const specExempt = ex.specifiers.find((s) => s.re.test(spec));
+
+  if (specExempt) {
+    return { status: 'exempt', reason: specExempt.reason };
+  }
+  const importExempt = ex.imports.find((e) => e.file.test(file) && e.re.test(spec));
+
+  if (importExempt) {
+    return { status: 'exempt', reason: importExempt.reason };
+  }
+  const target = resolveSpecifier(file, spec);
+
+  if (target === null) {
+    return { status: 'violation', reason: 'not-allowed' };
+  }
+  const own = ownFolder(file);
+
+  if (own && (target === own || target.startsWith(`${own}/`))) {
+    return { status: 'ok', reason: 'own-folder' };
+  }
+  if (own?.startsWith('src/plugins/')) {
+    const sibling = /^src\/plugins\/([^/]+)/u.exec(target);
+
+    if (sibling && (ex.ossPairs[own.split('/')[2]] ?? []).includes(sibling[1])) {
+      return { status: 'exempt', reason: ex.ossPairsReason };
+    }
+  }
+  if (own?.startsWith('src/plugins-pro/')) {
+    if (target === ex.sharedFolder || target.startsWith(`${ex.sharedFolder}/`)) {
+      return { status: 'exempt', reason: ex.sharedReason };
+    }
+    const oss = /^src\/plugins\/([^/]+)/u.exec(target);
+
+    if (oss && sameFeature(own.split('/')[2], oss[1], ex.sameFeature)) {
+      return { status: 'exempt', reason: ex.proToOssReason };
+    }
+  }
+
+  return { status: 'violation', reason: spec.startsWith('.') ? 'escapes-plugin' : 'not-allowed' };
+}
+
+/** Extract import specifiers with 1-based lines; comments are blanked first (line count preserved). */
+export function extractImports(source) {
+  const blanked = source
+    .replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' '))
+    .replace(/^\s*\/\/.*$/gmu, '');
+  const out = [];
+
+  for (const m of blanked.matchAll(IMPORT_RE)) {
+    out.push({ spec: m[1], line: blanked.slice(0, m.index).split('\n').length });
+  }
+
+  return out;
+}
+
+function walk(root) {
+  if (!existsSync(root)) {
+    return [];
+  }
+
+  return readdirSync(root, { recursive: true })
+    .map((f) => `${root}/${String(f).replaceAll('\\', '/')}`)
+    .filter((f) => /\.ts$/u.test(f) && !SKIP_FILE.test(f));
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const maxIdx = args.indexOf('--max');
+  const max = maxIdx >= 0 ? Number(args[maxIdx + 1]) : null;
+  const config = JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8'));
+  const ex = loadExceptions(config);
+  const violations = [];
+  let exempt = 0;
+  let files = 0;
+
+  for (const root of ROOTS) {
+    for (const f of walk(root)) {
+      files++;
+      for (const { spec, line } of extractImports(readFileSync(f, 'utf8'))) {
+        const r = classify(f, spec, ex);
+
+        if (r.status === 'violation') {
+          violations.push({ file: f, line, spec, reason: r.reason, repo: root.endsWith('-pro') ? 'pro' : 'oss' });
+        } else if (r.status === 'exempt') {
+          exempt++;
+        }
+      }
+    }
+  }
+  const oss = violations.filter((v) => v.repo === 'oss').length;
+  const pro = violations.length - oss;
+
+  if (args.includes('--json')) {
+    process.stdout.write(`${JSON.stringify({ total: violations.length, oss, pro, exempt, files, violations }, null, 2)}\n`);
+  } else {
+    process.stdout.write(`plugin api boundary: ${violations.length} violations (OSS ${oss}, Pro ${pro}), ${exempt} exempt, ${files} files\n`);
+    if (args.includes('--summary')) {
+      const byModule = new Map();
+
+      for (const v of violations) {
+        const key = `${v.repo}:${ownFolder(v.file)?.split('/')[2] ?? '(root)'}`;
+
+        byModule.set(key, (byModule.get(key) ?? 0) + 1);
+      }
+      const top = [...byModule].sort((a, b) => b[1] - a[1]).slice(0, 30);
+
+      process.stdout.write(`top ${top.length} modules:\n${top.map(([k, n]) => `${String(n).padStart(6)}  ${k}`).join('\n')}\n`);
+    }
+  }
+  if (max !== null && violations.length > max) {
+    process.stderr.write(`plugin api boundary: ${violations.length} exceeds --max ${max}\n`);
+    process.exit(1);
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1].replaceAll('\\', '/')) === path.resolve(fileURLToPath(import.meta.url).replaceAll('\\', '/'))) {
+  main();
+}

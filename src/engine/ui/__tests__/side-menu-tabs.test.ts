@@ -1,6 +1,6 @@
-import { Tabs } from '@materializecss/materialize';
 import { vi } from 'vitest';
-import { initSideMenuTabs, updateSideMenuTabIndicator } from '../side-menu-tabs';
+import { KtTabs } from '../kt-tabs';
+import { initSideMenuTabs, selectSideMenuTab, updateSideMenuTabIndicator } from '../side-menu-tabs';
 
 describe('updateSideMenuTabIndicator', () => {
   let tabsEl: HTMLElement;
@@ -21,7 +21,7 @@ describe('updateSideMenuTabIndicator', () => {
     width = 300;
     vi.spyOn(tabsEl, 'getBoundingClientRect').mockImplementation(() => ({ width }) as DOMRect);
     update = vi.fn();
-    vi.spyOn(Tabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
+    vi.spyOn(KtTabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
     frames = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
   });
@@ -90,19 +90,19 @@ describe('initSideMenuTabs', () => {
   });
 
   it('does nothing when the tab bar does not exist', () => {
-    const init = vi.spyOn(Tabs, 'init').mockReturnValue(undefined as never);
+    const init = vi.spyOn(KtTabs, 'init').mockReturnValue(undefined as never);
 
     initSideMenuTabs('missing-tabs');
     expect(init).not.toHaveBeenCalled();
     expect(observed).toHaveLength(0);
   });
 
-  it('initialises Tabs, observes the bar and refreshes the indicator on resize', () => {
+  it('initialises KtTabs, observes the bar and refreshes the indicator on resize', () => {
     const tabsEl = document.getElementById('init-tabs') as HTMLElement;
-    const init = vi.spyOn(Tabs, 'init').mockReturnValue(undefined as never);
+    const init = vi.spyOn(KtTabs, 'init').mockReturnValue(undefined as never);
     const update = vi.fn();
 
-    vi.spyOn(Tabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
+    vi.spyOn(KtTabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
     initSideMenuTabs('init-tabs');
     expect(init).toHaveBeenCalledWith(tabsEl);
     expect(observed).toEqual([tabsEl]);
@@ -114,8 +114,8 @@ describe('initSideMenuTabs', () => {
     const tabsEl = document.getElementById('init-tabs') as HTMLElement;
     const update = vi.fn();
 
-    vi.spyOn(Tabs, 'init').mockReturnValue(undefined as never);
-    vi.spyOn(Tabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
+    vi.spyOn(KtTabs, 'init').mockReturnValue(undefined as never);
+    vi.spyOn(KtTabs, 'getInstance').mockReturnValue({ updateTabIndicator: update } as never);
     vi.spyOn(tabsEl, 'getBoundingClientRect').mockReturnValue({ width: 321 } as DOMRect);
     initSideMenuTabs('init-tabs');
     roCallback?.([], {} as ResizeObserver);
@@ -124,32 +124,30 @@ describe('initSideMenuTabs', () => {
 
   it('works without ResizeObserver', () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    const init = vi.spyOn(Tabs, 'init').mockReturnValue(undefined as never);
+    const init = vi.spyOn(KtTabs, 'init').mockReturnValue(undefined as never);
 
     init.mockClear();
     initSideMenuTabs('init-tabs');
     expect(init).toHaveBeenCalledTimes(1);
     expect(observed).toHaveLength(0);
   });
+});
 
-  it('swallows clicks on the tab bar whitespace but lets tab clicks through', () => {
-    // The test setup replaces the global Element with a class jsdom events do not use
-    vi.stubGlobal('Element', window.Element);
-    vi.spyOn(Tabs, 'init').mockReturnValue(undefined as never);
-    initSideMenuTabs('init-tabs');
-    const tabsEl = document.getElementById('init-tabs') as HTMLElement;
-    const wrap = document.getElementById('wrap') as HTMLElement;
-    const reached = vi.fn();
+describe('selectSideMenuTab', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
 
-    tabsEl.addEventListener('click', reached);
-    tabsEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(reached).not.toHaveBeenCalled();
-    tabsEl.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(reached).toHaveBeenCalledTimes(1);
-    const outside = vi.fn();
+  it('switches the named bar to a panel and ignores a missing bar or one without an instance', () => {
+    document.body.innerHTML =
+      '<ul class="tabs" id="sel-tabs"><li class="tab"><a href="#sp1" class="active">1</a></li><li class="tab"><a href="#sp2">2</a></li></ul><div id="sp1"></div><div id="sp2"></div><ul id="bare"></ul>';
+    const bar = document.getElementById('sel-tabs') as HTMLElement;
 
-    wrap.addEventListener('click', outside);
-    document.getElementById('gap')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(outside).toHaveBeenCalledTimes(1);
+    KtTabs.init(bar);
+    selectSideMenuTab('missing', 'sp2');
+    selectSideMenuTab('bare', 'sp2');
+    selectSideMenuTab('sel-tabs', 'sp2');
+    expect(document.getElementById('sp2')?.style.display).toBe('block');
+    KtTabs.getInstance(bar)?.destroy();
   });
 });

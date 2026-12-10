@@ -1,11 +1,18 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
+import {
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  ToastMsgType,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import satellitePng from '@public/img/icons/satellite.png';
 
 export class WatchlistFilterPlugin extends KeepTrackPlugin {
@@ -90,15 +97,15 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
 
     if (watchlistPlugin.watchlistList.length === 0) {
       this.setBottomIconToDisabled();
-      ServiceLocator.getUiManager().toast(t7e('plugins.WatchlistFilter.errorMsgs.noSatellitesInList' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.WatchlistFilter.errorMsgs.noSatellitesInList' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }
 
     if (this.isMenuButtonActive) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     } else {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     }
 
     // Delegate to centralized filter management (syncs checkbox + applies/clears filter)

@@ -1,4 +1,4 @@
-import { DopList } from '@app/engine/math/dop-math';
+import type { DopList } from '@keeptrack/plugin-api/analysis';
 
 /**
  * Pure, DOM-free helpers shared by the OSS and Pro DOP plugins. Keeping these

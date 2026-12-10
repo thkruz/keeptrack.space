@@ -1,16 +1,20 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type SearchableFields,
+  type SearchableTypes,
+  SettingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';
 import {
@@ -250,7 +254,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   }
 
   private applyMaxResults_() {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const maxResultsEl = <HTMLInputElement>getEl('search-settings-maxResults');
     const { value, valid } = parseMaxResults(maxResultsEl?.value);
 
@@ -268,7 +272,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   }
 
   private applyMinSearchChars_() {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const minCharsEl = <HTMLInputElement>getEl('search-settings-minSearchChars');
     const { value, valid } = parseMinSearchChars(minCharsEl?.value);
 
@@ -318,7 +322,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     this.syncUi_();
     this.rerunSearch_();
     this.persistSettings_();
-    ServiceLocator.getUiManager().toast(l('toasts.reset'), ToastMsgType.normal);
+    keepTrackApi.getUiManager().toast(l('toasts.reset'), ToastMsgType.normal);
   }
 
   private rerunSearch_() {
@@ -326,7 +330,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     const currentSearch = searchDom?.value ?? '';
 
     if (currentSearch.length > 0) {
-      ServiceLocator.getUiManager().searchManager.doSearch(currentSearch);
+      keepTrackApi.getUiManager().searchManager.doSearch(currentSearch);
     }
   }
 

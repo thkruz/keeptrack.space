@@ -6,8 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { escapeHtml } from '@app/engine/utils/escape-html';
+import { type DetailedSensor, escapeHtml } from '@keeptrack/plugin-api';
 
 /** Translation lookup for the `sensorList.*` keys, injected by the plugin. */
 export type SensorListLabel = (key: string) => string;

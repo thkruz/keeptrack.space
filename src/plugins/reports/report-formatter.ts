@@ -26,7 +26,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { appendCsvBrandFooter, appendTextBrandFooter } from '@app/engine/utils/branding';
+import { appendCsvBrandFooter, appendTextBrandFooter } from '@keeptrack/plugin-api';
 import { ReportData, ReportTable } from './reports-core';
 
 export type ReportFormat = 'text' | 'csv' | 'json';

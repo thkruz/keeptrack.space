@@ -1,19 +1,27 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { GroupType } from '@app/app/data/object-group';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { TranslationKey, t7e } from '@app/engine/locales/keys';
-import { fileExcelPng, KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { saveCsv, saveXlsx } from '@app/engine/utils/saveVariable';
-import { BaseObject, Satellite } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  fileExcelPng,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  MenuMode,
+  SatSelection,
+  saveCsv,
+  saveXlsx,
+  type TranslationKey,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { apiFetch, GroupType } from '@keeptrack/plugin-api/catalog';
 import transponderChannelDataPng from '@public/img/icons/sat-channel-freq.png';
+import { BaseObject, Satellite } from 'ootk';
 import { buildExportRows, CHANNEL_COLUMNS, ChannelColumnKey, ChannelInfo, dedupeChannels, filterChannels, SortDirection, sortChannels } from './transponder-channel-data-core';
 import './transponder-channel-data.css';
 import { TV_SATELLITE_SCC_NUMS } from './tv-satellites';

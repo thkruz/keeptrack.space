@@ -1,4 +1,4 @@
-import { SolarBody } from '@app/engine/core/interfaces';
+import { SolarBody } from '@keeptrack/plugin-api';
 import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from '@ootk/src/main';
 
 /**

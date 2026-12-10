@@ -7,11 +7,8 @@
  * place.
  */
 
-import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
@@ -50,8 +47,8 @@ export interface EditFormValues {
  * @param country - Optional country override applied to the Satellite object.
  */
 export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, country?: string): ApplyTleResult {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const timeManagerInstance = ServiceLocator.getTimeManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const timeManagerInstance = keepTrackApi.getTimeManager();
 
   let satrec: SatelliteRecord;
 
@@ -68,7 +65,7 @@ export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, cou
   }
 
   catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
-  ServiceLocator.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
+  keepTrackApi.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
 
   const obj = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
 
@@ -132,7 +129,7 @@ export type ReEpochResult = { ok: true; tle1: TleLine1; tle2: TleLine2 } | { ok:
  * and the orbital elements come from the fit.
  */
 export function reEpochToNow(sat: Satellite): ReEpochResult {
-  const simulationTimeObj = ServiceLocator.getTimeManager().simulationTimeObj;
+  const simulationTimeObj = keepTrackApi.getTimeManager().simulationTimeObj;
   const state = sat.eci(simulationTimeObj);
 
   if (!state) {

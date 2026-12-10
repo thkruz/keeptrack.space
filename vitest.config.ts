@@ -130,6 +130,7 @@ export const baseConfig = defineConfig({
       '**/node_modules/**',
       // Private MCP harness tests use node:test and run separately.
       'src/plugins-pro/scripts/browser-agent/*.test.js',
+      // Pro mesh-geometry checks use node:test and run with node --test.
       'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
       'dist/**',
@@ -161,6 +162,10 @@ export const baseConfig = defineConfig({
       '@wallpapers': path.resolve(__dirname, './src/app/ui/default-wallpapers.ts'),
       // Public plugin facade (docs/plugin-api.md). The `/testing` entry must come
       // first: aliases match in order and the bare key also matches `<key>/...`.
+      '@keeptrack/plugin-api/analysis': path.resolve(__dirname, './src/plugin-api/analysis.ts'),
+      '@keeptrack/plugin-api/catalog': path.resolve(__dirname, './src/plugin-api/catalog.ts'),
+      '@keeptrack/plugin-api/rendering': path.resolve(__dirname, './src/plugin-api/rendering.ts'),
+      '@keeptrack/plugin-api/storage': path.resolve(__dirname, './src/plugin-api/storage.ts'),
       '@keeptrack/plugin-api/testing': path.resolve(__dirname, './src/plugin-api/testing.ts'),
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.

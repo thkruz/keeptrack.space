@@ -19,6 +19,8 @@ export {
   SatelliteModels,
 } from '@app/app/rendering/mesh/model-resolver';
 export { OrbitPreview } from '@app/app/rendering/orbit-preview';
+export { Camera, type CameraViewportRect, type ICameraModeDelegate } from '@app/engine/camera/camera';
+export { KEYBOARD_DRIVEN_CAMERA_TYPES } from '@app/engine/camera/camera-type';
 export { Scene } from '@app/engine/core/scene';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
@@ -61,8 +63,11 @@ export {
 } from '@app/engine/rendering/draw-manager/earth';
 export {
   AtmosphereSettings,
+  EarthBumpTextureQuality,
+  EarthCloudTextureQuality,
   EarthDayTextureQuality,
   EarthNightTextureQuality,
+  EarthSpecTextureQuality,
   EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
@@ -91,3 +96,4 @@ export { ViewportLayout, ViewportManager } from '@app/engine/rendering/viewport-
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
+export { getTopChromeBottom } from '@app/engine/utils/top-chrome';

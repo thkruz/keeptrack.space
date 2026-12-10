@@ -1,4 +1,6 @@
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import {
   EventBus,

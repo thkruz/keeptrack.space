@@ -4,6 +4,7 @@
  * of DOM access so the math can be unit-tested and reused by the OSS and Pro
  * flows (presets, clone, OMM import).
  */
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Earth, Kilometers, RepeatGroundTrack, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Formatted Advanced-tab element strings (already padded for the TLE form). */

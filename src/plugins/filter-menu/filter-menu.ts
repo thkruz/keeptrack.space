@@ -60,6 +60,7 @@ import './filter-menu.css';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/core/interfaces' {
   interface UserSettings {
     isBlackEarth: boolean;

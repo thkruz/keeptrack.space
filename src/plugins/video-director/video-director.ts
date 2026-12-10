@@ -38,6 +38,7 @@ import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS,
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/core/interfaces' {
   interface UserSettings {
     isBlackEarth: boolean;

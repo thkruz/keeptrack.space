@@ -226,6 +226,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     TimeMachine: TimeMachine;

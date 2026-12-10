@@ -20,6 +20,7 @@ import {
   Sgp4,
   SpaceObjectType,
   TemeVec3,
+  // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 } from '@ootk/src/main';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';

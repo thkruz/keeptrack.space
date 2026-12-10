@@ -24,6 +24,7 @@
 export { UrlManager } from '@app/app/input/url-manager';
 /** Classification banner levels. */
 export { Classification, type ClassificationString } from '@app/app/ui/classification';
+export { focusDeepSpaceSatellite, INTERPLANETARY_MAX_ZOOM, INTERPLANETARY_MIN_ZOOM } from '@app/app/ui/deep-space-focus';
 /** Drawer preset groups. */
 export { getPresetOpenGroups } from '@app/app/ui/drawer-presets';
 export {
@@ -32,11 +33,13 @@ export {
   plainValueText,
   setValueWithInfo,
 } from '@app/app/ui/info-value';
+export { formatCatalogAge } from '@app/app/ui/offline-banner';
 /** App selection logic. */
 export {
   /** The app's selection logic: routes selection by object type, moves the camera, highlights the dot. */
   SatSelection,
 } from '@app/app/ui/sat-selection';
+/** UI building blocks and app services Pro plugins use (modals, chip lists, search, layers, drawer helpers). */
 /** Tooltip engine and placement. */
 export { computeSideTooltipPlacement, type SideTooltipRects, Tooltips } from '@app/app/ui/tooltips';
 /** Sound names. */
@@ -68,6 +71,7 @@ export { getContainerRoot } from '@app/engine/core/host';
 /** Menu groups and toast types. */
 /** Shared data shapes. */
 export {
+  type ColorInformation,
   type EChartsData,
   /** Which catalog slice `getSat`-style lookups return (`GetSatType.DEFAULT`, `EXTRA_ONLY`, ...). */
   GetSatType,
@@ -76,7 +80,10 @@ export {
   /** Drawer/bottom-menu groups a plugin icon is listed under (`IBottomIconConfig.menuMode`). */
   MenuMode,
   type MissileParams,
+  Pickable,
+  type rgbaArray,
   type SatPassTimes,
+  type SensorObjectCruncher,
   /** Bodies of the solar system a view or calculation can target. */
   SolarBody,
   /** Optional action button on a toast (e.g. "Undo"). */
@@ -95,6 +102,7 @@ export {
   /** Loaded-plugin registry (`PluginRegistry.getPlugin(...)`). */
   PluginRegistry,
 } from '@app/engine/core/plugin-registry';
+export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 /** Engine service locator (prefer keepTrackApi getters). */
 export { ServiceLocator } from '@app/engine/core/service-locator';
 /** Shortcut override helpers. */
@@ -110,6 +118,7 @@ export {
   /** The event bus singleton: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. */
   EventBus,
 } from '@app/engine/events/event-bus';
+export type { PluginActionSubject } from '@app/engine/events/event-bus-events';
 /** Event names. */
 export {
   /** Every event the bus emits (`uiManagerInit`, `uiManagerFinal`, `selectSatData`, `update`, ...). */
@@ -135,10 +144,15 @@ export {
   KeepTrackPlugin,
   type SideMenuSettingsOptions,
 } from '@app/engine/plugins/base-plugin';
+export { migrateLegacyBottomIconId } from '@app/engine/plugins/bottom-icon-id';
+export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /** Capability config types returned by the plugin's getters. */
 /** Plugin capability interfaces and guards (status bar, settings, scenario, context menu). */
 export {
   type GraphicsQualityLevel,
+  hasCommandPaletteCommands,
+  hasKeyboardShortcuts,
+  hasScenarioCapability,
   hasSettingsContribution,
   hasSettingsContributions,
   hasStatusBarItems,
@@ -216,10 +230,12 @@ export {
 } from '@app/engine/sensors/DetailedSensor';
 /** Simulation cleaner registry. */
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
+export { ChipList } from '@app/engine/ui/chip-list';
 /** Lazy Draggabilly loader. */
 export { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
 /** Draggable box widget. */
 export { DraggableBox } from '@app/engine/ui/draggable-box';
+export { DraggableModal } from '@app/engine/ui/draggable-modal';
 /** Grouped picker widget. */
 export { GroupedPicker } from '@app/engine/ui/grouped-picker';
 /** Styled dropdowns. */
@@ -240,6 +256,8 @@ export {
   /** Modal confirm dialog. */
   ModalConfirm,
 } from '@app/engine/ui/modal-confirm';
+export { ModalInput } from '@app/engine/ui/modal-input';
+export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /** Side-menu tab bars. */
 /** Side menu tab control. */
 export {
@@ -258,6 +276,7 @@ export {
 export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 /** Product analytics. */
 export {
+  setAnalyticsSink,
   /** Record a product-analytics event; a no-op when telemetry is not initialized. */
   trackEvent,
 } from '@app/engine/utils/analytics';
@@ -268,6 +287,8 @@ export { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncI
 export {
   appendCsvBrandFooter,
   appendTextBrandFooter,
+  BRAND_NAME,
+  BRAND_URL,
   /** A copy of `canvas` as a data URL with the KeepTrack logo and URL drawn on it. */
   brandedCanvasDataUrl,
   /** Brand an HTML document string (logo header and URL footer). */
@@ -287,6 +308,7 @@ export {
 } from '@app/engine/utils/branding';
 /** Drag-resize a panel. */
 export { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
+export { ColorPick } from '@app/engine/utils/color-pick';
 /** The modal "colorbox" viewer. */
 export {
   /** Close the colorbox opened by `openColorbox`. */
@@ -295,7 +317,7 @@ export {
   openColorbox,
 } from '@app/engine/utils/colorbox';
 /** Gzip helpers. */
-export { compressToGzip, decompressFromGzip } from '@app/engine/utils/compression';
+export { compressToGzip, decompressFromGzip, decompressGzipToBytes } from '@app/engine/utils/compression';
 /** Date formatting. */
 export {
   /** Format a date with a mask (`dateFormat(d, 'isoDateTime', true)` for UTC). */
@@ -320,6 +342,7 @@ export {
 } from '@app/engine/utils/escape-html';
 /** Locale number formatting. */
 export { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
+export { dropWeakFuzzyHits, fuzzyMatchIndices, fuzzyScore } from '@app/engine/utils/fuzzy-match';
 /** Class lookup helper. */
 export { getClass } from '@app/engine/utils/get-class';
 /** DOM lookup. */
@@ -364,12 +387,15 @@ export {
   copyTsvToClipboard,
   /** Build a CSV `Blob` with the KeepTrack brand row added. */
   createBrandedCsvBlob,
+  type ExportFormat,
   /** Download an array of row objects as a CSV file. */
   saveCsv,
+  saveTable,
   /** Download any value as a JSON/text file. */
   saveVariable,
   /** Download an array of row objects as an .xlsx file. */
   saveXlsx,
+  stripUtf8Bom,
 } from '@app/engine/utils/saveVariable';
 /** Shake an element. */
 export { shake } from '@app/engine/utils/shake';
@@ -384,6 +410,7 @@ export {
 } from '@app/engine/utils/showLoading';
 /** Side panel slide animations. */
 export { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
+export { extractTarEntry } from '@app/engine/utils/tar';
 /** Submit a form element. */
 export { triggerSubmit } from '@app/engine/utils/trigger-submit';
 /** Truncate text. */
@@ -401,6 +428,7 @@ export {
 } from '@app/keepTrackApi';
 /** Boot state without loading the application (`currentKeepTrack?.isInitialized`). */
 export { currentKeepTrack } from '@app/keeptrack-instance';
+export { SUPPORTED_LOCALES } from '@app/locales/locales';
 /** Plugin configuration shapes (`settingsManager.plugins`). */
 export type { KeepTrackPluginsConfiguration, PluginConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 /** Camera settings shape and defaults. */
@@ -413,7 +441,7 @@ export { GraphicsSettings } from '@app/settings/graphics-settings';
 /** Orbital settings shape and defaults. */
 export { defaultOrbitalSettings, OrbitalSettings } from '@app/settings/orbital-settings';
 /** Apply one persisted setting. */
-export { applyPersistedSetting } from '@app/settings/persisted-settings-table';
+export { applyPersistedSetting, holdPersistedValue, releasePersistedValue } from '@app/settings/persisted-settings-table';
 /** App settings. */
 export {
   /** The app settings class: type `settingsManager` parameters, and static helpers such as `SettingsManager.preserveSettings()`. */

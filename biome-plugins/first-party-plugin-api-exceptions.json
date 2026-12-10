@@ -252,6 +252,551 @@
       "file": "src/plugins/sat-constellations/sat-constellations.ts",
       "pattern": "^@app/app/data/catalog-exporter$",
       "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
+    },
+    {
+      "file": "src/plugins-pro/access-timeline/access-timeline-calculator.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/astronomy/astronomy.ts",
+      "pattern": "^(?:../ground-view/ground-view-plugin)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts",
+      "pattern": "^(?:../user-account/modal-login)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro-core.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts",
+      "pattern": "^(?:../plot-analysis/branded-export|../sat-info-box-actions/sat-info-box-actions-html)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/breakup-analysis-pro/breakup-brief-export.ts",
+      "pattern": "^(?:../plot-analysis/branded-export)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/color-scheme-editor/color-scheme-editor.ts",
+      "pattern": "^(?:@app/app/ui/layers-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
+      "pattern": "^(?:@app/plugins/sensor/saved-site-activation)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/companion-link/companion-link.ts",
+      "pattern": "^(?:../user-account/supabase-client)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/covariance/covariance.ts",
+      "pattern": "^(?:@app/app/ui/layers-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/coverage-analysis/coverage-core.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/coverage-analysis/coverage-grid.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/coverage-analysis/coverage-sun.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/create-sat/create-sat.ts",
+      "pattern": "^(?:../stk-file-handler/stk-file-handler)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
+      "pattern": "^(?:../maneuver/burn-history)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
+      "pattern": "^(?:../high-quality-graphics/hq-graphics|../high-quality-graphics/hq-surface-shader|../high-quality-graphics/install-hq-graphics|../high-quality-graphics/standard-graphics-lock)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-calculations.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-core.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-sweep.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-types.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/favorites-menu/favorites-menu.ts",
+      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+      "pattern": "^(?:@app/plugins/earth-presets/earth-presets)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
+      "pattern": "^(?:../cloud-layer-2d/cloud-layer-2d-hook|../cloud-volume/cloud-volume-hook)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/imaging-opportunities/imaging-core.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts",
+      "pattern": "^(?:@app/plugins/satellite-swath/satellite-swath-core)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/initial-orbit/initial-orbit.ts",
+      "pattern": "^(?:@app/app/ui/ui-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/keyboard-shortcuts/keyboard-shortcuts.ts",
+      "pattern": "^(?:@app/keeptrack)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/launchpad/launchpad-helpers.ts",
+      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/launchpad/launchpad.ts",
+      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/launchpad/launchpad.ts",
+      "pattern": "^(?:@plugins-pro/favorites-menu/favorites-menu)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/layouts/layouts.ts",
+      "pattern": "^(?:@app/plugins/onboarding/onboarding-state|@app/plugins/status-bar/status-bar|@app/plugins/theme-switcher/theme-switcher)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/light-curve/light-curve-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/link-budget/link-budget-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/maneuver/burn-history.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/maneuver/maneuver-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/maneuver/maneuver.ts",
+      "pattern": "^(?:@app/plugins/simulation-cleaners/analyst-slots)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/maneuver/maneuver.ts",
+      "pattern": "^(?:../initial-orbit/om-manager)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/natural-events/natural-events.ts",
+      "pattern": "^(?:@app/app/ui/search-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/neighborhood-history/neighborhood-history-core.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/neighborhood-watch/neighborhood-metrics.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/neighborhood-watch/neighborhood-search.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/new-launch/launch-site-comparison.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/new-launch/launch-trajectory-helper.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/new-launch/launch-trajectory-helper.ts",
+      "pattern": "^(?:@ootk/src/orbit-design/LaunchTrajectoryGenerator)$",
+      "reason": "Symbol is not exported by the ootk barrel (ootk is a separate submodule); deep import kept"
+    },
+    {
+      "file": "src/plugins-pro/observability-planner/not-in-view-reasons.ts",
+      "pattern": "^(?:@app/plugins/sat-info-box-sensor/sat-info-box-sensor)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/iod-orbit.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/iod-orbit.ts",
+      "pattern": "^(?:@ootk/src/orbit-determination/GaussIOD)$",
+      "reason": "Symbol is not exported by the ootk barrel (ootk is a separate submodule); deep import kept"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/iod-parser.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/observation-utils.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/rde-parser.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/observation-reader/uk-parser.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/offline-bundle/offline-bundle-format.ts",
+      "pattern": "^(?:../scenario-management-pro/scenario-serializer)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/offline-bundle/offline-bundle-io.ts",
+      "pattern": "^(?:@app/plugins/edit-sat/edit-sat-actions)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/offline-bundle/offline-bundle-io.ts",
+      "pattern": "^(?:../scenario-management-pro/scenario-serializer)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/overflight/overflight-pass-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/overflight/overflight-search.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/planetarium/planetarium.ts",
+      "pattern": "^(?:../ground-view/ground-view-plugin)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/plot-analysis/encounter-charts.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/plot-analysis/encounter-data.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/plot-analysis/ric-plots-pro.ts",
+      "pattern": "^(?:@app/plugins/debris-screening/debris-screening)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/polar-view/polar-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/polar-view/polar-passes.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/qa-state/qa-state.ts",
+      "pattern": "^(?:@app/keeptrack)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/reports-pro/reports-pro.ts",
+      "pattern": "^(?:../breakup-analysis-pro/breakup-brief-export)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/sat-info-box-actions/sat-info-box-actions.ts",
+      "pattern": "^(?:@app/app/ui/search-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/sat-info-box-doppler/doppler-pass-table.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
+      "pattern": "^(?:@app/keeptrack)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/sat-info-box-mission/sat-info-box-mission.ts",
+      "pattern": "^(?:@app/keeptrack)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/sat-info-box-sponsor/sat-info-box-sponsor.ts",
+      "pattern": "^(?:../user-account/modal-login)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/interceptor-data.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/interceptor-runner.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/interceptor-solver.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/interceptor-trajectory.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor-menu.ts",
+      "pattern": "^(?:@app/plugins/breakup/breakup-core)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
+      "pattern": "^(?:@app/plugins/breakup/breakup-core|@app/plugins/breakup/breakup-runner)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
+      "pattern": "^(?:@app/plugins/missile/missile-manager)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-serializer.ts",
+      "pattern": "^(?:@app/plugins/breakup/breakup-core|@app/plugins/missile/missile-manager|@app/plugins/new-launch/new-launch)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-serializer.ts",
+      "pattern": "^(?:@app/plugins-pro/new-launch/launch-trajectory-helper)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-serializer.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/seismic-activity/seismic-activity.ts",
+      "pattern": "^(?:@app/app/ui/search-manager)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/shared/launch-export.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/stk-file-handler/stk-file-handler.ts",
+      "pattern": "^(?:@app/plugins/catalog-management/catalog-management-export)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/symbology/symbology-types.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/telemetry/telemetry.ts",
+      "pattern": "^(?:../user-account/account-session)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/tiled-earth/tile-bounds.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/tiled-earth/tile-patch-geometry.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/tiled-earth/tile-selection.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
+      "pattern": "^(?:../high-quality-graphics/install-hq-graphics)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
+      "pattern": "^(?:@app/app/analysis/best-pass-calculator|@app/engine/sensors/DetailedSensor|@ootk/src/main)$",
+      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
+    },
+    {
+      "file": "src/plugins-pro/tip-and-cue/tipAndCueWorker.ts",
+      "pattern": "^(?:@app/app/analysis/best-pass-calculator|@app/engine/sensors/DetailedSensor|@app/webworker/shared/pass-worker-helpers)$",
+      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
+    },
+    {
+      "file": "src/plugins-pro/toca-poca-plugin/toca-poca-core.ts",
+      "pattern": "^(?:@app/engine/conjunction/conjunction-tca|@ootk/src/main)$",
+      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
+    },
+    {
+      "file": "src/plugins-pro/user-account/account-session.ts",
+      "pattern": "^(?:@app/plugins/sensor/custom-sensor-plugin)$",
+      "reason": "D3: Pro plugin extends or reuses an OSS plugin internal; not part of the public API, reviewed in v15"
+    },
+    {
+      "file": "src/plugins-pro/variant-meshes/variant-meshes.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/watchlist/watchlist-serializer.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/watchlist/watchlist.ts",
+      "pattern": "^(?:@app/app/ui/search-query)$",
+      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
+    },
+    {
+      "file": "src/plugins-pro/watchlist/watchlist.ts",
+      "pattern": "^(?:../../plugins/sat-info-box/sat-info-box-html)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/debris-screening-pro/set-screening/set-prefilter.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-controller.ts",
+      "pattern": "^(?:../../find-sat/saved-search-store)$",
+      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
+    },
+    {
+      "file": "src/plugins-pro/debris-screening-pro/set-screening/set-sources.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/shared/oem/horizons-adapter.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/shared/oem/oem-parser.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/shared/transit-finder/transit-finder-math.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/shared/transit-finder/transit-finder-search.ts",
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
+    },
+    {
+      "file": "src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts",
+      "pattern": "^@app/engine/utils/transforms$",
+      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
+    },
+    {
+      "file": "src/plugins-pro/overflight/overflightWorker.ts",
+      "pattern": "^@app/engine/utils/transforms$",
+      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
+    },
+    {
+      "file": "src/plugins-pro/site-access-search/siteAccessWorker.ts",
+      "pattern": "^@app/engine/utils/transforms$",
+      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
+    },
+    {
+      "file": "src/plugins-pro/transit-finder/transitFinderWorker.ts",
+      "pattern": "^@app/engine/utils/transforms$",
+      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
+    },
+    {
+      "file": "src/plugins-pro/scenario-management-pro/scenario-management-pro.ts",
+      "pattern": "^@app/app/data/catalog-loader$",
+      "reason": "Dynamic import mocked by scenario-management-pro-load.test.ts (vi.mock); the facade re-export would bypass the mock"
     }
   ],
   "ossPairs": {

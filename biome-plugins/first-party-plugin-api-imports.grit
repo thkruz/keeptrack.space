@@ -1,8 +1,8 @@
 // Custom Biome lint plugin: first-party plugins should import ONLY the public facade (Pro #671).
 //
-// Same allowlist as plugin-api-imports.grit (external plugins), applied as a WARNING to the
+// Same allowlist as plugin-api-imports.grit (external plugins), applied as an ERROR to the
 // non-test source of src/plugins/. The Pro copy lives in src/plugins-pro/biome-plugins/.
-// Goal for v14.0.0: zero warnings, then raise severity to "error" and gate release:check.
+// Severity is "error" (Pro #671 Q8) and scripts/check-plugin-api-boundary.mjs gates release:check.
 // A missing capability is added to @keeptrack/plugin-api (Plugin API 2.0, #594), not worked around.
 // Known gaps: "../" is allowed, so a climb into a sibling plugin is not reported here; scripts/check-plugin-api-boundary.mjs
 // resolves it and applies biome-plugins/first-party-plugin-api-exceptions.json (grit mirrors only the path and npm exclusions).
@@ -20,6 +20,6 @@ or {
     register_diagnostic(
         span = $source,
         message = "Plugins should import only @keeptrack/plugin-api, ootk and their own files (Pro #671). Add what is missing to the plugin API.",
-        severity = "warn"
+        severity = "error"
     )
 }

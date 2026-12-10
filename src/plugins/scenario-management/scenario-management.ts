@@ -95,6 +95,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     ScenarioManagementPlugin: ScenarioManagementPlugin;

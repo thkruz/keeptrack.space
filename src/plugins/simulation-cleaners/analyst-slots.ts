@@ -1,3 +1,4 @@
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
 import { FocusTarget, getEl, keepTrackApi, SatSelection } from '@keeptrack/plugin-api';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';

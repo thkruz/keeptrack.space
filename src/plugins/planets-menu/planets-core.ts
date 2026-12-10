@@ -1,4 +1,5 @@
 import { SolarBody } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from '@ootk/src/main';
 
 /**

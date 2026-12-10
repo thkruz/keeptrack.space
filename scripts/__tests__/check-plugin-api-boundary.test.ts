@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 // @ts-expect-error plain .mjs script without type declarations
-import { classify, extractImports, loadExceptions } from '../check-plugin-api-boundary.mjs';
+import { classify, extractImports, loadExceptions, validateExceptions } from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
 const status = (file: string, spec: string) => classify(file, spec, ex).status;
@@ -65,5 +68,71 @@ describe('check-plugin-api-boundary extractImports', () => {
       { spec: '../y', line: 6 },
       { spec: 'z', line: 7 },
     ]);
+  });
+});
+
+describe('check-plugin-api-boundary gate (fixture tree)', () => {
+  const script = path.resolve('scripts/check-plugin-api-boundary.mjs');
+  const exceptionsSrc = readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8');
+  let dir = '';
+
+  const writeFixture = (file: string, body: string) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), body);
+  };
+  const run = () => spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8' });
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'plugin-api-gate-'));
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', exceptionsSrc);
+    writeFixture('src/plugins/foo/foo.ts', "import { x } from '@keeptrack/plugin-api';\nimport './own';\n");
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('passes a tree with only facade and own-folder imports', () => {
+    const r = run();
+
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('0 violations');
+  });
+
+  it('fails when a new plugin file imports an engine path', () => {
+    writeFixture('src/plugins/foo/bad.ts', "import { Scene } from '@app/engine/rendering/scene';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:1');
+  });
+
+  it('fails when a Pro plugin climbs into a sibling folder', () => {
+    writeFixture('src/plugins-pro/bar/bar.ts', "import { y } from '../other/y';\n");
+
+    expect(run().status).toBe(1);
+  });
+
+  it('fails when an exception entry has no reason', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.exemptSpecifiers[0].reason = '  ';
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('non-empty "reason"');
+  });
+});
+
+describe('check-plugin-api-boundary validateExceptions', () => {
+  it('accepts the committed exceptions file', () => {
+    expect(validateExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')))).toEqual([]);
+  });
+
+  it('reports entries with a missing or blank reason', () => {
+    const problems = validateExceptions({ exemptPaths: [{ glob: 'a/**' }], exemptSpecifiers: [{ pattern: 'x', reason: '' }], exemptImports: [] });
+
+    expect(problems).toHaveLength(2);
   });
 });

@@ -4,7 +4,6 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  escapeHtml,
   FocusTarget,
   GetSatType,
   getEl,

@@ -4,7 +4,7 @@
     "unknown": "Unbekannt",
     "close": "Schließen",
     "dock": "Andocken",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Hilfe zu diesem Menü",
     "download": "Herunterladen",
     "downloadNamed": "{name} herunterladen",
     "loading": "Wird geladen…"
@@ -624,7 +624,7 @@
     "noResultsSensors": "Keine Ergebnisse gefunden. Sensoren sind in dieser Ansicht nicht durchsuchbar.",
     "noResultsSensorsHidden": "Keine Ergebnisse gefunden. Bodensensoren sind im Filtermenü oder in den Sucheinstellungen ausgeblendet.",
     "decayed": "Verglüht",
-    "partialMatch": "Partial match",
+    "partialMatch": "Teilweise Übereinstimmung",
     "moduleOf": "{module} ist Teil von {host}",
     "dockedTo": "angedockt an {host}",
     "typeStar": "Stern",
@@ -711,8 +711,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Sie sind offline. Weiterhin verfügbar: der geladene Katalog und die Bahnpropagation. Erst nach dem Wiederverbinden verfügbar: Katalogaktualisierung, Kontosynchronisierung und Anmeldung.",
+    "catalogAge": "Katalogdaten gespeichert {{age}}.",
+    "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet."
   }
 }

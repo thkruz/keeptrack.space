@@ -12,14 +12,14 @@ const sanitizeChildren_ = (parent: Node): void => {
       continue;
     }
     if (child.nodeType !== Node.ELEMENT_NODE) {
-      parent.removeChild(child);
+      child.remove();
       continue;
     }
     const el = child as Element;
     const tag = el.tagName.toUpperCase();
 
     if (DROP_WITH_CONTENT.has(tag)) {
-      parent.removeChild(el);
+      el.remove();
       continue;
     }
     sanitizeChildren_(el);
@@ -34,7 +34,7 @@ const sanitizeChildren_ = (parent: Node): void => {
       while (el.firstChild) {
         parent.insertBefore(el.firstChild, el);
       }
-      parent.removeChild(el);
+      el.remove();
     }
   }
 };

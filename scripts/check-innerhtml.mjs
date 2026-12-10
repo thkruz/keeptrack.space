@@ -22,7 +22,7 @@ const SKIP_DIR = /(^|\/)(__tests__|node_modules|docs|dist|e2e-agents|\.worktrees
 const walk = (dir, out) => {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    const rel = relative(root, full).replace(/\\/gu, '/');
+    const rel = relative(root, full).replaceAll('\\', '/');
 
     if (SKIP_DIR.test(rel)) {
       continue;
@@ -50,7 +50,8 @@ const statementAt = (lines, i) => {
 };
 
 const classify = (stmt) => {
-  const rhs = stmt.replace(/^[\s\S]*?(\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML\s*\()/u, '');
+  const sink = /(\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML\s*\()/u.exec(stmt);
+  const rhs = sink ? stmt.slice(sink.index + sink[0].length) : stmt;
   // insertAdjacentHTML('position', <html>): drop the position argument
   const body = rhs.replace(/^\s*['"][a-z]+['"]\s*,/u, '').replace(/^\s*\(?\s*/u, '');
   const literalStart = /^(html)?['"`]/u.test(body);
@@ -83,7 +84,8 @@ const scan = () => {
       if (cls === 'static') {
         return;
       }
-      (result[file] ??= []).push({ line: i + 1, cls });
+      result[file] ??= [];
+      result[file].push({ line: i + 1, cls });
     });
   }
 
@@ -107,7 +109,7 @@ if (mode === '--update') {
 
 if (mode === '--table') {
   console.log('| File | Sites | Status | Source of interpolated values |\n|---|---|---|---|');
-  for (const file of Object.keys(found).sort()) {
+  for (const file of Object.keys(found).sort((a, b) => a.localeCompare(b))) {
     const a = allow[file] ?? { status: 'unaudited', source: '' };
 
     console.log(`| ${file} | ${found[file].length} | ${a.status} | ${a.source} |`);

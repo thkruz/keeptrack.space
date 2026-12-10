@@ -386,7 +386,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     const satConfigurationElement = getEl(EL.CONFIGURATION);
 
     if (satConfigurationElement) {
-      satConfigurationElement.innerHTML = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
+      satConfigurationElement.textContent = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
     }
   }
 

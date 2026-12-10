@@ -843,26 +843,34 @@ export class OrbitManager {
   /** Reusable buffer for the per-frame head-vertex patch to avoid allocation. */
   private static readonly headVertex_ = new Float32Array(4);
 
-  private writePathToGpu_(id: number) {
+  /** The object whose orbit line should be drawn for this id, or null when nothing should be drawn. */
+  private getDrawableOrbitObject_(id: number): BaseObject | null {
+    // id -1 is "no hover object"
     if (id === -1) {
-      return;
-    } // no hover object
+      return null;
+    }
+    // colorData is sized to numObjects but glBuffers_ is sized to missileSats,
+    // so an id can pass an upstream colorData check yet have no orbit buffer
+    // (e.g. FOV markers, or stale picking values). Skip rather than crash the render loop.
     if (!this.getGlBuffer(id)) {
-      // colorData is sized to numObjects but glBuffers_ is sized to missileSats,
-      // so an id can pass an upstream colorData check yet have no orbit buffer
-      // (e.g. FOV markers, or stale picking values). Skip rather than crash the render loop.
-      return;
+      return null;
     }
 
     const obj = ServiceLocator.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
 
-    if (!obj) {
-      return;
-    }
-
     // A MIRV child rides the shared bus track until the vehicles separate, so its
     // line is hidden until then - the ascent shows one trajectory, not N stacked.
-    if (obj instanceof MissileObject && !obj.isVisibleNow()) {
+    if (!obj || (obj instanceof MissileObject && !obj.isVisibleNow())) {
+      return null;
+    }
+
+    return obj;
+  }
+
+  private writePathToGpu_(id: number) {
+    const obj = this.getDrawableOrbitObject_(id);
+
+    if (!obj) {
       return;
     }
 
@@ -873,11 +881,30 @@ export class OrbitManager {
 
     this.lineManagerInstance_.setEcfMode(isEcfBuffer);
 
-    // The buffer's vertices are relative to a float64 anchor (see orbitAnchors_).
-    // Rotate the anchor to current ECI here in float64 - the shader then rotates
-    // only the SMALL relative vertices in float32 and re-adds the anchor, so the
-    // ~4 m float32 rounding of full orbital magnitudes never re-rolls per frame
-    // (that re-roll is what made zoomed-in ECF lines shiver).
+    const anchorEciNow = this.applyOrbitAnchor_(id, isEcfBuffer);
+
+    // OEM satellites and missiles carry a variable-length, high-resolution path
+    // and are drawn with their own vertex count; everything else uses the fixed
+    // orbitSegments buffer.
+    const variableLengthPath = obj instanceof OemSatellite || obj instanceof MissileObject ? obj.orbitPathCache_ : null;
+    const isBufferBound = !obj.isStatic() && (!variableLengthPath || variableLengthPath.length >= 4) && this.patchHeadVertex_(id, anchorEciNow);
+
+    // Every orbit line drawn passes through here, so this is the one counter site
+    FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
+
+    const vertexCount = variableLengthPath ? variableLengthPath.length / 4 : settingsManager.orbitSegments + 1;
+
+    this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, vertexCount, isBufferBound);
+  }
+
+  /**
+   * The buffer's vertices are relative to a float64 anchor (see orbitAnchors_).
+   * Rotate the anchor to current ECI here in float64 - the shader then rotates
+   * only the SMALL relative vertices in float32 and re-adds the anchor, so the
+   * ~4 m float32 rounding of full orbital magnitudes never re-rolls per frame
+   * (that re-roll is what made zoomed-in ECF lines shiver).
+   */
+  private applyOrbitAnchor_(id: number, isEcfBuffer: boolean): [number, number, number] {
     const anchor = this.orbitAnchors_.get(id) ?? OrbitManager.zeroAnchor_;
     let anchorEciNow: [number, number, number] = anchor;
 
@@ -891,50 +918,42 @@ export class OrbitManager {
 
     this.lineManagerInstance_.setAnchorUniforms([anchorEciNow[0] + worldShift[0], anchorEciNow[1] + worldShift[1], anchorEciNow[2] + worldShift[2]], anchor, anchorEciNow);
 
-    // OEM satellites and missiles carry a variable-length, high-resolution path
-    // and are drawn with their own vertex count; everything else uses the fixed
-    // orbitSegments buffer.
-    const variableLengthPath = obj instanceof OemSatellite || obj instanceof MissileObject ? obj.orbitPathCache_ : null;
+    return anchorEciNow;
+  }
 
-    // Patch the line's head (vertex 0) every frame with the object's OWN dot
-    // position - the single source of truth shared with the camera follow, world
-    // shift, and mesh - so the line start is pixel-identical to the dot. The value
-    // is written RELATIVE to the current-ECI anchor (float64 subtraction), and a
-    // negative alpha flags the shader to skip the ECEF->ECI rotation for it. This
-    // is what alignOrbitSelectedObject used to approximate with a whole-buffer
-    // shift + GPU readback; anchored buffers make the head patch exact instead.
-    let isBufferBound = false;
+  /**
+   * Patch the line's head (vertex 0) every frame with the object's OWN dot
+   * position - the single source of truth shared with the camera follow, world
+   * shift, and mesh - so the line start is pixel-identical to the dot. The value
+   * is written RELATIVE to the current-ECI anchor (float64 subtraction), and a
+   * negative alpha flags the shader to skip the ECEF->ECI rotation for it. This
+   * is what alignOrbitSelectedObject used to approximate with a whole-buffer
+   * shift + GPU readback; anchored buffers make the head patch exact instead.
+   * Returns true when the buffer was left bound.
+   */
+  private patchHeadVertex_(id: number, anchorEciNow: [number, number, number]): boolean {
+    // The RENDERED dot position (dots-shader ground rotation applied below the
+    // 6421 km band; identical to the stored value above it, i.e. all satellites).
+    const pos = ServiceLocator.getDotsManager().getRenderedPositionArray(Number(id));
 
-    if (!obj.isStatic() && (!variableLengthPath || variableLengthPath.length >= 4)) {
-      // The RENDERED dot position (dots-shader ground rotation applied below the
-      // 6421 km band; identical to the stored value above it, i.e. all satellites).
-      const pos = ServiceLocator.getDotsManager().getRenderedPositionArray(Number(id));
-
-      // Skip the {0,0,0} pre-seed (object not yet positioned this frame).
-      if (pos[0] !== 0 || pos[1] !== 0 || pos[2] !== 0) {
-        const buf = OrbitManager.headVertex_;
-
-        buf[0] = pos[0] - anchorEciNow[0];
-        buf[1] = pos[1] - anchorEciNow[1];
-        buf[2] = pos[2] - anchorEciNow[2];
-        buf[3] = -1.0; // negative alpha: current-ECI-relative vertex, no rotation
-
-        const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(Number(id)) ?? null);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
-        isBufferBound = true;
-      }
+    // Skip the {0,0,0} pre-seed (object not yet positioned this frame).
+    if (pos[0] === 0 && pos[1] === 0 && pos[2] === 0) {
+      return false;
     }
 
-    // Every orbit line drawn passes through here, so this is the one counter site
-    FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
+    const buf = OrbitManager.headVertex_;
 
-    if (variableLengthPath) {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, variableLengthPath.length / 4, isBufferBound);
-    } else {
-      this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, settingsManager.orbitSegments + 1, isBufferBound);
-    }
+    buf[0] = pos[0] - anchorEciNow[0];
+    buf[1] = pos[1] - anchorEciNow[1];
+    buf[2] = pos[2] - anchorEciNow[2];
+    buf[3] = -1.0; // negative alpha: current-ECI-relative vertex, no rotation
+
+    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(Number(id)) ?? null);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
+
+    return true;
   }
 
   updateOrbitType() {

@@ -4,7 +4,7 @@
     "unknown": "未知",
     "close": "关闭",
     "dock": "停靠",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "此菜单的帮助",
     "download": "下载",
     "downloadNamed": "下载 {name}",
     "loading": "加载中…"
@@ -341,7 +341,7 @@
     "noResultsSensors": "未找到结果。此视图中无法搜索传感器。",
     "noResultsSensorsHidden": "未找到结果。地面传感器已在筛选菜单或搜索设置中隐藏。",
     "decayed": "已陨落",
-    "partialMatch": "Partial match",
+    "partialMatch": "部分匹配",
     "moduleOf": "{module} 是 {host} 的一部分",
     "dockedTo": "已对接 {host}",
     "typeStar": "恒星",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "您已离线。仍可使用：已加载的目录和轨道传播。重新连接前不可用：目录刷新、账户同步和登录。",
+    "catalogAge": "目录数据保存于{{age}}。",
+    "catalogStale": "目录数据保存于{{age}}；可能已过时。"
   }
 }

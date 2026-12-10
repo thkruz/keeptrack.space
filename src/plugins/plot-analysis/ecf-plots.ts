@@ -7,8 +7,8 @@ import { getEl } from '@app/engine/utils/get-el';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
+import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
 import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { buildOrbitPlotSeries, redrawOrbitPlotOnSelectionChange } from './orbit-plot-series';
 

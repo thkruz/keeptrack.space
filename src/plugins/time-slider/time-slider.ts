@@ -1,12 +1,12 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 import { Satellite, Sun } from '@ootk/src/main';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';

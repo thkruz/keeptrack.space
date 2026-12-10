@@ -1,7 +1,7 @@
 /* eslint-disable max-lines */
 
 import { SoundNames } from '@app/engine/audio/sounds';
-import { GetSatType, MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
 import { BOTTOM_MENU_IDS, OfflineIconBehavior } from '@app/engine/core/leaf-types';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
@@ -248,12 +248,6 @@ export abstract class KeepTrackPlugin {
    * The image to use for the bottom icon.
    */
   bottomIconImg: Module;
-
-  /**
-   * The singleton values for the plugin if it is registered as a singleton.
-   * @deprecated
-   */
-  singletonValue: Singletons;
 
   /**
    * The callback to run when the bottom icon is clicked.

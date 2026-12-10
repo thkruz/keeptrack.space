@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import i18next from 'i18next';
 import 'flag-icons/css/flag-icons.min.css';
 import '../../../../public/css/flag-icons.css';

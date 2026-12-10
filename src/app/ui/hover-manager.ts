@@ -1,24 +1,24 @@
 import { country2flagIcon } from '@app/app/data/catalogs/countries';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
-import { t7e } from '@app/locales/keys';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
 import i18next from 'i18next';
+import { MissileObject } from '../../engine/objects/MissileObject';
+import { Planet as PlanetDot } from '../../engine/objects/planet';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { getEl } from '../../engine/utils/get-el';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
-import { MissileObject } from '../data/catalog-manager/MissileObject';
 import { isSyntheticVimpel } from '../data/synthetic-vimpel';
 import { OemSatellite } from '../objects/oem-satellite';
-import { Planet as PlanetDot } from '../objects/planet';
 import { SensorMath } from '../sensors/sensor-math';
 import { StringExtractor } from './string-extractor';
 

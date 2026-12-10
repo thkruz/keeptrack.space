@@ -6,7 +6,7 @@
  * no DOM/ServiceLocator dependencies so they can execute inside a Web Worker.
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { PassRae } from '@app/plugins/best-pass/best-pass-calculator';
 import { Degrees, ecefRad2rae, eci2ecef, Kilometers, MILLISECONDS_TO_DAYS, MINUTES_PER_DAY, RaeVec3, SatelliteRecord, Sgp4, TemeVec3 } from '@ootk/src/main';
 import { jday } from '../../engine/utils/transforms';

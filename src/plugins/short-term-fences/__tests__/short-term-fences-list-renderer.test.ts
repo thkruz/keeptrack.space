@@ -1,4 +1,4 @@
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { renderStfList } from '@app/plugins/short-term-fences/short-term-fences-list-renderer';
 import { Degrees, Kilometers } from '@ootk/src/main';
 

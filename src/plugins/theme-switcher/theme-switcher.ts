@@ -1,8 +1,8 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
 import { SettingsManager } from '@app/settings/settings';
 import { UI_THEME_IDS, UiThemeId } from '@app/settings/ui-settings';
 import { applyTheme, isThemeId, nextTheme } from './theme';

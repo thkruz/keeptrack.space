@@ -1,6 +1,6 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { getEl } from '@app/engine/utils/get-el';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';

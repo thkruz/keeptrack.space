@@ -1,16 +1,16 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
 import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from '@ootk/src/main';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';

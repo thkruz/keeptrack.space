@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BestPassDeps, findPassesForSat, PassRae, scorePass } from '@app/plugins/best-pass/best-pass-calculator';
 import { SatelliteRecord } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';

@@ -1,10 +1,6 @@
 /* eslint-disable max-lines */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { estimateStdMag } from '@app/app/analysis/std-mag-estimator';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -13,12 +9,16 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { DetailedSensor, RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
 import { getEl, hideEl, requestIdleWrite, showEl, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from '@ootk/src/main';
 import type { SensorManager } from '../../app/sensors/sensorManager';
 import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';

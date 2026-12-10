@@ -1,7 +1,7 @@
 import i18next, { InitOptions } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { Keys, t7e } from '../engine/locales/keys';
 import en from './en.json';
-import { Keys, t7e } from './keys';
 
 /**
  * Non-English languages are loaded on demand: each dynamic import() becomes its own chunk, so main.js

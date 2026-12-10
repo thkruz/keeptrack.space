@@ -1,4 +1,3 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@app/app/data/catalogs/countries';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -6,6 +5,8 @@ import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces'
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
 import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { buildSideMenuTabsHtml, initSideMenuTabs, SideMenuTabDef, selectSideMenuTab, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
@@ -13,7 +14,6 @@ import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';

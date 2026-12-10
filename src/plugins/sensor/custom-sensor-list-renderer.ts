@@ -6,7 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 
 /** Translation lookup for the `sensorList.*` keys, injected by the plugin. */

@@ -23,10 +23,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import type { TearrData } from '@app/app/sensors/sensor-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -34,7 +32,10 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { openColorbox } from '@app/engine/utils/colorbox';
 import { PLANETARIUM_DIST } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -43,7 +44,6 @@ import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { t7e } from '@app/locales/keys';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
 import { LookAnglesPlugin } from '../../plugins/sensor/look-angles-plugin';

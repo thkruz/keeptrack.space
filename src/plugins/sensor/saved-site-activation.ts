@@ -10,8 +10,8 @@
  */
 
 import { formatCustomSensorLocation, isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { customSensorParamsFromRecord } from './custom-sensor-persistence';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
 import { getSavedSite, getSavedSites, SavedSite } from './custom-site-registry';

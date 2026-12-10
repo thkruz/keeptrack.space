@@ -20,18 +20,11 @@
  * @packageDocumentation
  */
 
-/** Sensor types. */
-export type {
-  /** A ground sensor with KeepTrack's display metadata, as returned by `getSensor()`. */
-  DetailedSensor,
-} from '@app/app/sensors/DetailedSensor';
-
 /** Settings shapes. */
 export type {
   /** Which object categories the filter menu shows (`settingsManager.filter`). */
   FilterPluginSettings,
 } from '@app/engine/core/engine-settings';
-
 /** Menu groups and toast types. */
 export {
   /** Drawer/bottom-menu groups a plugin icon is listed under (`IBottomIconConfig.menuMode`). */
@@ -41,7 +34,6 @@ export {
   /** Toast severity/style for `toast()`. */
   ToastMsgType,
 } from '@app/engine/core/interfaces';
-
 /** The app-wide event bus. */
 export {
   /** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
@@ -49,12 +41,18 @@ export {
   /** The event bus singleton: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. */
   EventBus,
 } from '@app/engine/events/event-bus';
-
 /** Event names. */
 export {
   /** Every event the bus emits (`uiManagerInit`, `uiManagerFinal`, `selectSatData`, `update`, ...). */
   EventBusEvent,
 } from '@app/engine/events/event-bus-events';
+/** Host locales. */
+export {
+  /** Union of every host locale key. */
+  type TranslationKey,
+  /** Translate a host locale key (`t7e('help.overview')`). For your own plugin's keys use `pluginT7e`. */
+  t7e,
+} from '@app/engine/locales/keys';
 
 /** Plugin base class. */
 export {
@@ -114,13 +112,16 @@ export {
   /** Base class for an icon in the top menu bar instead of the drawer. */
   TopMenuPlugin,
 } from '@app/engine/plugins/top-menu-plugin';
-
+/** Sensor types. */
+export type {
+  /** A ground sensor with KeepTrack's display metadata, as returned by `getSensor()`. */
+  DetailedSensor,
+} from '@app/engine/sensors/DetailedSensor';
 /** Styled dropdowns. */
 export {
   /** Style the `<select>` elements under `root` (call in your `uiManagerFinal` handler). */
   initMaterialSelects,
 } from '@app/engine/ui/material-select';
-
 /** Side-menu tab bars. */
 export {
   /** Build the HTML for a tab bar plus panels inside a side menu. */
@@ -130,7 +131,11 @@ export {
   /** One tab of `buildSideMenuTabsHtml`. */
   type SideMenuTabDef,
 } from '@app/engine/ui/side-menu-tabs';
-
+/** Product analytics. */
+export {
+  /** Record a product-analytics event; a no-op when telemetry is not initialized. */
+  trackEvent,
+} from '@app/engine/utils/analytics';
 /** The modal "colorbox" viewer. */
 export {
   /** Close the colorbox opened by `openColorbox`. */
@@ -138,25 +143,21 @@ export {
   /** Open a URL (iframe) or image (`{ image: true }`) in the app's modal viewer. */
   openColorbox,
 } from '@app/engine/utils/colorbox';
-
 /** HTML templating. */
 export {
   /** Template tag for HTML strings (whitespace-normalizing; interpolated values are NOT escaped). */
   html,
 } from '@app/engine/utils/development/formatter';
-
 /** Logging and error reporting. */
 export {
   /** The app's logger/error reporter: `.debug()`, `.log()`, `.info()`, `.warn()`, `.error(err, funcName)`. */
   errorManagerInstance,
 } from '@app/engine/utils/errorManager';
-
 /** DOM lookup. */
 export {
   /** `document.getElementById` that logs a warning on a missing id (pass `true` as the 2nd arg when absence is expected). */
   getEl,
 } from '@app/engine/utils/get-el';
-
 /** File export. */
 export {
   /** Copy an array of row objects to the clipboard as tab-separated text (pastes into spreadsheets). */
@@ -168,7 +169,6 @@ export {
   /** Download an array of row objects as an .xlsx file. */
   saveXlsx,
 } from '@app/engine/utils/saveVariable';
-
 /** The loading overlay. */
 export {
   /** Hide the loading overlay shown by `showLoading`. */
@@ -176,7 +176,6 @@ export {
   /** Show the loading overlay, run `callback`, then hide it (pass `delay = -1` to keep it up). */
   showLoading,
 } from '@app/engine/utils/showLoading';
-
 /** The service entry point. */
 export {
   /** Type of `keepTrackApi`. */
@@ -188,14 +187,6 @@ export {
    */
   keepTrackApi,
 } from '@app/keepTrackApi';
-
-/** Host locales. */
-export {
-  /** Union of every host locale key. */
-  type TranslationKey,
-  /** Translate a host locale key (`t7e('help.overview')`). For your own plugin's keys use `pluginT7e`. */
-  t7e,
-} from '@app/locales/keys';
 
 /** App settings. */
 export {

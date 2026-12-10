@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { findPassesForSat } from '@app/plugins/best-pass/best-pass-calculator';
 import { workerCheckIsInView, workerGetRae } from '@app/webworker/shared/pass-worker-helpers';
 import { Degrees, Kilometers, Sgp4, SpaceObjectType } from '@ootk/src/main';

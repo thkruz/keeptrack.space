@@ -14,9 +14,9 @@
  */
 
 import { Sgp4, Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
-import { Sgp4WasmBackendMsgData } from './sgp4-wasm-backend-messages';
+import { Sgp4WasmBackendMsgData } from '../../engine/threads/sgp4-wasm-backend-messages';
 
-export { isSgp4WasmBackendMsg, SGP4_WASM_BACKEND_MSG_TYPE } from './sgp4-wasm-backend-messages';
+export { isSgp4WasmBackendMsg, SGP4_WASM_BACKEND_MSG_TYPE } from '../../engine/threads/sgp4-wasm-backend-messages';
 
 /**
  * Loads the configured wasm build inside this worker and routes all `Sgp4`

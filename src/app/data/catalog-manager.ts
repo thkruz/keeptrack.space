@@ -33,10 +33,10 @@ import { stars } from '@app/app/data/catalogs/stars';
 import { GetSatType, MissileParams } from '@app/engine/core/interfaces';
 import type { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
 import {
   BaseObject,
   CatalogSource,
@@ -54,14 +54,14 @@ import {
   TleLine1,
   TleLine2,
 } from '@ootk/src/main';
-import { SatMath } from '../analysis/sat-math';
+import { resolveStationHost } from '../../engine/data/station-modules';
+import { SatMath } from '../../engine/math/sat-math';
+import { MissileObject } from '../../engine/objects/MissileObject';
 import { SatCruncherThreadManager } from '../threads/sat-cruncher-thread-manager';
 import { SplashScreen } from '../ui/splash-screen';
 import { StringExtractor } from '../ui/string-extractor';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
-import { MissileObject } from './catalog-manager/MissileObject';
 import { SatLinkManager } from './catalog-manager/satLinkManager';
-import { resolveStationHost } from './station-modules';
 
 declare module '@app/engine/core/interfaces' {
   interface SatCruncherMessageData {

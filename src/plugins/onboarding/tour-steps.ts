@@ -5,8 +5,8 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { trackEvent } from '@app/engine/utils/analytics';
 import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { settingsManager } from '@app/settings/settings';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
@@ -261,7 +261,7 @@ export interface TeaserCopy {
 }
 
 const trackTeaser = (event: string, featureId: string): void => {
-  keepTrackApi.analytics?.track?.(event, { featureId });
+  trackEvent(event, { featureId });
 };
 
 /**

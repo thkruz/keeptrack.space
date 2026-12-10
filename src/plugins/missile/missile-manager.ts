@@ -1,15 +1,16 @@
 /* eslint-disable max-params */
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+
 import { fetchJson } from '@app/app/data/fetch-json';
 import { ScenarioWindow } from '@app/app/data/scenario-window';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { MissileParams, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { jday } from '@app/engine/utils/transforms';
-import { t7e } from '@app/locales/keys';
 import {
   DEG2RAD,
   Degrees,

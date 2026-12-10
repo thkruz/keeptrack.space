@@ -1,11 +1,11 @@
-import { Dropdown } from '@materializecss/materialize';
+import { KtDropdown } from './kt-dropdown';
 
 /**
  * KeepTrack's styled `<select>`.
  *
  * It renders the DOM Materialize v2's FormSelect rendered (`.select-wrapper.input-field` with a caret, a read-only
  * `input.select-dropdown` trigger, the label, a `ul.dropdown-content.select-dropdown` list and the real select inside
- * `.hide-select`) and uses Materialize's Dropdown for placement, animation and outside clicks, so the control looks
+ * `.hide-select`) and uses KtDropdown for placement, animation and outside clicks, so the control looks
  * the same. It differs in when the list rows exist:
  *
  * - Lazy: the `<ul>` is empty until the dropdown opens. Rows are built from the select (or its item array) on open
@@ -97,8 +97,8 @@ const nativeSelectedIndex_ = Object.getOwnPropertyDescriptor(HTMLSelectElement.p
 const isOption_ = (el: Element | null): el is HTMLOptionElement => el?.tagName === 'OPTION';
 const isOptGroup_ = (el: Element | null): el is HTMLOptGroupElement => el?.tagName === 'OPTGROUP';
 
-/** Unit tests mock Materialize with plain objects; the styled control needs the real Dropdown class. */
-const isMaterializeAvailable_ = (): boolean => typeof Dropdown === 'function';
+/** Unit tests mock KtDropdown with a plain object; the styled control needs the real class. */
+const isMaterializeAvailable_ = (): boolean => typeof KtDropdown === 'function';
 
 const nextId_ = (): string => {
   idCounter_ += 1;
@@ -310,6 +310,15 @@ function restoreSelectLabel_(select: HTMLSelectElement): void {
   }
 }
 
+/** Carry the native select's aria-* attributes over to the visible trigger input. */
+function copyAriaAttributes_(from: HTMLElement, to: HTMLElement): void {
+  for (const attr of Array.from(from.attributes)) {
+    if (attr.name.startsWith('aria-')) {
+      to.setAttribute(attr.name, attr.value);
+    }
+  }
+}
+
 /** The styled control for one select. Created by {@link refreshMaterialSelect}. */
 class KtMaterialSelect {
   readonly el: HTMLSelectElement;
@@ -319,7 +328,7 @@ class KtMaterialSelect {
   private readonly isMultiple_: boolean;
   private readonly hooks_: SelectHooks;
   private readonly listId_: string;
-  private dropdown_: Dropdown | null = null;
+  private dropdown_: KtDropdown | null = null;
   private observer_: MutationObserver | null = null;
   private isDestroyed_ = false;
 
@@ -400,11 +409,7 @@ class KtMaterialSelect {
       this.input.disabled = true;
     }
     this.input.setAttribute('tabindex', nativeTabIndex.toString());
-    for (const attr of Array.from(select.attributes)) {
-      if (attr.name.startsWith('aria-')) {
-        this.input.setAttribute(attr.name, attr.value);
-      }
-    }
+    copyAriaAttributes_(select, this.input);
     this.input.setAttribute('role', 'combobox');
     this.input.setAttribute('aria-expanded', 'false');
     this.input.setAttribute('aria-owns', this.listId_);
@@ -425,20 +430,17 @@ class KtMaterialSelect {
 
     /*
      * Materialize skipped the Dropdown for a select disabled at init; a disabled input gets no click or key events,
-     * so creating it anyway behaves the same and lets the select be enabled later. The constructor is called directly
-     * because `Dropdown.init` checks `instanceof Element`, which fails across jsdom realms in unit tests.
+     * so creating it anyway behaves the same and lets the select be enabled later.
+     * Arrow keys, Enter, Escape, Tab and type-ahead run over the row model, not over the rendered rows.
      */
-    this.dropdown_ = new Dropdown(this.input, {
+    this.dropdown_ = new KtDropdown(this.input, {
       ...(hooks.container ? { container: hooks.container } : {}),
-      coverTrigger: false,
-      closeOnClick: false,
       onOpenStart: this.onOpenStart_,
       onOpenEnd: this.onOpenEnd_,
       onCloseStart: this.onCloseStart_,
       onCloseEnd: this.onCloseEnd_,
+      onListKeydown: this.onListKeydown_,
     });
-    // Arrow keys, Enter, Escape, Tab and type-ahead run over the row model, not over the rendered rows.
-    this.dropdown_._handleDropdownKeydown = this.onListKeydown_;
 
     if (labelEl) {
       this.input.after(labelEl);
@@ -481,8 +483,8 @@ class KtMaterialSelect {
     }
     this.typeTimers_.clear();
     if (this.dropdown_?.isOpen) {
-      // Dropdown.destroy() leaves the document click, list keydown and resize listeners of an open dropdown attached.
-      this.dropdown_._removeTemporaryEventHandlers();
+      // destroy() leaves the document click, list keydown and resize listeners of an open dropdown attached.
+      this.dropdown_.removeOpenHandlers();
     }
     this.dropdown_?.destroy();
     this.dropdown_ = null;

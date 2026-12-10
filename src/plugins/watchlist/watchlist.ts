@@ -24,7 +24,6 @@
 
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SensorToSatLine } from '@app/engine/rendering/line-manager/sensor-to-sat-line';
 import { clickAndDragWidth } from '@app/engine/utils/click-and-drag';
 import { writeAttrIfChanged } from '@app/engine/utils/get-el';
 import {
@@ -68,6 +67,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
+import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';

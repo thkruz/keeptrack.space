@@ -235,6 +235,7 @@ export class WebpackManager {
           // `/testing` kit is test-only and must never resolve in a bundle.
           '@keeptrack/plugin-api/analysis$': `${dirName}/../src/plugin-api/analysis.ts`,
           '@keeptrack/plugin-api/catalog$': `${dirName}/../src/plugin-api/catalog.ts`,
+          '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree

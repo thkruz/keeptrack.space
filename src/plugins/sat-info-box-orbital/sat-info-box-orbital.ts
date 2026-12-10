@@ -1,12 +1,12 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines */
 
-import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { writeAttrIfChanged, writeHtmlIfChanged, writeTextIfChanged } from '@app/engine/utils/get-el';
 import { getStaleGpThresholdHours, isGpStale } from '@app/engine/utils/gp-age';
 import { EventBus, EventBusEvent, errorManagerInstance, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, SolarBody, t7e } from '@keeptrack/plugin-api';
 import { findGeoRegion, getGeoRegionName, SatMath } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, PhasedOrbitSatellite } from '@keeptrack/plugin-api/catalog';
+import { CelestialBody } from '@keeptrack/plugin-api/rendering';
 import i18next from 'i18next';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from 'ootk';
 import { setValueWithInfo } from '../sat-info-box/info-value';

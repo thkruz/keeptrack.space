@@ -1,4 +1,3 @@
-import { AtmosphereSettings, EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import {
   EventBus,
   EventBusEvent,
@@ -11,6 +10,7 @@ import {
   type RmbMenuContext,
   t7e,
 } from '@keeptrack/plugin-api';
+import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 
 export type EarthPresetId = 'satellite' | 'nadir' | 'engineer' | 'opscenter' | '90sGraphics';

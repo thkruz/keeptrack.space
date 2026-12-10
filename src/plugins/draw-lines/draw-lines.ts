@@ -1,5 +1,3 @@
-import { lineManagerInstance } from '@app/engine/rendering/line-manager';
-import { LineColors } from '@app/engine/rendering/line-manager/line';
 import {
   DetailedSensor,
   EventBus,
@@ -23,6 +21,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { LineColors, lineManagerInstance } from '@keeptrack/plugin-api/rendering';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { Kilometers, Satellite } from 'ootk';

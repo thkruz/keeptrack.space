@@ -23,7 +23,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AREAS: Record<string, RegExp> = {
   'command-palette': /plugins-pro[\\/]command-palette[\\/]/,
   hover: /app[\\/]ui[\\/]hover-manager\.ts$/,
-  'info-box': /plugins[\\/]sat-info-box[^\\/]*[\\/]|ktoc-notices-info-box\.ts$/,
+  'info-box': /(?:plugins[\\/]sat-info-box[^\\/]*[\\/])|(?:ktoc-notices-info-box\.ts$)/,
 };
 
 const TEXT_PROPS = new Set(['textContent', 'innerText', 'innerHTML', 'outerHTML', 'title', 'placeholder', 'ariaLabel']);

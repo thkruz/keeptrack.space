@@ -39,7 +39,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 
 **Events:** `EventBus`, `EventBusEvent`, `EngineEventMap` (payload types).
 
-**Services and settings:** `keepTrackApi` (toast, event shortcuts, `getPlugin`, manager getters), its type
+**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, manager getters), its type
 `KeepTrackApi`, and `settingsManager`.
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
@@ -83,7 +83,7 @@ export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `1.2.0`), separate from the app version:
+`PLUGIN_API_VERSION` is semver (currently `2.0.0`), separate from the app version:
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.
@@ -145,4 +145,19 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` / `padEnd` |
 | `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | `ServiceLocator.getUiManager()` etc.; `keepTrackApi` itself is unchanged |
 
-`settingsManager.touchCameraDecayFactor` stays deprecated but present: `settingsManager` is re-exported by the facade, so removing it waits for the plugin API 2.0 major release.
+## Removed in v14 (plugin API 2.0.0)
+
+`PLUGIN_API_VERSION` is `2.0.0`. Plugins built against `^1.x` must update `pluginApi` in `keeptrack-plugin.json`.
+
+| Removed | Use instead |
+| --- | --- |
+| `keepTrackApi.analytics` (and `keepTrackApi.analytics.track(event, params)`) | `trackEvent(event, params)` from `@keeptrack/plugin-api` (no-op until telemetry is initialized) |
+| `KeepTrackPlugin.singletonValue` | Nothing; the field was never read. Delete it from your plugin |
+| `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` (the old value was already ignored) |
+| `WebGLRenderer.resizePostProcessingTexture()` | Nothing; the renderer reallocates post-processing targets itself |
+| `BufferGeometry.lookAt()` | `mat4.lookAt` from `gl-matrix` on `geometry.localMvMatrix` |
+| `UserProfile` (Pro `user-account/auth`) | `LegacyUserProfile` from `user-account/types` (same fields) |
+
+Still present, no longer tagged as deprecated because they are not API deprecations: `settingsManager.fieldOfViewMax` / `fieldOfViewMin` (in use by the camera), `CatalogEntry.JCAT` (internal marker), `PluginRegistry.getPluginByName` (console debug helper, also on `keepTrackApi`).
+
+Still deprecated and kept, with the reason: `ReportData.body` / `columns` / `isHeaders` (externally registered reports build on them), `settingsManager.isSatLabelModeOn` and `earthPoliticalTextureQuality` (saved settings and URLs reference them), `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds, `CatalogManager.starName2Id`, `sensorGroups`, breakup legacy element-variation fields (each has live callers and no behaviour-identical replacement).

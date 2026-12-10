@@ -14,9 +14,9 @@ import {
   ISideMenuConfig,
 } from '@app/engine/plugins/core/plugin-capabilities';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
+import { trackEvent } from '@app/engine/utils/analytics';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { toast } from '@app/plugin-api';
 import { settingsManager } from '@app/settings/settings';
 import checkCirclePng from '@public/img/icons/check-circle.png';
@@ -1037,6 +1037,6 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   }
 
   private track_(event: string, params?: Record<string, unknown>): void {
-    keepTrackApi.analytics?.track?.(event, params);
+    trackEvent(event, params);
   }
 }

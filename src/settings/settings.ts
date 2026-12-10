@@ -247,7 +247,6 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   fpsSideSpeed: 'camera',
   fpsVertSpeed: 'camera',
   fpsYawRate: 'camera',
-  touchCameraDecayFactor: 'camera',
   touchCameraMovementSpeed: 'camera',
   touchPinchSensitivity: 'camera',
   touchMinSatDistance: 'camera',

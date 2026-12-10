@@ -129,8 +129,7 @@ export interface KeepTrackTLEFile {
   /** Visual magnitude of the object */
   vmag?: number | null;
   /**
-   * Used internally only and deleted before saving
-   * @deprecated Not really, but it makes it clear that this is not saved to disk
+   * Used internally only and deleted before saving; makes it clear that this is not saved to disk
    */
   JCAT?: string;
   altId?: string;

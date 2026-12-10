@@ -1,5 +1,5 @@
+import { OrbitPreview } from '@app/app/rendering/orbit-preview';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { OrbitPreview } from '@app/plugins/shared/orbit-preview';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

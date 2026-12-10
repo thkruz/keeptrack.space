@@ -18,6 +18,7 @@ export {
   type NamedSpacecraftPattern,
   SatelliteModels,
 } from '@app/app/rendering/mesh/model-resolver';
+export { OrbitPreview } from '@app/app/rendering/orbit-preview';
 export { Scene } from '@app/engine/core/scene';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';

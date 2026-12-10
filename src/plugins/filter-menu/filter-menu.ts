@@ -14,6 +14,7 @@ import {
   MenuMode,
   SoundNames,
   showEl,
+  TOP_RIGHT_NAV_ID,
   t7e,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager } from '@keeptrack/plugin-api/storage';
@@ -21,7 +22,6 @@ import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';
 import filterPng from '@public/img/icons/filter.png';
-import { TopMenu } from '../top-menu/top-menu';
 import {
   COUNTRY_FILTERS,
   defaultFilterValue,
@@ -72,7 +72,7 @@ export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
   readonly id = 'FilterMenuPlugin';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
 
   /** Current text in the filter search box, preserved across re-opens. */
   private searchQuery_ = '';
@@ -377,7 +377,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   private uiManagerInitHtml_(): void {
-    getEl(TopMenu.TOP_RIGHT_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
+    getEl(TOP_RIGHT_NAV_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
   }
 
   private uiManagerFinalHtml_(): void {

@@ -10,6 +10,8 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  TOP_NAV_WRAPPER_ID,
+  TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -19,7 +21,6 @@ import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
 import { ScenarioData } from '../scenario-management/scenario-management';
-import { TopMenu } from '../top-menu/top-menu';
 import './vcr.css';
 
 // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
@@ -42,8 +43,8 @@ const closeVcrPopover = () => {
   vcr.classList.remove('vcr-popover-open');
   if (vcr.dataset.vcrHome) {
     delete vcr.dataset.vcrHome;
-    const navRight = document.getElementById(TopMenu.TOP_RIGHT_ID);
-    const navWrapper = document.getElementById(TopMenu.NAV_WRAPPER_ID);
+    const navRight = document.getElementById(TOP_RIGHT_NAV_ID);
+    const navWrapper = document.getElementById(TOP_NAV_WRAPPER_ID);
 
     if (navRight?.parentElement) {
       navRight.before(vcr);
@@ -141,8 +142,8 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
   addHtml(): void {
     super.addHtml();
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
-      const navWrapper = getEl(TopMenu.NAV_WRAPPER_ID);
-      const navRight = getEl(TopMenu.TOP_RIGHT_ID);
+      const navWrapper = getEl(TOP_NAV_WRAPPER_ID);
+      const navRight = getEl(TOP_RIGHT_NAV_ID);
 
       if (navWrapper) {
         const vcrEl = document.createElement('div');

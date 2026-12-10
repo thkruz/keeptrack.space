@@ -26,10 +26,10 @@ import {
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@keeptrack/plugin-api/catalog';
+import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
 import { FormatTle, KilometersPerSecond, newtonM, Satellite, SatelliteParams, SatelliteRecord, Sgp4, TemeVec3, Tle, TleLine1, TleLine2 } from 'ootk';
-import { OrbitPreview } from '../shared/orbit-preview';
 import { applyOrbitPreset, applySunSyncInclination, buildActivePreviewTle, cloneSelectedSatellite, getFreeAnalystScc, getFreeAnalystSccs } from './create-sat-actions';
 import { warnOnTleChecksumMismatch } from './create-sat-checksum';
 import { buildCreateSatHelp } from './create-sat-help';

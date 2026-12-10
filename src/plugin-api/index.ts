@@ -20,6 +20,12 @@
  * @packageDocumentation
  */
 
+export {
+  INFO_CIRCLE_CLASS,
+  infoCircleHtml,
+  plainValueText,
+  setValueWithInfo,
+} from '@app/app/ui/info-value';
 /** App selection logic. */
 export {
   /** The app's selection logic: routes selection by object type, moves the camera, highlights the dot. */
@@ -148,6 +154,12 @@ export {
 export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 /** Top-menu plugin base class. */
 export {
+  /** DOM id of the wrapper around the top nav items. */
+  TOP_NAV_WRAPPER_ID,
+  /** DOM id of the top-right nav list. */
+  TOP_RIGHT_NAV_ID,
+  /** DOM id of the search results list under the top search box. */
+  TOP_SEARCH_RESULT_ID,
   /** Base class for an icon in the top menu bar instead of the drawer. */
   TopMenuPlugin,
 } from '@app/engine/plugins/top-menu-plugin';
@@ -272,6 +284,8 @@ export {
    */
   keepTrackApi,
 } from '@app/keepTrackApi';
+/** Plugin configuration shapes (`settingsManager.plugins`). */
+export type { KeepTrackPluginsConfiguration, PluginConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 /** Settings enums and shapes plugins read or write on `settingsManager`. */
 export { OfflineIconBehavior, type SearchableFields, type SearchableTypes } from '@app/settings/core-settings';
 /** The settings class (type only; use `settingsManager` for the live instance). */
@@ -297,6 +311,7 @@ export {
   addSatInfoBoxSection,
   createTooltip,
   findObjectIdByNorad,
+  formatCatalogSourceName,
   getSatByNorad,
   getSelectedSat,
   getSensor,

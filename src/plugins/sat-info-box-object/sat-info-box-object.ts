@@ -14,6 +14,7 @@ import {
   hideEl,
   html,
   type ISettingsContribution,
+  isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
   openColorbox,
@@ -23,7 +24,6 @@ import {
 import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath, type StdMagWithSource } from '@keeptrack/plugin-api/analysis';
 import { type FlagSource, MissileObject, resolveFlagKey } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
@@ -116,13 +116,13 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj?: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.scheduleObjectData_(obj);
       }
     });
     EventBus.getInstance().on(EventBusEvent.setSecondarySat, this.updateSecondaryVisibility_.bind(this));
     EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.refreshApparentMag_(obj);
       }
     });
@@ -331,7 +331,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (revision !== this.objectDataRevision_ || !SatInfoBox.isCurrentSelection(obj)) {
+        if (revision !== this.objectDataRevision_ || !isCurrentSelection(obj)) {
           return;
         }
         this.updateObjectData_(obj);

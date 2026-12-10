@@ -8,7 +8,34 @@
  * @packageDocumentation
  */
 
+/** Best-pass search: pure pass finding and scoring (also the engine behind the Best Pass and Polar plots). */
+export {
+  type BestPassDeps,
+  type BestPassOptions,
+  type BestPassResult,
+  type CheckInViewFn,
+  DEFAULT_MAX_RESULTS,
+  EDGE_REFINE_MS,
+  emptyPassRow,
+  findPassesForSat,
+  type GetRaeFn,
+  normalizePassRows,
+  type PassRae,
+  type SunEciFn,
+  scorePass,
+  trackRaeFailure,
+} from '@app/app/analysis/best-pass-calculator';
 export { buildGeoRegionIndex, findGeoRegion, type GeoRegionFeature, type GeoRegionIndex, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
+export { isPlaceholderIntlDes } from '@app/app/analysis/placeholder-intl-des';
+export { screeningSigmasKm } from '@app/app/analysis/screening-sigmas';
+export {
+  bandsToGradient,
+  type EclipseSample,
+  eclipseBands,
+  type TrustLevel,
+  trustBands,
+  trustLevel,
+} from '@app/app/analysis/slider-bands-core';
 export { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 export { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 export { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';

@@ -40,6 +40,16 @@ export { type OemCovarianceMatrix, type OemDataBlock, type OemHeader, type OemMe
 export { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
 export { type OrbitPhase, OrbitPhaseType, PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
 export {
+  buildCustomSensorParams,
+  type CustomSensorFormValues,
+  customSensorFormFromSensor,
+  customSensorSubmitKey,
+  DUPLICATE_SUBMIT_WINDOW_MS,
+  isStepBinMask,
+  parseMask,
+  validateCustomSensor,
+} from '@app/app/sensors/custom-sensor-core';
+export {
   CUSTOM_SENSOR_DEFAULT_NAME,
   CUSTOM_SENSOR_OBJNAME_PREFIX,
   formatCustomSensorLocation,
@@ -47,6 +57,22 @@ export {
   isCustomSensor,
   resolveCustomSensorName,
 } from '@app/app/sensors/custom-sensor-identity';
+export {
+  buildCustomSensorStore,
+  type CustomSensorRecord,
+  customSensorParamsFromRecord,
+  parseCustomSensorStore,
+  toCustomSensorRecord,
+} from '@app/app/sensors/custom-sensor-persistence';
+export {
+  getSavedSite,
+  getSavedSites,
+  notifySavedSitesReloaded,
+  onSavedSitesChanged,
+  removeSavedSite,
+  type SavedSite,
+  saveSites,
+} from '@app/app/sensors/custom-site-registry';
 export {
   DISPLAY_TIME_ZONE_EVENT,
   describeZoneAt,

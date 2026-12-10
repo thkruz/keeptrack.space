@@ -1,10 +1,10 @@
 /* eslint-disable dot-notation */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { getSavedSites, removeSavedSite, saveSites } from '@app/app/sensors/custom-site-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { makeSiteSource, mockPersistence } from '@app/plugins/sensor/__tests__/saved-site-test-utils';
-import { getSavedSites, removeSavedSite, saveSites } from '@app/plugins/sensor/custom-site-registry';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

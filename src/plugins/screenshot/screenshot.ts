@@ -29,6 +29,7 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  formatCatalogSourceName,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
@@ -39,7 +40,6 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
 
@@ -349,7 +349,7 @@ export class Screenshot extends KeepTrackPlugin {
 
   private pushSourceLine_(lines: string[], sat: CaptionSat_ | undefined): void {
     if (sat?.name && sat.source) {
-      lines.push(this.t_('caption.source').replace('{source}', SatInfoBox.formatSourceName(sat.source)));
+      lines.push(this.t_('caption.source').replace('{source}', formatCatalogSourceName(sat.source)));
     }
   }
 

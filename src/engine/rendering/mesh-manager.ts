@@ -294,7 +294,9 @@ export class MeshManager {
     } else if (
       this.currentMeshObject.isRotationStable ||
       (sat.type === SpaceObjectType.PAYLOAD && (sat as Satellite).status === PayloadStatus.OPERATIONAL) ||
-      (sat as OemObject).isStable
+      (sat as OemObject).isStable ||
+      // A model a plugin forced (Santa's sleigh) flies upright and nose-forward, never tumbling.
+      FeatureProviders.meshModel?.hasModelOverride?.(sat) === true
     ) {
       // Rotate the Satellite to Face Nadir if needed
       this.updateRotationToNadir_(drawPosition);

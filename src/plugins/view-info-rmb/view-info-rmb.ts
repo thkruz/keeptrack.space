@@ -1,18 +1,24 @@
-import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { GetSatType, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IContextMenuCapable, IContextMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { hideEl, showEl } from '@app/engine/utils/get-el';
-import { eci2lla, Satellite } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  GetSatType,
+  hideEl,
+  html,
+  type IContextMenuCapable,
+  type IContextMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  openColorbox,
+  type RmbMenuContext,
+  SatSelection,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { LaunchSite } from '@keeptrack/plugin-api/catalog';
+import { eci2lla, Satellite } from 'ootk';
 
 export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCapable {
   readonly id = 'ViewInfoRmbPlugin';
@@ -77,21 +83,21 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   private showLatLonRmb_(): void {
-    let latLon = ServiceLocator.getInputManager().mouse.latLon;
-    const dragPosition = ServiceLocator.getInputManager().mouse.dragPosition;
+    let latLon = keepTrackApi.getInputManager().mouse.latLon;
+    const dragPosition = keepTrackApi.getInputManager().mouse.dragPosition;
 
     if (latLon === undefined || Number.isNaN(latLon.lat) || Number.isNaN(latLon.lon)) {
       errorManagerInstance.debug(this.t_('errorMsgs.latLonUndefined'));
-      const gmst = ServiceLocator.getTimeManager().gmst;
+      const gmst = keepTrackApi.getTimeManager().gmst;
 
       latLon = eci2lla({ x: dragPosition[0], y: dragPosition[1], z: dragPosition[2] }, gmst);
     }
-    ServiceLocator.getUiManager().toast(this.t_('latLonToast').replace('{lat}', latLon.lat.toFixed(3)).replace('{lon}', latLon.lon.toFixed(3)), ToastMsgType.normal, true);
+    keepTrackApi.getUiManager().toast(this.t_('latLonToast').replace('{lat}', latLon.lat.toFixed(3)).replace('{lon}', latLon.lon.toFixed(3)), ToastMsgType.normal, true);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
   private viewLaunchSiteInfoRmb_(clickedSat?: number): void {
-    const launchSite = ServiceLocator.getCatalogManager().getObject(clickedSat) as LaunchSite;
+    const launchSite = keepTrackApi.getCatalogManager().getObject(clickedSat) as LaunchSite;
 
     if (launchSite === undefined || launchSite === null) {
       errorManagerInstance.warn(this.t_('errorMsgs.launchSiteNotFound'));
@@ -106,14 +112,14 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   private viewRelatedSatsRmb_(clickedSat?: number): void {
-    const intldes = ServiceLocator.getCatalogManager().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
+    const intldes = keepTrackApi.getCatalogManager().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
 
     if (!intldes) {
-      ServiceLocator.getUiManager().toast(this.t_('errorMsgs.noRelatedSats'), ToastMsgType.serious);
+      keepTrackApi.getUiManager().toast(this.t_('errorMsgs.noRelatedSats'), ToastMsgType.serious);
     }
     const searchStr = intldes?.slice(0, 8) ?? '';
 
-    ServiceLocator.getUiManager().doSearch(searchStr);
+    keepTrackApi.getUiManager().doSearch(searchStr);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
@@ -126,7 +132,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
       return;
     }
 
-    const firstSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const firstSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     if (!firstSensor) {
       errorManagerInstance.warn(this.t_('errorMsgs.sensorNotFound'));

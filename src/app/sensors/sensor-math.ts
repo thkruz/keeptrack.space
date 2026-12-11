@@ -86,7 +86,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead
+   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearData(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound = false): TearrData {
     // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
@@ -226,7 +226,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead
+   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
     const timeManagerInstance = ServiceLocator.getTimeManager();

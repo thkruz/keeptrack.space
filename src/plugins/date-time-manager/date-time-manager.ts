@@ -1,18 +1,20 @@
-import { describeZoneAt, describeZoneShort, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@app/app/sensors/display-time-zone';
-import { formatInTimeZone } from '@app/app/sensors/site-time-zone';
-import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { isThisNode } from '@app/engine/utils/isThisNode';
-import { settingsManager } from '@app/settings/settings';
-import { Milliseconds } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { TopMenu } from '../top-menu/top-menu';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FeatureProviders,
+  getEl,
+  html,
+  isThisNode,
+  KeepTrackPlugin,
+  keepTrackApi,
+  ServiceLocator,
+  setInnerHtml,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
+import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 
 export type ClockMode = 'live' | 'paused' | 'simulated';
@@ -34,7 +36,7 @@ export const formatPlaybackRate = (propRate: number): string => `${Number(propRa
 
 export class DateTimeManager extends KeepTrackPlugin {
   readonly id = 'DateTimeManager';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
   isEditTimeOpen = false;
   private readonly dateTimeContainerId_ = 'datetime';
   private readonly dateTimeInputTbId_ = 'datetime-input-tb';
@@ -84,7 +86,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.updateDateTime, this.updateDateTime.bind(this));
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => this.updateDateTime(ServiceLocator.getTimeManager().simulationTimeObj));
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj));
     EventBus.getInstance().on(EventBusEvent.selectedDateChange, (date: Date) => this.updateDateTime(date));
     EventBus.getInstance().on(EventBusEvent.setSensor, () => this.syncZoneChip_());
     EventBus.getInstance().on(EventBusEvent.resetSensor, () => this.syncZoneChip_());
@@ -102,7 +104,7 @@ export class DateTimeManager extends KeepTrackPlugin {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     // The date appears once (status line); JDAY is only ever the day of year, so it never repeats the date (#234).
     const jdayStr = settingsManager.isUseJdayOnTopMenu ? `JDAY ${timeManagerInstance.getUTCDayOfYear(timeManagerInstance.simulationTimeObj).toString()}` : '';
 
@@ -221,7 +223,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** IANA zone of the selected sensor (first of a multi-sensor selection), if it has one. */
   private selectedSiteZone_(): string | undefined {
     try {
-      return ServiceLocator.getSensorManager().currentSensors?.[0]?.timeZone;
+      return keepTrackApi.getSensorManager().currentSensors?.[0]?.timeZone;
     } catch {
       return undefined;
     }
@@ -236,7 +238,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     }
     const zone = this.displayZone_;
 
-    const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
     // #404/#455: every option carries its full name; on a phone the closed chip shows the abbreviations (data-short) and
     // the open list shows the full names, so zones sharing an abbreviation (CST, IST) stay distinguishable.
     chip.replaceChildren(
@@ -256,7 +258,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     chip.value = zone;
     chip.dataset.zone = isUtcZone(zone) ? 'utc' : 'other';
     // #318: the active zone stays readable even where the select is narrow
-    chip.title = isUtcZone(zone) ? 'UTC' : describeZoneAt(ServiceLocator.getTimeManager().simulationTimeObj.getTime(), zone);
+    chip.title = isUtcZone(zone) ? 'UTC' : describeZoneAt(keepTrackApi.getTimeManager().simulationTimeObj.getTime(), zone);
     this.setZoneChipOpen_(chip, this.zoneChipOpen_);
   }
 
@@ -299,7 +301,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     if (!statusEl) {
       return;
     }
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const simMs = timeManagerInstance.simulationTimeObj.getTime();
     const mode = getClockMode(timeManagerInstance.propRate, simMs, Date.now());
     const label = t7e(`plugins.DateTimeManager.clock.${mode}` as Parameters<typeof t7e>[0]);
@@ -335,7 +337,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   }
 
   datetimeTextClick(): void {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     // Refresh the sim time first: the copy below must be the clock the header shows, not the last drawn frame's.
     timeManagerInstance.calculateSimulationTime();
@@ -427,7 +429,7 @@ export class DateTimeManager extends KeepTrackPlugin {
       this.displayZoneReadAt_ = Date.now();
       this.simulationTimeSerialized_ = null;
       this.syncZoneChip_();
-      this.updateDateTime(ServiceLocator.getTimeManager().simulationTimeObj);
+      this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
     });
   }
 
@@ -443,7 +445,7 @@ export class DateTimeManager extends KeepTrackPlugin {
       }, 500);
 
       try {
-        const uiManagerInstance = ServiceLocator.getUiManager();
+        const uiManagerInstance = keepTrackApi.getUiManager();
 
         uiManagerInstance.updateNextPassOverlay(true);
       } catch {

@@ -352,8 +352,12 @@ export class CatalogLoader {
   private static async loadPrimary_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog, externalCatalog }: AdditionalCatalogs_): Promise<void> {
     // Load the primary catalog
     await apiFetch(settingsManager.dataSources.tle)
+      .catch(() => {
+        // Network failure: treat like a failed response
+        throw new Error('Failed to fetch');
+      })
       .then((response) => {
-        if (response.status === 401) {
+        if (!response.ok) {
           throw new Error('Failed to fetch');
         }
 
@@ -1312,10 +1316,8 @@ export class CatalogLoader {
         if (response.ok) {
           return response.json();
         }
-        if (response.status === 401) {
-          return [];
-        }
-        throw new Error('Error loading vimpel.json');
+        // Any failed response (401, 429, 5xx) skips vimpel
+        return [];
       })
       .catch(async () => {
         errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.usingOfflineVimpel'));

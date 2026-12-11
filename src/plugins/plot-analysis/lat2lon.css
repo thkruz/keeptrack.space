@@ -1,8 +1,9 @@
 #lat2lon-plots-menu.side-menu-parent {
   z-index: 10001 !important;
-  width: 100% !important;
-  min-width: 100% !important;
-  max-width: 100% !important;
+  /* Subtract the icon rail offset (--drawer-offset) so the menu ends at the right edge. */
+  width: calc(100vw - var(--drawer-offset, 0px)) !important;
+  min-width: calc(100vw - var(--drawer-offset, 0px)) !important;
+  max-width: calc(100vw - var(--drawer-offset, 0px)) !important;
   height: 100% !important;
 }
 

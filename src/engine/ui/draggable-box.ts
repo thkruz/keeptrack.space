@@ -1,8 +1,9 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, showEl } from '@app/engine/utils/get-el';
-import Draggabilly from 'draggabilly';
+import type Draggabilly from 'draggabilly';
 import { html } from '../utils/development/formatter';
+import { withDraggabilly } from './draggabilly-loader';
 import './engine-ui.css';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
@@ -17,6 +18,8 @@ export abstract class DraggableBox {
   protected boxId: string;
   protected boxEl: HTMLElement | null = null;
   protected draggie: Draggabilly | null = null;
+  private draggiePending_ = false;
+  private mouseWired_ = new WeakSet<HTMLElement>();
   private lastZIndex_: number | null = null;
   protected width: string | null = null;
   protected title: string = '';
@@ -106,10 +109,46 @@ export abstract class DraggableBox {
   protected initDraggabilly_() {
     const boxContent = getEl(`${this.boxId}`);
 
-    if (boxContent && !this.draggie) {
-      this.draggie = new Draggabilly(boxContent, {
-        containment: getEl('canvas-holder')!,
+    if (!boxContent) {
+      return;
+    }
+
+    if (!this.mouseWired_.has(boxContent)) {
+      this.mouseWired_.add(boxContent);
+      boxContent.addEventListener('mousedown', (e: MouseEvent) => {
+        if (e.button === 2) {
+          boxContent.style.top = `${(window.innerHeight - boxContent.offsetHeight) / 2}px`;
+          boxContent.style.left = `${(window.innerWidth - boxContent.offsetWidth) / 2}px`;
+          this.sendToFront();
+        }
       });
+    }
+
+    if (!this.draggie && !this.draggiePending_) {
+      this.draggiePending_ = true;
+      withDraggabilly(
+        (Ctor) => {
+          this.draggiePending_ = false;
+          // Bind the element that is current now: the box may have been rebuilt while the loader ran.
+          const current = getEl(`${this.boxId}`);
+
+          if (this.draggie || !current?.isConnected) {
+            return;
+          }
+          this.draggie = new Ctor(current, {
+            containment: getEl('canvas-holder')!,
+          });
+          this.attachBoxDragHandlers_(current);
+        },
+        () => {
+          this.draggiePending_ = false;
+        }
+      );
+    }
+  }
+
+  private attachBoxDragHandlers_(boxContent: HTMLElement) {
+    if (this.draggie) {
       // Draggabilly measures containment right before it emits dragStart, so the
       // final floating size must be set on pointerDown (which fires earlier).
       this.draggie.on('pointerDown', () => {
@@ -120,13 +159,6 @@ export abstract class DraggableBox {
           boxContent.style.maxHeight = '80%';
         }
         this.sendToFront();
-      });
-      boxContent.addEventListener('mousedown', (e: MouseEvent) => {
-        if (e.button === 2) {
-          boxContent.style.top = `${(window.innerHeight - boxContent.offsetHeight) / 2}px`;
-          boxContent.style.left = `${(window.innerWidth - boxContent.offsetWidth) / 2}px`;
-          this.sendToFront();
-        }
       });
     }
   }

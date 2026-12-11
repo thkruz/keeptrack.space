@@ -63,6 +63,16 @@ describe('classification_bar_plugin', () => {
     });
   });
 
+  it('renders a classification string as text, not markup', () => {
+    standardPluginInit(ClassificationBar);
+    const payload = '<img src=x onerror=alert(1)>';
+
+    classificationPlugin.updateString(payload as ClassificationString);
+
+    expect(getEl('classification-string')!.querySelector('img')).toBeNull();
+    expect(getEl('classification-string')!.textContent).toBe(payload);
+  });
+
   it('process_no_classification_container', () => {
     expect(() => classificationPlugin.updateString('Unclassified')).not.toThrow();
   });

@@ -1,42 +1,57 @@
-import { formatCustomSensorLocation, getCustomSensorDefaultDisplayName, isCustomSensor, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
-import { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { IContextMenuConfig, IHelpConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { initMaterialSelects, syncMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { slideInRight } from '@app/engine/utils/slide';
-import { triggerSubmit } from '@app/engine/utils/trigger-submit';
-import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  type IContextMenuConfig,
+  type IHelpConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type PluginApiMap,
+  PluginRegistry,
+  type RmbMenuContext,
+  type SideMenuSettingsOptions,
+  SoundNames,
+  setInnerHtml,
+  slideInRight,
+  syncMaterialSelect,
+  ToastMsgType,
+  t7e,
+  triggerSubmit,
+} from '@keeptrack/plugin-api';
+import type { PositionCruncherOutgoingMsg } from '@keeptrack/plugin-api/analysis';
+import { waitForCruncher } from '@keeptrack/plugin-api/analysis';
+import {
+  buildCustomSensorParams,
+  buildCustomSensorStore,
+  CustomSensorFormValues,
+  customSensorFormFromSensor,
+  customSensorParamsFromRecord,
+  customSensorSubmitKey,
+  DUPLICATE_SUBMIT_WINDOW_MS,
+  formatCustomSensorLocation,
+  getCustomSensorDefaultDisplayName,
+  isCustomSensor,
+  isStepBinMask,
+  notifySavedSitesReloaded,
+  parseCustomSensorStore,
+  parseMask,
+  resolveCustomSensorName,
+  saveSites,
+  UiGeolocation,
+  validateCustomSensor,
+} from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
-import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import type { SensorFov } from '../sensor-fov/sensor-fov';
-import {
-  buildCustomSensorParams,
-  CustomSensorFormValues,
-  customSensorFormFromSensor,
-  customSensorSubmitKey,
-  DUPLICATE_SUBMIT_WINDOW_MS,
-  isStepBinMask,
-  parseMask,
-  validateCustomSensor,
-} from './custom-sensor-core';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
-import { buildCustomSensorStore, customSensorParamsFromRecord, parseCustomSensorStore } from './custom-sensor-persistence';
-import { notifySavedSitesReloaded, saveSites } from './custom-site-registry';
 import './custom-sensor.css';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
@@ -49,7 +64,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   bottomIconCallback: () => void = () => {
     if (this.isMenuButtonActive) {
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
+      const sensorManagerInstance = keepTrackApi.getSensorManager();
 
       if (sensorManagerInstance.isSensorSelected()) {
         (<HTMLInputElement>getEl('cs-replace')).style.display = '';
@@ -240,14 +255,14 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   }
 
   onContextMenuAction(targetId: string): void {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const mouseInputInstance = ServiceLocator.getInputManager().mouse;
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const mouseInputInstance = keepTrackApi.getInputManager().mouse;
 
     switch (targetId) {
       case 'create-observer-rmb':
-        ServiceLocator.getUiManager().hideSideMenus();
+        keepTrackApi.getUiManager().hideSideMenus();
         slideInRight(getEl('custom-sensor-menu'), 300);
         this.setBottomIconToSelected();
         sensorManagerInstance.isCustomSensorMenuOpen = true;
@@ -273,7 +288,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         break;
       case 'create-sensor-rmb':
         {
-          ServiceLocator.getUiManager().hideSideMenus();
+          keepTrackApi.getUiManager().hideSideMenus();
           slideInRight(getEl('custom-sensor-menu'), 300);
           this.setBottomIconToSelected();
           sensorManagerInstance.isCustomSensorMenuOpen = true;
@@ -351,7 +366,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     if (result === 'duplicate') {
       return;
     }
-    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     if (result === 'added') {
       // Usage signal for telemetry: only a sensor that was actually created counts
       EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.id);
@@ -446,7 +461,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     if (!CustomSensorPlugin.isStoreRestored_) {
       return;
     }
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const persistence = PersistenceManager.getInstance();
     const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], sensorManagerInstance.secondarySensors);
 
@@ -466,7 +481,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
    * is left where the boot put it, matching how a restored catalog sensor behaves.
    */
   static restoreCustomSensors(): void {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const store = parseCustomSensorStore(PersistenceManager.getInstance().getItem(StorageKey.CUSTOM_SENSORS));
 
     CustomSensorPlugin.isStoreRestored_ = true;
@@ -510,7 +525,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
    * which shrank the Earth to a small disc after Add Custom Sensor.
    */
   private static withCameraPreserved_(fn: () => void, isKeepPan = false): void {
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
     const state = camera?.state;
 
     if (!state) {
@@ -569,7 +584,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   private static addUseGeolocationListener_() {
     getEl('cs-geolocation')!.addEventListener('click', () => {
       UiGeolocation.useCurrentGeolocationAsSensor();
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     });
   }
 
@@ -579,7 +594,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       if (!confirm(CustomSensorPlugin.t_('labels.confirmClear'))) {
         return;
       }
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
+      const sensorManagerInstance = keepTrackApi.getSensorManager();
 
       // A re-add right after Clear is a real add, not a double-click; never swallow it silently
       CustomSensorPlugin.lastSubmit_ = null;
@@ -588,17 +603,17 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       if (sensorManagerInstance.isSensorSelected()) {
         sensorManagerInstance.resetSensorSelected();
       }
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       CustomSensorPlugin.updateCustomSensorListDom();
       CustomSensorPlugin.saveCustomSensors();
-      ServiceLocator.getUiManager().toast(CustomSensorPlugin.t_('toasts.cleared'), ToastMsgType.normal);
+      keepTrackApi.getUiManager().toast(CustomSensorPlugin.t_('toasts.cleared'), ToastMsgType.normal);
     });
   }
 
   private static addReplaceCustomSensorListener_() {
     getEl('cs-replace')!.addEventListener('click', () => {
       if (CustomSensorPlugin.processCustomSensorSubmit_(true) !== 'duplicate') {
-        ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+        keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       }
     });
   }
@@ -686,7 +701,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   /** An active sensor (primary or secondary) with the same display name, latitude and longitude. */
   private static findActiveTwin_(values: { uiName: string; lat: number; lon: number }): DetailedSensor | undefined {
-    const sm = ServiceLocator.getSensorManager();
+    const sm = keepTrackApi.getSensorManager();
     const name = resolveCustomSensorName(values.uiName);
 
     return [...(sm.currentSensors ?? []), ...(sm.secondarySensors ?? [])].find(
@@ -715,14 +730,13 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   private static toastDuplicate_(values: ReturnType<typeof CustomSensorPlugin.readForm_>): void {
     // Never a silent no-op: say why nothing was added
-    ServiceLocator.getUiManager().toast(
-      t7e('plugins.CustomSensorPlugin.toasts.duplicate' as Parameters<typeof t7e>[0], { name: resolveCustomSensorName(values.uiName) }),
-      ToastMsgType.caution
-    );
+    keepTrackApi
+      .getUiManager()
+      .toast(t7e('plugins.CustomSensorPlugin.toasts.duplicate' as Parameters<typeof t7e>[0], { name: resolveCustomSensorName(values.uiName) }), ToastMsgType.caution);
   }
 
   private static processCustomSensorSubmit_(isReplaceSensor = false): 'added' | 'rejected' | 'duplicate' {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const values = CustomSensorPlugin.readForm_();
     const submitKey = customSensorSubmitKey(values, isReplaceSensor);
     const now = Date.now();
@@ -770,10 +784,9 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.showFovLayerForLimitedSensor_(values);
 
     const toastKey = CustomSensorPlugin.addedToastKey_(isReplaceSensor, isPrimary);
-    ServiceLocator.getUiManager().toast(
-      t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }),
-      ToastMsgType.normal
-    );
+    keepTrackApi
+      .getUiManager()
+      .toast(t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }), ToastMsgType.normal);
 
     return 'added';
   }
@@ -790,7 +803,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const fovPlugin = PluginRegistry.getPluginByName<SensorFov>('SensorFov');
+    const fovPlugin = PluginRegistry.getPluginByName<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
 
     if (fovPlugin && !fovPlugin.isIconDisabled && !fovPlugin.isMenuButtonActive) {
       fovPlugin.enableFovView();
@@ -824,7 +837,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   static updateCustomSensorListDom() {
     const l = (key: string) => CustomSensorPlugin.t_(`sensorList.${key}`);
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const primarySensor = isCustomSensor(sensorManagerInstance.currentSensors[0]) ? [sensorManagerInstance.currentSensors[0]] : ([] as DetailedSensor[]);
     const sensors = primarySensor.concat(sensorManagerInstance.secondarySensors);
 
@@ -844,9 +857,9 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         return;
       }
       e.preventDefault();
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       CustomSensorPlugin.lastSubmit_ = null;
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
+      const sensorManagerInstance = keepTrackApi.getSensorManager();
       const sensor = sensorManagerInstance.getSensorByObjName(removeBtn.dataset.id);
 
       sensorManagerInstance.removeSensor(sensor);
@@ -881,7 +894,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         getEl('cs-minrange-div')!.style.display = 'block';
         getEl('cs-maxrange-div')!.style.display = 'block';
 
-        const sensorManagerInstance = ServiceLocator.getSensorManager();
+        const sensorManagerInstance = keepTrackApi.getSensorManager();
 
         if (sensorManagerInstance.isSensorSelected()) {
           CustomSensorPlugin.setPrefillNote_(sensorManagerInstance.currentSensors[0].uiName ?? sensorManagerInstance.currentSensors[0].name);

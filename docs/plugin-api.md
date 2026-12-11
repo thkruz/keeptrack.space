@@ -14,6 +14,10 @@ A plugin's files may import only:
 | Specifier | Use |
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
+| `@keeptrack/plugin-api/catalog` | the object catalog: `CatalogManager`, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
+| `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/testing` | unit tests only |
 | `ootk` | astrodynamics classes and math (`Satellite`, `CatalogSource`, `Degrees`, ...) |
 | `vitest` | tests |
@@ -28,6 +32,36 @@ the plugin folder, a non-literal `import()`) is rejected. The rule is the Biome 
 
 `ootk` resolves to the copy inside KeepTrack, so your plugin and the app share one instance (`instanceof`
 works across the boundary). Ship your own icon: copy the PNG into your plugin and import it relatively.
+
+## First-party boundary (enforced)
+
+Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. It is a
+release gate, not a guideline:
+
+- Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
+- `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
+  violation and is part of `npm run lint` and `release:check` (`gate.pluginApiBoundary`, next to `gate.engineBoundary`).
+
+### Add a facade export
+
+If a plugin needs something the facade lacks, do not import the internal path. Export it from `src/plugin-api/index.ts`
+(or the matching subpath file: `catalog`, `analysis`, `rendering`, `storage`) with a doc comment, then import it from
+`@keeptrack/plugin-api`. Add it to the table under "What is exported" and note it in the versioning section (new export = minor bump).
+
+### Request an exception
+
+Only for code that cannot use the facade (npm packages the host already bundles, static assets, host registries).
+Add an entry to `biome-plugins/first-party-plugin-api-exceptions.json` under `exemptPaths`, `exemptSpecifiers` or
+`exemptImports` (narrowest wins: prefer a file plus pattern over a whole path). Every entry needs a non-empty `reason`; the
+script refuses the file otherwise. Mirror a new npm specifier in the grit rule's exclusion list so lint stays quiet.
+Exceptions are reviewed in the PR; "needed it quickly" is not a reason.
+
+### Migrating an existing plugin
+
+See [plugin-api-migration.md](plugin-api-migration.md) for the import-by-import mapping from internal paths to facade exports
+and the codemod. Short version: run `node scripts/check-plugin-api-boundary.mjs --summary`, replace each reported import with
+its facade export, and add missing exports as above.
 
 ## What is exported
 
@@ -56,7 +90,14 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **DOM/UI:** `getEl`, `html`, `showLoading`, `hideLoading`, `initMaterialSelects`, `buildSideMenuTabsHtml`,
 `initSideMenuTabs`, `SideMenuTabDef`, `openColorbox`, `closeColorbox`.
 
-**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`.
+**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`, `createBrandedCsvBlob`.
+
+**Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
+`SolarBody`, `lookanglesRow`, `PluginRegistry`, `KeyboardShortcutRegistry`, `ModalConfirm`,
+`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
+`hideEl`, `setInnerHtml`, `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
+export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
+`brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
 **Errors/logging:** `errorManagerInstance`.
 
@@ -160,4 +201,4 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 
 Still present, no longer tagged as deprecated because they are not API deprecations: `settingsManager.fieldOfViewMax` / `fieldOfViewMin` (in use by the camera), `CatalogEntry.JCAT` (internal marker), `PluginRegistry.getPluginByName` (console debug helper, also on `keepTrackApi`).
 
-Still deprecated and kept, with the reason: `ReportData.body` / `columns` / `isHeaders` (externally registered reports build on them), `settingsManager.isSatLabelModeOn` and `earthPoliticalTextureQuality` (saved settings and URLs reference them), `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds, `CatalogManager.starName2Id`, `sensorGroups`, breakup legacy element-variation fields (each has live callers and no behaviour-identical replacement).
+Still deprecated and kept (v15 issues 693 to 696, linked from each `@deprecated` tag in source), with the reason: `ReportData.body` / `columns` / `isHeaders` (externally registered reports build on them), `settingsManager.isSatLabelModeOn` and `earthPoliticalTextureQuality` (saved settings and URLs reference them), `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds, `CatalogManager.starName2Id`, `sensorGroups`, breakup legacy element-variation fields (each has live callers and no behaviour-identical replacement).

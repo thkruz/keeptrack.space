@@ -1,21 +1,24 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { TranslationKey, t7e } from '@app/engine/locales/keys';
-import { SatMath } from '@app/engine/math/sat-math';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { BaseObject, Satellite } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  ToastMsgType,
+  type TranslationKey,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMath, SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlot3Png from '@public/img/icons/scatter-plot3.png';
 import * as echarts from 'echarts';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Satellite } from 'ootk';
 import { assessRelationship, RicAssessment, RicRelationship } from './ric-plots-assessment';
 import { buildRicChartOption, RicChartLabels, RicPoint } from './ric-plots-chart';
 import './ric-plots.css';
@@ -32,12 +35,12 @@ export class RicPlot extends KeepTrackPlugin {
   bottomIconImg = scatterPlot3Png;
   bottomIconCallback = () => {
     if (FocusTarget.getInstance().primaryId === -1) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.SelectSatelliteFirst'), ToastMsgType.critical);
 
       return;
     }
     if (!SatSelection.getInstance().secondarySatObj) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.SelectSecondarySatellite'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.SelectSecondarySatellite'), ToastMsgType.critical);
 
       return;
     }
@@ -226,7 +229,7 @@ export class RicPlot extends KeepTrackPlugin {
 
   /** Fill the header with the two satellite numbers and the relationship badge. */
   protected updateInfo_(points: RicPoint[]): void {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const satP = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId) as Satellite | null;
     const satS = SatSelection.getInstance().secondarySatObj;
 
@@ -308,7 +311,7 @@ export class RicPlot extends KeepTrackPlugin {
       return [];
     }
 
-    const satP = ServiceLocator.getCatalogManager().getObject(FocusTarget.getInstance().primaryId) as Satellite;
+    const satP = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId) as Satellite;
     const satS = SatSelection.getInstance().secondarySatObj;
 
     if (!satP || !satS) {
@@ -317,7 +320,7 @@ export class RicPlot extends KeepTrackPlugin {
       return [];
     }
 
-    const now = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    const now = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
     const ricPoints = SatMathApi.getRicOfCurrentOrbit(satS, satP, NUMBER_OF_POINTS, NUMBER_OF_ORBITS);
 
     return ricPoints.map((point: { x: number; y: number; z: number }, idx: number) => {

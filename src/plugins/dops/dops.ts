@@ -1,21 +1,28 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import type { GroupsManager } from '@app/app/data/groups-manager';
-import { GroupType } from '@app/app/data/object-group';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { DopMath, ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, GnssConstellation } from '@app/engine/math/dop-math';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IContextMenuConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IContextMenuConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type RmbMenuContext,
+  settingsManager,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { DopMath, type ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, type GnssConstellation } from '@keeptrack/plugin-api/analysis';
+import { CatalogManager, type GroupsManager, GroupType } from '@keeptrack/plugin-api/catalog';
 import gpsPng from '@public/img/icons/gps.png';
+import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { isValidLocation } from './dops-analysis';
 import './dops.css';
 
@@ -228,13 +235,13 @@ export class DopsPlugin extends KeepTrackPlugin {
   }
 
   private showCurrentDopsToast_(): void {
-    const inputManager = ServiceLocator.getInputManager();
+    const inputManager = keepTrackApi.getInputManager();
     let latLon = inputManager.mouse.latLon;
     const dragPosition = inputManager.mouse.dragPosition;
 
     if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
       errorManagerInstance.debug('latLon undefined!');
-      const gmst = ServiceLocator.getTimeManager().gmst;
+      const gmst = keepTrackApi.getTimeManager().gmst;
 
       latLon = eci2lla(
         {
@@ -245,23 +252,25 @@ export class DopsPlugin extends KeepTrackPlugin {
         gmst
       );
     }
-    const gpsSatObjects = DopsPlugin.getGpsSats(ServiceLocator.getCatalogManager(), ServiceLocator.getGroupsManager());
-    const gpsDOP = DopMath.getDops(ServiceLocator.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
+    const gpsSatObjects = DopsPlugin.getGpsSats(keepTrackApi.getCatalogManager(), keepTrackApi.getGroupsManager());
+    const gpsDOP = DopMath.getDops(keepTrackApi.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
 
-    ServiceLocator.getUiManager().toast(
-      t7e('plugins.DopsPlugin.toast.dopValues')
-        .replace('{hdop}', gpsDOP.hdop)
-        .replace('{vdop}', gpsDOP.vdop)
-        .replace('{pdop}', gpsDOP.pdop)
-        .replace('{gdop}', gpsDOP.gdop)
-        .replace('{tdop}', gpsDOP.tdop),
-      ToastMsgType.normal,
-      true
-    );
+    keepTrackApi
+      .getUiManager()
+      .toast(
+        t7e('plugins.DopsPlugin.toast.dopValues')
+          .replace('{hdop}', gpsDOP.hdop)
+          .replace('{vdop}', gpsDOP.vdop)
+          .replace('{pdop}', gpsDOP.pdop)
+          .replace('{gdop}', gpsDOP.gdop)
+          .replace('{tdop}', gpsDOP.tdop),
+        ToastMsgType.normal,
+        true
+      );
   }
 
   private show24HourDops_(): void {
-    const latLon = ServiceLocator.getInputManager().mouse.latLon;
+    const latLon = keepTrackApi.getInputManager().mouse.latLon;
 
     if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
       errorManagerInstance.warn(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'));
@@ -314,16 +323,16 @@ export class DopsPlugin extends KeepTrackPlugin {
   }
 
   protected updateSideMenu(): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     const lat = <Degrees>parseFloat((<HTMLInputElement>getEl('dops-lat')).value);
     const lon = <Degrees>parseFloat((<HTMLInputElement>getEl('dops-lon')).value);
     const alt = <Kilometers>parseFloat((<HTMLInputElement>getEl('dops-alt')).value);
 
     if (!isValidLocation(lat, lon, alt)) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'), ToastMsgType.caution);
 
       return;
     }

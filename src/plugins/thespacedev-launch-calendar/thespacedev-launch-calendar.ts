@@ -1,20 +1,27 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { truncateString } from '@app/engine/utils/truncate-string';
 import type { WorkSheet } from '@e965/xlsx';
+import {
+  type ClickDragOptions,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideAsyncIndicator,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  openColorbox,
+  SoundNames,
+  showAsyncIndicator,
+  showEl,
+  ToastMsgType,
+  t7e,
+  truncateString,
+} from '@keeptrack/plugin-api';
 import calendar2Png from '@public/img/icons/calendar2.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './thespacedev-launch-calendar.css';
 
 /** Shorthand for this plugin's locale keys. */
@@ -264,12 +271,12 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   /** Writes the launch list to launchList.xlsx, or explains why there is nothing to write. */
   private exportLaunchList_(): Promise<void> {
     if (this.launchList.length === 0) {
-      ServiceLocator.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
+      keepTrackApi.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
 
       return Promise.resolve();
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
+    keepTrackApi.getSoundManager()?.play(SoundNames.EXPORT);
     const launchList = this.launchList;
 
     return import('@e965/xlsx')

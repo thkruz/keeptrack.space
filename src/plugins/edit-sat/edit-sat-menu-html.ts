@@ -9,8 +9,7 @@
  * marker to it in `uiManagerFinal_`.
  */
 
-import { t7e } from '@app/engine/locales/keys';
-import { html } from '@app/engine/utils/development/formatter';
+import { html, t7e } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 

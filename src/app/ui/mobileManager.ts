@@ -134,7 +134,6 @@ export class MobileManager {
       isShowSplashScreen: true,
       // isDisableSelectSat: true,
       isDisableKeyboard: true,
-      isAllowRightClick: false,
       isShowLoadingHints: false,
       isBlockPersistence: true,
       isDisableBottomMenu: false,

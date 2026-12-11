@@ -26,6 +26,21 @@ describe('InputManager gates W7', () => {
     document.getElementById('w7-root')?.remove();
   });
 
+  it('skips picking throughout a pinch and forces the first draw after release', () => {
+    settingsManager.isDisableGpuPicking = false;
+    im.touch.isPinching = true;
+    im.markPickActivity();
+    expect(im.isPickingRenderNeeded()).toBe(false);
+    expect(im.isPickBufferStaleAfterPinch).toBe(true);
+
+    im.touch.isPinching = false;
+    imAny.lastPickActivityMs_ = 0;
+    vi.spyOn(imAny, 'hasCameraMoved_').mockReturnValue(false);
+    expect(im.isPickingRenderNeeded()).toBe(true);
+    expect(im.isPickBufferStaleAfterPinch).toBe(false);
+    expect(im.isPickingRenderNeeded()).toBe(false);
+  });
+
   describe('hasCameraMoved_', () => {
     const withMatrix = (m: Float32Array) => {
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: m } as never);

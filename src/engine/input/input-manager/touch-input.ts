@@ -89,6 +89,8 @@ export class TouchInput {
   pressMinTime = 150;
 
   private touchMoveRafId_ = -1;
+  // Stays true while the last finger of a multi-touch gesture can still pan.
+  private gestureHadMultipleTouches_ = false;
   private cachedTouches_: CachedTouch[] = [];
   private debugOverlay_: HTMLDivElement | null = null;
   private tapMarker_: HTMLDivElement | null = null;
@@ -171,6 +173,8 @@ export class TouchInput {
         { passive: false }
       );
 
+      canvasDOM.addEventListener('touchcancel', (e) => this.updateForRemainingTouches_(e, ServiceLocator.getMainCamera()));
+
       // Recalculate max pinch size on orientation change or resize
       window.addEventListener('resize', () => {
         this.maxPinchSize = Math.hypot(window.innerWidth, window.innerHeight);
@@ -181,7 +185,7 @@ export class TouchInput {
   public canvasTouchEnd(evt: TouchEvent, mainCameraInstance: Camera) {
     const touchTime = Date.now() - this.touchStartTime;
 
-    if (!this.isPanning && !this.isPinching) {
+    if (!this.gestureHadMultipleTouches_ && !this.isPanning && !this.isPinching) {
       if (touchTime > this.pressMinTime) {
         this.press(evt);
       } else {
@@ -288,8 +292,9 @@ export class TouchInput {
 
   public canvasTouchStart(evt: TouchEvent): void {
     this.touchStartTime = Date.now();
+    this.gestureHadMultipleTouches_ = evt.touches.length > 1;
 
-    if (evt.touches.length > 1) {
+    if (this.gestureHadMultipleTouches_) {
       this.isPinching = true;
       this.isPanning = false;
       this.pinchStart(this.measurePinch_(Array.from(evt.touches)));
@@ -327,12 +332,22 @@ export class TouchInput {
 
   tap(evt: TapTouchEvent) {
     this.lastEvent = evt;
+    const inputManager = ServiceLocator.getInputManager();
+
+    // A quick tap can finish before the first post-pinch draw refreshes the ID buffer.
+    if (inputManager.isPickBufferStaleAfterPinch) {
+      EventBus.getInstance().once(EventBusEvent.endOfDraw, () => {
+        if (this.lastEvent === evt && !inputManager.isPickBufferStaleAfterPinch) {
+          this.tap(evt);
+        }
+      });
+
+      return;
+    }
 
     // Stop auto movement
     ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
     ServiceLocator.getMainCamera().autoRotate(false);
-
-    const inputManager = ServiceLocator.getInputManager();
 
     if (settingsManager.debugMobilePicking) {
       this.tapDebug_(evt, inputManager);

@@ -3,6 +3,7 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { InputManager } from '@app/engine/input/input-manager';
 import { TouchInput } from '@app/engine/input/input-manager/touch-input';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -108,6 +109,33 @@ describe('TouchInput', () => {
   });
 
   describe('canvasTouchEnd', () => {
+    it('waits for the refreshed picking buffer when a tap follows a pinch within one frame', () => {
+      inputManager.isPickBufferStaleAfterPinch = true;
+      touch.tap({ x: 12, y: 34 });
+      expect(inputManager.getSatIdFromCoord).not.toHaveBeenCalled();
+
+      inputManager.isPickBufferStaleAfterPinch = false;
+      EventBus.getInstance().emit(EventBusEvent.endOfDraw, 16 as never);
+      expect(inputManager.getSatIdFromCoord).toHaveBeenCalledWith(12, 34);
+      expect(selectSat).toHaveBeenCalledWith(5);
+    });
+
+    it.each([0, 500])('skips selection when the last pinch finger lifts after %i ms', (elapsed) => {
+      const finger = { clientX: 10, clientY: 20, pageX: 10, pageY: 20 };
+
+      touch.canvasTouchStart(touchEvt([finger, { ...finger, pageX: 60 }]));
+      touch.canvasTouchEnd(touchEvt([finger]), camera as never);
+      touch.touchStartTime = Date.now() - elapsed;
+      touch.canvasTouchEnd(touchEvt([]), camera as never);
+
+      expect(inputManager.getSatIdFromCoord).not.toHaveBeenCalled();
+      expect(inputManager.openRmbMenu).not.toHaveBeenCalled();
+
+      touch.canvasTouchStart(touchEvt([finger]));
+      touch.canvasTouchEnd(touchEvt([]), camera as never);
+      expect(selectSat).toHaveBeenCalledWith(5);
+    });
+
     it('fires a tap for a short stationary touch', () => {
       touch.touchStartTime = Date.now();
       touch.isPanning = false;

@@ -121,6 +121,11 @@ export class InputManager {
   private lastPickActivityMs_ = 0;
   /** One-shot: force the picking buffer to render next frame (guard for coord reads). */
   private forcePickRender_ = false;
+  private pickSkippedForPinch_ = false;
+
+  get isPickBufferStaleAfterPinch(): boolean {
+    return this.pickSkippedForPinch_;
+  }
   /** Previous frame's view-projection matrix, to detect camera motion. */
   private lastPickCamMatrix_: Float32Array | null = null;
   /**
@@ -190,7 +195,13 @@ export class InputManager {
     if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
       return false;
     }
-    if (this.forcePickRender_) {
+    if (this.touch.isPinching) {
+      this.pickSkippedForPinch_ = true;
+
+      return false;
+    }
+    if (this.pickSkippedForPinch_ || this.forcePickRender_) {
+      this.pickSkippedForPinch_ = false;
       this.forcePickRender_ = false;
 
       return true;

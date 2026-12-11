@@ -61,6 +61,11 @@ export interface MeshModelProvider {
   resolveModel(obj: object): string;
   /** True when the name is a model the app knows (checked for the meshOverride setting). */
   isRegisteredModel(name: string): boolean;
+  /**
+   * True when a plugin forced this object's model (see ModelResolver.setObjectModelOverride). The engine then
+   * keeps the model upright and nose-forward (a vehicle, not tumbling debris) whatever the catalog type is.
+   */
+  hasModelOverride?(obj: object): boolean;
   /** Flag atlas cell [u0, v0, u1, v1] for an object, or null when it has no flag. */
   flagRect(obj: object): readonly [number, number, number, number] | null;
   /** Atlas image path relative to the install directory. */

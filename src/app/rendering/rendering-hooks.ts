@@ -17,6 +17,7 @@ export const createMeshModelProvider = (): MeshModelProvider => {
   return {
     resolveModel: (obj) => resolver.resolve(obj as BaseObject),
     isRegisteredModel: (name) => resolver.isRegisteredModel(name),
+    hasModelOverride: (obj) => ModelResolver.getObjectModelOverride((obj as BaseObject).id) !== null,
     flagRect: (obj) => flagAtlasRect(resolveFlagKey(obj as FlagSource)),
     flagAtlasPath: FLAG_ATLAS_PATH,
   };

@@ -20,10 +20,10 @@
  * Build first: npx tsx ./build/build-manager.ts production --profile=oss --skip-locales   (or npm run build:pro)
  * It is a manual or release check, not part of pre-push: it takes about a minute per profile.
  */
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,21 +70,39 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.glb': 'model/gltf-binary',
 };
 
+/** Map of URL path to absolute file for every file under dist. */
+function indexDist() {
+  const files = new Map();
+
+  for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const abs = join(entry.parentPath ?? entry.path, entry.name);
+
+      files.set(`/${relative(dist, abs).split(sep).join('/')}`, abs);
+    }
+  }
+
+  return files;
+}
+
 function serve() {
+  const files = indexDist();
+
   return new Promise((ok, fail) => {
     const server = createServer((req, res) => {
-      const rel = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-      let file = normalize(join(dist, rel));
+      let rel;
 
-      if (!file.startsWith(dist)) {
-        res.writeHead(403).end();
+      try {
+        rel = decodeURIComponent(String(req.url ?? '/').split(/[?#]/)[0]);
+      } catch {
+        res.writeHead(400).end();
 
         return;
       }
-      if (existsSync(file) && statSync(file).isDirectory()) {
-        file = join(file, 'index.html');
-      }
-      if (!existsSync(file)) {
+      // Only files found by walking dist at startup can be served, so a request path never reaches the filesystem.
+      const file = files.get(rel.endsWith('/') ? `${rel}index.html` : rel) ?? files.get(`${rel}/index.html`);
+
+      if (!file) {
         res.writeHead(404).end();
 
         return;

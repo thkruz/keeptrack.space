@@ -29,6 +29,11 @@ export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
   { selector: '#share-url-input', reason: 'Share menu link prints the dev server host and port' },
+  {
+    selector: '#op-lat, #op-lon, #op-alt, #tf-lat, #tf-lon, #tf-alt',
+    reason:
+      'Observability Planner and Transit Finder fill their site fields once, from the sensor, when their UI initialises; whether the sensor is already selected then (0 or the sensor value) varies between page loads',
+  },
   { selector: '#hc-date, #hc-range', reason: 'Historic Catalog archive date and range line come from the wall-clock date (yesterday, UTC)' },
 ];
 

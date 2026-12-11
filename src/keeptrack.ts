@@ -3,6 +3,7 @@ import { registerMeshPacks } from './app/rendering/mesh/mesh-packs';
 import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
+import { installRotationRecorder } from './engine/utils/rotation-recorder';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -559,6 +560,13 @@ theodore.kruczek at gmail dot com.
     }
 
     this.isReady = true;
+    if (settingsManager.noCatalogOnLoad && new URLSearchParams(window.location.search).has('rotationTrace')) {
+      const canvas = document.getElementById('keeptrack-canvas');
+
+      if (canvas) {
+        installRotationRecorder(canvas, ServiceLocator.getMainCamera().state);
+      }
+    }
     // Boot succeeded: clear the self-heal marker so a genuine future failure in
     // this session still gets its one reload attempt. (The cache-bust token is
     // left in place so reloads keep using the fresh worker URL.)

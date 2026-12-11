@@ -329,21 +329,87 @@ html[data-kt-theme="christmas"] {
   --kt-accent-dark: var(--kt-red-600);
 }
 
+/*
+ * Bold Christmas dressing. Red (#ba160c, the brand red, unchanged) on the rail and the menu title
+ * bars with white text (6.6:1), green panels, gold for the selected and active items, a candy
+ * stripe along the rail edge and the status bar, and a holly-berry strip under the header. All
+ * static: no animation, so nothing here needs a prefers-reduced-motion branch.
+ */
 html[data-kt-theme="christmas"] #plugin-drawer {
-  border-right: 3px solid transparent;
-  border-image: repeating-linear-gradient(180deg, #ba160c 0 14px, #f8f4ea 14px 20px, #1f7a3e 20px 34px, #f8f4ea 34px 40px) 3;
+  background: linear-gradient(180deg, #ba160c 0%, #8f1008 100%);
+  border-right: 4px solid transparent;
+  border-image: repeating-linear-gradient(180deg, #f8f4ea 0 10px, #1f7a3e 10px 20px) 4;
+  --kt-bg-hover: rgba(255, 255, 255, 0.16);
+  --kt-bg-active: rgba(244, 201, 93, 0.3);
 }
 
-html[data-kt-theme="christmas"] .kt-status-bar {
-  border-top: 3px solid transparent;
-  border-image: repeating-linear-gradient(90deg, #ba160c 0 14px, #f8f4ea 14px 20px, #1f7a3e 20px 34px, #f8f4ea 34px 40px) 3;
+html[data-kt-theme="christmas"] #plugin-drawer .bmenu-item-selected,
+html[data-kt-theme="christmas"] #plugin-drawer .drawer-item.selected,
+html[data-kt-theme="christmas"] #plugin-drawer .drawer-item-selected {
+  background: rgba(244, 201, 93, 0.3);
+  box-shadow: inset 4px 0 0 #f4c95d;
+}
+
+html[data-kt-theme="christmas"] #keeptrack-header {
+  border-bottom: 5px solid transparent;
+  border-image: repeating-linear-gradient(135deg, #ba160c 0 10px, #f8f4ea 10px 20px) 5;
+  background-image: radial-gradient(circle at 12px 50%, #e01a0e 0 3px, transparent 3.5px), radial-gradient(circle at 24px 50%, #e01a0e 0 3px, transparent 3.5px);
+  background-repeat: no-repeat;
+  background-size: 40px 100%;
+  background-position: right 8px bottom 0;
+}
+
+html[data-kt-theme="christmas"] .side-menu-title-bar {
+  background: linear-gradient(90deg, #ba160c, #8f1008);
+  color: #ffffff;
+  border-bottom: 3px solid #f4c95d;
+}
+
+html[data-kt-theme="christmas"] .side-menu-title-bar .side-menu-title-text {
+  color: #ffffff;
+}
+
+html[data-kt-theme="christmas"] .side-menu-parent {
+  background: #0f2219;
+}
+
+html[data-kt-theme="christmas"] .kt-section {
+  background: #17382a;
+  border: 1px solid #2f7a4d;
+  border-left: 4px solid #1f9a4d;
+  border-radius: 6px;
 }
 
 html[data-kt-theme="christmas"] .kt-section-label {
-  color: var(--kt-warning);
+  color: #f4c95d;
+  border-bottom: 1px solid rgba(244, 201, 93, 0.35);
 }
 
-/* Festive globe: a gentle warm tint over the 3D view (a display filter; no GL state changes). */
+html[data-kt-theme="christmas"] .kt-status-bar {
+  background: linear-gradient(90deg, #0f3a22, #17402a 50%, #0f3a22);
+  border-top: 4px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #ba160c 0 14px, #f8f4ea 14px 20px, #1f7a3e 20px 34px, #f8f4ea 34px 40px) 4;
+}
+
+html[data-kt-theme="christmas"] .kt-status-bar [class*="selected"],
+html[data-kt-theme="christmas"] .kt-status-bar .active {
+  color: #f4c95d;
+}
+
+/*
+ * Festive globe: a warm display filter over the 3D view (no GL state changes) with a stronger
+ * night-lights gain from the theme switcher (THEME_NIGHT_LIGHTS_GAIN), so cities glow amber.
+ * A fixed icy vignette frosts the edges of the view.
+ */
 html[data-kt-theme="christmas"] #keeptrack-canvas {
-  filter: sepia(0.18) saturate(1.25) hue-rotate(-8deg) brightness(1.04);
+  filter: sepia(0.28) saturate(1.45) hue-rotate(-10deg) brightness(1.08) contrast(1.05);
+}
+
+html[data-kt-theme="christmas"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 55%, transparent 58%, rgba(190, 228, 255, 0.16) 100%);
 }

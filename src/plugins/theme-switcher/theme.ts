@@ -21,7 +21,7 @@ export const THEME_NIGHT_LIGHTS_GAIN: Record<UiThemeId, number> = {
   light: 1,
   'high-contrast': 1,
   'night-vision': 1,
-  christmas: 1.8,
+  christmas: 2.6,
 };
 
 export const isThemeId = (value: unknown): value is UiThemeId => UI_THEME_IDS.includes(value as UiThemeId);

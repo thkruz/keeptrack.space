@@ -272,6 +272,18 @@ html[data-kt-theme="night-vision"] #top-menu-user-account-icon img {
 }
 
 /*
+ * Night vision, default (no picture) avatar: the stock grey silhouette has a near-white background
+ * (~0.93 luminance) and a light head (~0.72). The photo stretch above (3 x luminance - 0.15) clips both
+ * to full red, leaving a flat disc. This matrix (R = 1.8 x luminance - 0.7) keeps background, head and
+ * hoodie at distinct red levels. Same red-only output (G = B = 0).
+ */
+html[data-kt-theme="night-vision"] img.drawer-user-account__avatar--default,
+html[data-kt-theme="night-vision"] .user-account__profile-btn img.user-account__avatar--default,
+html[data-kt-theme="night-vision"] #top-menu-user-account-icon img.user-account__avatar--default {
+  filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"d\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.54 1.062 0.198 0 -0.7  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#d") !important;
+}
+
+/*
  * Night vision, 3D view and remaining colour: the WebGL canvas (globe, satellite dots, in-canvas flag
  * decals), CSS-background country flags and Settings switch knobs get the same red-only matrix as
  * images, so nothing blue or green reaches the eye. Removing the theme attribute removes the filter,

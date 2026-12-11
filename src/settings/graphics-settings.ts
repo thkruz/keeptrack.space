@@ -120,6 +120,11 @@ export class GraphicsSettings {
    */
   earthNightBrightness = 1;
   /**
+   * Night-lights gain the colour theme adds on top of earthNightBrightness (the Christmas theme
+   * brightens the city lights). Set by the theme switcher at runtime and never saved.
+   */
+  themeNightLightsGain = 1;
+  /**
    * Vertical exaggeration of terrain relief shading (Earth and Moon), which lights the
    * day side from the bump map's slope (0 = off, 1 = true scale). Earth's mountains are
    * only a few texels wide even on the 8k bump map, so a little exaggeration

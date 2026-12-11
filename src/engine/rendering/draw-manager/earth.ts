@@ -1176,7 +1176,7 @@ export class Earth {
 
   private setSurfaceOptionUniforms_(gl: WebGL2RenderingContext): void {
     gl.uniform1f(this.surfaceMesh.material.uniforms.uisDrawNightAsDay, settingsManager.isDrawNightAsDay ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, settingsManager.earthNightBrightness ?? 1.0);
+    gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, (settingsManager.earthNightBrightness ?? 1.0) * (settingsManager.themeNightLightsGain ?? 1.0));
     gl.uniform1f(this.surfaceMesh.material.uniforms.uReliefExaggeration, settingsManager.terrainReliefExaggeration ?? 2.5);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uShowGraticule, settingsManager.isDrawGraticule ? 1.0 : 0.0);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uCoverageEnabled, this.isDrawCoverageOverlay ? 1.0 : 0.0);

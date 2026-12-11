@@ -8,7 +8,8 @@
         "graphite": "Графит",
         "light": "Светлая",
         "highContrast": "Высокий контраст",
-        "nightVision": "Ночное зрение"
+        "nightVision": "Ночное зрение",
+        "christmas": "Рождество"
       },
       "statusBar": {
         "name": "Тема",

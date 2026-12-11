@@ -10,7 +10,7 @@ import {
   UI_THEME_IDS,
   type UiThemeId,
 } from '@keeptrack/plugin-api';
-import { applyTheme, isThemeId, nextTheme } from './theme';
+import { applyTheme, isThemeId, nextTheme, THEME_NIGHT_LIGHTS_GAIN } from './theme';
 
 /** Locale key suffix per theme. */
 const THEME_KEYS: Record<UiThemeId, string> = {
@@ -18,12 +18,13 @@ const THEME_KEYS: Record<UiThemeId, string> = {
   light: 'light',
   'high-contrast': 'highContrast',
   'night-vision': 'nightVision',
+  christmas: 'christmas',
 };
 
 const l = (key: string): string => t7e(`plugins.ThemeSwitcher.${key}` as Parameters<typeof t7e>[0]);
 
 /**
- * Colour themes for the interface: graphite (default), light, high contrast and red night vision.
+ * Colour themes for the interface: graphite (default), light, high contrast, red night vision and Christmas.
  * The choice is `settingsManager.theme`, saved with the other settings. A status-bar item shows
  * the theme and cycles it on click; the command palette has one command per other theme.
  */
@@ -94,6 +95,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
 
   private apply_(theme: UiThemeId): void {
     applyTheme(theme);
+    // Runtime only (never saved): the renderer multiplies earthNightBrightness by it.
+    settingsManager.themeNightLightsGain = THEME_NIGHT_LIGHTS_GAIN[theme];
     if (this.itemHandle_) {
       this.syncItem_(this.itemHandle_);
     }

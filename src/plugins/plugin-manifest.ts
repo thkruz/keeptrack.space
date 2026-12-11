@@ -341,6 +341,13 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 357 },
   },
   {
+    // December only: the plugin hides its own rail entry outside December (?santa=1 forces it on).
+    configKey: 'SantaTrackerPlugin',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/santa-tracker/santa-tracker') : undefined,
+    proClassName: 'SantaTrackerPlugin',
+    defaultConfig: { enabled: true, order: 358 },
+  },
+  {
     configKey: 'FindSatPlugin',
     ossImport: () => import('./find-sat/find-sat'),
     ossClassName: 'FindSatPlugin',

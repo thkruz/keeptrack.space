@@ -214,6 +214,27 @@ export class ModelResolver {
   private static readonly packModelNames_ = new Set<string>();
   /** Pack ids already registered, so a double registration is a no-op. */
   private static readonly registeredPacks_ = new Set<string>();
+  /** Per-object model overrides by catalog id (see {@link setObjectModelOverride}). */
+  private static readonly objectOverrides_ = new Map<number, string>();
+
+  /**
+   * Draw one catalog object with a given model instead of the one its catalog data routes to
+   * (the Pro Santa Tracker turns a clicked satellite into Santa's sleigh). Pass null to remove
+   * the override. The mesh manager re-resolves every frame, so the change shows on the next one.
+   * The model name is a mesh file under `meshes/` (`<name>.obj` plus its `.mtl`).
+   */
+  static setObjectModelOverride(objectId: number, modelName: string | null): void {
+    if (modelName) {
+      ModelResolver.objectOverrides_.set(objectId, modelName);
+    } else {
+      ModelResolver.objectOverrides_.delete(objectId);
+    }
+  }
+
+  /** The model forced for this catalog id by {@link setObjectModelOverride}, or null. */
+  static getObjectModelOverride(objectId: number): string | null {
+    return ModelResolver.objectOverrides_.get(objectId) ?? null;
+  }
 
   /**
    * Adds a content pack's name-matched spacecraft to the resolver.
@@ -353,6 +374,12 @@ export class ModelResolver {
   }
 
   private resolveModelName_(obj: BaseObject): string {
+    const override = ModelResolver.objectOverrides_.get(obj.id);
+
+    if (override) {
+      return override;
+    }
+
     if (obj.isMissile()) {
       return this.resolveMislModelName_(obj as MissileObject);
     } else if (obj instanceof OemSatellite) {

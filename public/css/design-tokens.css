@@ -295,3 +295,55 @@ html[data-kt-theme="night-vision"] [class*="flag-icon"],
 html[data-kt-theme="night-vision"] .switch label .lever::after {
   filter: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"><filter id=\"c\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"matrix\" values=\"0.6 1.18 0.22 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\"/></filter></svg>#c") !important;
 }
+
+/*
+ * Christmas: pine-green surfaces, snow-white text, gold highlights and the brand red (#ba160c,
+ * unchanged) as the accent. The rail and the status bar carry a thin red-and-green candy stripe.
+ * The globe gets a mild warm tint here; the theme switcher also brightens the night-side city
+ * lights (THEME_NIGHT_LIGHTS_GAIN in src/plugins/theme-switcher/theme.ts).
+ */
+html[data-kt-theme="christmas"] {
+  color-scheme: dark;
+  --kt-bg-primary: #0f2219;
+  --kt-bg-elevated: #143021;
+  --kt-bg-surface: #1d402d;
+  --kt-bg-hover: rgba(255, 236, 200, 0.09);
+  --kt-bg-active: rgba(255, 236, 200, 0.15);
+  --kt-border-default: #2c5a3f;
+  --kt-border-subtle: rgba(255, 236, 200, 0.07);
+  --kt-border-strong: #4f8a63;
+  --kt-text-primary: #f8f4ea;
+  --kt-text-secondary: rgba(248, 244, 234, 0.78);
+  --kt-text-tertiary: rgba(248, 244, 234, 0.66);
+  --kt-text-accent: #ff6f61;
+  --kt-text-muted: #b9c9bc;
+  --kt-text-strong: #ffffff;
+  --kt-bg-chrome: #0a1811;
+  --kt-bg-toast: rgba(16, 38, 27, 0.97);
+  --kt-warning: #f4c95d;
+  --kt-success: #7ddc97;
+  --kt-info: #8cc8ff;
+  --kt-danger: #ff6f61;
+  --kt-accent: var(--kt-red-500);
+  --kt-accent-light: var(--kt-red-400);
+  --kt-accent-dark: var(--kt-red-600);
+}
+
+html[data-kt-theme="christmas"] #plugin-drawer {
+  border-right: 3px solid transparent;
+  border-image: repeating-linear-gradient(180deg, #ba160c 0 14px, #f8f4ea 14px 20px, #1f7a3e 20px 34px, #f8f4ea 34px 40px) 3;
+}
+
+html[data-kt-theme="christmas"] .kt-status-bar {
+  border-top: 3px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #ba160c 0 14px, #f8f4ea 14px 20px, #1f7a3e 20px 34px, #f8f4ea 34px 40px) 3;
+}
+
+html[data-kt-theme="christmas"] .kt-section-label {
+  color: var(--kt-warning);
+}
+
+/* Festive globe: a gentle warm tint over the 3D view (a display filter; no GL state changes). */
+html[data-kt-theme="christmas"] #keeptrack-canvas {
+  filter: sepia(0.18) saturate(1.25) hue-rotate(-8deg) brightness(1.04);
+}

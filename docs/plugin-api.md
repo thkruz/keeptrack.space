@@ -128,7 +128,7 @@ export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `2.0.0`), separate from the app version:
+`PLUGIN_API_VERSION` is semver (currently `2.1.0`), separate from the app version. 2.1.0 added `ModelResolver.setObjectModelOverride` and `getObjectModelOverride` (rendering subpath) for drawing one catalog object with another mesh.
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.

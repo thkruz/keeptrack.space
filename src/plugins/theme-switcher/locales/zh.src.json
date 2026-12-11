@@ -8,7 +8,8 @@
         "graphite": "石墨",
         "light": "浅色",
         "highContrast": "高对比度",
-        "nightVision": "夜视"
+        "nightVision": "夜视",
+        "christmas": "圣诞"
       },
       "statusBar": {
         "name": "主题",

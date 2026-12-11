@@ -164,6 +164,8 @@ export interface SurfaceLightingSettings {
   readonly isEarthAmbientLighting?: boolean;
   readonly isDrawNightAsDay?: boolean;
   readonly earthNightBrightness?: number;
+  /** Extra night-lights gain from the colour theme (runtime only; 1 = none). */
+  readonly themeNightLightsGain?: number;
   readonly terrainReliefExaggeration?: number;
   readonly isEarthGrayScale?: boolean;
 }
@@ -181,7 +183,7 @@ export const buildSurfaceLighting = (settings: SurfaceLightingSettings, lightDir
   lightDirection: [lightDirection[0], lightDirection[1], lightDirection[2]],
   isAmbientLighting: settings.isEarthAmbientLighting === true,
   isDrawNightAsDay: settings.isDrawNightAsDay === true,
-  nightBrightness: settings.earthNightBrightness ?? 1.0,
+  nightBrightness: (settings.earthNightBrightness ?? 1.0) * (settings.themeNightLightsGain ?? 1.0),
   zoomLevel: zoom.zoomLevel,
   reliefExaggeration: settings.terrainReliefExaggeration ?? 2.5,
   isGrayScale: settings.isEarthGrayScale === true,

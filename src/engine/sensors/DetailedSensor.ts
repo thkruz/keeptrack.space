@@ -704,7 +704,7 @@ export class DetailedSensor extends GroundStation {
 
   /**
    * Legacy FOV checking using min/max azimuth/elevation/range bounds.
-   * @deprecated Use isRaeInFov() which delegates to ootk sensor.
+   * @deprecated Use isRaeInFov() which delegates to ootk sensor. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   private checkFovBoundsLegacy_(az: Degrees, el: Degrees, rng: Kilometers): boolean {
     // Primary FOV check

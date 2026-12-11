@@ -1,9 +1,5 @@
-import type { SatSelection } from '@app/app/ui/sat-selection';
-import { EChartsData } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { Satellite } from '@ootk/src/main';
+import { type EChartsData, EventBus, EventBusEvent, keepTrackApi, type SatSelection } from '@keeptrack/plugin-api';
+import { Satellite } from 'ootk';
 
 /** Samples one orbit of a satellite as `points` positions (km), starting at the sim time. */
 export type OrbitSampler = (sat: Satellite, points: number) => { x: number; y: number; z: number }[];
@@ -14,8 +10,8 @@ export type OrbitSampler = (sat: Satellite, points: number) => { x: number; y: n
  */
 export const buildOrbitPlotSeries = (selectSatManager: Pick<SatSelection, 'selectedSat' | 'secondarySatObj'>, sampler: OrbitSampler, numberOfPoints: number): EChartsData => {
   const data = [] as EChartsData;
-  const now = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
-  const primary = ServiceLocator.getCatalogManager().getObject(selectSatManager.selectedSat) as Satellite | null;
+  const now = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
+  const primary = keepTrackApi.getCatalogManager().getObject(selectSatManager.selectedSat) as Satellite | null;
 
   if (!primary) {
     return data;

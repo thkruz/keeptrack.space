@@ -1,4 +1,25 @@
-import { Tooltips } from '@app/app/ui/tooltips';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  OfflineIconBehavior,
+  SatSelection,
+  settingsManager,
+  Tooltips,
+  type TranslationKey,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
 
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -25,22 +46,9 @@ import { Tooltips } from '@app/app/ui/tooltips';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { TranslationKey, t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
-import { settingsManager } from '@app/settings/settings';
+import { i18next } from '@keeptrack/plugin-api';
+import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from '@public/img/icons/fire.png';
-import i18next from 'i18next';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
 
@@ -444,7 +452,7 @@ export class MostTracked extends KeepTrackPlugin {
    */
   private buildRow_(entry: MostTrackedEntry, maxCount: number): HTMLLIElement {
     const id = MostTracked.findObjectId_(entry.norad);
-    const name = id === null ? null : ServiceLocator.getCatalogManager().getObject(id)?.name;
+    const name = id === null ? null : keepTrackApi.getCatalogManager().getObject(id)?.name;
     const item = document.createElement('li');
     const row = document.createElement('button');
 
@@ -547,7 +555,7 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** Catalog index of the loaded object with this NORAD, or null when it is not loaded. */
   private static findObjectId_(norad: string): number | null {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const id = catalogManager.sccNum2Id(norad, false);
 
     if (id === null || !catalogManager.getObject(id)) {

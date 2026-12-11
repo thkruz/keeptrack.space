@@ -49,12 +49,14 @@
     "changelog": "auto-changelog",
     "generate-t7e": "tsx ./build/generate-translation.ts",
     "lcov": "tsx ./build/utils/open-lcov.ts",
-    "lint": "biome check ./src",
+    "lint": "biome check ./src && node scripts/check-innerhtml.mjs && node scripts/check-plugin-api-boundary.mjs",
     "lint:fix": "biome check --write ./src",
     "check:engine-boundary": "node scripts/check-engine-boundary.mjs",
+    "check:plugin-api-boundary": "node scripts/check-plugin-api-boundary.mjs",
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",
+    "typecheck:examples": "tsgo --noEmit -p tsconfig.examples.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
     "check:load-budget": "node scripts/check-load-budget.mjs",
@@ -177,7 +179,6 @@
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
-    "@materializecss/materialize": "2.3.3",
     "@supabase/supabase-js": "^2.119.0",
     "astronomy-engine": "^2.1.19",
     "dotenv": "^18.0.10",
@@ -189,7 +190,7 @@
     "flag-icons": "^7.6.0",
     "gl-matrix": "^3.4.4",
     "gremlins.js": "^2.2.0",
-    "i18next": "^23.14.0",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^8.3.0",
     "material-icons": "^1.13.12",
     "new-github-issue-url": "^1.0.0",
@@ -202,7 +203,10 @@
   },
   "pnpm": {
     "overrides": {
-      "esbuild": "0.28.1"
+      "esbuild": "0.28.1",
+      "cross-spawn@7": "^7.1.1",
+      "terser@5": "^5.51.3",
+      "minimatch@10": "^11.0.8"
     },
     "ignoredBuiltDependencies": [
       "core-js",

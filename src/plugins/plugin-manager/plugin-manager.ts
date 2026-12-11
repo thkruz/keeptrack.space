@@ -7,21 +7,31 @@
  * applied on the NEXT boot by SettingsManager.loadPersistedPluginToggles_(). The
  * "Reload" banner appears whenever the pending state differs from the running one.
  */
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { pluginManifest } from '@app/plugins/plugin-manifest';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  i18next,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  normalizePluginSearch,
+  pluginSearchAliases,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import extensionPng from '@public/img/icons/extension.png';
-import i18next from 'i18next';
 import './plugin-manager.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -469,7 +479,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
 
   /** Synchronous DOM + toast update from an install result (no awaits here). */
   private static applyInstallResult_(btn: HTMLButtonElement, result: { ok: boolean; message?: string }): void {
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     if (result.ok) {
       uiManager.toast(l('browse.installed'), ToastMsgType.normal);
@@ -498,7 +508,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)
@@ -572,7 +582,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     const input = getEl(PluginManagerPlugin.INSTALL_INPUT_ID) as HTMLInputElement | null;
     const url = (input?.value || '<git-url>').trim();
     const command = `npm run plugin -- add ${url}`;
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)

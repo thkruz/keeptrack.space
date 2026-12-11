@@ -1,5 +1,5 @@
+import { OrbitPreview, rotateToEcef } from '@app/app/rendering/orbit-preview';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { OrbitPreview, rotateToEcef } from '@app/plugins/shared/orbit-preview';
 import { TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

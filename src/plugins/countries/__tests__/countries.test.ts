@@ -140,6 +140,20 @@ describe('CountriesMenu', () => {
       expect(html).not.toContain('ANALSAT');
     });
 
+    it('escapes a country name from the catalog instead of injecting markup', () => {
+      const payload = '<img src=x onerror=alert(1)>';
+
+      vi.spyOn(CountriesMenu.prototype as any, 'buildCountryRows_').mockReturnValue([{ country: payload, codes: ['ZZ'], dataGroup: 'ZZ', satCount: 1 }]);
+
+      const plugin = new CountriesMenu();
+      const host = document.createElement('div');
+
+      host.innerHTML = plugin['generateCountryList_']();
+
+      expect(host.querySelector('img')).toBeNull();
+      expect(host.querySelector('.country-name')?.textContent).toBe(payload);
+    });
+
     it('shows one Luxembourg row holding every Luxembourg code, with the chip equal to the group size', () => {
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
 

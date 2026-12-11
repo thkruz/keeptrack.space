@@ -1,15 +1,8 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { EChartsData, MenuMode } from '@app/engine/core/interfaces';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
+import { type ClickDragOptions, type EChartsData, FocusTarget, getEl, html, type IHelpConfig, KeepTrackPlugin, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
-import { t7e } from '@app/engine/locales/keys';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { buildOrbitPlotSeries, redrawOrbitPlotOnSelectionChange } from './orbit-plot-series';
 
 type EChartsOption = echarts.EChartsOption;

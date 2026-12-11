@@ -49,7 +49,7 @@ export class GraphicsSettings {
   earthBumpTextureQuality: EarthBumpTextureQuality;
   earthCloudTextureQuality: EarthCloudTextureQuality;
   /**
-   * @deprecated Political borders are now rasterized from GeoJSON with automatic
+   * @deprecated Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/694. Political borders are now rasterized from GeoJSON with automatic
    * camera-distance LOD; this quality setting is ignored. Kept so saved
    * settings/URLs referencing it don't break.
    */

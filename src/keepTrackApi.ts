@@ -22,6 +22,7 @@ import type { ColorSchemeManager } from './engine/rendering/color-scheme-manager
 import type { DotsManager } from './engine/rendering/dots-manager';
 import type { LineManager } from './engine/rendering/line-manager';
 import type { MeshManager } from './engine/rendering/mesh-manager';
+import type { SatLabelManager } from './engine/rendering/sat-label-manager';
 import type { ViewportManager } from './engine/rendering/viewport-manager';
 import type { WebGLRenderer } from './engine/rendering/webgl-renderer';
 import { errorManagerInstance } from './engine/utils/errorManager';
@@ -77,25 +78,26 @@ export class KeepTrackApi {
   unregisterAllPlugins = PluginRegistry.unregisterAllPlugins.bind(PluginRegistry);
 
   // Service locator methods
-  getSoundManager: () => SoundManager = ServiceLocator.getSoundManager.bind(ServiceLocator);
-  getRenderer: () => WebGLRenderer = ServiceLocator.getRenderer.bind(ServiceLocator);
-  getScene: () => Scene = ServiceLocator.getScene.bind(ServiceLocator);
-  getCatalogManager: () => CatalogManager = ServiceLocator.getCatalogManager.bind(ServiceLocator);
-  getSensorManager: () => SensorManager = ServiceLocator.getSensorManager.bind(ServiceLocator);
-  getUiManager: () => UiManager = ServiceLocator.getUiManager.bind(ServiceLocator);
-  getInputManager: () => InputManager = ServiceLocator.getInputManager.bind(ServiceLocator);
-  getGroupsManager: () => GroupsManager = ServiceLocator.getGroupsManager.bind(ServiceLocator);
-  getTimeManager: () => TimeManager = ServiceLocator.getTimeManager.bind(ServiceLocator);
-  getOrbitManager: () => OrbitManager = ServiceLocator.getOrbitManager.bind(ServiceLocator);
-  getColorSchemeManager: () => ColorSchemeManager = ServiceLocator.getColorSchemeManager.bind(ServiceLocator);
-  getDotsManager: () => DotsManager = ServiceLocator.getDotsManager.bind(ServiceLocator);
+  getSoundManager: () => SoundManager = () => ServiceLocator.getSoundManager();
+  getRenderer: () => WebGLRenderer = () => ServiceLocator.getRenderer();
+  getScene: () => Scene = () => ServiceLocator.getScene();
+  getCatalogManager: () => CatalogManager = () => ServiceLocator.getCatalogManager();
+  getSensorManager: () => SensorManager = () => ServiceLocator.getSensorManager();
+  getUiManager: () => UiManager = () => ServiceLocator.getUiManager();
+  getInputManager: () => InputManager = () => ServiceLocator.getInputManager();
+  getGroupsManager: () => GroupsManager = () => ServiceLocator.getGroupsManager();
+  getTimeManager: () => TimeManager = () => ServiceLocator.getTimeManager();
+  getOrbitManager: () => OrbitManager = () => ServiceLocator.getOrbitManager();
+  getColorSchemeManager: () => ColorSchemeManager = () => ServiceLocator.getColorSchemeManager();
+  getDotsManager: () => DotsManager = () => ServiceLocator.getDotsManager();
   getSensorMath: () => SensorMath = () => Container.getInstance().get<SensorMath>(Singletons.SensorMath);
-  getLineManager: () => LineManager = ServiceLocator.getLineManager.bind(ServiceLocator);
-  getHoverManager: () => HoverManager = ServiceLocator.getHoverManager.bind(ServiceLocator);
-  getMainCamera: () => Camera = ServiceLocator.getMainCamera.bind(ServiceLocator);
-  getMeshManager: () => MeshManager = ServiceLocator.getMeshManager.bind(ServiceLocator);
+  getLineManager: () => LineManager = () => ServiceLocator.getLineManager();
+  getHoverManager: () => HoverManager = () => ServiceLocator.getHoverManager();
+  getMainCamera: () => Camera = () => ServiceLocator.getMainCamera();
+  getSatLabelManager: () => SatLabelManager = () => ServiceLocator.getSatLabelManager();
+  getMeshManager: () => MeshManager = () => ServiceLocator.getMeshManager();
   /** Multi-View pane layout and per-pane cameras; null before the engine registers it. */
-  getViewportManager: () => ViewportManager | null = ServiceLocator.getViewportManager.bind(ServiceLocator);
+  getViewportManager: () => ViewportManager | null = () => ServiceLocator.getViewportManager();
 
   // Save utilities
   saveCsv = saveCsv;

@@ -106,6 +106,14 @@ export function isCurrentSelection(obj?: BaseObject): boolean {
   return SatInfoBox.isCurrentSelection(obj);
 }
 
+/**
+ * Display name for a catalog source id, as the satellite info box shows it.
+ * Empty or `unknown` sources give the localized "not recorded" text.
+ */
+export function formatCatalogSourceName(source: string): string {
+  return SatInfoBox.formatSourceName(source);
+}
+
 // ---------------------------------------------------------------------------
 // Time
 // ---------------------------------------------------------------------------

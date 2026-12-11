@@ -524,7 +524,7 @@ export abstract class SatMath {
 
   /**
    * Angle at sat2 between the direction to the Sun and the direction to sat1, in radians.
-   * @deprecated Use sat1.sunAngleTo(sat2, sunPosition, date) instead. Note: this method uses pre-propagated
+   * @deprecated Use sat1.sunAngleTo(sat2, sunPosition, date) instead (removal: https://github.com/thkruz/keeptrack-space-pro/issues/695). Note: this method uses pre-propagated
    * positions, while the ootk method propagates to the specified date.
    */
   static getAngleBetweenSatellitesAndSun(sat1: Satellite, sat2: Satellite, sunVec: TemeVec3): number {

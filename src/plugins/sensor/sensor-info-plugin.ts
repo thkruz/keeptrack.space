@@ -1,19 +1,24 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { LineManager } from '@app/engine/rendering/line-manager';
-import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
-import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './sensor-info.css';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
@@ -39,7 +44,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
   bottomIconCallback: () => void = () => {
     this.getSensorInfo();
-    this.checkIfLinesVisible_(ServiceLocator.getLineManager());
+    this.checkIfLinesVisible_(keepTrackApi.getLineManager());
   };
 
   menuMode: MenuMode[] = [MenuMode.SENSORS, MenuMode.ALL];
@@ -231,7 +236,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
 
       if (this.isMoonLineVisible_) {
-        const lineManager = ServiceLocator.getLineManager();
+        const lineManager = keepTrackApi.getLineManager();
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToMoonLine) {
@@ -239,27 +244,27 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
             SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('addLineToMoon'));
             this.isMoonLineVisible_ = false;
-            ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+            keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
 
             return;
           }
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = ServiceLocator.getSensorManager().currentSensors;
+        const sensors = keepTrackApi.getSensorManager().currentSensors;
 
         if (sensors.length !== 1) {
-          ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+          keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
           return;
         }
 
-        ServiceLocator.getLineManager().createSensorToMoon(ServiceLocator.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToMoon(keepTrackApi.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('removeLineToMoon'));
         this.isMoonLineVisible_ = true;
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       }
     });
   }
@@ -273,34 +278,34 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
 
       if (this.isSunLineVisible_) {
-        const lineManager = ServiceLocator.getLineManager();
+        const lineManager = keepTrackApi.getLineManager();
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToSunLine) {
             line.isGarbage = true;
             SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('addLineToSun'));
             this.isSunLineVisible_ = false;
-            ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+            keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
 
             return;
           }
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = ServiceLocator.getSensorManager().currentSensors;
+        const sensors = keepTrackApi.getSensorManager().currentSensors;
 
         if (sensors.length !== 1) {
-          ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+          keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
           return;
         }
 
-        ServiceLocator.getLineManager().createSensorToSun(ServiceLocator.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToSun(keepTrackApi.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('removeLineToSun'));
         this.isSunLineVisible_ = true;
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       }
     });
   }
@@ -310,7 +315,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const firstSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const firstSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     if (!firstSensor) {
       return;
@@ -380,7 +385,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       hideEl(beamwidthElement.parentElement ?? '');
     } else {
       showEl(sensorBandElement.parentElement ?? '');
-      sensorBandElement.innerHTML = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
+      sensorBandElement.textContent = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
       SensorInfoPlugin.writeBeamwidth_(beamwidthElement, firstSensor);
     }
   }
@@ -445,6 +450,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SensorInfoPlugin: SensorInfoPlugin;

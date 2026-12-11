@@ -33,6 +33,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { RvVector, rv2tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Convert metres-per-second (UI units) to kilometres-per-second (ootk units). */
@@ -105,7 +106,7 @@ export interface SerializedBreakup {
   meanSpeed?: number;
   /** Total-speed cap (m/s); 0 or absent means no cap. */
   maxTotalSpeed?: number;
-  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. */
+  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696 */
   incVariation?: number;
   rascVariation?: number;
   meanmoVariation?: number;

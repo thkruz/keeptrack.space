@@ -1,21 +1,28 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from '@ootk/src/main';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  type SideMenuSettingsOptions,
+  SoundNames,
+  showEl,
+  slideInRight,
+  slideOutLeft,
+  t7e,
+} from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import wifiFindPng from '@public/img/icons/wifi-find.png';
-import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from 'ootk';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
 import './short-term-fences.css';
@@ -224,17 +231,17 @@ export class ShortTermFences extends KeepTrackPlugin {
   private bindButtonListeners_(): void {
     getEl('stf-menu-form')?.addEventListener('submit', (e: Event) => {
       e.preventDefault();
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
       this.onSubmit_();
     });
     getEl('stf-remove-last')?.addEventListener('click', () => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      ServiceLocator.getSensorManager().removeStf();
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSensorManager().removeStf();
       this.refreshActiveFences_();
     });
     getEl('stf-clear-all')?.addEventListener('click', () => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      ServiceLocator.getSensorManager().clearStf();
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSensorManager().clearStf();
       this.refreshActiveFences_();
     });
   }
@@ -246,11 +253,11 @@ export class ShortTermFences extends KeepTrackPlugin {
     if (!removeBtn) {
       return;
     }
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
     const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
 
     if (fence) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
       sensorManager.removeStf(fence);
       this.refreshActiveFences_();
     }
@@ -273,7 +280,7 @@ export class ShortTermFences extends KeepTrackPlugin {
     // Only close the side menus when the fence panel is the one open: clearing the
     // sensor (e.g. an account sync restoring it) must not shut an unrelated menu.
     if (this.isMenuButtonActive) {
-      ServiceLocator.getUiManager().hideSideMenus();
+      keepTrackApi.getUiManager().hideSideMenus();
     }
     this.isMenuButtonActive = false;
     this.setBottomIconToUnselected();
@@ -287,7 +294,7 @@ export class ShortTermFences extends KeepTrackPlugin {
    * an over-wide value is corrected even if the user never blurs the field.
    */
   private updateExtentKmFields_(): void {
-    const curSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const curSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     if (!curSensor) {
       return;
@@ -315,7 +322,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       elExtEl.value = elExt.toFixed(1);
     }
 
-    const epoch = EpochUTC.fromDateTime(ServiceLocator.getTimeManager().simulationTimeObj);
+    const epoch = EpochUTC.fromDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
     const siteJ2000 = curSensor.toGeodetic().toITRF(epoch).toJ2000();
 
     if (Number.isFinite(azExt)) {
@@ -342,7 +349,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const fences = ServiceLocator.getSensorManager().stfSensors;
+    const fences = keepTrackApi.getSensorManager().stfSensors;
     const fl = (key: string): string => l(`fenceList.${key}`);
 
     // Write synchronously (not via the rIC-deferred setInnerHtml) so the list
@@ -355,7 +362,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
     const validation = validateStfForm({
       az: (<HTMLInputElement>getEl('stf-az')).value,
       azExt: (<HTMLInputElement>getEl('stf-azExt')).value,
@@ -406,7 +413,7 @@ export class ShortTermFences extends KeepTrackPlugin {
   }
 
   private stfOnObjectLinkClick_() {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (!this.verifySensorSelected()) {
       return;
@@ -415,7 +422,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const now = ServiceLocator.getTimeManager().simulationTimeObj;
+    const now = keepTrackApi.getTimeManager().simulationTimeObj;
 
     const rae = eci2rae(now, SatSelection.getInstance().primarySatObj.position, sensorManagerInstance.currentSensors[0]);
 
@@ -424,7 +431,7 @@ export class ShortTermFences extends KeepTrackPlugin {
     (<HTMLInputElement>getEl('stf-rng')).value = rae.rng.toFixed(1);
     this.updateExtentKmFields_();
 
-    ServiceLocator.getUiManager().hideSideMenus();
+    keepTrackApi.getUiManager().hideSideMenus();
     slideInRight(getEl('stf-menu'), 300);
     this.isMenuButtonActive = true;
     this.setBottomIconToSelected();

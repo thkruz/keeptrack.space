@@ -27,8 +27,8 @@
  */
 
 import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
-import { lookanglesRow } from '@app/engine/core/interfaces';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import type { lookanglesRow } from '@app/engine/core/interfaces';
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, eci2rae, Kilometers, MINUTES_PER_DAY, SatelliteRecord, TAU } from '@ootk/src/main';
 
 /** Default per-satellite cap on how many passes are collected before truncating. */

@@ -1,31 +1,40 @@
 /* eslint-disable max-lines */
-import { country2flagIcon } from '@app/app/data/catalogs/countries';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { DraggableBox } from '@app/engine/ui/draggable-box';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { getEl, hideEl, showEl, writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
+
+import {
+  DraggableBox,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  getContainerRoot,
+  getEl,
+  hideEl,
+  html,
+  type IKeyboardShortcut,
+  INFO_CIRCLE_CLASS,
+  KeepTrackPlugin,
+  keepTrackApi,
+  NO_FOCUS_ID,
+  plainValueText,
+  SatSelection,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+  withDraggabilly,
+  writeAttrIfChanged,
+  writeHtmlIfChanged,
+} from '@keeptrack/plugin-api';
+import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
+import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
-import Draggabilly from 'draggabilly';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
+import type Draggabilly from 'draggabilly';
 import { watchPhoneHelpIcons } from './phone-help-icons';
-import { isPlaceholderIntlDes } from './placeholder-intl-des';
 import { CONTAINER_ID, EL, SECTIONS } from './sat-info-box-html';
 import './sat-info-box.css';
 
@@ -177,7 +186,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   withClickSound<T extends unknown[]>(handler: (...args: T) => unknown): (...args: T) => unknown {
     return (...args: T) => {
       // This code will run before the handler
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
       return handler.apply(this, args);
     };
@@ -328,45 +337,54 @@ export class SatInfoBox extends KeepTrackPlugin {
 
   private initDraggabilly() {
     if (!settingsManager.isMobileModeEnabled) {
-      const draggie = new Draggabilly(getEl(SatInfoBox.containerId_)!, {
-        containment: KeepTrack.getInstance().containerRoot,
-      });
-
-      this.draggie_ = draggie;
-
-      draggie.on('dragStart', () => {
-        const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
-
-        // Only write what changes: a repeat drag finds the floating geometry already in place.
-        if (satInfoBoxElement.style.height !== 'fit-content') {
-          satInfoBoxElement.style.height = 'fit-content';
-        }
-        if (satInfoBoxElement.style.maxHeight !== '80%') {
-          satInfoBoxElement.style.maxHeight = '80%';
-        }
-        SatInfoBox.setSearchBoxBottom('0px');
-        satInfoBoxElement.classList.remove('satinfo-fixed');
-
-        const searchResults = getEl('search-results')!;
-
-        if (searchResults.style.maxHeight !== '85%') {
-          searchResults.style.maxHeight = '85%';
-        }
-
-        // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
-        // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
-        const containerRoot = KeepTrack.getInstance().containerRoot;
-        const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
-
-        SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
-        SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
-      });
-
-      draggie.on('pointerDown', () => {
-        getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
-      });
+      withDraggabilly((Ctor) =>
+        this.attachDraggie_(
+          new Ctor(getEl(SatInfoBox.containerId_)!, {
+            containment: getContainerRoot(),
+          })
+        )
+      );
     }
 
+    this.initDraggieEvents_();
+  }
+
+  private attachDraggie_(draggie: Draggabilly) {
+    this.draggie_ = draggie;
+    draggie.on('dragStart', () => {
+      const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
+
+      // Only write what changes: a repeat drag finds the floating geometry already in place.
+      if (satInfoBoxElement.style.height !== 'fit-content') {
+        satInfoBoxElement.style.height = 'fit-content';
+      }
+      if (satInfoBoxElement.style.maxHeight !== '80%') {
+        satInfoBoxElement.style.maxHeight = '80%';
+      }
+      SatInfoBox.setSearchBoxBottom('0px');
+      satInfoBoxElement.classList.remove('satinfo-fixed');
+
+      const searchResults = getEl('search-results')!;
+
+      if (searchResults.style.maxHeight !== '85%') {
+        searchResults.style.maxHeight = '85%';
+      }
+
+      // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
+      // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
+      const containerRoot = getContainerRoot();
+      const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
+
+      SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
+      SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
+    });
+
+    draggie.on('pointerDown', () => {
+      getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    });
+  }
+
+  private initDraggieEvents_() {
     // If right click kill and reinit
     const satInfobox = getEl(SatInfoBox.containerId_)!;
 
@@ -421,7 +439,7 @@ export class SatInfoBox extends KeepTrackPlugin {
    */
   /** Copies every visible key/value row of the info box, with the object name and UTC time, as plain text. A secondary object, when chosen, is appended as its own block. */
   private copyAllValues_(): void {
-    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), ServiceLocator.getTimeManager().simulationTimeObj);
+    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), keepTrackApi.getTimeManager().simulationTimeObj);
     const secondary = SatSelection.getInstance().secondarySatObj;
 
     if (secondary) {
@@ -430,7 +448,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     navigator.clipboard
       .writeText(text)
-      .then(() => ServiceLocator.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
+      .then(() => keepTrackApi.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
       });
@@ -455,7 +473,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       .then(() => {
         const message = t7e('satInfoBox.copy.copied' as Parameters<typeof t7e>[0]);
 
-        ServiceLocator.getUiManager().toast(message, ToastMsgType.normal);
+        keepTrackApi.getUiManager().toast(message, ToastMsgType.normal);
       })
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
@@ -669,8 +687,8 @@ export class SatInfoBox extends KeepTrackPlugin {
        * visibility per selection (apparent magnitude, sun) are skipped: forcing them to flex here and
        * letting their owner hide them again later changed the box height twice on every selection.
        */
-      KeepTrack.getInstance()
-        .containerRoot.querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
+      getContainerRoot()
+        .querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
         .forEach((el) => {
           showEl(el, 'flex');
         });
@@ -809,7 +827,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   private static syncSearchBoxBottom_(): void {
     const satInfoBoxDom = getEl(SatInfoBox.containerId_);
     // Get the height of the DOM
-    const searchBoxHeight = (ServiceLocator.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
+    const searchBoxHeight = (keepTrackApi.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
     const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
 
     SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);
@@ -936,6 +954,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     SatInfoBox: SatInfoBox;

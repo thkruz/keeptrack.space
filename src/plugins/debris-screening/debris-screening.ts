@@ -1,22 +1,29 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { jumpToTca } from '@app/engine/conjunction/conjunction-row-actions';
-import { covarianceSourceOf, uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { showLoading } from '@app/engine/utils/showLoading';
-import type { DsResultRow } from '@app/webworker/debris-screening-messages';
+import {
+  createBrandedCsvBlob,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISecondaryMenuConfig,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  SatSelection,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import frameInspectPng from '@public/img/icons/frame-inspect.png';
+import tableChartPng from '@public/img/icons/table-chart.png';
 import {
   BaseObject,
   CatalogObject,
@@ -29,9 +36,7 @@ import {
   Satellite,
   ScreeningResult,
   Seconds,
-} from '@ootk/src/main';
-import frameInspectPng from '@public/img/icons/frame-inspect.png';
-import tableChartPng from '@public/img/icons/table-chart.png';
+} from 'ootk';
 import './debris-screening.css';
 
 interface RiskLevel {
@@ -86,8 +91,8 @@ export class DebrisScreening extends KeepTrackPlugin {
    * is used. Both screening paths read these, and the results footnote prints
    * them, so the on-screen Pc inputs can never drift from the computation.
    */
-  static readonly PRIMARY_HARD_BODY_RADIUS_KM = 0.01;
-  static readonly SECONDARY_HARD_BODY_RADIUS_KM = 0.005;
+  static readonly PRIMARY_HARD_BODY_RADIUS_KM = PRIMARY_HARD_BODY_RADIUS_KM;
+  static readonly SECONDARY_HARD_BODY_RADIUS_KM = SECONDARY_HARD_BODY_RADIUS_KM;
 
   // Normalized screening results (top 100, sorted by Pc desc) - the single
   // source of truth for both the results table and the CSV export. The sync
@@ -677,7 +682,7 @@ export class DebrisScreening extends KeepTrackPlugin {
    * lookup for keys that are NORAD numbers. Returns null when neither works.
    */
   protected resolveSecondaryId_(key: string): number | null {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const mappedId = this.secondaryIdMap_.get(key);
 
     if (typeof mappedId === 'number') {
@@ -706,7 +711,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return null;
     }
 
-    const obj = ServiceLocator.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
+    const obj = keepTrackApi.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -757,8 +762,8 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   onFormSubmit(): void {
     showLoading(() => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const timeManager = ServiceLocator.getTimeManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const timeManager = keepTrackApi.getTimeManager();
 
       const satId = catalogManager.sccNum2Id((<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value.trim());
       const timeVal = <Hours>parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-time`)).value);
@@ -938,7 +943,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   // =========================================================================
 
   private updateSccNumInMenu_(): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {
@@ -1120,7 +1125,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private drawSearchBox_(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     const uVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-u`)).value) as Kilometers;
     const vVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-v`)).value) as Kilometers;
@@ -1130,12 +1135,13 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private clearSearchBox_(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
   }
 }
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/plugins/plugin-api-map' {
   interface PluginApiMap {
     DebrisScreening: DebrisScreening;

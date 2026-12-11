@@ -1,22 +1,26 @@
-import { getCountryMapList } from '@app/app/data/catalogs/countries';
-import { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import type { T2lSatData } from '@app/webworker/time2lon-messages';
-import { Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMathApi, type T2lSatData, Time2LonThreadManager } from '@keeptrack/plugin-api/analysis';
+import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';
+import { Satellite, SpaceObjectType } from 'ootk';
 import { PlotWatermark } from './plot-download';
 import { buildChartOption, Time2LonChartLabels } from './time2lon-chart';
 import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSatelliteAllowed, Time2LonFilters, Time2LonSatLine, widenFiltersForSelection } from './time2lon-core';
@@ -217,7 +221,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
 
-    const obj = ServiceLocator.getCatalogManager().getObject(selectedId);
+    const obj = keepTrackApi.getCatalogManager().getObject(selectedId);
 
     if (!obj?.isSatellite()) {
       return;
@@ -286,7 +290,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Off-thread propagation: streams per-satellite lines, renders on completion. */
   private runWorkerCompute_(filters: Time2LonFilters): void {
-    const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+    const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
     const candidates = this.gatherCandidates_(filters);
     const sats: T2lSatData[] = [];
 
@@ -419,7 +423,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Screens the catalog and resolves each survivor's top-N display country. */
   private gatherCandidates_(filters: Time2LonFilters): Time2LonCandidate[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const objData = catalogManager.objectCache;
     const allowedTypes = buildAllowedTypes(filters);
     const matched: { index: number; sat: Satellite }[] = [];
@@ -458,8 +462,8 @@ export class Time2LonPlots extends KeepTrackPlugin {
    */
   getPlotDataAsync_(filters: Time2LonFilters): Promise<Time2LonSatLine[]> {
     return new Promise((resolve) => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const nowMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
       const candidates = this.gatherCandidates_(filters);
       const satLines: Time2LonSatLine[] = [];
       let offset = 0;

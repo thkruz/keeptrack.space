@@ -32,6 +32,16 @@ describe('GroupedPicker', () => {
     expect(groups[1].open).toBe(false);
   });
 
+  it('labels the close button through the locale lookup', () => {
+    const { picker } = build();
+
+    picker.open();
+    const close = document.querySelector('.kt-picker-close');
+
+    expect(close?.getAttribute('aria-label')).toBeTruthy();
+    expect(close?.getAttribute('aria-label')).not.toBe('Common.close');
+  });
+
   it('filters by option text and by group label, opening matches', () => {
     const { picker } = build();
 

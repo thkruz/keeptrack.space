@@ -4,8 +4,8 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable complexity */
 
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/engine/locales/keys';
+import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { greatCircleCoordinates } from './missile-geometry';
 import { MissileSimulationResult, MissileSpec } from './missile-types';

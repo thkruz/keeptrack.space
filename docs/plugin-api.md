@@ -5,6 +5,10 @@ versioned module, `@keeptrack/plugin-api`, instead of KeepTrack's internal paths
 refactored without breaking your plugin, and `plugin add` can tell a user up front whether your plugin fits
 their KeepTrack.
 
+Writing a plugin? Read the [plugin style guide](plugin-style-guide.md). The reference community plugin is
+**Most Tracked** ([`src/plugins/most-tracked/`](../src/plugins/most-tracked/)): all of its code and tests import only from
+`@keeptrack/plugin-api`. Moving from API 1.x? See the [migration guide](plugin-api-migration.md).
+
 Source: [`src/plugin-api/index.ts`](../src/plugin-api/index.ts) (every export carries a doc comment).
 
 ## Import rule
@@ -99,7 +103,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
-**Errors/logging:** `errorManagerInstance`.
+**Errors/logging:** `errorManagerInstance`, `LogLevel`.
 
 **Persistence:** `createPluginStorage(configKey)` returns `getItem`/`setItem`/`removeItem`/`getJson`/`setJson`/
 `keys`/`clear`, namespaced to your plugin. It is device-local, honours `isBlockPersistence`, and is cleared

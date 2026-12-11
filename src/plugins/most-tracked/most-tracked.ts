@@ -48,7 +48,7 @@ import {
 
 import { i18next } from '@keeptrack/plugin-api';
 import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
-import firePng from '@public/img/icons/fire.png';
+import firePng from './fire.png';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
 

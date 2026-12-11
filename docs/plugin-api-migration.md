@@ -158,3 +158,7 @@ The set of ids you can ask for grows as built-in plugins move to this pattern. C
 
 [`examples/brightest-satellites`](examples/brightest-satellites/README.md) is a complete small plugin
 written against this API. It uses `@keeptrack/plugin-api` and `@keeptrack/plugin-api/analysis`, and is type-checked against the facade with `npm run typecheck:examples`.
+
+[Most Tracked](../src/plugins/most-tracked/) is the reference community plugin: a side menu with a bottom icon, network data,
+locale keys and tests, all built only on `@keeptrack/plugin-api`. Read the [plugin style guide](plugin-style-guide.md) for the
+conventions it follows.

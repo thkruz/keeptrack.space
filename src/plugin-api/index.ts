@@ -334,6 +334,8 @@ export {
 export {
   /** The app's logger/error reporter: `.debug()`, `.log()`, `.info()`, `.warn()`, `.error(err, funcName)`. */
   errorManagerInstance,
+  /** Log verbosity levels for `errorManagerInstance.setLogLevel()` (mainly for tests). */
+  LogLevel,
 } from '@app/engine/utils/errorManager';
 /** HTML escaping. */
 export {

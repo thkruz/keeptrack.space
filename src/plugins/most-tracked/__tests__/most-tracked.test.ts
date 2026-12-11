@@ -1,16 +1,13 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { hasBottomIcon, hasHelp, hasSideMenu } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance, LogLevel } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '@app/plugins/most-tracked/most-tracked';
-import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '@app/plugins/most-tracked/most-tracked-data';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
-import { settingsManager } from '@app/settings/settings';
-import { mockSelection } from '@test/environment/selection-requests';
-import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { errorManagerInstance, getEl, LogLevel, OfflineIconBehavior, SatSelection, ServiceLocator, settingsManager } from '@keeptrack/plugin-api';
+import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
+import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
+import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '../most-tracked-data';
+
+/** Replaces row selection with a spy, so a test can check which catalog index a click selects. */
+const mockSelection = ({ selectSat }: { selectSat: (id: number) => void }): void => {
+  vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(((...args: [number]) => selectSat(...args)) as never);
+};
 
 // The standard test catalog holds a single object, NORAD 00005 at index 0.
 const KNOWN_NORAD = '00005';
@@ -50,9 +47,8 @@ describe('MostTracked_capabilities', () => {
   });
 
   it('has a bottom icon, a side menu and help', () => {
-    expect(hasBottomIcon(plugin)).toBe(true);
-    expect(hasSideMenu(plugin)).toBe(true);
-    expect(hasHelp(plugin)).toBe(true);
+    expect(plugin.getBottomIconConfig().elementName).toBe('most-tracked-bottom-icon');
+    expect(plugin.getHelpConfig().title).toBeTruthy();
     expect(plugin.getSideMenuConfig().elementName).toBe('most-tracked-menu');
   });
 

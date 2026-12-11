@@ -1,5 +1,6 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { localesReady } from '@app/locales/locales';
 import { describe, expect, it, vi } from 'vitest';
 import { GroupedPicker } from '../grouped-picker';
 
@@ -32,7 +33,8 @@ describe('GroupedPicker', () => {
     expect(groups[1].open).toBe(false);
   });
 
-  it('labels the close button through the locale lookup', () => {
+  it('labels the close button through the locale lookup', async () => {
+    await localesReady;
     const { picker } = build();
 
     picker.open();

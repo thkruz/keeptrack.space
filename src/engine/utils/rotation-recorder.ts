@@ -1,12 +1,21 @@
 type View = 'Default' | 'Close';
+type Span = { tMs: number; durationMs: number };
+
+// Installed only during an armed diagnostic drag. The engine calls this at the actual send site.
+export let recordCameraWorkerSend: ((start: number, end: number) => void) | undefined;
+
 interface RotationTrace {
   view: View;
   startZoom: number;
+  workerAvailable: boolean;
+  cameraWorkerSends: Span[];
+  positionWorkerMessages: Span[];
+  longTasks: Span[] | null;
   touches: { type: string; tMs: number; xCssPx: number; yCssPx: number }[];
-  frames: { tMs: number; yawRad: number; zoom: number }[];
+  frames: { tMs: number; callbackMs: number; yawRad: number; zoom: number }[];
 }
 
-export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: number; zoomLevel: number }): void {
+export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: number; zoomLevel: number }, getWorker: () => Worker | null): void {
   const panel = document.createElement('section');
 
   panel.ariaLabel = 'Rotation diagnostic';
@@ -19,6 +28,28 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
   let startMs = 0;
   let raf = 0;
   let timeout = 0;
+
+  let worker: Worker | null = null;
+  let receivedAt = 0;
+  let observer: PerformanceObserver | undefined;
+
+  // The capturing listener precedes the worker's onmessage handler. The bubbling
+  // listener registered after onmessage measures synchronous main-thread handling.
+  function beginMessage(): void {
+    receivedAt = performance.now();
+  }
+
+  function endMessage(): void {
+    active?.positionWorkerMessages.push({ tMs: receivedAt - startMs, durationMs: performance.now() - receivedAt });
+  }
+
+  function collectTasks(entries: PerformanceEntry[]): void {
+    for (const entry of entries) {
+      if (entry.startTime + entry.duration >= startMs) {
+        active?.longTasks?.push({ tMs: entry.startTime - startMs, durationMs: entry.duration });
+      }
+    }
+  }
 
   function button(label: string, click: () => void): HTMLButtonElement {
     const el = document.createElement('button');
@@ -40,7 +71,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
   }
   const download = button('Save JSON', () => {
     const link = document.createElement('a');
-    const blob = new Blob([JSON.stringify({ schemaVersion: 1, traces: saved })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ schemaVersion: 2, traces: saved })], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
 
     link.href = url;
@@ -59,6 +90,15 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
     clearTimeout(timeout);
     const trace = active;
 
+    if (observer) {
+      collectTasks(observer.takeRecords());
+      observer.disconnect();
+      observer = undefined;
+    }
+    recordCameraWorkerSend = undefined;
+    worker?.removeEventListener('message', beginMessage, true);
+    worker?.removeEventListener('message', endMessage);
+    worker = null;
     active = undefined;
     if (!trace) {
       return;
@@ -86,7 +126,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
 
   function frame(t: number): void {
     if (active) {
-      active.frames.push({ tMs: t - startMs, yawRad: camera.camYaw, zoom: camera.zoomLevel });
+      active.frames.push({ tMs: t - startMs, callbackMs: performance.now() - startMs, yawRad: camera.camYaw, zoom: camera.zoomLevel });
       raf = requestAnimationFrame(frame);
     }
   }
@@ -99,7 +139,26 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
     }
     if (!active && armed && event.type === 'touchstart' && event.touches.length === 1 && event.target === canvas) {
       startMs = event.timeStamp;
-      active = { view: armed, startZoom: camera.zoomLevel, touches: [], frames: [] };
+      worker = getWorker();
+      const hasLongTasks = typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes.includes('longtask');
+
+      active = {
+        view: armed,
+        startZoom: camera.zoomLevel,
+        workerAvailable: !!worker,
+        cameraWorkerSends: [],
+        positionWorkerMessages: [],
+        longTasks: hasLongTasks ? [] : null,
+        touches: [],
+        frames: [],
+      };
+      recordCameraWorkerSend = (start, end) => active?.cameraWorkerSends.push({ tMs: start - startMs, durationMs: end - start });
+      worker?.addEventListener('message', beginMessage, true);
+      worker?.addEventListener('message', endMessage);
+      if (hasLongTasks) {
+        observer = new PerformanceObserver((list) => collectTasks(list.getEntries()));
+        observer.observe({ type: 'longtask' });
+      }
       armed = undefined;
       info.textContent = 'Recording rotation…';
       raf = requestAnimationFrame(frame);

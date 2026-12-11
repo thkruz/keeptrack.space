@@ -564,7 +564,7 @@ theodore.kruczek at gmail dot com.
       const canvas = document.getElementById('keeptrack-canvas');
 
       if (canvas) {
-        installRotationRecorder(canvas, ServiceLocator.getMainCamera().state);
+        installRotationRecorder(canvas, ServiceLocator.getMainCamera().state, () => ServiceLocator.getCatalogManager().satCruncherThread?.worker ?? null);
       }
     }
     // Boot succeeded: clear the self-heal marker so a genuine future failure in

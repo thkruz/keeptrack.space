@@ -17,6 +17,8 @@ import { PosCruncherMsgType } from './threads/position-cruncher-messages';
 import { errorManagerInstance, isOpaqueWindowError } from './utils/errorManager';
 import { CpuStage, FrameProfiler } from './utils/frame-profiler';
 import { isThisNode } from './utils/isThisNode';
+import { recordCameraWorkerSend } from './utils/rotation-recorder';
+
 export interface Application {
   isReady: boolean;
 }
@@ -228,6 +230,7 @@ export class Engine {
       return;
     }
 
+    const sendStarted = recordCameraWorkerSend ? performance.now() : 0;
     const mainCamera = ServiceLocator.getMainCamera();
     const isFlatOrPolar = mainCamera.cameraType === CameraType.FLAT_MAP || mainCamera.cameraType === CameraType.POLAR_VIEW;
     // Culling against one camera would hide dots in the other viewport(s)
@@ -240,6 +243,7 @@ export class Engine {
       camPosEci: new Float32Array([camPos[0], camPos[1], camPos[2]]),
       isFrustumCullingEnabled: !isFlatOrPolar && !isMultiView,
     });
+    recordCameraWorkerSend?.(sendStarted, performance.now());
   }
 
   pause() {

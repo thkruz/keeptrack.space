@@ -77,6 +77,33 @@ describe('ConfidenceColorScheme', () => {
       expect(result.pickable).toBe(Pickable.Yes);
       expect(result.color).toEqual(colorScheme.colorTheme.confidenceLow);
     });
+    it('should hide a band whose object-type flag is off and keep the others', () => {
+      colorScheme.objectTypeFlags.confidenceHi = false;
+      colorScheme.objectTypeFlags.confidenceMed = false;
+      colorScheme.objectTypeFlags.confidenceLow = false;
+
+      for (const digit of ['8', '5', '1']) {
+        const sat = ColorSchemeTestUtils.createMockSatellite({});
+
+        (sat as any).tle1 = tleWithConfidence(digit);
+        const result = colorScheme.update(sat);
+
+        expect(result.pickable).toBe(Pickable.No);
+        expect(result.color).toEqual(colorScheme.colorTheme.transparent);
+      }
+
+      colorScheme.objectTypeFlags.confidenceMed = true;
+      const med = ColorSchemeTestUtils.createMockSatellite({});
+
+      (med as any).tle1 = tleWithConfidence('5');
+      expect(colorScheme.update(med).pickable).toBe(Pickable.Yes);
+    });
+
+    it('should return transparent for non-satellite objects', () => {
+      const result = colorScheme.update({ isSatellite: () => false } as any);
+
+      expect(result.pickable).toBe(Pickable.No);
+    });
   });
 
   describe('Edge Cases and Error Handling', () => {

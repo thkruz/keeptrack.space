@@ -1,8 +1,9 @@
 import { SensorMath } from '@app/app/sensors/sensor-math';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
-import { Degrees, Kilometers, SatelliteRecord, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Kilometers, SatelliteRecord, Sgp4, SpaceObjectType } from '@ootk/src/main';
 import { vi } from 'vitest';
 
 const makeSensor = (objName: string) =>
@@ -56,5 +57,46 @@ describe('SensorMath multi-sensor TEARR', () => {
 
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('LOW: 200.0° / 5.0° / 2000 km');
+  });
+});
+
+describe('SensorMath multi-sensor review fixes', () => {
+  const sat = { satrec: { satnum: '1', no: 0.06 } } as never;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const useSensors = (list: DetailedSensor[]) => {
+    vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ verifySensors: (s?: DetailedSensor[]) => s ?? list } as never);
+    vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ simulationTimeObj: now } as never);
+  };
+  const useFailedPropagation = () => {
+    useSensors([high, low]);
+    vi.spyOn(SatMath, 'calculateTimeVariables').mockReturnValue({ m: 1, gmst: 0 } as never);
+    vi.spyOn(Sgp4, 'propagate').mockReturnValue({ position: false, velocity: false } as never);
+  };
+
+  it('getTearrAll rows carry each sensor objName, also when propagation fails', () => {
+    useFailedPropagation();
+
+    expect(SensorMath.getTearrAll(sat, [high, low]).map((t) => t.objName)).toEqual(['HIGH', 'LOW']);
+  });
+
+  it('getTearr computes only the first sensor', () => {
+    useFailedPropagation();
+    const spy = vi.spyOn(SensorMath as never, 'getTearrForSensor_');
+
+    expect(SensorMath.getTearr(sat, [high, low]).objName).toBe('HIGH');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('nextNpasses searches only the first sensor', () => {
+    useSensors([high, low]);
+    const spy = vi.spyOn(SensorMath as unknown as Record<string, () => unknown>, 'nextNpassesForSensor_').mockReturnValue([now]);
+
+    expect(SensorMath.nextNpasses(sat, [high, low], 1, 30, 1)).toEqual([now]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((spy.mock.calls[0] as unknown[])[1]).toBe(high);
   });
 });

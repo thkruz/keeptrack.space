@@ -240,7 +240,9 @@ export class SensorMath {
    * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
-    return SensorMath.getTearrAll(sat, sensors, propTime)[0];
+    const [first] = ServiceLocator.getSensorManager().verifySensors(sensors);
+
+    return first ? SensorMath.getTearrForSensor_(sat, first, propTime) : (undefined as unknown as TearrData);
   }
 
   /** TEARR (position plus look angles) from every selected sensor, in order. Always at least one entry. */
@@ -254,7 +256,7 @@ export class SensorMath {
   private static getTearrForSensor_(sat: Satellite, sensor: DetailedSensor, propTime?: Date): TearrData {
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
-    const tearr = <TearrData>{}; // Most current TEARR data that is set in satellite object and returned.
+    const tearr = <TearrData>{ objName: sensor.objName }; // Most current TEARR data that is set in satellite object and returned.
 
     // Set default timing settings. These will be changed to find look angles at different times in future.
     const now = typeof propTime !== 'undefined' ? propTime : timeManagerInstance.simulationTimeObj;
@@ -427,7 +429,9 @@ export class SensorMath {
   }
 
   static nextNpasses(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[] {
-    return SensorMath.nextNpassesAll(sat, sensors, searchLength, interval, numPasses)[0] ?? [];
+    const [first] = ServiceLocator.getSensorManager().verifySensors(sensors);
+
+    return first ? SensorMath.nextNpassesForSensor_(sat, first, searchLength, interval, numPasses) : [];
   }
 
   /** Next N pass start times for every sensor, in the order given. Always at least one entry. */

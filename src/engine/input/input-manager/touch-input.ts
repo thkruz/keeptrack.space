@@ -356,10 +356,14 @@ export class TouchInput {
     }
 
     // Try to select satellite
-    const satId = inputManager.getSatIdFromCoord(evt.x, evt.y);
+    const select = (id: number) => {
+      if (userActionGate.allowSelection(id)) {
+        FocusTarget.getInstance().requestSelect(id);
+      }
+    };
 
-    if (userActionGate.allowSelection(satId)) {
-      FocusTarget.getInstance().requestSelect(satId);
+    if (!inputManager.pickAfterRotation(evt.x, evt.y, select)) {
+      select(inputManager.getSatIdFromCoord(evt.x, evt.y));
     }
   }
 
@@ -460,19 +464,23 @@ export class TouchInput {
       return;
     }
 
-    const satId = inputManager.getSatIdFromCoord(x, y);
+    const openMenu = (satId: number) => {
+      inputManager.mouse.dragPosition = InputManager.getEarthScreenPoint(x, y);
+      inputManager.mouse.latLon = eci2lla(
+        {
+          x: inputManager.mouse.dragPosition[0],
+          y: inputManager.mouse.dragPosition[1],
+          z: inputManager.mouse.dragPosition[2],
+        },
+        ServiceLocator.getTimeManager().gmst
+      );
 
-    inputManager.mouse.dragPosition = InputManager.getEarthScreenPoint(x, y);
-    inputManager.mouse.latLon = eci2lla(
-      {
-        x: inputManager.mouse.dragPosition[0],
-        y: inputManager.mouse.dragPosition[1],
-        z: inputManager.mouse.dragPosition[2],
-      },
-      ServiceLocator.getTimeManager().gmst
-    );
+      inputManager.openRmbMenu(satId);
+    };
 
-    inputManager.openRmbMenu(satId);
+    if (!inputManager.pickAfterRotation(x, y, openMenu)) {
+      openMenu(inputManager.getSatIdFromCoord(x, y));
+    }
   }
 
   pinchStart(evt: PinchTouchEvent) {

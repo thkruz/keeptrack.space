@@ -566,14 +566,17 @@ export class MouseInput {
   }
 
   private handleClickRelease_(evt: MouseEvent): void {
-    /*
-     * if (settingsManager.isMobileModeEnabled) {
-     *   ServiceLocator.getMainCamera().mouseX = isNaN(ServiceLocator.getMainCamera().mouseX) ? 0 : ServiceLocator.getMainCamera().mouseX;
-     *   ServiceLocator.getMainCamera().mouseY = isNaN(ServiceLocator.getMainCamera().mouseY) ? 0 : ServiceLocator.getMainCamera().mouseY;
-     *   this.mouseSat = ServiceLocator.getInputManager().getSatIdFromCoord(ServiceLocator.getMainCamera().mouseX, ServiceLocator.getMainCamera().mouseY);
-     * }
-     */
-    this.clickedSat = this.mouseSat;
+    const input = ServiceLocator.getInputManager();
+    const coords = MouseInput.getEventCanvasCoords_(evt);
+
+    if (coords && input.pickAfterRotation(coords.x, coords.y, (id) => this.finishClickRelease_(evt, id))) {
+      return;
+    }
+    this.finishClickRelease_(evt, this.mouseSat);
+  }
+
+  private finishClickRelease_(evt: MouseEvent, id: number): void {
+    this.clickedSat = id;
     if (evt.button === 0) {
       this.handleLeftClickRelease_();
     }

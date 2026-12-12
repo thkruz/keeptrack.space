@@ -2,6 +2,7 @@
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { CONFIDENCE_BAND_KEY, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
+import { hasConfidenceOverride } from '@app/engine/data/satellite-confidence';
 import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
@@ -50,7 +51,11 @@ export class ConfidenceColorScheme extends ColorScheme {
     }
     const sat = obj as Satellite;
 
-    if (!sat.tle1 || sat.tle1.length < 65) {
+    // An explicit confidence (override) counts even when the TLE cannot carry the digit.
+    const hasTle = !!sat.tle1 && sat.tle1.length >= 65;
+    const hasExplicit = hasConfidenceOverride(sat) || (Object.hasOwn(sat, 'confidence') && Number.isFinite(sat.confidence));
+
+    if (!hasTle && !hasExplicit) {
       return {
         color: this.colorTheme.transparent,
         pickable: Pickable.No,

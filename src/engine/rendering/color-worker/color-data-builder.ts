@@ -198,16 +198,15 @@ function fillSatelliteFields(data: ColorDataArrays, i: number, sat: Satellite, m
 
 /** Copies the TLE-derived epoch and confidence into slot i. */
 function fillTleFields(data: ColorDataArrays, i: number, sat: Satellite): void {
+  // Independent of the epoch guard: an explicit confidence needs no TLE column.
+  data.tle1Confidence[i] = getConfidence(sat);
+
   if (!sat.tle1 || sat.tle1.length <= 32) {
     return;
   }
 
   data.tle1EpochYear[i] = parseInt(sat.tle1.substring(18, 20), 10) || 0;
   data.tle1EpochDay[i] = parseFloat(sat.tle1.substring(20, 32)) || 0;
-
-  if (sat.tle1.length > 65) {
-    data.tle1Confidence[i] = getConfidence(sat);
-  }
 }
 
 /** Writes an RGBA color into the special-color array at slot i. */

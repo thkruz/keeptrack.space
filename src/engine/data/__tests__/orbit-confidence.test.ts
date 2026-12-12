@@ -84,6 +84,31 @@ describe('Satellite.confidence', () => {
     expect(sat.confidence).toBe(2);
   });
 
+  it('drops the override when only tle2 is edited', () => {
+    const sat = new Satellite({ tle1: stamp(TLE1, 5), tle2: TLE2 });
+
+    sat.confidence = 8;
+    sat.editTle(stamp(TLE1, 5), TLE2.replace('51.6416', '51.6417') as TleLine2);
+    expect(sat.confidence).toBe(5);
+    sat.tle2 = TLE2;
+    expect(sat.confidence).toBe(5);
+  });
+
+  it('does not bring the override back when tle1 is changed and restored', () => {
+    const sat = new Satellite({ tle1: stamp(TLE1, 5), tle2: TLE2 });
+
+    sat.confidence = 8;
+    sat.tle1 = stamp(TLE1, 2);
+    expect(sat.confidence).toBe(2);
+    sat.tle1 = stamp(TLE1, 5);
+    expect(sat.confidence).toBe(5);
+
+    sat.confidence = 8;
+    sat.editTle(stamp(TLE1, 2), TLE2);
+    sat.editTle(stamp(TLE1, 5), TLE2);
+    expect(sat.confidence).toBe(5);
+  });
+
   it('getConfidence falls back to the TLE for plain objects', () => {
     expect(getConfidence({ tle1: stamp(TLE1, 6) })).toBe(6);
     expect(getConfidence({ confidence: 3, tle1: stamp(TLE1, 6) })).toBe(3);

@@ -129,6 +129,21 @@ describe('ConfidenceColorScheme', () => {
       expect(result!.color).toEqual(colorScheme.colorTheme.transparent);
     });
 
+    it('colours an explicit confidence as high even when tle1 is short or missing', () => {
+      const shortSat = ColorSchemeTestUtils.createMockSatellite({});
+
+      (shortSat as any).tle1 = '1 25544U';
+      (shortSat as any).confidence = 8;
+      const missingSat = ColorSchemeTestUtils.createMockSatellite({});
+
+      (missingSat as any).tle1 = undefined;
+      (missingSat as any).confidence = 8;
+
+      expect(colorScheme.update(shortSat).color).toEqual(colorScheme.colorTheme.confidenceHi);
+      expect(colorScheme.update(missingSat).color).toEqual(colorScheme.colorTheme.confidenceHi);
+      expect(colorScheme.update(missingSat).pickable).toBe(Pickable.Yes);
+    });
+
     it('should not throw when sat.tle1 is too short to slice the confidence digit', () => {
       const sat = ColorSchemeTestUtils.createMockSatellite({});
 

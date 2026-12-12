@@ -71,6 +71,15 @@ describe('buildColorDataArrays', () => {
     expect(data.tle1EpochYear[1]).toBe(0);
   });
 
+  it('copies an explicit confidence even when the TLE is too short for the epoch fields', () => {
+    const sat = makeSat({ tle1: defaultSat.tle1.substring(0, 20) });
+
+    (sat as any).confidence = 8;
+    const data = buildColorDataArrays([sat]);
+
+    expect(data.tle1Confidence[0]).toBe(8);
+  });
+
   it('flags stars and stores their color temperature', () => {
     const star = makeSat({ type: SpaceObjectType.STAR, colorTemp: 5800 });
 

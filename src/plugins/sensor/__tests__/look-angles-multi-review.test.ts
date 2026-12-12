@@ -2,18 +2,12 @@ import { sensors } from '@app/app/data/catalogs/sensors';
 import { TearrType } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { LookAnglesPlugin } from '@app/plugins/sensor/look-angles-plugin';
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
-import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { websiteInit } from '@test/generic-tests';
-import { vi } from 'vitest';
+import { useLookAnglesPlugin } from '@test/look-angles-plugin-setup';
 
 describe('LookAnglesPlugin multi-sensor review fixes', () => {
-  let plugin: LookAnglesPlugin;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p = () => plugin as any;
+  const { p, cells } = useLookAnglesPlugin();
   const base = { az: 120 as Degrees, el: 25 as Degrees, rng: 900 as Kilometers };
   const rise = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.RISE });
   const set = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.SET });
@@ -23,18 +17,6 @@ describe('LookAnglesPlugin multi-sensor review fixes', () => {
 
     return rows[rows.length - 1]['Time in view (s)'];
   };
-  const cells = (rowIdx: number) => Array.from(getEl('looks')!.querySelectorAll('tr')[rowIdx].querySelectorAll('td')).map((c) => c.textContent);
-
-  beforeEach(() => {
-    setupStandardEnvironment([SelectSatManager]);
-    plugin = new LookAnglesPlugin();
-    websiteInit(plugin);
-    p().isMenuButtonActive = true;
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
 
   it('export Sensor column uses each row objName and falls back only for rows without one', () => {
     const rows = p().constructor.buildExportRows_(

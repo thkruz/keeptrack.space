@@ -1,6 +1,6 @@
 {
   "name": "keeptrack.space",
-  "version": "13.16.0",
+  "version": "13.17.0",
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",
   "author": "Theodore Kruczek",
@@ -147,7 +147,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^4.1.12",
     "auto-changelog-thkruz": "^1.0.0",
-    "conventional-changelog-conventionalcommits": "^10.4.1",
+    "conventional-changelog-conventionalcommits": "9.3.1",
     "cross-env": "^7.0.3",
     "css-loader": "^7.1.5",
     "dotenv": "^18.0.10",

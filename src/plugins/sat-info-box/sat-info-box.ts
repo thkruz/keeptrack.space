@@ -112,6 +112,9 @@ export class SatInfoBox extends KeepTrackPlugin {
   private static readonly MAX_HTML_READY_RETRIES_ = 20;
 
   static readonly containerId_ = 'sat-infobox';
+  /** Info box height from the last ResizeObserver callback (layout is clean there); null until the observer has reported. */
+  private static observedBoxHeight_: number | null = null;
+  private static boxResizeObserver_: ResizeObserver | null = null;
   private readonly infoBoxElements_: {
     html: string | null;
     order: number;
@@ -414,6 +417,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     // Now that is is loaded, reset the sizing and location
     this.initPosition(getEl(SatInfoBox.containerId_), false);
+    SatInfoBox.observeBoxHeight_();
 
     this.addListenerToCollapseElement(getEl(`${SECTIONS.IDENTIFIERS}`));
     this.addCopyListeners_();
@@ -823,11 +827,30 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
   }
 
+  /** Tracks the info box height without reading layout during selection; each size change re-syncs the search box offset. */
+  private static observeBoxHeight_(): void {
+    const box = getEl(SatInfoBox.containerId_, true);
+
+    if (!box || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    SatInfoBox.boxResizeObserver_?.disconnect();
+    SatInfoBox.boxResizeObserver_ = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+
+      SatInfoBox.observedBoxHeight_ = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      SatInfoBox.syncSearchBoxBottom_();
+    });
+    SatInfoBox.boxResizeObserver_.observe(box);
+  }
+
   /** Keeps the search box clear of the info box (and the bottom menu) by moving its bottom edge. */
   private static syncSearchBoxBottom_(): void {
     const satInfoBoxDom = getEl(SatInfoBox.containerId_);
     // Get the height of the DOM
-    const searchBoxHeight = (keepTrackApi.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
+    // Selection shows the box first, so a rect read here forced a layout. The observer reports the new height after layout.
+    const isOpen = keepTrackApi.getUiManager().searchManager.isResultsOpen;
+    const searchBoxHeight = (isOpen ? (SatInfoBox.observedBoxHeight_ ?? satInfoBoxDom?.getBoundingClientRect().height) : 0) ?? 0;
     const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
 
     SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);

@@ -106,6 +106,20 @@ describe('SatInfoBox selectSat_ and search box offset', () => {
       expect(bottom()).toBe('150px');
     });
 
+    it('uses the observed height without reading layout once the observer has reported', () => {
+      ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
+      const rect = vi.spyOn(document.getElementById('sat-infobox')!, 'getBoundingClientRect');
+
+      (SatInfoBox as any).observedBoxHeight_ = 200;
+      try {
+        (SatInfoBox as any).syncSearchBoxBottom_();
+        expect(rect).not.toHaveBeenCalled();
+        expect(bottom()).toBe('200px');
+      } finally {
+        (SatInfoBox as any).observedBoxHeight_ = null;
+      }
+    });
+
     it('uses only the bottom menu top while results are closed', () => {
       ServiceLocator.getUiManager().searchManager.isResultsOpen = false;
       document.documentElement.style.setProperty('--bottom-menu-top', '30');

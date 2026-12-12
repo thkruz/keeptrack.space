@@ -33,9 +33,6 @@ importers:
       astronomy-engine:
         specifier: ^2.1.19
         version: 2.1.19
-      dotenv:
-        specifier: ^18.0.10
-        version: 18.0.10
       draggabilly:
         specifier: ^3.0.0
         version: 3.0.0
@@ -187,6 +184,9 @@ importers:
       css-loader:
         specifier: ^7.1.5
         version: 7.1.5(@rspack/core@2.0.8)(webpack@5.110.3(esbuild@0.28.1)(postcss@8.5.34))
+      dotenv:
+        specifier: ^18.0.10
+        version: 18.0.10
       dotenv-webpack:
         specifier: ^9.0.0
         version: 9.0.0(webpack@5.110.3(esbuild@0.28.1)(postcss@8.5.34))

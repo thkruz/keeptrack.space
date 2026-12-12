@@ -12,6 +12,7 @@
 /* eslint-disable max-lines */
 
 import { CameraType } from '../engine/camera/camera-type';
+import { CONFIDENCE_THRESHOLDS } from '../engine/data/orbit-confidence';
 import { ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '../engine/rendering/color-worker/color-data-arrays';
 import { ColorWorkerInMsg, ColorWorkerMsgType, FilterState, SettingsFlags } from '../engine/rendering/color-worker/color-worker-messages';
 
@@ -1252,13 +1253,13 @@ function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
 
   const conf = catalogData.tle1Confidence[i];
 
-  if (conf >= 7) {
+  if (conf >= CONFIDENCE_THRESHOLDS.high) {
     if (objectTypeFlags.confidenceHi === false) {
       writeDeselected(cd, pd, i);
     } else {
       writeColorArr(cd, pd, i, colorTheme.confidenceHi ?? [0, 1, 0, 1], PICKABLE_YES);
     }
-  } else if (conf >= 4) {
+  } else if (conf >= CONFIDENCE_THRESHOLDS.medium) {
     if (objectTypeFlags.confidenceMed === false) {
       writeDeselected(cd, pd, i);
     } else {

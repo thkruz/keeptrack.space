@@ -1,6 +1,7 @@
 /* eslint-disable complexity */
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
+import { CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
@@ -56,17 +57,17 @@ export class ConfidenceColorScheme extends ColorScheme {
       };
     }
 
-    const confidenceScore = parseInt(sat.tle1.substring(64, 65)) || 0;
+    const band = confidenceBand(getConfidence(sat));
     let pickable: Pickable;
     let color: [number, number, number, number];
 
-    if (confidenceScore >= 7 && this.objectTypeFlags.confidenceHi) {
+    if (band === 'high' && this.objectTypeFlags.confidenceHi) {
       color = this.colorTheme.confidenceHi;
       pickable = Pickable.Yes;
-    } else if (confidenceScore >= 4 && confidenceScore < 7 && this.objectTypeFlags.confidenceMed) {
+    } else if (band === 'medium' && this.objectTypeFlags.confidenceMed) {
       color = this.colorTheme.confidenceMed;
       pickable = Pickable.Yes;
-    } else if (confidenceScore >= 0 && confidenceScore < 4 && this.objectTypeFlags.confidenceLow) {
+    } else if (band === 'low' && this.objectTypeFlags.confidenceLow) {
       color = this.colorTheme.confidenceLow;
       pickable = Pickable.Yes;
     } else {
@@ -85,15 +86,15 @@ export class ConfidenceColorScheme extends ColorScheme {
   <ul id="layers-list-confidence">
     <li>
       <div class="Square-Box layers-confidenceLow-box"></div>
-      ${legendLabel('confidenceLow')}
+      ${legendLabel('confidenceLow', { n: CONFIDENCE_THRESHOLDS.medium - 1 })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceMed-box"></div>
-      ${legendLabel('confidenceMid')}
+      ${legendLabel('confidenceMid', { low: CONFIDENCE_THRESHOLDS.medium, high: CONFIDENCE_THRESHOLDS.high - 1 })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceHi-box"></div>
-      ${legendLabel('confidenceHigh')}
+      ${legendLabel('confidenceHigh', { n: CONFIDENCE_THRESHOLDS.high })}
     </li>
   </ul>
   `.trim();

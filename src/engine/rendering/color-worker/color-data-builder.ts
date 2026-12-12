@@ -1,9 +1,11 @@
 import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
+
 /**
  * Builds struct-of-arrays ColorDataArrays from the main-thread objectCache.
  * Runs once on catalog load and again on catalog swap.
  */
 
+import { getConfidence } from '@app/engine/data/orbit-confidence';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
@@ -214,7 +216,7 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
       data.tle1EpochDay[i] = parseFloat(epochDayStr) || 0;
 
       if (sat.tle1.length > 65) {
-        data.tle1Confidence[i] = parseInt(sat.tle1.substring(64, 65), 10) || 0;
+        data.tle1Confidence[i] = getConfidence(sat);
       }
     }
 

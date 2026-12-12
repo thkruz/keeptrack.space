@@ -141,9 +141,13 @@ describe('positionCruncher protocol (catalog swap races)', () => {
     expect(cycleAtFixedTime()).not.toEqual(original);
   });
 
-  it('applies a SAT_EDIT before any catalog arrives to nothing (no object to edit) without throwing', () => {
-    // Edits aimed at ids outside the current catalog are discarded by the bounds guard.
-    expect(() => send({ typ: MSG.SAT_EDIT, id: 5000, tle1: TLE1, tle2: TLE2_MOVED, active: true, seqNum: 11 })).not.toThrow();
+  it('ignores a SAT_EDIT for an id outside the catalog and leaves positions unchanged', () => {
+    send(catalog(11));
+    const original = cycleAtFixedTime().slice();
+
+    send({ typ: MSG.SAT_EDIT, id: 5000, tle1: TLE1, tle2: TLE2_MOVED, active: true, seqNum: 11 });
+
+    expect(cycleAtFixedTime()).toEqual(original);
   });
 
   it('a swap while paused posts the new catalog once and stays parked', () => {

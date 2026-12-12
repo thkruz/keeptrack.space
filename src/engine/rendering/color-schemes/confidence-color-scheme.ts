@@ -1,6 +1,8 @@
 /* eslint-disable complexity */
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
+import { CONFIDENCE_BAND_KEY, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
+import { hasConfidenceOverride } from '@app/engine/data/satellite-confidence';
 import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
@@ -49,34 +51,29 @@ export class ConfidenceColorScheme extends ColorScheme {
     }
     const sat = obj as Satellite;
 
-    if (!sat.tle1 || sat.tle1.length < 65) {
+    // An explicit confidence (override) counts even when the TLE cannot carry the digit.
+    const hasTle = !!sat.tle1 && sat.tle1.length >= 65;
+    const hasExplicit = hasConfidenceOverride(sat) || (Object.hasOwn(sat, 'confidence') && Number.isFinite(sat.confidence));
+
+    if (!hasTle && !hasExplicit) {
       return {
         color: this.colorTheme.transparent,
         pickable: Pickable.No,
       };
     }
 
-    const confidenceScore = parseInt(sat.tle1.substring(64, 65)) || 0;
-    let pickable: Pickable;
-    let color: [number, number, number, number];
+    const key = CONFIDENCE_BAND_KEY[confidenceBand(getConfidence(sat))];
 
-    if (confidenceScore >= 7 && this.objectTypeFlags.confidenceHi) {
-      color = this.colorTheme.confidenceHi;
-      pickable = Pickable.Yes;
-    } else if (confidenceScore >= 4 && confidenceScore < 7 && this.objectTypeFlags.confidenceMed) {
-      color = this.colorTheme.confidenceMed;
-      pickable = Pickable.Yes;
-    } else if (confidenceScore >= 0 && confidenceScore < 4 && this.objectTypeFlags.confidenceLow) {
-      color = this.colorTheme.confidenceLow;
-      pickable = Pickable.Yes;
-    } else {
-      color = this.colorTheme.transparent;
-      pickable = Pickable.No;
+    if (!this.objectTypeFlags[key]) {
+      return {
+        color: this.colorTheme.transparent,
+        pickable: Pickable.No,
+      };
     }
 
     return {
-      color,
-      pickable,
+      color: this.colorTheme[key],
+      pickable: Pickable.Yes,
     };
   }
 
@@ -85,15 +82,15 @@ export class ConfidenceColorScheme extends ColorScheme {
   <ul id="layers-list-confidence">
     <li>
       <div class="Square-Box layers-confidenceLow-box"></div>
-      ${legendLabel('confidenceLow')}
+      ${legendLabel('confidenceLow', { n: CONFIDENCE_THRESHOLDS.medium - 1 })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceMed-box"></div>
-      ${legendLabel('confidenceMid')}
+      ${legendLabel('confidenceMid', { low: CONFIDENCE_THRESHOLDS.medium, high: CONFIDENCE_THRESHOLDS.high - 1 })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceHi-box"></div>
-      ${legendLabel('confidenceHigh')}
+      ${legendLabel('confidenceHigh', { n: CONFIDENCE_THRESHOLDS.high })}
     </li>
   </ul>
   `.trim();

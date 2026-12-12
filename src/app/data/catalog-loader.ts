@@ -1,5 +1,6 @@
 /* eslint-disable max-lines */
 
+import '@app/engine/data/satellite-confidence';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
@@ -2243,6 +2244,7 @@ export class CatalogLoader {
    * coverage and sometimes predicted rather than observed). Everything below is
    * ranked by how much independent verification the elset has had.
    *
+   * Read it through `Satellite.confidence` / orbit-confidence.ts, not column 65.
    * TODO: This is provenance, not accuracy. It says nothing about elset age,
    * orbit regime, drag, or how far the object has actually drifted since epoch.
    * Replace with a computed score carried as a first-class field instead of

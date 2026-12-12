@@ -6,7 +6,7 @@ import i18next from 'i18next';
  * Only call this lazily (from a getter), never at module-parse time: t7e caches
  * whatever i18next returns, and before init that is the raw key.
  */
-export const legendLabel = (key: string): string => t7e(`colorSchemes.legend.${key}` as TranslationKey);
+export const legendLabel = (key: string, options?: Record<string, unknown>): string => t7e(`colorSchemes.legend.${key}` as TranslationKey, options);
 
 /**
  * Localized country name for a legend row, from the ISO 3166 region code.

@@ -12,6 +12,7 @@
 /* eslint-disable max-lines */
 
 import { CameraType } from '../engine/camera/camera-type';
+import { CONFIDENCE_KEYS_BY_RANK, CONFIDENCE_THRESHOLDS } from '../engine/data/orbit-confidence';
 import { ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '../engine/rendering/color-worker/color-data-arrays';
 import { ColorWorkerInMsg, ColorWorkerMsgType, FilterState, SettingsFlags } from '../engine/rendering/color-worker/color-worker-messages';
 
@@ -1219,6 +1220,23 @@ function rcsScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   }
 }
 
+const CONFIDENCE_DEFAULT_COLORS: number[][] = [
+  [1, 0, 0, 1],
+  [1, 1, 0, 1],
+  [0, 1, 0, 1],
+];
+
+/** Colors a marker, sensor or missile (shared by the schemes that draw these before their own rules). */
+function markerSensorMissileColor(cd: Float32Array, pd: Int8Array, i: number, flags: number): void {
+  if (flags & ObjFlags.IS_MARKER) {
+    writeColor(cd, pd, i, 1, 0, 0, 1, PICKABLE_NO);
+  } else if (flags & ObjFlags.IS_SENSOR) {
+    writeColorArr(cd, pd, i, colorTheme.sensor ?? [0, 0, 1, 1], PICKABLE_YES);
+  } else {
+    missileColor(cd, pd, i);
+  }
+}
+
 /** Colors objects by their TLE confidence level (high, medium, low). */
 function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   if (!catalogData) {
@@ -1239,35 +1257,19 @@ function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   }
 
   if (flags & (ObjFlags.IS_MARKER | ObjFlags.IS_SENSOR | ObjFlags.IS_MISSILE)) {
-    if (flags & ObjFlags.IS_MARKER) {
-      writeColor(cd, pd, i, 1, 0, 0, 1, PICKABLE_NO);
-    } else if (flags & ObjFlags.IS_SENSOR) {
-      writeColorArr(cd, pd, i, colorTheme.sensor ?? [0, 0, 1, 1], PICKABLE_YES);
-    } else {
-      missileColor(cd, pd, i);
-    }
+    markerSensorMissileColor(cd, pd, i, flags);
 
     return;
   }
 
   const conf = catalogData.tle1Confidence[i];
+  const rank = conf >= CONFIDENCE_THRESHOLDS.high ? 2 : conf >= CONFIDENCE_THRESHOLDS.medium ? 1 : 0;
+  const key = CONFIDENCE_KEYS_BY_RANK[rank];
 
-  if (conf >= 7) {
-    if (objectTypeFlags.confidenceHi === false) {
-      writeDeselected(cd, pd, i);
-    } else {
-      writeColorArr(cd, pd, i, colorTheme.confidenceHi ?? [0, 1, 0, 1], PICKABLE_YES);
-    }
-  } else if (conf >= 4) {
-    if (objectTypeFlags.confidenceMed === false) {
-      writeDeselected(cd, pd, i);
-    } else {
-      writeColorArr(cd, pd, i, colorTheme.confidenceMed ?? [1, 1, 0, 1], PICKABLE_YES);
-    }
-  } else if (objectTypeFlags.confidenceLow === false) {
+  if (objectTypeFlags[key] === false) {
     writeDeselected(cd, pd, i);
   } else {
-    writeColorArr(cd, pd, i, colorTheme.confidenceLow ?? [1, 0, 0, 1], PICKABLE_YES);
+    writeColorArr(cd, pd, i, colorTheme[key] ?? CONFIDENCE_DEFAULT_COLORS[rank], PICKABLE_YES);
   }
 }
 

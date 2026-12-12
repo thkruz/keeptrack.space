@@ -51,6 +51,10 @@ export abstract class UrlManager {
     UrlManager.historySink_ = sink;
   }
 
+  private static getHistory_(): UrlHistorySink {
+    return UrlManager.historySink_ ?? window.history;
+  }
+
   private static getLocation_(): UrlLocationSource {
     return UrlManager.locationSource_ ?? window.location;
   }
@@ -647,7 +651,7 @@ export abstract class UrlManager {
       setTimeout(() => {
         // Find any # in the URL and replace it with an empty string
         url = url.replace(/#/gu, '');
-        (UrlManager.historySink_ ?? window.history).replaceState(null, '', url);
+        UrlManager.getHistory_().replaceState(null, '', url);
       }, 100);
     }
   }

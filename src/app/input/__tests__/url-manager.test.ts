@@ -148,9 +148,9 @@ describe('UrlManager_class', () => {
     const toast = vi.fn();
 
     document.body.innerHTML =
-      '<select id="ms-type"><option value="2">2</option></select>' +
-      '<select id="ms-attacker"><option value="5">5</option></select>' +
-      '<select id="ms-target"><option value="9">9</option></select><button id="missile"></button>';
+      '<select id="ms-type"><option value="" selected></option><option value="2">2</option></select>' +
+      '<select id="ms-attacker"><option value="" selected></option><option value="5">5</option></select>' +
+      '<select id="ms-target"><option value="" selected></option><option value="9">9</option></select><button id="missile"></button>';
     const click = vi.fn();
 
     document.getElementById('missile')!.addEventListener('click', click);

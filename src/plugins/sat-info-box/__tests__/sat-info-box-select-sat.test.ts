@@ -137,4 +137,86 @@ describe('SatInfoBox selectSat_ and search box offset', () => {
       expect(bottom()).toBe('0px');
     });
   });
+
+  describe('observeBoxHeight_', () => {
+    type Cb = (entries: unknown[]) => void;
+    let cb: Cb | null;
+    let disconnect: ReturnType<typeof vi.fn>;
+    const bottom = () => (document.getElementById('search-results') as HTMLElement).style.getPropertyValue('--search-box-bottom');
+
+    beforeEach(() => {
+      cb = null;
+      disconnect = vi.fn();
+      (SatInfoBox as any).observedBoxHeight_ = null;
+      (SatInfoBox as any).boxResizeObserver_ = null;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(c: Cb) {
+            cb = c;
+          }
+          observe = vi.fn();
+          disconnect = disconnect;
+        }
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      (SatInfoBox as any).observedBoxHeight_ = null;
+      (SatInfoBox as any).boxResizeObserver_ = null;
+    });
+
+    it('falls back to a layout read before the observer reports', () => {
+      ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
+      vi.spyOn(document.getElementById('sat-infobox')!, 'getBoundingClientRect').mockReturnValue({ height: 90 } as DOMRect);
+
+      (SatInfoBox as any).observeBoxHeight_();
+      (SatInfoBox as any).syncSearchBoxBottom_();
+
+      expect(bottom()).toBe('90px');
+    });
+
+    it('stores the reported border box height and re-syncs', () => {
+      ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
+      (SatInfoBox as any).observeBoxHeight_();
+
+      cb!([{ borderBoxSize: [{ blockSize: 240 }], contentRect: { height: 1 } }]);
+
+      expect((SatInfoBox as any).observedBoxHeight_).toBe(240);
+      expect(bottom()).toBe('240px');
+    });
+
+    it('uses the content rect when no border box size is given, and the last entry', () => {
+      ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
+      (SatInfoBox as any).observeBoxHeight_();
+
+      cb!([{ contentRect: { height: 10 } }, { contentRect: { height: 75 } }]);
+
+      expect(bottom()).toBe('75px');
+    });
+
+    it('disconnects the previous observer when called again', () => {
+      (SatInfoBox as any).observeBoxHeight_();
+      (SatInfoBox as any).observeBoxHeight_();
+
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing without ResizeObserver', () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+
+      (SatInfoBox as any).observeBoxHeight_();
+
+      expect((SatInfoBox as any).boxResizeObserver_).toBeNull();
+    });
+
+    it('does nothing when the box is missing', () => {
+      document.getElementById('sat-infobox')!.remove();
+
+      (SatInfoBox as any).observeBoxHeight_();
+
+      expect(cb).toBeNull();
+    });
+  });
 });

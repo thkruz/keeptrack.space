@@ -6,6 +6,7 @@
   "scripts/gates/lib/covmap.test.ts",
   "scripts/gates/lib/gates-lib.test.ts",
   "scripts/gates/lib/mutants.test.ts",
+  "scripts/gates/lib/process-tools.test.ts",
   "scripts/gates/ui/__tests__/checks.test.ts",
   "scripts/plugin/__tests__/add-local.test.ts",
   "scripts/plugin/__tests__/import-policy.test.ts",

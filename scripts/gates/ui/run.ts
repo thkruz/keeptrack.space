@@ -7,7 +7,8 @@
  *
  * Locale `pseudo` is English with every text node padded 40 percent (check F). Output: .metrics/ui/<viewport>-<locale>.json.
  */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { stopGateProcess } from '../lib/process-tools';
+import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,10 +41,10 @@ const log = (m: string): void => {
 };
 
 const startServer = async (): Promise<ChildProcess> => {
-  const child = spawn('pnpm', ['exec', 'tsx', 'build/dev-server.ts', '--static'], {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'build/dev-server.ts', '--static'], {
     cwd: ROOT,
     env: { ...process.env, KEEPTRACK_DEV_PORT: String(PORT) },
-    shell: true,
+    detached: process.platform !== 'win32',
     windowsHide: true,
     stdio: 'ignore',
   });
@@ -58,13 +59,8 @@ const startServer = async (): Promise<ChildProcess> => {
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 1000));
   }
+  stopGateProcess(child);
   throw new Error('static server did not start');
-};
-
-const stopServer = (child: ChildProcess): void => {
-  if (child.pid) {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  }
 };
 
 const loadAxe = async (): Promise<(new (a: { page: Page }) => { include(s: string): unknown; analyze(): Promise<{ violations: AxeViolation[] }> }) | null> => {
@@ -262,7 +258,7 @@ const main = async (): Promise<void> => {
     }
   } finally {
     await browser.close();
-    stopServer(server);
+    stopGateProcess(server);
   }
   fs.writeFileSync(path.join(OUT, 'mutations.json'), JSON.stringify(mutationResults, null, 1));
   const missed = Object.values(mutationResults).flat().filter((r) => !r.detected);

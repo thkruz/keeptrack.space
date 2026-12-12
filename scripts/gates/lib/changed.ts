@@ -7,6 +7,7 @@
  * merge-base of its HEAD with its own origin/develop (or origin/main, origin/HEAD,
  * whichever exists first). `--base` applies to the superproject only.
  */
+import { gitExecutable } from './process-tools';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ export interface LineRange { start: number; end: number }
 export type ChangedMap = Map<string, LineRange[]>;
 
 function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  return execFileSync(gitExecutable(), args, { cwd, encoding: 'utf-8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 }
 
 function tryGit(cwd: string, args: string[]): string | null {

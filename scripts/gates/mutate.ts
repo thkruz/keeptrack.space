@@ -10,6 +10,7 @@
  * that overlay text for the one target module (env KT_MUTATE_TARGET / KT_MUTATE_OVERLAY).
  * Exit code 0 on survivors always (baseline); a killed run, a timeout and a failed transform all count as killed.
  */
+import { gitExecutable, stopGateProcess } from './lib/process-tools';
 import { compareStrings } from './lib/compare-strings';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,7 +66,7 @@ function orderFiles(files: string[], base: string): string[] {
   const last = new Map<string, number>();
 
   try {
-    const out = execFileSync('git', ['log', '--name-only', '--format=@%ct', '-n', '4000'], { cwd: REPO_ROOT, encoding: 'utf-8', maxBuffer: 1 << 28 });
+    const out = execFileSync(gitExecutable(), ['log', '--name-only', '--format=@%ct', '-n', '4000'], { cwd: REPO_ROOT, encoding: 'utf-8', maxBuffer: 1 << 28 });
     let ts = 0;
 
     for (const line of out.split('\n')) {
@@ -113,7 +114,7 @@ function runVitest(tests: string[], testsFile: string, target: string, overlay: 
     const args = ['node_modules/vitest/vitest.mjs', 'run', '--config', CONFIG, '--bail=1', '--reporter=dot', '--coverage.enabled=false'];
     const s = Date.now();
     const child = spawn(process.execPath, args, {
-      cwd: REPO_ROOT, windowsHide: true,
+      cwd: REPO_ROOT, detached: process.platform !== 'win32', windowsHide: true,
       env: {
         ...process.env, KT_MUTATE_TARGET: target, KT_MUTATE_OVERLAY: overlay, KT_MUTATE_TESTS: testsFile,
         KT_MUTATE_FORKS: String(o.forks), KT_MUTATE_ISOLATE: o.isolate ? '1' : '0', NO_COLOR: '1',
@@ -129,9 +130,7 @@ function runVitest(tests: string[], testsFile: string, target: string, overlay: 
     child.stderr.on('data', add);
     const timer = setTimeout(() => {
       timedOut = true;
-      if (child.pid) {
-        try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); }
-      }
+      stopGateProcess(child);
     }, timeoutMs);
 
     child.on('close', (code) => {
@@ -516,11 +515,9 @@ async function buildCovmap(flags: Flags, head: string): Promise<void> {
     const s = Date.now();
 
     await new Promise<void>((resolve) => {
-      const child = spawn(process.execPath, args, { cwd: REPO_ROOT, windowsHide: true, stdio: 'ignore', env: { ...process.env, KT_MUTATE_TESTS: tf, KT_MUTATE_FORKS: '1', KT_MUTATE_ISOLATE: '1', NO_COLOR: '1' } });
+      const child = spawn(process.execPath, args, { cwd: REPO_ROOT, detached: process.platform !== 'win32', windowsHide: true, stdio: 'ignore', env: { ...process.env, KT_MUTATE_TESTS: tf, KT_MUTATE_FORKS: '1', KT_MUTATE_ISOLATE: '1', NO_COLOR: '1' } });
       const timer = setTimeout(() => {
-        if (child.pid) {
-          try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); }
-        }
+        stopGateProcess(child);
       }, 10 * 60_000);
 
       child.on('close', () => {

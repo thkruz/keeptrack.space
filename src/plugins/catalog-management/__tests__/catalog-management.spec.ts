@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('CatalogManagement Plugin', () => {
@@ -15,18 +16,8 @@ test.describe('CatalogManagement Plugin', () => {
     await expect(bottomIcon).toBeAttached();
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
-    // Open drawer and find item in the TOOLS group (mode-6)
-    await page.locator('#drawer-hamburger').click();
-
-    const toolsGroup = page.locator('.drawer-group[data-group-key="mode-6"]');
-    const groupItems = toolsGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await toolsGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="catalog-management-icon"]');
+    // Open drawer and find item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'catalog-management-icon');
 
     await expect(drawerItem).toBeVisible();
 

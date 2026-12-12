@@ -1,17 +1,18 @@
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { mat4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
-import { PluginRegistry } from '../core/plugin-registry';
+import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
-import type { KeepTrackPlugin } from '../plugins/base-plugin';
 import { RADIUS_OF_EARTH } from '../utils/constants';
 import { glsl } from '../utils/development/formatter';
 import { CounterStage, FrameProfiler } from '../utils/frame-profiler';
+import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
+import { WGS84_GLSL } from './shaders/wgs84-glsl';
 import { WebGlProgramHelper } from './webgl-program';
-
 /* eslint-disable camelcase */
 /**
  * Characters available in the glyph atlas.
@@ -105,13 +106,11 @@ export const buildObjectLabelSpecs = (entries: ObjectLabelEntry[]): ExtraLabelSp
  * position buffer was crunched at (the shader subtracts that GMST again, or rotates by the delta on the globe).
  */
 export const groundPointEci = (latDeg: number, lonDeg: number, altKm: number, gmst: number, out: [number, number, number] = [0, 0, 0]): [number, number, number] => {
-  const lat = (latDeg * Math.PI) / 180;
-  const lon = (lonDeg * Math.PI) / 180 + gmst;
-  const r = RADIUS_OF_EARTH + altKm;
+  const eci = llaDegToEciWgs84(latDeg, lonDeg, altKm, gmst);
 
-  out[0] = r * Math.cos(lat) * Math.cos(lon);
-  out[1] = r * Math.cos(lat) * Math.sin(lon);
-  out[2] = r * Math.sin(lat);
+  out[0] = eci.x;
+  out[1] = eci.y;
+  out[2] = eci.z;
 
   return out;
 };
@@ -348,12 +347,11 @@ export class SatLabelManager {
     const entries: ObjectLabelEntry[] = [];
 
     if (settingsManager.isShowObjectLabels) {
-      const select = PluginRegistry.getPlugin(SelectSatManager);
       const objectCache = ServiceLocator.getCatalogManager()?.objectCache ?? [];
       const nameOf = (id: number): string => (objectCache[id] as { name?: string } | undefined)?.name ?? '';
-      const primary = Number(select?.selectedSat ?? -1);
-      const secondary = Number(select?.secondarySat ?? -1);
-      const watch = PluginRegistry.getPluginByName<KeepTrackPlugin & { watchlistList?: { id: number }[] }>('WatchlistPlugin')?.watchlistList ?? [];
+      const primary = FocusTarget.getInstance().primaryId;
+      const secondary = FocusTarget.getInstance().secondaryId;
+      const watch = FeatureProviders.watchedObjects?.entries ?? [];
 
       entries.push({ satId: primary, name: nameOf(primary), role: 'primary' });
       entries.push({ satId: secondary, name: nameOf(secondary), role: 'secondary' });
@@ -636,6 +634,7 @@ export class SatLabelManager {
 
     const vertShader = glsl`#version 300 es
       precision highp float;
+    ${WGS84_GLSL}
 
       // Per-vertex (unit quad: 2 triangles)
       in vec2 a_quadVertex;
@@ -676,7 +675,7 @@ export class SatLabelManager {
             }
             float lon = atan(eciPos.y, eciPos.x) - u_gmst;
             lon = mod(lon + PI, 2.0 * PI) - PI;
-            float lat = atan(eciPos.z, length(eciPos.xy));
+            float lat = geodeticLatitude(eciPos);
             float alt = eciDist - u_earthRadius;
             vec3 flatPos = vec3(lon * u_earthRadius, lat * u_earthRadius, alt * 0.001);
 

@@ -1,30 +1,32 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, Satellite } from '@ootk/src/main';
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type IScenarioCapable,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  refreshMaterialSelect,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import streamPng from '@public/img/icons/stream.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { BaseObject, Satellite } from 'ootk';
 import {
   BREAKUP_PRESETS,
   BreakupRawForm,
@@ -41,9 +43,15 @@ import {
   gaussianSigmas,
   getBreakupPreset,
   parseBreakupParams,
+  type SerializedBreakup,
 } from './breakup-core';
-import { clearBreakupPieces, runBreakup } from './breakup-runner';
+import { type BreakupRunResult, clearBreakupPieces, runBreakup } from './breakup-runner';
 import './breakup.css';
+
+/** The slice of a saved scenario Breakup owns. */
+export interface BreakupScenarioState {
+  breakups?: SerializedBreakup[];
+}
 
 export interface BreakupParams {
   satId: number | null;
@@ -69,24 +77,81 @@ interface BreakupUndoState {
   priorSearchLimit: number;
 }
 
-export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
+export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, IScenarioCapable<BreakupScenarioState> {
   readonly id = 'Breakup';
-  dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
   private static readonly DEFAULT_START_NUM = 90000;
 
   lastBreakupParams: BreakupParams | null = null;
+
+  readonly scenarioKeys = ['breakups'] as const;
+
+  captureScenario(): BreakupScenarioState {
+    const params = this.lastBreakupParams;
+
+    if (!params) {
+      return {};
+    }
+    const parentSat = keepTrackApi.getCatalogManager().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
+
+    if (!parentSat?.sccNum) {
+      return {};
+    }
+
+    return {
+      breakups: [
+        {
+          parentSccNum: parentSat.sccNum,
+          breakupCount: params.breakupCount,
+          radialDeltaV: params.radialDeltaV,
+          inTrackDeltaV: params.inTrackDeltaV,
+          crossTrackDeltaV: params.crossTrackDeltaV,
+          startNum: params.startNum,
+          frame: params.frame,
+          model: params.model,
+          meanSpeed: params.meanSpeed,
+          maxTotalSpeed: params.maxTotalSpeed,
+        },
+      ],
+    };
+  }
+
+  /** Store the saved parameters for re-generation; the breakup itself runs only when the user asks. */
+  restoreScenario(state: BreakupScenarioState, warnings: string[]): void {
+    const catalogManager = keepTrackApi.getCatalogManager();
+
+    for (const b of state.breakups ?? []) {
+      const satId = catalogManager.sccNum2Id(b.parentSccNum);
+
+      if (satId === null) {
+        warnings.push(t7e('plugins.Breakup.restoreMsgs.parentNotFound').replace('{sccNum}', b.parentSccNum));
+        continue;
+      }
+
+      this.lastBreakupParams = {
+        satId,
+        breakupCount: b.breakupCount,
+        // Newer scenarios carry delta-V spreads; legacy ones only had element
+        // variations, which the deltaV model no longer uses (default to 0).
+        radialDeltaV: b.radialDeltaV ?? 0,
+        inTrackDeltaV: b.inTrackDeltaV ?? 0,
+        crossTrackDeltaV: b.crossTrackDeltaV ?? 0,
+        startNum: b.startNum,
+        // Frame / dispersion model arrived later; older scenarios fall back to RTN Gaussian, no cap.
+        frame: b.frame ?? DEFAULT_DELTA_V_FRAME,
+        model: b.model ?? DEFAULT_DISPERSION_MODEL,
+        meanSpeed: b.meanSpeed ?? 0,
+        maxTotalSpeed: b.maxTotalSpeed ?? 0,
+      };
+      warnings.push(t7e('plugins.Breakup.restoreMsgs.restored'));
+    }
+  }
   /** State needed to undo the most recent breakup; null when nothing to clear. */
   private lastBreakup_: BreakupUndoState | null = null;
 
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
 
   // =========================================================================
   // Composition-based configuration methods
@@ -106,7 +171,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
    * Called when the bottom icon is clicked.
    */
   onBottomIconClick(): void {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     // Reject anything that isn't a true TLE-backed Satellite (e.g. OemSatellite returns
     // true from isSatellite() but has no tle1/tle2/satrec, which would blow up the
@@ -319,7 +384,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
 
   /** Disabled with a selection that has no TLE (OEM object, sensor, launch site...): say what to select. */
   getDisabledReason(): string | null {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     if (obj && !(obj instanceof Satellite)) {
       return t7e('pluginDrawer.reasonSelectTleSatellite');
@@ -389,7 +454,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     if (!this.isMenuButtonActive) {
       return;
     }
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     if (!obj?.isSatellite()) {
       return;
@@ -397,10 +462,65 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     (<HTMLInputElement>getEl('hc-scc')).value = (obj as Satellite).sccNum;
   }
 
-  // eslint-disable-next-line max-statements
+  /** Warns about a failed run; returns true when onSubmit_ must stop. */
+  private static reportRunFailure_(result: BreakupRunResult, breakupCount: number): boolean {
+    if (result.error === 'noFreeSlots') {
+      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.NoFreeSlots' as Parameters<typeof t7e>[0]).replace('{count}', breakupCount.toString()));
+
+      return true;
+    }
+
+    if (result.error === 'invalidSlotRange') {
+      errorManagerInstance.warn(
+        t7e('plugins.Breakup.errorMsgs.InvalidSlotRange')
+          .replace('{start}', CatalogManager.ANALYST_START_ID.toString())
+          .replace('{end}', (CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
+      );
+
+      return true;
+    }
+
+    if (result.createdIds.length === 0) {
+      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.ErrorCreatingBreakup'));
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /** No silent caps: tell the user when fragments were dropped because they reentered or failed. */
+  private static toastDroppedFragments_(result: BreakupRunResult): void {
+    if (result.reenteredCount > 0) {
+      keepTrackApi
+        .getUiManager()
+        .toast(t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()), ToastMsgType.caution);
+    }
+    if (result.failedCount > 0) {
+      keepTrackApi
+        .getUiManager()
+        .toast(t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()), ToastMsgType.caution);
+    }
+  }
+
+  /** Raises the search limit so every piece is listed, and remembers the pieces so Clear can undo them. */
+  private recordBreakup_(result: BreakupRunResult, breakupCount: number): void {
+    const priorSearchLimit = settingsManager.searchLimit;
+
+    if (breakupCount > settingsManager.searchLimit) {
+      settingsManager.searchLimit = breakupCount;
+    }
+
+    this.lastBreakup_ = {
+      pieceIds: result.createdIds,
+      priorSearchLimit,
+    };
+    this.updateClearButton_();
+  }
+
   private onSubmit_(): void {
-    const timeManager = ServiceLocator.getTimeManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const timeManager = keepTrackApi.getTimeManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const { simulationTimeObj } = timeManager;
 
     const { satId, startNumWasInvalid, ...variation } = Breakup.getFormData_(catalogManagerInstance);
@@ -423,7 +543,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
       return;
     }
 
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
     // The breakup happens at the parent's exact position/velocity at the current sim
     // time. The catalog-facing orchestration lives in runBreakup so other plugins
@@ -432,53 +552,13 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     // active analyst object, or an id another tool reserved, is skipped.
     const result = runBreakup(mainsat, variation, simulationTimeObj, undefined, { reusableIds: this.lastBreakup_?.pieceIds });
 
-    if (result.error === 'noFreeSlots') {
-      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.NoFreeSlots' as Parameters<typeof t7e>[0]).replace('{count}', breakupCount.toString()));
-
+    if (Breakup.reportRunFailure_(result, breakupCount)) {
       return;
     }
 
-    if (result.error === 'invalidSlotRange') {
-      errorManagerInstance.warn(
-        t7e('plugins.Breakup.errorMsgs.InvalidSlotRange')
-          .replace('{start}', CatalogManager.ANALYST_START_ID.toString())
-          .replace('{end}', (CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
-      );
+    Breakup.toastDroppedFragments_(result);
 
-      return;
-    }
-
-    if (result.createdIds.length === 0) {
-      errorManagerInstance.warn(t7e('plugins.Breakup.errorMsgs.ErrorCreatingBreakup'));
-
-      return;
-    }
-
-    // No silent caps: tell the user when fragments were dropped because they reentered.
-    if (result.reenteredCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsReentered' as Parameters<typeof t7e>[0]).replace('{count}', result.reenteredCount.toString()),
-        ToastMsgType.caution
-      );
-    }
-    if (result.failedCount > 0) {
-      ServiceLocator.getUiManager().toast(
-        t7e('plugins.Breakup.toasts.fragmentsFailed' as Parameters<typeof t7e>[0]).replace('{count}', result.failedCount.toString()),
-        ToastMsgType.caution
-      );
-    }
-
-    const priorSearchLimit = settingsManager.searchLimit;
-
-    if (breakupCount > settingsManager.searchLimit) {
-      settingsManager.searchLimit = breakupCount;
-    }
-
-    this.lastBreakup_ = {
-      pieceIds: result.createdIds,
-      priorSearchLimit,
-    };
-    this.updateClearButton_();
+    this.recordBreakup_(result, breakupCount);
 
     /*
      * Pieces changed type (PAYLOAD analyst slot → DEBRIS) and active flag in
@@ -486,7 +566,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
      * snapshot taken at init. Without this nudge they'd keep rendering as
      * orange "inactive payloads" in the Celestrak scheme.
      */
-    ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+    keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
 
     /*
      * Search immediately. Each piece's render-buffer position was seeded
@@ -495,7 +575,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
      * wait on the async position cruncher (the old waitForCruncher approach was
      * racy and showed nothing until a manual re-search). Same pattern as create-sat.
      */
-    ServiceLocator.getUiManager().doSearch(`${mainsat.sccNum},Breakup Piece`);
+    keepTrackApi.getUiManager().doSearch(`${mainsat.sccNum},Breakup Piece`);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: mainsat.id });
   }
 
@@ -517,9 +597,9 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     this.lastBreakup_ = null;
     this.updateClearButton_();
 
-    ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
-    ServiceLocator.getUiManager().doSearch('');
-    ServiceLocator.getUiManager().toast(t7e('plugins.Breakup.toasts.cleared' as Parameters<typeof t7e>[0]), ToastMsgType.normal);
+    keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
+    keepTrackApi.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().toast(t7e('plugins.Breakup.toasts.cleared' as Parameters<typeof t7e>[0]), ToastMsgType.normal);
   }
 
   /**
@@ -581,15 +661,8 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     }
   }
 
-  /**
-   * Label the three axis inputs for the current frame and model (or swap them
-   * for the single mean-speed input), and refresh the live statistics readout.
-   */
-  private updateDispersionUi_(): void {
-    const l = (key: string) => t7e(`plugins.Breakup.labels.${key}` as Parameters<typeof t7e>[0]);
-    const { params } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
-    const frame = params.frame ?? DEFAULT_DELTA_V_FRAME;
-    const model = params.model ?? DEFAULT_DISPERSION_MODEL;
+  /** Show the three axis inputs or the single mean-speed input, and set the shared unit caption. */
+  private static applyAxisLayout_(model: string, l: (key: string) => string): void {
     const isMaxwellian = model === 'maxwellian';
     const axes = getEl('hc-dv-axes', true);
     const meanRow = getEl('hc-dv-mean-row', true);
@@ -605,7 +678,10 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
     if (unitCaption) {
       unitCaption.textContent = l('axesCaption').replace('{unit}', l(model === 'uniform' ? 'unitMax' : 'unitSigma'));
     }
+  }
 
+  /** Label the three axis inputs and set their tooltips for the frame and model. */
+  private static labelAxisInputs_(frame: string, model: string, l: (key: string) => string): void {
     const slots: [string, string][] = [
       ['hc-dv-radial', 'axis1'],
       ['hc-dv-intrack', 'axis2'],
@@ -620,6 +696,19 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable {
       }
       getEl(inputId, true)?.setAttribute('kt-tooltip', `${l(`${slot}_${frame}_tooltip`)}<br />${l(`unitTooltip_${model}`)}`);
     }
+  }
+
+  /**
+   * Label the three axis inputs for the current frame and model (or swap them
+   * for the single mean-speed input), and refresh the live statistics readout.
+   */
+  private updateDispersionUi_(): void {
+    const l = (key: string) => t7e(`plugins.Breakup.labels.${key}` as Parameters<typeof t7e>[0]);
+    const { params } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
+    const frame = params.frame ?? DEFAULT_DELTA_V_FRAME;
+    const model = params.model ?? DEFAULT_DISPERSION_MODEL;
+    Breakup.applyAxisLayout_(model, l);
+    Breakup.labelAxisInputs_(frame, model, l);
 
     this.updateStatsReadout_(params);
   }

@@ -1,15 +1,15 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { EciArr3 } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { Satellite } from '@ootk/src/main';
 import { vec3, vec4 } from 'gl-matrix';
 import { Line, LineDescription } from './line';
 
 export class SatToRefLine extends Line {
-  private sat: Satellite | OemSatellite;
+  private sat: Satellite | OemObject;
   private ref2_: vec3;
 
-  constructor(sat: Satellite | OemSatellite, ref2: vec3, color: vec4) {
+  constructor(sat: Satellite | OemObject, ref2: vec3, color: vec4) {
     super();
     this.sat = sat;
     this.ref2_ = ref2;

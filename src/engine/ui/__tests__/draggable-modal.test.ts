@@ -208,3 +208,22 @@ describe('DraggableModal viewport resize', () => {
     Reflect.deleteProperty(window, 'innerHeight');
   });
 });
+
+describe('DraggableModal open', () => {
+  it('runs the callback once the modal is shown and sized, and reopening reuses the markup', () => {
+    setupStandardEnvironment();
+    const dialog = new InputDialog();
+    const seen: string[] = [];
+
+    dialog.open(() => {
+      seen.push(document.getElementById('qa-input-dialog-container')?.style.display ?? 'missing');
+      seen.push(document.getElementById('qa-input-dialog')?.style.width ?? 'missing');
+    });
+    expect(seen).toEqual(['block', '300px']);
+    dialog.close();
+    dialog.open();
+    expect(document.querySelectorAll('#qa-input-dialog-container')).toHaveLength(1);
+    expect(document.getElementById('qa-input-dialog-container')?.style.display).toBe('block');
+    dialog.close();
+  });
+});

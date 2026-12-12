@@ -1,15 +1,15 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { Satellite } from '@ootk/src/main';
 import { CelestialBody } from '../draw-manager/celestial-bodies/celestial-body';
 import { Line, LineColors, LineDescription } from './line';
 
 export class SatToCelestialBodyLine extends Line {
-  private readonly sat: Satellite | OemSatellite;
+  private readonly sat: Satellite | OemObject;
   private readonly body: SolarBody;
 
-  constructor(sat: Satellite | OemSatellite, body: SolarBody) {
+  constructor(sat: Satellite | OemObject, body: SolarBody) {
     super();
     this.sat = sat;
     this.body = body;

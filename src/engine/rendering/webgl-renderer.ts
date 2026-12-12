@@ -1,18 +1,17 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import type { EngineSettings } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { getContainerRoot } from '@engine/core/host';
 import { BaseObject, CatalogSource, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Satellite, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec2, vec4 } from 'gl-matrix';
-import { GroupType } from '../../app/data/object-group';
-import { SettingsManager } from '../../settings/settings';
-import { SatLabelMode } from '../../settings/ui-settings';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
+import { FeatureProviders } from '../core/feature-providers';
 import { GetSatType } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
+import { GroupType, SatLabelMode } from '../core/leaf-types';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -21,17 +20,16 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
+import { eciToFlatMapPosition } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
-import { Sun } from './draw-manager/sun';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
-
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
-  private settings_: SettingsManager;
+  private settings_: EngineSettings;
   isContextLost = false;
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
@@ -69,7 +67,6 @@ export class WebGLRenderer {
    */
   shouldRenderPicking = true;
 
-  private selectSatManager_: SelectSatManager;
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;
   /**
@@ -82,10 +79,10 @@ export class WebGLRenderer {
 
   static getCanvasInfo(): { vw: number; vh: number } {
     // Using minimum allows the canvas to be full screen without fighting with scrollbars
-    const cw = KeepTrack.getInstance().containerRoot?.clientWidth ?? document.documentElement.clientWidth ?? 0;
+    const cw = getContainerRoot()?.clientWidth ?? document.documentElement.clientWidth ?? 0;
     const iw = window.innerWidth || 0;
     const vw = Math.min.apply(null, [cw, iw].filter(Boolean));
-    const vh = Math.min(KeepTrack.getInstance().containerRoot?.clientHeight ?? document.documentElement.clientHeight ?? 0, window.innerHeight ?? 0);
+    const vh = Math.min(getContainerRoot()?.clientHeight ?? document.documentElement.clientHeight ?? 0, window.innerHeight ?? 0);
 
     return { vw, vh };
   }
@@ -273,9 +270,8 @@ export class WebGLRenderer {
   }
 
   // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync setup throws (ServiceLocator, plugin lookups) surfacing as rejections to awaiting callers
-  async init(settings: SettingsManager): Promise<void> {
+  async init(settings: EngineSettings): Promise<void> {
     this.settings_ = settings;
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     ServiceLocator.getHoverManager()?.init();
     this.startWithOrbits();
@@ -313,16 +309,16 @@ export class WebGLRenderer {
   orbitsAbove() {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const watchlistPluginInstance = PluginRegistry.getPlugin(WatchlistPlugin);
+    const watchedObjects = FeatureProviders.watchedObjects;
     const cameraType = ServiceLocator.getMainCamera().cameraType;
     const labelMode = settingsManager.satLabelMode;
-    const hasWatchlistSats = (watchlistPluginInstance?.watchlistList?.length ?? 0) > 0;
+    const hasWatchlistSats = (watchedObjects?.entries.length ?? 0) > 0;
 
     const shouldEnter =
       cameraType === CameraType.ASTRONOMY ||
       cameraType === CameraType.PLANETARIUM ||
       cameraType === CameraType.FLAT_MAP ||
-      watchlistPluginInstance?.hasAnyInView() ||
+      watchedObjects?.hasAnyInView() ||
       (labelMode !== SatLabelMode.OFF && hasWatchlistSats);
 
     if (!shouldEnter) {
@@ -369,7 +365,7 @@ export class WebGLRenderer {
         cameraType !== CameraType.FLAT_MAP &&
         labelMode !== SatLabelMode.ALL &&
         labelMode !== SatLabelMode.FOV_ONLY &&
-        !watchlistPluginInstance?.hasAnyInView());
+        !watchedObjects?.hasAnyInView());
 
     if (shouldClearLabels) {
       ServiceLocator.getSatLabelManager()?.updateLabels([], []);
@@ -400,7 +396,7 @@ export class WebGLRenderer {
     const skipFovCheck = cameraType === CameraType.PLANETARIUM || cameraType === CameraType.FLAT_MAP || labelMode === SatLabelMode.ALL;
 
     if (skipFovCheck) {
-      watchlistPluginInstance?.watchlistList.forEach(({ id }) => {
+      watchedObjects?.entries.forEach(({ id }) => {
         if (visibleSatIds.length >= settingsManager.maxLabels) {
           return;
         }
@@ -426,7 +422,7 @@ export class WebGLRenderer {
         return;
       }
 
-      watchlistPluginInstance?.watchlistList.forEach(({ id }) => {
+      watchedObjects?.entries.forEach(({ id }) => {
         const obj = catalogManagerInstance.getObject(id, GetSatType.POSITION_ONLY) as Satellite;
 
         if (dotsManagerInstance.inViewData[id] === 0) {
@@ -462,6 +458,12 @@ export class WebGLRenderer {
     ServiceLocator.getSatLabelManager()?.updateLabels(visibleSatIds, labelTexts);
 
     this.satLabelModeLastTime_ = timeManagerInstance.realTime;
+  }
+
+  private static isOnScreen_(pos: { x: number; y: number; z: number }, isFlatMap: boolean): boolean {
+    const isInsideViewport = pos.x >= 0 && pos.y >= 0;
+
+    return isFlatMap ? isInsideViewport : isInsideViewport && pos.z >= 0 && pos.z <= 1;
   }
 
   getScreenCoords(obj: BaseObject): {
@@ -501,21 +503,7 @@ export class WebGLRenderer {
 
           return screenPos;
         }
-        const gmst = ServiceLocator.getTimeManager().gmst;
-        let lon = Math.atan2(py, px) - gmst;
-
-        lon = ((((lon + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
-        const lat = Math.atan2(pz, Math.sqrt(px * px + py * py));
-        const alt = eciDist - RADIUS_OF_EARTH;
-
-        px = lon * RADIUS_OF_EARTH;
-        py = lat * RADIUS_OF_EARTH;
-        pz = alt * 0.001;
-
-        // Wrap X to nearest copy of camera center (matches shader logic)
-        const mapW = 2 * Math.PI * RADIUS_OF_EARTH;
-
-        px = mainCamera.flatMapPanX + ((((px - mainCamera.flatMapPanX + mapW * 0.5) % mapW) + mapW) % mapW) - mapW * 0.5;
+        [px, py, pz] = eciToFlatMapPosition(px, py, pz, ServiceLocator.getTimeManager().gmst, RADIUS_OF_EARTH, mainCamera.flatMapPanX);
       }
 
       const posVec4 = <[number, number, number, number]>vec4.fromValues(px, py, pz, 1);
@@ -533,11 +521,7 @@ export class WebGLRenderer {
       // In flat map (ortho) mode the z check is meaningless: the ortho projection maps
       // the tiny positive z (altitude above the map plane) to a slightly negative NDC z,
       // which would always fail the z >= 0 test meant for perspective projections.
-      if (mainCamera.cameraType === CameraType.FLAT_MAP) {
-        screenPos.error = !(screenPos.x >= 0 && screenPos.y >= 0);
-      } else {
-        screenPos.error = !(screenPos.x >= 0 && screenPos.y >= 0 && screenPos.z >= 0 && screenPos.z <= 1);
-      }
+      screenPos.error = !WebGLRenderer.isOnScreen_(screenPos, mainCamera.cameraType === CameraType.FLAT_MAP);
     } catch {
       screenPos.error = true;
     }
@@ -548,10 +532,7 @@ export class WebGLRenderer {
   resizeCanvas(isForcedResize = false) {
     const gl = this.gl;
 
-    // Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored.
-    if (this.isContextLost || gl?.isContextLost?.()) {
-      this.isResizePendingAfterContextRestore_ = true;
-
+    if (this.deferResizeIfContextLost_()) {
       return;
     }
 
@@ -577,51 +558,98 @@ export class WebGLRenderer {
      * (clamped to 3). High-DPR phones render at native resolution instead of
      * upscaling a 1/2–1/3 size buffer. CSS size is pinned so layout never moves.
      */
-    const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
-    const ratio = configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+    const ratio = WebGLRenderer.getBackingScale_();
     const bw = Math.round(vw * ratio);
     const bh = Math.round(vh * ratio);
 
-    // If taking a screenshot then resize no matter what to get high resolution
-    if (!isForcedResize && (gl.canvas.width !== bw || gl.canvas.height !== bh)) {
-      // If not autoresizing then don't do anything to the canvas
-      if (settingsManager.isAutoResizeCanvas) {
-        /*
-         * If this is a cellphone avoid the keyboard forcing resizes but
-         * always resize on rotation
-         */
-        const oldWidth = this.domElement.width;
-        const oldHeight = this.domElement.height;
-        /*
-         * Changes more than 35% of height but not due to rotation are likely the keyboard! Ignore them
-         * but make sure we have set this at least once to trigger
-         */
-        const isKeyboardOut = Math.abs((bw - oldWidth) / oldWidth) < 0.35 && Math.abs((bh - oldHeight) / oldHeight) > 0.35;
-
-        if (!settingsManager.isMobileModeEnabled || !isKeyboardOut || this.isRotationEvent_ || !ServiceLocator.getMainCamera().projectionMatrix) {
-          this.setCanvasSize(bh, bw);
-          if (ratio !== 1) {
-            this.domElement.style.width = `${vw}px`;
-            this.domElement.style.height = `${vh}px`;
-          }
-          this.isRotationEvent_ = false;
-        } else {
-          // No Canvas Change
-          return;
-        }
-      }
-    } else if (isForcedResize) {
-      if (!settingsManager.hiResHeight || !settingsManager.hiResWidth) {
-        settingsManager.hiResHeight = vh;
-        settingsManager.hiResWidth = vw;
-      }
-      this.setCanvasSize(settingsManager.hiResHeight, settingsManager.hiResWidth);
+    if (!this.applyCanvasSize_(isForcedResize, vw, vh, bw, bh, ratio)) {
+      return;
     }
 
     gl.viewport(0, 0, this.domElement.width, this.domElement.height);
     this.updatePMatrix();
     this.isPostProcessingResizeNeeded = true;
 
+    this.resizeDependentResources_();
+  }
+
+  /** Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored. */
+  private deferResizeIfContextLost_(): boolean {
+    if (this.isContextLost || this.gl?.isContextLost?.()) {
+      this.isResizePendingAfterContextRestore_ = true;
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /** Returns false when the resize must be abandoned (mobile keyboard). */
+  private applyCanvasSize_(isForcedResize: boolean, vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
+    // If taking a screenshot then resize no matter what to get high resolution
+    if (!isForcedResize && (this.gl.canvas.width !== bw || this.gl.canvas.height !== bh)) {
+      return this.resizeToContainer_(vw, vh, bw, bh, ratio);
+    }
+    if (isForcedResize) {
+      this.resizeToHiRes_(vw, vh);
+    }
+
+    return true;
+  }
+
+  /** Backing-store scale from settingsManager.canvasPixelRatio (see resizeCanvas). */
+  private static getBackingScale_(): number {
+    const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
+
+    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+  }
+
+  /**
+   * Resize the canvas to the container when auto resize is on. Returns false when the change
+   * looks like a mobile keyboard and the whole resize must be abandoned.
+   */
+  private resizeToContainer_(vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
+    // If not autoresizing then don't do anything to the canvas
+    if (!settingsManager.isAutoResizeCanvas) {
+      return true;
+    }
+
+    /*
+     * If this is a cellphone avoid the keyboard forcing resizes but
+     * always resize on rotation
+     */
+    const oldWidth = this.domElement.width;
+    const oldHeight = this.domElement.height;
+    /*
+     * Changes more than 35% of height but not due to rotation are likely the keyboard! Ignore them
+     * but make sure we have set this at least once to trigger
+     */
+    const isKeyboardOut = Math.abs((bw - oldWidth) / oldWidth) < 0.35 && Math.abs((bh - oldHeight) / oldHeight) > 0.35;
+
+    if (!settingsManager.isMobileModeEnabled || !isKeyboardOut || this.isRotationEvent_ || !ServiceLocator.getMainCamera().projectionMatrix) {
+      this.setCanvasSize(bh, bw);
+      if (ratio !== 1) {
+        this.domElement.style.width = `${vw}px`;
+        this.domElement.style.height = `${vh}px`;
+      }
+      this.isRotationEvent_ = false;
+
+      return true;
+    }
+
+    // No Canvas Change
+    return false;
+  }
+
+  private resizeToHiRes_(vw: number, vh: number): void {
+    if (!settingsManager.hiResHeight || !settingsManager.hiResWidth) {
+      settingsManager.hiResHeight = vh;
+      settingsManager.hiResWidth = vw;
+    }
+    this.setCanvasSize(settingsManager.hiResHeight, settingsManager.hiResWidth);
+  }
+
+  private resizeDependentResources_(): void {
     // Resize the GPU picker framebuffer to match the new canvas size. Wrap in try/catch
     // so a transient GL failure (observed during driver hiccups) only defers the resize
     // until context restore instead of aborting the rest of the resize path.
@@ -651,56 +679,32 @@ export class WebGLRenderer {
     } catch (error) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.godraysResizeFailed').replace('{error}', error instanceof Error ? error.message : String(error)));
     }
-  }
 
-  /**
-   * @deprecated
-   */
-  resizePostProcessingTexture(gl: WebGL2RenderingContext, sun: Sun, postProcessingManagerRef: PostProcessingManager): void {
-    if (typeof gl === 'undefined' || gl === null) {
-      throw new Error('gl is undefined or null');
+    // The scenery target's attachments follow the drawing-buffer size too (it also re-checks on every frame it starts).
+    try {
+      scene.sceneryTarget?.resize();
+    } catch {
+      // A failed reallocation leaves the target unallocated; the next frame retries or falls back to the plain path.
     }
-    if (typeof sun === 'undefined' || sun === null) {
-      throw new Error('sun is undefined or null');
-    }
-    if (typeof postProcessingManagerRef === 'undefined' || postProcessingManagerRef === null) {
-      throw new Error('postProcessingManager is undefined or null');
-    }
-
-    // Post Processing Texture Needs Scaled
-    ServiceLocator.getScene().godrays?.init(gl, sun);
-    postProcessingManagerRef.init(gl);
-
-    // Reset Flag now that textures are reinitialized
-    this.isPostProcessingResizeNeeded = false;
   }
 
   /**
    * Update the primary selected satellite
    */
   private updatePrimarySatellite_() {
-    if (!this.selectSatManager_) {
-      return;
-    }
-
-    // If this.selectedSat_.selectedSat has changed then select it
-    if (this.selectSatManager_?.selectedSat !== this.selectSatManager_?.lastSelectedSat()) {
-      errorManagerInstance.debug('selectedSat has changed');
-      // this.selectSatManager_.selectSat(this.selectSatManager_?.selectedSat);
-    }
-
     const sceneInstance = Scene.getInstance();
+    const primaryId = FocusTarget.getInstance().primaryId;
 
-    if (this.selectSatManager_?.primarySatObj.id !== -1) {
+    if (primaryId !== -1) {
       const timeManagerInstance = ServiceLocator.getTimeManager();
-      const primarySat = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.primarySatObj.id, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
+      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the shader's
       // (currentGmst - cruncherGmst) rotation; following the raw value centered the
       // camera off the dot during boost and snapped back once the missile climbed
       // past the ground-rotation radius. getRenderedPositionArray is a no-op above
       // that radius, so satellites are unaffected.
-      const renderedPos = ServiceLocator.getDotsManager().getRenderedPositionArray(this.selectSatManager_.primarySatObj.id);
+      const renderedPos = ServiceLocator.getDotsManager().getRenderedPositionArray(primaryId);
       const satelliteOffset = renderedPos.map((coord) => -coord);
 
       // Keep the followed object's .position on the rendered dot so snapToSat aims
@@ -751,14 +755,14 @@ export class WebGLRenderer {
   }
 
   private updateSecondarySatellite_() {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
+    const secondaryId = FocusTarget.getInstance().secondaryId;
 
-    if (!selectSatManager || selectSatManager.secondarySat === -1) {
+    if (secondaryId === -1) {
       return;
     }
 
     // Fetch with POSITION_ONLY so the position is current (same as primary)
-    const secondarySat = ServiceLocator.getCatalogManager().getObject(selectSatManager.secondarySat, GetSatType.POSITION_ONLY);
+    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, GetSatType.POSITION_ONLY);
 
     if (!secondarySat) {
       return;

@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('DopsPlugin', () => {
@@ -13,18 +14,8 @@ test.describe('DopsPlugin', () => {
     // Bottom icon should exist in the DOM
     await expect(bottomIcon).toBeAttached();
 
-    // Open drawer and find the DOPS item in the SENSORS group (mode-1)
-    await page.locator('#drawer-hamburger').click();
-
-    const sensorsGroup = page.locator('.drawer-group[data-group-key="mode-1"]');
-    const groupItems = sensorsGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await sensorsGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-dops"]');
+    // Open drawer and find the DOPS item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'menu-dops');
 
     await expect(drawerItem).toBeVisible();
 

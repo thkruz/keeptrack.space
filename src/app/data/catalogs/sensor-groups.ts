@@ -1,6 +1,6 @@
 import { apiFetch } from '@app/app/data/api-fetch';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import i18next from 'i18next';
 import { GROUND_STATION_GROUP_LIST } from './sensors/ground-stations';
 
@@ -33,7 +33,7 @@ export const fetchSensorGroups = async (): Promise<SensorGroup[]> => {
 };
 
 /**
- * @deprecated Migrate to fetchSensorGroups
+ * @deprecated Migrate to fetchSensorGroups. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696
  */
 export const sensorGroups: SensorGroup[] = [
   {

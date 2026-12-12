@@ -4,7 +4,7 @@
     "unknown": "Sconosciuto",
     "close": "Chiudi",
     "dock": "Aggancia",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Guida per questo menu",
     "download": "Scarica",
     "downloadNamed": "Scarica {name}",
     "loading": "Caricamento…"
@@ -114,7 +114,7 @@
       "satProcessFailed": "Impossibile elaborare il satellite: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satellite/i con sccNum esteso (7+ cifre) in questa esportazione. Le colonne 3-7 del formato TLE contengono solo 5 caratteri, quindi reimportando questo file l'ID canonico andrà perso. Usa l'esportazione CSV/OMM per conservare gli ID estesi.",
+      "extendedIdsInTle": "{count} satellite/i con ID NORAD esteso (7+ cifre) in questa esportazione. Le colonne 3-7 del formato TLE contengono solo 5 caratteri, quindi reimportando questo file l'ID canonico andrà perso. Usa l'esportazione CSV/OMM per conservare gli ID estesi.",
       "noTleData": "Nessun dato TLE da esportare"
     },
     "CatalogManager": {
@@ -341,7 +341,7 @@
     "noResultsSensors": "Nessun risultato. I sensori non sono ricercabili in questa vista.",
     "noResultsSensorsHidden": "Nessun risultato. I sensori a terra sono nascosti dal menu Filtro o dalle Impostazioni di ricerca.",
     "decayed": "Rientrato",
-    "partialMatch": "Partial match",
+    "partialMatch": "Corrispondenza parziale",
     "moduleOf": "{module} fa parte di {host}",
     "dockedTo": "agganciato a {host}",
     "typeStar": "Stella",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Sei offline. Funzionano ancora: il catalogo caricato e la propagazione orbitale. Non disponibili finché non ti riconnetti: aggiornamento del catalogo, sincronizzazione dell'account e accesso.",
+    "catalogAge": "Dati del catalogo salvati {{age}}.",
+    "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati."
   }
 }

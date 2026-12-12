@@ -1,16 +1,18 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable dot-notation */
 /* eslint-disable no-new */
-import { SatMath } from '@app/app/analysis/sat-math';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+
 import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { getEl } from '@app/engine/utils/get-el';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -354,7 +356,7 @@ describe('ReportsPlugin report generation', () => {
       const { win, real } = fakeWindow();
 
       vi.spyOn(window, 'open').mockReturnValue(win);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      mockSelection({ primarySatObj: defaultSat });
 
       p().generateReport_(getReport('coes-report'));
 
@@ -366,7 +368,7 @@ describe('ReportsPlugin report generation', () => {
       const { win, real } = fakeWindow();
 
       vi.spyOn(window, 'open').mockReturnValue(win);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      mockSelection({ primarySatObj: defaultSat });
       const formatEl = document.getElementById('reports-format') as HTMLSelectElement | null;
 
       p().format_ = 'json';
@@ -398,7 +400,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('aborts generateReport_ when no satellite is selected', () => {
-      p().selectSatManager_ = { primarySatObj: null };
+      mockSelection({ primarySatObj: null });
       const openSpy = vi.spyOn(window, 'open');
 
       p().generateReport_(getReport('lla-report'));
@@ -407,7 +409,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('aborts a sensor-requiring report when no sensor is selected', () => {
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      mockSelection({ primarySatObj: defaultSat });
       vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(false);
       const openSpy = vi.spyOn(window, 'open');
 
@@ -419,13 +421,13 @@ describe('ReportsPlugin report generation', () => {
 
   describe('getSat_ / getSensor_ guards', () => {
     it('getSat_ returns the satellite when one is selected', () => {
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      mockSelection({ primarySatObj: defaultSat });
 
       expect(p().getSat_()).toBe(defaultSat);
     });
 
     it('getSat_ warns and returns null for a non-satellite primary object', () => {
-      p().selectSatManager_ = { primarySatObj: { name: 'not a sat' } };
+      mockSelection({ primarySatObj: { name: 'not a sat' } });
 
       expect(p().getSat_()).toBeNull();
     });
@@ -441,7 +443,7 @@ describe('ReportsPlugin report generation', () => {
       const alertSpy = vi.fn();
 
       vi.stubGlobal('alert', alertSpy);
-      p().selectSatManager_ = { primarySatObj: defaultSat };
+      mockSelection({ primarySatObj: defaultSat });
       getEl('coes-report-btn')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
       vi.unstubAllGlobals();
@@ -471,7 +473,7 @@ describe('ReportsPlugin report generation', () => {
     it('getSat_ accepts a selected missile', () => {
       const missile = makeMissileTarget();
 
-      p().selectSatManager_ = { primarySatObj: missile };
+      mockSelection({ primarySatObj: missile });
       expect(p().getSat_()).toBe(missile);
     });
 
@@ -487,7 +489,7 @@ describe('ReportsPlugin report generation', () => {
     });
 
     it('generateReport_ refuses an unsupported report for a missile', () => {
-      p().selectSatManager_ = { primarySatObj: makeMissileTarget() };
+      mockSelection({ primarySatObj: makeMissileTarget() });
       const openSpy = vi.spyOn(window, 'open');
 
       p().generateReport_(getReport('coes-report'));
@@ -500,7 +502,7 @@ describe('ReportsPlugin report generation', () => {
       const alertSpy = vi.fn();
 
       vi.stubGlobal('alert', alertSpy);
-      p().selectSatManager_ = { primarySatObj: makeMissileTarget() };
+      mockSelection({ primarySatObj: makeMissileTarget() });
 
       p().generateReport_(getReport('lla-report'));
 

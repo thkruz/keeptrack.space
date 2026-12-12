@@ -1,4 +1,4 @@
-import { buildGeoRegionIndex, type GeoRegionFeature, type GeoRegionIndex } from '@app/app/analysis/geo-region-lookup';
+import { buildGeoRegionIndex, type GeoRegionFeature, type GeoRegionIndex } from '@keeptrack/plugin-api/analysis';
 
 let indexPromise_: Promise<GeoRegionIndex | null> | null = null;
 let index_: GeoRegionIndex | null = null;

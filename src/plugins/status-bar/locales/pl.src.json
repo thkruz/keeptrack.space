@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "Pasek stanu",
+      "commandPalette": {
+        "hide": "Ukryj pasek stanu",
+        "show": "Pokaż pasek stanu"
+      },
+      "menu": {
+        "hideBar": "Ukryj pasek stanu"
+      },
+      "items": {
+        "cursor": {
+          "name": "Pozycja kursora",
+          "tooltip": "Szerokość i długość geograficzna pod kursorem. Kliknij, aby skopiować.",
+          "copied": "Skopiowano {coords}"
+        },
+        "objects": {
+          "name": "Liczba obiektów",
+          "tooltip": "Aktywne obiekty w wczytanym katalogu",
+          "text": "{count} obiektów"
+        },
+        "fps": {
+          "name": "Liczba klatek",
+          "tooltip": "Klatki rysowane na sekundę",
+          "text": "{fps} kl./s"
+        }
+      }
+    }
+  }
+}

@@ -1,22 +1,30 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCapable, ICommandPaletteCommand, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  hideAsyncIndicator,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  settingsManager,
+  showAsyncIndicator,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
@@ -42,6 +50,7 @@ const KEEPTRACK_CATALOGS: Readonly<Record<KeepTrackCatalogMode, { id: string; na
 export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CatalogBrowserPlugin';
   dependencies_: string[] = [];
+  optionalDependencies_ = [];
 
   private isLoading_ = false;
   private orbitalDataOnly_ = false;
@@ -119,27 +128,39 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
     const commands: ICommandPaletteCommand[] = [];
 
     if (!this.hideKeepTrackCatalogs_) {
-      commands.push(
-        {
-          id: 'CatalogBrowserPlugin.load.default',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.celestrak-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
-        },
-        {
-          id: 'CatalogBrowserPlugin.load.vimpel-only',
-          label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
-          category,
-          callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
-        }
-      );
+      commands.push(...this.getKeepTrackCatalogCommands_(category));
     }
+
+    commands.push(...this.getCatalogEntryCommands_(category));
+
+    return commands;
+  }
+
+  private getKeepTrackCatalogCommands_(category: string): ICommandPaletteCommand[] {
+    return [
+      {
+        id: 'CatalogBrowserPlugin.load.default',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.defaultCatalog' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('DEFAULT'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.celestrak-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.celestrakOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('CELESTRAK_ONLY'),
+      },
+      {
+        id: 'CatalogBrowserPlugin.load.vimpel-only',
+        label: t7e('plugins.CatalogBrowserPlugin.commands.loadCatalog' as T7eKey).replace('{name}', t7e('plugins.CatalogBrowserPlugin.entries.vimpelOnly' as T7eKey)),
+        category,
+        callback: () => this.loadKeepTrackCatalog_('VIMPEL_ONLY'),
+      },
+    ];
+  }
+
+  private getCatalogEntryCommands_(category: string): ICommandPaletteCommand[] {
+    const commands: ICommandPaletteCommand[] = [];
 
     // A constellation offered from both CelesTrak GP and SupGP shares one display name;
     // tag both rows with their source so the palette never shows two identical labels.
@@ -188,6 +209,13 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   }
 
   private uiManagerFinal_(): void {
+    this.bindModeToggle_();
+    this.bindCatalogList_();
+
+    this.renderCurrentCatalog_();
+  }
+
+  private bindModeToggle_(): void {
     const toggle = getEl('cb-orbital-data-only') as HTMLInputElement | null;
     const modeDesc = getEl('cb-mode-description');
 
@@ -199,7 +227,9 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
           : t7e('plugins.CatalogBrowserPlugin.labels.allDataDesc' as T7eKey);
       }
     });
+  }
 
+  private bindCatalogList_(): void {
     const listEl = getEl('cb-catalog-list');
 
     listEl?.addEventListener('click', (evt: Event) => {
@@ -215,20 +245,22 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
         return;
       }
 
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
-      if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
-        this.loadKeepTrackCatalog_(queryParam);
-      } else {
-        const entry = CatalogBrowserPlugin.findEntry_(queryParam);
-
-        if (entry) {
-          this.fetchAndLoadCatalog_(entry);
-        }
-      }
+      this.loadFromQueryParam_(queryParam);
     });
+  }
 
-    this.renderCurrentCatalog_();
+  private loadFromQueryParam_(queryParam: string): void {
+    if (queryParam === 'DEFAULT' || queryParam === 'CELESTRAK_ONLY' || queryParam === 'VIMPEL_ONLY') {
+      this.loadKeepTrackCatalog_(queryParam);
+    } else {
+      const entry = CatalogBrowserPlugin.findEntry_(queryParam);
+
+      if (entry) {
+        this.fetchAndLoadCatalog_(entry);
+      }
+    }
   }
 
   private static findEntry_(queryParam: string): CatalogEntry | null {
@@ -254,7 +286,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const catalog = KEEPTRACK_CATALOGS[mode];
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
@@ -316,7 +348,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     this.isLoading_ = true;
     showAsyncIndicator();
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
     const wasMenuOpen = this.isMenuButtonActive;
     let readyWait: { ready: Promise<void>; cancel: () => void } | null = null;
 
@@ -385,21 +417,17 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
    * an unrelated object: clear the primary and secondary selection and the search.
    */
   private prepareForSwap_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (selectSatManager) {
-      if (selectSatManager.secondarySat !== -1) {
-        selectSatManager.setSecondarySat(-1, true);
-      }
-      selectSatManager.selectSat(-1);
+    if (FocusTarget.getInstance().secondaryId !== -1) {
+      SatSelection.getInstance().setSecondary(-1, { silent: true });
     }
+    SatSelection.getInstance().select(-1);
 
     this.clearSearch_();
   }
 
   /** Empties #search and its result rows without closing the side menus (closeSearch would). */
   private clearSearch_(): void {
-    const searchManager = ServiceLocator.getUiManager().searchManager;
+    const searchManager = keepTrackApi.getUiManager().searchManager;
     const searchInput = getEl('search', true) as HTMLInputElement | null;
 
     if (searchInput) {
@@ -551,7 +579,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
 
     this.cachedCatalog_ = [];
 

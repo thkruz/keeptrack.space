@@ -1,5 +1,4 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { TooltipsPlugin } from '../tooltips/tooltips';
+import { Tooltips } from '@keeptrack/plugin-api';
 
 /**
  * Phone layout (pro issue #464): a label with a kt-tooltip is a tap target, which forced 45 px rows. On phones the
@@ -32,7 +31,7 @@ const toPhone_ = (key: Element): void => {
   key.setAttribute(STASH_ATTR, text);
   key.removeAttribute('kt-tooltip');
   key.appendChild(icon);
-  PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(icon);
+  Tooltips.getInstance().createTooltip(icon);
 };
 
 const toLaptop_ = (key: Element): void => {

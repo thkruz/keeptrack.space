@@ -1,7 +1,7 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
+import { SatMath } from '@app/engine/math/sat-math';
 import { SatelliteRecord } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { vi } from 'vitest';

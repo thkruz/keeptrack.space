@@ -32,7 +32,17 @@ available, install the pnpm version recorded in `package.json` directly.
 
 ## Running tests
 
-- `pnpm test` runs the unit test suite (Vitest).
+- `pnpm test` runs the unit suite. If Bun is installed, local runs and pushes
+  that only modify existing tests use Bun for Node files checked against Vitest.
+  All remaining files use Vitest. Pass a file path to run a single suite.
+- File selections that consist entirely of verified DOM suites use plain jsdom.
+  This also applies to pushes that only modify those tests. Full runs and mixed
+  selections use the usual app fixture for the files in `test/scoped-dom-test-files.json`.
+- `pnpm exec vitest run` runs the full reference suite, as CI does. Runner
+  flags such as `--coverage` and `--update` also select Vitest.
+- Before adding a Node file to `test/bun-test-files.json`, compare its full test
+  names, outcomes and snapshots under both runners, individually and alongside
+  the existing Bun files with isolation enabled.
 - `pnpm run test:coverage` runs it with coverage.
 - End-to-end tests use Playwright: `pnpm run test:e2e`. The specs live next to the
   code as `**/__tests__/*.spec.ts` under `src/`. A quick boot check is available

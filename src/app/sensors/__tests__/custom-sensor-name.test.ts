@@ -1,3 +1,4 @@
+import { buildCustomSensorParams, CustomSensorFormValues } from '@app/app/sensors/custom-sensor-core';
 import {
   CUSTOM_SENSOR_DEFAULT_NAME,
   formatCustomSensorLocation,
@@ -5,11 +6,10 @@ import {
   isDefaultCustomSensorName,
   resolveCustomSensorName,
 } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorManager } from '@app/app/sensors/sensorManager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { KeepTrack } from '@app/keeptrack';
 import { loadLocale } from '@app/locales/locales';
-import { buildCustomSensorParams, CustomSensorFormValues } from '@app/plugins/sensor/custom-sensor-core';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import i18next from 'i18next';

@@ -6,7 +6,7 @@
       "sideMenuTitle": "Neuer Start",
       "leoOptimizedNote": "Hinweis: Dieses Werkzeug ist für LEO-Satelliten optimiert und funktioniert für HEO- oder GEO-Umlaufbahnen möglicherweise nicht korrekt.",
       "labels": {
-        "satelliteScc": "Satelliten-SCC#",
+        "satelliteScc": "Satelliten-NORAD-ID",
         "inclination": "Inklination",
         "launchingNorthOrSouth": "Start nach Norden oder Süden",
         "launchFacility": "Startanlage",

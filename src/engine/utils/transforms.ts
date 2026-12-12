@@ -1,4 +1,5 @@
-import { DEG2RAD, Degrees, getDayOfYear, Kilometers, Radians, TAU } from '@ootk/src/main';
+import { DEG2RAD, Degrees, getDayOfYear, Kilometers, llaRad2eci, Radians, TAU } from '@ootk/src/main';
+import { geodeticLatitudeGlslMirror } from '../rendering/shaders/wgs84-glsl';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from './constants';
 
 /**
@@ -66,7 +67,14 @@ export const alt2zoom = (alt: Kilometers, minZoomDistance: Kilometers, maxZoomDi
 
   // Clamp so low-altitude satellites (below minZoomDistance) return 0 instead of NaN
   const distanceFromCenter = Math.max(alt + RADIUS_OF_EARTH + minDistanceFromSatellite, minZoomDistance);
-  const zoomLevel = ((distanceFromCenter - minZoomDistance) / (maxZoomDistance - minZoomDistance)) ** (1 / ZOOM_EXP);
+  const range = maxZoomDistance - minZoomDistance;
+
+  // Equal limits leave no range to interpolate over; avoid 0 / 0 = NaN
+  if (range <= 0) {
+    return distanceFromCenter > minZoomDistance ? 1 : 0;
+  }
+
+  const zoomLevel = ((distanceFromCenter - minZoomDistance) / range) ** (1 / ZOOM_EXP);
 
   return Math.min(Math.max(zoomLevel, 0), 1);
 };
@@ -128,6 +136,11 @@ export const targetStandoffDistanceKm = (radiusKm: Kilometers): Kilometers => Ma
  */
 export const initialFramingDistanceKm = (radiusKm: Kilometers): Kilometers => Math.max(6 * radiusKm, 0.03) as Kilometers;
 
+const isPositiveFinite_ = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const isUsableView_ = (view: { fovRad: number; aspect: number } | undefined): view is { fovRad: number; aspect: number } =>
+  !!view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect);
+
 /**
  * Camera floors for an object whose 3D model is loaded (#389). The catalog size estimate can be far
  * smaller than the drawn mesh (the ISS has no span in most catalogs), so the model's own bounding radius
@@ -139,7 +152,7 @@ export const modelAwareStandoffKm = (
   modelRadiusKm: number | null | undefined,
   view?: { fovRad: number; aspect: number }
 ): { minStandoff: Kilometers; framing: Kilometers } | null => {
-  const hasModel = typeof modelRadiusKm === 'number' && Number.isFinite(modelRadiusKm) && modelRadiusKm > 0;
+  const hasModel = isPositiveFinite_(modelRadiusKm);
 
   if (!hasModel && catalogRadiusKm === null) {
     return null;
@@ -149,7 +162,7 @@ export const modelAwareStandoffKm = (
   let framing = initialFramingDistanceKm(radiusKm);
 
   // Keep the whole bounding sphere inside the narrower of the vertical and horizontal FOV (aspect-aware).
-  if (hasModel && view && view.fovRad > 0 && view.aspect > 0 && Number.isFinite(view.fovRad) && Number.isFinite(view.aspect)) {
+  if (hasModel && isUsableView_(view)) {
     const halfV = view.fovRad / 2;
     const halfH = Math.atan(Math.tan(halfV) * view.aspect);
     const halfMin = Math.min(halfV, halfH);
@@ -175,34 +188,28 @@ const isLeapYear_ = (dateIn: Date) => {
   return year % 100 !== 0 || year % 400 === 0;
 };
 
+const assertJdayInputs_ = (year: number, month: number, day: number, hour: number, minute: number, second: number): void => {
+  // Checked in order; the first failing rule throws.
+  const rules: [boolean, string][] = [
+    [year < 0 || month < 1 || day < 0 || hour < 0 || minute < 0 || second < 0, 'Invalid negative value'],
+    [month > 12, 'Invalid month value'],
+    [day > 31, 'Invalid day value'],
+    [hour > 23, 'Invalid hour value'],
+    [minute > 59, 'Invalid minute value'],
+    [second > 60, 'Invalid second value'],
+  ];
+  const failed = rules.find(([isInvalid]) => isInvalid);
+
+  if (failed) {
+    throw new Error(failed[1]);
+  }
+};
+
 /**
  * Calculate the julian day from a calendar date.
  */
 export const jday = (year: number, month: number, day: number, hour: number, minute: number, second: number): number => {
-  // Any negative values throw an error
-  if (year < 0 || month < 1 || day < 0 || hour < 0 || minute < 0 || second < 0) {
-    throw new Error('Invalid negative value');
-  }
-  // Validate month
-  if (month > 12) {
-    throw new Error('Invalid month value');
-  }
-  // Validate day
-  if (day > 31) {
-    throw new Error('Invalid day value');
-  }
-  // Validate hour
-  if (hour > 23) {
-    throw new Error('Invalid hour value');
-  }
-  // Validate minute
-  if (minute > 59) {
-    throw new Error('Invalid minute value');
-  }
-  // Validate second
-  if (second > 60) {
-    throw new Error('Invalid second value');
-  }
+  assertJdayInputs_(year, month, day, hour, minute, second);
 
   return (
     367.0 * year -
@@ -229,11 +236,7 @@ export const dateFromJday = (year: number, day: number): Date => {
 
   const date = new Date(Date.UTC(year, 0)); // initialize a date in `year-01-01` in UTC
 
-  if (isLeapYear_(date)) {
-    if (day > 366) {
-      throw new Error('Invalid day value');
-    }
-  } else if (day > 365) {
+  if (!isLeapYear_(date) && day > 365) {
     throw new Error('Invalid day value');
   }
 
@@ -272,6 +275,50 @@ export const eciToFlatMapX = (eciX: number, eciY: number, gmst: number, earthRad
 };
 
 /**
+ * WGS84 ECI position of a point given in degrees and km altitude (missile trail samples).
+ *
+ * @param latDeg - Geodetic latitude (degrees)
+ * @param lonDeg - Longitude (degrees)
+ * @param altKm - Height above the ellipsoid (km)
+ * @param gmst - Greenwich Mean Sidereal Time (radians)
+ * @returns TEME position (km)
+ */
+export const llaDegToEciWgs84 = (latDeg: number, lonDeg: number, altKm: number, gmst: number) =>
+  llaRad2eci({ lat: (latDeg * DEG2RAD) as Radians, lon: (lonDeg * DEG2RAD) as Radians, alt: altKm as Kilometers }, gmst);
+
+/**
+ * Convert an ECI (or ECEF) position to flat-map Y coordinate.
+ * CPU twin of the flat-map branch in the shaders: Y is the geodetic latitude
+ * (WGS84, same Bowring formula as the shared GLSL chunk) times the map radius.
+ *
+ * @param eciX - ECI X component (km)
+ * @param eciY - ECI Y component (km)
+ * @param eciZ - ECI Z component (km, pole axis)
+ * @param earthRadius - Earth radius (km), the plate carree scale
+ * @returns The flat-map Y coordinate (km)
+ */
+export const eciToFlatMapY = (eciX: number, eciY: number, eciZ: number, earthRadius: number): number => geodeticLatitudeGlslMirror(eciX, eciY, eciZ) * earthRadius;
+
+/**
+ * Convert an ECI (or ECEF) position to the flat-map render position. CPU twin of the
+ * dots vertex shader flat-map branch: longitude wrapped to the map copy nearest the
+ * camera pan center, geodetic latitude, and altitude scaled to a small depth.
+ *
+ * @param eciX - ECI X component (km)
+ * @param eciY - ECI Y component (km)
+ * @param eciZ - ECI Z component (km, pole axis)
+ * @param gmst - Greenwich Mean Sidereal Time (radians), 0 for ECEF mode
+ * @param earthRadius - Earth radius (km), the plate carree scale
+ * @param flatMapCenterX - Camera pan center X (km)
+ * @returns [x, y, z] in map units (km)
+ */
+export const eciToFlatMapPosition = (eciX: number, eciY: number, eciZ: number, gmst: number, earthRadius: number, flatMapCenterX: number): [number, number, number] => {
+  const alt = Math.sqrt(eciX * eciX + eciY * eciY + eciZ * eciZ) - earthRadius;
+
+  return [eciToFlatMapX(eciX, eciY, gmst, earthRadius, flatMapCenterX), eciToFlatMapY(eciX, eciY, eciZ, earthRadius), alt * 0.001];
+};
+
+/**
  * Determine whether a flat-map line fragment should be discarded due to
  * antimeridian crossing. Mirrors the two-check discard logic in the
  * line-manager fragment shader.
@@ -300,5 +347,6 @@ export const dateToLocalInIso = (date: Date): string => {
   const localDate = new Date(date.getTime() + offsetMs);
   const iso = localDate.toISOString().replace('T', ' ');
 
-  return `${iso.slice(0, 19)} ${iso.slice(25, 31)}`;
+  // Characters 25-33 of Date.prototype.toString are the "GMT+hhmm" token (the 24-character ISO string has none)
+  return `${iso.slice(0, 19)} ${date.toString().slice(25, 33)}`;
 };

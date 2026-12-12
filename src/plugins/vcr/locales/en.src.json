@@ -6,6 +6,8 @@
     "clickToResume": "Click to Resume",
     "endOfScenario": "Cannot play: Simulation time is at the end of the scenario.",
     "clickToRewind": "Click to Rewind",
-    "clickToFastForward": "Click to Fast Forward"
+    "clickToFastForward": "Click to Fast Forward",
+    "cmdFastForward": "Fast forward time",
+    "cmdRewind": "Rewind time"
   }
 }

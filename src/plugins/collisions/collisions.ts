@@ -1,18 +1,24 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  showEl,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './collisions.css';
 
 //  Updated to match KeepTrack API v2
@@ -36,6 +42,7 @@ export interface CollisionEvent {
 export class Collisions extends KeepTrackPlugin {
   readonly id = 'Collisions';
   dependencies_ = [];
+  optionalDependencies_ = [];
   requiresInternet = true;
   private readonly collisionDataSrc_ = 'https://api.keeptrack.space/v4/socrates/latest';
   private selectSatIdOnCruncher_: number | null = null;
@@ -175,7 +182,7 @@ export class Collisions extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.onCruncherMessage, () => {
       if (this.selectSatIdOnCruncher_ !== null) {
         // If selectedSatManager is loaded, set the selected sat to the one that was just added
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(this.selectSatIdOnCruncher_);
+        SatSelection.getInstance().select(this.selectSatIdOnCruncher_);
 
         this.selectSatIdOnCruncher_ = null;
       }
@@ -311,14 +318,14 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private eventClicked_(row: number) {
-    ServiceLocator.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    keepTrackApi.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
+    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
     const sat1 = this.collisionList_[row].SAT1.toString().padStart(5, '0');
     const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');
 
-    ServiceLocator.getUiManager().doSearch(`${sat1},${sat2}`);
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    keepTrackApi.getUiManager().doSearch(`${sat1},${sat2}`);
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     this.selectSatIdOnCruncher_ = catalogManagerInstance.sccNum2Id(parseInt(sat1));
 

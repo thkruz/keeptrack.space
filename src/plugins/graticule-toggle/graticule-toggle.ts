@@ -1,11 +1,17 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SettingsManager,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import backgroundGridImage from '@public/img/icons/background-grid-small.png';
 
 export class GraticuleToggle extends KeepTrackPlugin {
@@ -72,9 +78,16 @@ export class GraticuleToggle extends KeepTrackPlugin {
 
   /** Turn the graticule on or off: setting, icon, sound, then persist (the Graphics Menu mirrors it on saveSettings). */
   setGraticule(isOn: boolean): void {
-    ServiceLocator.getSoundManager()?.play(isOn ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(isOn ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     settingsManager.isDrawGraticule = isOn;
     this.syncIconToSetting();
     SettingsManager.preserveSettings();
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    GraticuleToggle: GraticuleToggle;
   }
 }

@@ -1,12 +1,11 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Degrees, Kilometers, Milliseconds } from '@ootk/src/main';
-import { mat4, vec3, vec4 } from 'gl-matrix';
+import { t7e } from '@app/engine/locales/keys';
+import { Degrees, Kilometers, Milliseconds, rayEllipsoidIntersection } from '@ootk/src/main';
+import { mat4, vec4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
-import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
 import { EventBus } from '../events/event-bus';
@@ -24,11 +23,11 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
+import { AsyncPickReader } from './input-manager/async-pick-reader';
 import { KeyboardInput } from './input-manager/keyboard-input';
 import { MouseInput } from './input-manager/mouse-input';
 import { TouchInput } from './input-manager/touch-input';
 import { type PickCandidate, resolvePickCandidate } from './pick-resolve';
-
 export type LatLon = {
   lat: Degrees;
   lon: Degrees;
@@ -84,6 +83,21 @@ const RMB_TOGGLE_TIME_ID = 'toggle-time-rmb';
 const RMB_TOGGLE_TIME_GROUP: ContextMenuGroupId = 'more';
 const RMB_TOGGLE_TIME_ORDER = 1000;
 
+/** What an in-flight asynchronous hover read covers, and when it was issued. */
+interface AsyncHoverPickMeta {
+  /** The box the read copies (around the cursor when it was issued). */
+  pickBox: PickBox;
+  /** The picking pass's draw box at issue time; outside it the bytes are an older frame's. */
+  drawBox: PickBox | null;
+  /** InputManager.hoverFrame_ when the read was issued. */
+  frame: number;
+  /** Drawing-buffer size at issue time; a resize while pending makes the bytes describe other pixels. */
+  bufferWidth: number;
+  bufferHeight: number;
+  /** The picking framebuffer read from; resizePickingFramebuffer replaces it. */
+  framebuffer: WebGLFramebuffer | null;
+}
+
 export class InputManager {
   private updateHoverDelay = 0;
   private updateHoverDelayLimit = 3;
@@ -107,6 +121,11 @@ export class InputManager {
   private lastPickActivityMs_ = 0;
   /** One-shot: force the picking buffer to render next frame (guard for coord reads). */
   private forcePickRender_ = false;
+  private pickSkippedForPinch_ = false;
+
+  get isPickBufferStaleAfterPinch(): boolean {
+    return this.pickSkippedForPinch_;
+  }
   /** Previous frame's view-projection matrix, to detect camera motion. */
   private lastPickCamMatrix_: Float32Array | null = null;
   /**
@@ -122,6 +141,39 @@ export class InputManager {
    * leftovers no matter which box the read covered.
    */
   private pickBufferDrawBox_: PickBox | null = null;
+
+  // ─── Asynchronous hover pick (settingsManager.isAsyncHoverPickEnabled) ───
+  /** Fenced pixel-pack read-back used only by the hover pick. */
+  private readonly asyncHoverPick_ = new AsyncPickReader<AsyncHoverPickMeta>();
+  /** Set once a fenced read failed (WAIT_FAILED or a GL error); hover picks fall back to the sync read. */
+  private isAsyncHoverPickBroken_ = false;
+  /** Hover results dropped in a row because the cursor had left the box they cover. */
+  private asyncHoverStaleDrops_ = 0;
+  /**
+   * After this many stale drops in a row the next result is delivered as of its own issue
+   * position (what was under the cursor when it was read, as the 100 ms-gated sync read
+   * also reports), so a fast-moving cursor cannot leave the hover id stuck.
+   */
+  private static readonly ASYNC_HOVER_MAX_STALE_DROPS_ = 2;
+  /**
+   * Polls (frames) a fenced read may stay pending before it is abandoned for a synchronous
+   * read. The slowest read measured took 18; a fence that never signals would otherwise
+   * freeze hover for the rest of the session.
+   */
+  private static readonly ASYNC_HOVER_MAX_PENDING_POLLS_ = 120;
+  /** Count of update() calls, used to measure how many frames a hover read takes to arrive. */
+  private hoverFrame_ = 0;
+  /** Delivery counters for the asynchronous hover pick (read by the perf bench and tests). */
+  readonly asyncHoverPickStats = {
+    started: 0,
+    delivered: 0,
+    dropped: 0,
+    fallbacks: 0,
+    /** Reads abandoned after ASYNC_HOVER_MAX_PENDING_POLLS_ polls without the fence signalling. */
+    timeouts: 0,
+    delayFramesTotal: 0,
+    delayFramesMax: 0,
+  };
 
   /**
    * Mark that something happened that needs a fresh picking buffer soon: a
@@ -143,7 +195,13 @@ export class InputManager {
     if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
       return false;
     }
-    if (this.forcePickRender_) {
+    if (this.touch.isPinching) {
+      this.pickSkippedForPinch_ = true;
+
+      return false;
+    }
+    if (this.pickSkippedForPinch_ || this.forcePickRender_) {
+      this.pickSkippedForPinch_ = false;
       this.forcePickRender_ = false;
 
       return true;
@@ -188,7 +246,6 @@ export class InputManager {
    * WebGL Functions that we can't unit test for yet
    * *********************************************************************************************************************
    */
-  /* istanbul ignore next */
   public static clientWaitAsync(gl: WebGL2RenderingContext, sync: WebGLSync, flags: number, intervalMs: Milliseconds): Promise<string> {
     return new Promise((resolve, reject) => {
       // eslint-disable-next-line no-sync
@@ -210,7 +267,6 @@ export class InputManager {
     });
   }
 
-  /* istanbul ignore next */
   public static async getBufferSubDataAsync(
     gl: WebGL2RenderingContext,
     target: WebGL2RenderingContextBase['PIXEL_PACK_BUFFER'] | WebGLRenderingContextBase['ARRAY_BUFFER'],
@@ -261,32 +317,32 @@ export class InputManager {
     // What did we click on
     const ptThru = InputManager.unProject(x, y, camera);
 
-    // Clicked on minus starting point is our direction vector
-    const rayDir = vec3.create();
+    return <Kilometers[]>(<unknown>InputManager.intersectEarthEllipsoid(rayOrigin, ptThru));
+  }
 
-    vec3.subtract(rayDir, ptThru, rayOrigin); // rayDir = ptThru - rayOrigin
-    vec3.normalize(rayDir, rayDir);
+  /**
+   * First point where the ray from `rayOrigin` through `ptThru` meets the WGS84 ellipsoid
+   * (the drawn globe), in the same Earth-centred frame as the inputs. Latitude does not depend
+   * on the GMST rotation about Z, so `eci2lla` of the result is the geodetic lat/lon under the cursor.
+   * @param rayOrigin - Camera position, km
+   * @param ptThru - Any point on the pick ray past the origin, km
+   * @returns The near intersection, or [NaN, NaN, NaN] when the ray misses the Earth, the Earth is behind the origin, or the origin is inside it
+   */
+  static intersectEarthEllipsoid(rayOrigin: ArrayLike<number>, ptThru: ArrayLike<number>): [number, number, number] {
+    // Plain doubles, not Float32 vec3: a float32 ulp at 6378 km is about 0.5 m (4e-6 deg)
+    const dx = ptThru[0] - rayOrigin[0];
+    const dy = ptThru[1] - rayOrigin[1];
+    const dz = ptThru[2] - rayOrigin[2];
+    const len = Math.hypot(dx, dy, dz);
+    const dir = { x: dx / len, y: dy / len, z: dz / len };
+    const hit = len > 0 ? rayEllipsoidIntersection({ x: rayOrigin[0], y: rayOrigin[1], z: rayOrigin[2] }, dir) : null;
 
-    const toCenterVec = vec3.create();
+    // A negative near root is behind the camera (both roots negative) or the camera is inside the ellipsoid: a miss
+    if (!hit || hit.near < 0) {
+      return [Number.NaN, Number.NaN, Number.NaN];
+    }
 
-    vec3.scale(toCenterVec, rayOrigin, -1); // toCenter is just -camera pos because center is at [0,0,0]
-    const dParallel = vec3.dot(rayDir, toCenterVec);
-
-    const longDir = vec3.create();
-
-    vec3.scale(longDir, rayDir, dParallel); // longDir = rayDir * distParallel
-    vec3.add(ptThru, rayOrigin, longDir); // ptThru is now on the plane going through the center of sphere
-    const dPerp = vec3.len(ptThru);
-
-    const dSubSurf = Math.sqrt(RADIUS_OF_EARTH * RADIUS_OF_EARTH - dPerp * dPerp);
-    const dSurf = dParallel - dSubSurf;
-
-    const ptSurf = vec3.create();
-
-    vec3.scale(ptSurf, rayDir, dSurf);
-    vec3.add(ptSurf, ptSurf, rayOrigin);
-
-    return <Kilometers[]>(<unknown>ptSurf);
+    return [rayOrigin[0] + dir.x * hit.near, rayOrigin[1] + dir.y * hit.near, rayOrigin[2] + dir.z * hit.near];
   }
 
   public static getSatIdFromCoordAlt(x: number, y: number): number | null {
@@ -419,44 +475,8 @@ export class InputManager {
 
     profiler.beginCpu(CpuStage.pickRead);
     try {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
-      // isDisableAsyncReadPixels must fall back to the sync read, not skip reading
-      // altogether: with async still flagged as working, both branches were skipped
-      // and every pick returned the stale buffer (id -1 forever).
-      const isAsyncRead = !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
-
-      /*
-       * The bytes in the staging buffer only describe this pixel if BOTH are true:
-       * the read covered it, and the picking pass had already rendered it when that
-       * read was taken. Track the draw box alongside the read box - the read happens
-       * before this frame's picking pass, so it always reflects an earlier draw.
-       */
-      const drawBoxAtRead = dotsManagerInstance.lastPickDrawBox;
-
-      if (isAsyncRead) {
-        /*
-         * readPixelsAsync fills the staging buffer when its fence resolves, which is
-         * always AFTER this call returns - so what is in the buffer right now belongs to
-         * an earlier read. Keep the async read (no pipeline stall) for the parked-cursor
-         * case, and fall back to a sync read whenever the buffered bytes cannot answer
-         * for this pixel. Decoding them unconditionally is what made lone dots
-         * unhoverable: over empty sky somebody else's pixel decodes to -1.
-         */
-        this.readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer).then((didLand) => {
-          this.pickBufferBox_ = didLand ? pickBox : null;
-          this.pickBufferDrawBox_ = didLand ? drawBoxAtRead : null;
-        });
-      }
-      if (!isAsyncRead || !this.isPixelBuffered_(pickBox)) {
-        try {
-          gl.readPixels(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer);
-          this.pickBufferBox_ = pickBox;
-          this.pickBufferDrawBox_ = drawBoxAtRead;
-        } catch (e) {
-          this.disablePicking_(e);
-
-          return -1;
-        }
+      if (!this.readPickBox_(gl, pickBox, dotsManagerInstance)) {
+        return -1;
       }
     } finally {
       profiler.endCpu(CpuStage.pickRead);
@@ -470,6 +490,63 @@ export class InputManager {
     const bufferedBox = this.pickBufferBox_ ?? pickBox;
 
     return this.decodePickBox_({ ...bufferedBox, cx: pickBox.cx, cy: pickBox.cy });
+  }
+
+  /**
+   * Reads the pick box into the staging buffer (async when possible, sync otherwise).
+   * @returns false when the sync read threw and picking was disabled.
+   */
+  private readPickBox_(gl: WebGL2RenderingContext, pickBox: PickBox, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>): boolean {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
+    // isDisableAsyncReadPixels must fall back to the sync read, not skip reading
+    // altogether: with async still flagged as working, both branches were skipped
+    // and every pick returned the stale buffer (id -1 forever).
+    const isAsyncRead = !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
+
+    /*
+     * The bytes in the staging buffer only describe this pixel if BOTH are true:
+     * the read covered it, and the picking pass had already rendered it when that
+     * read was taken. Track the draw box alongside the read box - the read happens
+     * before this frame's picking pass, so it always reflects an earlier draw.
+     */
+    const drawBoxAtRead = dotsManagerInstance.lastPickDrawBox;
+
+    if (isAsyncRead) {
+      /*
+       * readPixelsAsync fills the staging buffer when its fence resolves, which is
+       * always AFTER this call returns - so what is in the buffer right now belongs to
+       * an earlier read. Keep the async read (no pipeline stall) for the parked-cursor
+       * case, and fall back to a sync read whenever the buffered bytes cannot answer
+       * for this pixel. Decoding them unconditionally is what made lone dots
+       * unhoverable: over empty sky somebody else's pixel decodes to -1.
+       */
+      this.startAsyncPickRead_(gl, pickBox, dotsManagerInstance, drawBoxAtRead);
+    }
+    if (!isAsyncRead || !this.isPixelBuffered_(pickBox)) {
+      try {
+        gl.readPixels(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer);
+        this.pickBufferBox_ = pickBox;
+        this.pickBufferDrawBox_ = drawBoxAtRead;
+      } catch (e) {
+        this.disablePicking_(e);
+
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private startAsyncPickRead_(
+    gl: WebGL2RenderingContext,
+    pickBox: PickBox,
+    dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>,
+    drawBoxAtRead: PickBox | null
+  ): void {
+    this.readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.RGBA, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer).then((didLand) => {
+      this.pickBufferBox_ = didLand ? pickBox : null;
+      this.pickBufferDrawBox_ = didLand ? drawBoxAtRead : null;
+    });
   }
 
   /** True when a box contains a drawing-buffer pixel. */
@@ -588,6 +665,15 @@ export class InputManager {
       return { id: -1, offsetX: 0, offsetY: 0, hitCount: 0, patchData: '(picking disabled)' };
     }
 
+    return InputManager.findClosestPatchHit_(buf, clampedW, clampedH, half);
+  }
+
+  private static findClosestPatchHit_(
+    buf: Uint8Array,
+    clampedW: number,
+    clampedH: number,
+    half: number
+  ): { id: number; offsetX: number; offsetY: number; hitCount: number; patchData: string } {
     let closestId = -1;
     let closestDist = Infinity;
     let closestOffX = 0;
@@ -638,56 +724,60 @@ export class InputManager {
     }
   }
 
-  public init(): void {
-    const rmbWrapperDom = getEl('rmb-wrapper');
-
-    if (rmbWrapperDom) {
-      rmbWrapperDom.insertAdjacentHTML(
-        'beforeend',
-        html`
+  private buildRmbMenu_(rmbWrapperDom: HTMLElement): void {
+    rmbWrapperDom.insertAdjacentHTML(
+      'beforeend',
+      html`
       <div id="right-btn-menu" class="right-btn-menu">
         <ul id="right-btn-menu-ul" class='dropdown-contents'></ul>
       </div>
       `
-      );
-      // Append any other menus before putting the reset/clear options
-      EventBus.getInstance().emit(EventBusEvent.rightBtnMenuAdd);
+    );
+    // Append any other menus before putting the reset/clear options
+    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuAdd);
 
-      // Now add the reset/clear options
-      const menuUl = getEl('right-btn-menu-ul', true);
+    // Now add the reset/clear options
+    const menuUl = getEl('right-btn-menu-ul', true);
 
-      if (menuUl) {
-        menuUl.insertAdjacentHTML(
-          'beforeend',
-          html`
+    if (menuUl) {
+      menuUl.insertAdjacentHTML(
+        'beforeend',
+        html`
           <li id="toggle-time-rmb"><a href="#">${t7e('rightClickMenu.pauseClock')}</a></li>
           <li id="reset-camera-rmb"><a href="#">${t7e('rightClickMenu.resetCamera')}</a></li>
           ${settingsManager.isDisableClearLinesRmb ? '' : html`<li id="clear-lines-rmb"><a href="#">${t7e('rightClickMenu.clearLines')}</a></li>`}
           <li id="clear-screen-rmb"><a href="#">${t7e('rightClickMenu.clearScreen')}</a></li>
           `
-        );
+      );
 
-        this.groupToggleTimeItem_();
+      this.groupToggleTimeItem_();
 
-        // sort getEl('rmb-wrapper').children by order in rmbMenuItems
-        const rmbWrapper = getEl('right-btn-menu-ul', true);
+      // sort getEl('rmb-wrapper').children by order in rmbMenuItems
+      const rmbWrapper = getEl('right-btn-menu-ul', true);
 
-        if (rmbWrapper) {
-          const rmbWrapperChildren = rmbWrapper.children;
-          const rmbWrapperChildrenArray = Array.from(rmbWrapperChildren);
+      if (rmbWrapper) {
+        const rmbWrapperChildren = rmbWrapper.children;
+        const rmbWrapperChildrenArray = Array.from(rmbWrapperChildren);
 
-          rmbWrapperChildrenArray.sort((a, b) => {
-            const aOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === a.id)?.order || 9999;
-            const bOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === b.id)?.order || 9999;
+        rmbWrapperChildrenArray.sort((a, b) => {
+          const aOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === a.id)?.order || 9999;
+          const bOrder = this.rmbMenuItems.find((item) => item.elementIdL1 === b.id)?.order || 9999;
 
-            return aOrder - bOrder;
-          });
-          rmbWrapper.innerHTML = '';
-          rmbWrapperChildrenArray.forEach((child) => {
-            rmbWrapper.appendChild(child);
-          });
-        }
+          return aOrder - bOrder;
+        });
+        rmbWrapper.innerHTML = '';
+        rmbWrapperChildrenArray.forEach((child) => {
+          rmbWrapper.appendChild(child);
+        });
       }
+    }
+  }
+
+  public init(): void {
+    const rmbWrapperDom = getEl('rmb-wrapper');
+
+    if (rmbWrapperDom) {
+      this.buildRmbMenu_(rmbWrapperDom);
     }
 
     const canvasDOM = <HTMLCanvasElement>getEl('keeptrack-canvas');
@@ -720,6 +810,8 @@ export class InputManager {
     if (settingsManager.isDisableAsyncReadPixels) {
       this.isAsyncWorking = false;
     }
+
+    canvasDOM?.addEventListener('webglcontextlost', () => this.onContextLost_());
 
     this.mouse.init(canvasDOM);
     this.touch.init(canvasDOM);
@@ -767,7 +859,7 @@ export class InputManager {
     const latLon = this.mouse.latLon;
     const isEarth = latLon !== undefined && !Number.isNaN(latLon.lat) && !Number.isNaN(latLon.lon);
     const target = clickedSatId !== -1 ? (ServiceLocator.getCatalogManager().getObject(clickedSatId) ?? null) : null;
-    const hasPrimarySelection = (PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1) !== -1;
+    const hasPrimarySelection = FocusTarget.getInstance().primaryId !== -1;
 
     return {
       surface: isEarth ? 'earth' : 'space',
@@ -813,6 +905,19 @@ export class InputManager {
 
     const ctx = this.buildRmbContext(clickedSatId);
 
+    this.updateRmbItemVisibility_(ctx);
+
+    rightBtnMenuDOM.style.display = 'block';
+    satHoverBoxDOM.style.display = 'none';
+
+    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuOpen, ctx);
+
+    const { x: clickX, y: clickY } = this.resolveRmbClickPoint_(canvasPoint);
+
+    this.positionRmbMenu_(rightBtnMenuDOM, canvasDOM, clickX, clickY);
+  }
+
+  private updateRmbItemVisibility_(ctx: ReturnType<InputManager['buildRmbContext']>): void {
     this.rmbMenuItems.forEach((item) => {
       hideEl(item.elementIdL1);
     });
@@ -841,17 +946,14 @@ export class InputManager {
       });
 
     applyContextMenuGroupVisibility(this.rmbMenuItems, isItemVisible);
+  }
 
-    rightBtnMenuDOM.style.display = 'block';
-    satHoverBoxDOM.style.display = 'none';
-
-    EventBus.getInstance().emit(EventBusEvent.rightBtnMenuOpen, ctx);
-
+  private resolveRmbClickPoint_(canvasPoint?: { x: number; y: number }): { x: number; y: number } {
     const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
     const clickX = canvasPoint?.x ?? inputCamera.state.mouseX;
     const clickY = canvasPoint?.y ?? inputCamera.state.mouseY;
 
-    this.positionRmbMenu_(rightBtnMenuDOM, canvasDOM, clickX, clickY);
+    return { x: clickX, y: clickY };
   }
 
   /**
@@ -863,8 +965,7 @@ export class InputManager {
    * a 0x0 size, which is what made the old fixed-offset math unreliable.
    */
   private positionRmbMenu_(menuEl: HTMLElement, canvasEl: HTMLElement, clickX: number, clickY: number): void {
-    const menuUl = getEl('right-btn-menu-ul', true);
-    const numMenuItems = menuUl ? Array.from(menuUl.children).filter((child) => (<HTMLElement>child).style.display !== 'none').length : this.rmbMenuItems.length;
+    const numMenuItems = this.countVisibleRmbItems_();
 
     menuEl.style.textAlign = 'center';
     menuEl.style.position = 'absolute';
@@ -878,16 +979,12 @@ export class InputManager {
 
     const menuRect = menuEl.getBoundingClientRect();
     // Fallbacks match the sizes in style.css for environments without layout (jsdom).
-    const menuW = menuRect.width || menuEl.offsetWidth || 180;
-    const menuH = menuRect.height || menuEl.offsetHeight || numMenuItems * 25;
+    const { menuW, menuH } = InputManager.measureRmbMenu_(menuEl, menuRect, numMenuItems);
     const boundsW = canvasEl.clientWidth || window.innerWidth;
     const boundsH = canvasEl.clientHeight || window.innerHeight;
 
-    let left = x + menuW > boundsW ? x - menuW : x;
-    let top = y + menuH > boundsH ? y - menuH : y;
-
-    left = Math.max(0, Math.min(left, boundsW - menuW));
-    top = Math.max(0, Math.min(top, boundsH - menuH));
+    let left = InputManager.flipAndClamp_(x, menuW, boundsW);
+    const top = InputManager.flipAndClamp_(y, menuH, boundsH);
 
     // Client-space origin of the menu's offset parent, derived from the provisional placement.
     const originX = menuRect.width > 0 ? menuRect.left - x : 0;
@@ -900,6 +997,26 @@ export class InputManager {
 
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;
+  }
+
+  private static measureRmbMenu_(menuEl: HTMLElement, menuRect: DOMRect, numMenuItems: number): { menuW: number; menuH: number } {
+    return {
+      menuW: menuRect.width || menuEl.offsetWidth || 180,
+      menuH: menuRect.height || menuEl.offsetHeight || numMenuItems * 25,
+    };
+  }
+
+  private countVisibleRmbItems_(): number {
+    const menuUl = getEl('right-btn-menu-ul', true);
+
+    return menuUl ? Array.from(menuUl.children).filter((child) => (<HTMLElement>child).style.display !== 'none').length : this.rmbMenuItems.length;
+  }
+
+  /** Flips the menu to the near side of the point when it would overflow, then clamps it inside the bounds. */
+  private static flipAndClamp_(pos: number, size: number, bound: number): number {
+    const flipped = pos + size > bound ? pos - size : pos;
+
+    return Math.max(0, Math.min(flipped, bound - size));
   }
 
   /**
@@ -965,6 +1082,8 @@ export class InputManager {
      * if we skip it this loop, we want to still draw the last thing
      * it was looking at
      */
+    this.hoverFrame_++;
+    this.pollAsyncHoverPick_();
 
     if (Engine.isFpsAboveLimit(dt, 30)) {
       if (this.updateHoverDelayLimit > 0) {
@@ -989,19 +1108,237 @@ export class InputManager {
 
     if (++this.updateHoverDelay >= this.updateHoverDelayLimit) {
       this.updateHoverDelay = 0;
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      this.updateMouseSat_(inputCamera);
+    }
+  }
 
-      // If we are hovering over a satellite on a menu we don't want to change the mouseSat
-      if (uiManagerInstance.searchHoverSatId >= 0) {
-        this.mouse.mouseSat = uiManagerInstance.searchHoverSatId;
-      } else if (!settingsManager.isMobileModeEnabled) {
-        if (!this.isPointerOverCanvas) {
-          this.mouse.mouseSat = -1;
-        } else if (Date.now() - this.lastUpdateTime > 100) {
-          this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
-          this.lastUpdateTime = Date.now();
+  private updateMouseSat_(inputCamera: ReturnType<typeof ServiceLocator.getMainCamera>): void {
+    const uiManagerInstance = ServiceLocator.getUiManager();
+
+    // If we are hovering over a satellite on a menu we don't want to change the mouseSat
+    if (uiManagerInstance.searchHoverSatId >= 0) {
+      this.mouse.mouseSat = uiManagerInstance.searchHoverSatId;
+    } else if (!settingsManager.isMobileModeEnabled) {
+      if (!this.isPointerOverCanvas) {
+        this.mouse.mouseSat = -1;
+      } else if (Date.now() - this.lastUpdateTime > 100) {
+        if (this.isAsyncHoverPickActive_()) {
+          // One read in flight at most: wait for it rather than queue another
+          if (this.asyncHoverPick_.isPending) {
+            return;
+          }
+          if (this.startAsyncHoverPick_(inputCamera.state.mouseX, inputCamera.state.mouseY)) {
+            this.lastUpdateTime = Date.now();
+
+            return;
+          }
+          this.asyncHoverPickStats.fallbacks++;
         }
+        this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
+        this.lastUpdateTime = Date.now();
       }
     }
+  }
+
+  /** True when hover picks should use the fenced read-back instead of the synchronous readPixels. */
+  private isAsyncHoverPickActive_(): boolean {
+    // isAsyncWorking goes false when the cached async read (same fence + pixel-pack calls) failed on this device
+    return settingsManager.isAsyncHoverPickEnabled && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels && !this.isAsyncHoverPickBroken_ && !isThisNode();
+  }
+
+  /**
+   * Issues the fenced hover read for the pick box around (x, y).
+   * @returns false when no read was issued (picking off, no WebGL2, context lost, GL error); the caller reads synchronously.
+   */
+  private startAsyncHoverPick_(x: number, y: number): boolean {
+    if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
+      return false;
+    }
+    const renderer = ServiceLocator.getRenderer();
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const scene = ServiceLocator.getScene();
+    const { gl } = renderer;
+
+    if (!AsyncPickReader.isSupported(gl)) {
+      return false;
+    }
+
+    // Same one-shot refresh as getSatIdFromCoord: the next read needs a current picking buffer
+    this.forcePickRender_ = true;
+    const pickBox = dotsManagerInstance.getPickBox(gl, x, y);
+    const meta: AsyncHoverPickMeta = {
+      pickBox,
+      drawBox: dotsManagerInstance.lastPickDrawBox,
+      frame: this.hoverFrame_,
+      bufferWidth: gl.drawingBufferWidth,
+      bufferHeight: gl.drawingBufferHeight,
+      framebuffer: scene.frameBuffers.gpuPicking,
+    };
+    const profiler = FrameProfiler.getInstance();
+
+    profiler.beginCpu(CpuStage.pickRead);
+    const isStarted = this.asyncHoverPick_.start(gl, scene.frameBuffers.gpuPicking, pickBox.x0, pickBox.y0, pickBox.size, meta);
+
+    profiler.endCpu(CpuStage.pickRead);
+    if (isStarted) {
+      this.asyncHoverPickStats.started++;
+    }
+
+    return isStarted;
+  }
+
+  /**
+   * Collects a finished hover read, if there is one, and sets mouseSat from it. A result is
+   * dropped when the cursor has moved off the pixels it covers (the same staleness test the
+   * cached read uses), the pointer left the canvas, a drag started or a menu hover took over;
+   * the 100 ms gate is then reopened so a fresh read starts this frame.
+   */
+  private pollAsyncHoverPick_(): void {
+    if (!this.asyncHoverPick_.isPending) {
+      return;
+    }
+    const renderer = ServiceLocator.getRenderer();
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const meta = this.asyncHoverPick_.pendingMeta;
+    const { gl } = renderer;
+
+    if (meta && this.hasPickTargetChanged_(gl, meta)) {
+      // Old-size pixels decoded at new-size positions would report the wrong object
+      this.asyncHoverPick_.cancel(gl);
+      this.asyncHoverPickStats.dropped++;
+      this.lastUpdateTime = 0;
+
+      return;
+    }
+    const result = this.asyncHoverPick_.poll(gl, dotsManagerInstance.pickReadPixelBuffer);
+
+    if (result === 'pending' && meta && this.hoverFrame_ - meta.frame >= InputManager.ASYNC_HOVER_MAX_PENDING_POLLS_) {
+      this.abandonAsyncHoverPick_(gl);
+
+      return;
+    }
+    if (result === 'pending' || result === 'idle' || !meta) {
+      return;
+    }
+    if (result !== 'ready') {
+      if (result === 'failed') {
+        this.isAsyncHoverPickBroken_ = true;
+      }
+      this.asyncHoverPickStats.dropped++;
+      this.lastUpdateTime = 0;
+
+      return;
+    }
+
+    // The shared staging buffer now holds this read; record which box it describes
+    this.pickBufferBox_ = meta.pickBox;
+    this.pickBufferDrawBox_ = meta.drawBox;
+    const delay = this.hoverFrame_ - meta.frame;
+
+    this.asyncHoverPickStats.delayFramesTotal += delay;
+    this.asyncHoverPickStats.delayFramesMax = Math.max(this.asyncHoverPickStats.delayFramesMax, delay);
+
+    const id = this.decodeAsyncHoverPick_(gl, meta);
+
+    if (id === null) {
+      this.asyncHoverPickStats.dropped++;
+      /*
+       * Reopen the 100 ms gate only when the cursor moved since the read: re-reading the same
+       * pixel gives the same answer (the top row and right column sit just outside their pick
+       * box), and reissuing it would spin a read every few frames.
+       */
+      if (this.hasCursorMovedSince_(gl, meta.pickBox)) {
+        this.lastUpdateTime = 0;
+      }
+
+      return;
+    }
+    this.asyncHoverPickStats.delivered++;
+    this.mouse.mouseSat = id;
+  }
+
+  /** True when the drawing buffer or the picking framebuffer changed since the read was issued. */
+  private hasPickTargetChanged_(gl: WebGL2RenderingContext, meta: AsyncHoverPickMeta): boolean {
+    return gl.drawingBufferWidth !== meta.bufferWidth || gl.drawingBufferHeight !== meta.bufferHeight || ServiceLocator.getScene().frameBuffers.gpuPicking !== meta.framebuffer;
+  }
+
+  /** Gives up on a read whose fence never signalled and answers this pick synchronously instead. */
+  private abandonAsyncHoverPick_(gl: WebGL2RenderingContext): void {
+    this.asyncHoverPick_.cancel(gl);
+    this.asyncHoverPickStats.timeouts++;
+    if (!this.canDeliverHoverPick_()) {
+      // updateMouseSat_ handles the pointer leaving the canvas or a menu hover itself
+      this.lastUpdateTime = 0;
+
+      return;
+    }
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    this.mouse.mouseSat = this.getSatIdFromCoord(inputCamera.state.mouseX, inputCamera.state.mouseY);
+    this.lastUpdateTime = Date.now();
+  }
+
+  /** False when a hover result must not be written now (pointer off the canvas, drag, menu hover, picking off). */
+  private canDeliverHoverPick_(): boolean {
+    const uiManagerInstance = ServiceLocator.getUiManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    return !(
+      !this.isPointerOverCanvas ||
+      inputCamera.state.isDragging ||
+      settingsManager.isMobileModeEnabled ||
+      uiManagerInstance.searchHoverSatId >= 0 ||
+      !this.isPickingSupported ||
+      settingsManager.isDisableGpuPicking
+    );
+  }
+
+  /** Decodes the delivered hover read for the cursor's current position, or null when the result no longer applies. */
+  private decodeAsyncHoverPick_(gl: WebGL2RenderingContext, meta: AsyncHoverPickMeta): number | null {
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    if (!this.canDeliverHoverPick_()) {
+      return null;
+    }
+    const cursorBox = dotsManagerInstance.getPickBox(gl, inputCamera.state.mouseX, inputCamera.state.mouseY);
+
+    if (!InputManager.boxContains_(cursorBox, cursorBox.cx, cursorBox.cy)) {
+      /*
+       * No read or picking pass can ever cover a cursor outside its own box, so waiting would
+       * leave mouseSat on whatever was hovered before. Report nothing under the cursor, as the
+       * synchronous decode does when the box holds no id.
+       */
+      return -1;
+    }
+    if (this.isPixelBuffered_(cursorBox)) {
+      this.asyncHoverStaleDrops_ = 0;
+
+      return this.decodePickBox_({ ...meta.pickBox, cx: cursorBox.cx, cy: cursorBox.cy });
+    }
+    // Only bytes the picking pass had drawn when the read was taken can stand in for the cursor
+    const { pickBox } = meta;
+
+    if (++this.asyncHoverStaleDrops_ <= InputManager.ASYNC_HOVER_MAX_STALE_DROPS_ || !InputManager.boxContains_(meta.drawBox, pickBox.cx, pickBox.cy)) {
+      return null;
+    }
+    this.asyncHoverStaleDrops_ = 0;
+
+    // Cursor keeps outrunning the read: report what was under it when the read was taken
+    return this.decodePickBox_(pickBox);
+  }
+
+  /** True when the hover cursor's pick-box centre differs from the one a read was issued for. */
+  private hasCursorMovedSince_(gl: WebGL2RenderingContext, readBox: PickBox): boolean {
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+    const cursorBox = dotsManagerInstance.getPickBox(gl, inputCamera.state.mouseX, inputCamera.state.mouseY);
+
+    return cursorBox.cx !== readBox.cx || cursorBox.cy !== readBox.cy;
+  }
+
+  /** Drops the in-flight hover read and its GL objects (they died with the context); the next pick recreates them. */
+  private onContextLost_(): void {
+    this.asyncHoverPick_.reset();
   }
 }

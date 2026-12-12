@@ -2,6 +2,53 @@
 <html lang="en" theme="dark">
   <head>
     <meta charset="utf-8" />
+    <style>
+      html[data-rotation-startup]::after {
+        content: attr(data-rotation-startup); position: fixed; top: 0; left: 0; right: 0;
+        z-index: 2147483647; background: #15181d; color: white; padding: 10px;
+        font: 15px system-ui, sans-serif; pointer-events: none; overflow-wrap: anywhere;
+      }
+    </style>
+    <script>
+      if (new URLSearchParams(location.search).has('startupCheck')) {
+        (() => {
+          const root = document.documentElement;
+          let failure = '';
+          function report(stage) {
+            const message = failure ? stage + ' | ' + failure : stage;
+            root.setAttribute('data-rotation-startup', message);
+            try { sessionStorage.setItem('rotationStartupCheckpoint', message); } catch {}
+          }
+          function fail(message) {
+            if (!failure) failure = message.slice(0, 200);
+            report('Startup diagnostic');
+          }
+          function onError(event) {
+            if (event.target instanceof HTMLScriptElement) {
+              fail('Script failed to load: ' + new URL(event.target.src, location.href).pathname.split('/').pop());
+            } else if (event.message) {
+              fail(event.message);
+            }
+          }
+          function onRejection(event) { fail(String(event.reason?.message || event.reason)); }
+          function onContextLost() { fail('WebGL context lost'); }
+          report('App HTML received. Loading scripts…');
+          window.addEventListener('error', onError, true);
+          window.addEventListener('unhandledrejection', onRejection);
+          document.addEventListener('webglcontextlost', onContextLost, true);
+          document.addEventListener('DOMContentLoaded', () => {
+            if (root.hasAttribute('data-rotation-startup')) report('App document parsed. Waiting for rotation controls…');
+          });
+          window.addEventListener('rotation-recorder-ready', () => {
+            report('Rotation controls initialized.');
+            root.removeAttribute('data-rotation-startup');
+            window.removeEventListener('error', onError, true);
+            window.removeEventListener('unhandledrejection', onRejection);
+            document.removeEventListener('webglcontextlost', onContextLost, true);
+          }, { once: true });
+        })();
+      }
+    </script>
     <link rel="canonical" href="https://app.keeptrack.space/" />
     <meta
       name="description"
@@ -55,6 +102,19 @@
     </script>
 
     <script src=" settings/settingsOverride.js"></script>
+
+    <!-- Apply the saved colour theme before first paint (keep in sync with src/plugins/theme-switcher/theme.ts) -->
+    <script>
+      try {
+        var ktTheme = localStorage.getItem("v2-keepTrack-settings-theme");
+
+        if (ktTheme === "light" || ktTheme === "high-contrast" || ktTheme === "night-vision" || ktTheme === "christmas") {
+          document.documentElement.setAttribute("data-kt-theme", ktTheme);
+        }
+      } catch (e) {
+        /* storage unavailable: keep the default theme */
+      }
+    </script>
 
     <!-- Early SW update check: reload before the app bundle loads if a new version is waiting -->
     <script>

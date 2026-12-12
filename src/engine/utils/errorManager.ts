@@ -87,6 +87,26 @@ export function isOpaqueWindowError(e: Pick<ErrorEvent, 'error' | 'message' | 'f
   return e.message === 'Script error.' || !e.message || !e.filename;
 }
 
+/**
+ * Translation proxies (Google Translate serves the app from *.translate.goog) rewrite the
+ * document origin, so any service-worker registration lookup rejects with a SecurityError
+ * about the documentURL origin not matching. Nothing on our side can fix a proxy (#1437).
+ */
+const isProxySecurityError_ = (err: Error): boolean => err.name === 'SecurityError' && /ServiceWorkerRegistration|translate\.goog/iu.test(err.message);
+
+/**
+ * An unhandled rejection with nothing to debug. First, a stack with no frames at all came from an
+ * extension or injected page script sharing the window (e.g. "reading 'M_ID'", #1450): KeepTrack's
+ * own errors carry frames, and toError_ captures a stack for non-Error reasons. Match both V8
+ * ("    at fn (url:1:2)") and SpiderMonkey/JSC ("fn@url:1:2") frames so a Firefox/Safari stack is
+ * never mistaken for empty.
+ *
+ * Second, a bare reject() with no reason carries nothing to debug, and the frames toError_
+ * synthesizes for it point only at the trapper, so the frameless check cannot catch it. Check the
+ * raw reason instead (#1453). Rocket Loader rejections also land here (#1371).
+ */
+const isNoiseRejection_ = (err: Error, ctx: ErrorContext): boolean => !hasStackFrame_(err.stack ?? '') || ctx.error === null || typeof ctx.error === 'undefined';
+
 export class ErrorManager {
   private minLevel_: LogLevel;
   private signatureWindow_ = new Map<string, number>();
@@ -126,18 +146,41 @@ export class ErrorManager {
    */
   private static describeNonError_(e: unknown): string {
     const tag = Object.prototype.toString.call(e);
-    let own: string | undefined;
-
-    try {
-      own = JSON.stringify(e);
-    } catch {
-      own = undefined;
-    }
+    const own = ErrorManager.safeStringify_(e);
 
     if (own && own !== '{}') {
       return tag === '[object Object]' ? own : `${tag} ${own}`;
     }
 
+    const fields = ErrorManager.collectErrorFields_(e);
+
+    if (Object.keys(fields).length > 0) {
+      return `${tag} ${JSON.stringify(fields)}`;
+    }
+
+    const str = ErrorManager.safeString_(e);
+
+    return str && str !== tag ? `${tag} ${str}` : tag;
+  }
+
+  private static safeStringify_(e: unknown): string | undefined {
+    try {
+      return JSON.stringify(e);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private static safeString_(e: unknown): string {
+    try {
+      return String(e);
+    } catch {
+      return '';
+    }
+  }
+
+  /** Primitive error-ish fields (name, message, code, ...); throwing getters are skipped. */
+  private static collectErrorFields_(e: unknown): Record<string, unknown> {
     const fields: Record<string, unknown> = {};
 
     for (const key of ['name', 'message', 'code', 'type', 'reason']) {
@@ -152,19 +195,16 @@ export class ErrorManager {
       }
     }
 
-    if (Object.keys(fields).length > 0) {
-      return `${tag} ${JSON.stringify(fields)}`;
-    }
+    return fields;
+  }
 
-    let str: string;
+  /** An Error whose stack reflects the captured event fields. */
+  private static errorFromEventFields_(message?: string, source?: string, line?: number, col?: number): Error {
+    const err = new Error(message ?? 'Unknown error');
 
-    try {
-      str = String(e);
-    } catch {
-      str = '';
-    }
+    err.stack = `${err.name}: ${err.message}\n    at ${source ?? '<anonymous>'}:${line ?? '?'}:${col ?? '?'}`;
 
-    return str && str !== tag ? `${tag} ${str}` : tag;
+    return err;
   }
 
   private toError_(e: unknown, message?: string, source?: string, line?: number, col?: number): Error {
@@ -174,22 +214,10 @@ export class ErrorManager {
 
     // Cross-origin / synthetic case: build an Error whose stack reflects the captured event fields.
     if ((e === null || e === undefined) && (message || source)) {
-      const err = new Error(message ?? 'Unknown error');
-
-      err.stack = `${err.name}: ${err.message}\n    at ${source ?? '<anonymous>'}:${line ?? '?'}:${col ?? '?'}`;
-
-      return err;
+      return ErrorManager.errorFromEventFields_(message, source, line, col);
     }
 
-    let err: Error;
-
-    if (e === null || e === undefined) {
-      err = new Error('Unknown error');
-    } else if (typeof e === 'string') {
-      err = new Error(e);
-    } else {
-      err = new Error(ErrorManager.describeNonError_(e));
-    }
+    const err = ErrorManager.wrapValue_(e);
 
     // Re-anchor the stack to the caller of toError_, so reports don't all look like
     // "at ErrorManager.toError_". V8 only — other engines keep the constructor stack.
@@ -201,6 +229,18 @@ export class ErrorManager {
     }
 
     return err;
+  }
+
+  /** An Error for a thrown value that is not one. */
+  private static wrapValue_(e: unknown): Error {
+    if (e === null || e === undefined) {
+      return new Error('Unknown error');
+    }
+    if (typeof e === 'string') {
+      return new Error(e);
+    }
+
+    return new Error(ErrorManager.describeNonError_(e));
   }
 
   /**
@@ -222,15 +262,7 @@ export class ErrorManager {
     // once, but tag the error as unactionable so telemetry skips the bug-filing POST, and don't toast
     // the user or auto-file a useless "Unknown error" GitHub issue (see #1371).
     if (this.isUnactionableError_(err, ctx)) {
-      (err as { isUnactionable?: boolean }).isUnactionable = true;
-      EventBus.getInstance().emit(EventBusEvent.error, err, ctx.funcName);
-      // eslint-disable-next-line no-console
-      console.warn(this.formatMsg_(LogLevel.WARN, `${ctx.funcName}: suppressed cross-origin script error`), {
-        message: ctx.message,
-        source: ctx.source,
-        line: ctx.line,
-        col: ctx.col,
-      });
+      this.reportUnactionable_(err, ctx);
 
       return;
     }
@@ -259,25 +291,47 @@ export class ErrorManager {
       console.trace();
     }
 
+    this.notifyUser_(err, ctx, isSuppressedReport);
+
+    if (isThisNode()) {
+      throw err;
+    }
+  }
+
+  private openIssuePrefill_(err: Error, ctx: ErrorContext): void {
+    const url = this.getErrorUrl_(err, ctx);
+
+    if (url !== '') {
+      window.open(url, '_blank');
+    }
+  }
+
+  /** Opens the issue prefill (unless suppressed or a duplicate) and toasts the message (unless skipped or a duplicate). */
+  private notifyUser_(err: Error, ctx: ErrorContext, isSuppressedReport: boolean): void {
     const toastMsg = ctx.toastMsg ?? err.message ?? 'Unknown error';
     const isDup = this.isDuplicateSuppressed_(this.getSignature_(err));
     const skipAutoFile = isSuppressedReport || isDup;
 
     if (!skipAutoFile) {
-      const url = this.getErrorUrl_(err, ctx);
-
-      if (url !== '') {
-        window.open(url, '_blank');
-      }
+      this.openIssuePrefill_(err, ctx);
     }
 
     if (ctx.opts?.skipToast !== true && !isDup) {
       ServiceLocator.getUiManager()?.toast(toastMsg, ToastMsgType.error, true);
     }
+  }
 
-    if (isThisNode()) {
-      throw err;
-    }
+  /** Surfaces a cross-origin script error to telemetry and the console only, tagged unactionable. */
+  private reportUnactionable_(err: Error, ctx: ErrorContext): void {
+    (err as { isUnactionable?: boolean }).isUnactionable = true;
+    EventBus.getInstance().emit(EventBusEvent.error, err, ctx.funcName);
+    // eslint-disable-next-line no-console
+    console.warn(this.formatMsg_(LogLevel.WARN, `${ctx.funcName}: suppressed cross-origin script error`), {
+      message: ctx.message,
+      source: ctx.source,
+      line: ctx.line,
+      col: ctx.col,
+    });
   }
 
   /**
@@ -347,7 +401,7 @@ export class ErrorManager {
      * document origin, so any service-worker registration lookup rejects with a SecurityError
      * about the documentURL origin not matching. Nothing on our side can fix a proxy (#1437).
      */
-    if (err.name === 'SecurityError' && /ServiceWorkerRegistration|translate\.goog/iu.test(err.message)) {
+    if (isProxySecurityError_(err)) {
       return true;
     }
 
@@ -357,16 +411,7 @@ export class ErrorManager {
      * toError_ captures a stack for non-Error reasons. Match both V8 ("    at fn (url:1:2)") and
      * SpiderMonkey/JSC ("fn@url:1:2") frames so a Firefox/Safari stack is never mistaken for empty.
      */
-    if (ctx.isUnhandledRejection && !hasStackFrame_(err.stack ?? '')) {
-      return true;
-    }
-
-    /*
-     * A bare reject() with no reason carries nothing to debug, and the frames toError_ synthesizes
-     * for it point only at the trapper, so the frameless check above cannot catch it. Check the raw
-     * reason instead (#1453). Rocket Loader rejections also land here (#1371).
-     */
-    if (ctx.isUnhandledRejection && (ctx.error === null || typeof ctx.error === 'undefined')) {
+    if (ctx.isUnhandledRejection && isNoiseRejection_(err, ctx)) {
       return true;
     }
 
@@ -375,10 +420,14 @@ export class ErrorManager {
      * object, and undelivered resize notifications are retried on the next frame (#1455). The
      * prefix also covers the older "ResizeObserver loop limit exceeded" wording.
      */
-    if (!ctx.error && err.message.startsWith('ResizeObserver loop ')) {
-      return true;
-    }
+    return ErrorManager.isResizeNotice_(err, ctx) || ErrorManager.isInjectedLoader_(err, ctx);
+  }
 
+  private static isResizeNotice_(err: Error, ctx: ErrorContext): boolean {
+    return !ctx.error && err.message.startsWith('ResizeObserver loop ');
+  }
+
+  private static isInjectedLoader_(err: Error, ctx: ErrorContext): boolean {
     return /cdn-cgi|rocket-loader/iu.test(`${ctx.source ?? ''}\n${err.stack ?? ''}`);
   }
 

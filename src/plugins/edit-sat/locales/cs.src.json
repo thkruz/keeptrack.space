@@ -27,7 +27,7 @@
         "apogeeKm": "Apogeum (km)",
         "perigeeKm": "Perigeum (km)",
         "periodMin": "Perioda (min)",
-        "scc": "SCC# satelitu",
+        "scc": "NORAD ID satelitu",
         "country": "Země",
         "epochYear": "Rok epochy",
         "epochDay": "Den epochy",

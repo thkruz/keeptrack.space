@@ -26,7 +26,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { appendCsvBrandFooter, appendTextBrandFooter } from '@app/engine/utils/branding';
+import { appendCsvBrandFooter, appendTextBrandFooter } from '@keeptrack/plugin-api';
 import { ReportData, ReportTable } from './reports-core';
 
 export type ReportFormat = 'text' | 'csv' | 'json';
@@ -66,6 +66,33 @@ export const resolveReportTable = (data: ReportData): ReportTable => {
   return { headers: headers ?? [], rows };
 };
 
+/** Widest cell per column across the given rows. */
+const columnWidths = (rows: string[][], colCount: number): number[] => {
+  const widths = new Array<number>(colCount).fill(0);
+
+  for (const row of rows) {
+    row.forEach((cell, i) => {
+      widths[i] = Math.max(widths[i], (cell ?? '').length);
+    });
+  }
+
+  return widths;
+};
+
+const renderPaddedRow = (row: string[], widths: number[]): string =>
+  row
+    .map((cell, i) => (cell ?? '').padEnd(widths[i]))
+    .join(COLUMN_GAP)
+    .trimEnd();
+
+/** A row whose last column (free text) moves to an indented line under it; the line is dropped when the note is blank. */
+const renderWrappedRow = (row: string[], colCount: number, widths: number[]): string[] => {
+  const head = renderPaddedRow(row.slice(0, colCount - 1), widths);
+  const last = (row[colCount - 1] ?? '').trim();
+
+  return last ? [head, `${WRAP_INDENT}${last}`] : [head];
+};
+
 /**
  * Renders a fixed-width, column-aligned text table. Column widths are the max cell
  * length across the header AND every data row, so wide values (negative
@@ -76,48 +103,30 @@ export const formatFixedWidth = (table: ReportTable, emptyMessage?: string, maxC
   const headers = table.display?.headers ?? table.headers;
   const dataRows = table.display?.rows ?? table.rows;
   const colCount = Math.max(headers.length, ...dataRows.map((r) => r.length), 0);
-  const widths = new Array<number>(colCount).fill(0);
-
-  for (const row of [headers, ...dataRows]) {
-    row.forEach((cell, i) => {
-      widths[i] = Math.max(widths[i], (cell ?? '').length);
-    });
-  }
-
-  const renderRow = (row: string[]): string =>
-    row
-      .map((cell, i) => (cell ?? '').padEnd(widths[i]))
-      .join(COLUMN_GAP)
-      .trimEnd();
+  const widths = columnWidths([headers, ...dataRows], colCount);
+  const renderRow = (row: string[]): string => renderPaddedRow(row, widths);
 
   // Narrow preview window: when a row is wider than the window, the last column (a free-text note) moves to an
   // indented line under its row instead of running off the right edge (#502). Downloads never pass maxChars.
   const wrapLast = typeof maxChars === 'number' && colCount > 1 && Math.max(...[headers, ...dataRows].map((r) => renderRow(r).length)) > maxChars;
-  const renderWrapped = (row: string[]): string[] => {
-    const head = renderRow(row.slice(0, colCount - 1));
-    const last = (row[colCount - 1] ?? '').trim();
+  const render = (row: string[]): string[] => (wrapLast ? renderWrappedRow(row, colCount, widths) : [renderRow(row)]);
 
-    return last ? [head, `${WRAP_INDENT}${last}`] : [head];
-  };
-
-  const lines: string[] = [];
-
-  if (headers.length > 0) {
-    const headerLines = wrapLast ? renderWrapped(headers) : [renderRow(headers)];
-
-    lines.push(...headerLines, '-'.repeat(Math.max(...headerLines.map((l) => l.length))));
-  }
-
-  if (dataRows.length === 0 && emptyMessage) {
-    lines.push(emptyMessage);
-  } else {
-    for (const row of dataRows) {
-      lines.push(...(wrapLast ? renderWrapped(row) : [renderRow(row)]));
-    }
-  }
-
-  return lines.join('\n');
+  return [...headerLinesOf(headers, render), ...bodyLinesOf(dataRows, render, emptyMessage)].join('\n');
 };
+
+/** The header line(s) plus a dash rule as wide as the longest of them; nothing for an empty header. */
+const headerLinesOf = (headers: string[], render: (row: string[]) => string[]): string[] => {
+  if (headers.length === 0) {
+    return [];
+  }
+  const headerLines = render(headers);
+
+  return [...headerLines, '-'.repeat(Math.max(...headerLines.map((l) => l.length)))];
+};
+
+/** The data lines, or just the empty message when there are no rows and a message was given. */
+const bodyLinesOf = (dataRows: string[][], render: (row: string[]) => string[], emptyMessage?: string): string[] =>
+  dataRows.length === 0 && emptyMessage ? [emptyMessage] : dataRows.flatMap((row) => render(row));
 
 /** Escapes a single CSV cell per RFC 4180 (quote if it holds a comma, quote, or newline). */
 export const csvCell = (cell: string): string => (/[",\r\n]/u.test(cell) ? `"${cell.replace(/"/gu, '""')}"` : cell);

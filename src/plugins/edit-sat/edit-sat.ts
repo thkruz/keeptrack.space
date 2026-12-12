@@ -1,23 +1,34 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IBottomIconConfig, IContextMenuConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig, RmbMenuContext } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IContextMenuConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type RmbMenuContext,
+  SatSelection,
+  ServiceLocator,
+  SoundNames,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import editSatellitePng from '@public/img/icons/edit-satellite.png';
 import { saveAs } from 'file-saver';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { wireInlineValidation } from '../create-sat/create-sat-validation';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { OrbitPreview } from '../shared/orbit-preview';
 import { applyTleToSat, buildEditedTle, buildPreviewTleFromForm, buildSaveBlob, calculateDerivedParams, parseLoadedTle, pickZoomForApogee, reEpochToNow } from './edit-sat-actions';
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';
@@ -33,19 +44,13 @@ const ELEMENT_FIELDS = ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per'
 
 export class EditSat extends KeepTrackPlugin {
   readonly id = 'EditSat';
-  dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
 
   /** Live "ghost orbit" preview drawn while the user edits the element set. */
   private readonly orbitPreview_ = new OrbitPreview();
 
   /** Pristine TLE captured the first time each satellite is shown, for Reset. */
   private readonly originalTle_ = new Map<string, { tle1: TleLine1; tle2: TleLine2 }>();
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
 
   static readonly elementPrefix = 'es';
 
@@ -74,7 +79,7 @@ export class EditSat extends KeepTrackPlugin {
         // ctrl:false so Ctrl+Shift+E stays free for Eclipse Analysis; this owns plain Shift+E.
         ctrl: false,
         callback: () => {
-          const ct = ServiceLocator.getMainCamera().cameraType;
+          const ct = keepTrackApi.getMainCamera().cameraType;
 
           if (ct === CameraType.FPS || ct === CameraType.SATELLITE_FIRST_PERSON || ct === CameraType.ASTRONOMY) {
             return;
@@ -131,6 +136,7 @@ export class EditSat extends KeepTrackPlugin {
           <li id="edit-sat-rmb"><a href="#">${t7e('plugins.EditSat.contextMenu.editSatellite' as T7eKey)}</a></li>
         </ul>`,
       order: 2,
+      shortcutHints: [{ elementId: 'edit-sat-rmb', pluginId: this.id }],
       // Editing element sets only makes sense for actual satellites
       isVisible: (ctx: RmbMenuContext) => ctx.target instanceof Satellite,
     };
@@ -143,12 +149,12 @@ export class EditSat extends KeepTrackPlugin {
 
     switch (targetId) {
       case 'set-sec-sat-rmb':
-        this.selectSatManager_.setSecondarySat(clickedSatId);
+        SatSelection.getInstance().setSecondary(clickedSatId);
         break;
       case 'edit-sat-rmb':
-        this.selectSatManager_.selectSat(clickedSatId);
+        SatSelection.getInstance().select(clickedSatId);
         if (!this.isMenuButtonActive) {
-          ServiceLocator.getUiManager().bottomIconPress(<HTMLElement>{ id: this.bottomIconElementName });
+          keepTrackApi.getUiManager().bottomIconPress(<HTMLElement>{ id: this.bottomIconElementName });
         }
         break;
       default:
@@ -166,7 +172,7 @@ export class EditSat extends KeepTrackPlugin {
 
   /** Disabled with a selection that has no TLE (OEM object, sensor, launch site...): say what to select. */
   getDisabledReason(): string | null {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     if (obj && !(obj instanceof Satellite)) {
       return t7e('pluginDrawer.reasonSelectTleSatellite');
@@ -206,7 +212,7 @@ export class EditSat extends KeepTrackPlugin {
     getEl('editSat-save')!.addEventListener('click', this.editSatSaveClick_.bind(this));
 
     getEl('editSat-open')!.addEventListener('click', () => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
       getEl('editSat-file')!.click();
     });
 
@@ -314,7 +320,7 @@ export class EditSat extends KeepTrackPlugin {
   }
 
   private populateSideMenu_(): void {
-    const obj = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
 
     // EditSat only operates on TLE-based satellites. Ephemeris-based satellites
     // (e.g. OEM imports) also report isSatellite() === true but lack TLE-derived
@@ -374,7 +380,7 @@ export class EditSat extends KeepTrackPlugin {
     // Pass the selected satellite so the preview carries its drag terms (B*/ndot);
     // otherwise the dot drifts 1-2 km from the real satellite over the propagation
     // from epoch to now.
-    const selected = this.selectSatManager_.getSelectedSat(GetSatType.EXTRA_ONLY);
+    const selected = FocusTarget.getInstance().getPrimaryObject(GetSatType.EXTRA_ONLY);
     const sat = selected?.isSatellite() ? (selected as Satellite) : undefined;
     const tle = buildPreviewTleFromForm(read, sat);
 
@@ -418,8 +424,8 @@ export class EditSat extends KeepTrackPlugin {
   }
 
   private editSatNewTleClickFadeIn_(): void {
-    const uiManagerInstance = ServiceLocator.getUiManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     try {
       const id = catalogManagerInstance.sccNum2Id((<HTMLInputElement>getEl(`${EditSat.elementPrefix}-scc`)).value.trim());
@@ -436,7 +442,7 @@ export class EditSat extends KeepTrackPlugin {
 
       const mainsat = obj as Satellite;
 
-      ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+      keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
       const result = reEpochToNow(mainsat);
 
@@ -467,9 +473,9 @@ export class EditSat extends KeepTrackPlugin {
   // =========================================================================
 
   protected editSatSubmit_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const p = EditSat.elementPrefix;
 
     this.hideError_();
@@ -507,7 +513,7 @@ export class EditSat extends KeepTrackPlugin {
 
     if (result === 'too-low') {
       this.showError_(t7e('plugins.EditSat.errorMsgs.failedToPropagate' as T7eKey));
-      ServiceLocator.getUiManager().toast(t7e('plugins.EditSat.errorMsgs.failedToPropagate' as T7eKey), ToastMsgType.caution, true);
+      keepTrackApi.getUiManager().toast(t7e('plugins.EditSat.errorMsgs.failedToPropagate' as T7eKey), ToastMsgType.caution, true);
 
       return;
     }
@@ -519,7 +525,7 @@ export class EditSat extends KeepTrackPlugin {
     }
 
     this.orbitPreview_.clear();
-    ServiceLocator.getMainCamera().state.zoomTarget = pickZoomForApogee(sat.apogee);
+    keepTrackApi.getMainCamera().state.zoomTarget = pickZoomForApogee(sat.apogee);
     this.populateFormFields_(sat);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
   }
@@ -529,9 +535,9 @@ export class EditSat extends KeepTrackPlugin {
   // =========================================================================
 
   protected editSatReset_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const scc = (<HTMLInputElement>getEl(`${EditSat.elementPrefix}-scc`)).value.trim();
     const original = this.originalTle_.get(scc);
 
@@ -566,9 +572,9 @@ export class EditSat extends KeepTrackPlugin {
   // =========================================================================
 
   protected editSatSaveClick_(e: Event): void {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
+    keepTrackApi.getSoundManager()?.play(SoundNames.EXPORT);
 
     try {
       const scc = (<HTMLInputElement>getEl(`${EditSat.elementPrefix}-scc`)).value.trim();
@@ -598,6 +604,32 @@ export class EditSat extends KeepTrackPlugin {
     }
   }
 
+  /** Warns and returns true when the loaded file's satellite is not the one the form is editing. */
+  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): boolean {
+    const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
+
+    // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported
+    // elements may only be applied to the satellite whose own catalog number the file carries.
+    const canonicalScc = (scc: string): string =>
+      scc
+        .trim()
+        .replace(/^0+(?=\d)/u, '')
+        .toUpperCase();
+    const isAliasMismatch = canonicalScc(fileScc) !== canonicalScc(sat.sccNum);
+
+    if (isAliasMismatch || (formScc && catalogManagerInstance.sccNum2Id(formScc) !== sat.id)) {
+      errorManagerInstance.warn(
+        t7e('plugins.EditSat.errorMsgs.sccMismatch' as T7eKey)
+          .replace(/\{fileScc\}/gu, fileScc)
+          .replace(/\{selectedScc\}/gu, formScc || sat.sccNum)
+      );
+
+      return true;
+    }
+
+    return false;
+  }
+
   private readerOnLoad_(evt: Event): void {
     const eventTarget = evt.target as FileReader;
 
@@ -610,8 +642,8 @@ export class EditSat extends KeepTrackPlugin {
       return;
     }
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
 
     const parsed = parseLoadedTle(<string>eventTarget.result);
 
@@ -629,24 +661,7 @@ export class EditSat extends KeepTrackPlugin {
       return;
     }
 
-    const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
-
-    // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported
-    // elements may only be applied to the satellite whose own catalog number the file carries.
-    const canonicalScc = (scc: string): string =>
-      scc
-        .trim()
-        .replace(/^0+(?=\d)/u, '')
-        .toUpperCase();
-    const isAliasMismatch = canonicalScc(parsed.sccNum) !== canonicalScc(sat.sccNum);
-
-    if (isAliasMismatch || (formScc && catalogManagerInstance.sccNum2Id(formScc) !== sat.id)) {
-      errorManagerInstance.warn(
-        t7e('plugins.EditSat.errorMsgs.sccMismatch' as T7eKey)
-          .replace(/\{fileScc\}/gu, parsed.sccNum)
-          .replace(/\{selectedScc\}/gu, formScc || sat.sccNum)
-      );
-
+    if (this.rejectSccMismatch_(parsed.sccNum, sat, catalogManagerInstance)) {
       return;
     }
 

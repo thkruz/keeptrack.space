@@ -1,0 +1,23 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "键盘快捷键",
+      "searchPlaceholder": "按名称、按键或插件搜索",
+      "resetAll": "全部重置",
+      "reset": "恢复默认",
+      "pressKey": "请按新的组合键，按 Esc 取消",
+      "capturing": "请按键...",
+      "conflict": "{{combo}} 已被“{{owner}}”使用，请选择其他按键。",
+      "noResults": "没有匹配的快捷键。",
+      "count": "共 {{total}} 个快捷键，显示 {{shown}} 个",
+      "fixedTooltip": "应用内置，此按键无法更改",
+      "changedTooltip": "已从 {{default}} 更改。点击可重新绑定",
+      "rebindTooltip": "点击后按下新按键",
+      "commandPalette": {
+        "open": "键盘快捷键：打开编辑器"
+      },
+      "bottomIconLabel": "键盘快捷键",
+      "shortcutDescription": "打开键盘快捷键"
+    }
+  }
+}

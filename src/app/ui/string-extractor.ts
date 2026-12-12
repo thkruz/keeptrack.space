@@ -1,4 +1,4 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { BaseObject, SpaceObjectType } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';
@@ -73,10 +73,10 @@ export abstract class StringExtractor {
     const userUrl = userUrls.find((url) => url.user === user);
 
     if (userUrl?.url) {
-      return `<a href="${userUrl.url}" target="_blank">${label}</a>`;
+      return `<a href="${escapeHtml(userUrl.url)}" target="_blank">${escapeHtml(label)}</a>`;
     }
 
-    return label;
+    return escapeHtml(label);
   }
 
   /**

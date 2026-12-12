@@ -1,5 +1,7 @@
 import { Constructor } from '@app/engine/core/interfaces';
 import { KeepTrackPlugin } from '../plugins/base-plugin';
+import type { PluginApiMap, PluginId } from '../plugins/plugin-api-map';
+import { FeatureProviders } from './feature-providers';
 
 export class PluginRegistry {
   private static readonly instance_ = new PluginRegistry();
@@ -16,6 +18,7 @@ export class PluginRegistry {
   /** Method for unregistering all plugins during testing */
   static unregisterAllPlugins() {
     this.instance_.loadedPlugins = [];
+    FeatureProviders.clear();
   }
 
   static getPlugin<T extends KeepTrackPlugin>(pluginClass: Constructor<T>): T | null {
@@ -42,11 +45,17 @@ export class PluginRegistry {
     return !!this.instance_.loadedPlugins.find((plugin) => plugin.id === pluginName);
   }
 
+  /** Returns the loaded plugin with this id, or null. Plugins use `requirePlugin_` / `optionalPlugin_` instead. */
+  static getPluginById<K extends PluginId>(id: K): PluginApiMap[K] | null;
+  static getPluginById(id: string): KeepTrackPlugin | null;
+  static getPluginById(id: string): KeepTrackPlugin | null {
+    return this.instance_.loadedPlugins.find((plugin) => plugin.id === id) ?? null;
+  }
+
   /**
    * Retrieves a plugin by its name.
    *
    * This is for debugging from the console and should not be used in production.
-   * @deprecated
    *
    * @param pluginName - The name of the plugin to retrieve.
    * @returns The plugin with the specified name, or null if not found.

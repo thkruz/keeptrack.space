@@ -1,15 +1,17 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import {
+  EventBus,
+  EventBusEvent,
+  getContainerRoot,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  KeepTrackPlugin,
+  keepTrackApi,
+  SatSelection,
+  SettingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { Satellite } from 'ootk';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
 import './epoch-age.css';
 
@@ -23,7 +25,7 @@ type TranslationKey = Parameters<typeof t7e>[0];
  */
 export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'EpochAge';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
 
   static readonly BADGE_ID = 'epoch-age-badge';
   /** Real-time cadence of the refresh while time is running. */
@@ -89,7 +91,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
 
-    const days = sat.ageOfElset(ServiceLocator.getTimeManager().simulationTimeObj, 'days');
+    const days = sat.ageOfElset(keepTrackApi.getTimeManager().simulationTimeObj, 'days');
     const level = ageLevel(days);
 
     this.maybeToast_(sat, level);
@@ -104,7 +106,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }
@@ -118,7 +120,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
     this.toastedSccNums_.add(sat.sccNum);
-    ServiceLocator.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
+    keepTrackApi.getUiManager().toast(t7e('plugins.EpochAge.toast.poor'), ToastMsgType.caution, true);
   }
 
   private updateTicker_(propRate: number): void {
@@ -146,7 +148,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
      * root sits in a higher stacking context than every side menu, so z-index could never put the
      * menus above it (#204).
      */
-    (document.getElementById('ui-wrapper') ?? KeepTrack.getInstance().containerRoot).appendChild(badge);
+    (document.getElementById('ui-wrapper') ?? getContainerRoot()).appendChild(badge);
     this.badge_ = badge;
     this.watchMenus_();
     this.refresh();

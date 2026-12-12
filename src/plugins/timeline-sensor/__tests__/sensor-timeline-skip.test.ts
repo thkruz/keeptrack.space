@@ -1,12 +1,14 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -87,7 +89,7 @@ describe('SensorTimeline skip-ahead after leaving the field of view', () => {
   });
 
   const runPasses = async (sat: Satellite, sensorList: DetailedSensor[], skip: boolean): Promise<Pass[][][]> => {
-    vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'getSelectedSat').mockReturnValue(sat);
+    mockSelection({ getSelectedSat: () => sat });
     const skipSpy = vi.spyOn(SensorTimeline as never, 'secondsUntilPossibleView_');
 
     if (!skip) {

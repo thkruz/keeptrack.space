@@ -1,9 +1,9 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { SatMath } from '@app/engine/math/sat-math';
 import { PLANETARIUM_DIST, RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { DEG2RAD, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Radians, Satellite } from '@ootk/src/main';
+import { DEG2RAD, GreenwichMeanSiderealTime, Kilometers, Milliseconds, Radians, Satellite, WGS84_A } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { vi } from 'vitest';
 
@@ -128,13 +128,11 @@ describe('Camera.zoomTouchPinch', () => {
     cameraInstance.state.minDistanceFromTarget = 0.15 as Kilometers;
     settingsManager.touchPinchSensitivity = 0.5;
     settingsManager.nearZoomLevel = 25 as Kilometers;
-    settingsManager.minZoomDistance = (RADIUS_OF_EARTH + 50) as Kilometers;
+    settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
     settingsManager.maxZoomDistance = 1.2e6 as Kilometers;
     settingsManager.isZoomStopsSnappedOnSat = false;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({
-      selectedSat: 42,
-      primarySatObj: { id: 42, position: { x: targetDist, y: 0, z: 0 } },
-    } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ id: 42, position: { x: targetDist, y: 0, z: 0 } } as never);
   });
 
   afterEach(() => {
@@ -216,10 +214,8 @@ describe('Camera.zoomTouchPinch', () => {
   });
 
   it('falls back to Earth-centered zoom when no satellite is focused', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({
-      selectedSat: -1,
-      primarySatObj: { id: -1 },
-    } as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
     cameraInstance.cameraType = CameraType.FIXED_TO_EARTH;
     cameraInstance.state.zoomTarget = 0.5;
 
@@ -836,7 +832,8 @@ describe('Camera.zoomWheel scroll-out floor', () => {
     cameraInstance.state.speedModifier = 1;
     cameraInstance.state.camZoomSnappedOnSat = false;
     settingsManager.isZoomStopsRotation = false;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(null as never);
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -857,7 +854,7 @@ describe('Camera.zoomWheel scroll-out floor', () => {
 
   it('leaves the Earth view where it was', () => {
     // The floor is derived from the zoom range now; for Earth that derivation IS 0.1.
-    setRange(RADIUS_OF_EARTH + 50, 200000);
+    setRange(WGS84_A + 50, 200000);
 
     // eslint-disable-next-line dot-notation
     expect(Camera['zoomOutSensitivityFloor_']()).toBeCloseTo(0.1, 3);
@@ -865,7 +862,7 @@ describe('Camera.zoomWheel scroll-out floor', () => {
 
   it('keeps stepping out from the very bottom of the range, so no view can trap the camera', () => {
     for (const [min, max] of [
-      [RADIUS_OF_EARTH + 50, 200000],
+      [WGS84_A + 50, 200000],
       [0.05, 1.5e10],
       [2084, 1.2e6],
     ] as const) {
@@ -876,5 +873,54 @@ describe('Camera.zoomWheel scroll-out floor', () => {
 
       expect(cameraInstance.state.zoomTarget).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Camera standoff after the zoom snap is cleared', () => {
+  let cameraInstance: Camera;
+  const targetDist = 7000;
+  const zoomAt = (dist: number) => cameraInstance.getZoomFromDistance(dist as Kilometers);
+
+  beforeEach(() => {
+    cameraInstance = new Camera();
+    cameraInstance.cameraType = CameraType.FIXED_TO_SAT_ECI;
+    cameraInstance.state.camZoomSnappedOnSat = false;
+    cameraInstance.state.speedModifier = 1;
+    cameraInstance.state.minDistanceFromTarget = 0.0005 as Kilometers;
+    settingsManager.nearZoomLevel = 25 as Kilometers;
+    settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
+    settingsManager.maxZoomDistance = 1.2e6 as Kilometers;
+    settingsManager.isZoomStopsRotation = false;
+    settingsManager.isZoomStopsSnappedOnSat = false;
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ id: 42, position: { x: targetDist, y: 0, z: 0 } } as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('tracks camDistBuffer to the real standoff while the camera is far from the satellite', () => {
+    cameraInstance.state.camDistBuffer = 0.03 as Kilometers;
+    cameraInstance.state.zoomTarget = zoomAt(targetDist + 50000);
+    cameraInstance.state.zoomLevel = cameraInstance.state.zoomTarget;
+
+    cameraInstance.update(16 as Milliseconds);
+
+    expect(cameraInstance.state.camDistBuffer).toBeGreaterThan(40000);
+    expect(cameraInstance.state.camDistBuffer).toBeLessThan(60000);
+  });
+
+  it('moves one wheel notch out from a 30 m standoff by a proportional step, not kilometers', () => {
+    cameraInstance.state.camDistBuffer = 0.03 as Kilometers;
+    cameraInstance.state.zoomTarget = zoomAt(targetDist + 0.03);
+    cameraInstance.state.zoomLevel = cameraInstance.state.zoomTarget;
+
+    cameraInstance.zoomWheel(100);
+
+    const standoff = cameraInstance.calcDistanceBasedOnZoom(cameraInstance.state.zoomTarget) - targetDist;
+
+    expect(standoff).toBeGreaterThan(0.03);
+    expect(standoff).toBeLessThan(0.05);
   });
 });

@@ -1,22 +1,27 @@
-import { getCountryMapList } from '@app/app/data/catalogs/countries';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import * as echarts from 'echarts';
+import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -45,10 +50,9 @@ export interface Inc2LonFilters {
 
 export class Inc2LonPlots extends KeepTrackPlugin {
   readonly id = 'Inc2LonPlots';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = [];
   isRenderPausedOnOpen = true;
 
-  private readonly selectSatManager_: SelectSatManager;
   private readonly plotCanvasId_ = 'plot-analysis-chart-inc2lon';
   chart: echarts.ECharts | null = null;
   private resizeHandler_: (() => void) | null = null;
@@ -74,7 +78,6 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
     this.downloadIconCb = () => this.onDownload_();
   }
 
@@ -206,7 +209,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       const eventData = event.data as { id?: number };
 
       if (typeof eventData?.id === 'number') {
-        this.selectSatManager_.selectSat(eventData.id);
+        SatSelection.getInstance().select(eventData.id);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
       }
@@ -405,70 +408,16 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   private getPlotDataAsync_(filters: Inc2LonFilters): Promise<Inc2LonCountryData[]> {
     return new Promise((resolve) => {
-      const catalogManager = ServiceLocator.getCatalogManager();
-      const now = ServiceLocator.getTimeManager().simulationTimeObj;
+      const catalogManager = keepTrackApi.getCatalogManager();
+      const now = keepTrackApi.getTimeManager().simulationTimeObj;
       const objData = catalogManager.objectCache;
       const allowedTypes = Inc2LonPlots.buildAllowedTypes_(filters);
 
       // Pre-filter to find matching object indices
-      const matchingIndices: number[] = [];
-
-      for (let i = 0; i < objData.length; i++) {
-        const obj = objData[i];
-
-        if (!obj.isSatellite()) {
-          continue;
-        }
-        if (!allowedTypes.has(obj.type)) {
-          continue;
-        }
-
-        const sat = obj as Satellite;
-
-        // For payloads, check active/inactive status
-        if (obj.type === SpaceObjectType.PAYLOAD) {
-          const isActive = sat.status === PayloadStatus.OPERATIONAL;
-
-          if (isActive && !filters.activePayloads) {
-            continue;
-          }
-          if (!isActive && !filters.inactivePayloads) {
-            continue;
-          }
-        }
-
-        if (sat.eccentricity > filters.maxEccentricity) {
-          continue;
-        }
-        if (sat.period < filters.minPeriod) {
-          continue;
-        }
-        if (sat.period > filters.maxPeriod) {
-          continue;
-        }
-        if (sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination) {
-          continue;
-        }
-
-        // Source filter
-        if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
-          continue;
-        }
-        if (sat.source !== CatalogSource.VIMPEL && !filters.celestrak) {
-          continue;
-        }
-
-        matchingIndices.push(i);
-      }
+      const matchingIndices = Inc2LonPlots.findMatchingIndices_(objData, filters, allowedTypes);
 
       // Build dynamic top-N country lookup
-      const countryCounts: Record<string, number> = {};
-
-      for (const idx of matchingIndices) {
-        const sat = objData[idx] as Satellite;
-
-        countryCounts[sat.country] = (countryCounts[sat.country] || 0) + 1;
-      }
+      const countryCounts = Inc2LonPlots.countCountries_(objData, matchingIndices);
       const topCountries = Inc2LonPlots.buildTopCountries_(countryCounts);
 
       // Group data by country display name
@@ -478,38 +427,132 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       const processChunk = () => {
         const end = Math.min(offset + Inc2LonPlots.chunkSize_, matchingIndices.length);
 
-        for (let i = offset; i < end; i++) {
-          const sat = objData[matchingIndices[i]] as Satellite;
-          const lla = sat.lla(now);
-
-          if (!lla) {
-            continue;
-          }
-
-          const displayName = topCountries.get(sat.country) ?? t7e('plugins.Inc2LonPlots.chart.other');
-
-          if (!countryBuckets.has(displayName)) {
-            countryBuckets.set(displayName, []);
-          }
-          countryBuckets.get(displayName)!.push([sat.inclination, lla.lon, sat.period, sat.name, sat.id]);
-        }
+        Inc2LonPlots.bucketChunk_(objData, matchingIndices, offset, end, now, topCountries, countryBuckets);
 
         offset = end;
 
         if (offset < matchingIndices.length && this.isMenuButtonActive) {
           setTimeout(processChunk, 0);
         } else {
-          const result: Inc2LonCountryData[] = [];
-
-          for (const [name, value] of countryBuckets) {
-            result.push({ name, value });
-          }
-          resolve(result);
+          resolve(Inc2LonPlots.bucketsToResult_(countryBuckets));
         }
       };
 
       processChunk();
     });
+  }
+
+  static findMatchingIndices_(objData: BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
+    const matchingIndices: number[] = [];
+
+    for (let i = 0; i < objData.length; i++) {
+      const obj = objData[i];
+
+      if (!obj.isSatellite()) {
+        continue;
+      }
+      if (!allowedTypes.has(obj.type)) {
+        continue;
+      }
+
+      if (Inc2LonPlots.isExcludedByFilters_(obj as Satellite, filters)) {
+        continue;
+      }
+
+      matchingIndices.push(i);
+    }
+
+    return matchingIndices;
+  }
+
+  static isExcludedByFilters_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    return Inc2LonPlots.isPayloadStatusExcluded_(sat, filters) || Inc2LonPlots.isOrbitRangeExcluded_(sat, filters) || Inc2LonPlots.isSourceExcluded_(sat, filters);
+  }
+
+  /** For payloads, check active/inactive status. */
+  static isPayloadStatusExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.type !== SpaceObjectType.PAYLOAD) {
+      return false;
+    }
+
+    const isActive = sat.status === PayloadStatus.OPERATIONAL;
+
+    if (isActive && !filters.activePayloads) {
+      return true;
+    }
+
+    return !isActive && !filters.inactivePayloads;
+  }
+
+  static isOrbitRangeExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.eccentricity > filters.maxEccentricity) {
+      return true;
+    }
+    if (sat.period < filters.minPeriod) {
+      return true;
+    }
+    if (sat.period > filters.maxPeriod) {
+      return true;
+    }
+
+    return sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination;
+  }
+
+  /** Source filter. */
+  static isSourceExcluded_(sat: Satellite, filters: Inc2LonFilters): boolean {
+    if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
+      return true;
+    }
+
+    return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
+  }
+
+  static countCountries_(objData: BaseObject[], matchingIndices: number[]): Record<string, number> {
+    const countryCounts: Record<string, number> = {};
+
+    for (const idx of matchingIndices) {
+      const sat = objData[idx] as Satellite;
+
+      countryCounts[sat.country] = (countryCounts[sat.country] || 0) + 1;
+    }
+
+    return countryCounts;
+  }
+
+  static bucketChunk_(
+    objData: BaseObject[],
+    matchingIndices: number[],
+    start: number,
+    end: number,
+    now: Date,
+    topCountries: Map<string, string>,
+    countryBuckets: Map<string, Inc2LonDataItem[]>
+  ): void {
+    for (let i = start; i < end; i++) {
+      const sat = objData[matchingIndices[i]] as Satellite;
+      const lla = sat.lla(now);
+
+      if (!lla) {
+        continue;
+      }
+
+      const displayName = topCountries.get(sat.country) ?? t7e('plugins.Inc2LonPlots.chart.other');
+
+      if (!countryBuckets.has(displayName)) {
+        countryBuckets.set(displayName, []);
+      }
+      countryBuckets.get(displayName)!.push([sat.inclination, lla.lon, sat.period, sat.name, sat.id]);
+    }
+  }
+
+  static bucketsToResult_(countryBuckets: Map<string, Inc2LonDataItem[]>): Inc2LonCountryData[] {
+    const result: Inc2LonCountryData[] = [];
+
+    for (const [name, value] of countryBuckets) {
+      result.push({ name, value });
+    }
+
+    return result;
   }
 
   static buildAllowedTypes_(filters: Inc2LonFilters): Set<SpaceObjectType> {

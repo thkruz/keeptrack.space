@@ -1,15 +1,15 @@
 /* eslint-disable complexity */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { html } from '@app/engine/utils/development/formatter';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { ColorScheme } from './color-scheme';
 import { legendLabel } from './legend-label';
-
 export class StarlinkColorScheme extends ColorScheme {
   readonly label = t7e('colorSchemes.StarlinkColorScheme.label' as Parameters<typeof t7e>[0]);
   readonly id = 'StarlinkColorScheme';

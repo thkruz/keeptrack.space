@@ -1,9 +1,9 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { DetailedSensor, RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import * as isThisNodeModule from '@app/engine/utils/isThisNode';
 import { KeepTrack } from '@app/keeptrack';

@@ -1,12 +1,4 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { settingsManager } from '@app/settings/settings';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { EventBus, EventBusEvent, FocusTarget, getEl, KeepTrackPlugin, keepTrackApi, PluginRegistry, SatSelection, settingsManager, trackEvent } from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -127,7 +119,7 @@ export const sideMenuTarget = (pluginIds: string | string[]): HTMLElement | null
 };
 
 export const openDrawer = (): void => {
-  ServiceLocator.getUiManager()?.pluginDrawer?.open();
+  keepTrackApi.getUiManager()?.pluginDrawer?.open();
 };
 
 /**
@@ -149,7 +141,7 @@ export const openDrawerWithoutOverlay = (): void => {
 
     // Only close the overlay-free open state; a drawer reopened since (with its overlay) is not ours.
     if (!getEl('drawer-overlay', true)?.classList.contains('open')) {
-      ServiceLocator.getUiManager()?.pluginDrawer?.close();
+      keepTrackApi.getUiManager()?.pluginDrawer?.close();
     }
   };
 
@@ -169,28 +161,24 @@ export const openDrawerAt = (pluginIds: string | string[]): void => {
 
 export const isCatalogLoaded = (): boolean => {
   try {
-    return (ServiceLocator.getCatalogManager()?.getSats()?.length ?? 0) > 0;
+    return (keepTrackApi.getCatalogManager()?.getSats()?.length ?? 0) > 0;
   } catch {
     return false;
   }
 };
 
-export const isSatSelected = (): boolean => {
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  return (selectSatManager?.selectedSat ?? -1) >= 0;
-};
+export const isSatSelected = (): boolean => FocusTarget.getInstance().primaryId >= 0;
 
 export const isSensorSelected = (): boolean => {
   try {
-    return ServiceLocator.getSensorManager()?.isSensorSelected() ?? false;
+    return keepTrackApi.getSensorManager()?.isSensorSelected() ?? false;
   } catch {
     return false;
   }
 };
 
 export const selectIssForUser = (): void => {
-  const catalogManager = ServiceLocator.getCatalogManager();
+  const catalogManager = keepTrackApi.getCatalogManager();
 
   if (!catalogManager) {
     return;
@@ -204,7 +192,7 @@ export const selectIssForUser = (): void => {
   }
 
   if (typeof id === 'number' && id >= 0) {
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    SatSelection.getInstance().select(id);
   }
 };
 
@@ -264,7 +252,7 @@ export interface TeaserCopy {
 }
 
 const trackTeaser = (event: string, featureId: string): void => {
-  keepTrackApi.analytics?.track?.(event, { featureId });
+  trackEvent(event, { featureId });
 };
 
 /**

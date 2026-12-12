@@ -20,6 +20,7 @@
  */
 
 import { IKeyboardShortcut } from '../plugins/core/plugin-capabilities';
+import { applyOverride, ShortcutOverrides, shortcutId } from './shortcut-overrides';
 
 /**
  * A registered keyboard shortcut with its owning plugin.
@@ -33,6 +34,10 @@ export interface RegisteredShortcut {
    * overlay, help and splash tips but take no part in conflict detection.
    */
   isInfoOnly?: boolean;
+  /** Stable id used by the shortcut editor's rebinding layer. */
+  id?: string;
+  /** The combo the plugin registered, when `shortcut` has been rebound by the user. */
+  defaultShortcut?: IKeyboardShortcut;
 }
 
 /**
@@ -168,14 +173,45 @@ export class KeyboardShortcutRegistry {
    * Get all registered (dispatching) shortcuts.
    */
   static getAll(): readonly RegisteredShortcut[] {
-    return KeyboardShortcutRegistry.instance_.registeredShortcuts_;
+    return KeyboardShortcutRegistry.instance_.registeredShortcuts_.map((entry) => KeyboardShortcutRegistry.withOverride_(entry));
+  }
+
+  /**
+   * The shortcut as the user has it bound: the plugin's default unless the shortcut
+   * editor stored an override. Dispatch and every display read go through this.
+   */
+  static getEffective(pluginId: string, shortcut: IKeyboardShortcut): IKeyboardShortcut {
+    const override = ShortcutOverrides.get(shortcutId(pluginId, shortcut));
+
+    return override ? applyOverride(shortcut, override) : shortcut;
+  }
+
+  /**
+   * Find the shortcut that already owns a candidate combo, other than `selfId`.
+   * Info-only shortcuts count too: their keys are taken even though they dispatch elsewhere.
+   */
+  static findOwner(candidate: IKeyboardShortcut, selfId?: string): RegisteredShortcut | null {
+    for (const entry of KeyboardShortcutRegistry.getAllForDisplay()) {
+      if (entry.id !== selfId && KeyboardShortcutRegistry.shortcutsConflict(entry.shortcut, candidate)) {
+        return entry;
+      }
+    }
+
+    return null;
+  }
+
+  private static withOverride_(entry: RegisteredShortcut): RegisteredShortcut {
+    const id = shortcutId(entry.pluginId, entry.shortcut);
+    const override = entry.isInfoOnly ? undefined : ShortcutOverrides.get(id);
+
+    return override ? { ...entry, id, shortcut: applyOverride(entry.shortcut, override), defaultShortcut: entry.shortcut } : { ...entry, id };
   }
 
   /**
    * Registered shortcuts plus the info-only ones, for guides and tips.
    */
   static getAllForDisplay(): readonly RegisteredShortcut[] {
-    return [...KeyboardShortcutRegistry.instance_.registeredShortcuts_, ...KeyboardShortcutRegistry.instance_.infoShortcuts_];
+    return [...KeyboardShortcutRegistry.getAll(), ...KeyboardShortcutRegistry.instance_.infoShortcuts_.map((entry) => KeyboardShortcutRegistry.withOverride_(entry))];
   }
 
   /**
@@ -263,8 +299,13 @@ export class KeyboardShortcutRegistry {
    * Find a conflicting registration for the given shortcut, or null if none.
    */
   private static findConflict_(pluginId: string, shortcut: IKeyboardShortcut): ShortcutConflict | null {
+    // Compare what each side is really bound to (overrides applied), not the plugin defaults.
+    const incomingEffective = KeyboardShortcutRegistry.getEffective(pluginId, shortcut);
+
     for (const existing of KeyboardShortcutRegistry.instance_.registeredShortcuts_) {
-      if (KeyboardShortcutRegistry.shortcutsConflict(existing.shortcut, shortcut)) {
+      const existingEffective = KeyboardShortcutRegistry.getEffective(existing.pluginId, existing.shortcut);
+
+      if (KeyboardShortcutRegistry.shortcutsConflict(existingEffective, incomingEffective)) {
         return {
           existing,
           incoming: { pluginId, shortcut },

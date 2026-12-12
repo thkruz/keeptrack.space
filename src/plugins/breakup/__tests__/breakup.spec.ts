@@ -1,5 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
-import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { openDrawerItem } from '@test/e2e/drawer';
+import { expectShook, waitForAppReady, watchForShake } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Breakup Plugin', () => {
   test('icon is disabled without satellite, drawer item visible in CREATE group', async ({ page }) => {
@@ -19,23 +20,17 @@ test.describe('Breakup Plugin', () => {
     await expect(sideMenu).toBeAttached();
     await expect(sideMenu).toBeHidden();
 
-    // Open drawer and find the Breakup item in the CREATE group
-    await page.locator('#drawer-hamburger').click();
-
-    // Expand the CREATE group if collapsed
-    const createGroup = page.locator('.drawer-group[data-group-key="mode-3"]');
-    const groupItems = createGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await createGroup.locator('.drawer-group-header').click();
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="breakup-bottom-icon"]');
+    // Open drawer and find the Breakup item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'breakup-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 
     // Clicking a disabled plugin's drawer item should NOT open the side menu
-    await drawerItem.click();
+    await watchForShake(drawerItem);
+    // The row is aria-disabled, so Playwright would wait for it to be enabled; force skips that wait. The app keeps disabled rows clickable and shakes them
+    await drawerItem.click({ force: true });
+    // The shake proves the click reached the disabled-row handler
+    await expectShook(drawerItem);
     await expect(sideMenu).toBeHidden({ timeout: 2_000 });
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-selected/u);
 

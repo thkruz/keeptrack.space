@@ -6,11 +6,10 @@
  * Satellite, Update Epoch to Now, Load TLE) so the apply pipeline lives in one
  * place.
  */
-import { SatMath } from '@app/app/analysis/sat-math';
-import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
+
+import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
@@ -49,8 +48,8 @@ export interface EditFormValues {
  * @param country - Optional country override applied to the Satellite object.
  */
 export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, country?: string): ApplyTleResult {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const timeManagerInstance = ServiceLocator.getTimeManager();
+  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const timeManagerInstance = keepTrackApi.getTimeManager();
 
   let satrec: SatelliteRecord;
 
@@ -67,7 +66,7 @@ export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, cou
   }
 
   catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
-  ServiceLocator.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
+  keepTrackApi.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
 
   const obj = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
 
@@ -131,7 +130,7 @@ export type ReEpochResult = { ok: true; tle1: TleLine1; tle2: TleLine2 } | { ok:
  * and the orbital elements come from the fit.
  */
 export function reEpochToNow(sat: Satellite): ReEpochResult {
-  const simulationTimeObj = ServiceLocator.getTimeManager().simulationTimeObj;
+  const simulationTimeObj = keepTrackApi.getTimeManager().simulationTimeObj;
   const state = sat.eci(simulationTimeObj);
 
   if (!state) {
@@ -252,6 +251,21 @@ export function buildPreviewTleFromForm(read: (idSuffix: string) => string, sat?
   if ([inc, meanmo, rasc, argPe, meana].some(isNaN) || isNaN(ecen) || meanmo <= 0 || ecen < 0 || ecen >= 1) {
     return null;
   }
+
+  return createPreviewTle_(read, sat, { inc, meanmo, rasc, argPe, meana, ecen });
+}
+
+interface PreviewElements {
+  inc: number;
+  meanmo: number;
+  rasc: number;
+  argPe: number;
+  meana: number;
+  ecen: number;
+}
+
+function createPreviewTle_(read: (idSuffix: string) => string, sat: Satellite | undefined, elements: PreviewElements): { tle1: TleLine1; tle2: TleLine2 } | null {
+  const { inc, meanmo, rasc, argPe, meana, ecen } = elements;
 
   try {
     const { tle1, tle2 } = FormatTle.createTle({

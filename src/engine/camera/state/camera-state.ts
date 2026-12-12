@@ -1,9 +1,9 @@
 // app/keeptrack/camera/camera-state.ts
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, Radians } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-
 /**
  * Centralized state management for the camera system.
  * Groups related properties logically while keeping them in a single class.
@@ -260,8 +260,7 @@ export class CameraState {
   // ============ Methods ============
 
   zoomTargetChange(): void {
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-    const isNoSatSelected = (selectSatManagerInstance?.selectedSat ?? -1) === -1;
+    const isNoSatSelected = FocusTarget.getInstance().primaryId === -1;
 
     if (settingsManager.isZoomStopsSnappedOnSat || isNoSatSelected || !this.camZoomSnappedOnSat) {
       const wasSnapped = this.camZoomSnappedOnSat;

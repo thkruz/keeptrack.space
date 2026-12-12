@@ -6,7 +6,7 @@
       "sideMenuTitle": "Новый запуск",
       "leoOptimizedNote": "Примечание: этот инструмент оптимизирован для спутников LEO и может работать некорректно для орбит HEO или GEO.",
       "labels": {
-        "satelliteScc": "SCC# спутника",
+        "satelliteScc": "NORAD ID спутника",
         "inclination": "Наклонение",
         "launchingNorthOrSouth": "Запуск на север или юг",
         "launchFacility": "Место запуска",

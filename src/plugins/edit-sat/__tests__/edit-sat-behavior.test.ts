@@ -1,9 +1,11 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { EditSat } from '@app/plugins/edit-sat/edit-sat';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { saveAs } from 'file-saver';
@@ -37,7 +39,7 @@ describe('EditSat behavior', () => {
   });
 
   it('populateSideMenu_ populates from the selected satellite', () => {
-    vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue(defaultSat);
+    mockSelection({ getSelectedSat: () => defaultSat });
     const fillSpy = vi.spyOn(p(), 'populateFormFields_');
 
     p().populateSideMenu_();
@@ -46,7 +48,7 @@ describe('EditSat behavior', () => {
   });
 
   it('populateSideMenu_ is a no-op when the selection is not a satellite', () => {
-    vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue({ isSatellite: () => false });
+    mockSelection({ getSelectedSat: () => ({ isSatellite: () => false }) });
     const fillSpy = vi.spyOn(p(), 'populateFormFields_');
 
     p().populateSideMenu_();
@@ -55,15 +57,15 @@ describe('EditSat behavior', () => {
   });
 
   it('onContextMenuAction ignores actions without a clicked satellite id', () => {
-    const secondarySpy = vi.spyOn(p().selectSatManager_, 'setSecondarySat').mockImplementation(() => undefined);
+    const secondarySpy = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
 
     expect(() => p().onContextMenuAction('set-sec-sat-rmb')).not.toThrow();
     expect(secondarySpy).not.toHaveBeenCalled();
   });
 
   it('onContextMenuAction sets the secondary satellite and opens the editor', () => {
-    const selectSpy = vi.spyOn(p().selectSatManager_, 'selectSat').mockImplementation(() => undefined);
-    const secondarySpy = vi.spyOn(p().selectSatManager_, 'setSecondarySat').mockImplementation(() => undefined);
+    const selectSpy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
+    const secondarySpy = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
 
     p().onContextMenuAction('set-sec-sat-rmb', 9);
     expect(secondarySpy).toHaveBeenCalledWith(9);

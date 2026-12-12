@@ -29,6 +29,105 @@
     background-color: rgb(255, 255, 255) !important;
 }
 
+/* Switch geometry: pinning materialize to 2.3.3 (to fix select lists) changed
+   `.switch label .lever` from `margin: 0` (2.4.0) to `margin: 0 16px` plus
+   `margin-right: 10px`, shifting every side-menu toggle and the menu baselines.
+   Restore the 2.4.0 value. Remove when materialize is unpinned. */
+.switch label .lever {
+    margin: 0;
+}
+
+/* Switch checkbox box: materialize 2.4.0 draws the hidden switch input as an
+   inline-grid box with a 2px border (4px by 4px at opacity 0), which sets the
+   toggle row height and pushes the lever 4px right. 2.3.3 gives it no border, so
+   the box collapses to 0 and every toggle row moves up and left. Restore the box
+   (invisible: the input stays at opacity 0). Remove when materialize is unpinned. */
+.switch label input[type='checkbox'] {
+    display: inline-grid;
+    place-content: center;
+}
+
+/* 2.4.0 draws the border only where `.input-field input` (border: none) does not apply. */
+.switch:not(.input-field .switch) label input[type='checkbox'] {
+    border: 2px solid transparent;
+}
+
+/* Visible checkboxes: materialize 2.4.0 draws the input itself (inline-grid, 2px border,
+   an svg check in ::before); 2.3.3 draws it with a ::before box and a clip-path ::after.
+   Reproduce the 2.4.0 look so the menu baselines match. The :where() keeps the 2.4.0
+   specificity, so plugin rules that size a checkbox (e.g. 14px) still win; switch inputs
+   and inputs inside .input-field (border: none there) keep their own rules.
+   Remove when materialize is unpinned. */
+input[type='checkbox']:where(:not(.switch input, .input-field input)) {
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    display: inline-grid;
+    place-content: center;
+    border: 2px solid var(--md-sys-color-on-surface-variant);
+    border-radius: var(--checkbox-shape);
+    background-color: transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input))::before {
+    position: static;
+    display: inline;
+    opacity: 1;
+    border: 0;
+    border-radius: 0;
+    content: '';
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    transform: scale(0);
+    transition: transform 0.12s ease-in-out;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 70%;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input))::after {
+    content: none;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):not(:disabled):hover {
+    border-color: var(--md-sys-color-primary);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):checked,
+input[type='checkbox']:where(:not(.switch input, .input-field input)):indeterminate {
+    background-color: var(--md-sys-color-primary);
+    border-color: var(--md-sys-color-primary);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):checked::before {
+    transform: scale(1);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):indeterminate::before {
+    transform: scale(1);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='5' y1='12' x2='19' y2='12'%3E%3C/line%3E%3C/svg%3E");
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):focus {
+    outline: none;
+    border-radius: var(--checkbox-shape);
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):focus-visible {
+    outline: 3px solid var(--md-sys-color-secondary);
+    outline-offset: 2px;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+}
+
+input[type='checkbox']:where(:not(.switch input, .input-field input)):disabled::before {
+    filter: none;
+}
+
 /* Text inputs */
 input:not([type]),
 input[type='text']:not(.browser-default),
@@ -44,7 +143,7 @@ input[type='number']:not(.browser-default),
 input[type='search']:not(.browser-default),
 textarea.materialize-textarea {
     border-bottom: 1px solid #ffffff !important;
-    color: #ffffff;
+    color: var(--kt-text-strong);
     -webkit-appearance: none;
 }
 
@@ -77,6 +176,55 @@ textarea.materialize-textarea {
     font-size: 14px !important;
 }
 
+/* Toast container and card base (KtToast, src/engine/ui/kt-toast.ts). */
+#toast-container {
+    display: block;
+    position: fixed;
+    z-index: 10000;
+}
+
+@media only screen and (max-width : 600.99px) {
+    #toast-container {
+        min-width: 100%;
+        bottom: 0%;
+    }
+}
+
+@media only screen and (min-width : 601px) and (max-width : 992.99px) {
+    #toast-container {
+        left: 5%;
+        bottom: 7%;
+        max-width: 90%;
+    }
+}
+
+@media only screen and (min-width : 993px) {
+    #toast-container {
+        top: 10%;
+        right: 7%;
+        max-width: 86%;
+    }
+}
+
+.toast {
+    width: auto;
+    margin-top: 10px;
+    max-width: 100%;
+    height: auto;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: default;
+    touch-action: pan-y;
+}
+
+@media only screen and (max-width : 600.99px) {
+    .toast {
+        width: 100%;
+        border-radius: 0;
+    }
+}
+
 .toast {
     --kt-toast-accent: #a4abb6;
     border-radius: var(--kt-radius-md, 6px) !important;
@@ -86,8 +234,8 @@ textarea.materialize-textarea {
     align-items: center !important;
     gap: 10px !important;
     box-shadow: var(--kt-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.5)) !important;
-    background: rgba(32, 34, 37, 0.97) !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: var(--kt-bg-toast) !important;
+    border: 1px solid color-mix(in srgb, var(--kt-text-strong) 8%, transparent) !important;
     border-left: 3px solid var(--kt-toast-accent) !important;
     /* Toasts must not inherit an ancestor text-align (the FOV toast rendered right-aligned, #394) */
     text-align: left !important;
@@ -97,7 +245,7 @@ textarea.materialize-textarea {
     animation: kt-toast-enter 200ms cubic-bezier(0, 0, 0.2, 1) !important;
     position: relative;
     overflow: hidden;
-    color: rgba(255, 255, 255, 0.95) !important;
+    color: color-mix(in srgb, var(--kt-text-strong) 95%, transparent) !important;
 }
 
 .toast .toast-action {
@@ -130,7 +278,7 @@ textarea.materialize-textarea {
     border: 1px solid var(--kt-toast-accent);
     border-radius: var(--kt-radius-sm, 4px);
     background: transparent;
-    color: rgba(255, 255, 255, 0.95);
+    color: color-mix(in srgb, var(--kt-text-strong) 95%, transparent);
     font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
@@ -139,7 +287,7 @@ textarea.materialize-textarea {
 }
 
 .toast .kt-toast-action:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 .toast .kt-toast-action:focus-visible {
@@ -147,10 +295,7 @@ textarea.materialize-textarea {
     outline-offset: 2px;
 }
 
-/*
- * Dismissal: Materialize transitions `margin` + `opacity` inline (outDuration 375ms, margin-top -40px), which cannot
- * run on the compositor. Same motion with transform instead; the inline values are beaten by !important.
- */
+/* Dismissal: transform + opacity (compositor-only) over KtToast's 375 ms exit delay. */
 .toast.kt-toast-dismissing {
     animation: none !important;
     margin-top: 0 !important;
@@ -299,6 +444,17 @@ body.keyboard-focused .dropdown-content li:focus {
 
 .dropdown-content li.selected {
     background-color: rgba(0, 0, 0, 0.08);
+}
+
+/*
+ * Grouped rows of a styled select. Materialize indents them with
+ * `.select-dropdown li.optgroup ~ li.optgroup-option`, which needs the group
+ * header in the DOM before the row; a windowed list (material-select.ts) drops
+ * a header scrolled out of view, so the indent keys off the row's own class.
+ * Every `optgroup-option` row belongs to a group, so the result is the same.
+ */
+.select-dropdown li.optgroup-option:not(.optgroup) {
+    padding-left: 1rem;
 }
 
 /*

@@ -1,8 +1,8 @@
+import { t7e } from '@app/engine/locales/keys';
 import { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
-import { t7e } from '@app/locales/keys';
 import type { Mock } from 'vitest';
 
-vi.mock('@app/locales/keys', () => ({
+vi.mock('@app/engine/locales/keys', () => ({
   t7e: vi.fn((key: string) => key),
 }));
 

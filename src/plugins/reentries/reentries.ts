@@ -1,24 +1,34 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { apiFetch } from '@app/app/data/api-fetch';
-import { CatalogSearch } from '@app/app/data/catalog-search';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { hideLoading, showLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  hideLoading,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  settingsManager,
+  showEl,
+  showLoading,
+  showLoadingSticky,
+  ToastMsgType,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { apiFetch, CatalogSearch, isSyntheticVimpel, unwrapApiDetail } from '@keeptrack/plugin-api/catalog';
 import sputnickPng from '@public/img/icons/sputnick.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';
 import './reentries.css';
 
 const TABS_ID = 'reentries-tabs';
@@ -269,6 +279,7 @@ export const hasObjectReentered = (sat: Satellite): boolean => {
 export class Reentries extends KeepTrackPlugin {
   readonly id = 'Reentries';
   dependencies_ = [];
+  optionalDependencies_ = [];
   private readonly tipDataSrc_ = 'https://r2.keeptrack.space/spacetrack-tip.json';
   protected selectSatIdOnCruncher_: number | null = null;
   /** True when the deferred selection must not recentre the camera (fly-to-corridor mode). */
@@ -483,7 +494,7 @@ export class Reentries extends KeepTrackPlugin {
         if (this.isDeferredSelectWithoutRecenter_) {
           Reentries.selectWithoutRecentering_(this.selectSatIdOnCruncher_);
         } else {
-          PluginRegistry.getPlugin(SelectSatManager)?.selectSat(this.selectSatIdOnCruncher_);
+          SatSelection.getInstance().select(this.selectSatIdOnCruncher_);
         }
 
         this.selectSatIdOnCruncher_ = null;
@@ -495,6 +506,19 @@ export class Reentries extends KeepTrackPlugin {
   private uiManagerFinal_() {
     initSideMenuTabs(TABS_ID);
 
+    this.bindToolbarListeners_();
+
+    this.initResponsiveLayout_();
+
+    // TIP Messages row click handler
+    getEl(this.sideMenuElementName)!.addEventListener('click', (evt: Event) => {
+      this.onMenuClick_(evt);
+    });
+
+    this.bindReentryTabListeners_();
+  }
+
+  private bindToolbarListeners_(): void {
     getEl('reentries-fetch-btn', true)?.addEventListener('click', () => {
       hideEl('reentries-fetch-btn');
       showEl('reentries-refresh-btn', 'flex');
@@ -509,37 +533,44 @@ export class Reentries extends KeepTrackPlugin {
     getEl('reentries-flyto-corridor', true)?.addEventListener('change', (evt: Event) => {
       this.isFlyToCorridor_ = (<HTMLInputElement>evt.target).checked;
     });
+  }
 
-    this.initResponsiveLayout_();
+  private onMenuClick_(evt: Event): void {
+    const el = (<HTMLElement>evt.target)?.parentElement;
 
-    // TIP Messages row click handler
-    getEl(this.sideMenuElementName)!.addEventListener('click', (evt: Event) => {
-      const el = (<HTMLElement>evt.target)?.parentElement;
+    if (el?.classList.contains('tip-object')) {
+      this.onTipRowClick_(el);
 
-      if (el?.classList.contains('tip-object')) {
-        showLoading(() => {
-          const hiddenRow = el.dataset?.row ?? null;
+      return;
+    }
 
-          if (hiddenRow !== null) {
-            this.tipEventClicked_(parseInt(hiddenRow));
-          }
-        });
+    // Reentry Analysis row click handler
+    if (el?.classList.contains('reentry-object')) {
+      this.onReentryRowClick_(el);
+    }
+  }
 
-        return;
-      }
+  private onTipRowClick_(el: HTMLElement): void {
+    showLoading(() => {
+      const hiddenRow = el.dataset?.row ?? null;
 
-      // Reentry Analysis row click handler
-      if (el?.classList.contains('reentry-object')) {
-        showLoading(() => {
-          const objectId = el.dataset?.objectId;
-
-          if (typeof objectId === 'string' && objectId !== '') {
-            this.reentryEventClicked_(Number(objectId));
-          }
-        });
+      if (hiddenRow !== null) {
+        this.tipEventClicked_(parseInt(hiddenRow));
       }
     });
+  }
 
+  private onReentryRowClick_(el: HTMLElement): void {
+    showLoading(() => {
+      const objectId = el.dataset?.objectId;
+
+      if (typeof objectId === 'string' && objectId !== '') {
+        this.reentryEventClicked_(Number(objectId));
+      }
+    });
+  }
+
+  private bindReentryTabListeners_(): void {
     // Populate reentry table on tab switch (lazy load)
     const reentryTab = getEl('reentries-analysis-tab');
 
@@ -674,7 +705,7 @@ export class Reentries extends KeepTrackPlugin {
     const sat = Reentries.tipSat_(this.tipList_[row]);
 
     if (!sat) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.Reentries.errorMsgs.satelliteDecayed' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.Reentries.errorMsgs.satelliteDecayed' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }
@@ -690,8 +721,8 @@ export class Reentries extends KeepTrackPlugin {
       )
     );
 
-    ServiceLocator.getTimeManager().changeSimulationTime(decayEpoch.getTime());
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    keepTrackApi.getTimeManager().changeSimulationTime(decayEpoch.getTime());
+    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
 
     if (this.isFlyToCorridor_) {
@@ -700,7 +731,7 @@ export class Reentries extends KeepTrackPlugin {
       return;
     }
 
-    ServiceLocator.getUiManager().doSearch(`${sat.sccNum5 ?? sat.sccNum}`);
+    keepTrackApi.getUiManager().doSearch(`${sat.sccNum5 ?? sat.sccNum}`);
 
     this.selectSatIdOnCruncher_ = sat.id;
     this.isDeferredSelectWithoutRecenter_ = false;
@@ -715,7 +746,7 @@ export class Reentries extends KeepTrackPlugin {
   private flyToCorridor_(tip: TipMsg, decayEpoch: Date, satId: number): void {
     const lat = <Degrees>Reentries.parseLat_(tip.LAT);
     const lon = <Degrees>Reentries.parseLon_(tip.LON);
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
 
     /*
      * Select on the next cruncher update, like the follow path: right after the time jump the
@@ -740,14 +771,7 @@ export class Reentries extends KeepTrackPlugin {
    * would fight the corridor fly-to.
    */
   private static selectWithoutRecentering_(satId: number): void {
-    const isFocus = settingsManager.isFocusOnSatelliteWhenSelected;
-
-    settingsManager.isFocusOnSatelliteWhenSelected = false;
-    try {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
-    } finally {
-      settingsManager.isFocusOnSatelliteWhenSelected = isFocus;
-    }
+    SatSelection.getInstance().select(satId, { recenter: false });
   }
 
   protected createTipTable_(): void {
@@ -820,7 +844,7 @@ export class Reentries extends KeepTrackPlugin {
       }
 
       // Age of GP follows the simulation clock (Ted ruling 2026-10-16), so a jump to the decay epoch ages the elset.
-      age = `${sat.ageOfElset(ServiceLocator.getTimeManager().simulationTimeObj, 'hours').toFixed(2)}`;
+      age = `${sat.ageOfElset(keepTrackApi.getTimeManager().simulationTimeObj, 'hours').toFixed(2)}`;
     }
 
     const massVolume = Reentries.tipMassVolume_(sat);
@@ -859,7 +883,7 @@ export class Reentries extends KeepTrackPlugin {
    * number (nothing to look up) or the object is no longer in the catalog.
    * sccNum2Sat takes the NORAD_CAT_ID string directly; parseInt would drop alpha-5 IDs.
    */
-  protected static tipSat_(tip: TipMsg, catalogManager = ServiceLocator.getCatalogManager()): Satellite | null {
+  protected static tipSat_(tip: TipMsg, catalogManager = keepTrackApi.getCatalogManager()): Satellite | null {
     return isRealNorad(tip.NORAD_CAT_ID) ? catalogManager.sccNum2Sat(tip.NORAD_CAT_ID.trim()) : null;
   }
 
@@ -897,7 +921,7 @@ export class Reentries extends KeepTrackPlugin {
    * (rebuilding the table would re-index rows and drop Pro corridor layers).
    */
   private fetchMissingTipDetails_(): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const pending: Promise<boolean>[] = [];
 
     for (const tip of this.tipList_) {
@@ -935,34 +959,34 @@ export class Reentries extends KeepTrackPlugin {
         return false;
       }
 
-      let data = await response.json();
-
-      if (Array.isArray(data)) {
-        data = data[0];
-      } else if (data?.data && typeof data.data === 'object') {
-        data = data.data;
-      }
+      const data = unwrapApiDetail(await response.json());
 
       if (!data || typeof data !== 'object') {
         return false;
       }
 
-      const satRecord = sat as unknown as Record<string, unknown>;
-      let isChanged = false;
-
-      for (const [apiKey, satField] of TIP_DETAIL_FIELDS) {
-        const value = data[apiKey];
-
-        if (value !== undefined && value !== null && value !== '' && !satRecord[satField]) {
-          satRecord[satField] = value;
-          isChanged = true;
-        }
-      }
+      const isChanged = Reentries.mergeTipDetail_(sat, data as Record<string, unknown>);
 
       return isChanged;
     } catch {
       return false;
     }
+  }
+
+  private static mergeTipDetail_(sat: Satellite, data: Record<string, unknown>): boolean {
+    const satRecord = sat as unknown as Record<string, unknown>;
+    let isChanged = false;
+
+    for (const [apiKey, satField] of TIP_DETAIL_FIELDS) {
+      const value = data[apiKey];
+
+      if (value !== undefined && value !== null && value !== '' && !satRecord[satField]) {
+        satRecord[satField] = value;
+        isChanged = true;
+      }
+    }
+
+    return isChanged;
   }
 
   /** Rewrites the Dry Mass and Volume cells (the last two columns) of every TIP row from current object data. */
@@ -973,7 +997,7 @@ export class Reentries extends KeepTrackPlugin {
       return;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
 
     for (const tr of Array.from(tbl.rows)) {
       const rowIdx = tr.dataset.row;
@@ -999,7 +1023,7 @@ export class Reentries extends KeepTrackPlugin {
 
     setTimeout(() => {
       try {
-        const objectCache = ServiceLocator.getCatalogManager().objectCache;
+        const objectCache = keepTrackApi.getCatalogManager().objectCache;
         this.reentryList_ = CatalogSearch.findReentryObjects(<Satellite[]>objectCache, 200);
 
         this.createReentryTable_();
@@ -1044,25 +1068,8 @@ export class Reentries extends KeepTrackPlugin {
       tr.classList.add('reentry-warning');
     }
 
-    let typeStr = unknown;
-
-    if (sat.type === SpaceObjectType.PAYLOAD) {
-      typeStr = l('payload');
-    } else if (sat.type === SpaceObjectType.ROCKET_BODY) {
-      typeStr = l('rocketBody');
-    } else if (sat.type === SpaceObjectType.DEBRIS) {
-      typeStr = l('debris');
-    }
-
-    let rcsStr = unknown;
-
-    if (sat.rcs) {
-      rcsStr = `${sat.rcs}`;
-    } else {
-      const rcsEst = objectRcs(sat).value;
-
-      rcsStr = rcsEst !== null ? rcsEst.toFixed(2) : unknown;
-    }
+    const typeStr = Reentries.typeLabel_(sat, l, unknown);
+    const rcsStr = Reentries.rcsLabel_(sat, unknown);
 
     const meanAltStr = hasReentered ? l('reentered') : ((sat.apogee + sat.perigee) / 2).toFixed(1);
 
@@ -1080,11 +1087,34 @@ export class Reentries extends KeepTrackPlugin {
     applyReentriesColumnClasses(tr, ANALYSIS_COLUMNS);
   }
 
+  private static typeLabel_(sat: Satellite, l: (key: string) => string, unknown: string): string {
+    if (sat.type === SpaceObjectType.PAYLOAD) {
+      return l('payload');
+    }
+    if (sat.type === SpaceObjectType.ROCKET_BODY) {
+      return l('rocketBody');
+    }
+    if (sat.type === SpaceObjectType.DEBRIS) {
+      return l('debris');
+    }
+
+    return unknown;
+  }
+
+  private static rcsLabel_(sat: Satellite, unknown: string): string {
+    if (sat.rcs) {
+      return `${sat.rcs}`;
+    }
+    const rcsEst = objectRcs(sat).value;
+
+    return rcsEst !== null ? rcsEst.toFixed(2) : unknown;
+  }
+
   protected reentryEventClicked_(objectId: number) {
-    const sat = ServiceLocator.getCatalogManager().getSat(objectId);
+    const sat = keepTrackApi.getCatalogManager().getSat(objectId);
 
     if (!sat) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.Reentries.errorMsgs.satelliteDecayed' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.Reentries.errorMsgs.satelliteDecayed' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
 
       return;
     }
@@ -1092,7 +1122,7 @@ export class Reentries extends KeepTrackPlugin {
     // Search labels are ambiguous for non-NORAD sources. Selection uses the
     // internal catalog identity retained by the row, including blank NORADs.
     if (sat.sccNum) {
-      ServiceLocator.getUiManager().doSearch(`${sat.sccNum5 ?? sat.sccNum}`);
+      keepTrackApi.getUiManager().doSearch(`${sat.sccNum5 ?? sat.sccNum}`);
     }
 
     this.selectSatIdOnCruncher_ = sat.id;

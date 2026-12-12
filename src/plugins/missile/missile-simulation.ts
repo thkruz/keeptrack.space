@@ -3,9 +3,11 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 /* eslint-disable complexity */
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/locales/keys';
+
+import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, Kilometers } from '@ootk/src/main';
+import { greatCircleCoordinates } from './missile-geometry';
 import { MissileSimulationResult, MissileSpec } from './missile-types';
 
 /** Inputs for a single flight integration step ({@link MissileSimulation.launchDetailed_}). */
@@ -22,6 +24,27 @@ interface LaunchDetailedParams {
   ArcDistance: number;
   MassIn: number;
   AngleCoefficient: number;
+}
+
+/** Mutable state of one in-flight run, shared by the burn and coast phases. */
+interface FlightContext_ {
+  FuelMass: number;
+  drdt: number;
+  Altitude: number;
+  Distance: number;
+  ArcDistance: number;
+  dthetadt: number;
+  FuelVolume: number;
+  RocketArea: number;
+  MassIn: number;
+  AngleCoefficient: number;
+  AltitudeList: Kilometers[];
+  hList: number[];
+  LatList: Degrees[];
+  LongList: Degrees[];
+  EstLatList: number[];
+  EstLongList: number[];
+  EstDistanceList: number[];
 }
 
 /** Inputs for {@link MissileSimulation.calculateAngle_}. `_ArcLength` is kept for parity with the original signature but is unused. */
@@ -126,20 +149,10 @@ export class MissileSimulation {
       spec.targetLongitude
     );
 
-    if (ArcLength < 320_000) {
-      return {
-        kind: 'error',
-        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.minDistance'),
-        errorType: ToastMsgType.critical,
-      };
-    }
+    const rangeError = MissileSimulation.rangeError_(ArcLength, MaxMissileRange);
 
-    if (ArcLength > MaxMissileRange * 1000) {
-      return {
-        kind: 'error',
-        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.maxDistance').replace('{km}', MaxMissileRange.toString()),
-        errorType: ToastMsgType.critical,
-      };
+    if (rangeError) {
+      return rangeError;
     }
 
     const minAltitudeTrue = minAltitude * (Math.min(3, MaxMissileRange / (ArcLength / 1000)) / 2);
@@ -157,22 +170,19 @@ export class MissileSimulation {
     const FuelArea1 = 0.25 * Math.PI * (Diameter - Thickness) ** 2;
     const FuelArea2 = 0.25 * Math.PI * (Diameter * 0.75 - Thickness) ** 2;
     const FuelVolume = FuelArea1 * (Length * 0.651) + FuelArea2 * (Length * 0.178);
-    let FuelMass = this.fuelDensity_ * FuelVolume;
+    const FuelMass = this.fuelDensity_ * FuelVolume;
 
     // Initial conditions
-    let dthetadt = 0.001;
-    let drdt = 0.001;
-    let Altitude = 0;
+    const dthetadt = 0.001;
+    const drdt = 0.001;
+    const Altitude = 0;
     const NozzleAltitude1 = 0;
-    let Distance = 0;
-    let ArcDistance = 0;
+    const Distance = 0;
+    const ArcDistance = 0;
     const MassIn = 0;
 
     const AltitudeList: Kilometers[] = [];
     const hList: number[] = [];
-
-    let NozzleAltitude2: number | undefined;
-    let NozzleAltitude3: number | undefined;
 
     const AngleCoefficient = this.calculateAngle_({
       FuelArea1,
@@ -194,164 +204,117 @@ export class MissileSimulation {
       GoalDistance,
     });
 
-    while (FuelMass / this.fuelDensity_ / FuelVolume > 0.4 && Altitude >= 0) {
-      const out = this.launchDetailed_({
-        FuelArea: FuelArea1,
-        FuelMass,
-        RocketArea,
-        Altitude,
-        RocketCasingMass: RocketCasingMass1,
-        NozzleAltitude: NozzleAltitude1,
-        drdt,
-        dthetadt,
-        Distance,
-        ArcDistance,
-        MassIn,
-        AngleCoefficient,
-      });
+    const flight: FlightContext_ = {
+      FuelMass,
+      drdt,
+      Altitude,
+      Distance,
+      ArcDistance,
+      dthetadt,
+      FuelVolume,
+      RocketArea,
+      MassIn,
+      AngleCoefficient,
+      AltitudeList,
+      hList,
+      LatList,
+      LongList,
+      EstLatList,
+      EstLongList,
+      EstDistanceList,
+    };
 
-      FuelMass = out[0];
-      drdt = out[12];
-      Altitude = out[13];
-      Distance = out[14];
-      ArcDistance = out[16];
-      dthetadt = out[18];
-      NozzleAltitude2 = Altitude;
+    const NozzleAltitude2 = this.flyBurnPhase_(flight, 0.4, FuelArea1, RocketCasingMass1, NozzleAltitude1);
+    const NozzleAltitude3 = this.flyBurnPhase_(flight, 0.19, FuelArea1, RocketCasingMass2, NozzleAltitude2!);
 
-      AltitudeList.push((Altitude / 1000) as Kilometers);
-      this.pushCoordsAtDistance_(LatList, LongList, EstLatList, EstLongList, EstDistanceList, Distance);
-
-      let hListSum = 0;
-
-      for (const h_ of hList) {
-        hListSum += h_;
-      }
-      hList.push(this.stepSize_ + hListSum);
-    }
-
-    while (FuelMass / this.fuelDensity_ / FuelVolume > 0.19 && Altitude >= 0) {
-      const out = this.launchDetailed_({
-        FuelArea: FuelArea1,
-        FuelMass,
-        RocketArea,
-        Altitude,
-        RocketCasingMass: RocketCasingMass2,
-        NozzleAltitude: NozzleAltitude2!,
-        drdt,
-        dthetadt,
-        Distance,
-        ArcDistance,
-        MassIn,
-        AngleCoefficient,
-      });
-
-      FuelMass = out[0];
-      drdt = out[12];
-      Altitude = out[13];
-      Distance = out[14];
-      ArcDistance = out[16];
-      dthetadt = out[18];
-      NozzleAltitude3 = Altitude;
-
-      AltitudeList.push((Altitude / 1000) as Kilometers);
-      this.pushCoordsAtDistance_(LatList, LongList, EstLatList, EstLongList, EstDistanceList, Distance);
-
-      let hListSum = 0;
-
-      for (const h_ of hList) {
-        hListSum += h_;
-      }
-      hList.push(this.stepSize_ + hListSum);
-    }
-
-    while (FuelMass / this.fuelDensity_ / FuelVolume > 0 && Altitude >= 0) {
-      const out = this.launchDetailed_({
-        FuelArea: FuelArea2,
-        FuelMass,
-        RocketArea,
-        Altitude,
-        RocketCasingMass: RocketCasingMass3,
-        NozzleAltitude: NozzleAltitude3!,
-        drdt,
-        dthetadt,
-        Distance,
-        ArcDistance,
-        MassIn,
-        AngleCoefficient,
-      });
-
-      FuelMass = out[0];
-      drdt = out[12];
-      Altitude = out[13];
-      Distance = out[14];
-      ArcDistance = out[16];
-      dthetadt = out[18];
-
-      AltitudeList.push((Altitude / 1000) as Kilometers);
-      this.pushCoordsAtDistance_(LatList, LongList, EstLatList, EstLongList, EstDistanceList, Distance);
-
-      let hListSum = 0;
-
-      for (const h_ of hList) {
-        hListSum += h_;
-      }
-      hList.push(this.stepSize_ + hListSum);
-    }
+    this.flyBurnPhase_(flight, 0, FuelArea2, RocketCasingMass3, NozzleAltitude3!);
 
     // Ballistic coast to impact. Bounded by MAX_FLIGHT_STEPS: if the burn left the vehicle
     // at (near-)orbital velocity it never falls back and this loop would spin forever.
-    while (Altitude > 0 && AltitudeList.length < MissileSimulation.MAX_FLIGHT_STEPS) {
-      FuelMass = 0;
-      const out = this.launchDetailed_({
-        FuelArea: FuelArea2,
-        FuelMass,
-        RocketArea,
-        Altitude,
-        RocketCasingMass: RocketCasingMass3,
-        NozzleAltitude: NozzleAltitude3!,
-        drdt,
-        dthetadt,
-        Distance,
-        ArcDistance,
-        MassIn,
-        AngleCoefficient,
-      });
-
-      FuelMass = out[0];
-      drdt = out[12];
-      Altitude = out[13];
-      Distance = out[14];
-      ArcDistance = out[16];
-      dthetadt = out[18];
-
-      AltitudeList.push((Altitude / 1000) as Kilometers);
-      this.pushCoordsAtDistance_(LatList, LongList, EstLatList, EstLongList, EstDistanceList, Distance);
+    while (flight.Altitude > 0 && AltitudeList.length < MissileSimulation.MAX_FLIGHT_STEPS) {
+      flight.FuelMass = 0;
+      this.advanceFlight_(flight, FuelArea2, RocketCasingMass3, NozzleAltitude3!);
     }
 
-    // Runaway guard: hitting the step ceiling means the vehicle never came back down
-    // (effectively went to orbit), so there is no ballistic impact to report.
-    if (AltitudeList.length >= MissileSimulation.MAX_FLIGHT_STEPS) {
+    return MissileSimulation.evaluateFlight_(flight, { minAltitude, minAltitudeTrue, GoalDistance });
+  }
+
+  private static rangeError_(ArcLength: number, MaxMissileRange: number): MissileSimulationResult | null {
+    if (ArcLength < 320_000) {
       return {
         kind: 'error',
-        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.orbitalVelocity'),
+        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.minDistance'),
         errorType: ToastMsgType.critical,
       };
     }
 
-    // Guard against overshoot corruption. The coordinate table (EstDistanceList) only
-    // spans ~1.2x the great-circle arc to the target. When the motor carries more energy
-    // than the range needs - e.g. an ICBM-sized rocket fired at a short regional target -
-    // the missile flies past that span, pushCoordsAtDistance_ finds no bracketing sample
-    // and stops appending, so the lat/lon lists fall short of the altitude list and their
-    // tail reads as `undefined`/NaN. This used to slip through as a `success` with a broken
-    // track (the regional IRBM/SRBM scenarios were full of them). Report it instead so the
-    // caller retries with a smaller motor or skips the shot.
-    if (LatList.length !== AltitudeList.length || LongList.length !== AltitudeList.length) {
+    if (ArcLength > MaxMissileRange * 1000) {
       return {
         kind: 'error',
-        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.overshot'),
+        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.maxDistance').replace('{km}', MaxMissileRange.toString()),
         errorType: ToastMsgType.critical,
       };
+    }
+
+    return null;
+  }
+
+  /** One burn stage; returns the altitude after the last step (undefined when no step ran). */
+  private flyBurnPhase_(flight: FlightContext_, fuelFractionFloor: number, FuelArea: number, RocketCasingMass: number, NozzleAltitude: number): number | undefined {
+    let nextNozzleAltitude: number | undefined;
+
+    while (flight.FuelMass / this.fuelDensity_ / flight.FuelVolume > fuelFractionFloor && flight.Altitude >= 0) {
+      this.advanceFlight_(flight, FuelArea, RocketCasingMass, NozzleAltitude);
+      nextNozzleAltitude = flight.Altitude;
+
+      let hListSum = 0;
+
+      for (const h_ of flight.hList) {
+        hListSum += h_;
+      }
+      flight.hList.push(this.stepSize_ + hListSum);
+    }
+
+    return nextNozzleAltitude;
+  }
+
+  private advanceFlight_(flight: FlightContext_, FuelArea: number, RocketCasingMass: number, NozzleAltitude: number): void {
+    const out = this.launchDetailed_({
+      FuelArea,
+      FuelMass: flight.FuelMass,
+      RocketArea: flight.RocketArea,
+      Altitude: flight.Altitude,
+      RocketCasingMass,
+      NozzleAltitude,
+      drdt: flight.drdt,
+      dthetadt: flight.dthetadt,
+      Distance: flight.Distance,
+      ArcDistance: flight.ArcDistance,
+      MassIn: flight.MassIn,
+      AngleCoefficient: flight.AngleCoefficient,
+    });
+
+    flight.FuelMass = out[0];
+    flight.drdt = out[12];
+    flight.Altitude = out[13];
+    flight.Distance = out[14];
+    flight.ArcDistance = out[16];
+    flight.dthetadt = out[18];
+
+    flight.AltitudeList.push((flight.Altitude / 1000) as Kilometers);
+    this.pushCoordsAtDistance_(flight.LatList, flight.LongList, flight.EstLatList, flight.EstLongList, flight.EstDistanceList, flight.Distance);
+  }
+
+  /** Classify a finished flight: runaway, overshoot, low apogee, too close, not guided, or success. */
+  private static evaluateFlight_(
+    flight: FlightContext_,
+    { minAltitude, minAltitudeTrue, GoalDistance }: { minAltitude: number; minAltitudeTrue: number; GoalDistance: number }
+  ): MissileSimulationResult {
+    const { AltitudeList, LatList, LongList, Distance } = flight;
+    const guardError = MissileSimulation.flightGuardError_(AltitudeList, LatList, LongList);
+
+    if (guardError) {
+      return guardError;
     }
 
     const MaxAltitude = AltitudeList.reduce((a, b) => Math.max(a, b), 0);
@@ -393,6 +356,36 @@ export class MissileSimulation {
         maxAltitudeKm: MaxAltitude,
       },
     };
+  }
+
+  private static flightGuardError_(AltitudeList: Kilometers[], LatList: Degrees[], LongList: Degrees[]): MissileSimulationResult | null {
+    // Runaway guard: hitting the step ceiling means the vehicle never came back down
+    // (effectively went to orbit), so there is no ballistic impact to report.
+    if (AltitudeList.length >= MissileSimulation.MAX_FLIGHT_STEPS) {
+      return {
+        kind: 'error',
+        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.orbitalVelocity'),
+        errorType: ToastMsgType.critical,
+      };
+    }
+
+    // Guard against overshoot corruption. The coordinate table (EstDistanceList) only
+    // spans ~1.2x the great-circle arc to the target. When the motor carries more energy
+    // than the range needs - e.g. an ICBM-sized rocket fired at a short regional target -
+    // the missile flies past that span, pushCoordsAtDistance_ finds no bracketing sample
+    // and stops appending, so the lat/lon lists fall short of the altitude list and their
+    // tail reads as `undefined`/NaN. This used to slip through as a `success` with a broken
+    // track (the regional IRBM/SRBM scenarios were full of them). Report it instead so the
+    // caller retries with a smaller motor or skips the shot.
+    if (LatList.length !== AltitudeList.length || LongList.length !== AltitudeList.length) {
+      return {
+        kind: 'error',
+        errorMessage: t7e('plugins.MissileSimulatorPlugin.errorMsgs.overshot'),
+        errorType: ToastMsgType.critical,
+      };
+    }
+
+    return null;
   }
 
   /**
@@ -441,83 +434,7 @@ export class MissileSimulation {
     TargetLatitude: number,
     TargetLongitude: number
   ): [number[], number[], number, number, number[], number] {
-    const r = this.earthRadius_;
-    const Phi1 = (CurrentLatitude * Math.PI) / 180;
-    const Lambda1 = (CurrentLongitude * Math.PI) / 180;
-    const Phi2 = (TargetLatitude * Math.PI) / 180;
-    const Lambda2 = (TargetLongitude * Math.PI) / 180;
-    let Lambda12: number | undefined;
-
-    if (Lambda2 - Lambda1 >= -Math.PI && Lambda2 - Lambda1 <= Math.PI) {
-      Lambda12 = Lambda2 - Lambda1;
-    }
-    if (Lambda2 - Lambda1 > Math.PI) {
-      Lambda12 = Lambda2 - Lambda1 - 2 * Math.PI;
-    }
-    if (Lambda2 - Lambda1 < -Math.PI) {
-      Lambda12 = Lambda2 - Lambda1 + 2 * Math.PI;
-    }
-
-    const Alpha1 = Math.atan2(Math.sin(Lambda12!), Math.cos(Phi1) * Math.tan(Phi2) - Math.sin(Phi1) * Math.cos(Lambda12!));
-    const DeltaTheta12 = Math.acos(Math.sin(Phi1) * Math.sin(Phi2) + Math.cos(Phi1) * Math.cos(Phi2) * Math.cos(Lambda12!));
-    const ArcLength = DeltaTheta12 * r;
-    const Alphao = Math.asin(Math.sin(Alpha1) * Math.cos(Phi1));
-    const DeltaSigma01 = Math.atan2(Math.tan(Phi1), Math.cos(Alpha1));
-    const DeltaSigma02 = DeltaSigma01 + DeltaTheta12;
-    const Lambda01 = Math.atan2(Math.sin(Alphao) * Math.sin(DeltaSigma01), Math.cos(DeltaSigma01));
-    const Lambdao = Lambda1 - Lambda01;
-    const EstLatList: number[] = [];
-    const latList1: number[] = [];
-    const latList2: number[] = [];
-    const latList3: number[] = [];
-    const EstLongList: number[] = [];
-    const lonList1: number[] = [];
-    const lonList2: number[] = [];
-    const lonList3: number[] = [];
-    const EstDistanceList: number[] = [];
-    let GoalDistance = 0;
-
-    for (let i = 0; i <= 2400; i++) {
-      const Sigma = DeltaSigma01 + (i * (DeltaSigma02 - DeltaSigma01)) / 2000;
-      const Phi = (Math.asin(Math.cos(Alphao) * Math.sin(Sigma)) * 180) / Math.PI;
-      const Lambda = ((Lambdao + Math.atan2(Math.sin(Alphao) * Math.sin(Sigma), Math.cos(Sigma))) * 180) / Math.PI;
-
-      if (i === 2000) {
-        GoalDistance = (Sigma - DeltaSigma01) * r;
-      }
-      EstDistanceList.push(((Sigma - DeltaSigma01) * r) / 1000);
-      if (Lambda >= -180 && Lambda <= 180) {
-        lonList1.push(Lambda);
-        latList1.push(Phi);
-      } else if (Lambda < -180) {
-        lonList3.push(Lambda + 360);
-        latList3.push(Phi);
-      } else if (Lambda > 180) {
-        lonList2.push(Lambda - 360);
-        latList2.push(Phi);
-      }
-    }
-
-    for (const lat of latList1) {
-      EstLatList.push(lat);
-    }
-    for (const lat of latList2) {
-      EstLatList.push(lat);
-    }
-    for (const lat of latList3) {
-      EstLatList.push(lat);
-    }
-    for (const lon of lonList1) {
-      EstLongList.push(lon);
-    }
-    for (const lon of lonList2) {
-      EstLongList.push(lon);
-    }
-    for (const lon of lonList3) {
-      EstLongList.push(lon);
-    }
-
-    return [EstLatList, EstLongList, (Alpha1 * 180) / Math.PI, ArcLength, EstDistanceList, GoalDistance];
+    return greatCircleCoordinates(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude, this.earthRadius_, Math.PI, 0);
   }
 
   private launchDetailed_(params: LaunchDetailedParams): number[] {
@@ -760,6 +677,12 @@ export class MissileSimulation {
 
   private calculateTemperature_(Altitude: number): number {
     Altitude /= 1000;
+
+    return this.calculateTemperatureLow_(Altitude) ?? this.calculateTemperatureHigh_(Altitude);
+  }
+
+  /** Temperature below 52.5 km, or undefined at or above it (and for NaN). */
+  private calculateTemperatureLow_(Altitude: number): number | undefined {
     if (Altitude < 12.5) {
       return 276.642857143 - 5.02285714286 * Altitude;
     }
@@ -772,6 +695,11 @@ export class MissileSimulation {
     if (Altitude < 52.5) {
       return 270.0;
     }
+
+    return undefined;
+  }
+
+  private calculateTemperatureHigh_(Altitude: number): number {
     if (Altitude < 80) {
       return 435.344405594 - 3.13916083916 * Altitude;
     }
@@ -783,9 +711,6 @@ export class MissileSimulation {
     }
     if (Altitude < 120) {
       return -894.0 + 10.6 * Altitude;
-    }
-    if (Altitude >= 120) {
-      return -894.0 + 10.6 * 120;
     }
 
     return -894.0 + 10.6 * 120;

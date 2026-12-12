@@ -6,7 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { type DetailedSensor, escapeHtml } from '@keeptrack/plugin-api';
 
 /** Translation lookup for the `sensorList.*` keys, injected by the plugin. */
 export type SensorListLabel = (key: string) => string;
@@ -36,8 +36,8 @@ export function renderCustomSensorList(sensors: DetailedSensor[], l: SensorListL
       (sensor) => `
       <div class="cs-sensor-card">
         <div class="cs-sensor-head">
-          <span class="cs-sensor-name">${sensor.uiName}</span>
-          <button class="remove-sensor" data-id="${sensor.objName}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
+          <span class="cs-sensor-name">${escapeHtml(sensor.uiName)}</span>
+          <button class="remove-sensor" data-id="${escapeHtml(sensor.objName)}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
             <span class="cs-remove-glyph" style="--cs-remove-icon: url('${removeIconSrc}')"></span>
           </button>
         </div>

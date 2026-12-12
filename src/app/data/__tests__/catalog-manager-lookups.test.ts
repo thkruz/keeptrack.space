@@ -1,7 +1,7 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, CatalogSource, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { vi } from 'vitest';

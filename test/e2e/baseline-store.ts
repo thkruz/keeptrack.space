@@ -185,7 +185,7 @@ export interface Comparison {
   diff: Buffer | null;
 }
 
-export function comparePngs(expected: Buffer, actual: Buffer, threshold = PIXEL_THRESHOLD, maxRatio = MAX_DIFF_RATIO): Comparison {
+export function comparePngs(expected: Buffer, actual: Buffer, threshold = PIXEL_THRESHOLD, maxRatio = MAX_DIFF_RATIO, actualMask?: CompareOptions['actualMask']): Comparison {
   const e = decodePng(expected);
   const a = decodePng(actual);
 
@@ -195,8 +195,13 @@ export function comparePngs(expected: Buffer, actual: Buffer, threshold = PIXEL_
   const max = 35215 * threshold * threshold;
   const diff = new Uint8Array(e.data.length);
   let count = 0;
+  let comparedPixels = e.width * e.height;
 
   for (let i = 0; i < e.data.length; i += 4) {
+    if (actualMask && a.data[i] === actualMask[0] && a.data[i + 1] === actualMask[1] && a.data[i + 2] === actualMask[2] && a.data[i + 3] === 255) {
+      comparedPixels--;
+      continue;
+    }
     if (colourDelta(e.data, a.data, i) > max) {
       count++;
       diff.set([255, 0, 0, 255], i);
@@ -206,7 +211,7 @@ export function comparePngs(expected: Buffer, actual: Buffer, threshold = PIXEL_
       diff.set([grey, grey, grey, 255], i);
     }
   }
-  const ratio = count / (e.width * e.height);
+  const ratio = count / Math.max(1, comparedPixels);
 
   return {
     failure: ratio > maxRatio ? `${count} px differ (${(ratio * 100).toFixed(2)} percent, limit ${(maxRatio * 100).toFixed(2)})` : null,
@@ -219,6 +224,8 @@ export function comparePngs(expected: Buffer, actual: Buffer, threshold = PIXEL_
 export const safeName = (name: string): string => name.replace(/[^A-Za-z0-9._-]+/gu, '_');
 
 export interface CompareOptions {
+  /** Opaque mask painted on external chrome by the capturing test. */
+  actualMask?: readonly [number, number, number];
   /** Share of differing pixels (0..1) above which the shot fails; default {@link MAX_DIFF_RATIO}. */
   maxRatio?: number;
   /** Called with the comparison result of an existing baseline, passing or failing (measuring run-to-run diff). */
@@ -245,7 +252,7 @@ export async function compareOrRecord(testInfo: TestInfo, name: string, png: Buf
     return null;
   }
   const expected = readFileSync(path);
-  const result = comparePngs(expected, png, PIXEL_THRESHOLD, options.maxRatio ?? MAX_DIFF_RATIO);
+  const result = comparePngs(expected, png, PIXEL_THRESHOLD, options.maxRatio ?? MAX_DIFF_RATIO, options.actualMask);
 
   options.onCompare?.(result);
   if (!result.failure) {

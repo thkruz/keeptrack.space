@@ -4,7 +4,7 @@
     "unknown": "Desconocido",
     "close": "Cerrar",
     "dock": "Acoplar",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Ayuda de este menú",
     "download": "Descargar",
     "downloadNamed": "Descargar {name}",
     "loading": "Cargando…"
@@ -114,7 +114,7 @@
       "satProcessFailed": "No se pudo procesar el satélite: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satélite(s) con sccNum extendido (7+ dígitos) en esta exportación. Las columnas 3-7 del formato TLE solo admiten 5 caracteres, por lo que al reimportar este archivo se perderá el ID canónico. Use la exportación CSV/OMM para conservar los ID extendidos.",
+      "extendedIdsInTle": "{count} satélite(s) con ID NORAD extendido (7+ dígitos) en esta exportación. Las columnas 3-7 del formato TLE solo admiten 5 caracteres, por lo que al reimportar este archivo se perderá el ID canónico. Use la exportación CSV/OMM para conservar los ID extendidos.",
       "noTleData": "No hay datos TLE para exportar"
     },
     "CatalogManager": {
@@ -341,7 +341,7 @@
     "noResultsSensors": "No se encontraron resultados. Los sensores no se pueden buscar en esta vista.",
     "noResultsSensorsHidden": "No se encontraron resultados. Los sensores terrestres están ocultos por el menú Filtro o los Ajustes de búsqueda.",
     "decayed": "Reingresado",
-    "partialMatch": "Partial match",
+    "partialMatch": "Coincidencia parcial",
     "moduleOf": "{module} forma parte de {host}",
     "dockedTo": "acoplado a {host}",
     "typeStar": "Estrella",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Estás sin conexión. Siguen funcionando: el catálogo cargado y la propagación orbital. No disponibles hasta que te vuelvas a conectar: actualización del catálogo, sincronización de la cuenta e inicio de sesión.",
+    "catalogAge": "Datos del catálogo guardados {{age}}.",
+    "catalogStale": "Datos del catálogo guardados {{age}}; pueden estar desactualizados."
   }
 }

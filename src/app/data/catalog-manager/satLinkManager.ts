@@ -1,12 +1,12 @@
 /* eslint-disable max-depth */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { LineManager } from '@app/engine/rendering/line-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { RAD2DEG, Satellite } from '@ootk/src/main';
 import numeric from 'numeric';
@@ -26,6 +26,22 @@ export enum LinkType {
   Users = 1, // Only show the users connected to the satellites
   Crosslink = 2, // Unused atm
   Both = 3, // Show the users connected to the satellites and the satellites connected to each other
+}
+
+interface LinkFlags_ {
+  linkAehf?: boolean;
+  linkWgs?: boolean;
+  linkIridium?: boolean;
+  linkGalileo?: boolean;
+  linkStarlink?: boolean;
+}
+
+interface LinkConfig_ {
+  satlist: number[];
+  userlist: (number | string)[];
+  minTheta: number;
+  elevationMask: number;
+  linkType: LinkType;
 }
 
 export class SatLinkManager {
@@ -103,26 +119,8 @@ export class SatLinkManager {
     try {
       this.idToSatnum_();
 
-      for (const controlSite in controlSiteList) {
-        if (!Object.hasOwn(controlSiteList, controlSite)) {
-          continue;
-        }
-
-        if (controlSiteList[controlSite].linkAehf) {
-          this.aehfUsers.push(controlSiteList[controlSite].id);
-        }
-        if (controlSiteList[controlSite].linkWgs) {
-          this.wgsUsers.push(controlSiteList[controlSite].id);
-        }
-        if (controlSiteList[controlSite].linkIridium) {
-          this.wgsUsers.push(controlSiteList[controlSite].id);
-        }
-        if (controlSiteList[controlSite].linkGalileo) {
-          this.galileoUsers.push(controlSiteList[controlSite].id);
-        }
-        if (controlSiteList[controlSite].linkStarlink) {
-          this.starlinkUsers.push(controlSiteList[controlSite].id);
-        }
+      for (const controlSite of Object.keys(controlSiteList ?? {})) {
+        this.registerLinkUser_(controlSiteList[controlSite], controlSiteList[controlSite].id);
       }
     } catch {
       errorManagerInstance.info('controlSiteManager unable to load!');
@@ -130,25 +128,27 @@ export class SatLinkManager {
 
     const staticSet = ServiceLocator.getCatalogManager().staticSet;
 
-    for (const sensor in staticSet) {
-      if (!Object.hasOwn(staticSet, sensor)) {
-        continue;
-      }
-      if (staticSet[sensor].linkAehf) {
-        this.aehfUsers.push(staticSet[sensor].name);
-      }
-      if (staticSet[sensor].linkWgs) {
-        this.wgsUsers.push(staticSet[sensor].name);
-      }
-      if (staticSet[sensor].linkIridium) {
-        this.wgsUsers.push(staticSet[sensor].name);
-      }
-      if (staticSet[sensor].linkGalileo) {
-        this.galileoUsers.push(staticSet[sensor].name);
-      }
-      if (staticSet[sensor].linkStarlink) {
-        this.starlinkUsers.push(staticSet[sensor].name);
-      }
+    for (const sensor of Object.keys(staticSet ?? {})) {
+      this.registerLinkUser_(staticSet[sensor], staticSet[sensor].name);
+    }
+  }
+
+  /** Adds `user` (an id for control sites, a name for sensors) to every constellation the entry links to. */
+  private registerLinkUser_(entry: LinkFlags_, user: number | string) {
+    if (entry.linkAehf) {
+      this.aehfUsers.push(user);
+    }
+    if (entry.linkWgs) {
+      this.wgsUsers.push(user);
+    }
+    if (entry.linkIridium) {
+      this.wgsUsers.push(user);
+    }
+    if (entry.linkGalileo) {
+      this.galileoUsers.push(user);
+    }
+    if (entry.linkStarlink) {
+      this.starlinkUsers.push(user);
     }
   }
 
@@ -156,132 +156,17 @@ export class SatLinkManager {
   showLinks(lineManager: LineManager, group: SatConstellationString, timeManager: TimeManager) {
     lineManager.clear();
 
-    let satlist: number[];
-    let userlist: (number | string)[] = [];
-    let minTheta: number;
-    let elevationMask: number;
-    let linkType: LinkType;
+    const config = this.getLinkConfig_(group);
 
-    switch (group) {
-      case SatConstellationString.Aehf:
-        satlist = this.aehf;
-        userlist = this.aehfUsers;
-        minTheta = 10;
-        linkType = LinkType.Users;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Dscs:
-        satlist = this.dscs;
-        satlist = satlist.concat(this.wgs);
-        minTheta = 10;
-        linkType = LinkType.Both;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Wgs:
-        satlist = this.wgs;
-        satlist = satlist.concat(this.dscs);
-        userlist = this.wgsUsers;
-        minTheta = 10;
-        linkType = LinkType.Both;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Iridium:
-        satlist = this.iridium;
-        userlist = this.iridiumUsers;
-        minTheta = 66;
-        linkType = LinkType.Both;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Starlink:
-        satlist = this.starlink;
-        userlist = this.starlinkUsers;
-        minTheta = 66;
-        linkType = LinkType.Users;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Galileo:
-        satlist = this.galileo;
-        userlist = [];
-        minTheta = 20; // Not Used
-        linkType = LinkType.Users;
-        elevationMask = 5;
-        break;
-      case SatConstellationString.Sbirs:
-        satlist = this.sbirs;
-        satlist = satlist.concat(this.dsp);
-        userlist = [];
-        minTheta = 10;
-        linkType = LinkType.Both;
-        elevationMask = 5;
-        break;
-      default:
-        return;
+    if (!config) {
+      return;
     }
+    const { satlist, userlist, minTheta, elevationMask, linkType } = config;
 
     if (linkType === LinkType.Both) {
       try {
-        for (let i = 0; i < satlist.length; i++) {
-          for (let j = 0; j < satlist.length; j++) {
-            if (i !== j) {
-              const catalogManagerInstance = ServiceLocator.getCatalogManager();
-              const sat1 = catalogManagerInstance.getSat(satlist[i]);
-              const sat2 = catalogManagerInstance.getSat(satlist[j]);
-
-              if (!sat1 || !sat2) {
-                continue;
-              }
-
-              if ((sat1.position.x === 0 && sat1.position.y === 0 && sat1.position.z === 0) || (sat2.position.x === 0 && sat2.position.y === 0 && sat2.position.z === 0)) {
-                continue;
-              }
-              // NOTE: Reference old version for debug code
-              const theta =
-                Math.acos(
-                  <number>(
-                    numeric.dot(
-                      [-sat1.position.x, -sat1.position.y, -sat1.position.z],
-                      [-sat1.position.x + sat2.position.x, -sat1.position.y + sat2.position.y, -sat1.position.z + sat2.position.z]
-                    )
-                  ) /
-                    (Math.sqrt((-sat1.position.x) ** 2 + (-sat1.position.y) ** 2 + (-sat1.position.z) ** 2) *
-                      Math.sqrt((-sat1.position.x + sat2.position.x) ** 2 + (-sat1.position.y + sat2.position.y) ** 2 + (-sat1.position.z + sat2.position.z) ** 2))
-                ) * RAD2DEG;
-
-              if (theta < minTheta) {
-                // Intentional
-              } else {
-                lineManager.createObjToObj(sat1, sat2, [0, 0.6, 1, 1]);
-              }
-            }
-          }
-        }
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
-
-        for (const sensorName of userlist) {
-          const id = catalogManagerInstance.getSensorFromSensorName(sensorName.toString());
-          const user = catalogManagerInstance.getObject(id) as DetailedSensor | null;
-
-          if (!user) {
-            continue;
-          }
-          let bestSat = null as unknown as Satellite;
-          let bestRange = 1000000;
-
-          for (const satId of satlist) {
-            const sat = catalogManagerInstance.getObject(satId) as Satellite;
-            const tearr = SensorMath.getTearr(sat, [user], timeManager.simulationTimeObj);
-
-            if ((tearr.el ?? -Infinity) > elevationMask) {
-              if ((tearr.rng ?? Infinity) < bestRange) {
-                bestSat = sat;
-                bestRange = tearr.rng!;
-              }
-            }
-          }
-          if (bestSat) {
-            lineManager.createSensorToSat(ServiceLocator.getSensorManager().getSensor(), bestSat, [0, 1.0, 0.6, 1.0]);
-          }
-        }
+        SatLinkManager.linkSatellitePairs_(lineManager, satlist, minTheta);
+        SatLinkManager.linkUsersToBestSat_(lineManager, timeManager, satlist, userlist, elevationMask, true);
       } catch {
         // Intentionally empty
       }
@@ -289,55 +174,140 @@ export class SatLinkManager {
 
     if (linkType === LinkType.Users) {
       try {
-        // Loop through all the users
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
-
-        for (const sensorName of userlist) {
-          // Select the current user
-          const user = catalogManagerInstance.getObject(catalogManagerInstance.getSensorFromSensorName(sensorName.toString())) as DetailedSensor | null;
-
-          if (!user) {
-            continue;
-          }
-          // Loop through all of the satellites
-          let bestSat = null as unknown as Satellite;
-          let bestRange = 1000000;
-
-          for (const satId of satlist) {
-            // Select the current satelltie
-            const sat = catalogManagerInstance.getObject(satId) as Satellite;
-            /*
-             * Calculate Time, Elevation, Azimuth, Range, and Range Rate data
-             * of the current satellite relevant to the current user. This allows
-             * us to figure out if the user can see the satellite
-             */
-            const tearr = SensorMath.getTearr(sat, [user], timeManager.simulationTimeObj);
-
-            /*
-             * Only draw the line between the user and the satellite if the
-             * elevation angle is greater than the elevation mask. This simulates
-             * the effects of hills, trees, and atmospheric ducting along the
-             * horizon.
-             *
-             */
-            if ((tearr.el ?? -Infinity) > elevationMask) {
-              /*
-               * If the satellite is visible, then check to see if it is the best
-               * satellite to draw a line to. The best satellite is the one that
-               * is closest to the user.
-               */
-              if ((tearr.rng ?? Infinity) < bestRange) {
-                bestSat = sat;
-                bestRange = tearr.rng!;
-              }
-            }
-          }
-          // Draw a line from the user to the satellite
-          lineManager.createSensorToSat(ServiceLocator.getSensorManager().getSensor(), bestSat, [0, 1.0, 0.6, 1.0]);
-        }
+        SatLinkManager.linkUsersToBestSat_(lineManager, timeManager, satlist, userlist, elevationMask, false);
       } catch (e) {
         errorManagerInstance.info(e);
       }
     }
+  }
+
+  /** Satellites, users and thresholds for a constellation; null for an unknown group. */
+  private getLinkConfig_(group: SatConstellationString): LinkConfig_ | null {
+    switch (group) {
+      case SatConstellationString.Aehf:
+        return { satlist: this.aehf, userlist: this.aehfUsers, minTheta: 10, linkType: LinkType.Users, elevationMask: 5 };
+      case SatConstellationString.Dscs:
+        return { satlist: this.dscs.concat(this.wgs), userlist: [], minTheta: 10, linkType: LinkType.Both, elevationMask: 5 };
+      case SatConstellationString.Wgs:
+        return { satlist: this.wgs.concat(this.dscs), userlist: this.wgsUsers, minTheta: 10, linkType: LinkType.Both, elevationMask: 5 };
+      case SatConstellationString.Iridium:
+        return { satlist: this.iridium, userlist: this.iridiumUsers, minTheta: 66, linkType: LinkType.Both, elevationMask: 5 };
+      case SatConstellationString.Starlink:
+        return { satlist: this.starlink, userlist: this.starlinkUsers, minTheta: 66, linkType: LinkType.Users, elevationMask: 5 };
+      case SatConstellationString.Galileo:
+        // minTheta is not used for Galileo
+        return { satlist: this.galileo, userlist: [], minTheta: 20, linkType: LinkType.Users, elevationMask: 5 };
+      case SatConstellationString.Sbirs:
+        return { satlist: this.sbirs.concat(this.dsp), userlist: [], minTheta: 10, linkType: LinkType.Both, elevationMask: 5 };
+      default:
+        return null;
+    }
+  }
+
+  /** Draws a line between every ordered pair of satellites whose angle at sat1 is at least `minTheta`. */
+  private static linkSatellitePairs_(lineManager: LineManager, satlist: number[], minTheta: number) {
+    for (let i = 0; i < satlist.length; i++) {
+      for (let j = 0; j < satlist.length; j++) {
+        if (i !== j) {
+          const catalogManagerInstance = ServiceLocator.getCatalogManager();
+          const sat1 = catalogManagerInstance.getSat(satlist[i]);
+          const sat2 = catalogManagerInstance.getSat(satlist[j]);
+
+          if (!sat1 || !sat2) {
+            continue;
+          }
+
+          if (SatLinkManager.isAtOrigin_(sat1) || SatLinkManager.isAtOrigin_(sat2)) {
+            continue;
+          }
+
+          if (SatLinkManager.pairTheta_(sat1, sat2) < minTheta) {
+            // Intentional
+          } else {
+            lineManager.createObjToObj(sat1, sat2, [0, 0.6, 1, 1]);
+          }
+        }
+      }
+    }
+  }
+
+  private static isAtOrigin_(sat: Satellite): boolean {
+    return sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0;
+  }
+
+  /** Angle in degrees at sat1 between the earth center and sat2. */
+  private static pairTheta_(sat1: Satellite, sat2: Satellite): number {
+    // NOTE: Reference old version for debug code
+    return (
+      Math.acos(
+        <number>(
+          numeric.dot(
+            [-sat1.position.x, -sat1.position.y, -sat1.position.z],
+            [-sat1.position.x + sat2.position.x, -sat1.position.y + sat2.position.y, -sat1.position.z + sat2.position.z]
+          )
+        ) /
+          (Math.sqrt((-sat1.position.x) ** 2 + (-sat1.position.y) ** 2 + (-sat1.position.z) ** 2) *
+            Math.sqrt((-sat1.position.x + sat2.position.x) ** 2 + (-sat1.position.y + sat2.position.y) ** 2 + (-sat1.position.z + sat2.position.z) ** 2))
+      ) * RAD2DEG
+    );
+  }
+
+  /**
+   * Draws a line from each user to the closest satellite above the elevation mask.
+   * @param skipWhenNoSat When true no line is drawn for a user that sees no satellite.
+   */
+  private static linkUsersToBestSat_(
+    lineManager: LineManager,
+    timeManager: TimeManager,
+    satlist: number[],
+    userlist: (number | string)[],
+    elevationMask: number,
+    skipWhenNoSat: boolean
+  ) {
+    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+
+    for (const sensorName of userlist) {
+      const id = catalogManagerInstance.getSensorFromSensorName(sensorName.toString());
+      const user = catalogManagerInstance.getObject(id) as DetailedSensor | null;
+
+      if (!user) {
+        continue;
+      }
+      const bestSat = SatLinkManager.findBestSat_(catalogManagerInstance, timeManager, satlist, user, elevationMask);
+
+      if (skipWhenNoSat && !bestSat) {
+        continue;
+      }
+      // Draw a line from the user to the satellite
+      lineManager.createSensorToSat(ServiceLocator.getSensorManager().getSensor(), bestSat, [0, 1.0, 0.6, 1.0]);
+    }
+  }
+
+  /**
+   * The closest satellite above the elevation mask for `user` (an unset value when none is visible).
+   * A satellite only counts when its elevation is greater than the mask, which simulates
+   * the effects of hills, trees, and atmospheric ducting along the horizon.
+   */
+  private static findBestSat_(
+    catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>,
+    timeManager: TimeManager,
+    satlist: number[],
+    user: DetailedSensor,
+    elevationMask: number
+  ): Satellite {
+    let bestSat = null as unknown as Satellite;
+    let bestRange = 1000000;
+
+    for (const satId of satlist) {
+      const sat = catalogManagerInstance.getObject(satId) as Satellite;
+      const tearr = SensorMath.getTearr(sat, [user], timeManager.simulationTimeObj);
+
+      if ((tearr.el ?? -Infinity) > elevationMask && (tearr.rng ?? Infinity) < bestRange) {
+        bestSat = sat;
+        bestRange = tearr.rng!;
+      }
+    }
+
+    return bestSat;
   }
 }

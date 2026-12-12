@@ -1,7 +1,7 @@
 import { SatPassTimes } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import {
   BaseObject,
   calcGmst,
@@ -13,7 +13,7 @@ import {
   Kilometers,
   KilometersPerSecond,
   linearDistance,
-  lla2eci,
+  llaRad2eci,
   MINUTES_PER_DAY,
   relativeVelocity,
   Satellite,
@@ -26,10 +26,10 @@ import {
   TAU,
   TemeVec3,
 } from '@ootk/src/main';
+import { SatMath, SunStatus } from '../../engine/math/sat-math';
 import type { Sun as SunBody } from '../../engine/rendering/draw-manager/sun';
+import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
-import { SatMath, SunStatus } from '../analysis/sat-math';
-import { DetailedSensor } from './DetailedSensor';
 import { refinePassEdgeMs } from './pass-edge';
 import { refinePeakMs } from './pass-peak';
 
@@ -86,94 +86,29 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead
+   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearData(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound = false): TearrData {
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
+    return SensorMath.getTearDataForSensor_(now, satrec, sensors[0], isRiseSetLookangles, isMaxElFound);
+  }
 
+  /**
+   * TEARR for every sensor, in the order given. `isMaxElFound` is tracked per sensor, so pass an array
+   * (one flag per sensor) or a single boolean applied to all.
+   */
+  static getTearDataAll(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound: boolean | boolean[] = false): TearrData[] {
+    return sensors.map((sensor, idx) =>
+      SensorMath.getTearDataForSensor_(now, satrec, sensor, isRiseSetLookangles, Array.isArray(isMaxElFound) ? (isMaxElFound[idx] ?? false) : isMaxElFound)
+    );
+  }
+
+  private static getTearDataForSensor_(now: Date, satrec: SatelliteRecord, sensor: DetailedSensor, isRiseSetLookangles: boolean, isMaxElFound: boolean): TearrData {
     const aer = SatMath.getRae(now, satrec, sensor);
     const isInFOV = SatMath.checkIsInView(sensor, aer);
 
     if (aer.az && aer.el && aer.rng && isInFOV) {
       if (isRiseSetLookangles) {
-        // Previous Pass to Calculate first line of coverage
-        const now1 = new Date();
-
-        now1.setTime(Number(now) - 1000);
-        const aerPrevious = SatMath.getRae(now1, satrec, sensor);
-        const isInFOVPrevious = SatMath.checkIsInView(sensor, aerPrevious);
-        let isRise = false;
-        let isRiseMasked = false;
-
-        // Is in FOV and Wasn't Last Time so First Line of Coverage
-        if (!isInFOVPrevious) {
-          isRise = true;
-          isRiseMasked = SensorMath.isMaskEdge_(sensor, aerPrevious);
-        }
-        // Next Pass to Calculate Last line of coverage
-        now1.setTime(Number(now) + 1000);
-        const aerNext = SatMath.getRae(now1, satrec, sensor);
-        const isInFOVNext = SatMath.checkIsInView(sensor, aerNext);
-
-        // Rise and set edges are refined to the whole second shared with Best Passes and Next Pass.
-        const rise = isRise ? SensorMath.refineEdge_(satrec, sensor, Number(now) - 1000, Number(now)) : null;
-
-        // if elevation is going down then it is a peak
-        if (!isMaxElFound && aerNext.el && aerNext.el < aer.el) {
-          // The sample at `now` sits on the simulation clock's phase; the peak is the whole second of highest elevation
-          // within one step either side (shared with the pass card and the reports, pass-peak.ts), so it does not move with sim time.
-          const peak = rise ? null : refinePeakMs((ms) => SatMath.getRae(new Date(ms), satrec, sensor, true).el, Number(now), 1000);
-          const peakAer = peak ? SatMath.getRae(new Date(peak.ms), satrec, sensor, true) : aer;
-          const edge = rise ?? { date: peak ? new Date(peak.ms) : now, aer: peakAer };
-
-          return {
-            time: dateFormat(edge.date, 'isoDateTime', true),
-            rng: edge.aer.rng,
-            az: edge.aer.az,
-            el: edge.aer.el,
-            type: isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: isRiseMasked,
-          };
-        } else if (isRise && rise) {
-          return {
-            time: dateFormat(rise.date, 'isoDateTime', true),
-            rng: rise.aer.rng,
-            az: rise.aer.az,
-            el: rise.aer.el,
-            type: TearrType.RISE,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: isRiseMasked,
-          };
-        }
-
-        // Is in FOV and Wont Be Next Time so Last Line of Coverage
-        if (!isInFOVNext) {
-          const set = SensorMath.refineEdge_(satrec, sensor, Number(now) + 1000, Number(now));
-
-          return {
-            time: dateFormat(set.date, 'isoDateTime', true),
-            rng: set.aer.rng,
-            az: set.aer.az,
-            el: set.aer.el,
-            type: !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET,
-            inView: isInFOV,
-            objName: sensor.objName,
-            maskLimited: SensorMath.isMaskEdge_(sensor, aerNext),
-          };
-        }
-
-        return {
-          time: '',
-          rng: null,
-          az: null,
-          el: null,
-          inView: isInFOV,
-          objName: sensor.objName,
-        };
+        return SensorMath.getRiseSetTearData_(now, satrec, sensor, aer, isInFOV, isMaxElFound);
       }
 
       // If not rise set look angles just return all the data
@@ -198,19 +133,128 @@ export class SensorMath {
     };
   }
 
+  private static getRiseSetTearData_(
+    now: Date,
+    satrec: SatelliteRecord,
+    sensor: DetailedSensor,
+    aer: ReturnType<typeof SatMath.getRae>,
+    isInFOV: boolean,
+    isMaxElFound: boolean
+  ): TearrData {
+    // Previous Pass to Calculate first line of coverage
+    const now1 = new Date();
+
+    now1.setTime(Number(now) - 1000);
+    const aerPrevious = SatMath.getRae(now1, satrec, sensor);
+    const isInFOVPrevious = SatMath.checkIsInView(sensor, aerPrevious);
+    const { isRise, isRiseMasked } = SensorMath.getRiseFlags_(sensor, aerPrevious, isInFOVPrevious);
+
+    // Next Pass to Calculate Last line of coverage
+    now1.setTime(Number(now) + 1000);
+    const aerNext = SatMath.getRae(now1, satrec, sensor);
+    const isInFOVNext = SatMath.checkIsInView(sensor, aerNext);
+
+    // Rise and set edges are refined to the whole second shared with Best Passes and Next Pass.
+    const rise = isRise ? SensorMath.refineEdge_(satrec, sensor, Number(now) - 1000, Number(now)) : null;
+
+    // if elevation is going down then it is a peak
+    if (!isMaxElFound && aerNext.el && aerNext.el < aer.el!) {
+      return SensorMath.getMaxElTearData_(now, satrec, sensor, aer, isInFOV, rise, isRise, isRiseMasked);
+    } else if (isRise && rise) {
+      return {
+        time: dateFormat(rise.date, 'isoDateTime', true),
+        rng: rise.aer.rng,
+        az: rise.aer.az,
+        el: rise.aer.el,
+        type: TearrType.RISE,
+        inView: isInFOV,
+        objName: sensor.objName,
+        maskLimited: isRiseMasked,
+      };
+    }
+
+    // Is in FOV and Wont Be Next Time so Last Line of Coverage
+    if (!isInFOVNext) {
+      const set = SensorMath.refineEdge_(satrec, sensor, Number(now) + 1000, Number(now));
+
+      return {
+        time: dateFormat(set.date, 'isoDateTime', true),
+        rng: set.aer.rng,
+        az: set.aer.az,
+        el: set.aer.el,
+        type: !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET,
+        inView: isInFOV,
+        objName: sensor.objName,
+        maskLimited: SensorMath.isMaskEdge_(sensor, aerNext),
+      };
+    }
+
+    return {
+      time: '',
+      rng: null,
+      az: null,
+      el: null,
+      inView: isInFOV,
+      objName: sensor.objName,
+    };
+  }
+
+  /** Is in FOV and Wasn't Last Time so First Line of Coverage. */
+  private static getRiseFlags_(sensor: DetailedSensor, aerPrevious: ReturnType<typeof SatMath.getRae>, isInFOVPrevious: boolean): { isRise: boolean; isRiseMasked: boolean } {
+    if (!isInFOVPrevious) {
+      return { isRise: true, isRiseMasked: SensorMath.isMaskEdge_(sensor, aerPrevious) };
+    }
+
+    return { isRise: false, isRiseMasked: false };
+  }
+
+  private static getMaxElTearData_(
+    now: Date,
+    satrec: SatelliteRecord,
+    sensor: DetailedSensor,
+    aer: ReturnType<typeof SatMath.getRae>,
+    isInFOV: boolean,
+    rise: { date: Date; aer: ReturnType<typeof SatMath.getRae> } | null,
+    isRise: boolean,
+    isRiseMasked: boolean
+  ): TearrData {
+    // The sample at `now` sits on the simulation clock's phase; the peak is the whole second of highest elevation
+    // within one step either side (shared with the pass card and the reports, pass-peak.ts), so it does not move with sim time.
+    const peak = rise ? null : refinePeakMs((ms) => SatMath.getRae(new Date(ms), satrec, sensor, true).el, Number(now), 1000);
+    const peakAer = peak ? SatMath.getRae(new Date(peak.ms), satrec, sensor, true) : aer;
+    const edge = rise ?? { date: peak ? new Date(peak.ms) : now, aer: peakAer };
+
+    return {
+      time: dateFormat(edge.date, 'isoDateTime', true),
+      rng: edge.aer.rng,
+      az: edge.aer.az,
+      el: edge.aer.el,
+      type: isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL,
+      inView: isInFOV,
+      objName: sensor.objName,
+      maskLimited: isRiseMasked,
+    };
+  }
+
   /**
-   * @deprecated - Use ootk instead
+   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
+    return SensorMath.getTearrAll(sat, sensors, propTime)[0];
+  }
+
+  /** TEARR (position plus look angles) from every selected sensor, in order. Always at least one entry. */
+  static getTearrAll(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData[] {
+    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const verified = sensorManagerInstance.verifySensors(sensors);
+
+    return verified.map((sensor) => SensorMath.getTearrForSensor_(sat, sensor, propTime));
+  }
+
+  private static getTearrForSensor_(sat: Satellite, sensor: DetailedSensor, propTime?: Date): TearrData {
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
     const tearr = <TearrData>{}; // Most current TEARR data that is set in satellite object and returned.
-
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
 
     // Set default timing settings. These will be changed to find look angles at different times in future.
     const now = typeof propTime !== 'undefined' ? propTime : timeManagerInstance.simulationTimeObj;
@@ -225,6 +269,9 @@ export class SensorMath {
       tearr.az = <Degrees>0;
       tearr.el = <Degrees>0;
       tearr.rng = <Kilometers>0;
+      tearr.inView = false;
+
+      return tearr;
     }
 
     try {
@@ -257,6 +304,40 @@ export class SensorMath {
     return tearr;
   }
 
+  /** Calculate if same beam. */
+  private static getSameBeamString_(distanceApart: string): string {
+    let sameBeamStr = '';
+
+    try {
+      if (SensorMath.isWithinOneBeam_(distanceApart)) {
+        sameBeamStr = ` (${t7e('sensorMath.withinOneBeam')})`;
+      }
+    } catch {
+      // Intentionally Blank
+    }
+
+    return sameBeamStr;
+  }
+
+  private static isWithinOneBeam_(distanceApart: string): boolean {
+    const sensorManagerInstance = ServiceLocator.getSensorManager();
+
+    if (!sensorManagerInstance.currentTEARR?.inView) {
+      return false;
+    }
+    const firstSensor = sensorManagerInstance.currentSensors[0];
+
+    if (
+      firstSensor instanceof Sensor &&
+      firstSensor.beamwidth &&
+      Number.parseFloat(distanceApart) < sensorManagerInstance.currentTEARR.rng! * Math.sin(DEG2RAD * firstSensor.beamwidth)
+    ) {
+      return sensorManagerInstance.currentTEARR.rng! < sensorManagerInstance.currentSensors[0].maxRng && sensorManagerInstance.currentTEARR.rng! > 0;
+    }
+
+    return false;
+  }
+
   static distanceString(hoverSat: BaseObject, secondaryObj?: DetailedSensor | Satellite): string {
     // Sanity Check
     if (!hoverSat || !secondaryObj) {
@@ -270,10 +351,6 @@ export class SensorMath {
      * selectedSat = catalogManagerInstance.getObject(selectedSat.id);
      */
 
-    // Validate Objects
-    if (!secondaryObj || !hoverSat) {
-      return '';
-    }
     if (secondaryObj.type === SpaceObjectType.STAR || hoverSat.type === SpaceObjectType.STAR) {
       return '';
     }
@@ -288,30 +365,7 @@ export class SensorMath {
 
     const distanceApart = linearDistance(hoverPos, secondaryPos).toFixed(2);
 
-    // Calculate if same beam
-    let sameBeamStr = '';
-
-    try {
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-      if (sensorManagerInstance.currentTEARR?.inView) {
-        const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-        const firstSensor = sensorManagerInstance.currentSensors[0];
-
-        if (
-          firstSensor instanceof Sensor &&
-          firstSensor.beamwidth &&
-          Number.parseFloat(distanceApart) < sensorManagerInstance.currentTEARR.rng! * Math.sin(DEG2RAD * firstSensor.beamwidth)
-        ) {
-          if (sensorManagerInstance.currentTEARR.rng! < sensorManagerInstance.currentSensors[0].maxRng && sensorManagerInstance.currentTEARR.rng! > 0) {
-            sameBeamStr = ` (${t7e('sensorMath.withinOneBeam')})`;
-          }
-        }
-      }
-    } catch {
-      // Intentionally Blank
-    }
+    const sameBeamStr = SensorMath.getSameBeamString_(distanceApart);
 
     return `<br />${t7e('sensorMath.range').replace('{km}', distanceApart)}${sameBeamStr}`;
   }
@@ -322,10 +376,6 @@ export class SensorMath {
       return '';
     }
 
-    // Validate Objects
-    if (!secondaryObj || !hoverSat) {
-      return '';
-    }
     if (secondaryObj.type === SpaceObjectType.STAR || hoverSat.type === SpaceObjectType.STAR) {
       return '';
     }
@@ -343,64 +393,14 @@ export class SensorMath {
     return `<br />${t7e('sensorMath.relativeVelocity').replace('{kms}', velApart)}`;
   }
 
-  static getSunTimes(sat: Satellite, sensors?: DetailedSensor[], searchLength = 2, interval = 30) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-
+  /**
+   * Retained for API compatibility. The previous body searched for the smallest sun-to-satellite distance while
+   * the satellite was in a sensor's field of view but never stored or returned the result, so it only burned CPU.
+   * It returns nothing; callers (none in the repo) get undefined as before.
+   */
+  static getSunTimes(sat: Satellite, _sensors?: DetailedSensor[], _searchLength = 2, _interval = 30) {
     if (!sat.satrec) {
       errorManagerInstance.debug('No satellite record');
-
-      return;
-    }
-
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TOOD: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
-
-    let minDistanceApart = 100000000000; // Arbitrarily large number
-
-    // var minDistTime;
-    let offset = 0;
-
-    for (let i = 0; i < searchLength * 24 * 60 * 60; i += interval) {
-      // 5second Looks
-      offset = i * 1000; // Offset in seconds (msec * 1000)
-      const now = timeManagerInstance.getOffsetTimeObj(offset);
-      const { m, j, gmst } = SatMath.calculateTimeVariables(now, sat.satrec);
-      const [sunX, sunY, sunZ] = SatMath.getSunDirection(j);
-      const eci = <TemeVec3>Sgp4.propagate(sat.satrec, m!).position;
-
-      if (!eci) {
-        errorManagerInstance.debug(`No ECI position for ${sat.satrec?.satnum} at ${Number.isNaN(now.getTime()) ? 'invalid time' : now.toISOString()}`);
-        continue;
-      }
-
-      const distX = (sunX - eci.x) ** 2;
-      const distY = (sunY - eci.y) ** 2;
-      const distZ = (sunZ - eci.z) ** 2;
-      const dist = Math.sqrt(distX + distY + distZ);
-
-      const positionEcf = eci2ecef(eci, gmst);
-      const lookAngles = ecefRad2rae(sensor.llaRad(), positionEcf);
-      const { az, el, rng } = lookAngles;
-
-      if (sensor.minAz > sensor.maxAz) {
-        if (
-          ((az >= sensor.minAz || az <= sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-          ((az >= sensor.minAz2! || az <= sensor.maxAz2!) && el >= sensor.minEl2! && el <= sensor.maxEl2! && rng <= sensor.maxRng2! && rng >= sensor.minRng2!)
-        ) {
-          if (dist < minDistanceApart) {
-            minDistanceApart = dist;
-          }
-        }
-      } else if (
-        (az >= sensor.minAz && az <= sensor.maxAz && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng) ||
-        (az >= sensor.minAz2! && az <= sensor.maxAz2! && el >= sensor.minEl2! && el <= sensor.maxEl2! && rng <= sensor.maxRng2! && rng >= sensor.minRng2!)
-      ) {
-        if (dist < minDistanceApart) {
-          minDistanceApart = dist;
-        }
-      }
     }
   }
 
@@ -427,12 +427,18 @@ export class SensorMath {
   }
 
   static nextNpasses(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[] {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    return SensorMath.nextNpassesAll(sat, sensors, searchLength, interval, numPasses)[0] ?? [];
+  }
 
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
+  /** Next N pass start times for every sensor, in the order given. Always at least one entry. */
+  static nextNpassesAll(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[][] {
+    const verified = ServiceLocator.getSensorManager().verifySensors(sensors);
+
+    return verified.map((sensor) => SensorMath.nextNpassesForSensor_(sat, sensor, searchLength, interval, numPasses));
+  }
+
+  private static nextNpassesForSensor_(sat: Satellite, sensor: DetailedSensor, searchLength: number, interval: number, numPasses: number): Date[] {
+    const timeManagerInstance = ServiceLocator.getTimeManager();
 
     // If length and interval not set try to use defaults
     searchLength = searchLength || 2;
@@ -545,7 +551,7 @@ export class SensorMath {
   static getLightingState(satPos: TemeVec3 | null | undefined, sensor: DetailedSensor, now: Date): { sunlit: boolean | null; siteDark: boolean | null; sunElDeg: number | null } {
     const { gmst } = calcGmst(now);
     const sunPos = Sun.eci(now);
-    const sitePos = lla2eci(sensor.llaRad(), gmst);
+    const sitePos = llaRad2eci(sensor.llaRad(), gmst);
     // Geodetic normal of the site (lat/lon rotated into ECI by GMST), as the Pro planner's site.up
     const lla = sensor.llaRad();
     const up = {
@@ -596,7 +602,7 @@ export class SensorMath {
   static checkIfVisibleForOptical(sat: BaseObject, sensor: DetailedSensor, now: Date): boolean {
     const { gmst } = calcGmst(now);
     const sunPos = Sun.eci(now);
-    const sensorPos = lla2eci(sensor.llaRad(), gmst);
+    const sensorPos = llaRad2eci(sensor.llaRad(), gmst);
 
     sensor.position = sensorPos;
 

@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('ColorMenu Plugin', () => {
@@ -15,18 +16,8 @@ test.describe('ColorMenu Plugin', () => {
     await expect(bottomIcon).toBeAttached();
     await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
-    // Open drawer and find item in the CATALOG group (mode-0)
-    await page.locator('#drawer-hamburger').click();
-
-    const catalogGroup = page.locator('.drawer-group[data-group-key="mode-0"]');
-    const groupItems = catalogGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await catalogGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-color-scheme"]');
+    // Open drawer and find item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'menu-color-scheme');
 
     await expect(drawerItem).toBeVisible();
 

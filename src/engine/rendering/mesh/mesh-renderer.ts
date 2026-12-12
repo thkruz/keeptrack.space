@@ -1,13 +1,13 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { mat4 } from 'gl-matrix';
 import { OBJ } from 'webgl-obj-loader';
 import { DepthManager } from '../depth-manager';
 import { OcclusionProgram } from '../draw-manager/post-processing';
 import type { MeshManager, MeshModel } from '../mesh-manager';
-
 export class MeshRenderer {
   private readonly gl_: WebGL2RenderingContext;
   private readonly meshManager_: MeshManager;
@@ -25,6 +25,7 @@ export class MeshRenderer {
   };
 
   private numOfWarnings_: number;
+  private readonly earthshineScratch_ = new Float32Array(3);
 
   private readonly uniforms_ = {
     uPMatrix: <WebGLUniformLocation>(<unknown>null),
@@ -34,6 +35,8 @@ export class MeshRenderer {
     uLightDirection: <WebGLUniformLocation>(<unknown>null),
     uInSun: <WebGLUniformLocation>(<unknown>null),
     logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
+    uEarthshineDir: <WebGLUniformLocation>(<unknown>null),
+    uEarthshine: <WebGLUniformLocation>(<unknown>null),
     uFlagEnabled: <WebGLUniformLocation>(<unknown>null),
     uFlagAtlas: <WebGLUniformLocation>(<unknown>null),
     uFlagCell: <WebGLUniformLocation>(<unknown>null),
@@ -60,42 +63,7 @@ export class MeshRenderer {
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
-    // Meshes aren't finished loading
-    if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
-      return;
-    }
-    if (!this.meshManager_.isReady) {
-      return;
-    }
-
-    // Check for this.currentMeshObject.model.mesh.vertexBuffer
-    if (!this.meshManager_.currentMeshObject.model?.buffers?.vertexBuffer) {
-      // Our mesh is probably still downloading. Skip drawing
-      return;
-    }
-
-    // Don't draw meshes if the camera is too far away. camDistBuffer is the
-    // satellite-snap standoff and never updates while a deep-space probe is the
-    // centered body (nothing is selected), so use the camera's real distance
-    // from the center body there - same 25 km reveal as any other satellite.
-    const camera = ServiceLocator.getMainCamera();
-    const isDeepSpaceSatCentered = Boolean(ServiceLocator.getScene().deepSpaceSatellites?.[settingsManager.centerBody]);
-    const distToMesh = isDeepSpaceSatCentered ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
-
-    if (distToMesh >= settingsManager.nearZoomLevel) {
-      return;
-    }
-    if (
-      typeof this.meshManager_.currentMeshObject.id === 'undefined' ||
-      typeof this.meshManager_.currentMeshObject.model === 'undefined' ||
-      this.meshManager_.currentMeshObject.id === -1
-    ) {
-      return;
-    }
-
-    if (this.meshManager_.currentMeshObject.model === null) {
-      errorManagerInstance.debug('Race Condition: Mesh Object Model is null');
-
+    if (this.isDrawBlocked_() || this.isCameraTooFar_() || this.hasNoDrawableObject_()) {
       return;
     }
 
@@ -112,6 +80,13 @@ export class MeshRenderer {
     gl.uniformMatrix4fv(this.uniforms_.uCamMatrix, false, camMatrix);
     gl.uniform1f(this.uniforms_.uInSun, this.meshManager_.currentMeshObject.inSun);
     gl.uniform1f(this.uniforms_.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
+    const earthshine = this.meshManager_.earthshine;
+
+    gl.uniform3fv(this.uniforms_.uEarthshineDir, earthshine.direction);
+    this.earthshineScratch_[0] = earthshine.color[0] * earthshine.strength;
+    this.earthshineScratch_[1] = earthshine.color[1] * earthshine.strength;
+    this.earthshineScratch_[2] = earthshine.color[2] * earthshine.strength;
+    gl.uniform3fv(this.uniforms_.uEarthshine, this.earthshineScratch_);
     this.setFlagUniforms_(camMatrix);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.meshManager_.currentMeshObject.model.buffers.vertexBuffer);
@@ -125,6 +100,50 @@ export class MeshRenderer {
 
     this.changeVertexAttribArrays(false);
     gl.disable(gl.BLEND);
+  }
+
+  private isDrawBlocked_(): boolean {
+    // Meshes aren't finished loading
+    if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
+      return true;
+    }
+    if (!this.meshManager_.isReady) {
+      return true;
+    }
+
+    // Check for this.currentMeshObject.model.mesh.vertexBuffer
+    // Our mesh is probably still downloading when the buffer is missing. Skip drawing
+    return !this.meshManager_.currentMeshObject.model?.buffers?.vertexBuffer;
+  }
+
+  private isCameraTooFar_(): boolean {
+    // Don't draw meshes if the camera is too far away. camDistBuffer is the
+    // satellite-snap standoff and never updates while a deep-space probe is the
+    // centered body (nothing is selected), so use the camera's real distance
+    // from the center body there - same 25 km reveal as any other satellite.
+    const camera = ServiceLocator.getMainCamera();
+    const isDeepSpaceSatCentered = Boolean(ServiceLocator.getScene().deepSpaceSatellites?.[settingsManager.centerBody]);
+    const distToMesh = isDeepSpaceSatCentered ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
+
+    return distToMesh >= settingsManager.nearZoomLevel;
+  }
+
+  private hasNoDrawableObject_(): boolean {
+    if (
+      typeof this.meshManager_.currentMeshObject.id === 'undefined' ||
+      typeof this.meshManager_.currentMeshObject.model === 'undefined' ||
+      this.meshManager_.currentMeshObject.id === -1
+    ) {
+      return true;
+    }
+
+    if (this.meshManager_.currentMeshObject.model === null) {
+      errorManagerInstance.debug('Race Condition: Mesh Object Model is null');
+
+      return true;
+    }
+
+    return false;
   }
 
   /**
@@ -246,6 +265,8 @@ export class MeshRenderer {
     this.uniforms_.uLightDirection = gl.getUniformLocation(this.program_, 'uLightDirection') as WebGLUniformLocation;
     this.uniforms_.uInSun = gl.getUniformLocation(this.program_, 'uInSun') as WebGLUniformLocation;
     this.uniforms_.logDepthBufFC = gl.getUniformLocation(this.program_, 'logDepthBufFC') as WebGLUniformLocation;
+    this.uniforms_.uEarthshineDir = gl.getUniformLocation(this.program_, 'uEarthshineDir') as WebGLUniformLocation;
+    this.uniforms_.uEarthshine = gl.getUniformLocation(this.program_, 'uEarthshine') as WebGLUniformLocation;
     this.uniforms_.uFlagEnabled = gl.getUniformLocation(this.program_, 'uFlagEnabled') as WebGLUniformLocation;
     this.uniforms_.uFlagAtlas = gl.getUniformLocation(this.program_, 'uFlagAtlas') as WebGLUniformLocation;
     this.uniforms_.uFlagCell = gl.getUniformLocation(this.program_, 'uFlagCell') as WebGLUniformLocation;
@@ -337,6 +358,9 @@ export class MeshRenderer {
     uniform float uDecalHalfSize;
     uniform float uFlagAlpha;
 
+    uniform vec3 uEarthshineDir;
+    uniform vec3 uEarthshine;
+
     out vec4 fragColor;
 
     void main(void) {
@@ -369,7 +393,12 @@ export class MeshRenderer {
       vec3 dirColor = baseColor * ambientTint * lightAmt * (min(vInSun,1.0) * 0.65);
       vec3 specColor = vSpecular * lightAmt * (min(vInSun,1.0) * 0.65);
 
-      vec3 color = ambientColor + dirColor + specColor;
+      // Earthshine: light reflected from the Earth, arriving from nadir. Wrapped so faces sideways to the
+      // Earth still get some. uEarthshine is colour times strength and is zero when disabled or off-Earth.
+      float earthWrap = 0.5 + 0.5 * dot(vTransformedNormal, uEarthshineDir);
+      vec3 earthshineColor = baseColor * uEarthshine * (earthWrap * earthWrap);
+
+      vec3 color = ambientColor + dirColor + specColor + earthshineColor;
 
       fragColor = vec4(color, 1.0);
 

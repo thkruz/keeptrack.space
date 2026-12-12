@@ -22,28 +22,35 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
-import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
+import {
+  buildSideMenuTabsHtml,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  showLoading,
+  ToastMsgType,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { CatalogLoader, CatalogManager, isSyntheticVimpel, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import folderCodePng from '@public/img/icons/folder-code.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';
 import './catalog-management.css';
 
@@ -55,6 +62,7 @@ const l = (key: string): string => t7e(`plugins.CatalogManagementPlugin.${key}` 
 export class CatalogManagementPlugin extends KeepTrackPlugin {
   readonly id = 'CatalogManagementPlugin';
   dependencies_ = [];
+  optionalDependencies_ = [];
 
   private isLoading_ = false;
   private docDragEnterCount_ = 0;
@@ -355,28 +363,11 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     }
 
     document.addEventListener('dragenter', (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('Files')) {
-        return;
-      }
-      e.preventDefault();
-      this.docDragEnterCount_++;
-      if (this.isMenuButtonActive) {
-        dropzone.classList.add('visible');
-      }
+      this.onDocDragEnter_(dropzone, e);
     });
 
     document.addEventListener('dragleave', (e: DragEvent) => {
-      e.preventDefault();
-      if (e.clientX <= 0 && e.clientY <= 0) {
-        this.docDragEnterCount_ = 0;
-        this.hideDropzone_();
-      } else {
-        this.docDragEnterCount_--;
-        if (this.docDragEnterCount_ <= 0) {
-          this.docDragEnterCount_ = 0;
-          this.hideDropzone_();
-        }
-      }
+      this.onDocDragLeave_(e);
     });
 
     document.addEventListener('dragover', (e: DragEvent) => {
@@ -396,31 +387,60 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     });
 
     dropzone.addEventListener('drop', (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.docDragEnterCount_ = 0;
-      this.hideDropzone_();
-
-      const files = (e as DragEvent).dataTransfer?.files;
-
-      if (!files || files.length === 0) {
-        return;
-      }
-
-      const validFile = Array.from(files).find((f) => f.name.endsWith('.tce') || f.name.endsWith('.txt') || f.name.endsWith('.tle'));
-
-      if (!validFile) {
-        ServiceLocator.getUiManager().toast(l('toasts.noValidFileInDrop'), ToastMsgType.caution);
-
-        return;
-      }
-
-      this.handleImportFile_(validFile);
+      this.onDropzoneDrop_(e);
     });
   }
 
+  private onDocDragEnter_(dropzone: HTMLElement, e: DragEvent): void {
+    if (!e.dataTransfer?.types.includes('Files')) {
+      return;
+    }
+    e.preventDefault();
+    this.docDragEnterCount_++;
+    if (this.isMenuButtonActive) {
+      dropzone.classList.add('visible');
+    }
+  }
+
+  private onDocDragLeave_(e: DragEvent): void {
+    e.preventDefault();
+    if (e.clientX <= 0 && e.clientY <= 0) {
+      this.docDragEnterCount_ = 0;
+      this.hideDropzone_();
+    } else {
+      this.docDragEnterCount_--;
+      if (this.docDragEnterCount_ <= 0) {
+        this.docDragEnterCount_ = 0;
+        this.hideDropzone_();
+      }
+    }
+  }
+
+  private onDropzoneDrop_(e: Event): void {
+    e.preventDefault();
+    e.stopPropagation();
+    this.docDragEnterCount_ = 0;
+    this.hideDropzone_();
+
+    const files = (e as DragEvent).dataTransfer?.files;
+
+    if (!files || files.length === 0) {
+      return;
+    }
+
+    const validFile = Array.from(files).find((f) => f.name.endsWith('.tce') || f.name.endsWith('.txt') || f.name.endsWith('.tle'));
+
+    if (!validFile) {
+      keepTrackApi.getUiManager().toast(l('toasts.noValidFileInDrop'), ToastMsgType.caution);
+
+      return;
+    }
+
+    this.handleImportFile_(validFile);
+  }
+
   private initExportHandlers_(): void {
-    const objData = ServiceLocator.getCatalogManager().objectCache;
+    const objData = keepTrackApi.getCatalogManager().objectCache;
 
     getEl('de-export-tle')?.addEventListener('click', () => {
       this.exportTle_(objData);
@@ -436,8 +456,8 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
 
     getEl('de-export-fov')?.addEventListener('click', () => {
       // Without a sensor there is no field of view: say so instead of writing an empty file.
-      if (!ServiceLocator.getSensorManager().isSensorSelected()) {
-        ServiceLocator.getUiManager().toast(l('toasts.noSensorSelected'), ToastMsgType.critical);
+      if (!keepTrackApi.getSensorManager().isSensorSelected()) {
+        keepTrackApi.getUiManager().toast(l('toasts.noSensorSelected'), ToastMsgType.critical);
 
         return;
       }
@@ -480,7 +500,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
       throw new Error(l('toasts.noValidTleData'));
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const sccIndex = catalogManager.sccIndex;
 
     const newEntries = asciiCatalog.filter((entry) => {
@@ -592,7 +612,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     const validExts = ['.tce', '.tle', '.txt'];
 
     if (!validExts.some((ext) => file.name.endsWith(ext))) {
-      ServiceLocator.getUiManager().toast(l('toasts.unsupportedFileType'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(l('toasts.unsupportedFileType'), ToastMsgType.caution);
 
       return;
     }
@@ -615,20 +635,20 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
           const addedCount = await this.importNewSatsOnly_(content);
 
           if (addedCount === 0) {
-            ServiceLocator.getUiManager().toast(l('toasts.noNewSats'), ToastMsgType.caution);
+            keepTrackApi.getUiManager().toast(l('toasts.noNewSats'), ToastMsgType.caution);
           } else {
-            ServiceLocator.getUiManager().toast(l('toasts.addedNewSats').replace('{count}', addedCount.toString()).replace('{file}', file.name), ToastMsgType.normal);
+            keepTrackApi.getUiManager().toast(l('toasts.addedNewSats').replace('{count}', addedCount.toString()).replace('{file}', file.name), ToastMsgType.normal);
           }
         } else if (this.keepSatInfo_) {
           await CatalogLoader.mergeAndReloadCatalog(content);
-          ServiceLocator.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
+          keepTrackApi.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
         } else {
           await CatalogLoader.reloadCatalog(content);
-          ServiceLocator.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
+          keepTrackApi.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
         }
       } catch (error) {
         errorManagerInstance.error(error, 'CatalogManagementPlugin');
-        ServiceLocator.getUiManager().toast(l('toasts.failedToLoad').replace('{file}', file.name), ToastMsgType.critical);
+        keepTrackApi.getUiManager().toast(l('toasts.failedToLoad').replace('{file}', file.name), ToastMsgType.critical);
       } finally {
         this.isLoading_ = false;
       }
@@ -678,10 +698,10 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * @param noSelectionMsg - Message shown when no satellite is selected.
    */
   protected getSelectedSatellite_(noSelectionMsg = l('toasts.noSatelliteSelected')): Satellite | null {
-    const sat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (!sat || !sat.isSatellite()) {
-      ServiceLocator.getUiManager().toast(noSelectionMsg, ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(noSelectionMsg, ToastMsgType.critical);
 
       return null;
     }
@@ -689,25 +709,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     return sat as Satellite;
   }
 
-  private exportEphemeris_() {
-    const satellite = this.getSelectedSatellite_();
-
-    if (!satellite) {
-      return;
-    }
-
-    const spanEl = getEl('de-ephem-span') as HTMLInputElement | null;
-    const stepEl = getEl('de-ephem-step') as HTMLInputElement | null;
-    const parsed = parseEphemerisParams(spanEl?.value, stepEl?.value);
-
-    if (!parsed.ok) {
-      ServiceLocator.getUiManager().toast(l('toasts.exportTooLarge'), ToastMsgType.critical);
-
-      return;
-    }
-
-    const { stepSec, numPoints } = parsed.params;
-    const startTime = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+  private buildEphemerisRows_(satellite: Satellite, startTime: Date, numPoints: number, stepSec: number): StkEphemerisRow[] {
     const rows: StkEphemerisRow[] = [];
 
     for (let i = 0; i < numPoints; i++) {
@@ -732,8 +734,32 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
       });
     }
 
+    return rows;
+  }
+
+  private exportEphemeris_() {
+    const satellite = this.getSelectedSatellite_();
+
+    if (!satellite) {
+      return;
+    }
+
+    const spanEl = getEl('de-ephem-span') as HTMLInputElement | null;
+    const stepEl = getEl('de-ephem-step') as HTMLInputElement | null;
+    const parsed = parseEphemerisParams(spanEl?.value, stepEl?.value);
+
+    if (!parsed.ok) {
+      keepTrackApi.getUiManager().toast(l('toasts.exportTooLarge'), ToastMsgType.critical);
+
+      return;
+    }
+
+    const { stepSec, numPoints } = parsed.params;
+    const startTime = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
+    const rows = this.buildEphemerisRows_(satellite, startTime, numPoints, stepSec);
+
     if (rows.length === 0) {
-      ServiceLocator.getUiManager().toast(l('toasts.failedToPropagate'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(l('toasts.failedToPropagate'), ToastMsgType.critical);
 
       return;
     }

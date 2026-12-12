@@ -28,7 +28,8 @@
         "actionsHeader": "Aktionen",
         "displayHeader": "Anzeige",
         "labelsHeader": "Beschriftungen",
-        "reportList": "Bericht zur Beobachtungsliste"
+        "reportList": "Bericht zur Beobachtungsliste",
+        "addSelectedCmd": "Ausgewählten Satelliten zur Beobachtungsliste hinzufügen"
       },
       "msgs": {
         "watchlistLoaded": "Beobachtungsliste mit {count} Satelliten geladen"

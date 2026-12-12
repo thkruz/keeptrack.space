@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KeepTrack rotation startup check</title>
+  <style>
+    html { color-scheme: dark; background: #15181d; color: #fff; font: 18px system-ui, sans-serif }
+    main { max-width: 30rem; margin: 12vh auto; padding: 1rem }
+    h1 { font-size: 1.5rem } p, output { line-height: 1.5 } output { display: block; overflow-wrap: anywhere }
+    a { display: inline-block; padding: .7rem 1rem; border-radius: .4rem; background: #b8d8ff; color: #102337 }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>KeepTrack startup check</h1>
+    <output id="checkpoint">Startup page loaded.</output>
+    <noscript><p>JavaScript is disabled. KeepTrack needs JavaScript to start.</p></noscript>
+    <p>If the globe goes blank, use Back to see the last startup message here.</p>
+    <a href="./?nocatalog&amp;rotationTrace&amp;startupCheck">Start rotation test</a>
+  </main>
+  <script>
+    function showCheckpoint() {
+      try {
+        const saved = sessionStorage.getItem('rotationStartupCheckpoint');
+        if (saved) document.getElementById('checkpoint').textContent = saved;
+      } catch {}
+    }
+    window.addEventListener('pageshow', showCheckpoint);
+    document.querySelector('a').addEventListener('click', () => {
+      try { sessionStorage.setItem('rotationStartupCheckpoint', 'Start tapped. Waiting for the app document.'); } catch {}
+    });
+  </script>
+</body>
+</html>

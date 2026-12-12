@@ -1,9 +1,11 @@
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { GroupType } from '@app/app/data/object-group';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { SatConstellations } from '@app/plugins/sat-constellations/sat-constellations';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -179,5 +181,114 @@ describe('SatConstellations catalog coverage', () => {
 
     expect(() => websiteInit(plugin)).not.toThrow();
     expect(PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION) || null).toBeNull();
+  });
+});
+
+describe('SatConstellations buildTable_', () => {
+  let plugin: SatConstellations;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = () => plugin as any;
+  const makeSat = (id: number, name: string, raan: number) => ({
+    id,
+    sccNum: String(10000 + id),
+    name,
+    inclination: 53.04,
+    rightAscension: raan,
+    perigee: 549.6,
+    apogee: 551.2,
+  });
+
+  beforeEach(() => {
+    setupStandardEnvironment([SelectSatManager]);
+    plugin = new SatConstellations();
+    document.body.innerHTML = '<table id="sc-results-table"></table>';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('renders a header row and one row per satellite sorted by RAAN', () => {
+    p().buildTable_([makeSat(3, 'C', 300), makeSat(1, 'A', 10), makeSat(2, 'B', 200)]);
+
+    const rows = document.querySelectorAll('#sc-results-table tbody tr');
+
+    expect(document.querySelectorAll('#sc-results-table thead td')).toHaveLength(6);
+    expect(Array.from(rows).map((r) => (r as HTMLElement).dataset.satId)).toEqual(['1', '2', '3']);
+    const cells = Array.from(rows[0].querySelectorAll('td')).map((td) => td.textContent);
+
+    expect(cells).toEqual(['10001', 'A', '53.0', '10.0', '550', '551']);
+  });
+
+  it('escapes satellite names', () => {
+    p().buildTable_([makeSat(1, '<img src=x>', 1)]);
+
+    expect(document.querySelector('#sc-results-table img')).toBeNull();
+    expect(document.querySelector('#sc-results-table tbody tr td:nth-child(2)')!.textContent).toBe('<img src=x>');
+  });
+
+  it('caps the table at 500 rows', () => {
+    const sats = Array.from({ length: 520 }, (_, i) => makeSat(i, `S${i}`, i % 360));
+
+    p().buildTable_(sats);
+
+    expect(document.querySelectorAll('#sc-results-table tbody tr')).toHaveLength(500);
+  });
+
+  it('selects the satellite of a clicked row and ignores clicks outside rows', () => {
+    const selectSat = vi.fn();
+
+    mockSelection({ selectSat });
+    p().buildTable_([makeSat(7, 'G', 1)]);
+
+    const row = document.querySelector('#sc-results-table tbody tr td') as HTMLElement;
+
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(selectSat).toHaveBeenCalledWith(7);
+
+    selectSat.mockClear();
+    (document.getElementById('sc-results-table') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector('#sc-results-table thead td')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(selectSat).not.toHaveBeenCalled();
+  });
+});
+
+describe('SatConstellations resetFilters_ (gates y2)', () => {
+  let plugin: SatConstellations;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = () => plugin as any;
+  const filterIds = ['sc-filter-inc-min', 'sc-filter-inc-max', 'sc-filter-alt-min', 'sc-filter-alt-max', 'sc-filter-raan-min', 'sc-filter-raan-max', 'sc-filter-name'];
+
+  beforeEach(() => {
+    setupStandardEnvironment([SelectSatManager]);
+    plugin = new SatConstellations();
+    document.body.insertAdjacentHTML('beforeend', filterIds.map((id) => `<input id="${id}" value="42" />`).join(''));
+  });
+
+  afterEach(() => {
+    filterIds.forEach((id) => document.getElementById(id)?.remove());
+    vi.restoreAllMocks();
+  });
+
+  it('clears every filter input and re-selects the current group', () => {
+    const groupSelected = vi.spyOn(p(), 'groupSelected_').mockImplementation(() => undefined);
+
+    p().selectedGroupName_ = 'Starlink';
+    p().resetFilters_();
+
+    for (const id of filterIds) {
+      expect((document.getElementById(id) as HTMLInputElement).value).toBe('');
+    }
+    expect(groupSelected).toHaveBeenCalledWith('Starlink', true);
+  });
+
+  it('does not re-select anything when no group is chosen', () => {
+    const groupSelected = vi.spyOn(p(), 'groupSelected_').mockImplementation(() => undefined);
+
+    p().selectedGroupName_ = '';
+    p().resetFilters_();
+
+    expect(groupSelected).not.toHaveBeenCalled();
   });
 });

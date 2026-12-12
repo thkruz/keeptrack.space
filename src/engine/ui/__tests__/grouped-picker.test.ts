@@ -1,5 +1,6 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { localesReady } from '@app/locales/locales';
 import { describe, expect, it, vi } from 'vitest';
 import { GroupedPicker } from '../grouped-picker';
 
@@ -30,6 +31,17 @@ describe('GroupedPicker', () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].open).toBe(true);
     expect(groups[1].open).toBe(false);
+  });
+
+  it('labels the close button through the locale lookup', async () => {
+    await localesReady;
+    const { picker } = build();
+
+    picker.open();
+    const close = document.querySelector('.kt-picker-close');
+
+    expect(close?.getAttribute('aria-label')).toBeTruthy();
+    expect(close?.getAttribute('aria-label')).not.toBe('Common.close');
   });
 
   it('filters by option text and by group label, opening matches', () => {
@@ -168,6 +180,32 @@ describe('GroupedPicker keyboard and multi-select', () => {
     press('ArrowUp');
     press('ArrowUp');
     expect(document.activeElement).toBe(search);
+  });
+
+  it('jumps to the first and last list stop with Home and End but leaves them to the search box', () => {
+    const { picker } = build();
+
+    picker.open();
+    const search = document.querySelector<HTMLInputElement>('.kt-picker-search')!;
+    const press = (key: string): boolean => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+
+      document.activeElement?.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    expect(press('Home')).toBe(false);
+    expect(press('End')).toBe(false);
+    expect(document.activeElement).toBe(search);
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(press('End')).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.textContent).toContain('Russia');
+    expect(press('Home')).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.textContent).toContain('USA');
   });
 
   it('closes on Escape from anywhere in the document (#486)', () => {

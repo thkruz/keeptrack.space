@@ -1,20 +1,25 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
+import {
+  adviceManagerInstance,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  TOP_NAV_WRAPPER_ID,
+  TOP_RIGHT_NAV_ID,
+  TOP_SEARCH_RESULT_ID,
+  t7e,
+} from '@keeptrack/plugin-api';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 
 export class TopMenu extends KeepTrackPlugin {
   readonly id = 'TopMenu';
   dependencies_ = [];
-  static readonly SEARCH_RESULT_ID = 'search-results';
+  static readonly SEARCH_RESULT_ID = TOP_SEARCH_RESULT_ID;
   static readonly TOP_CENTER_ID = 'nav-top-center';
-  static readonly TOP_RIGHT_ID = 'nav-top-right';
-  static readonly NAV_WRAPPER_ID = 'nav-wrapper';
+  static readonly TOP_RIGHT_ID = TOP_RIGHT_NAV_ID;
+  static readonly NAV_WRAPPER_ID = TOP_NAV_WRAPPER_ID;
 
   navItems: {
     id: string;
@@ -84,7 +89,7 @@ export class TopMenu extends KeepTrackPlugin {
     const sensorSelectedDom = getEl('sensor-selected', true);
 
     if (sensorSelectedDom) {
-      const sensorTitle = ServiceLocator.getSensorManager()?.sensorTitle;
+      const sensorTitle = keepTrackApi.getSensorManager()?.sensorTitle;
 
       // If this.sensorTitle is empty hide the div
       if (!sensorTitle || sensorTitle === '') {
@@ -95,5 +100,12 @@ export class TopMenu extends KeepTrackPlugin {
         sensorSelectedDom.parentElement!.style.display = 'block';
       }
     }
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    TopMenu: TopMenu;
   }
 }

@@ -19,14 +19,14 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { DEG2RAD, TemeVec3 } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU, RotationAxis as rotationAxis } from 'astronomy-engine';
 import { vec3 } from 'gl-matrix';
-import { settingsManager } from '../../../../settings/settings';
 import { DepthManager } from '../../depth-manager';
 import { GlUtils } from '../../gl-utils';
 import { GLSL3 } from '../../material';

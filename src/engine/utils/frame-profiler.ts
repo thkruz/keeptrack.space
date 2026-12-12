@@ -47,6 +47,13 @@ export const CpuStage = {
 
 /** GPU stage identifiers (non-overlapping leaves within one frame). */
 export const GpuStage = {
+  clear: 'gpu:clear',
+  sceneryTarget: 'gpu:scenery-target',
+  sceneryResolve: 'gpu:scenery-resolve',
+  overlay: 'gpu:overlay',
+  politicalMap: 'gpu:political-map',
+  worldMarkers: 'gpu:world-markers',
+  countryLabels: 'gpu:country-labels',
   sun: 'gpu:sun',
   occlusion: 'gpu:occlusion',
   godrays: 'gpu:godrays',
@@ -239,7 +246,18 @@ function percentile(sortedAsc: number[], p: number): number {
   return sortedAsc[idx];
 }
 
+interface TracePass {
+  stage: string;
+  durationMs: number | null;
+  status: 'pending' | 'measured' | 'disjoint' | 'dropped';
+}
+export interface RotationGpuTrace {
+  supported: boolean;
+  frames: { tMs: number; passes: TracePass[] }[];
+}
+
 interface PendingQuery {
+  pass?: TracePass;
   stage: string;
   query: WebGLQuery;
   /** Frame the query was issued in, so same-stage passes merge per frame. */
@@ -259,6 +277,11 @@ class GpuTimer {
   private readonly pending_: PendingQuery[] = [];
   private readonly free_: WebGLQuery[] = [];
   disjointEvents = 0;
+  tracePasses?: TracePass[];
+
+  get hasPendingTracePasses(): boolean {
+    return this.pending_.some((item) => item.pass !== undefined);
+  }
   /** Set once per frame by the profiler; stamps queries issued that frame. */
   frameId = 0;
 
@@ -300,7 +323,12 @@ class GpuTimer {
     }
     this.gl_.beginQuery(this.ext_.TIME_ELAPSED_EXT, query);
     this.activeStage_ = stage;
-    this.pending_.push({ stage, query, frameId: this.frameId });
+    const pass: TracePass | undefined = this.tracePasses && { stage, durationMs: null, status: 'pending' };
+
+    if (pass) {
+      this.tracePasses!.push(pass);
+    }
+    this.pending_.push({ stage, query, frameId: this.frameId, pass });
   }
 
   end(stage: string): void {
@@ -311,35 +339,21 @@ class GpuTimer {
     this.activeStage_ = null;
   }
 
-  /** Resolves completed queries, feeding each stage's elapsed ms + frame to `sink`. */
-  poll(sink: (stage: string, ms: number, frameId: number) => void): void {
-    if (!this.supported_ || !this.gl_ || !this.ext_) {
+  /** Recover a query left open by an early return / throw between begin and end. */
+  private recoverOpenQuery_(gl: WebGL2RenderingContext): void {
+    if (this.activeStage_ === null) {
       return;
     }
-    const gl = this.gl_;
-
-    // Recover a query left open by an early return / throw between begin and end.
-    if (this.activeStage_ !== null) {
-      try {
-        gl.endQuery(this.ext_.TIME_ELAPSED_EXT);
-      } catch {
-        // Context may be lost; nothing to recover.
-      }
-      this.activeStage_ = null;
+    try {
+      gl.endQuery(this.ext_!.TIME_ELAPSED_EXT);
+    } catch {
+      // Context may be lost; nothing to recover.
     }
+    this.activeStage_ = null;
+  }
 
-    if (gl.getParameter(this.ext_.GPU_DISJOINT_EXT)) {
-      // A disjoint event invalidates all in-flight timings.
-      this.disjointEvents++;
-      for (const p of this.pending_) {
-        this.recycle_(p.query);
-      }
-      this.pending_.length = 0;
-
-      return;
-    }
-
-    // Queries resolve in submission order, so drain from the front.
+  /** Queries resolve in submission order, so drain from the front. */
+  private drainResolved_(gl: WebGL2RenderingContext, sink?: (stage: string, ms: number, frameId: number) => void): void {
     while (this.pending_.length > 0) {
       const head = this.pending_[0];
 
@@ -348,15 +362,48 @@ class GpuTimer {
       }
       const ns = gl.getQueryParameter(head.query, gl.QUERY_RESULT) as number;
 
-      sink(head.stage, ns / 1e6, head.frameId);
+      if (head.pass) {
+        head.pass.durationMs = ns / 1e6;
+        head.pass.status = 'measured';
+      }
+      sink?.(head.stage, ns / 1e6, head.frameId);
       this.recycle_(head.query);
       this.pending_.shift();
     }
+  }
+
+  /** Resolves completed queries, feeding each stage's elapsed ms + frame to `sink`. */
+  poll(sink?: (stage: string, ms: number, frameId: number) => void): void {
+    if (!this.supported_ || !this.gl_ || !this.ext_) {
+      return;
+    }
+    const gl = this.gl_;
+
+    this.recoverOpenQuery_(gl);
+
+    if (gl.getParameter(this.ext_.GPU_DISJOINT_EXT)) {
+      // A disjoint event invalidates all in-flight timings.
+      this.disjointEvents++;
+      for (const p of this.pending_) {
+        if (p.pass) {
+          p.pass.status = 'disjoint';
+        }
+        this.recycle_(p.query);
+      }
+      this.pending_.length = 0;
+
+      return;
+    }
+
+    this.drainResolved_(gl, sink);
 
     if (this.pending_.length > MAX_PENDING_QUERIES) {
       const dropped = this.pending_.splice(0, this.pending_.length - MAX_PENDING_QUERIES);
 
       for (const p of dropped) {
+        if (p.pass) {
+          p.pass.status = 'dropped';
+        }
         this.recycle_(p.query);
       }
     }
@@ -375,6 +422,9 @@ class GpuTimer {
         this.activeStage_ = null;
       }
       for (const p of this.pending_) {
+        if (p.pass) {
+          p.pass.status = 'dropped';
+        }
         gl.deleteQuery(p.query);
       }
       for (const q of this.free_) {
@@ -405,6 +455,39 @@ export class FrameProfiler {
 
   private enabled_ = false;
   private readonly gpu_ = new GpuTimer();
+  private rotationGpu_: { trace: RotationGpuTrace; startMs: number } | null = null;
+  private drainingRotationGpu_ = false;
+
+  startRotationGpuTrace(startMs: number): RotationGpuTrace {
+    this.gpu_.init();
+    const trace: RotationGpuTrace = { supported: this.gpu_.supported, frames: [] };
+
+    if (trace.supported) {
+      this.rotationGpu_ = { trace, startMs };
+    }
+
+    return trace;
+  }
+
+  async finishRotationGpuTrace(): Promise<void> {
+    if (!this.rotationGpu_) {
+      return;
+    }
+    this.rotationGpu_ = null;
+    this.gpu_.tracePasses = undefined;
+    this.drainingRotationGpu_ = true;
+    const deadline = performance.now() + 1000;
+
+    // Let frameEnd resolve submitted work. Never synchronously wait on the GPU.
+    while (this.gpu_.hasPendingTracePasses && performance.now() < deadline) {
+      // biome-ignore lint/performance/noAwaitInLoops: query availability must be checked between frames.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 16));
+    }
+    this.drainingRotationGpu_ = false;
+    if (!this.enabled_) {
+      this.gpu_.dispose();
+    }
+  }
   /**
    * Always-on whole-frame GPU timer for the busy monitor (see
    * {@link gpuBusyAvgMs}). Separate from gpu_ because TIME_ELAPSED queries
@@ -462,7 +545,7 @@ export class FrameProfiler {
    * submission start; no-op while the full profiler owns the query slot.
    */
   monitorFrameGpuBegin(): void {
-    if (this.enabled_) {
+    if (this.enabled_ || this.rotationGpu_ || this.drainingRotationGpu_) {
       return;
     }
     this.frameGpu_.init();
@@ -471,7 +554,7 @@ export class FrameProfiler {
 
   /** Ends the whole-frame query and drains any resolved samples. */
   monitorFrameGpuEnd(): void {
-    if (this.enabled_) {
+    if (this.enabled_ || this.rotationGpu_ || this.drainingRotationGpu_) {
       return;
     }
     this.frameGpu_.end('frame');
@@ -526,6 +609,12 @@ export class FrameProfiler {
 
   /** Called once at the top of the frame with the frame delta (ms). */
   frameStart(dt: number): void {
+    if (this.rotationGpu_) {
+      const frame = { tMs: performance.now() - this.rotationGpu_.startMs, passes: [] as TracePass[] };
+
+      this.rotationGpu_.trace.frames.push(frame);
+      this.gpu_.tracePasses = frame.passes;
+    }
     if (!this.enabled_) {
       return;
     }
@@ -558,6 +647,9 @@ export class FrameProfiler {
   /** Called once at the end of the frame: flush CPU sums, resolve GPU queries. */
   frameEnd(): void {
     if (!this.enabled_) {
+      if (this.rotationGpu_ || this.drainingRotationGpu_) {
+        this.gpu_.poll();
+      }
       return;
     }
     for (const [stage, sum] of this.cpuFrameSum_) {
@@ -634,14 +726,14 @@ export class FrameProfiler {
   }
 
   beginGpu(stage: string): void {
-    if (!this.enabled_) {
+    if (!this.enabled_ && !this.rotationGpu_) {
       return;
     }
     this.gpu_.begin(stage);
   }
 
   endGpu(stage: string): void {
-    if (!this.enabled_) {
+    if (!this.enabled_ && !this.rotationGpu_) {
       return;
     }
     this.gpu_.end(stage);

@@ -1,16 +1,20 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
-import { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type SearchableFields,
+  type SearchableTypes,
+  SettingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';
 import {
@@ -203,17 +207,21 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     });
 
     getEl('search-settings-showDecayed')?.addEventListener('change', () => {
-      settingsManager.isShowDecayedInSearch = (<HTMLInputElement>getEl('search-settings-showDecayed'))?.checked ?? SHOW_DECAYED_DEFAULT;
-      this.rerunSearch_();
-      this.persistSettings_();
+      this.applyShowDecayed_();
     });
 
     getEl('search-settings-showVimpel')?.addEventListener('change', () => {
-      settingsManager.isShowVimpelInSearch = (<HTMLInputElement>getEl('search-settings-showVimpel'))?.checked ?? SHOW_VIMPEL_DEFAULT;
-      this.rerunSearch_();
-      this.persistSettings_();
+      this.applyShowVimpel_();
     });
 
+    this.wireFieldAndTypeListeners_();
+
+    getEl('search-settings-reset')?.addEventListener('click', () => {
+      this.resetToDefaults_();
+    });
+  }
+
+  private wireFieldAndTypeListeners_() {
     SEARCHABLE_FIELD_KEYS.forEach((key) => {
       getEl(`search-settings-field-${key}`)?.addEventListener('change', () => {
         this.applyField_(key);
@@ -225,14 +233,28 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
         this.applyType_(key);
       });
     });
+  }
 
-    getEl('search-settings-reset')?.addEventListener('click', () => {
-      this.resetToDefaults_();
+  private applyShowDecayed_() {
+    this.applyShowToggle_('search-settings-showDecayed', SHOW_DECAYED_DEFAULT, (checked) => {
+      settingsManager.isShowDecayedInSearch = checked;
     });
   }
 
+  private applyShowVimpel_() {
+    this.applyShowToggle_('search-settings-showVimpel', SHOW_VIMPEL_DEFAULT, (checked) => {
+      settingsManager.isShowVimpelInSearch = checked;
+    });
+  }
+
+  private applyShowToggle_(inputId: string, fallback: boolean, assign: (checked: boolean) => void) {
+    assign((<HTMLInputElement>getEl(inputId))?.checked ?? fallback);
+    this.rerunSearch_();
+    this.persistSettings_();
+  }
+
   private applyMaxResults_() {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const maxResultsEl = <HTMLInputElement>getEl('search-settings-maxResults');
     const { value, valid } = parseMaxResults(maxResultsEl?.value);
 
@@ -250,7 +272,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   }
 
   private applyMinSearchChars_() {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const minCharsEl = <HTMLInputElement>getEl('search-settings-minSearchChars');
     const { value, valid } = parseMinSearchChars(minCharsEl?.value);
 
@@ -300,7 +322,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     this.syncUi_();
     this.rerunSearch_();
     this.persistSettings_();
-    ServiceLocator.getUiManager().toast(l('toasts.reset'), ToastMsgType.normal);
+    keepTrackApi.getUiManager().toast(l('toasts.reset'), ToastMsgType.normal);
   }
 
   private rerunSearch_() {
@@ -308,7 +330,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     const currentSearch = searchDom?.value ?? '';
 
     if (currentSearch.length > 0) {
-      ServiceLocator.getUiManager().searchManager.doSearch(currentSearch);
+      keepTrackApi.getUiManager().searchManager.doSearch(currentSearch);
     }
   }
 

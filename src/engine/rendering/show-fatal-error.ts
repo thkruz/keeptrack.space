@@ -1,6 +1,8 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import './a11y-error.css';
 
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import logoPng from '@public/img/logo.png';
 
 interface FatalErrorConfig {
@@ -33,8 +35,8 @@ export function showFatalError(config: FatalErrorConfig): never {
         <img src="${logoPng}" alt="KeepTrack" class="a11y-error__logo" />
       </header>
       <div class="a11y-error__icon" aria-hidden="true">&#x26A0;&#xFE0F;</div>
-      <h1 class="a11y-error__title">${config.title}</h1>
-      <p class="a11y-error__description">${config.description}</p>
+      <h1 class="a11y-error__title">${escapeHtml(config.title)}</h1>
+      <p class="a11y-error__description">${escapeHtml(config.description)}</p>
       <h2 class="a11y-error__section-title">${t7e('errorMsgs.Fatal.recommendations')}</h2>
       <ul class="a11y-error__list">${recItems}</ul>
       ${detailHtml}

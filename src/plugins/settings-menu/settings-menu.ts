@@ -1,19 +1,23 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
+import {
+  applyPersistedSetting,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ModalConfirm,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { collectSettingsContributions } from './settings-contributions';
 import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
 import './settings-menu.css';
@@ -167,26 +171,42 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
       }
 
       anyApplied = true;
-      if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
+      const orbitUpdate = SettingsMenuPlugin.orbitUpdateForKey_(key);
+
+      if (orbitUpdate === 'redraw') {
         needsOrbitRedraw = true;
-      } else if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
-        needsOrbitTypeUpdate = true;
-      } else if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
-        // The orbit worker keeps its own copy of the count.
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      } else if (orbitUpdate === 'orbitType') {
         needsOrbitTypeUpdate = true;
       }
     }
 
     if (needsOrbitRedraw) {
-      ServiceLocator.getOrbitManager().drawOrbitsSettingChanged();
+      keepTrackApi.getOrbitManager().drawOrbitsSettingChanged();
     }
     if (needsOrbitTypeUpdate) {
-      ServiceLocator.getOrbitManager().updateOrbitType();
+      keepTrackApi.getOrbitManager().updateOrbitType();
     }
     if (anyApplied) {
       SettingsMenuPlugin.renderAllSections_();
     }
+  }
+
+  /** Which orbit refresh a cloud-applied key needs; the ECF count also pushes its value to the orbit worker. */
+  private static orbitUpdateForKey_(key: StorageKey): 'redraw' | 'orbitType' | 'none' {
+    if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
+      return 'redraw';
+    }
+    if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
+      return 'orbitType';
+    }
+    if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
+      // The orbit worker keeps its own copy of the count.
+      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+
+      return 'orbitType';
+    }
+
+    return 'none';
   }
 
   /** Plugin-contributed sections routed to this menu (`target` absent or `'general'`). */
@@ -242,6 +262,11 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     SettingsMenuPlugin.renderAllSections_();
   }
 
+  /** Instance entry point for other plugins (`PluginApiMap['SettingsMenuPlugin']`); same as {@link syncOnLoad}. */
+  syncSettings(): void {
+    SettingsMenuPlugin.syncOnLoad();
+  }
+
   private static onFilterInput_(e: Event): void {
     SettingsMenuPlugin.filterQuery_ = (e.target as HTMLInputElement).value;
     SettingsMenuPlugin.applyFilter_(SettingsMenuPlugin.filterQuery_);
@@ -265,26 +290,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     let anySectionVisible = false;
 
     menu.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
-      let anyVisible = false;
-
-      section.querySelectorAll<HTMLElement>('.switch.row, .input-field').forEach((row) => {
-        const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
-
-        row.style.display = isMatch ? '' : 'none';
-        if (isMatch) {
-          anyVisible = true;
-        }
-      });
-
-      // A sub-group whose rows are all filtered out hides its heading too.
-      section.querySelectorAll<HTMLElement>('.kt-subgroup').forEach((group) => {
-        const hasVisibleRow = Array.from(group.querySelectorAll<HTMLElement>('.switch.row, .input-field')).some((row) => row.style.display !== 'none');
-
-        group.style.display = hasVisibleRow ? '' : 'none';
-      });
-
-      section.style.display = anyVisible ? '' : 'none';
-      if (anyVisible) {
+      if (SettingsMenuPlugin.filterSection_(section, needle)) {
         anySectionVisible = true;
       }
     });
@@ -294,6 +300,31 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     if (noMatches) {
       noMatches.style.display = needle.length > 0 && !anySectionVisible ? '' : 'none';
     }
+  }
+
+  /** Filters one section's rows and sub-groups; returns whether any row stayed visible. */
+  private static filterSection_(section: HTMLElement, needle: string): boolean {
+    let anyVisible = false;
+
+    section.querySelectorAll<HTMLElement>('.switch.row, .input-field').forEach((row) => {
+      const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
+
+      row.style.display = isMatch ? '' : 'none';
+      if (isMatch) {
+        anyVisible = true;
+      }
+    });
+
+    // A sub-group whose rows are all filtered out hides its heading too.
+    section.querySelectorAll<HTMLElement>('.kt-subgroup').forEach((group) => {
+      const hasVisibleRow = Array.from(group.querySelectorAll<HTMLElement>('.switch.row, .input-field')).some((row) => row.style.display !== 'none');
+
+      group.style.display = hasVisibleRow ? '' : 'none';
+    });
+
+    section.style.display = anyVisible ? '' : 'none';
+
+    return anyVisible;
   }
 
   /** Ask before wiping every display option; the button and the palette command both come here. */
@@ -308,9 +339,16 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
   }
 
   static resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
     EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SettingsMenuPlugin: SettingsMenuPlugin;
   }
 }

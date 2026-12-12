@@ -19,7 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { PluginRegistry } from '../../core/plugin-registry';
 import { EventBus } from '../../events/event-bus';
 import { EventBusEvent } from '../../events/event-bus-events';

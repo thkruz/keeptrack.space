@@ -1,12 +1,12 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { buildCustomSensorParams, CustomSensorFormValues } from '@app/plugins/sensor/custom-sensor-core';
+import { buildCustomSensorParams, CustomSensorFormValues } from '@app/app/sensors/custom-sensor-core';
 import {
   buildCustomSensorStore,
   CUSTOM_SENSOR_STORE_VERSION,
   customSensorParamsFromRecord,
   parseCustomSensorStore,
   toCustomSensorRecord,
-} from '@app/plugins/sensor/custom-sensor-persistence';
+} from '@app/app/sensors/custom-sensor-persistence';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SpaceObjectType, ZoomValue } from '@ootk/src/main';
 
 const FORM: CustomSensorFormValues = {

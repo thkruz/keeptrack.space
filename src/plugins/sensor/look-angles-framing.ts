@@ -1,4 +1,4 @@
-import { TearrType } from '@app/app/sensors/sensor-math';
+import { TearrType } from '@keeptrack/plugin-api/analysis';
 
 /** Minimal shape of a look-angle row the framing plan needs. */
 export interface FramingLook {
@@ -51,15 +51,8 @@ export const parseExposureStart = (text: string, referenceMs: number): number =>
   return lookTimeToMs(trimmed);
 };
 
-/**
- * Sampled rows ("Show rise/set only" off) carry no type: each row is an in-view sample. Consecutive
- * samples (gap up to 1.5 sample steps) form one interval. The step is `sampleSec`, else the smallest gap.
- */
-const sampledIntervals_ = (looks: FramingLook[], sampleSec?: number): Array<[number, number]> => {
-  const times = looks
-    .map((look) => lookTimeToMs(look.time))
-    .filter((ms) => Number.isFinite(ms))
-    .sort((a, b) => a - b);
+/** The sample step: `sampleSec` when given, else the smallest positive gap between sorted times. */
+const sampleStepMs_ = (times: number[], sampleSec?: number): number => {
   let stepMs = sampleSec && sampleSec > 0 ? sampleSec * 1000 : Number.POSITIVE_INFINITY;
 
   if (!Number.isFinite(stepMs)) {
@@ -71,6 +64,22 @@ const sampledIntervals_ = (looks: FramingLook[], sampleSec?: number): Array<[num
       }
     }
   }
+
+  return stepMs;
+};
+
+const isRiseLook_ = (look: FramingLook): boolean => !!look.inProgress || look.type === TearrType.RISE || look.type === TearrType.RISE_AND_MAX_EL;
+
+/**
+ * Sampled rows ("Show rise/set only" off) carry no type: each row is an in-view sample. Consecutive
+ * samples (gap up to 1.5 sample steps) form one interval. The step is `sampleSec`, else the smallest gap.
+ */
+const sampledIntervals_ = (looks: FramingLook[], sampleSec?: number): Array<[number, number]> => {
+  const times = looks
+    .map((look) => lookTimeToMs(look.time))
+    .filter((ms) => Number.isFinite(ms))
+    .sort((a, b) => a - b);
+  const stepMs = sampleStepMs_(times, sampleSec);
   const intervals: Array<[number, number]> = [];
   let from = times[0];
   let prev = times[0];
@@ -97,6 +106,16 @@ export const inViewIntervals = (looks: FramingLook[], sampleSec?: number): Array
   if (looks.length > 0 && looks.every((look) => look.type === undefined && !look.inProgress)) {
     return sampledIntervals_(looks, sampleSec);
   }
+  return passIntervals_(looks);
+};
+
+const closeOpenPass_ = (intervals: Array<[number, number]>, openMs: number | null, lastMs: number): void => {
+  if (openMs !== null && Number.isFinite(lastMs) && lastMs > openMs) {
+    intervals.push([openMs, lastMs]);
+  }
+};
+
+const passIntervals_ = (looks: FramingLook[]): Array<[number, number]> => {
   const intervals: Array<[number, number]> = [];
   let openMs: number | null = null;
   let lastMs = Number.NaN;
@@ -108,16 +127,14 @@ export const inViewIntervals = (looks: FramingLook[], sampleSec?: number): Array
       continue;
     }
     lastMs = ms;
-    if (look.inProgress || look.type === TearrType.RISE || look.type === TearrType.RISE_AND_MAX_EL) {
+    if (isRiseLook_(look)) {
       openMs ??= ms;
     } else if (look.type === TearrType.SET && openMs !== null) {
       intervals.push([openMs, ms]);
       openMs = null;
     }
   }
-  if (openMs !== null && Number.isFinite(lastMs) && lastMs > openMs) {
-    intervals.push([openMs, lastMs]);
-  }
+  closeOpenPass_(intervals, openMs, lastMs);
 
   return intervals;
 };

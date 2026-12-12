@@ -1,20 +1,11 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
+import { escapeHtml, GetSatType, getEl, html, type IHelpConfig, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
+import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';
 import 'echarts-gl';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import i18next from 'i18next';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { i18next } from '@keeptrack/plugin-api';
 import './lat2lon.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 interface SatPoint {
   name: string;
@@ -22,20 +13,20 @@ interface SatPoint {
   value: [number, number];
 }
 
+interface Vec3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export class Lat2LonPlots extends KeepTrackPlugin {
   readonly id = 'Lat2LonPlots';
-  dependencies_: string[] = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_: string[] = [];
 
   private static readonly maxEccentricity_ = 0.1;
   private static readonly minSatellitePeriod_ = 1240;
   private static readonly maxSatellitePeriod_ = 1640;
   private static readonly maxInclination_ = 17;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
 
   menuMode: MenuMode[] = [MenuMode.ANALYSIS, MenuMode.ALL];
 
@@ -43,7 +34,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
   bottomIconCallback = () => {
     const chartDom = getEl(this.plotCanvasId)!;
     // The plot is a snapshot: take one sim time and use it for both the positions and the subtitle.
-    const snapshotTime = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const snapshotTime = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     this.createPlot(Lat2LonPlots.getPlotData(snapshotTime), chartDom, snapshotTime);
   };
@@ -87,7 +78,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     return t7e('plugins.Lat2LonPlots.chart.snapshotTime').replace('{time}', utc);
   }
 
-  createPlot(data: Record<string, SatPoint[]>, chartDom: HTMLElement, snapshotTime: Date = ServiceLocator.getTimeManager().getOffsetTimeObj(0)) {
+  createPlot(data: Record<string, SatPoint[]>, chartDom: HTMLElement, snapshotTime: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)) {
     // Dont Load Anything if the Chart is Closed
     if (!this.isMenuButtonActive) {
       return;
@@ -101,7 +92,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
         const point = event.data as SatPoint | undefined;
 
         if (point?.satId) {
-          this.selectSatManager_.selectSat(point.satId);
+          SatSelection.getInstance().select(point.satId);
         }
       });
     }
@@ -221,19 +212,14 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     if (!position || !velocity) {
       return null;
     }
-    const isZero = position.x === 0 && position.y === 0 && position.z === 0;
 
-    if (isZero || ![position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+    if (!Lat2LonPlots.isUsableState_(position, velocity)) {
       return null;
     }
 
     const { gmst } = SatMath.calculateTimeVariables(now);
     const lla = eci2lla(position as TemeVec3, gmst);
-    // Inclination of the propagated orbit plane: h = r x v, i = acos(h_z / |h|).
-    const hx = position.y * velocity.z - position.z * velocity.y;
-    const hy = position.z * velocity.x - position.x * velocity.z;
-    const hz = position.x * velocity.y - position.y * velocity.x;
-    const inclinationDeg = Math.atan2(Math.hypot(hx, hy), hz) * RAD2DEG;
+    const inclinationDeg = Lat2LonPlots.orbitPlaneInclinationDeg_(position, velocity);
 
     if (!Number.isFinite(lla.lat) || !Number.isFinite(lla.lon) || !Number.isFinite(inclinationDeg)) {
       return null;
@@ -242,8 +228,58 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     return { lat: lla.lat, lon: lla.lon, inclinationDeg };
   }
 
-  static getPlotData(now: Date = ServiceLocator.getTimeManager().getOffsetTimeObj(0)): Record<string, SatPoint[]> {
-    const catalogManager = ServiceLocator.getCatalogManager();
+  private static isUsableState_(position: Vec3Like, velocity: Vec3Like): boolean {
+    const isZero = position.x === 0 && position.y === 0 && position.z === 0;
+
+    return !isZero && [position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite);
+  }
+
+  /** Inclination of the propagated orbit plane: h = r x v, i = acos(h_z / |h|). */
+  private static orbitPlaneInclinationDeg_(position: Vec3Like, velocity: Vec3Like): number {
+    const hx = position.y * velocity.z - position.z * velocity.y;
+    const hy = position.z * velocity.x - position.x * velocity.z;
+    const hz = position.x * velocity.y - position.y * velocity.x;
+
+    return Math.atan2(Math.hypot(hx, hy), hz) * RAD2DEG;
+  }
+
+  /** Only GEO objects. */
+  private static isOutsideGeoLimits_(sat: Satellite): boolean {
+    if (sat.eccentricity > Lat2LonPlots.maxEccentricity_) {
+      return true;
+    }
+    if (sat.period < Lat2LonPlots.minSatellitePeriod_) {
+      return true;
+    }
+    if (sat.period > Lat2LonPlots.maxSatellitePeriod_) {
+      return true;
+    }
+
+    return sat.inclination > Lat2LonPlots.maxInclination_;
+  }
+
+  private static countryLabel_(countryCode: string, regionName: (isoCode: string, fallback: string) => string, otherLabel: string): string {
+    switch (countryCode) {
+      case 'US':
+        return regionName('US', 'USA');
+      case 'F':
+        return regionName('FR', 'France');
+      case 'RU':
+      case 'USSR':
+        return regionName('RU', 'Russia');
+      case 'CN':
+        return regionName('CN', 'China');
+      case 'IN':
+        return regionName('IN', 'India');
+      case 'J':
+        return regionName('JP', 'Japan');
+      default:
+        return otherLabel;
+    }
+  }
+
+  static getPlotData(now: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)): Record<string, SatPoint[]> {
+    const catalogManager = keepTrackApi.getCatalogManager();
     const countryData: Record<string, SatPoint[]> = {};
     const regionName = Lat2LonPlots.regionNameResolver_();
     const otherLabel = t7e('plugins.Lat2LonPlots.chart.other');
@@ -254,17 +290,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
       }
       let sat = obj as Satellite;
 
-      // Only GEO objects
-      if (sat.eccentricity > Lat2LonPlots.maxEccentricity_) {
-        return;
-      }
-      if (sat.period < Lat2LonPlots.minSatellitePeriod_) {
-        return;
-      }
-      if (sat.period > Lat2LonPlots.maxSatellitePeriod_) {
-        return;
-      }
-      if (sat.inclination > Lat2LonPlots.maxInclination_) {
+      if (Lat2LonPlots.isOutsideGeoLimits_(sat)) {
         return;
       }
 
@@ -286,32 +312,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
         return;
       }
 
-      let country = '';
-
-      switch (sat.country) {
-        case 'US':
-          country = regionName('US', 'USA');
-          break;
-        case 'F':
-          country = regionName('FR', 'France');
-          break;
-        case 'RU':
-        case 'USSR':
-          country = regionName('RU', 'Russia');
-          break;
-        case 'CN':
-          country = regionName('CN', 'China');
-          break;
-        case 'IN':
-          country = regionName('IN', 'India');
-          break;
-        case 'J':
-          country = regionName('JP', 'Japan');
-          break;
-        default:
-          country = otherLabel;
-          break;
-      }
+      const country = Lat2LonPlots.countryLabel_(sat.country, regionName, otherLabel);
 
       if (!countryData[country]) {
         countryData[country] = [];

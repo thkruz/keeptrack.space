@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "カラースキームが見つかりません: {name}"
+      },
+      "statusBar": {
+        "name": "配色",
+        "tooltip": "使用中の配色。クリックで変更。"
       }
     }
   }

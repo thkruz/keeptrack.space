@@ -42,6 +42,14 @@ function isColor(c: unknown): c is EmbedColor {
   return Array.isArray(c) && c.length === 4 && c.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1);
 }
 
+function hasValidWindow_(options: EmbedGroundTrackOptions | undefined): boolean {
+  return !!options && Number.isFinite(options.pastMin) && Number.isFinite(options.futureMin) && options.pastMin >= 0 && options.futureMin >= 0;
+}
+
+function signatureOf_(data: { tle1?: string; tle2?: string } | null | undefined): string {
+  return data ? `${data.tle1 ?? ''}|${data.tle2 ?? ''}` : '';
+}
+
 /** Sub-satellite ground tracks, drawn as Earth-fixed surface lines (past solid, future dashed by default). */
 export class EmbedTracks {
   private target_: Target | null = null;
@@ -77,22 +85,42 @@ export class EmbedTracks {
 
       return;
     }
-    if (!options || !Number.isFinite(options.pastMin) || !Number.isFinite(options.futureMin) || options.pastMin < 0 || options.futureMin < 0) {
+    const stepSec = this.validateOptions_(options);
+
+    const target = this.resolveTarget_(refs, options as EmbedGroundTrackOptions, stepSec);
+
+    this.clear();
+    this.target_ = target;
+    this.options_ = { ...(options as EmbedGroundTrackOptions), stepSec };
+    this.tick(true);
+  }
+
+  private validateOptions_(options: EmbedGroundTrackOptions | undefined): number {
+    if (!hasValidWindow_(options)) {
       throw new EmbedError('INVALID_ARGUMENT', 'setGroundTracks needs options.pastMin and options.futureMin (minutes, >= 0)');
     }
-    const stepSec = options.stepSec ?? DEFAULT_STEP_SEC;
+    const stepSec = (options as EmbedGroundTrackOptions).stepSec ?? DEFAULT_STEP_SEC;
 
     if (!Number.isFinite(stepSec) || stepSec < 1) {
       throw new EmbedError('INVALID_ARGUMENT', 'stepSec must be at least 1');
     }
-    if (((options.pastMin + options.futureMin) * 60) / stepSec > MAX_SAMPLES) {
+    if ((((options as EmbedGroundTrackOptions).pastMin + (options as EmbedGroundTrackOptions).futureMin) * 60) / stepSec > MAX_SAMPLES) {
       throw new EmbedError('INVALID_ARGUMENT', `Track would exceed ${MAX_SAMPLES} samples; raise stepSec or shorten the window`);
     }
+    this.validateColors_(options as EmbedGroundTrackOptions);
+
+    return stepSec;
+  }
+
+  private validateColors_(options: EmbedGroundTrackOptions): void {
     for (const style of [options.past, options.future]) {
       if (style?.color !== undefined && !isColor(style.color)) {
         throw new EmbedError('INVALID_ARGUMENT', 'track color must be [r, g, b, a] with each channel 0..1');
       }
     }
+  }
+
+  private resolveTarget_(refs: ObjectRef[] | 'host', options: EmbedGroundTrackOptions, stepSec: number): Target {
     let target: Target;
 
     if (refs === 'host') {
@@ -119,10 +147,8 @@ export class EmbedTracks {
       }
       target = { refs: [...refs] };
     }
-    this.clear();
-    this.target_ = target;
-    this.options_ = { ...options, stepSec };
-    this.tick(true);
+
+    return target;
   }
 
   /** Remove every track and stop tracking. */
@@ -213,25 +239,29 @@ export class EmbedTracks {
     const stepMs = this.options_.stepSec * 1000;
 
     for (const id of wanted) {
-      const data = this.engine_.getObjectData(id);
-      const sig = data ? `${data.tle1 ?? ''}|${data.tle2 ?? ''}` : '';
-      let entry = this.entries_.get(id);
-
-      if (!entry) {
-        entry = { id, sig: '', centerMs: Number.NaN, lastComputeWall: -Infinity, past: null, future: null, pastStrips: [], futureStrips: [] };
-        this.entries_.set(id, entry);
-      }
-      const sigChanged = sig !== entry.sig || Number.isNaN(entry.centerMs);
-      const timeStale = nowMs < entry.centerMs || nowMs - entry.centerMs > stepMs;
-
-      if (!sigChanged && !timeStale) {
-        continue;
-      }
-      if (!sigChanged && !force && wall - entry.lastComputeWall < TRACK_MIN_RECOMPUTE_MS) {
-        continue;
-      }
-      this.compute_(entry, nowMs, sig, wall);
+      this.refreshEntry_(id, nowMs, wall, stepMs, force);
     }
+  }
+
+  private refreshEntry_(id: number, nowMs: number, wall: number, stepMs: number, force: boolean): void {
+    const data = this.engine_.getObjectData(id);
+    const sig = signatureOf_(data);
+    let entry = this.entries_.get(id);
+
+    if (!entry) {
+      entry = { id, sig: '', centerMs: Number.NaN, lastComputeWall: -Infinity, past: null, future: null, pastStrips: [], futureStrips: [] };
+      this.entries_.set(id, entry);
+    }
+    const sigChanged = sig !== entry.sig || Number.isNaN(entry.centerMs);
+    const timeStale = nowMs < entry.centerMs || nowMs - entry.centerMs > stepMs;
+
+    if (!sigChanged && !timeStale) {
+      return;
+    }
+    if (!sigChanged && !force && wall - entry.lastComputeWall < TRACK_MIN_RECOMPUTE_MS) {
+      return;
+    }
+    this.compute_(entry, nowMs, sig, wall);
   }
 
   private compute_(entry: TrackEntry, nowMs: number, sig: string, wall: number): void {
@@ -274,11 +304,15 @@ export class EmbedTracks {
 
   private draw_(entry: TrackEntry): void {
     const base = this.colorFor(entry.id) ?? DEFAULT_COLOR;
-    const pastSpec: EngineSurfaceSpec = { strips: entry.pastStrips, color: this.options_.past?.color ?? base, dashed: this.options_.past?.dashed ?? false };
-    const futureSpec: EngineSurfaceSpec = { strips: entry.futureStrips, color: this.options_.future?.color ?? base, dashed: this.options_.future?.dashed ?? true };
+    const pastSpec = this.surfaceSpec_(entry.pastStrips, this.options_.past, base, false);
+    const futureSpec = this.surfaceSpec_(entry.futureStrips, this.options_.future, base, true);
 
     entry.past = this.upsertLine_(entry.past, pastSpec);
     entry.future = this.upsertLine_(entry.future, futureSpec);
+  }
+
+  private surfaceSpec_(strips: EmbedLatLon[][], style: EmbedGroundTrackOptions['past'], base: EmbedColor, defaultDashed: boolean): EngineSurfaceSpec {
+    return { strips, color: style?.color ?? base, dashed: style?.dashed ?? defaultDashed };
   }
 
   /** An object's style color changed: redraw its track in the new color from the cached geometry. */

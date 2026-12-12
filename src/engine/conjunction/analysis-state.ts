@@ -785,6 +785,21 @@ class Checker {
 
       return;
     }
+    this.diffHeader_(v, path);
+    if (!isRec(v.counts)) {
+      this.fail(`${path}.counts`, 'expected object');
+    }
+    if (!Array.isArray(v.entries)) {
+      this.fail(`${path}.entries`, 'expected array');
+
+      return;
+    }
+    v.entries.forEach((e, i) => {
+      this.diffEntry_(e, `${path}.entries[${i}]`);
+    });
+  }
+
+  private diffHeader_(v: Rec, path: string): void {
     this.oneOf(v, 'concernThreshold', path, RISK_LEVELS);
     this.num(v, 'tcaMatchToleranceMs', path);
     if (v.movedToleranceMs !== undefined) {
@@ -805,31 +820,22 @@ class Checker {
         this.fail(`${path}.${run}`, 'expected object');
       }
     }
-    if (!isRec(v.counts)) {
-      this.fail(`${path}.counts`, 'expected object');
-    }
-    if (!Array.isArray(v.entries)) {
-      this.fail(`${path}.entries`, 'expected array');
+  }
+
+  private diffEntry_(e: unknown, p: string): void {
+    if (!isRec(e)) {
+      this.fail(p, 'expected entry');
 
       return;
     }
-    v.entries.forEach((e, i) => {
-      const p = `${path}.entries[${i}]`;
-
-      if (!isRec(e)) {
-        this.fail(p, 'expected entry');
-
-        return;
-      }
-      this.oneOf(e, 'status', p, DIFF_STATUSES);
-      this.str(e, 'secondaryId', p);
-      this.screeningEvent(e.pre, `${p}.pre`);
-      this.screeningEvent(e.post, `${p}.post`);
-      this.num(e, 'missDeltaKm', p, true);
-      if (e.pre === null && e.post === null) {
-        this.fail(p, 'entry has neither a pre nor a post event');
-      }
-    });
+    this.oneOf(e, 'status', p, DIFF_STATUSES);
+    this.str(e, 'secondaryId', p);
+    this.screeningEvent(e.pre, `${p}.pre`);
+    this.screeningEvent(e.post, `${p}.post`);
+    this.num(e, 'missDeltaKm', p, true);
+    if (e.pre === null && e.post === null) {
+      this.fail(p, 'entry has neither a pre nor a post event');
+    }
   }
 
   maneuverOption(v: unknown, path: string): void {
@@ -909,6 +915,30 @@ const validateComposedBlocks_ = (c: Checker, value: Rec): void => {
   }
 };
 
+const validateMissionImpact_ = (c: Checker, mi: unknown): void => {
+  if (isRec(mi)) {
+    c.str(mi, 'sensorName', '$.missionImpact', true);
+    if (mi.passWindows !== null && !Array.isArray(mi.passWindows)) {
+      c.fail('$.missionImpact.passWindows', 'expected array or null');
+    }
+    if (!Array.isArray(mi.notes)) {
+      c.fail('$.missionImpact.notes', 'expected array');
+    }
+    if (mi.events !== undefined) {
+      if (Array.isArray(mi.events)) {
+        mi.events.forEach((e, i) => {
+          c.missionEvent(e, `$.missionImpact.events[${i}]`);
+        });
+      } else {
+        c.fail('$.missionImpact.events', 'expected array');
+      }
+    }
+    c.missionSchedule(mi, '$.missionImpact');
+  } else {
+    c.fail('$.missionImpact', 'expected object');
+  }
+};
+
 /**
  * Structural check of a parsed {@link ConjunctionAnalysisState}. Returns every
  * violation as `path: message`; an empty array means the value is valid.
@@ -958,29 +988,7 @@ export const validateConjunctionAnalysisState = (value: unknown): string[] => {
 
   c.diff(value.screeningDiff, '$.screeningDiff');
 
-  const mi = value.missionImpact;
-
-  if (isRec(mi)) {
-    c.str(mi, 'sensorName', '$.missionImpact', true);
-    if (mi.passWindows !== null && !Array.isArray(mi.passWindows)) {
-      c.fail('$.missionImpact.passWindows', 'expected array or null');
-    }
-    if (!Array.isArray(mi.notes)) {
-      c.fail('$.missionImpact.notes', 'expected array');
-    }
-    if (mi.events !== undefined) {
-      if (Array.isArray(mi.events)) {
-        mi.events.forEach((e, i) => {
-          c.missionEvent(e, `$.missionImpact.events[${i}]`);
-        });
-      } else {
-        c.fail('$.missionImpact.events', 'expected array');
-      }
-    }
-    c.missionSchedule(mi, '$.missionImpact');
-  } else {
-    c.fail('$.missionImpact', 'expected object');
-  }
+  validateMissionImpact_(c, value.missionImpact);
 
   if (!Array.isArray(value.notes)) {
     c.fail('$.notes', 'expected array');

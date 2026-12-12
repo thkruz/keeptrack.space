@@ -1,16 +1,16 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { setDockedVehicles } from '@app/app/data/docked-vehicles';
 import { GroupsManager } from '@app/app/data/groups-manager';
 import { SearchManager, SearchResultType, searchTypeBadgeLabel } from '@app/app/ui/search-manager';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setDockedVehicles } from '@app/engine/data/docked-vehicles';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
-import { t7e } from '@app/locales/keys';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
@@ -1120,6 +1120,9 @@ describe('SearchManager interactions', () => {
 
   it('keyboard ArrowDown selects the first result row', () => {
     document.getElementById('search-results')!.innerHTML = '<div class="search-result" data-obj-id="0"></div><div class="search-result" data-obj-id="1"></div>';
+    const setHoverId = vi.fn();
+
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ setHoverId } as never);
     p().addListeners_();
 
     const evt = new KeyboardEvent('keydown', { key: 'ArrowDown' });
@@ -1127,6 +1130,7 @@ describe('SearchManager interactions', () => {
     document.getElementById('search')!.dispatchEvent(evt);
 
     expect(p().selectedIndex_).toBe(0);
+    expect(setHoverId).toHaveBeenCalledWith(0);
   });
 
   it('Enter on a single result clicks it without ArrowDown', () => {

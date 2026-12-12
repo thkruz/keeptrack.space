@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('SatConstellations Plugin', () => {
@@ -18,18 +19,8 @@ test.describe('SatConstellations Plugin', () => {
     await expect(sideMenu).toBeAttached();
     await expect(sideMenu).toBeHidden();
 
-    // Open drawer and find the Constellations item in the CATALOG group
-    await page.locator('#drawer-hamburger').click();
-
-    const catalogGroup = page.locator('.drawer-group[data-group-key="mode-0"]');
-    const groupItems = catalogGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await catalogGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-constellations"]');
+    // Open drawer and find the Constellations item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'menu-constellations');
 
     await expect(drawerItem).toBeVisible();
 

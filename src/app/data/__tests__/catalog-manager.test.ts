@@ -5,6 +5,7 @@ import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { BaseObject, Degrees, Kilometers, Minutes, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
@@ -44,6 +45,32 @@ describe('calcSatrec', () => {
     const satrec = catalogManagerInstance.calcSatrec(newSat);
 
     expect(satrec).toStrictEqual(defaultSat.satrec);
+  });
+
+  it('calcSatrec caches a freshly built satrec on the cached satellite', () => {
+    const sat = defaultSat.clone();
+
+    sat.id = 0;
+    sat.satrec = undefined as never;
+    catalogManagerInstance.objectCache = [sat];
+    const satrec = catalogManagerInstance.calcSatrec(sat);
+
+    expect(satrec.satnum).toBeDefined();
+    expect(sat.satrec).toBe(satrec);
+    expect(catalogManagerInstance.calcSatrec(sat)).toBe(satrec);
+  });
+
+  it('calcSatrec warns and does not cache when the satellite is not in the catalog', () => {
+    const sat = defaultSat.clone();
+
+    sat.satrec = undefined as never;
+    catalogManagerInstance.objectCache = [];
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+    const satrec = catalogManagerInstance.calcSatrec(sat);
+
+    expect(satrec.satnum).toBeDefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(sat.satrec).toBeUndefined();
   });
 
   // should convert an id array into a satnum array
@@ -303,7 +330,7 @@ describe('addAnalystSat render-buffer seeding', () => {
   });
 
   it('seeds the dot position and nudges the color worker', async () => {
-    const { SatMath } = await import('@app/app/analysis/sat-math');
+    const { SatMath } = await import('@app/engine/math/sat-math');
 
     vi.spyOn(SatMath, 'getEci').mockReturnValue({
       position: { x: 7000, y: 8000, z: 9000 },

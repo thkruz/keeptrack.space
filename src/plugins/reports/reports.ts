@@ -22,36 +22,47 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
-import type { BurnSummary, MissionImpact, ScreeningDiff } from '@app/engine/conjunction/analysis-state';
-import { uncertaintyParentOf } from '@app/engine/conjunction/uncertainty-source';
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, refreshMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
-import { Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
+import {
+  createBrandedCsvBlob,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  PluginRegistry,
+  refreshMaterialSelect,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
+import {
+  BestPassDeps,
+  type BurnSummary,
+  findPassesForSat,
+  findPassPeakMs,
+  type MissionImpact,
+  PRIMARY_HARD_BODY_RADIUS_KM,
+  refinePeakMs,
+  SatMath,
+  type ScreeningDiff,
+  SECONDARY_HARD_BODY_RADIUS_KM,
+  SunStatus,
+  uncertaintyParentOf,
+} from '@keeptrack/plugin-api/analysis';
+import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
-
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { BestPassDeps, findPassesForSat } from '../best-pass/best-pass-calculator';
-import { DebrisScreening } from '../debris-screening/debris-screening';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { WatchlistPlugin } from '../watchlist/watchlist';
+import { Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { applyBatchCap, BATCH_MAX_ROWS, BatchObjectResult, BatchSource, batchTableToCsv, mergeBatchTables, resolveBatchIds, runChunked } from './batch-report-core';
 import {
   AnalysisEnv,
@@ -193,8 +204,8 @@ const STEP_OPTIONS_SEC = [10, 30, 60, 300];
 
 export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
-  dependencies_ = [SelectSatManager.name];
-  protected readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
+  optionalDependencies_ = ['DebrisScreening', 'WatchlistPlugin'];
 
   /**
    * Static registry of all available report generators
@@ -255,7 +266,6 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     // Register built-in reports
     this.registerBuiltInReports_();
@@ -310,14 +320,14 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** Catalog ids of the current search results (empty when there are none). */
   private searchIds_(): number[] {
     try {
-      return [...(ServiceLocator.getUiManager().searchManager.getLastResultGroup()?.ids ?? [])];
+      return [...(keepTrackApi.getUiManager().searchManager.getLastResultGroup()?.ids ?? [])];
     } catch {
       return [];
     }
   }
 
   private watchlistIds_(): number[] {
-    return PluginRegistry.getPlugin(WatchlistPlugin)?.getSatellites() ?? [];
+    return this.optionalPlugin_('WatchlistPlugin')?.getSatellites() ?? [];
   }
 
   private sourceCounts_(): { search: number; watchlist: number } {
@@ -365,23 +375,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const resolved = resolveBatchIds(this.batchSource_, {
-      selectedId: this.selectSatManager_?.primarySatObj?.id ?? null,
-      searchIds: this.searchIds_(),
-      watchlistIds: this.watchlistIds_(),
-    });
-    const cap = applyBatchCap(resolved);
+    const batchIds = this.resolveBatchRun_();
 
-    if (cap.ids.length === 0) {
-      errorManagerInstance.warn(l('batch.empty'));
-
-      return;
-    }
-    if (cap.truncated) {
-      errorManagerInstance.warn(l('batch.truncated').replace('{max}', cap.ids.length.toString()).replace('{count}', resolved.length.toString()));
-    }
-    // biome-ignore lint/suspicious/noAlert: blocking confirmation before a long batch, matching the popup-blocker alert in this plugin
-    if (cap.needsConfirm && !confirm(l('batch.confirmLarge').replace('{count}', cap.ids.length.toString()))) {
+    if (!batchIds) {
       return;
     }
 
@@ -396,29 +392,13 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
     this.isBatchRunning_ = true;
     this.batchCancelled_ = false;
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const generatedAt = this.getStartTime_();
 
     try {
       const results = await runChunked(
-        cap.ids,
-        (id): BatchObjectResult => {
-          const obj = ReportsPlugin.asReportTarget_(catalogManager.getObject(id, GetSatType.EXTRA_ONLY));
-
-          if (!obj) {
-            return { sccNum: '', name: '', data: null };
-          }
-          const base = { sccNum: obj instanceof Satellite ? obj.sccNum : '', name: obj.name };
-
-          if (!ReportsPlugin.isReportSupported_(report, obj)) {
-            return { ...base, data: null };
-          }
-          try {
-            return { ...base, data: report.generate(obj, sensor, this.buildContext_(obj)) };
-          } catch {
-            return { ...base, data: null };
-          }
-        },
+        batchIds,
+        (id): BatchObjectResult => this.batchObjectResult_(report, sensor, ReportsPlugin.asReportTarget_(catalogManager.getObject(id, GetSatType.EXTRA_ONLY))),
         {
           isCancelled: () => this.batchCancelled_,
           onProgress: (done, total) => this.setBatchProgress_(l('batch.progress').replace('{done}', done.toString()).replace('{total}', total.toString())),
@@ -432,6 +412,48 @@ export class ReportsPlugin extends KeepTrackPlugin {
     } finally {
       this.isBatchRunning_ = false;
       this.setBatchProgress_(null);
+    }
+  }
+
+  /** The ids a batch should run over after the cap and the large-batch confirmation, or null when nothing should run. */
+  private resolveBatchRun_(): number[] | null {
+    const resolved = resolveBatchIds(this.batchSource_, {
+      selectedId: SatSelection.getInstance().primarySatObj?.id ?? null,
+      searchIds: this.searchIds_(),
+      watchlistIds: this.watchlistIds_(),
+    });
+    const cap = applyBatchCap(resolved);
+
+    if (cap.ids.length === 0) {
+      errorManagerInstance.warn(l('batch.empty'));
+
+      return null;
+    }
+    if (cap.truncated) {
+      errorManagerInstance.warn(l('batch.truncated').replace('{max}', cap.ids.length.toString()).replace('{count}', resolved.length.toString()));
+    }
+    // biome-ignore lint/suspicious/noAlert: blocking confirmation before a long batch, matching the popup-blocker alert in this plugin
+    if (cap.needsConfirm && !confirm(l('batch.confirmLarge').replace('{count}', cap.ids.length.toString()))) {
+      return null;
+    }
+
+    return cap.ids;
+  }
+
+  /** One batch row: empty for a missing or unsupported object, null data when generation throws. */
+  private batchObjectResult_(report: ReportGenerator, sensor: DetailedSensor | null, obj: ReportTarget | null): BatchObjectResult {
+    if (!obj) {
+      return { sccNum: '', name: '', data: null };
+    }
+    const base = { sccNum: obj instanceof Satellite ? obj.sccNum : '', name: obj.name };
+
+    if (!ReportsPlugin.isReportSupported_(report, obj)) {
+      return { ...base, data: null };
+    }
+    try {
+      return { ...base, data: report.generate(obj, sensor, this.buildContext_(obj)) };
+    } catch {
+      return { ...base, data: null };
     }
   }
 
@@ -506,12 +528,12 @@ export class ReportsPlugin extends KeepTrackPlugin {
       callback: () => this.generateReport_(report),
       isAvailable: () => {
         try {
-          const target = ReportsPlugin.asReportTarget_(this.selectSatManager_?.primarySatObj);
+          const target = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
           if (!target || !ReportsPlugin.isReportSupported_(report, target) || ReportsPlugin.safeReason_(report, target) !== null) {
             return false;
           }
-          if (report.requiresSensor && !ServiceLocator.getSensorManager().isSensorSelected()) {
+          if (report.requiresSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
             return false;
           }
 
@@ -702,12 +724,11 @@ export class ReportsPlugin extends KeepTrackPlugin {
     });
 
     // Persist + apply the output options whenever they change.
-    getEl('reports-window', true)?.addEventListener('change', () => this.readOptionsFromForm_());
-    getEl('reports-step', true)?.addEventListener('change', () => this.readOptionsFromForm_());
-    getEl('reports-format', true)?.addEventListener('change', () => this.readOptionsFromForm_());
-    getEl('reports-conj-window', true)?.addEventListener('change', () => this.readOptionsFromForm_());
+    for (const id of ['reports-window', 'reports-step', 'reports-format', 'reports-conj-window']) {
+      getEl(id, true)?.addEventListener('change', () => this.readOptionsFromForm_());
+    }
     getEl('reports-source', true)?.addEventListener('change', () => {
-      this.batchSource_ = ((getEl('reports-source', true) as HTMLSelectElement | null)?.value as BatchSource) ?? 'selected';
+      this.batchSource_ = ReportsPlugin.chosenBatchSource_();
       this.updateReportAvailability_();
     });
     getEl('reports-batch-cancel-btn', true)?.addEventListener('click', () => {
@@ -725,59 +746,39 @@ export class ReportsPlugin extends KeepTrackPlugin {
    * toggles the sensor-requirement note.
    */
   private updateReportAvailability_(): void {
-    const hasSensor = (() => {
-      try {
-        return ServiceLocator.getSensorManager().isSensorSelected();
-      } catch {
-        return false;
-      }
-    })();
-    const target = ReportsPlugin.asReportTarget_(this.selectSatManager_?.primarySatObj);
+    const hasSensor = ReportsPlugin.isSensorSelectedSafe_();
+    const target = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
     const conjReasons = new Set<string>();
     const isBatch = this.batchSource_ !== 'selected';
 
     ReportsPlugin.getRegisteredReports().forEach((r) => {
-      const btn = getEl(`${r.id}-btn`, true) as HTMLButtonElement | null;
+      const reason = ReportsPlugin.updateReportButton_(r, isBatch, hasSensor, target);
 
-      if (btn && isBatch) {
-        // Batch: only reports that take just an object (plus sensor and window) can run.
-        const eligible = ReportsPlugin.isBatchEligible(r);
-
-        btn.disabled = !eligible || (!!r.requiresSensor && !hasSensor);
-        btn.setAttribute('kt-tooltip', eligible ? (r.description ?? r.name) : l('batch.unavailable'));
-      } else if (btn) {
-        const missingSensor = !!r.requiresSensor && !hasSensor;
-        // With nothing selected the menu cannot be opened anyway, so leave the
-        // rows enabled rather than flashing every button disabled.
-        const unsupported = target !== null && !ReportsPlugin.isReportSupported_(r, target);
-        const reason = target !== null && !unsupported ? ReportsPlugin.safeReason_(r, target) : null;
-
-        btn.disabled = missingSensor || unsupported || reason !== null;
-        // The tooltip says why a row is disabled, else what it does.
-        btn.setAttribute('kt-tooltip', reason ?? r.description ?? r.name);
-        if (reason && ReportsPlugin.sectionOf_(r) === 'conjunction') {
-          conjReasons.add(reason);
-        }
+      if (reason && ReportsPlugin.sectionOf_(r) === 'conjunction') {
+        conjReasons.add(reason);
       }
     });
 
-    const batchNote = getEl('reports-batch-note', true);
+    ReportsPlugin.setDisplay_('reports-batch-note', isBatch ? 'block' : 'none');
+    ReportsPlugin.setDisplay_('reports-sensor-note', hasSensor ? 'none' : 'block');
+    ReportsPlugin.updateLimitNote_(hasSensor);
+    ReportsPlugin.updateConjNote_(conjReasons);
+  }
 
-    if (batchNote) {
-      batchNote.style.display = isBatch ? 'block' : 'none';
+  private static setDisplay_(id: string, display: 'block' | 'none'): void {
+    const el = getEl(id, true);
+
+    if (el) {
+      el.style.display = display;
     }
+  }
 
-    const note = getEl('reports-sensor-note', true);
-
-    if (note) {
-      note.style.display = hasSensor ? 'none' : 'block';
-    }
-
+  private static updateLimitNote_(hasSensor: boolean): void {
     const limitNote = getEl('reports-limit-note', true);
 
     if (limitNote) {
-      const sensor = hasSensor ? ServiceLocator.getSensorManager().currentSensors[0] : null;
+      const sensor = hasSensor ? keepTrackApi.getSensorManager().currentSensors[0] : null;
 
       limitNote.textContent = sensor
         ? l('sensorLimitNote')
@@ -786,7 +787,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
         : '';
       limitNote.style.display = sensor ? 'block' : 'none';
     }
+  }
 
+  private static updateConjNote_(conjReasons: Set<string>): void {
     const conjNote = getEl('reports-conj-note', true);
 
     if (conjNote) {
@@ -802,6 +805,57 @@ export class ReportsPlugin extends KeepTrackPlugin {
       );
       conjNote.style.display = conjReasons.size > 0 ? 'block' : 'none';
     }
+  }
+
+  private static chosenBatchSource_(): BatchSource {
+    return ((getEl('reports-source', true) as HTMLSelectElement | null)?.value as BatchSource) ?? 'selected';
+  }
+
+  private static isSensorSelectedSafe_(): boolean {
+    try {
+      return keepTrackApi.getSensorManager().isSensorSelected();
+    } catch {
+      return false;
+    }
+  }
+
+  /** Updates one report row; returns the unavailable reason of a single-object row, else null. */
+  private static updateReportButton_(r: ReportGenerator, isBatch: boolean, hasSensor: boolean, target: ReportTarget | null): string | null {
+    const btn = getEl(`${r.id}-btn`, true) as HTMLButtonElement | null;
+
+    if (!btn) {
+      return null;
+    }
+    if (isBatch) {
+      ReportsPlugin.updateBatchButton_(btn, r, hasSensor);
+
+      return null;
+    }
+
+    return ReportsPlugin.updateSingleButton_(btn, r, target, hasSensor);
+  }
+
+  /** Batch: only reports that take just an object (plus sensor and window) can run. */
+  private static updateBatchButton_(btn: HTMLButtonElement, r: ReportGenerator, hasSensor: boolean): void {
+    const eligible = ReportsPlugin.isBatchEligible(r);
+
+    btn.disabled = !eligible || (!!r.requiresSensor && !hasSensor);
+    btn.setAttribute('kt-tooltip', eligible ? (r.description ?? r.name) : l('batch.unavailable'));
+  }
+
+  /** Single-object row state; returns the unavailable reason (null when the row is usable or unsupported). */
+  private static updateSingleButton_(btn: HTMLButtonElement, r: ReportGenerator, target: ReportTarget | null, hasSensor: boolean): string | null {
+    const missingSensor = !!r.requiresSensor && !hasSensor;
+    // With nothing selected the menu cannot be opened anyway, so leave the
+    // rows enabled rather than flashing every button disabled.
+    const unsupported = target !== null && !ReportsPlugin.isReportSupported_(r, target);
+    const reason = target !== null && !unsupported ? ReportsPlugin.safeReason_(r, target) : null;
+
+    btn.disabled = missingSensor || unsupported || reason !== null;
+    // The tooltip says why a row is disabled, else what it does.
+    btn.setAttribute('kt-tooltip', reason ?? r.description ?? r.name);
+
+    return reason;
   }
 
   /** A report's unavailable reason; a throwing predicate counts as available so one bad report cannot break the menu. */
@@ -850,26 +904,32 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
     if (raw) {
       try {
-        const settings = JSON.parse(raw) as ReportsSettings;
-
-        if (typeof settings.windowSec === 'number') {
-          this.windowSec_ = settings.windowSec;
-        }
-        if (typeof settings.stepSec === 'number') {
-          this.stepSec_ = settings.stepSec;
-        }
-        if (settings.format) {
-          this.format_ = settings.format;
-        }
-        if (typeof settings.conjHalfWidthSec === 'number' && (CONJUNCTION_HALF_WIDTH_OPTIONS_SEC as readonly number[]).includes(settings.conjHalfWidthSec)) {
-          this.conjHalfWidthSec_ = settings.conjHalfWidthSec;
-        }
+        this.applyStoredSettings_(JSON.parse(raw) as ReportsSettings);
       } catch {
         // Ignore corrupt settings and fall back to defaults.
       }
     }
 
-    // Reflect the restored values in the form controls.
+    this.reflectOptionsInForm_();
+  }
+
+  private applyStoredSettings_(settings: ReportsSettings): void {
+    if (typeof settings.windowSec === 'number') {
+      this.windowSec_ = settings.windowSec;
+    }
+    if (typeof settings.stepSec === 'number') {
+      this.stepSec_ = settings.stepSec;
+    }
+    if (settings.format) {
+      this.format_ = settings.format;
+    }
+    if (typeof settings.conjHalfWidthSec === 'number' && (CONJUNCTION_HALF_WIDTH_OPTIONS_SEC as readonly number[]).includes(settings.conjHalfWidthSec)) {
+      this.conjHalfWidthSec_ = settings.conjHalfWidthSec;
+    }
+  }
+
+  /** Reflect the restored values in the form controls. */
+  private reflectOptionsInForm_(): void {
     const windowEl = getEl('reports-window', true) as HTMLSelectElement | null;
     const stepEl = getEl('reports-step', true) as HTMLSelectElement | null;
     const formatEl = getEl('reports-format', true) as HTMLSelectElement | null;
@@ -915,7 +975,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
     if (this.batchSource_ !== 'selected') {
       this.generateBatchReport_(report).catch((error: unknown) => {
-        errorManagerInstance.warn(`${l('errorMsgs.generationFailed')}: ${error instanceof Error ? error.message : String(error)}`);
+        errorManagerInstance.warn(`${l('errorMsgs.generationFailed')}: ${ReportsPlugin.errorText_(error)}`);
       });
 
       return;
@@ -955,7 +1015,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     try {
       reportData = report.generate(sat, sensor, this.buildContext_(sat));
     } catch (error) {
-      errorManagerInstance.warn(`${l('errorMsgs.generationFailed')}: ${error instanceof Error ? error.message : String(error)}`);
+      errorManagerInstance.warn(`${l('errorMsgs.generationFailed')}: ${ReportsPlugin.errorText_(error)}`);
 
       return;
     }
@@ -963,6 +1023,10 @@ export class ReportsPlugin extends KeepTrackPlugin {
     this.writeReport_(reportData);
     // Single-object report produced: the subject is the object it was generated for
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
+  }
+
+  private static errorText_(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 
   /** Assembles the report context: time window, injected dependencies, and report epoch. */
@@ -1027,7 +1091,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Selected sensors the report does not cover: the other primaries plus every secondary sensor. */
   static otherSensorCount_(): number {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     return Math.max(0, (sensorManager.currentSensors?.length ?? 0) - 1) + (sensorManager.secondarySensors?.length ?? 0);
   }
@@ -1038,7 +1102,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
    * `continuous` window spanning the whole interval instead of an empty table.
    */
   protected findReportPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const satrec = ServiceLocator.getCatalogManager().calcSatrec(sat);
+    const satrec = keepTrackApi.getCatalogManager().calcSatrec(sat);
     const sampleAt = (date: Date) => {
       const rae = SatMath.getRae(date, satrec, sensor, true);
 
@@ -1090,9 +1154,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Finds in-view passes via the shared best-pass finder, mapping rows to {@link ReportPass}. */
   protected findPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const satrec = catalogManager.calcSatrec(sat);
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
     const deps: BestPassDeps = {
       baseTimeMs: opts.startTime.getTime(),
       getRae: (date, sr, sen) => SatMath.getRae(date, sr, sen),
@@ -1154,7 +1218,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
       return null;
     }
 
-    const sunPosArr = ServiceLocator.getScene().sun.getEci(date);
+    const sunPosArr = keepTrackApi.getScene().sun.getEci(date);
     const sunPos = { x: sunPosArr[0], y: sunPosArr[1], z: sunPosArr[2] } as TemeVec3<Kilometers>;
     const status = SatMath.calculateIsInSun(stateVector, sunPos);
     const sunAngleDeg = SatMath.sunSatEarthAngle(stateVector.position, sunPos);
@@ -1249,6 +1313,12 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Registers the Conjunction Report, the Maneuver Report and the screening comparison. */
   private registerConjunctionReports_(): void {
+    this.registerConjunctionReport_();
+    this.registerManeuverReport_();
+    this.registerScreeningCompareReport_();
+  }
+
+  private registerConjunctionReport_(): void {
     ReportsPlugin.registerReport({
       id: 'conjunction-report',
       name: l('reports.conjunction.name'),
@@ -1278,7 +1348,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
         });
       },
     });
+  }
 
+  private registerManeuverReport_(): void {
     ReportsPlugin.registerReport({
       id: 'maneuver-report',
       name: l('reports.maneuver.name'),
@@ -1287,7 +1359,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
       unavailableReason: (obj) => (obj instanceof Satellite && analystParentSccNum(obj) !== null ? null : l('reasons.selectAnalyst')),
       generate: (sat, sensor, ctx) => this.generateManeuverReport_(sat, sensor, ctx),
     });
+  }
 
+  private registerScreeningCompareReport_(): void {
     ReportsPlugin.registerReport({
       id: 'screening-compare-report',
       name: l('reports.screeningCompare.name'),
@@ -1309,8 +1383,8 @@ export class ReportsPlugin extends KeepTrackPlugin {
       wallClock: new Date(),
       appVersion: __VERSION__,
       covarianceConfidenceLevel: typeof k === 'number' ? k : 1,
-      primaryHardBodyRadiusKm: DebrisScreening.PRIMARY_HARD_BODY_RADIUS_KM,
-      secondaryHardBodyRadiusKm: DebrisScreening.SECONDARY_HARD_BODY_RADIUS_KM,
+      primaryHardBodyRadiusKm: PRIMARY_HARD_BODY_RADIUS_KM,
+      secondaryHardBodyRadiusKm: SECONDARY_HARD_BODY_RADIUS_KM,
     };
   }
 
@@ -1356,21 +1430,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     }
 
     const halfWidthSec = ctx.conjunctionHalfWidthSec ?? CONJUNCTION_DEFAULT_HALF_WIDTH_SEC;
-    // Matched by object and window, so the two runs may be in either order.
-    const pair = pickScreeningRunPair(this.getRetainedScreeningRuns_(), parent.sccNum, sat.sccNum);
-    let screeningDiff: ScreeningDiff | null = null;
-    let reason: string | null = null;
-
-    if (pair) {
-      screeningDiff = diffScreeningRuns(pair.pre, pair.post, {
-        excludeSecondaryIds: this.lineageExclusions_(parent.sccNum, [sat.sccNum]),
-        nameOf: (id) => this.secondaryName_(id),
-        source: 'debris-screening-runs',
-      });
-    } else {
-      reason = l('reasons.screeningRunsMissing').replace('{parent}', parent.sccNum).replace('{analyst}', sat.sccNum);
-    }
-
+    const { screeningDiff, reason } = this.maneuverScreeningDiff_(parent, sat);
     const secondary = ctx.secondary && ctx.secondary.id !== sat.id && ctx.secondary.id !== parent.id ? ctx.secondary : null;
 
     return generateManeuverReport({
@@ -1385,6 +1445,25 @@ export class ReportsPlugin extends KeepTrackPlugin {
       missionImpact: this.buildMissionImpact_([parent, sat], ctx.generatedAt, halfWidthSec, sensor),
       uncertaintyRoot: uncertaintyParentOf(sat) ?? parent,
     });
+  }
+
+  /** Pre/post screening diff for a parent and its analyst clone, or the reason there is none. */
+  private maneuverScreeningDiff_(parent: Satellite, sat: Satellite): { screeningDiff: ScreeningDiff | null; reason: string | null } {
+    // Matched by object and window, so the two runs may be in either order.
+    const pair = pickScreeningRunPair(this.getRetainedScreeningRuns_(), parent.sccNum, sat.sccNum);
+
+    if (!pair) {
+      return { screeningDiff: null, reason: l('reasons.screeningRunsMissing').replace('{parent}', parent.sccNum).replace('{analyst}', sat.sccNum) };
+    }
+
+    return {
+      screeningDiff: diffScreeningRuns(pair.pre, pair.post, {
+        excludeSecondaryIds: this.lineageExclusions_(parent.sccNum, [sat.sccNum]),
+        nameOf: (id) => this.secondaryName_(id),
+        source: 'debris-screening-runs',
+      }),
+      reason: null,
+    };
   }
 
   /** Diff of the two most recent Debris Screening runs (older = pre, newer = post). */
@@ -1424,7 +1503,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const ids = new Set<string>([parentScc, ...analystSccs]);
 
     try {
-      for (const obj of ServiceLocator.getCatalogManager().objectCache) {
+      for (const obj of keepTrackApi.getCatalogManager().objectCache) {
         if (obj instanceof Satellite && obj.sccNum && analystParentSccNum(obj) === parentScc) {
           ids.add(obj.sccNum);
         }
@@ -1438,7 +1517,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** The Debris Screening plugin's retained runs, newest first (empty when the accessor is missing). */
   protected getRetainedScreeningRuns_(): readonly ScreeningRunInput[] {
-    const source = PluginRegistry.getPlugin(DebrisScreening) as unknown as RetainedScreeningRunsSource | null;
+    const source = this.optionalPlugin_('DebrisScreening') as unknown as RetainedScreeningRunsSource | null;
 
     try {
       return source?.getRecentScreeningRuns?.() ?? [];
@@ -1458,23 +1537,27 @@ export class ReportsPlugin extends KeepTrackPlugin {
         return null;
       }
 
-      return chain.records.map((r) => ({
-        epochIso: new Date(r.epochMs).toISOString(),
-        frame: r.frame === 'eci' || r.frame === 'ric' ? r.frame : 'unknown',
-        inputDeltaVMs: r.inputDvMs ? [r.inputDvMs.x, r.inputDvMs.y, r.inputDvMs.z] : [0, 0, 0],
-        magnitudeMs: r.magnitudeMs,
-        source: r.source ?? 'unknown',
-        label: r.label ?? null,
-      }));
+      return chain.records.map((r) => ReportsPlugin.burnSummaryOf_(r));
     } catch {
       return null;
     }
   }
 
+  private static burnSummaryOf_(r: BurnRecordLike): BurnSummary {
+    return {
+      epochIso: new Date(r.epochMs).toISOString(),
+      frame: r.frame === 'eci' || r.frame === 'ric' ? r.frame : 'unknown',
+      inputDeltaVMs: r.inputDvMs ? [r.inputDvMs.x, r.inputDvMs.y, r.inputDvMs.z] : [0, 0, 0],
+      magnitudeMs: r.magnitudeMs,
+      source: r.source ?? 'unknown',
+      label: r.label ?? null,
+    };
+  }
+
   /** Looks up a TLE-backed catalog object by NORAD number. */
   protected findSatellite_(scc: string): Satellite | null {
     try {
-      const catalogManager = ServiceLocator.getCatalogManager();
+      const catalogManager = keepTrackApi.getCatalogManager();
       const id = catalogManager.sccNum2Id(scc);
 
       if (id === null || id === -1) {
@@ -1494,7 +1577,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** The selected secondary, when it is a TLE-backed satellite. */
   protected getSecondary_(): Satellite | null {
-    const secondary = this.selectSatManager_?.secondarySatObj;
+    const secondary = SatSelection.getInstance().secondarySatObj;
 
     return secondary instanceof Satellite ? secondary : null;
   }
@@ -1502,7 +1585,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** The selected sensor, without the "select a sensor" toast. */
   private getSelectedSensorQuiet_(): DetailedSensor | null {
     try {
-      const sensorManager = ServiceLocator.getSensorManager();
+      const sensorManager = keepTrackApi.getSensorManager();
 
       return sensorManager.isSensorSelected() ? (sensorManager.currentSensors[0] ?? null) : null;
     } catch {
@@ -1528,7 +1611,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     // The window shows the chosen format: text keeps the metadata header and
     // aligned table, CSV/JSON show exactly what the download and copy produce.
     // A narrow window (phone, small popup) gets the last column wrapped under its row so a long note stays readable (#502).
-    const maxChars = typeof win.innerWidth === 'number' && win.innerWidth > 0 ? Math.floor((win.innerWidth - 20) / 7.3) : undefined;
+    const maxChars = ReportsPlugin.previewMaxChars_(win);
     const preview = this.format_ === 'text' ? buildPreviewText(data, maxChars) : payload.content;
     const blob = payload.ext === 'csv' ? createBrandedCsvBlob(payload.content) : new Blob([payload.content], { type: payload.mime });
     const url = URL.createObjectURL(blob);
@@ -1542,18 +1625,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     downloadLink.download = `${data.filename}.${payload.ext}`;
     downloadLink.textContent = t7e('plugins.ReportsPlugin.downloadButton' as Parameters<typeof t7e>[0]);
     win.document.body.appendChild(downloadLink);
-
-    const copyButton = win.document.createElement('button');
-
-    copyButton.textContent = t7e('plugins.ReportsPlugin.copyButton' as Parameters<typeof t7e>[0]);
-    copyButton.style.marginLeft = '12px';
-    copyButton.addEventListener('click', () => {
-      // Clipboard may be unavailable (insecure context); ignore sync and async failures.
-      (win.navigator?.clipboard ?? navigator.clipboard)?.writeText(payload.content)?.catch(() => {
-        // Ignore clipboard write rejection.
-      });
-    });
-    win.document.body.appendChild(copyButton);
+    win.document.body.appendChild(ReportsPlugin.buildCopyButton_(win, payload.content));
     win.document.body.appendChild(win.document.createElement('br'));
 
     const pre = win.document.createElement('pre');
@@ -1570,8 +1642,28 @@ export class ReportsPlugin extends KeepTrackPlugin {
     win.addEventListener?.('unload', () => URL.revokeObjectURL(url));
   }
 
+  /** Characters that fit the popup width, or undefined when the width is unknown. */
+  private static previewMaxChars_(win: Window): number | undefined {
+    return typeof win.innerWidth === 'number' && win.innerWidth > 0 ? Math.floor((win.innerWidth - 20) / 7.3) : undefined;
+  }
+
+  private static buildCopyButton_(win: Window, content: string): HTMLButtonElement {
+    const copyButton = win.document.createElement('button');
+
+    copyButton.textContent = t7e('plugins.ReportsPlugin.copyButton' as Parameters<typeof t7e>[0]);
+    copyButton.style.marginLeft = '12px';
+    copyButton.addEventListener('click', () => {
+      // Clipboard may be unavailable (insecure context); ignore sync and async failures.
+      (win.navigator?.clipboard ?? navigator.clipboard)?.writeText(content)?.catch(() => {
+        // Ignore clipboard write rejection.
+      });
+    });
+
+    return copyButton;
+  }
+
   private getStartTime_(): Date {
-    const time = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const time = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     // Whole seconds: the report Date prints them (the tables round to the minute in buildContext_).
     time.setMilliseconds(0);
@@ -1580,7 +1672,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getSat_(): ReportTarget | null {
-    const sat = ReportsPlugin.asReportTarget_(this.selectSatManager_.primarySatObj);
+    const sat = ReportsPlugin.asReportTarget_(SatSelection.getInstance().primarySatObj);
 
     if (!sat) {
       errorManagerInstance.warn(t7e('errorMsgs.SelectSatelliteFirst'));
@@ -1592,7 +1684,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getSensor_(): DetailedSensor | null {
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     if (!sensorManager.isSensorSelected()) {
       errorManagerInstance.warn(t7e('errorMsgs.SelectSensorFirst'));

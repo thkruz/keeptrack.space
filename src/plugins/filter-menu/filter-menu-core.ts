@@ -1,5 +1,5 @@
-import { StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
+import { type FilterPluginSettings, t7e } from '@keeptrack/plugin-api';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -30,39 +30,7 @@ import { t7e } from '@app/locales/keys';
  * logic be unit-tested without booting the UI.
  */
 
-export interface FilterPluginSettings {
-  xGEOSatellites?: boolean;
-  vLEOSatellites?: boolean;
-  operationalPayloads?: boolean;
-  nonOperationalPayloads?: boolean;
-  rocketBodies?: boolean;
-  debris?: boolean;
-  unknownType?: boolean;
-  groundSensors?: boolean;
-  launchFacilities?: boolean;
-  starlinkSatellites?: boolean;
-  hEOSatellites?: boolean;
-  mEOSatellites?: boolean;
-  gEOSatellites?: boolean;
-  lEOSatellites?: boolean;
-  unitedStates?: boolean;
-  unitedKingdom?: boolean;
-  france?: boolean;
-  germany?: boolean;
-  japan?: boolean;
-  china?: boolean;
-  india?: boolean;
-  russia?: boolean;
-  uSSR?: boolean;
-  southKorea?: boolean;
-  australia?: boolean;
-  otherCountries?: boolean;
-  vimpelSatellites?: boolean;
-  celestrakSatellites?: boolean;
-  celestrakSupSatellites?: boolean;
-  satnogsSatellites?: boolean;
-  notionalSatellites?: boolean;
-}
+export type { FilterPluginSettings };
 
 export interface Filters {
   name: string;

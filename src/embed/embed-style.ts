@@ -34,6 +34,10 @@ function validateGroup(def: unknown): asserts def is EmbedGroupDef {
   if (d.color !== undefined) {
     validateColor(d.color, `Group '${d.id}' color`);
   }
+  validateGroupFlags(d);
+}
+
+function validateGroupFlags(d: Partial<EmbedGroupDef>): void {
   if (d.visible !== undefined && typeof d.visible !== 'boolean') {
     throw new EmbedError('INVALID_ARGUMENT', 'group.visible must be a boolean');
   }
@@ -59,6 +63,10 @@ function validateStyle(style: unknown): asserts style is EmbedObjectStyle {
   if (s.color !== undefined) {
     validateColor(s.color, 'style.color');
   }
+  validateStyleFlags(s);
+}
+
+function validateStyleFlags(s: EmbedObjectStyle): void {
   if (s.highlight !== undefined && typeof s.highlight !== 'boolean') {
     throw new EmbedError('INVALID_ARGUMENT', 'style.highlight must be a boolean');
   }
@@ -105,8 +113,8 @@ export class EmbedStyle {
   private effective_(id: number): { color: EmbedColor | null; highlight: boolean } {
     const own = this.styles_.get(id);
     const group = this.groupDefFor_(id);
-    let color: EmbedColor | null = own?.color ?? group?.color ?? null;
-    const highlight = own?.highlight ?? group?.highlight ?? false;
+    let color: EmbedColor | null = this.baseColor_(own, group);
+    const highlight = this.baseHighlight_(own, group);
 
     if (group?.visible === false) {
       const c = color ?? [1, 1, 1, 1];
@@ -115,6 +123,14 @@ export class EmbedStyle {
     }
 
     return { color, highlight };
+  }
+
+  private baseColor_(own: EmbedObjectStyle | undefined, group: EmbedGroupDef | undefined): EmbedColor | null {
+    return own?.color ?? group?.color ?? null;
+  }
+
+  private baseHighlight_(own: EmbedObjectStyle | undefined, group: EmbedGroupDef | undefined): boolean {
+    return own?.highlight ?? group?.highlight ?? false;
   }
 
   /** Recompute these objects' effective style and push only the differences, in bulk. */
@@ -390,6 +406,16 @@ export class EmbedStyle {
     if (!layers || typeof layers !== 'object') {
       throw new EmbedError('INVALID_ARGUMENT', 'setLayers expects an object');
     }
+    const clean = this.cleanLayers_(layers);
+
+    this.layers_ = { ...this.layers_, ...clean };
+    this.pushLayers_(clean);
+    if (clean.labels !== undefined || clean.labelBudget !== undefined) {
+      this.refreshLabels();
+    }
+  }
+
+  private cleanLayers_(layers: Partial<EmbedLayers>): Partial<EmbedLayers> {
     const clean: Partial<EmbedLayers> = {};
 
     if (layers.labelBudget !== undefined) {
@@ -412,11 +438,8 @@ export class EmbedStyle {
       }
       clean.labels = layers.labels;
     }
-    this.layers_ = { ...this.layers_, ...clean };
-    this.pushLayers_(clean);
-    if (clean.labels !== undefined || clean.labelBudget !== undefined) {
-      this.refreshLabels();
-    }
+
+    return clean;
   }
 
   private pushLayers_(changed: Partial<EmbedLayers>): void {
@@ -469,6 +492,26 @@ export class EmbedStyle {
     }
     const budget = this.layers_.labelBudget ?? EMBED_DEFAULT_LABEL_BUDGET;
     const selected = this.engine_.getSelectedId();
+    const labels: EngineLabel[] = [];
+
+    this.pushObjectLabels_(labels, budget, selected);
+    this.pushSensorLabels_(labels);
+    this.engine_.setObjectLabels(labels);
+  }
+
+  private pushObjectLabels_(labels: EngineLabel[], budget: number, selected: number): void {
+    for (const id of this.orderedLabelIds_(selected).slice(0, budget)) {
+      const style = this.styles_.get(id) as EmbedObjectStyle;
+      const name = typeof style.label === 'string' ? style.label : (this.catalog_.infoForId(id)?.name ?? '');
+
+      if (name) {
+        labels.push({ id, text: name, bold: this.effective_(id).highlight, color: style.color ?? this.groupDefFor_(id)?.color });
+      }
+    }
+  }
+
+  /** Labelled object ids: selected first, then highlighted, then style order. */
+  private orderedLabelIds_(selected: number): number[] {
     const first: number[] = [];
     const second: number[] = [];
     const rest: number[] = [];
@@ -485,16 +528,11 @@ export class EmbedStyle {
         rest.push(id);
       }
     }
-    const labels: EngineLabel[] = [];
 
-    for (const id of [...first, ...second, ...rest].slice(0, budget)) {
-      const style = this.styles_.get(id) as EmbedObjectStyle;
-      const name = typeof style.label === 'string' ? style.label : (this.catalog_.infoForId(id)?.name ?? '');
+    return [...first, ...second, ...rest];
+  }
 
-      if (name) {
-        labels.push({ id, text: name, bold: this.effective_(id).highlight, color: style.color ?? this.groupDefFor_(id)?.color });
-      }
-    }
+  private pushSensorLabels_(labels: EngineLabel[]): void {
     for (const def of this.sensorDefs_.values()) {
       const sensor = def.label ? this.sensors_.getEngineSensor(def.hostId) : null;
 
@@ -502,6 +540,5 @@ export class EmbedStyle {
         labels.push({ sensor, text: def.name, bold: false, color: def.color });
       }
     }
-    this.engine_.setObjectLabels(labels);
   }
 }

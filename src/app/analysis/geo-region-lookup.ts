@@ -126,6 +126,24 @@ const inRing_ = (ring: Float64Array, lon: number, lat: number): boolean => {
   return inside;
 };
 
+const polygonContains_ = (polygon: GeoRegionIndex['polygons'][number], testLon: number, lat: number): boolean => {
+  if (lat < polygon.minLat || lat > polygon.maxLat || testLon < polygon.minLon || testLon > polygon.maxLon) {
+    return false;
+  }
+
+  return inRing_(polygon.rings[0], testLon, lat);
+};
+
+const inHole_ = (polygon: GeoRegionIndex['polygons'][number], testLon: number, lat: number): boolean => {
+  for (let r = 1; r < polygon.rings.length; r++) {
+    if (inRing_(polygon.rings[r], testLon, lat)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 /**
  * Returns the region containing the point, or null (open ocean, or a country missing from the dataset).
  * @param lat Degrees, -90..90
@@ -142,24 +160,11 @@ export const findGeoRegion = (index: GeoRegionIndex, lat: number, lon: number): 
   for (const polygon of index.polygons) {
     const testLon = polygon.wrapped ? lonWrapped : lonNorm;
 
-    if (lat < polygon.minLat || lat > polygon.maxLat || testLon < polygon.minLon || testLon > polygon.maxLon) {
+    if (!polygonContains_(polygon, testLon, lat)) {
       continue;
     }
 
-    if (!inRing_(polygon.rings[0], testLon, lat)) {
-      continue;
-    }
-
-    let inHole = false;
-
-    for (let r = 1; r < polygon.rings.length; r++) {
-      if (inRing_(polygon.rings[r], testLon, lat)) {
-        inHole = true;
-        break;
-      }
-    }
-
-    if (!inHole) {
+    if (!inHole_(polygon, testLon, lat)) {
       return polygon.region;
     }
   }

@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('SettingsMenuPlugin', () => {
@@ -13,16 +14,7 @@ test.describe('SettingsMenuPlugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find item in Settings group
-    await page.locator('#drawer-hamburger').click();
-    const group = page.locator('.drawer-group[data-group-key="mode-7"]');
-    const groupItems = group.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await group.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="settings-menu-icon"]');
+    const drawerItem = await openDrawerItem(page, 'settings-menu-icon');
 
     await expect(drawerItem).toBeVisible();
     await drawerItem.click();
@@ -52,6 +44,8 @@ test.describe('SettingsMenuPlugin', () => {
     // The reset row sits at the bottom-center, under the fixed drawer-utility-footer
     // pill, so dispatch the click directly to avoid the overlay intercepting it.
     await page.locator('#settings-reset').dispatchEvent('click');
+    // Reset asks for confirmation first (ModalConfirm); confirm it like a user would.
+    await page.locator('#confirm-action-btn').click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { settingsManager?: { isDemoModeOn?: boolean } }).settingsManager?.isDemoModeOn), { timeout: 5_000 })
       .toBe(false);

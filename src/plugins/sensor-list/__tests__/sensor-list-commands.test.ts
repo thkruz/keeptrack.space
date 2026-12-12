@@ -31,13 +31,14 @@ describe('SensorListPlugin commands, shortcuts and content clicks', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('getCommandPaletteCommands', () => {
-    it('returns one command per sensor group plus one per catalog sensor', () => {
+    it('returns one command per sensor group and catalog sensor plus a reset command', () => {
       const commands = plugin.getCommandPaletteCommands();
       const groupCount = p().sensorGroups_.length;
       const sensorCount = Object.keys(sensors).length;
 
-      expect(commands).toHaveLength(groupCount + sensorCount);
+      expect(commands).toHaveLength(groupCount + sensorCount + 1);
       expect(commands.every((c) => c.category === 'Sensors')).toBe(true);
+      expect(commands.some((c) => c.id === 'SensorListPlugin.resetSensor')).toBe(true);
     });
 
     it('a sensor command sets the sensor and snaps the camera', () => {

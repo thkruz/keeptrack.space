@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
 import { existsSync, readFileSync } from 'node:fs';
+import { buildDirectory } from './lib/build-directory';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
@@ -186,14 +187,14 @@ export class WebpackManager {
     }
 
     // split entry points of main and webworkers
-    const mainConfig = this.createMainConfig_(baseConfig, dirName, 'dist');
-    const webWorkerConfig = this.createWorkerConfig_(baseConfig, dirName, 'dist', '');
+    const mainConfig = this.createMainConfig_(baseConfig, dirName, buildDirectory);
+    const webWorkerConfig = this.createWorkerConfig_(baseConfig, dirName, buildDirectory, '');
 
     webpackConfig.push(mainConfig);
     webpackConfig.push(webWorkerConfig);
 
     if (this.config.isPro) {
-      const authConfig = this.createAuthConfig_(baseConfig, dirName, 'dist', 'auth/');
+      const authConfig = this.createAuthConfig_(baseConfig, dirName, buildDirectory, 'auth/');
 
       webpackConfig.push(authConfig);
     }
@@ -232,6 +233,10 @@ export class WebpackManager {
           '@wallpapers': `${dirName}/../${this.config.wallpapersPath}`,
           // Public plugin facade (docs/plugin-api.md). Exact match only: the
           // `/testing` kit is test-only and must never resolve in a bundle.
+          '@keeptrack/plugin-api/analysis$': `${dirName}/../src/plugin-api/analysis.ts`,
+          '@keeptrack/plugin-api/catalog$': `${dirName}/../src/plugin-api/catalog.ts`,
+          '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
+          '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
@@ -269,13 +274,6 @@ export class WebpackManager {
             test: /\.txt$/u,
             include: [/src/u],
             type: 'asset/source',
-          },
-          {
-            // Materialize's unused fieldset.form-field :has() rules restyle ~1000 elements after every DOM change
-            test: /materialize\.css$/iu,
-            include: [/@materializecss/u],
-            enforce: 'pre',
-            loader: `${dirName}/loaders/strip-unused-materialize-css.cjs`,
           },
           {
             test: /\.css$/iu,
@@ -385,7 +383,7 @@ export class WebpackManager {
         },
         output: {
           // Add hash to the end of the file name if not embeded
-          filename: `[name]${subFolder === 'dist' ? '.[contenthash]' : ''}.js`,
+          filename: '[name].[contenthash].js',
           path: `${dirName}/../${subFolder}/js`,
           publicPath: `./${pubPath}js/`,
         },
@@ -421,7 +419,7 @@ export class WebpackManager {
         },
         output: {
           // Add hash to the end of the file name if not embeded
-          filename: `[name]${subFolder === 'dist' ? '.[contenthash]' : ''}.js`,
+          filename: '[name].[contenthash].js',
           path: `${dirName}/../${subFolder}/auth`,
           publicPath: `../${pubPath}`,
         },

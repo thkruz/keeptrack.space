@@ -1,28 +1,15 @@
-import { EChartsData, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { SatMathApi } from '@app/engine/math/sat-math-api';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
+import { type ClickDragOptions, type EChartsData, FocusTarget, getEl, html, type IHelpConfig, KeepTrackPlugin, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import * as echarts from 'echarts';
 import 'echarts-gl';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import { buildOrbitPlotSeries, redrawOrbitPlotOnSelectionChange } from './orbit-plot-series';
 
 type EChartsOption = echarts.EChartsOption;
 
 export class EcfPlot extends KeepTrackPlugin {
   readonly id = 'EcfPlot';
-  dependencies_: string[] = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
+  dependencies_: string[] = [];
 
   isRequireSatelliteSelected = true;
   isIconDisabled = true;
@@ -47,7 +34,7 @@ export class EcfPlot extends KeepTrackPlugin {
     // While the plot is open, follow the selection: a new primary or secondary redraws it.
     redrawOrbitPlotOnSelectionChange(
       () => this.isMenuButtonActive,
-      () => this.selectSatManager_.selectedSat,
+      () => FocusTarget.getInstance().primaryId,
       () => {
         const chartDom = getEl(this.plotCanvasId, true);
 
@@ -239,6 +226,6 @@ export class EcfPlot extends KeepTrackPlugin {
 
   getPlotData(): EChartsData {
     // Primary, then the secondary only when it is a different object (never the primary twice).
-    return buildOrbitPlotSeries(this.selectSatManager_, (sat, points) => SatMathApi.getEcfOfCurrentOrbit(sat, points), EcfPlot.NUMBER_OF_POINTS);
+    return buildOrbitPlotSeries(SatSelection.getInstance(), (sat, points) => SatMathApi.getEcfOfCurrentOrbit(sat, points), EcfPlot.NUMBER_OF_POINTS);
   }
 }

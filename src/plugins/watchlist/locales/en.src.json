@@ -28,7 +28,8 @@
         "actionsHeader": "Actions",
         "displayHeader": "Display",
         "labelsHeader": "Labels",
-        "reportList": "Report on Watchlist"
+        "reportList": "Report on Watchlist",
+        "addSelectedCmd": "Add selected satellite to watchlist"
       },
       "msgs": {
         "watchlistLoaded": "Watchlist Loaded with {count} Satellites"

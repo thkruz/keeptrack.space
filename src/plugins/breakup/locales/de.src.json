@@ -5,7 +5,7 @@
       "title": "Zerfall-Menü",
       "sideMenuTitle": "Zerfallssimulator",
       "labels": {
-        "satelliteScc": "Satelliten-SCC#",
+        "satelliteScc": "Satelliten-NORAD-ID",
         "initialSatelliteNumber": "Anfangs-Satellitennummer",
         "pieces": "Teile",
         "sourceSection": "Quelle",
@@ -99,6 +99,10 @@
         "derivedSigma": "σ pro Achse = {sigma} m/s (in jedem System gleich)",
         "capRejects": "Die Begrenzung zieht {percent}% der Fragmente neu",
         "capTooLow": "Die Begrenzung liegt weit unter der Streuung: Viele Fragmente liegen genau auf der Begrenzung."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Muttersatellit {sccNum} des Zerfalls wurde nicht gefunden",
+        "restored": "Zerfallsparameter wiederhergestellt. Führen Sie den Zerfall erneut aus, um die Trümmer neu zu erzeugen."
       }
     }
   }

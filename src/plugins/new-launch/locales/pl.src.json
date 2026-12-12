@@ -6,7 +6,7 @@
       "sideMenuTitle": "Nowy start",
       "leoOptimizedNote": "Uwaga: to narzędzie jest zoptymalizowane pod satelity LEO i może nie działać poprawnie dla orbit HEO lub GEO.",
       "labels": {
-        "satelliteScc": "SCC# satelity",
+        "satelliteScc": "NORAD ID satelity",
         "inclination": "Inklinacja",
         "launchingNorthOrSouth": "Start na północ czy południe",
         "launchFacility": "Miejsce startu",

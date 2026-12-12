@@ -4,7 +4,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
 import { Satellite, Hours } from '@ootk/src/main';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { setupStandardEnvironment } from '../environment/standard-env';
 import { websiteInit } from '../generic-tests';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';

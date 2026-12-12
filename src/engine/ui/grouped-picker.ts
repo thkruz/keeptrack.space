@@ -7,6 +7,7 @@
  */
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import './grouped-picker.css';
 
 export interface GroupedPickerOptions {
@@ -121,7 +122,7 @@ export class GroupedPicker {
 
     closeBtn.type = 'button';
     closeBtn.className = 'kt-picker-close';
-    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.setAttribute('aria-label', t7e('Common.close'));
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', () => this.close());
     head.append(title, closeBtn);
@@ -201,25 +202,7 @@ export class GroupedPicker {
 
   private updateTrigger_(): void {
     if (this.options_.multiple) {
-      const labels = Array.from(this.select_.selectedOptions).map(cleanText_);
-      const parts = labels.length > 0 ? this.options_.summarizeParts?.(labels) : undefined;
-
-      this.trigger_.classList.toggle('kt-picker-trigger--count', Boolean(parts?.count));
-      if (parts) {
-        // The count lives in its own non-shrinking span so the label ellipsis can never hide it (#521).
-        const label = document.createElement('span');
-        const count = document.createElement('span');
-
-        label.className = 'kt-picker-trigger-label';
-        label.textContent = parts.label;
-        count.className = 'kt-picker-trigger-count';
-        count.textContent = parts.count;
-        this.trigger_.replaceChildren(label, ...(parts.count ? [count] : []));
-      } else {
-        this.trigger_.textContent = labels.length === 0 ? (this.options_.emptyText ?? this.options_.title) : (this.options_.summarize?.(labels) ?? labels.join(', '));
-      }
-      // Full selection as the tooltip: the trigger text is ellipsised when several items are chosen (#500).
-      this.trigger_.title = labels.length === 0 ? this.options_.title : `${this.options_.title}: ${labels.join(', ')}`;
+      this.updateMultiTrigger_();
 
       return;
     }
@@ -227,36 +210,65 @@ export class GroupedPicker {
     this.trigger_.title = this.options_.title;
   }
 
+  private updateMultiTrigger_(): void {
+    const labels = Array.from(this.select_.selectedOptions).map(cleanText_);
+    const parts = labels.length > 0 ? this.options_.summarizeParts?.(labels) : undefined;
+
+    this.trigger_.classList.toggle('kt-picker-trigger--count', Boolean(parts?.count));
+    if (parts) {
+      this.setTriggerParts_(parts);
+    } else {
+      this.trigger_.textContent = this.getTriggerSummary_(labels);
+    }
+    // Full selection as the tooltip: the trigger text is ellipsised when several items are chosen (#500).
+    this.trigger_.title = labels.length === 0 ? this.options_.title : `${this.options_.title}: ${labels.join(', ')}`;
+  }
+
+  private getTriggerSummary_(labels: string[]): string {
+    return labels.length === 0 ? (this.options_.emptyText ?? this.options_.title) : (this.options_.summarize?.(labels) ?? labels.join(', '));
+  }
+
+  private setTriggerParts_(parts: { label: string; count?: string }): void {
+    // The count lives in its own non-shrinking span so the label ellipsis can never hide it (#521).
+    const label = document.createElement('span');
+    const count = document.createElement('span');
+
+    label.className = 'kt-picker-trigger-label';
+    label.textContent = parts.label;
+    count.className = 'kt-picker-trigger-count';
+    count.textContent = parts.count as string;
+    this.trigger_.replaceChildren(label, ...(parts.count ? [count] : []));
+  }
+
   /** Arrow/Home/End navigation over the search box, group headings and visible items. */
   private moveFocus_(e: KeyboardEvent): void {
     if (!this.drawer_ || !this.searchEl_ || !this.bodyEl_) {
       return;
     }
-    const stops: HTMLElement[] = [this.searchEl_];
+    const stops = this.getFocusStops_(this.searchEl_, this.bodyEl_);
+    const cur = stops.indexOf(document.activeElement as HTMLElement);
+    const next = nextFocusIndex_(e.key, cur, stops.length);
 
-    this.bodyEl_.querySelectorAll<HTMLElement>('summary, .kt-picker-item').forEach((el) => {
+    if (next === null) {
+      return;
+    }
+    e.preventDefault();
+    stops[next]?.focus();
+    stops[next]?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  private getFocusStops_(searchEl: HTMLElement, bodyEl: HTMLElement): HTMLElement[] {
+    const stops: HTMLElement[] = [searchEl];
+
+    bodyEl.querySelectorAll<HTMLElement>('summary, .kt-picker-item').forEach((el) => {
       const details = el.closest('details');
 
       if (el.tagName === 'SUMMARY' || !details || details.open) {
         stops.push(el);
       }
     });
-    const cur = stops.indexOf(document.activeElement as HTMLElement);
-    let next = cur;
 
-    if (e.key === 'ArrowDown') {
-      next = Math.min(stops.length - 1, cur + 1);
-    } else if (e.key === 'ArrowUp') {
-      next = Math.max(0, cur - 1);
-    } else if (cur > 0) {
-      // Home/End move within the list only (the search box keeps its caret keys).
-      next = e.key === 'Home' ? 1 : stops.length - 1;
-    } else {
-      return;
-    }
-    e.preventDefault();
-    stops[next]?.focus();
-    stops[next]?.scrollIntoView?.({ block: 'nearest' });
+    return stops;
   }
 
   private readGroups_(): PickerGroup[] {
@@ -277,16 +289,10 @@ export class GroupedPicker {
     return loose.options.length > 0 ? [loose, ...groups] : groups;
   }
 
-  private render_(): void {
-    if (!this.bodyEl_) {
-      return;
-    }
-    const query = (this.searchEl_?.value ?? '').trim().toLowerCase();
-    const prevScroll = this.bodyEl_.scrollTop;
-
+  private rememberGroupOpenState_(bodyEl: HTMLElement): void {
     // Remember what the user expanded or collapsed before the DOM is rebuilt (search-driven opens are not the user's choice).
     if (this.lastQuery_ === '') {
-      this.bodyEl_.querySelectorAll<HTMLDetailsElement>('details.kt-picker-group').forEach((d) => {
+      bodyEl.querySelectorAll<HTMLDetailsElement>('details.kt-picker-group').forEach((d) => {
         const label = d.dataset.groupLabel;
 
         if (label !== undefined) {
@@ -294,60 +300,112 @@ export class GroupedPicker {
         }
       });
     }
+  }
+
+  private buildGroupEl_(group: PickerGroup, opts: PickerGroup['options'], query: string, selectedSet: Set<string>): HTMLDetailsElement {
+    // An unlabeled group is a plain div: a <details> without a <summary> makes the browser draw a stray "Details"
+    // disclosure heading above its buttons (#105).
+    const details = document.createElement(group.label ? 'details' : 'div') as HTMLDetailsElement;
+
+    details.className = 'kt-picker-group';
+    if (group.label) {
+      // Collapsed by default; a search or the group holding the current choice opens it.
+      details.dataset.groupLabel = group.label;
+      details.open = query !== '' || (this.groupOpen_.get(group.label) ?? opts.some((o) => selectedSet.has(o.value)));
+      const summary = document.createElement('summary');
+
+      summary.textContent = `${group.label} (${opts.length})`;
+      details.appendChild(summary);
+    }
+    for (const o of opts) {
+      details.appendChild(this.buildItemButton_(o, selectedSet));
+    }
+
+    return details;
+  }
+
+  private buildItemButton_(o: PickerGroup['options'][number], selectedSet: Set<string>): HTMLButtonElement {
+    const btn = document.createElement('button');
+
+    btn.type = 'button';
+    btn.className = 'kt-picker-item';
+    btn.dataset.pickerValue = o.value;
+    btn.textContent = o.text;
+    if (selectedSet.has(o.value)) {
+      btn.classList.add('kt-picker-item-selected');
+      btn.setAttribute(this.options_.multiple ? 'aria-pressed' : 'aria-current', 'true');
+    } else if (this.options_.multiple) {
+      btn.setAttribute('aria-pressed', 'false');
+    }
+
+    return btn;
+  }
+
+  private getSelectedSet_(): Set<string> {
+    return new Set(this.options_.multiple ? Array.from(this.select_.selectedOptions).map((o) => o.value) : [this.select_.value]);
+  }
+
+  private buildEmptyEl_(): HTMLDivElement {
+    const empty = document.createElement('div');
+
+    empty.className = 'kt-picker-empty';
+    empty.textContent = this.options_.noResultsText ?? '';
+
+    return empty;
+  }
+
+  private render_(): void {
+    if (!this.bodyEl_) {
+      return;
+    }
+    const query = (this.searchEl_?.value ?? '').trim().toLowerCase();
+    const prevScroll = this.bodyEl_.scrollTop;
+
+    this.rememberGroupOpenState_(this.bodyEl_);
     this.lastQuery_ = query;
-    const selectedSet = new Set(this.options_.multiple ? Array.from(this.select_.selectedOptions).map((o) => o.value) : [this.select_.value]);
+    const selectedSet = this.getSelectedSet_();
     const frag = document.createDocumentFragment();
     let shown = 0;
 
     for (const group of this.groups_) {
-      const groupMatches = query !== '' && group.label.toLowerCase().includes(query);
-      const opts = query === '' || groupMatches ? group.options : group.options.filter((o) => o.text.toLowerCase().includes(query));
+      const opts = filterGroupOptions_(group, query);
 
       if (opts.length === 0) {
         continue;
       }
       shown += opts.length;
 
-      // An unlabeled group is a plain div: a <details> without a <summary> makes the browser draw a stray "Details"
-      // disclosure heading above its buttons (#105).
-      const details = document.createElement(group.label ? 'details' : 'div') as HTMLDetailsElement;
+      const details = this.buildGroupEl_(group, opts, query, selectedSet);
 
-      details.className = 'kt-picker-group';
-      if (group.label) {
-        // Collapsed by default; a search or the group holding the current choice opens it.
-        details.dataset.groupLabel = group.label;
-        details.open = query !== '' || (this.groupOpen_.get(group.label) ?? opts.some((o) => selectedSet.has(o.value)));
-        const summary = document.createElement('summary');
-
-        summary.textContent = `${group.label} (${opts.length})`;
-        details.appendChild(summary);
-      }
-      for (const o of opts) {
-        const btn = document.createElement('button');
-
-        btn.type = 'button';
-        btn.className = 'kt-picker-item';
-        btn.dataset.pickerValue = o.value;
-        btn.textContent = o.text;
-        if (selectedSet.has(o.value)) {
-          btn.classList.add('kt-picker-item-selected');
-          btn.setAttribute(this.options_.multiple ? 'aria-pressed' : 'aria-current', 'true');
-        } else if (this.options_.multiple) {
-          btn.setAttribute('aria-pressed', 'false');
-        }
-        details.appendChild(btn);
-      }
       frag.appendChild(details);
     }
 
     if (shown === 0) {
-      const empty = document.createElement('div');
-
-      empty.className = 'kt-picker-empty';
-      empty.textContent = this.options_.noResultsText ?? '';
-      frag.appendChild(empty);
+      frag.appendChild(this.buildEmptyEl_());
     }
     this.bodyEl_.replaceChildren(frag);
     this.bodyEl_.scrollTop = prevScroll;
   }
+}
+
+/** Next focus index for Arrow/Home/End over `count` stops, or null when the key does not move focus. */
+function nextFocusIndex_(key: string, cur: number, count: number): number | null {
+  if (key === 'ArrowDown') {
+    return Math.min(count - 1, cur + 1);
+  }
+  if (key === 'ArrowUp') {
+    return Math.max(0, cur - 1);
+  }
+  if (cur > 0) {
+    // Home/End move within the list only (the search box keeps its caret keys).
+    return key === 'Home' ? 1 : count - 1;
+  }
+
+  return null;
+}
+
+function filterGroupOptions_(group: PickerGroup, query: string): PickerGroup['options'] {
+  const groupMatches = query !== '' && group.label.toLowerCase().includes(query);
+
+  return query === '' || groupMatches ? group.options : group.options.filter((o) => o.text.toLowerCase().includes(query));
 }

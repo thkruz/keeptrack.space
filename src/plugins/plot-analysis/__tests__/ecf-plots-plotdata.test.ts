@@ -1,10 +1,13 @@
 /* eslint-disable dot-notation */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { EcfPlot } from '@app/plugins/plot-analysis/ecf-plots';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import * as echarts from 'echarts';
 import { vi } from 'vitest';
@@ -43,9 +46,9 @@ describe('EcfPlot getPlotData / createPlot', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('a lone selected satellite is plotted once (no duplicate series)', () => {
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
     // lastSelectedSat() tracks the current primary; it must not add a second copy.
-    p().selectSatManager_.lastSelectedSat(0);
+    SatSelection.getInstance().lastSelected(0);
 
     const data = plugin.getPlotData();
 
@@ -55,9 +58,9 @@ describe('EcfPlot getPlotData / createPlot', () => {
   });
 
   it('adds a second series only for a secondary that is a different object', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySatObj = otherSat;
-    p().selectSatManager_.lastSelectedSat(0);
+    SatSelection.getInstance().selectedSat = 0;
+    mockSelection({ secondarySatObj: otherSat });
+    SatSelection.getInstance().lastSelected(0);
 
     const data = plugin.getPlotData();
 
@@ -65,16 +68,14 @@ describe('EcfPlot getPlotData / createPlot', () => {
   });
 
   it('skips a secondary that is the primary itself', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySatObj = fakeSat;
-
+    SatSelection.getInstance().selectedSat = 0;
+    mockSelection({ secondarySatObj: fakeSat });
     expect(plugin.getPlotData()).toHaveLength(1);
   });
 
   it('labels each sample with its time over one period of that satellite', () => {
-    p().selectSatManager_.selectedSat = 0;
-    p().selectSatManager_.secondarySatObj = otherSat;
-
+    SatSelection.getInstance().selectedSat = 0;
+    mockSelection({ secondarySatObj: otherSat });
     const [primary, secondary] = plugin.getPlotData();
 
     expect(primary.value![0][3]).toBe(new Date(NOW).toISOString());
@@ -84,7 +85,7 @@ describe('EcfPlot getPlotData / createPlot', () => {
 
   it('returns no series when the primary is missing from the catalog', () => {
     vi.mocked(ServiceLocator.getCatalogManager().getObject).mockReturnValue(null as never);
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
 
     expect(plugin.getPlotData()).toEqual([]);
   });
@@ -107,7 +108,7 @@ describe('EcfPlot getPlotData / createPlot', () => {
     });
 
     it('redraws when a new primary is selected', () => {
-      p().selectSatManager_.selectedSat = 0;
+      SatSelection.getInstance().selectedSat = 0;
       const spy = vi.spyOn(plugin, 'createPlot');
 
       EventBus.getInstance().emit(EventBusEvent.selectSatData, fakeSat as never, 0);
@@ -116,10 +117,10 @@ describe('EcfPlot getPlotData / createPlot', () => {
     });
 
     it('redraws when the secondary changes', () => {
-      p().selectSatManager_.selectedSat = 0;
+      SatSelection.getInstance().selectedSat = 0;
       const spy = vi.spyOn(plugin, 'createPlot');
 
-      p().selectSatManager_.secondarySatObj = otherSat;
+      mockSelection({ secondarySatObj: otherSat });
       EventBus.getInstance().emit(EventBusEvent.setSecondarySat, otherSat as never, 7);
 
       expect(spy).toHaveBeenCalledTimes(1);
@@ -130,11 +131,11 @@ describe('EcfPlot getPlotData / createPlot', () => {
       const spy = vi.spyOn(plugin, 'createPlot');
 
       p().isMenuButtonActive = false;
-      p().selectSatManager_.selectedSat = 0;
+      SatSelection.getInstance().selectedSat = 0;
       EventBus.getInstance().emit(EventBusEvent.selectSatData, fakeSat as never, 0);
 
       p().isMenuButtonActive = true;
-      p().selectSatManager_.selectedSat = -1;
+      SatSelection.getInstance().selectedSat = -1;
       EventBus.getInstance().emit(EventBusEvent.selectSatData, undefined as never, undefined as never);
 
       expect(spy).not.toHaveBeenCalled();
@@ -142,7 +143,7 @@ describe('EcfPlot getPlotData / createPlot', () => {
   });
 
   it('renders the chart via echarts and exercises the tooltip formatter', () => {
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
     const chartDom = document.createElement('div');
 
     plugin.createPlot(plugin.getPlotData(), chartDom);
@@ -158,7 +159,7 @@ describe('EcfPlot getPlotData / createPlot', () => {
   });
 
   it('disposes the previous chart before re-initializing', () => {
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
     const chartDom = document.createElement('div');
 
     plugin.createPlot(plugin.getPlotData(), chartDom);
@@ -178,7 +179,7 @@ describe('EcfPlot getPlotData / createPlot', () => {
   });
 
   it('bottomIconCallback re-plots while the menu is active', () => {
-    p().selectSatManager_.selectedSat = 0;
+    SatSelection.getInstance().selectedSat = 0;
     const canvas = document.createElement('div');
 
     canvas.id = plugin.plotCanvasId;

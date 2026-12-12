@@ -19,21 +19,24 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  FeatureProviders,
+  type IBottomIconConfig,
+  IconPlacement,
+  KeepTrackPlugin,
+  MenuMode,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import fencePng from '@public/img/icons/fence.png';
-import { SensorFov } from '../sensor-fov/sensor-fov';
-import { SensorListPlugin } from '../sensor-list/sensor-list';
 
 export class SensorSurvFence extends KeepTrackPlugin {
   readonly id = 'SensorSurvFence';
-  dependencies_: string[] = [SensorListPlugin.name];
+  dependencies_: string[] = ['SensorListPlugin'];
+  optionalDependencies_ = ['SensorFov'];
 
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
@@ -57,6 +60,11 @@ export class SensorSurvFence extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+
+    FeatureProviders.setSurveillanceFence({
+      isActive: () => this.isMenuButtonActive,
+      disable: () => this.disableSurvView(),
+    });
 
     EventBus.getInstance().on(EventBusEvent.sensorDotSelected, this.enableIfSensorSelected.bind(this));
 
@@ -87,7 +95,14 @@ export class SensorSurvFence extends KeepTrackPlugin {
   }
 
   private enableSurvView_() {
-    PluginRegistry.getPlugin(SensorFov)?.setBottomIconToUnselected();
+    this.optionalPlugin_('SensorFov')?.setBottomIconToUnselected();
     this.setBottomIconToSelected();
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SensorSurvFence: SensorSurvFence;
   }
 }

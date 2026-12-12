@@ -7,8 +7,9 @@
   /* Value from style.common.css */
 
   /* Functional Colors (via filter) */
-  --filter-icon-blue: hue-rotate(163deg) brightness(0.7) saturate(4);
-  --filter-icon-blue-hover: hue-rotate(163deg) brightness(0.85) saturate(4);
+  /* Icons rest neutral; red is kept for active and primary controls. */
+  --filter-icon-blue: brightness(0) invert(0.82);
+  --filter-icon-blue-hover: brightness(0) invert(1);
   --filter-icon-error-hover: invert(52%) sepia(130%) saturate(7323%) hue-rotate(353deg) brightness(120%) contrast(86%);
 
   /* Text Colors */

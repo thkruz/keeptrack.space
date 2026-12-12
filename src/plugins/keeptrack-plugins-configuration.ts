@@ -44,6 +44,7 @@ export type KeepTrackPluginsConfiguration = {
   SoundManager?: PluginConfiguration;
   SoundToggle?: PluginConfiguration;
   EarthAtmosphere?: PluginConfiguration;
+  TiledEarth?: PluginConfiguration;
   SensorListPlugin?: PluginConfiguration;
   SensorInfoPlugin?: PluginConfiguration;
   CustomSensorPlugin?: PluginConfiguration;
@@ -65,6 +66,7 @@ export type KeepTrackPluginsConfiguration = {
   SeismicActivityPlugin?: PluginConfiguration;
   AuroraPlugin?: PluginConfiguration;
   NaturalEventsPlugin?: PluginConfiguration;
+  SantaTrackerPlugin?: PluginConfiguration;
   FindSatPlugin?: PluginConfiguration;
   ProximityOps?: PluginConfiguration;
   OrbitReferences?: PluginConfiguration;
@@ -103,6 +105,11 @@ export type KeepTrackPluginsConfiguration = {
   NightToggle?: PluginConfiguration;
   OpticalSimulation?: PluginConfiguration;
   GraticuleToggle?: PluginConfiguration;
+  StatusBar?: PluginConfiguration;
+  NotificationHistory?: PluginConfiguration;
+  ThemeSwitcher?: PluginConfiguration;
+  Layouts?: PluginConfiguration;
+  ShortcutEditor?: PluginConfiguration;
   TerminatorToggle?: PluginConfiguration;
   ResetToStart?: PluginConfiguration;
   OfflineBundle?: PluginConfiguration;

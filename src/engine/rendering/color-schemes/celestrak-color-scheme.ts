@@ -1,14 +1,14 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@app/engine/ootk/src/main';
 import { html } from '@app/engine/utils/development/formatter';
 import { hideEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
 import { legendLabel } from './legend-label';
-
 export interface CelestrakColorSchemeColorMap extends ColorSchemeColorMap {
   celestrakDefaultRocketBody: rgbaArray;
   celestrakDefaultDebris: rgbaArray;

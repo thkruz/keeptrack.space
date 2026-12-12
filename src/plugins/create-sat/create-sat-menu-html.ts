@@ -6,8 +6,8 @@
  * are the contract the plugin's event wiring and tests depend on, so keep them
  * stable when editing the markup.
  */
-import { html } from '@app/engine/utils/development/formatter';
-import { t7e } from '@app/locales/keys';
+
+import { html, t7e } from '@keeptrack/plugin-api';
 import { ORBIT_PRESETS } from './create-sat-orbits';
 
 type T7eKey = Parameters<typeof t7e>[0];

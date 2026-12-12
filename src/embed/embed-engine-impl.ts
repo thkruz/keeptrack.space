@@ -6,19 +6,19 @@
  *  - the engine snap-to-sat resets the camera standoff, so camera writes are re-asserted after a delay
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { userActionGate } from '@app/engine/core/user-action-gate';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import type { Line } from '@app/engine/rendering/line-manager/line';
 import { SensorMarkerLine } from '@app/engine/rendering/line-manager/sensor-marker-line';
 import { SurfaceLine } from '@app/engine/rendering/line-manager/surface-line';
 import type { ExtraLabelSpec } from '@app/engine/rendering/sat-label-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { SatLabelMode } from '@app/settings/ui-settings';
 import { type Degrees, eci2lla, type Kilometers, type Satellite, Sgp4, SpaceObjectType, ZoomValue } from '@ootk/src/main';
@@ -201,6 +201,8 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       }
     }
     cat.seedDotPositions(items.map((i) => i.id));
+    // The edit renamed satellites in place and the colour estimators read the name.
+    this.notifyObjectsChanged();
   }
 
   releaseSlots(ids: number[]): void {
@@ -243,6 +245,8 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       obj.name = tle.name;
     }
     cat.seedDotPosition(id);
+    // The edit renamed the satellite in place and the colour estimators read the name.
+    this.notifyObjectsChanged();
   }
 
   releaseSlot(id: number): void {
@@ -263,6 +267,21 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
 
   // ---- Camera -------------------------------------------------------------
 
+  /** Writes the camera distance to the camera state, widening the min/max clamps first. */
+  private applyCameraDistance_(state: ReturnType<typeof ServiceLocator.getMainCamera>['state'], distanceKm: number): void {
+    // Widen the clamps first: the camDistBuffer setter clamps against them
+    if (typeof state.maxDistanceFromTarget === 'number' && state.maxDistanceFromTarget < distanceKm) {
+      state.maxDistanceFromTarget = distanceKm as never;
+    }
+    if (typeof state.minDistanceFromTarget === 'number' && state.minDistanceFromTarget > distanceKm) {
+      state.minDistanceFromTarget = distanceKm as never;
+    }
+    state.isZoomIn = distanceKm < state.camDistBuffer;
+    state.camDistBuffer = distanceKm as never;
+    // While snapped on a satellite the engine converts camDistBuffer to zoom every frame
+    state.camZoomSnappedOnSat = true;
+  }
+
   setCamera(mode: EmbedCameraMode | undefined, distanceKm: number | undefined, view?: { center?: EmbedLatLon; zoom?: number }): void {
     const apply = (): void => {
       const cam = ServiceLocator.getMainCamera();
@@ -274,19 +293,7 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       if (typeof distanceKm !== 'number') {
         return;
       }
-      const state = cam.state;
-
-      // Widen the clamps first: the camDistBuffer setter clamps against them
-      if (typeof state.maxDistanceFromTarget === 'number' && state.maxDistanceFromTarget < distanceKm) {
-        state.maxDistanceFromTarget = distanceKm as never;
-      }
-      if (typeof state.minDistanceFromTarget === 'number' && state.minDistanceFromTarget > distanceKm) {
-        state.minDistanceFromTarget = distanceKm as never;
-      }
-      state.isZoomIn = distanceKm < state.camDistBuffer;
-      state.camDistBuffer = distanceKm as never;
-      // While snapped on a satellite the engine converts camDistBuffer to zoom every frame
-      state.camZoomSnappedOnSat = true;
+      this.applyCameraDistance_(cam.state, distanceKm);
     };
 
     for (const t of this.cameraTimers_) {

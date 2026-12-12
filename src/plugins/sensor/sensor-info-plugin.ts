@@ -1,24 +1,41 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { LineManager } from '@app/engine/rendering/line-manager';
-import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
-import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { t7e } from '@app/locales/keys';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  showEl,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './sensor-info.css';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
 const b = (key: string): string => t7e(`plugins.SensorInfoPlugin.buttons.${key}` as Parameters<typeof t7e>[0]);
+
+const SENSOR_INFO_IDS_ = [
+  'sensor-latitude',
+  'sensor-longitude',
+  'sensor-minazimuth',
+  'sensor-maxazimuth',
+  'sensor-minelevation',
+  'sensor-maxelevation',
+  'sensor-minrange',
+  'sensor-maxrange',
+  'sensor-band',
+  'sensor-beamwidth',
+];
 
 export class SensorInfoPlugin extends KeepTrackPlugin {
   readonly id = 'SensorInfoPlugin';
@@ -27,7 +44,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
   bottomIconCallback: () => void = () => {
     this.getSensorInfo();
-    this.checkIfLinesVisible_(ServiceLocator.getLineManager());
+    this.checkIfLinesVisible_(keepTrackApi.getLineManager());
   };
 
   menuMode: MenuMode[] = [MenuMode.SENSORS, MenuMode.ALL];
@@ -117,7 +134,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
   };
 
   private isSunLineVisible_ = false;
-  private isMonnLineVisible_ = false;
+  private isMoonLineVisible_ = false;
 
   getHelpConfig(): IHelpConfig {
     return {
@@ -191,7 +208,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
     }
 
-    this.isMonnLineVisible_ = lineManager.lines.some((line) => {
+    this.isMoonLineVisible_ = lineManager.lines.some((line) => {
       if (line instanceof SensorToMoonLine) {
         return true;
       }
@@ -200,12 +217,12 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     });
 
     if (moonButtonElement) {
-      if (this.isMonnLineVisible_) {
+      if (this.isMoonLineVisible_) {
         SensorInfoPlugin.setActionLabel_(moonButtonElement, b('removeLineToMoon'));
-        this.isMonnLineVisible_ = true;
+        this.isMoonLineVisible_ = true;
       } else {
         SensorInfoPlugin.setActionLabel_(moonButtonElement, b('addLineToMoon'));
-        this.isMonnLineVisible_ = false;
+        this.isMoonLineVisible_ = false;
       }
     }
   }
@@ -218,34 +235,36 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         return;
       }
 
-      if (this.isMonnLineVisible_) {
-        const lineManager = ServiceLocator.getLineManager();
+      if (this.isMoonLineVisible_) {
+        const lineManager = keepTrackApi.getLineManager();
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToMoonLine) {
             line.isGarbage = true;
 
             SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('addLineToMoon'));
-            this.isMonnLineVisible_ = false;
-            ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+            this.isMoonLineVisible_ = false;
+            keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
 
             return;
           }
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = ServiceLocator.getSensorManager().currentSensors;
+        const sensors = keepTrackApi.getSensorManager().currentSensors;
 
         if (sensors.length !== 1) {
-          ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+          keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+
+          return;
         }
 
-        keepTrackApi.getLineManager().createSensorToMoon(ServiceLocator.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToMoon(keepTrackApi.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('removeLineToMoon'));
-        this.isMonnLineVisible_ = true;
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        this.isMoonLineVisible_ = true;
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       }
     });
   }
@@ -259,32 +278,34 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
 
       if (this.isSunLineVisible_) {
-        const lineManager = ServiceLocator.getLineManager();
+        const lineManager = keepTrackApi.getLineManager();
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToSunLine) {
             line.isGarbage = true;
             SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('addLineToSun'));
             this.isSunLineVisible_ = false;
-            ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+            keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
 
             return;
           }
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = ServiceLocator.getSensorManager().currentSensors;
+        const sensors = keepTrackApi.getSensorManager().currentSensors;
 
         if (sensors.length !== 1) {
-          ServiceLocator.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+          keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+
+          return;
         }
 
-        keepTrackApi.getLineManager().createSensorToSun(ServiceLocator.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToSun(keepTrackApi.getSensorManager().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('removeLineToSun'));
         this.isSunLineVisible_ = true;
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       }
     });
   }
@@ -294,63 +315,88 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const firstSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const firstSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     if (!firstSensor) {
       return;
     }
 
-    const sensorLatitudeElement = getEl('sensor-latitude');
-    const sensorLongitudeElement = getEl('sensor-longitude');
-    const sensorMinAzimuthElement = getEl('sensor-minazimuth');
-    const sensorMaxAzimuthElement = getEl('sensor-maxazimuth');
-    const sensorMinElevationElement = getEl('sensor-minelevation');
-    const sensorMaxElevationElement = getEl('sensor-maxelevation');
-    const sensorMinRangeElement = getEl('sensor-minrange');
-    const sensorMaxRangeElement = getEl('sensor-maxrange');
-    const sensorBandElement = getEl('sensor-band');
-    const beamwidthElement = getEl('sensor-beamwidth');
+    const els = SensorInfoPlugin.getInfoElements_();
 
-    if (
-      !sensorLatitudeElement ||
-      !sensorLongitudeElement ||
-      !sensorMinAzimuthElement ||
-      !sensorMaxAzimuthElement ||
-      !sensorMinElevationElement ||
-      !sensorMaxElevationElement ||
-      !sensorMinRangeElement ||
-      !sensorMaxRangeElement ||
-      !sensorBandElement ||
-      !beamwidthElement
-    ) {
+    if (!els) {
       return;
     }
 
-    sensorLatitudeElement.innerHTML = firstSensor.lat > 0 ? `${firstSensor.lat.toFixed(2)}° N` : `${Math.abs(firstSensor.lat).toFixed(2)}° S`;
-    sensorLongitudeElement.innerHTML = firstSensor.lon > 0 ? `${firstSensor.lon.toFixed(2)}° E` : `${Math.abs(firstSensor.lon).toFixed(2)}° W`;
-    sensorMinAzimuthElement.innerHTML = `${firstSensor.minAz.toFixed(1).toString()}°`;
-    sensorMaxAzimuthElement.innerHTML = `${firstSensor.maxAz.toFixed(1).toString()}°`;
-    sensorMinElevationElement.innerHTML = `${firstSensor.minEl.toFixed(1).toString()}°`;
-    sensorMaxElevationElement.innerHTML = `${firstSensor.maxEl.toFixed(1).toString()}°`;
-    sensorMinRangeElement.innerHTML = `${firstSensor.minRng.toFixed(1).toString()} km`;
-    sensorMaxRangeElement.innerHTML = `${firstSensor.maxRng.toFixed(1).toString()} km`;
-    if (firstSensor.type === SpaceObjectType.OPTICAL || firstSensor.type === SpaceObjectType.OBSERVER) {
-      hideEl(sensorBandElement?.parentElement ?? '');
-      hideEl(beamwidthElement?.parentElement ?? '');
-    } else {
-      showEl(sensorBandElement?.parentElement ?? '');
-      sensorBandElement.innerHTML = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
-
-      if (firstSensor instanceof DetailedSensor) {
-        showEl(beamwidthElement?.parentElement ?? '');
-        beamwidthElement.innerHTML = firstSensor.beamwidth ? `${firstSensor.beamwidth.toFixed(1).toString()}°` : l('unknown');
-      } else {
-        hideEl(beamwidthElement?.parentElement ?? '');
-      }
-    }
+    SensorInfoPlugin.writeGeometry_(els, firstSensor);
+    SensorInfoPlugin.writeBand_(els.sensorBandElement, els.beamwidthElement, firstSensor);
 
     SensorInfoPlugin.updateMaskRow_(firstSensor);
     SensorInfoPlugin.updateSourceRow_(firstSensor);
+  }
+
+  private static getInfoElements_() {
+    const found = SENSOR_INFO_IDS_.map((id) => getEl(id));
+
+    if (found.some((el) => !el)) {
+      return null;
+    }
+
+    const [
+      sensorLatitudeElement,
+      sensorLongitudeElement,
+      sensorMinAzimuthElement,
+      sensorMaxAzimuthElement,
+      sensorMinElevationElement,
+      sensorMaxElevationElement,
+      sensorMinRangeElement,
+      sensorMaxRangeElement,
+      sensorBandElement,
+      beamwidthElement,
+    ] = found as HTMLElement[];
+
+    return {
+      sensorLatitudeElement,
+      sensorLongitudeElement,
+      sensorMinAzimuthElement,
+      sensorMaxAzimuthElement,
+      sensorMinElevationElement,
+      sensorMaxElevationElement,
+      sensorMinRangeElement,
+      sensorMaxRangeElement,
+      sensorBandElement,
+      beamwidthElement,
+    };
+  }
+
+  private static writeGeometry_(els: NonNullable<ReturnType<typeof SensorInfoPlugin.getInfoElements_>>, firstSensor: DetailedSensor): void {
+    els.sensorLatitudeElement.innerHTML = firstSensor.lat > 0 ? `${firstSensor.lat.toFixed(2)}° N` : `${Math.abs(firstSensor.lat).toFixed(2)}° S`;
+    els.sensorLongitudeElement.innerHTML = firstSensor.lon > 0 ? `${firstSensor.lon.toFixed(2)}° E` : `${Math.abs(firstSensor.lon).toFixed(2)}° W`;
+    els.sensorMinAzimuthElement.innerHTML = `${firstSensor.minAz.toFixed(1).toString()}°`;
+    els.sensorMaxAzimuthElement.innerHTML = `${firstSensor.maxAz.toFixed(1).toString()}°`;
+    els.sensorMinElevationElement.innerHTML = `${firstSensor.minEl.toFixed(1).toString()}°`;
+    els.sensorMaxElevationElement.innerHTML = `${firstSensor.maxEl.toFixed(1).toString()}°`;
+    els.sensorMinRangeElement.innerHTML = `${firstSensor.minRng.toFixed(1).toString()} km`;
+    els.sensorMaxRangeElement.innerHTML = `${firstSensor.maxRng.toFixed(1).toString()} km`;
+  }
+
+  private static writeBand_(sensorBandElement: HTMLElement, beamwidthElement: HTMLElement, firstSensor: DetailedSensor): void {
+    if (firstSensor.type === SpaceObjectType.OPTICAL || firstSensor.type === SpaceObjectType.OBSERVER) {
+      hideEl(sensorBandElement.parentElement ?? '');
+      hideEl(beamwidthElement.parentElement ?? '');
+    } else {
+      showEl(sensorBandElement.parentElement ?? '');
+      sensorBandElement.textContent = firstSensor.freqBand ? firstSensor.freqBand : l('unknown');
+      SensorInfoPlugin.writeBeamwidth_(beamwidthElement, firstSensor);
+    }
+  }
+
+  private static writeBeamwidth_(beamwidthElement: HTMLElement, firstSensor: DetailedSensor): void {
+    if (firstSensor instanceof DetailedSensor) {
+      showEl(beamwidthElement.parentElement ?? '');
+      beamwidthElement.innerHTML = firstSensor.beamwidth ? `${firstSensor.beamwidth.toFixed(1).toString()}°` : l('unknown');
+    } else {
+      hideEl(beamwidthElement.parentElement ?? '');
+    }
   }
 
   /** "Horizon Mask: N points", shown only when the sensor carries a mask. */
@@ -401,5 +447,12 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       valueEl.appendChild(document.createTextNode(t7e('plugins.SensorInfoPlugin.labels.retrievedOn' as Parameters<typeof t7e>[0], { date: sensor.sourceRetrieved })));
     }
     showEl('sensor-source-row');
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@app/engine/plugins/plugin-api-map' {
+  interface PluginApiMap {
+    SensorInfoPlugin: SensorInfoPlugin;
   }
 }

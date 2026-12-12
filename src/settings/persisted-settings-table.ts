@@ -1,10 +1,10 @@
+import { t7e } from '@app/engine/locales/keys';
 import type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
 import { AtmosphereSettings, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
-import { t7e } from '@app/locales/keys';
 import { errorManagerInstance } from '../engine/utils/errorManager';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
 import type { SettingsManager } from './settings';
-import { SatLabelMode } from './ui-settings';
+import { SatLabelMode, UI_THEME_IDS } from './ui-settings';
 
 /**
  * One settings-menu-owned setting that round-trips through PersistenceManager.
@@ -26,6 +26,14 @@ export interface PersistedSettingEntry {
 }
 
 const bool = (raw: string): boolean => raw === 'true';
+/** A saved 0..1 number, or the fallback when missing or corrupt. */
+const unit01 = (v: unknown, fallback: number): number => clampedOr_(v, 0, 1, fallback);
+/** A saved number clamped into [min, max], or the fallback when missing or corrupt. */
+function clampedOr_<T extends number | null>(v: unknown, min: number, max: number, fallback: T): number | T {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+/** The saved string when it is one of the allowed values, else null. */
+const oneOfOrNull_ = <T extends string>(v: unknown, allowed: readonly T[]): T | null => (allowed.includes(v as T) ? (v as T) : null);
 
 const heldValues_ = new Map<StorageKey, string>();
 
@@ -137,7 +145,20 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
   },
   {
     key: StorageKey.SETTINGS_HQ_GRAPHICS,
-    serialize: (sm) => JSON.stringify({ oceanGlint: sm.hqOceanGlint, softTerminator: sm.hqSoftTerminator, filmicTonemap: sm.hqFilmicTonemap }),
+    serialize: (sm) =>
+      JSON.stringify({
+        oceanGlint: sm.hqOceanGlint,
+        softTerminator: sm.hqSoftTerminator,
+        filmicTonemap: sm.hqFilmicTonemap,
+        clouds: sm.hqClouds,
+        cloudAmount: sm.hqCloudAmount,
+        cloudEvolution: sm.cloudEvolutionStrength,
+        cloudMaxOpacity: sm.cloudMaxOpacity,
+        cloudLayer2d: sm.cloudLayer2d,
+        cloudLayer2dShadow: sm.cloudLayer2dShadowStrength,
+        cloudLayer2dShading: sm.cloudLayer2dShadingStrength,
+        atmosphere: sm.hqAtmosphere,
+      }),
     deserialize: (sm, raw) => {
       try {
         const v = JSON.parse(raw) as Record<string, unknown>;
@@ -145,6 +166,15 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         sm.hqOceanGlint = v.oceanGlint === true;
         sm.hqSoftTerminator = v.softTerminator === true;
         sm.hqFilmicTonemap = v.filmicTonemap === true;
+        sm.hqClouds = oneOfOrNull_(v.clouds, ['painted', 'volumetric'] as const);
+        sm.hqCloudAmount = clampedOr_(v.cloudAmount, 0, 1, null);
+        sm.cloudEvolutionStrength = unit01(v.cloudEvolution, 0.5);
+        // Same range as CLOUD_MAX_OPACITY in cloud-visibility.ts.
+        sm.cloudMaxOpacity = clampedOr_(v.cloudMaxOpacity, 0.3, 1, 0.95);
+        sm.cloudLayer2d = v.cloudLayer2d !== false;
+        sm.cloudLayer2dShadowStrength = unit01(v.cloudLayer2dShadow, 0.5);
+        sm.cloudLayer2dShadingStrength = unit01(v.cloudLayer2dShading, 1);
+        sm.hqAtmosphere = oneOfOrNull_(v.atmosphere, ['shell', 'scattering'] as const);
       } catch {
         // Corrupt value: keep the defaults (all off).
       }
@@ -187,6 +217,13 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
     serialize: (sm) => String(sm.isShowEpochAge),
     deserialize: (sm, raw) => {
       sm.isShowEpochAge = bool(raw);
+    },
+  },
+  {
+    key: StorageKey.SETTINGS_THEME,
+    serialize: (sm) => sm.theme,
+    deserialize: (sm, raw) => {
+      sm.theme = oneOfOrNull_(raw, UI_THEME_IDS) ?? 'graphite';
     },
   },
   {

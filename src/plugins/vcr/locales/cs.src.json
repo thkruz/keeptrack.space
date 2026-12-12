@@ -6,6 +6,8 @@
     "clickToResume": "Klikněte pro obnovení",
     "endOfScenario": "Nelze přehrát: Čas simulace je na konci scénáře.",
     "clickToRewind": "Klikněte pro přetočení zpět",
-    "clickToFastForward": "Klikněte pro přetočení vpřed"
+    "clickToFastForward": "Klikněte pro přetočení vpřed",
+    "cmdFastForward": "Rychle vpřed",
+    "cmdRewind": "Přetočit čas zpět"
   }
 }

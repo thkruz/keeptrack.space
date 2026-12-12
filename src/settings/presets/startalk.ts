@@ -1,13 +1,12 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
-import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { currentKeepTrack } from '@app/keeptrack-instance';
 import { Degrees, Kilometers, Milliseconds } from '@ootk/src/main';
 import { getEl, hideEl, setInnerHtml } from '../../engine/utils/get-el';
 import { lat2pitch, lon2yaw } from '../../engine/utils/transforms';
-import { TimeMachine } from '../../plugins/time-machine/time-machine';
 import { SettingsManager } from '../settings';
 import { buildTimeMachineOverlay } from './time-machine-overlay';
 
@@ -89,7 +88,7 @@ export const starTalk = (settingsManager: SettingsManager) => {
     const textOverlay = document.createElement('div');
 
     textOverlay.id = 'textOverlay';
-    KeepTrack.getInstance().containerRoot.appendChild(textOverlay);
+    currentKeepTrack!.containerRoot.appendChild(textOverlay);
 
     // Update CSS
     const toastCss = `
@@ -129,9 +128,9 @@ export const starTalk = (settingsManager: SettingsManager) => {
     settingsManager.loopTimeMachine = true; // Loop through the years
 
     const startTimeMachine = () => {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1); // Deselect Any Satellites
+      FocusTarget.getInstance().requestSelect(-1); // Deselect Any Satellites
       setTimeout(() => {
-        PluginRegistry.getPlugin(TimeMachine)!.historyOfSatellitesPlay(); // Start Time Machine
+        PluginRegistry.getPluginById('TimeMachine')!.historyOfSatellitesPlay(); // Start Time Machine
         ServiceLocator.getMainCamera().state.zoomTarget = 1; // Reset Zoom to Default
         ServiceLocator.getMainCamera().camSnap(lat2pitch(DEFAULT_LATITUDE), lon2yaw(DEFAULT_LONGITUDE, new Date())); // Reset Camera to Default
       }, 100);
@@ -156,16 +155,16 @@ export const starTalk = (settingsManager: SettingsManager) => {
       setInterval(() => {
         if (Date.now() - settingsManager.lastInteractionTime > RESTART_ROTATE_TIME * 1000) {
           // If Time Machine is Off
-          if (!PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning) {
+          if (!PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning) {
             startTimeMachine();
-          } else if (PluginRegistry.getPlugin(TimeMachine)!.historyOfSatellitesRunCount >= 67) {
+          } else if (PluginRegistry.getPluginById('TimeMachine')!.historyOfSatellitesRunCount >= 67) {
             setTimeout(() => {
               startTimeMachine();
             }, settingsManager.timeMachineDelay);
           }
           // If Time Machine is Running
-        } else if (PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning) {
-          PluginRegistry.getPlugin(TimeMachine)!.isTimeMachineRunning = false; // Stop Time Machine
+        } else if (PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning) {
+          PluginRegistry.getPluginById('TimeMachine')!.isTimeMachineRunning = false; // Stop Time Machine
 
           settingsManager.colors.transparent = ServiceLocator.getOrbitManager().tempTransColor;
 

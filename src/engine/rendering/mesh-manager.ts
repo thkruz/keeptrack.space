@@ -1,15 +1,16 @@
-import { FLAG_ATLAS_PATH, type FlagSource, flagAtlasRect, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { Layout, Mesh } from 'webgl-obj-loader';
-import { MissileObject } from '../../app/data/catalog-manager/MissileObject';
-import { SplashScreen } from '../../app/ui/splash-screen';
+import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
+import { EventBus } from '../events/event-bus';
+import { EventBusEvent } from '../events/event-bus-events';
 import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
@@ -17,11 +18,11 @@ import { OcclusionProgram } from './draw-manager/post-processing';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
+import { computeEarthshine, type EarthshineResult } from './mesh/earthshine';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
 import type { MeshBounds } from './mesh/mesh-bounds';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { MeshRenderer } from './mesh/mesh-renderer';
-
 export interface Geometry {
   positions: Float32Array;
   normals: Float32Array;
@@ -99,6 +100,8 @@ export class MeshManager {
 
   /** Model-space decal basis, rewritten each frame the flag is drawn (no allocation). */
   readonly decalBasis: DecalBasis = { dir: vec3.create(), u: vec3.create(), v: vec3.create() };
+  /** Model used when no app provider is registered (the generic satellite, as the resolver's own default). */
+  private static readonly DEFAULT_MODEL_ = 'sat2';
   /** Same axis swap Camera.calculatePMatrix appends to the projection: (x, y, z) -> (x, z, -y). */
   private static readonly ECI_TO_GL_VIEW_ = mat4.fromValues(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
   /** ECI_TO_GL_VIEW_ * camMatrix * mvMatrix_ for the frame being drawn. */
@@ -115,7 +118,8 @@ export class MeshManager {
    * means "use earth.lightDirection" (the satellite path).
    */
   lightDirection: vec3 | null = null;
-  private modelResolver_: ModelResolver;
+  /** Earthshine for the current mesh; strength 0 for anything not orbiting Earth. */
+  earthshine: EarthshineResult = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
   private gl_: WebGL2RenderingContext;
@@ -141,7 +145,6 @@ export class MeshManager {
         return;
       }
       this.gl_ = gl;
-      this.modelResolver_ = new ModelResolver();
       this.meshRegistry_ = new MeshRegistry();
       this.meshRenderer_ = new MeshRenderer(this, gl);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
@@ -149,7 +152,7 @@ export class MeshManager {
       settingsManager.selectedColor = [0.0, 0.0, 0.0, 0.0];
 
       // Changes Loading Screen Text
-      SplashScreen.loadStr(SplashScreen.msg.models);
+      EventBus.getInstance().emit(EventBusEvent.loadingStatus, 'models');
 
       this.isReady = true;
     } catch {
@@ -192,6 +195,7 @@ export class MeshManager {
     this.currentMeshObject.id = 0;
     this.setFlag_(null, -1);
     this.currentMeshObject.inSun = 1;
+    this.earthshine = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
     this.currentMeshObject.isRotationStable = false;
 
     // Light the mesh from the sun as seen from the BODY, not from Earth.
@@ -222,7 +226,7 @@ export class MeshManager {
     mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
-  update(selectedDate: Date, sat: Satellite | OemSatellite | MissileObject) {
+  update(selectedDate: Date, sat: Satellite | OemObject | MissileObject) {
     if (!sat.isSatellite() && !sat.isMissile()) {
       return;
     }
@@ -233,14 +237,10 @@ export class MeshManager {
     this.updateModel_(selectedDate, sat);
 
     if (this.currentMeshObject.flag?.objectId !== this.currentMeshObject.id) {
-      this.setFlag_(sat as unknown as FlagSource, this.currentMeshObject.id);
+      this.setFlag_(sat, this.currentMeshObject.id);
     }
 
-    const meshName = this.currentMeshObject.model?.name;
-
-    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
-      this.loadMesh_(meshName);
-    }
+    this.loadCurrentMeshIfNeeded_();
 
     this.fitCameraToModel_(sat);
 
@@ -256,6 +256,7 @@ export class MeshManager {
       y: renderedPos[1],
       z: renderedPos[2],
     };
+    this.earthshine = computeEarthshine(renderedPos, ServiceLocator.getScene().earth.lightDirection, settingsManager.meshEarthshineStrength);
     let drawPosition = [position.x, position.y, position.z] as EciArr3;
 
     // We need to avoid zero values. They break mat4.targetTo
@@ -270,6 +271,22 @@ export class MeshManager {
     this.mvMatrix_ = mat4.create();
     mat4.translate(this.mvMatrix_, this.mvMatrix_, [position.x + worldShift[0], position.y + worldShift[1], position.z + worldShift[2]]);
 
+    this.orientMesh_(sat, drawPosition);
+
+    // Assign the normal matrix the opposite of the this.mvMatrix_
+    this.nMatrix_ = mat3.create();
+    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
+  }
+
+  private loadCurrentMeshIfNeeded_(): void {
+    const meshName = this.currentMeshObject.model?.name;
+
+    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+      this.loadMesh_(meshName);
+    }
+  }
+
+  private orientMesh_(sat: Satellite | OemObject | MissileObject, drawPosition: EciArr3): void {
     if (sat.isMissile()) {
       // A missile is not tumbling debris: point the model's nose along its
       // trajectory so it reads as a vehicle flying its arc.
@@ -277,7 +294,9 @@ export class MeshManager {
     } else if (
       this.currentMeshObject.isRotationStable ||
       (sat.type === SpaceObjectType.PAYLOAD && (sat as Satellite).status === PayloadStatus.OPERATIONAL) ||
-      (sat as OemSatellite).isStable
+      (sat as OemObject).isStable ||
+      // A model a plugin forced (Santa's sleigh) flies upright and nose-forward, never tumbling.
+      FeatureProviders.meshModel?.hasModelOverride?.(sat) === true
     ) {
       // Rotate the Satellite to Face Nadir if needed
       this.updateRotationToNadir_(drawPosition);
@@ -289,6 +308,10 @@ export class MeshManager {
       this.currentMeshObject.rotation.y = (sat as Satellite).inclination;
     }
 
+    this.applyStoredAndManualRotation_();
+  }
+
+  private applyStoredAndManualRotation_(): void {
     if (this.currentMeshObject.rotation?.x) {
       mat4.rotateX(this.mvMatrix_, this.mvMatrix_, this.currentMeshObject.rotation.x * DEG2RAD);
     }
@@ -303,10 +326,6 @@ export class MeshManager {
     mat4.rotateX(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.x * DEG2RAD);
     mat4.rotateY(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.y * DEG2RAD);
     mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.z * DEG2RAD);
-
-    // Assign the normal matrix the opposite of the this.mvMatrix_
-    this.nMatrix_ = mat3.create();
-    mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
   private framedModelKey_ = '';
@@ -316,7 +335,7 @@ export class MeshManager {
    * models (ISS, HST). Once the drawn model's own bounds are known, raise the per-target floor to 3x the model
    * radius and, once per selected object and model, move out to the framing distance if closer.
    */
-  private fitCameraToModel_(sat: Satellite | OemSatellite | MissileObject): void {
+  private fitCameraToModel_(sat: Satellite | OemObject | MissileObject): void {
     const model = this.currentMeshObject.model;
     const radiusKm = model?.bounds?.radius;
 
@@ -436,7 +455,7 @@ export class MeshManager {
       this.currentMeshObject.isRotationStable = false;
 
       if (settingsManager.meshOverride) {
-        if (this.modelResolver_.isRegisteredModel(settingsManager.meshOverride)) {
+        if (FeatureProviders.meshModel?.isRegisteredModel(settingsManager.meshOverride)) {
           this.currentMeshObject.model = this.meshRegistry_.get(settingsManager.meshOverride) ?? {
             id: -1,
             name: settingsManager.meshOverride,
@@ -449,7 +468,7 @@ export class MeshManager {
         settingsManager.meshOverride = null;
       }
 
-      const modelName = this.modelResolver_.resolve(obj);
+      const modelName = FeatureProviders.meshModel?.resolveModel(obj) ?? MeshManager.DEFAULT_MODEL_;
       const resolvedMesh = this.meshRegistry_.get(modelName) ?? {
         id: -1,
         name: modelName,
@@ -465,9 +484,9 @@ export class MeshManager {
    * Resolve and cache the flag cell for the object now in `currentMeshObject` (override, then
    * country, then none). Runs only when the selected object changes.
    */
-  private setFlag_(obj: FlagSource | null, objectId: number): void {
+  private setFlag_(obj: object | null, objectId: number): void {
     const flag = this.currentMeshObject.flag ?? { objectId: -2, enabled: false, cell: new Float32Array(4) };
-    const rect = obj ? flagAtlasRect(resolveFlagKey(obj)) : null;
+    const rect = obj ? (FeatureProviders.meshModel?.flagRect(obj) ?? null) : null;
 
     flag.objectId = objectId;
     flag.enabled = rect !== null;
@@ -508,11 +527,13 @@ export class MeshManager {
   }
 
   private loadFlagAtlas_(): void {
-    if (this.flagAtlasState_ !== 'idle' || !this.gl_) {
+    const atlasPath = FeatureProviders.meshModel?.flagAtlasPath;
+
+    if (this.flagAtlasState_ !== 'idle' || !this.gl_ || !atlasPath) {
       return;
     }
     this.flagAtlasState_ = 'loading';
-    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${FLAG_ATLAS_PATH}`)
+    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
       .then((texture) => {
         this.flagAtlasTexture_ = texture;
         this.flagAtlasState_ = 'ready';

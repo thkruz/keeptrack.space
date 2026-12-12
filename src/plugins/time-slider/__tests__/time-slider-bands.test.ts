@@ -1,20 +1,28 @@
+import * as bandsCore from '@app/app/analysis/slider-bands-core';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import * as bandsCore from '@app/plugins/time-slider/slider-bands-core';
 import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
-vi.mock('@app/plugins/time-slider/slider-bands-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@app/plugins/time-slider/slider-bands-core')>();
+vi.mock('@app/app/analysis/slider-bands-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/app/analysis/slider-bands-core')>();
 
   return { ...actual, bandsToGradient: vi.fn(actual.bandsToGradient) };
+});
+
+// The plugin reads the module through the facade, which is loaded before this mock; overlay it the same way.
+vi.mock('@keeptrack/plugin-api/analysis', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@keeptrack/plugin-api/analysis')>();
+  const core = await import('@app/app/analysis/slider-bands-core');
+
+  return { ...actual, bandsToGradient: core.bandsToGradient };
 });
 
 // Canonical Vallado SGP4 ISS test TLE, epoch 2008-09-20 12:25:40 UTC.
@@ -34,13 +42,13 @@ describe('TimeSlider bands', () => {
     );
 
     selected = null;
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => {
-      if (cls === SelectSatManager) {
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) => {
+      if (cls === 'SelectSatManager') {
         return { primarySatObj: selected } as never;
       }
 
       return { scenario: null } as never;
-    }) as typeof PluginRegistry.getPlugin);
+    }) as typeof PluginRegistry.getPluginById);
 
     const timeManager = ServiceLocator.getTimeManager();
 
@@ -60,6 +68,7 @@ describe('TimeSlider bands', () => {
 
   it('rebuilds once, after the debounce, when a satellite is selected', () => {
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
+    SatSelection.getInstance().primarySatObj = selected;
 
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);
@@ -87,6 +96,7 @@ describe('TimeSlider bands', () => {
 
   it('does not resample when the window and selection are unchanged', () => {
     selected = new Satellite({ id: 0, tle1: TLE1, tle2: TLE2 });
+    SatSelection.getInstance().primarySatObj = selected;
     const sampleSpy = vi.spyOn(TimeSlider, 'sampleEclipse');
 
     EventBus.getInstance().emit(EventBusEvent.selectSatData, selected, 0);

@@ -22,20 +22,24 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { getUnique } from '@app/engine/utils/get-unique';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
-import { Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  getUnique,
+  html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  showLoading,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
+import { Kilometers, Satellite, TemeVec3 } from 'ootk';
 
 export class CloseObjectsPlugin extends KeepTrackPlugin {
   readonly id = 'CloseObjectsPlugin';
@@ -152,7 +156,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   protected findCsoBtnClick_() {
     const searchStr = this.findCloseObjects_();
 
-    ServiceLocator.getUiManager().doSearch(searchStr);
+    keepTrackApi.getUiManager().doSearch(searchStr);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
@@ -186,10 +190,29 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
     return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   }
 
+  /** Back-fills a missing position from the propagator at simulation time. */
+  private static backfillPosition_(sat: Satellite, simTime: Date): void {
+    if (typeof sat.position === 'undefined') {
+      sat.position = <TemeVec3>SatMath.getEci(sat, simTime).position || { x: <Kilometers>0, y: <Kilometers>0, z: <Kilometers>0 };
+    }
+  }
+
+  /** False when any coordinate is NaN or the position is the origin sentinel. */
+  private static hasUsablePosition_(sat: Satellite): boolean {
+    if (isNaN(sat.position.x) || isNaN(sat.position.y) || isNaN(sat.position.z)) {
+      return false;
+    }
+    if (sat.position && typeof sat.position !== 'boolean' && sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
+      return false;
+    }
+
+    return true;
+  }
+
   protected static getValidSats_(): Satellite[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     // Positions come from the cruncher at simulation time; a back-filled position must use the same clock.
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const satList = <Satellite[]>[];
 
     for (let i = 0; i < catalogManager.orbitalSats; i++) {
@@ -199,14 +222,9 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
         continue;
       }
 
-      if (typeof sat.position === 'undefined') {
-        sat.position = <TemeVec3>SatMath.getEci(sat, simTime).position || { x: <Kilometers>0, y: <Kilometers>0, z: <Kilometers>0 };
-      }
+      CloseObjectsPlugin.backfillPosition_(sat, simTime);
 
-      if (isNaN(sat.position.x) || isNaN(sat.position.y) || isNaN(sat.position.z)) {
-        continue;
-      }
-      if (sat.position && typeof sat.position !== 'boolean' && sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
+      if (!CloseObjectsPlugin.hasUsablePosition_(sat)) {
         continue;
       }
 
@@ -270,7 +288,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   protected static getActualCSOs_(csoListUnique: { sat1: Satellite; sat2: Satellite }[], searchRadius: number): string[] {
     const csoStrArr = [] as string[];
     // Phase-1 positions are at simulation time, so the verification epoch uses the simulation clock too.
-    const verifyTime = ServiceLocator.getTimeManager().getOffsetTimeObj(CloseObjectsPlugin.VERIFY_OFFSET_MS);
+    const verifyTime = keepTrackApi.getTimeManager().getOffsetTimeObj(CloseObjectsPlugin.VERIFY_OFFSET_MS);
 
     for (const posCso of csoListUnique) {
       const pos1 = CloseObjectsPlugin.positionAt_(posCso.sat1, verifyTime);

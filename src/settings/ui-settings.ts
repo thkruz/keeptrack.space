@@ -19,12 +19,14 @@
 
 import type { MenuMode } from '@app/engine/core/interfaces';
 import { Milliseconds } from '@app/engine/ootk/src/main';
+import { SatLabelMode } from '../engine/core/leaf-types';
 
-export enum SatLabelMode {
-  OFF = 0,
-  FOV_ONLY = 1,
-  ALL = 2,
-}
+/** Ids of the interface colour themes; each has a token set in public/css/design-tokens.css. */
+export type UiThemeId = 'graphite' | 'light' | 'high-contrast' | 'night-vision' | 'christmas';
+
+export const UI_THEME_IDS: readonly UiThemeId[] = ['graphite', 'light', 'high-contrast', 'night-vision', 'christmas'];
+
+export { SatLabelMode };
 
 /**
  * User Interface and display settings
@@ -44,6 +46,18 @@ export class UiSettings {
    */
   isDisableBottomMenu = false;
   isEmbedMode = false;
+  /**
+   * Show the thin status bar along the bottom of the screen. The user's own choice (right-click the bar,
+   * or the command palette) is saved and wins over this default.
+   */
+  isShowStatusBar = true;
+  /** How many recent toasts the notification history keeps for the session (the status-bar bell panel). */
+  notificationHistoryLimit = 50;
+  /**
+   * Colour theme of the interface (the globe is not themed). Saved with the user's other settings;
+   * the theme-switcher plugin applies it as html[data-kt-theme].
+   */
+  theme: UiThemeId = 'graphite';
 
   // Splash Screen
   /**
@@ -169,7 +183,7 @@ export class UiSettings {
   // Labels
   /**
    * Determines whether or not to show the satellite labels.
-   * @deprecated Use satLabelMode instead. Kept for backward compatibility.
+   * @deprecated Use satLabelMode instead. Kept for backward compatibility. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/694
    */
   isSatLabelModeOn = true;
   /**

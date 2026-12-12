@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "状态栏",
+      "commandPalette": {
+        "hide": "隐藏状态栏",
+        "show": "显示状态栏"
+      },
+      "menu": {
+        "hideBar": "隐藏状态栏"
+      },
+      "items": {
+        "cursor": {
+          "name": "光标位置",
+          "tooltip": "光标处的纬度和经度。点击复制。",
+          "copied": "已复制 {coords}"
+        },
+        "objects": {
+          "name": "对象数量",
+          "tooltip": "已加载目录中的活动对象",
+          "text": "{count} 个对象"
+        },
+        "fps": {
+          "name": "帧率",
+          "tooltip": "每秒绘制的帧数",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

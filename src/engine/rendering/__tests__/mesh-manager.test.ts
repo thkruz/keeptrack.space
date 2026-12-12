@@ -1,3 +1,5 @@
+import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { OcclusionProgram } from '@app/engine/rendering/draw-manager/post-processing';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
@@ -10,6 +12,7 @@ describe('MeshManager', () => {
 
   beforeEach(() => {
     meshManager = new MeshManager();
+    FeatureProviders.setMeshModel(createMeshModelProvider());
   });
 
   it('should not throw when draw is called before init', () => {

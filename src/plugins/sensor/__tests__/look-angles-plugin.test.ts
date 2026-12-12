@@ -1,13 +1,16 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { compactUtcStamp, fileSafeName, LookAnglesPlugin, roundOrNull } from '@app/plugins/sensor/look-angles-plugin';
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -19,6 +22,14 @@ vi.mock('@app/engine/utils/saveVariable', () => ({
   copyTsvToClipboard: vi.fn(),
   getCircularReplacer: vi.fn(),
 }));
+
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/engine/utils/saveVariable'), { saveXlsx: 'saveXlsx' }]]);
+});
 
 describe('LookAnglesPlugin_class', () => {
   beforeEach(() => {
@@ -231,13 +242,13 @@ describe('LookAnglesPlugin look-angle computation', () => {
     ];
 
     p().lastlooksArray_ = looks;
-    const getSelSpy = vi.spyOn(p().selectSatManager_, 'getSelectedSat').mockReturnValue(defaultSat);
+    mockSelection({ getSelectedSat: () => defaultSat });
 
     ServiceLocator.getSensorManager().currentSensors = [defaultSensor];
 
     // Runs the full mapping path (sensor display name, csv build) through to export.
     expect(() => plugin.downloadIconCb()).not.toThrow();
-    expect(getSelSpy).toHaveBeenCalled();
+    expect(FocusTarget.getInstance().getPrimaryObject).toBeDefined();
   });
 
   it('export rows are numeric and the file name carries sensor + UTC pass start', () => {

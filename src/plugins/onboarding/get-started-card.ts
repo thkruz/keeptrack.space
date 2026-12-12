@@ -1,4 +1,4 @@
-import { getEl } from '@app/engine/utils/get-el';
+import { getEl } from '@keeptrack/plugin-api';
 import type { ChecklistMission } from './checklist';
 import type { OnboardingState } from './onboarding-state';
 import { l } from './onboarding-t7e';
@@ -39,7 +39,7 @@ export class GetStartedCard {
 
     const state = this.options_.getState();
 
-    if (state.isCardDismissed || state.status === 'not-started' || state.status === 'in-progress') {
+    if (this.isHidden_(state)) {
       slot.innerHTML = '';
 
       return;
@@ -50,18 +50,30 @@ export class GetStartedCard {
     const percent = missions.length === 0 ? 100 : Math.round((doneCount / missions.length) * 100);
 
     if (percent >= 100) {
-      slot.innerHTML =
-        '<div class="kt-get-started-card kt-get-started-complete">' +
-        `<span class="kt-get-started-title">${l('card.allSet')}</span>` +
-        `<button type="button" class="kt-get-started-dismiss" aria-label="${l('card.dismiss')}">&#x2715;</button>` +
-        '</div>';
-      slot.querySelector('.kt-get-started-dismiss')?.addEventListener('click', () => this.options_.onDismiss());
+      this.renderComplete_(slot);
 
       return;
     }
 
-    const offset = RING_CIRCUMFERENCE * (1 - percent / 100);
-    const rows = missions
+    slot.innerHTML = this.buildCardHtml_(missions, state, percent);
+    this.wireCard_(slot);
+  }
+
+  private isHidden_(state: OnboardingState): boolean {
+    return state.isCardDismissed || state.status === 'not-started' || state.status === 'in-progress';
+  }
+
+  private renderComplete_(slot: HTMLElement): void {
+    slot.innerHTML =
+      '<div class="kt-get-started-card kt-get-started-complete">' +
+      `<span class="kt-get-started-title">${l('card.allSet')}</span>` +
+      `<button type="button" class="kt-get-started-dismiss" aria-label="${l('card.dismiss')}">&#x2715;</button>` +
+      '</div>';
+    slot.querySelector('.kt-get-started-dismiss')?.addEventListener('click', () => this.options_.onDismiss());
+  }
+
+  private buildRowsHtml_(missions: ChecklistMission[], state: OnboardingState): string {
+    return missions
       .map((mission) => {
         const isDone = state.checklist[mission.id] === true;
         const doneClass = isDone ? ' kt-get-started-row-done' : '';
@@ -74,8 +86,13 @@ export class GetStartedCard {
         );
       })
       .join('');
+  }
 
-    slot.innerHTML =
+  private buildCardHtml_(missions: ChecklistMission[], state: OnboardingState, percent: number): string {
+    const offset = RING_CIRCUMFERENCE * (1 - percent / 100);
+    const rows = this.buildRowsHtml_(missions, state);
+
+    return (
       `<div class="kt-get-started-card${this.isExpanded_ ? ' kt-get-started-open' : ''}">` +
       '<div class="kt-get-started-header">' +
       `<span class="kt-get-started-title">${l('card.title')}</span>` +
@@ -91,8 +108,11 @@ export class GetStartedCard {
       `<button type="button" class="kt-get-started-dismiss" aria-label="${l('card.dismiss')}">&#x2715;</button>` +
       '</div>' +
       `<div class="kt-get-started-rows">${rows}</div>` +
-      '</div>';
+      '</div>'
+    );
+  }
 
+  private wireCard_(slot: HTMLElement): void {
     slot.querySelector('.kt-get-started-dismiss')?.addEventListener('click', () => this.options_.onDismiss());
     slot.querySelector('.kt-get-started-toggle')?.addEventListener('click', () => {
       this.isExpanded_ = !this.isExpanded_;

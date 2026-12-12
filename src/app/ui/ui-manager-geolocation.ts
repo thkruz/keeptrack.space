@@ -1,9 +1,8 @@
 import { formatCustomSensorLocation, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { GeolocationPosition, SensorGeolocation } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, Kilometers, ZoomValue } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { getEl, setInnerHtml } from '../../engine/utils/get-el';
@@ -36,7 +35,7 @@ export class UiGeolocation {
 
     SensorManager.updateSensorUiStyling([sensorInfo]);
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
     const mainCameraInstance = ServiceLocator.getMainCamera();
 
     // Default to GEO view if maxrange > 6000 km, otherwise LEO view

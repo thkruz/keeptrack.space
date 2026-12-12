@@ -6,7 +6,7 @@
       "sideMenuTitle": "新規打ち上げ",
       "leoOptimizedNote": "注：このツールはLEO衛星向けに最適化されており、HEOやGEOの軌道では正しく動作しない場合があります。",
       "labels": {
-        "satelliteScc": "衛星 SCC#",
+        "satelliteScc": "衛星 NORAD ID",
         "inclination": "傾斜角",
         "launchingNorthOrSouth": "北向きまたは南向きの打ち上げ",
         "launchFacility": "打ち上げ施設",

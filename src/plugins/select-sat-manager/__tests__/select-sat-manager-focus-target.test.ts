@@ -1,0 +1,50 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { vi } from 'vitest';
+import { SelectSatManager } from '../select-sat-manager';
+
+describe('SelectSatManager focus mirroring', () => {
+  beforeEach(() => {
+    FocusTarget.getInstance().reset();
+  });
+
+  it('writes selectedSat and secondarySat through to the engine FocusTarget', () => {
+    const ssm = new SelectSatManager();
+
+    ssm.selectedSat = 12;
+    ssm.secondarySat = 34;
+
+    expect(ssm.selectedSat).toBe(12);
+    expect(ssm.secondarySat).toBe(34);
+    expect(FocusTarget.getInstance().primaryId).toBe(12);
+    expect(FocusTarget.getInstance().secondaryId).toBe(34);
+
+    ssm.selectedSat = -1;
+    ssm.secondarySat = -1;
+    expect(FocusTarget.getInstance().primaryId).toBe(-1);
+    expect(FocusTarget.getInstance().secondaryId).toBe(-1);
+  });
+
+  it('forwards lastSatCameraType to the FocusTarget', () => {
+    const ssm = new SelectSatManager();
+
+    ssm.lastSatCameraType = CameraType.FIXED_TO_SAT_LVLH;
+    expect(FocusTarget.getInstance().lastSatCameraType).toBe(CameraType.FIXED_TO_SAT_LVLH);
+    FocusTarget.getInstance().lastSatCameraType = CameraType.FIXED_TO_SAT_ECI;
+    expect(ssm.lastSatCameraType).toBe(CameraType.FIXED_TO_SAT_ECI);
+  });
+
+  it('handles engine selection requests synchronously', () => {
+    const ssm = new SelectSatManager();
+    const selectSat = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
+    const setSecondarySat = vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
+
+    ssm.addJs();
+    FocusTarget.getInstance().requestSelect(9);
+    FocusTarget.getInstance().requestSecondary(4, true);
+
+    expect(selectSat).toHaveBeenCalledWith(9);
+    expect(setSecondarySat).toHaveBeenCalledWith(4, { silent: true });
+  });
+});

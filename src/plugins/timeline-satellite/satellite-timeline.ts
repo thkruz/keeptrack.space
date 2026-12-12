@@ -1,23 +1,27 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
-import { shake } from '@app/engine/utils/shake';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from '@ootk/src/main';
+import {
+  brandedCanvasDataUrl,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  readPositiveNumberInput,
+  SatSelection,
+  shake,
+  type TimeManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { WatchlistPlugin } from '../watchlist/watchlist';
+import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';
 
 interface Pass {
@@ -34,7 +38,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   readonly id = 'SatelliteTimeline';
   /** Delay that coalesces repeated clock changes into one redraw. */
   private static readonly CLOCK_JUMP_REDRAW_DELAY_MS_ = 150;
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
+  optionalDependencies_ = ['WatchlistPlugin'];
   private canvas_!: HTMLCanvasElement;
   private ctx_!: CanvasRenderingContext2D;
   private canvasStatic_!: HTMLCanvasElement;
@@ -88,7 +93,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     }
 
     if (!this.hasSomethingToPlot_()) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.SatelliteTimeline.errorMsgs.addSatellitesOrSelect'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.SatelliteTimeline.errorMsgs.addSatellitesOrSelect'), ToastMsgType.caution);
       shake(getEl(this.bottomIconElementName));
       // Nothing to plot: refuse the open, as the no-sensor case does. The icon normally stays disabled (see
       // setBottomIconToEnabled) so the menu never opens; this covers an icon enabled before the list emptied.
@@ -105,8 +110,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   /** True when there is at least one row to draw: a watchlist entry or a selected satellite. */
   private hasSomethingToPlot_(): boolean {
-    const watchlistLength = PluginRegistry.getPlugin(WatchlistPlugin)?.watchlistList.length ?? 0;
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const watchlistLength = this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length ?? 0;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     return watchlistLength > 0 || selectedSat !== -1;
   }
@@ -124,7 +129,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   getDisabledReason(): string | null {
     // The missing sensor is explained by the base plugin first
-    if (!ServiceLocator.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
+    if (!keepTrackApi.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
       return null;
     }
 
@@ -185,7 +190,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const link = document.createElement('a');
 
     link.href = image;
-    link.download = `sensor-${ServiceLocator.getSensorManager().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
+    link.download = `sensor-${keepTrackApi.getSensorManager().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
     link.click();
   };
 
@@ -262,7 +267,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (sat: BaseObject) => {
-      if (!sat && PluginRegistry.getPlugin(WatchlistPlugin)?.watchlistList.length === 0) {
+      if (!sat && this.optionalPlugin_('WatchlistPlugin')?.watchlistList.length === 0) {
         this.setBottomIconToDisabled();
       } else if (this.verifySensorSelected(false)) {
         this.setBottomIconToEnabled();
@@ -303,7 +308,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private onWatchlistUpdated_(watchlistList: number[]) {
-    if (watchlistList.length === 0 && PluginRegistry.getPlugin(SelectSatManager)?.selectedSat === -1) {
+    if (watchlistList.length === 0 && FocusTarget.getInstance().primaryId === -1) {
       this.setBottomIconToDisabled();
     } else if (this.verifySensorSelected(false)) {
       this.setBottomIconToEnabled();
@@ -312,7 +317,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   updateTimeline(): void {
     try {
-      if (ServiceLocator.getSensorManager().isSensorSelected() === false) {
+      if (keepTrackApi.getSensorManager().isSensorSelected() === false) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -327,22 +332,72 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     }
   }
 
+  private static getTimelineSatelliteIds_(): number[] {
+    const satellites = WatchlistStore.getInstance()
+      .ids()
+      .concat(FocusTarget.getInstance().primaryId)
+      .filter((sat, index, list) => sat !== -1 && list.indexOf(sat) === index); // A selected satellite on the watchlist is one row
+
+    return satellites;
+  }
+
+  private findPasses_(satellite: Satellite, sensor: DetailedSensor, sensorPass: SatellitePasses): void {
+    // SensorManager.updateSensorUiStyling([sensor]);
+    let offset = 0;
+
+    const durationInSeconds = this.lengthOfLookAngles_ * 60 * 60;
+    let isInView = false;
+    let isEnterView = false;
+    let isExitView = false;
+    let startTime: Date | null = null;
+
+    for (let i = 0; i < durationInSeconds; i += this.angleCalculationInterval_) {
+      // 5second Looks
+      offset = i * 1000; // Offset in seconds (msec * 1000)
+      const now = keepTrackApi.getTimeManager().getOffsetTimeObj(offset);
+      const multiSitePass = SatelliteTimeline.propagateMultiSite(now, satellite.satrec, sensor);
+
+      // Check if in FOV
+      if (multiSitePass.time && !isInView) {
+        startTime = new Date(multiSitePass.time);
+        isInView = true;
+        isEnterView = true;
+      }
+
+      if (!multiSitePass.time && isInView) {
+        isExitView = true;
+        isInView = false;
+        // Jump 3/4th to the next orbit
+        i += satellite.period * 60 * 0.75;
+      }
+
+      if (SatelliteTimeline.isPassComplete_(isEnterView, isExitView, i, durationInSeconds - this.angleCalculationInterval_)) {
+        sensorPass.passes.push({
+          start: startTime!,
+          end: now,
+        });
+        isEnterView = false;
+        isExitView = false;
+      }
+    }
+  }
+
+  private static isPassComplete_(isEnterView: boolean, isExitView: boolean, i: number, lastStart: number): boolean {
+    return (isEnterView && isExitView) || (isEnterView && i === lastStart);
+  }
+
   private calculatePasses_(): SatellitePasses[] {
     const satellitePasses: SatellitePasses[] = [];
-    const sensor = ServiceLocator.getSensorManager().getSensor();
+    const sensor = keepTrackApi.getSensorManager().getSensor();
 
     if (!sensor) {
       return satellitePasses;
     }
 
-    const satellites =
-      PluginRegistry.getPlugin(WatchlistPlugin)
-        ?.getSatellites()
-        .concat(PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1)
-        .filter((sat, index, list) => sat !== -1 && list.indexOf(sat) === index) ?? []; // A selected satellite on the watchlist is one row
+    const satellites = SatelliteTimeline.getTimelineSatelliteIds_();
 
     for (const sat of satellites) {
-      const satellite = ServiceLocator.getCatalogManager().getSat(sat);
+      const satellite = keepTrackApi.getCatalogManager().getSat(sat);
 
       if (!satellite) {
         continue;
@@ -360,44 +415,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
         continue;
       }
 
-      // SensorManager.updateSensorUiStyling([sensor]);
-      let offset = 0;
-
-      const durationInSeconds = this.lengthOfLookAngles_ * 60 * 60;
-      let isInView = false;
-      let isEnterView = false;
-      let isExitView = false;
-      let startTime: Date | null = null;
-
-      for (let i = 0; i < durationInSeconds; i += this.angleCalculationInterval_) {
-        // 5second Looks
-        offset = i * 1000; // Offset in seconds (msec * 1000)
-        const now = ServiceLocator.getTimeManager().getOffsetTimeObj(offset);
-        const multiSitePass = SatelliteTimeline.propagateMultiSite(now, satellite.satrec, sensor);
-
-        // Check if in FOV
-        if (multiSitePass.time && !isInView) {
-          startTime = new Date(multiSitePass.time);
-          isInView = true;
-          isEnterView = true;
-        }
-
-        if (!multiSitePass.time && isInView) {
-          isExitView = true;
-          isInView = false;
-          // Jump 3/4th to the next orbit
-          i += satellite.period * 60 * 0.75;
-        }
-
-        if ((isEnterView && isExitView) || (isEnterView && i === durationInSeconds - this.angleCalculationInterval_)) {
-          sensorPass.passes.push({
-            start: startTime!,
-            end: now,
-          });
-          isEnterView = false;
-          isExitView = false;
-        }
-      }
+      this.findPasses_(satellite, sensor, sensorPass);
 
       satellitePasses.push(sensorPass);
     }
@@ -428,7 +446,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     };
   }
 
-  private drawTimeline_(satellitePasses: SatellitePasses[]): void {
+  private resetCanvas_(): void {
     // Clone the canvas element to remove all event listeners
     const oldCanvas = this.canvas_;
     const newCanvas = oldCanvas.cloneNode(true) as HTMLCanvasElement;
@@ -439,24 +457,9 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
     // Clear the events list
     this.drawEvents_ = {};
+  }
 
-    const leftOffset = this.canvas_.width * 0.15;
-    const topOffset = 0; // Canvas is already offset from the top
-    const width = this.canvas_.width * 0.75;
-    const height = this.canvas_.height * 0.85;
-    const timeManager = ServiceLocator.getTimeManager();
-    const startTime = timeManager.simulationTimeObj.getTime();
-    const endTime = startTime + this.lengthOfLookAngles_ * 60 * 60 * 1000; // 24 hours from now
-
-    // clear canvas
-    this.ctx_.reset();
-
-    this.ctx_.fillStyle = 'rgb(58, 58, 58)'; // #3a3a3a
-    this.ctx_.fillRect(leftOffset, topOffset, width, height - 15);
-
-    const yStep = height / (satellitePasses.length + 1);
-    const xScale = width / (endTime - startTime);
-
+  private drawTimeAxis_(timeManager: TimeManager, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
     // Draw time axis
     this.ctx_.strokeStyle = 'rgb(255, 255, 255)';
     this.ctx_.lineWidth = 5; // Increase line width to make it thicker
@@ -491,6 +494,138 @@ export class SatelliteTimeline extends KeepTrackPlugin {
       this.ctx_.fillStyle = 'rgb(255, 255, 255)';
       this.ctx_.fillText(`${hour}h`, x - 10, topOffset + height);
     }
+  }
+
+  private passColor_(passLength: number): string {
+    if (passLength < this.lengthOfBadPass_) {
+      return 'rgb(255, 42, 4)';
+    }
+    if (passLength < this.lengthOfAvgPass_) {
+      return 'rgb(252, 232, 58)';
+    }
+
+    return 'rgb(86, 240, 0)';
+  }
+
+  private drawPass_(satellitePass: SatellitePasses, index: number, pass: Pass, y: number, leftOffset: number, startTime: number, xScale: number): void {
+    const passStart = pass.start.getTime();
+    const passEnd = pass.end.getTime();
+    const x1 = leftOffset + (passStart - startTime) * xScale;
+    const x2 = leftOffset + (passEnd - startTime) * xScale;
+
+    const passLength = (passEnd - passStart) / MILLISECONDS_PER_SECOND;
+
+    this.ctx_.fillStyle = this.passColor_(passLength);
+
+    this.ctx_.fillRect(x1, y - 10, x2 - x1, 20);
+
+    const drawEvent = (mouseX: number, mouseY: number): boolean => {
+      if (mouseX >= x1 - 10 && mouseX <= x2 + 10 && mouseY >= y - 10 && mouseY <= y + 10) {
+        const startTime = new Date(passStart).toISOString().slice(11, 19);
+        const endTime = new Date(passEnd).toISOString().slice(11, 19);
+
+        // Calculate width of box based on text
+        const text = `${satellitePass.satellite.sccNum}: ${startTime} - ${endTime}`;
+
+        this.ctx_.font = '14px Consolas';
+
+        const boxWidth = this.ctx_.measureText(text).width;
+
+        // Draw tooltip box (first box is bigger to make a white border)
+        this.ctx_.fillStyle = 'rgb(255, 255, 255)';
+        this.ctx_.fillRect(mouseX - boxWidth / 2 - 6, mouseY - 30, boxWidth + 12, 24);
+        // Draw tooltip box (second box is smaller to create a border effect)
+        this.ctx_.fillStyle = 'rgb(31, 51, 71)';
+        this.ctx_.fillRect(mouseX - boxWidth / 2 - 3, mouseY - 27, boxWidth + 6, 18);
+
+        // Draw tooltip text
+        this.ctx_.fillStyle = 'rgb(255, 255, 255)';
+        this.ctx_.fillText(text, mouseX - boxWidth / 2, mouseY - 15);
+
+        // Make mouse cursor a pointer
+        this.canvas_.style.cursor = 'pointer';
+
+        return true;
+      }
+
+      return false;
+    };
+
+    this.drawEvents_[`${index}-${passStart}-${passEnd}`] = drawEvent;
+
+    // Create an onclick event for each pass
+    this.canvas_.addEventListener('click', (event) => {
+      const rect = this.canvas_.getBoundingClientRect();
+      const mouseX = event.clientX - rect.left;
+      const mouseY = event.clientY - rect.top;
+
+      // If the mouse is over a pass change the sensor
+      if (drawEvent(mouseX, mouseY)) {
+        const timeManagerInstance = keepTrackApi.getTimeManager();
+
+        timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
+        timeManagerInstance.calculateSimulationTime();
+        SatSelection.getInstance().select(satellitePass.satellite.id);
+      }
+    });
+  }
+
+  private drawNoPassesBar_(satellitePass: SatellitePasses, index: number, y: number, leftOffset: number, width: number): void {
+    this.ctx_.fillStyle = 'rgba(200, 200, 200, 0.2)';
+    this.ctx_.fillRect(leftOffset, y - 10, width, 20);
+
+    const drawEvent = (mouseX: number, mouseY: number): boolean => {
+      if (mouseX >= leftOffset && mouseX <= leftOffset + width && mouseY >= y - 10 && mouseY <= y + 10) {
+        const text = `${satellitePass.satellite.sccNum}: ${t7e('plugins.SatelliteTimeline.msgs.noPasses')}`;
+
+        this.ctx_.font = '14px Consolas';
+
+        const boxWidth = this.ctx_.measureText(text).width;
+
+        // Draw tooltip box (first box is bigger to make a white border)
+        this.ctx_.fillStyle = 'rgb(255, 255, 255)';
+        this.ctx_.fillRect(mouseX - boxWidth / 2 - 6, mouseY - 30, boxWidth + 12, 24);
+        // Draw tooltip box (second box is smaller to create a border effect)
+        this.ctx_.fillStyle = 'rgb(31, 51, 71)';
+        this.ctx_.fillRect(mouseX - boxWidth / 2 - 3, mouseY - 27, boxWidth + 6, 18);
+
+        // Draw tooltip text
+        this.ctx_.fillStyle = 'rgb(255, 255, 255)';
+        this.ctx_.fillText(text, mouseX - boxWidth / 2, mouseY - 15);
+
+        // Make mouse cursor a pointer
+        this.canvas_.style.cursor = 'pointer';
+
+        return true;
+      }
+
+      return false;
+    };
+
+    this.drawEvents_[`${index}-${satellitePass.satellite.id}-no-passes`] = drawEvent;
+  }
+
+  private drawTimeline_(satellitePasses: SatellitePasses[]): void {
+    this.resetCanvas_();
+
+    const leftOffset = this.canvas_.width * 0.15;
+    const topOffset = 0; // Canvas is already offset from the top
+    const width = this.canvas_.width * 0.75;
+    const height = this.canvas_.height * 0.85;
+    const timeManager = keepTrackApi.getTimeManager();
+    const startTime = timeManager.simulationTimeObj.getTime();
+    const endTime = startTime + this.lengthOfLookAngles_ * 60 * 60 * 1000; // 24 hours from now
+
+    // clear canvas
+    this.ctx_.reset();
+
+    this.ctx_.fillStyle = 'rgb(58, 58, 58)'; // #3a3a3a
+    this.ctx_.fillRect(leftOffset, topOffset, width, height - 15);
+
+    const yStep = height / (satellitePasses.length + 1);
+    const xScale = width / (endTime - startTime);
+
+    this.drawTimeAxis_(timeManager, leftOffset, topOffset, width, height, xScale);
 
     // Draw passes for each sensor
     satellitePasses.forEach((satellitePass, index) => {
@@ -503,108 +638,12 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
       // Draw passes
       satellitePass.passes.forEach((pass) => {
-        const passStart = pass.start.getTime();
-        const passEnd = pass.end.getTime();
-        const x1 = leftOffset + (passStart - startTime) * xScale;
-        const x2 = leftOffset + (passEnd - startTime) * xScale;
-
-        const passLength = (passEnd - passStart) / MILLISECONDS_PER_SECOND;
-
-        if (passLength < this.lengthOfBadPass_) {
-          this.ctx_.fillStyle = 'rgb(255, 42, 4)';
-        } else if (passLength < this.lengthOfAvgPass_) {
-          this.ctx_.fillStyle = 'rgb(252, 232, 58)';
-        } else {
-          this.ctx_.fillStyle = 'rgb(86, 240, 0)';
-        }
-
-        this.ctx_.fillRect(x1, y - 10, x2 - x1, 20);
-
-        const drawEvent = (mouseX: number, mouseY: number): boolean => {
-          if (mouseX >= x1 - 10 && mouseX <= x2 + 10 && mouseY >= y - 10 && mouseY <= y + 10) {
-            const startTime = new Date(passStart).toISOString().slice(11, 19);
-            const endTime = new Date(passEnd).toISOString().slice(11, 19);
-
-            // Calculate width of box based on text
-            const text = `${satellitePass.satellite.sccNum}: ${startTime} - ${endTime}`;
-
-            this.ctx_.font = '14px Consolas';
-
-            const boxWidth = this.ctx_.measureText(text).width;
-
-            // Draw tooltip box (first box is bigger to make a white border)
-            this.ctx_.fillStyle = 'rgb(255, 255, 255)';
-            this.ctx_.fillRect(mouseX - boxWidth / 2 - 6, mouseY - 30, boxWidth + 12, 24);
-            // Draw tooltip box (second box is smaller to create a border effect)
-            this.ctx_.fillStyle = 'rgb(31, 51, 71)';
-            this.ctx_.fillRect(mouseX - boxWidth / 2 - 3, mouseY - 27, boxWidth + 6, 18);
-
-            // Draw tooltip text
-            this.ctx_.fillStyle = 'rgb(255, 255, 255)';
-            this.ctx_.fillText(text, mouseX - boxWidth / 2, mouseY - 15);
-
-            // Make mouse cursor a pointer
-            this.canvas_.style.cursor = 'pointer';
-
-            return true;
-          }
-
-          return false;
-        };
-
-        this.drawEvents_[`${index}-${passStart}-${passEnd}`] = drawEvent;
-
-        // Create an onclick event for each pass
-        this.canvas_.addEventListener('click', (event) => {
-          const rect = this.canvas_.getBoundingClientRect();
-          const mouseX = event.clientX - rect.left;
-          const mouseY = event.clientY - rect.top;
-
-          // If the mouse is over a pass change the sensor
-          if (drawEvent(mouseX, mouseY)) {
-            const timeManagerInstance = ServiceLocator.getTimeManager();
-
-            timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
-            timeManagerInstance.calculateSimulationTime();
-            PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satellitePass.satellite.id);
-          }
-        });
+        this.drawPass_(satellitePass, index, pass, y, leftOffset, startTime, xScale);
       });
 
       // If no passes draw a light gray bar to indicate no passes
       if (satellitePass.passes.length === 0) {
-        this.ctx_.fillStyle = 'rgba(200, 200, 200, 0.2)';
-        this.ctx_.fillRect(leftOffset, y - 10, width, 20);
-
-        const drawEvent = (mouseX: number, mouseY: number): boolean => {
-          if (mouseX >= leftOffset && mouseX <= leftOffset + width && mouseY >= y - 10 && mouseY <= y + 10) {
-            const text = `${satellitePass.satellite.sccNum}: ${t7e('plugins.SatelliteTimeline.msgs.noPasses')}`;
-
-            this.ctx_.font = '14px Consolas';
-
-            const boxWidth = this.ctx_.measureText(text).width;
-
-            // Draw tooltip box (first box is bigger to make a white border)
-            this.ctx_.fillStyle = 'rgb(255, 255, 255)';
-            this.ctx_.fillRect(mouseX - boxWidth / 2 - 6, mouseY - 30, boxWidth + 12, 24);
-            // Draw tooltip box (second box is smaller to create a border effect)
-            this.ctx_.fillStyle = 'rgb(31, 51, 71)';
-            this.ctx_.fillRect(mouseX - boxWidth / 2 - 3, mouseY - 27, boxWidth + 6, 18);
-
-            // Draw tooltip text
-            this.ctx_.fillStyle = 'rgb(255, 255, 255)';
-            this.ctx_.fillText(text, mouseX - boxWidth / 2, mouseY - 15);
-
-            // Make mouse cursor a pointer
-            this.canvas_.style.cursor = 'pointer';
-
-            return true;
-          }
-
-          return false;
-        };
-
-        this.drawEvents_[`${index}-${satellitePass.satellite.id}-no-passes`] = drawEvent;
+        this.drawNoPassesBar_(satellitePass, index, y, leftOffset, width);
       }
     });
 

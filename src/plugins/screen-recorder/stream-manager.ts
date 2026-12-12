@@ -1,5 +1,4 @@
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { KeepTrack } from '@app/keeptrack';
+import { errorManagerInstance, getContainerRoot } from '@keeptrack/plugin-api';
 import { createWatermarkedStream, WatermarkedStream } from './recording-watermark';
 import { injectWebmDuration } from './webm-duration';
 
@@ -187,7 +186,7 @@ export class StreamManager {
     anchor.style.display = 'none';
     anchor.href = url;
     anchor.download = fileName;
-    KeepTrack.getInstance().containerRoot.appendChild(anchor);
+    getContainerRoot().appendChild(anchor);
     anchor.click();
     setTimeout(() => {
       anchor.remove();
@@ -195,6 +194,46 @@ export class StreamManager {
     }, 100);
 
     return true;
+  }
+
+  private recorderOptions_(): globalThis.MediaRecorderOptions {
+    return {
+      ...(this.supportedType_ ? { mimeType: this.supportedType_ } : {}),
+      videoBitsPerSecond: this.videoBitsPerSec_ || StreamManager.BIT_RATE_30_MBPS,
+    };
+  }
+
+  private onDataAvailable_(event: BlobEvent, requestId: number): void {
+    if (requestId === this.requestId_ && event.data?.size > 0) {
+      this.recordedBlobs_.push(event.data);
+      if (this.recordedBlobs_.length === 1) {
+        this.readHead_(event.data, requestId);
+      }
+    }
+  }
+
+  private onRecorderStop_(requestId: number): void {
+    if (requestId !== this.requestId_ || this.state_ === 'idle') {
+      return;
+    }
+    ++this.requestId_;
+    this.recordedDurationMs_ = performance.now() - this.recordStartMs_;
+    this.canSave_ = this.recordedBlobs_.length > 0;
+    this.releaseTracks_();
+    this.mediaRecorder_ = null;
+    this.setState_('idle');
+    if (this.canSave_) {
+      this.onStop_();
+    } else {
+      this.onMinorError_();
+      this.onNotice_('tooShort');
+    }
+  }
+
+  private onRecorderError_(requestId: number): void {
+    if (requestId === this.requestId_) {
+      this.fail_(new Error('MediaRecorder error event'));
+    }
   }
 
   private beginRecording_(requestId: number): void {
@@ -207,42 +246,12 @@ export class StreamManager {
 
       this.supportedType_ = types.find((type) => window.MediaRecorder.isTypeSupported(type));
       this.watermark_ = createWatermarkedStream(this.stream_, settingsManager.installDirectory);
-      const recorder = new window.MediaRecorder(this.watermark_?.stream ?? this.stream_, {
-        ...(this.supportedType_ ? { mimeType: this.supportedType_ } : {}),
-        videoBitsPerSecond: this.videoBitsPerSec_ || StreamManager.BIT_RATE_30_MBPS,
-      });
+      const recorder = new window.MediaRecorder(this.watermark_?.stream ?? this.stream_, this.recorderOptions_());
 
       this.mediaRecorder_ = recorder;
-      recorder.ondataavailable = (event) => {
-        if (requestId === this.requestId_ && event.data?.size > 0) {
-          this.recordedBlobs_.push(event.data);
-          if (this.recordedBlobs_.length === 1) {
-            this.readHead_(event.data, requestId);
-          }
-        }
-      };
-      recorder.onstop = () => {
-        if (requestId !== this.requestId_ || this.state_ === 'idle') {
-          return;
-        }
-        ++this.requestId_;
-        this.recordedDurationMs_ = performance.now() - this.recordStartMs_;
-        this.canSave_ = this.recordedBlobs_.length > 0;
-        this.releaseTracks_();
-        this.mediaRecorder_ = null;
-        this.setState_('idle');
-        if (this.canSave_) {
-          this.onStop_();
-        } else {
-          this.onMinorError_();
-          this.onNotice_('tooShort');
-        }
-      };
-      recorder.onerror = () => {
-        if (requestId === this.requestId_) {
-          this.fail_(new Error('MediaRecorder error event'));
-        }
-      };
+      recorder.ondataavailable = (event) => this.onDataAvailable_(event, requestId);
+      recorder.onstop = () => this.onRecorderStop_(requestId);
+      recorder.onerror = () => this.onRecorderError_(requestId);
       recorder.start(100);
       this.recordStartMs_ = performance.now();
       this.setState_('recording');

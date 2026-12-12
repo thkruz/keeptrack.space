@@ -1,4 +1,4 @@
-import { getEl } from '@app/engine/utils/get-el';
+import { getEl } from '@keeptrack/plugin-api';
 import { ScenarioData } from './scenario-management';
 
 /**

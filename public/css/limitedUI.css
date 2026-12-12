@@ -17,12 +17,12 @@
   display: none;
   background: black;
   cursor: default;
-  color: white;
+  color: var(--kt-text-strong);
   font-family: -apple-system, BlinkMacSystemFont, 'Open Sans', Roboto, Oxygen-Sans, Ubuntu, Cantarell, 'Helvetica Neue', sans-serif;
   position: absolute;
   padding: 10px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   pointer-events: none;
 }
 
@@ -37,7 +37,7 @@
   bottom: 0px;
   padding: 20px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
 }
 
 #countries-btn {
@@ -51,7 +51,7 @@
   bottom: 0px;
   padding: 20px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
 }
 
 #time-machine-btn {
@@ -65,7 +65,7 @@
   bottom: 0px;
   padding: 20px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
 }
 
 #toast-container {
@@ -119,7 +119,7 @@
 .right-btn-menu {
   display: none;
   background: var(--color-dark-background);
-  color: white;
+  color: var(--kt-text-strong);
   position: absolute;
   width: 165px;
   border-radius: 0px;
@@ -177,7 +177,7 @@ ul li {
 }
 
 .rmb-menu-item a {
-  color: white !important;
+  color: var(--kt-text-strong) !important;
 }
 
 /* MOBILE */

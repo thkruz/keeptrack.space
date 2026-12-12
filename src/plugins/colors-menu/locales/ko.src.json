@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "색 구성표를 찾을 수 없습니다: {name}"
+      },
+      "statusBar": {
+        "name": "색상 구성표",
+        "tooltip": "사용 중인 색상 구성표. 클릭하여 변경합니다."
       }
     }
   }

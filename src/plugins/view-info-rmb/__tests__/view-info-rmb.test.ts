@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import * as colorbox from '@app/engine/utils/colorbox';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { ViewInfoRmbPlugin } from '@app/plugins/view-info-rmb/view-info-rmb';
@@ -203,13 +203,13 @@ describe('ViewInfoRmbPlugin viewSensorInfoRmb', () => {
   });
 
   it('returns early when no sensor-info plugin or a negative satellite is given', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(undefined as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(undefined as never);
 
     expect(() => plugin.viewSensorInfoRmb(-1)).not.toThrow();
   });
 
   it('warns when there is no current sensor', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((cls) => (cls === SensorInfoPlugin ? (fakeSensorPlugin as never) : (undefined as never)));
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation((cls) => (cls === 'SensorInfoPlugin' ? (fakeSensorPlugin as never) : (undefined as never)));
     ServiceLocator.getSensorManager().currentSensors = [];
 
     expect(() => plugin.viewSensorInfoRmb(5)).not.toThrow();
@@ -217,7 +217,7 @@ describe('ViewInfoRmbPlugin viewSensorInfoRmb', () => {
   });
 
   it('opens the sensor side menu and shows sensor info', () => {
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation((cls) => (cls === SensorInfoPlugin ? (fakeSensorPlugin as never) : (undefined as never)));
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation((cls) => (cls === 'SensorInfoPlugin' ? (fakeSensorPlugin as never) : (undefined as never)));
     ServiceLocator.getSensorManager().currentSensors = [{ name: 'S1' }] as never;
 
     plugin.viewSensorInfoRmb(5);

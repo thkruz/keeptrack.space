@@ -1,5 +1,5 @@
 import { execSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import os from 'node:os';
 import path from 'path';
 import { defineConfig } from 'vitest/config';
@@ -23,7 +23,7 @@ try {
 
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
-export default defineConfig({
+export const baseConfig = defineConfig({
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
     __VERSION_DATE__: JSON.stringify(new Date().toISOString()),
@@ -77,6 +77,7 @@ export default defineConfig({
     testTimeout: process.env.CI ? 30_000 : 5_000,
     hookTimeout: process.env.CI ? 30_000 : 10_000,
     environment: 'jsdom',
+    environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,
     setupFiles: ['./test/polyfills.js', './test/vitest-setup.ts'],
     coverage: {
@@ -111,7 +112,7 @@ export default defineConfig({
       reportOnFailure: true,
       // Re-baselined 2026-08-03 after excluding pro dev tooling from the denominator
       // (it had dragged the gate below threshold as tooling moved under src/). Actuals:
-      // lines 72.41 / statements 72.39 / functions 73.37 / branches 58.86 — ratchet
+      // lines 72.41 / statements 72.39 / functions 73.37 / branches 58.86 â€” ratchet
       // upward as coverage climbs.
       thresholds: {
         statements: 72,
@@ -124,10 +125,13 @@ export default defineConfig({
     exclude: [
       // Retained private QA workspaces junction the source tree; never rediscover tests there.
       'docs-local/**',
+      '**/.stryker-tmp*/**',
       'node_modules/**',
       '**/node_modules/**',
       // Private MCP harness tests use node:test and run separately.
       'src/plugins-pro/scripts/browser-agent/*.test.js',
+      // Pro mesh-geometry checks use node:test and run with node --test.
+      'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
       'dist/**',
       'src/admin/**',
@@ -158,6 +162,10 @@ export default defineConfig({
       '@wallpapers': path.resolve(__dirname, './src/app/ui/default-wallpapers.ts'),
       // Public plugin facade (docs/plugin-api.md). The `/testing` entry must come
       // first: aliases match in order and the bare key also matches `<key>/...`.
+      '@keeptrack/plugin-api/analysis': path.resolve(__dirname, './src/plugin-api/analysis.ts'),
+      '@keeptrack/plugin-api/catalog': path.resolve(__dirname, './src/plugin-api/catalog.ts'),
+      '@keeptrack/plugin-api/rendering': path.resolve(__dirname, './src/plugin-api/rendering.ts'),
+      '@keeptrack/plugin-api/storage': path.resolve(__dirname, './src/plugin-api/storage.ts'),
       '@keeptrack/plugin-api/testing': path.resolve(__dirname, './src/plugin-api/testing.ts'),
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.
@@ -165,3 +173,37 @@ export default defineConfig({
     },
   },
 });
+
+// New tests default to the app fixture. Only listed files run without it.
+const nodeFiles: string[] = JSON.parse(readFileSync('./test/node-test-files.json', 'utf8'));
+const defaultDomFiles: string[] = JSON.parse(readFileSync('./test/dom-test-files.json', 'utf8'));
+const proList = './src/plugins-pro/node-test-files.json';
+
+if (existsSync(proList)) {
+  const proFiles: string[] = JSON.parse(readFileSync(proList, 'utf8'));
+
+  nodeFiles.push(...proFiles.map((file) => `src/plugins-pro/${file}`));
+}
+
+const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
+
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = []) {
+  const domFiles = [...defaultDomFiles, ...scopedDomFiles];
+
+  return defineConfig({
+    ...baseConfig,
+    test: {
+      ...sharedTestOptions,
+      projects: [
+        { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles, exclude: nodeExcludes } },
+        {
+          extends: true,
+          test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
+        },
+        { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
+      ],
+    },
+  });
+}
+
+export default createHostConfig();

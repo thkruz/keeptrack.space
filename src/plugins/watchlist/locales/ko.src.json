@@ -28,7 +28,8 @@
         "actionsHeader": "작업",
         "displayHeader": "표시",
         "labelsHeader": "레이블",
-        "reportList": "관심 목록 보고서"
+        "reportList": "관심 목록 보고서",
+        "addSelectedCmd": "선택한 위성을 관심 목록에 추가"
       },
       "msgs": {
         "watchlistLoaded": "{count}개의 위성으로 관심 목록을 불러왔습니다"

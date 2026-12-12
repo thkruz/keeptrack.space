@@ -1,8 +1,4 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { t7e } from '@app/locales/keys';
+import { escapeHtml, keepTrackApi, ModalConfirm, SimulationCleaners, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
 /** Remove everything the registered cleaners own, then toast the result. Returns the total removed. */
@@ -11,11 +7,13 @@ export const clearAllSimulations = (): number => {
   const cleared = SimulationCleaners.clearAll();
   const total = cleared.reduce((sum, c) => sum + c.count, 0);
 
-  ServiceLocator.getUiManager().doSearch('');
-  ServiceLocator.getUiManager().toast(
-    total > 0 ? t7e('simulationCleaners.cleared').replace('{count}', total.toString()) : t7e('simulationCleaners.nothingToClear'),
-    total > 0 ? ToastMsgType.normal : ToastMsgType.standby
-  );
+  keepTrackApi.getUiManager().doSearch('');
+  keepTrackApi
+    .getUiManager()
+    .toast(
+      total > 0 ? t7e('simulationCleaners.cleared').replace('{count}', total.toString()) : t7e('simulationCleaners.nothingToClear'),
+      total > 0 ? ToastMsgType.normal : ToastMsgType.standby
+    );
 
   return total;
 };
@@ -23,7 +21,7 @@ export const clearAllSimulations = (): number => {
 /** Confirmation text: one line per category with its count. */
 export const buildClearAllMessage = (): string => {
   const lines = SimulationCleaners.getActive()
-    .map((c) => `<li>${c.label}: ${c.count}</li>`)
+    .map((c) => `<li>${escapeHtml(c.label)}: ${c.count}</li>`)
     .join('');
 
   return `${t7e('simulationCleaners.confirmMessage')}<ul>${lines}</ul>`;
@@ -34,14 +32,14 @@ export const confirmAndClearAllSimulations = (): void => {
   registerBuiltInSimulationCleaners();
 
   if (SimulationCleaners.totalCount() === 0) {
-    ServiceLocator.getUiManager().toast(t7e('simulationCleaners.nothingToClear'), ToastMsgType.standby);
+    keepTrackApi.getUiManager().toast(t7e('simulationCleaners.nothingToClear'), ToastMsgType.standby);
 
     return;
   }
 
   ModalConfirm.getInstance().open(() => clearAllSimulations(), {
     title: t7e('simulationCleaners.confirmTitle'),
-    message: buildClearAllMessage(),
+    messageHtml: buildClearAllMessage(),
     confirmText: t7e('simulationCleaners.confirmButton'),
     cancelText: t7e('modalConfirm.cancel'),
     isDestructive: true,

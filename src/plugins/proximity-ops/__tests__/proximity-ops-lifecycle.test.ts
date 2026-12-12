@@ -1,6 +1,8 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
@@ -11,6 +13,7 @@ import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-man
 import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { settingsManager as moduleSettingsManager } from '@app/settings/settings';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -400,7 +403,7 @@ describe('ProximityOps lifecycle / search orchestration', () => {
         sccNum: '40000',
       };
 
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(geoSat as never);
+      mockSelection({ getSelectedSat: () => geoSat });
 
       p().updateNoradId_();
 
@@ -413,16 +416,15 @@ describe('ProximityOps lifecycle / search orchestration', () => {
   describe('onEventClicked_ ECF toggling', () => {
     beforeEach(() => {
       vi.spyOn(ServiceLocator.getTimeManager(), 'changeStaticOffset').mockImplementation(() => undefined);
-      vi.spyOn(p().selectSatManagerInstance, 'setSecondarySat').mockImplementation(() => undefined);
-      vi.spyOn(p().selectSatManagerInstance, 'selectSat').mockImplementation(() => undefined);
+      vi.spyOn(SatSelection.getInstance(), 'setSecondary').mockImplementation(() => undefined);
+      vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
       vi.spyOn(SettingsMenuPlugin, 'syncOnLoad').mockImplementation(() => undefined);
       vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
     });
 
     it('switches GEO orbits into ECF when a high-perigee primary is selected', () => {
       moduleSettingsManager.isOrbitCruncherInEcf = false;
-      p().selectSatManagerInstance.primarySatObj = { perigee: 35000 };
-
+      mockSelection({ primarySatObj: { perigee: 35000 } });
       p().onEventClicked_(rpoEvent());
 
       expect(moduleSettingsManager.isOrbitCruncherInEcf).toBe(true);
@@ -434,8 +436,7 @@ describe('ProximityOps lifecycle / search orchestration', () => {
       toast.mockClear();
 
       moduleSettingsManager.isOrbitCruncherInEcf = false;
-      p().selectSatManagerInstance.primarySatObj = { perigee: 35000 };
-
+      mockSelection({ primarySatObj: { perigee: 35000 } });
       p().onEventClicked_(rpoEvent());
       p().onEventClicked_(rpoEvent());
       p().onEventClicked_(rpoEvent());
@@ -448,8 +449,7 @@ describe('ProximityOps lifecycle / search orchestration', () => {
 
     it('leaves the frame alone for a LEO target', () => {
       moduleSettingsManager.isOrbitCruncherInEcf = true;
-      p().selectSatManagerInstance.primarySatObj = { perigee: 400 };
-
+      mockSelection({ primarySatObj: { perigee: 400 } });
       p().onEventClicked_(rpoEvent());
 
       expect(moduleSettingsManager.isOrbitCruncherInEcf).toBe(true);

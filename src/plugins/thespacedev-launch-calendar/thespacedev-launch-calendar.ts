@@ -1,20 +1,27 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { truncateString } from '@app/engine/utils/truncate-string';
-import { t7e } from '@app/locales/keys';
 import type { WorkSheet } from '@e965/xlsx';
+import {
+  type ClickDragOptions,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideAsyncIndicator,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  openColorbox,
+  SoundNames,
+  showAsyncIndicator,
+  showEl,
+  ToastMsgType,
+  t7e,
+  truncateString,
+} from '@keeptrack/plugin-api';
 import calendar2Png from '@public/img/icons/calendar2.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './thespacedev-launch-calendar.css';
 
 /** Shorthand for this plugin's locale keys. */
@@ -73,6 +80,61 @@ export interface LaunchInfoObject {
   windowEnd: Date;
   windowStart: Date;
 }
+
+type LaunchResult = LaunchInfoData | null | undefined;
+
+const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
+const toDate = (value: unknown): Date => new Date(value as string | number | Date);
+
+const launchLocation = (launch: LaunchResult, unknown: string): string => {
+  const locationName = launch?.pad?.location?.name;
+
+  return typeof locationName === 'string' ? locationName.split(',', 1)[0] : unknown;
+};
+
+const launchAgency = (launch: LaunchResult, unknown: string): string => {
+  const provider = launch?.launch_service_provider;
+
+  return provider ? text(provider.name, unknown) : unknown;
+};
+
+const launchCountry = (launch: LaunchResult, unknown: string): string => {
+  const provider = launch?.launch_service_provider;
+
+  return provider ? text(provider.country_code, unknown) : 'UNK';
+};
+
+const missionText = (launch: LaunchResult, key: 'description' | 'name' | 'type' | 'wiki_url'): string => text(launch?.mission?.[key]);
+
+const rocketText = (launch: LaunchResult, key: 'full_name' | 'name' | 'family' | 'wiki_url'): string => text(launch?.rocket?.configuration?.[key]);
+
+const missionFields = (launch: LaunchResult): Pick<LaunchInfoObject, 'mission' | 'missionName' | 'missionType' | 'missionURL'> => ({
+  mission: missionText(launch, 'description'),
+  missionName: missionText(launch, 'name'),
+  missionType: missionText(launch, 'type'),
+  missionURL: missionText(launch, 'wiki_url'),
+});
+
+const windowFields = (launch: LaunchResult): Pick<LaunchInfoObject, 'updated' | 'windowStart' | 'windowEnd'> => ({
+  updated: typeof launch?.last_updated === 'undefined' ? (null as unknown as Date) : toDate(launch.last_updated),
+  windowStart: toDate(launch?.window_start),
+  windowEnd: toDate(launch?.window_end),
+});
+
+const toLaunchInfo = (launchLibResult: LaunchResult, unknown: string): LaunchInfoObject => ({
+  name: text(launchLibResult?.name, unknown),
+  ...windowFields(launchLibResult),
+  location: launchLocation(launchLibResult, unknown),
+  locationURL: text(launchLibResult?.pad?.wiki_url),
+  agency: launchAgency(launchLibResult, unknown),
+  agencyURL: text(launchLibResult?.launch_service_provider?.wiki_url),
+  country: launchCountry(launchLibResult, unknown),
+  ...missionFields(launchLibResult),
+  rocket: rocketText(launchLibResult, 'full_name'),
+  rocketConfig: rocketText(launchLibResult, 'name'),
+  rocketFamily: rocketText(launchLibResult, 'family'),
+  rocketURL: rocketText(launchLibResult, 'wiki_url'),
+});
 
 /** Error message for an HTTP 429, so the rate-limit toast replaces the generic one. */
 const RATE_LIMITED = 'TheSpaceDevs rate limited';
@@ -209,12 +271,12 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   /** Writes the launch list to launchList.xlsx, or explains why there is nothing to write. */
   private exportLaunchList_(): Promise<void> {
     if (this.launchList.length === 0) {
-      ServiceLocator.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
+      keepTrackApi.getUiManager()?.toast(l('msgs.nothingToExport'), ToastMsgType.caution);
 
       return Promise.resolve();
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
+    keepTrackApi.getSoundManager()?.play(SoundNames.EXPORT);
     const launchList = this.launchList;
 
     return import('@e965/xlsx')
@@ -261,45 +323,53 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
     const apiRoot = `https://${apiUrl}.thespacedevs.com/2.0.0/`;
 
     fetch(`${apiRoot}launch/upcoming/?format=json&limit=20&mode=detailed`)
-      .then((resp) => {
-        if (resp.status === 429) {
-          throw new Error(RATE_LIMITED);
-        }
-        if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}`);
-        }
+      .then((resp) => TheSpaceDevLaunchCalendarPlugin.parseFetchResponse_(resp))
+      .then((data: { results?: LaunchInfoData[] } | null) => this.onFetchSuccess_(data))
+      .catch((e: unknown) => TheSpaceDevLaunchCalendarPlugin.onFetchError_(e, apiRoot))
+      .finally(() => this.onFetchSettled_());
+  }
 
-        return resp.json();
-      })
-      .then((data: { results?: LaunchInfoData[] } | null) => {
-        // Replace the list (and the table) only once a new list has arrived.
-        this.processData({ results: Array.isArray(data?.results) ? data.results : [] });
-        this.renderTable_();
-        if (this.launchList.length > 0) {
-          // The launch list is showing: first launch-analyst step (no catalog subject)
-          EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
-        }
-      })
-      .catch((e: unknown) => {
-        if (e instanceof Error && e.message === RATE_LIMITED) {
-          errorManagerInstance.warn(l('msgs.rateLimited'));
-        } else {
-          errorManagerInstance.warn(l('msgs.apiUnavailable').replace('{url}', apiRoot));
-        }
-      })
-      .finally(() => {
-        this.isFetching_ = false;
-        hideAsyncIndicator();
+  private static parseFetchResponse_(resp: Response): Promise<{ results?: LaunchInfoData[] } | null> {
+    if (resp.status === 429) {
+      throw new Error(RATE_LIMITED);
+    }
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
 
-        if (this.launchList.length > 0) {
-          hideEl('launch-calendar-fetch-btn');
-          showEl('launch-calendar-refresh-btn', 'flex');
-        } else {
-          // Fetch failed or returned nothing: let the user retry via Fetch.
-          showEl('launch-calendar-fetch-btn', 'flex');
-          hideEl('launch-calendar-refresh-btn');
-        }
-      });
+    return resp.json();
+  }
+
+  private onFetchSuccess_(data: { results?: LaunchInfoData[] } | null): void {
+    // Replace the list (and the table) only once a new list has arrived.
+    this.processData({ results: Array.isArray(data?.results) ? data.results : [] });
+    this.renderTable_();
+    if (this.launchList.length > 0) {
+      // The launch list is showing: first launch-analyst step (no catalog subject)
+      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    }
+  }
+
+  private static onFetchError_(e: unknown, apiRoot: string): void {
+    if (e instanceof Error && e.message === RATE_LIMITED) {
+      errorManagerInstance.warn(l('msgs.rateLimited'));
+    } else {
+      errorManagerInstance.warn(l('msgs.apiUnavailable').replace('{url}', apiRoot));
+    }
+  }
+
+  private onFetchSettled_(): void {
+    this.isFetching_ = false;
+    hideAsyncIndicator();
+
+    if (this.launchList.length > 0) {
+      hideEl('launch-calendar-fetch-btn');
+      showEl('launch-calendar-refresh-btn', 'flex');
+    } else {
+      // Fetch failed or returned nothing: let the user retry via Fetch.
+      showEl('launch-calendar-fetch-btn', 'flex');
+      hideEl('launch-calendar-refresh-btn');
+    }
   }
 
   /** Rebuilds the results table from `launchList`; an empty list shows a message row. */
@@ -378,35 +448,8 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   /** Replaces `launchList` with the flattened feed records. Tolerates missing or malformed parts. */
   processData(resp: { results: LaunchInfoData[] }) {
     const unknown = l('msgs.unknown');
-    const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
-    const toDate = (value: unknown): Date => new Date(value as string | number | Date);
 
-    this.launchList = resp.results.map((launchLibResult): LaunchInfoObject => {
-      const provider = launchLibResult?.launch_service_provider;
-      const mission = launchLibResult?.mission;
-      const rocket = launchLibResult?.rocket?.configuration;
-      const locationName = launchLibResult?.pad?.location?.name;
-
-      return {
-        name: text(launchLibResult?.name, unknown),
-        updated: typeof launchLibResult?.last_updated === 'undefined' ? (null as unknown as Date) : toDate(launchLibResult.last_updated),
-        windowStart: toDate(launchLibResult?.window_start),
-        windowEnd: toDate(launchLibResult?.window_end),
-        location: typeof locationName === 'string' ? locationName.split(',', 1)[0] : unknown,
-        locationURL: text(launchLibResult?.pad?.wiki_url),
-        agency: provider ? text(provider.name, unknown) : unknown,
-        agencyURL: text(provider?.wiki_url),
-        country: provider ? text(provider.country_code, unknown) : 'UNK',
-        mission: text(mission?.description),
-        missionName: text(mission?.name),
-        missionType: text(mission?.type),
-        missionURL: text(mission?.wiki_url),
-        rocket: text(rocket?.full_name),
-        rocketConfig: text(rocket?.name),
-        rocketFamily: text(rocket?.family),
-        rocketURL: text(rocket?.wiki_url),
-      };
-    });
+    this.launchList = resp.results.map((launchLibResult): LaunchInfoObject => toLaunchInfo(launchLibResult, unknown));
 
     // Rows that render as TBD (stale or unparseable window) go after the dated ones. Array.sort is stable, so the feed order is kept within each group.
     const isTbd = (launch: LaunchInfoObject): boolean => TheSpaceDevLaunchCalendarPlugin.formatWindow(launch.windowStart) === l('msgs.tbd');
@@ -503,41 +546,55 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
     cell.appendChild(a);
   }
 
+  private static appendLaunchRow_(tbl: HTMLTableElement, launchEvent: LaunchInfoObject): void {
+    const tr = tbl.insertRow();
+
+    // Time Cell
+    tr.insertCell().textContent = TheSpaceDevLaunchCalendarPlugin.formatWindow(launchEvent.windowStart);
+
+    TheSpaceDevLaunchCalendarPlugin.appendMissionCell_(tr, launchEvent);
+    TheSpaceDevLaunchCalendarPlugin.appendLocationAgencyCells_(tr, launchEvent);
+    TheSpaceDevLaunchCalendarPlugin.appendCountryCell_(tr, launchEvent);
+  }
+
+  private static appendMissionCell_(tr: HTMLTableRowElement, launchEvent: LaunchInfoObject): void {
+    // Mission name, line break, rocket name
+    const tdN = tr.insertCell();
+
+    const missionName = launchEvent.missionName || l('msgs.unknown');
+
+    TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdN, truncateString(missionName, 15), launchEvent.missionURL);
+    tdN.appendChild(document.createElement('br'));
+    TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdN, launchEvent.rocket ?? '', launchEvent.rocketURL);
+    // Truncated cells keep the full text in a tooltip.
+    tdN.title = launchEvent.rocket ? `${missionName} / ${launchEvent.rocket}` : missionName;
+  }
+
+  private static appendLocationAgencyCells_(tr: HTMLTableRowElement, launchEvent: LaunchInfoObject): void {
+    const tdL = tr.insertCell();
+    const tdA = tr.insertCell();
+
+    TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdL, truncateString(launchEvent.location ?? '', 25), launchEvent.locationURL);
+    TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdA, truncateString(launchEvent.agency ?? '', 30), launchEvent.agencyURL);
+    tdL.title = launchEvent.location ?? '';
+    tdA.title = launchEvent.agency ?? '';
+  }
+
+  private static appendCountryCell_(tr: HTMLTableRowElement, launchEvent: LaunchInfoObject): void {
+    // Country Cell (wraps long comma-separated country lists, e.g. ESA members).
+    // Render a space after each comma so the cell wraps at code boundaries
+    // rather than mid-code.
+    const tdC = tr.insertCell();
+
+    tdC.className = 'launch-calendar-country-cell';
+    tdC.textContent = (launchEvent.country ?? '').replace(/,/gu, ', ');
+  }
+
   static initTable(tbl: HTMLTableElement, launchList: LaunchInfoObject[]) {
     TheSpaceDevLaunchCalendarPlugin.makeTableHeaders(tbl);
 
     for (const launchEvent of launchList) {
-      const tr = tbl.insertRow();
-
-      // Time Cell
-      tr.insertCell().textContent = TheSpaceDevLaunchCalendarPlugin.formatWindow(launchEvent.windowStart);
-
-      // Mission name, line break, rocket name
-      const tdN = tr.insertCell();
-
-      const missionName = launchEvent.missionName || l('msgs.unknown');
-
-      TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdN, truncateString(missionName, 15), launchEvent.missionURL);
-      tdN.appendChild(document.createElement('br'));
-      TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdN, launchEvent.rocket ?? '', launchEvent.rocketURL);
-      // Truncated cells keep the full text in a tooltip.
-      tdN.title = launchEvent.rocket ? `${missionName} / ${launchEvent.rocket}` : missionName;
-
-      const tdL = tr.insertCell();
-      const tdA = tr.insertCell();
-
-      TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdL, truncateString(launchEvent.location ?? '', 25), launchEvent.locationURL);
-      TheSpaceDevLaunchCalendarPlugin.appendFeedText(tdA, truncateString(launchEvent.agency ?? '', 30), launchEvent.agencyURL);
-      tdL.title = launchEvent.location ?? '';
-      tdA.title = launchEvent.agency ?? '';
-
-      // Country Cell (wraps long comma-separated country lists, e.g. ESA members).
-      // Render a space after each comma so the cell wraps at code boundaries
-      // rather than mid-code.
-      const tdC = tr.insertCell();
-
-      tdC.className = 'launch-calendar-country-cell';
-      tdC.textContent = (launchEvent.country ?? '').replace(/,/gu, ', ');
+      TheSpaceDevLaunchCalendarPlugin.appendLaunchRow_(tbl, launchEvent);
     }
   }
 }

@@ -13,7 +13,7 @@
  * networks. */
 #list-of-sensors .sensor-category-label {
   margin: 14px 6px 6px;
-  font-size: 0.72em;
+  font-size: max(12px, 0.72em);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -181,7 +181,7 @@
 
 #sensor-list-content .sensor-system {
   flex-shrink: 0;
-  font-size: 0.8em;
+  font-size: max(12px, 0.8em);
   color: var(--color-dark-text-muted);
 }
 
@@ -193,9 +193,9 @@
   border: 1px solid var(--color-dark-border);
   border-radius: 10px;
   padding: 1px 7px;
-  font-size: 0.72em;
+  font-size: max(12px, 0.72em);
   letter-spacing: 0.04em;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   text-align: center;
   white-space: nowrap;
 }

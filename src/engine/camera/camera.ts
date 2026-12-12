@@ -1,3 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
 /**
@@ -21,12 +24,12 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
+import { SatMath } from '@app/engine/math/sat-math';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import {
   DEG2RAD,
   Degrees,
@@ -43,8 +46,6 @@ import {
   ZoomValue,
 } from '@ootk/src/main';
 import { mat4, quat, vec3 } from 'gl-matrix';
-import { SatMath } from '../../app/analysis/sat-math';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -58,7 +59,6 @@ import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
 import { CameraState } from './state/camera-state';
-
 /**
  * Interface for external camera mode implementations (e.g., Flat Map).
  * Allows plugins to define custom draw behavior, zoom, and drag handling
@@ -335,49 +335,13 @@ export class Camera {
   changeCameraType() {
     const orbitManagerInstance = ServiceLocator.getOrbitManager();
     const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-    // Snapshot current view for smooth camera transition before changing type. Anchor the
-    // frozen "from" endpoint to the currently-followed object so it tracks the moving target
-    // through the blend (prevents the mode-switch shake on small/close debris).
-    if (settingsManager.isSmoothCameraTransitions) {
-      this.transition.begin(this.matrixWorldInverse, Scene.getInstance().worldShift, Camera.getTransitionAnchor_(selectSatManagerInstance?.primarySatObj));
-    }
+    this.beginSmoothCameraTransition_();
 
     if (this.cameraType === CameraType.PLANETARIUM) {
       orbitManagerInstance.clearInViewOrbit(); // Clear Orbits if Switching from Planetarium View
     }
 
-    switch (this.cameraType) {
-      case CameraType.FIXED_TO_EARTH:
-        this.cameraType = CameraType.FLAT_MAP;
-        break;
-      case CameraType.FLAT_MAP:
-        this.cameraType = CameraType.FIXED_TO_SAT_ECI;
-        break;
-      case CameraType.FIXED_TO_SAT_ECI:
-        this.cameraType = CameraType.FIXED_TO_SAT_LVLH;
-        break;
-      case CameraType.FIXED_TO_SAT_LVLH:
-        this.cameraType = CameraType.POLAR_VIEW;
-        break;
-      case CameraType.POLAR_VIEW:
-        this.cameraType = CameraType.SATELLITE_FIRST_PERSON;
-        break;
-      case CameraType.SATELLITE_FIRST_PERSON:
-        this.cameraType = CameraType.PLANETARIUM;
-        break;
-      case CameraType.PLANETARIUM:
-        this.cameraType = CameraType.ASTRONOMY;
-        break;
-      case CameraType.ASTRONOMY:
-        this.cameraType = CameraType.FPS;
-        break;
-      case CameraType.FPS:
-      default:
-        this.cameraType = CameraType.MAX_CAMERA_TYPES;
-        break;
-    }
+    this.cameraType = Camera.cameraCycleNext_[this.cameraType] ?? CameraType.MAX_CAMERA_TYPES;
 
     /*
      * Skip every mode whose prerequisite is missing: a selected satellite (ECI, LVLH, satellite
@@ -386,13 +350,40 @@ export class Camera {
      * which gets its own check. A mode is skipped only when it IS the candidate: an empty
      * selection must not bump a mode that does not need one (e.g. Earth view -> flat map).
      */
-    const isSatSelected = (selectSatManagerInstance?.selectedSat ?? -1) !== -1;
+    const isSatSelected = FocusTarget.getInstance().primaryId !== -1;
     const isSensorSelected = sensorManagerInstance.isSensorSelected();
 
     while (this.cameraType < CameraType.MAX_CAMERA_TYPES && !this.isCycleCandidateAvailable_(this.cameraType, isSatSelected, isSensorSelected)) {
       this.cameraType++;
     }
 
+    this.finishCameraCycle_(isSatSelected);
+
+    EventBus.getInstance().emit(EventBusEvent.cameraTypeChanged, CameraType[this.cameraType]);
+  }
+
+  /** Next camera type in the V-key cycle; anything not listed (FPS, unknown) wraps to MAX_CAMERA_TYPES. */
+  private static readonly cameraCycleNext_: Partial<Record<CameraType, CameraType>> = {
+    [CameraType.FIXED_TO_EARTH]: CameraType.FLAT_MAP,
+    [CameraType.FLAT_MAP]: CameraType.FIXED_TO_SAT_ECI,
+    [CameraType.FIXED_TO_SAT_ECI]: CameraType.FIXED_TO_SAT_LVLH,
+    [CameraType.FIXED_TO_SAT_LVLH]: CameraType.POLAR_VIEW,
+    [CameraType.POLAR_VIEW]: CameraType.SATELLITE_FIRST_PERSON,
+    [CameraType.SATELLITE_FIRST_PERSON]: CameraType.PLANETARIUM,
+    [CameraType.PLANETARIUM]: CameraType.ASTRONOMY,
+    [CameraType.ASTRONOMY]: CameraType.FPS,
+  };
+
+  private beginSmoothCameraTransition_(): void {
+    // Snapshot current view for smooth camera transition before changing type. Anchor the
+    // frozen "from" endpoint to the currently-followed object so it tracks the moving target
+    // through the blend (prevents the mode-switch shake on small/close debris).
+    if (settingsManager.isSmoothCameraTransitions) {
+      this.transition.begin(this.matrixWorldInverse, Scene.getInstance().worldShift, Camera.getTransitionAnchor_(FocusTarget.getInstance().getPrimaryObject() as Satellite | null));
+    }
+  }
+
+  private finishCameraCycle_(isSatSelected: boolean): void {
     if (this.cameraType === CameraType.FPS) {
       this.resetFpsPos_();
     }
@@ -414,16 +405,14 @@ export class Camera {
     // When entering a satellite mode, re-run the full satellite selection pipeline
     // (same path as clicking the dot from FIXED_TO_EARTH) so orientation resets correctly.
     if (this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.cameraType === CameraType.FIXED_TO_SAT_ECI) {
-      const ssm = PluginRegistry.getPlugin(SelectSatManager);
+      const focus = FocusTarget.getInstance();
 
-      if (ssm && ssm.selectedSat !== -1) {
-        ssm.lastSatCameraType = this.cameraType;
+      if (focus.primaryId !== -1) {
+        focus.lastSatCameraType = this.cameraType;
         this.cameraType = CameraType.FIXED_TO_EARTH;
-        ssm.selectSat(ssm.selectedSat);
+        FocusTarget.getInstance().requestSelect(focus.primaryId);
       }
     }
-
-    EventBus.getInstance().emit(EventBusEvent.cameraTypeChanged, CameraType[this.cameraType]);
   }
 
   zoomWheel(delta: number): void {
@@ -443,15 +432,26 @@ export class Camera {
       return;
     }
 
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+    this.applyWheelZoomDistance_(delta);
 
+    this.zoomWheelFov_(delta);
+  }
+
+  private applyWheelZoomDistance_(delta: number): void {
     // Scale zoom sensitivity by current zoom level so zooming naturally decelerates when close to a body.
     // Use asymmetric scaling: full deceleration when zooming in, but a higher floor when zooming out
     // so the user isn't trapped at close zoom levels.
     const isZoomingOut = delta > 0;
     const zoomSensitivity = isZoomingOut ? Math.max(this.state.zoomLevel, Camera.zoomOutSensitivityFloor_()) : Math.max(this.state.zoomLevel, 0.001);
 
-    if (settingsManager.isZoomStopsSnappedOnSat || (selectSatManagerInstance?.selectedSat ?? -1) === -1 || !this.state.camZoomSnappedOnSat) {
+    const unsnappedStandoff = this.getUnsnappedStandoff_();
+
+    if (unsnappedStandoff !== null && unsnappedStandoff.standoff <= settingsManager.nearZoomLevel) {
+      // Snap cleared (axis widget, gamepad, snapZoomToDistance) but the camera is still close to the
+      // satellite: keep the proportional standoff dolly. The Earth-centered path below has a high
+      // zoom-out sensitivity floor, so a first notch from a 30 m standoff jumped ~26 km.
+      this.applyStandoffZoom_(unsnappedStandoff.targetDist, <Kilometers>(unsnappedStandoff.standoff * (1 + delta / 500)));
+    } else if (settingsManager.isZoomStopsSnappedOnSat || FocusTarget.getInstance().primaryId === -1 || !this.state.camZoomSnappedOnSat) {
       // No satellite selected, not snapped, or snapping disabled — standard Earth-centered zoom
       this.state.zoomTarget += (delta / 100 / 25 / this.state.speedModifier) * zoomSensitivity;
     } else {
@@ -463,8 +463,49 @@ export class Camera {
 
       this.state.camDistBuffer = <Kilometers>(this.state.camDistBuffer * (1 + fraction));
     }
+  }
 
-    this.zoomWheelFov_(delta);
+  /**
+   * Standoff distance (camera to focused satellite) while the camera orbits the satellite but
+   * camZoomSnappedOnSat is false. Null when snapped (camDistBuffer is authoritative then), when no
+   * satellite is focused, or in a mode that does not orbit the satellite.
+   */
+  private getUnsnappedStandoff_(): { targetDist: number; standoff: number } | null {
+    if (this.state.camZoomSnappedOnSat || (this.cameraType !== CameraType.FIXED_TO_SAT_ECI && this.cameraType !== CameraType.FIXED_TO_SAT_LVLH)) {
+      return null;
+    }
+
+    const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
+
+    if (!target || target.id === -1 || !target.position) {
+      return null;
+    }
+
+    const targetDist = Math.sqrt(target.position.x ** 2 + target.position.y ** 2 + target.position.z ** 2);
+
+    if (targetDist <= 0) {
+      return null;
+    }
+
+    return { targetDist, standoff: Math.max(this.calcDistanceBasedOnZoom(this.state.zoomLevel) - targetDist, this.state.effectiveMinDistanceFromTarget) };
+  }
+
+  /**
+   * snapToSat() only maintains camDistBuffer while camZoomSnappedOnSat is true. Once the snap is
+   * cleared the buffer froze at its close value while the camera moved away, so the mesh gates that
+   * read it (scene.ts, mesh-renderer.ts) kept treating a far camera as close. Mirror the real
+   * standoff into it every frame instead.
+   */
+  private syncCamDistBufferToStandoff_(): void {
+    if (settingsManager.isAutoZoomIn || settingsManager.isAutoZoomOut) {
+      return;
+    }
+
+    const unsnapped = this.getUnsnappedStandoff_();
+
+    if (unsnapped) {
+      this.state.camDistBuffer = <Kilometers>unsnapped.standoff;
+    }
   }
 
   /**
@@ -542,33 +583,50 @@ export class Camera {
       this.autoRotate(false);
     }
 
-    const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
-    const isSatFocused =
-      !!target && target.id !== -1 && (this.cameraType === CameraType.FIXED_TO_SAT_ECI || this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.state.camZoomSnappedOnSat);
-    const targetDist = isSatFocused && target!.position ? Math.sqrt(target!.position.x ** 2 + target!.position.y ** 2 + target!.position.z ** 2) : 0;
+    const targetDist = this.getFocusedTargetDistance_();
 
-    if (targetDist > 0) {
-      if (this.state.camZoomSnappedOnSat) {
-        // While zoom-snapped (desktop touchscreens), snapToSat() re-derives zoomTarget from
-        // camDistBuffer every frame, so standoff space is the only space that sticks.
-        this.applyStandoffZoom_(targetDist, <Kilometers>(this.state.camDistBuffer / dampenedRatio));
-
-        return;
-      }
-
-      // Mobile clears camZoomSnappedOnSat right after the selection snap, so derive the standoff
-      // from the zoom target instead of camDistBuffer - after an Earth-centered pinch below, a
-      // stale camDistBuffer would teleport the camera on the next close-range pinch.
-      const currentStandoff = Math.max(this.calcDistanceBasedOnZoom(this.state.zoomTarget) - targetDist, this.state.effectiveMinDistanceFromTarget);
-      const newStandoff = <Kilometers>(currentStandoff / dampenedRatio);
-
-      if (newStandoff <= settingsManager.nearZoomLevel || this.state.maxDistanceFromTarget !== null) {
-        this.applyStandoffZoom_(targetDist, newStandoff);
-
-        return;
-      }
+    if (targetDist > 0 && this.applyStandoffPinch_(targetDist, dampenedRatio)) {
+      return;
     }
 
+    this.applyEarthCenteredPinch_(targetDist, dampenedRatio);
+  }
+
+  /** Distance from the origin to the focused satellite, or 0 when no satellite is focused. */
+  private getFocusedTargetDistance_(): number {
+    const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
+    const isSatFocused =
+      !!target && target.id !== -1 && (this.cameraType === CameraType.FIXED_TO_SAT_ECI || this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.state.camZoomSnappedOnSat);
+
+    return isSatFocused && target!.position ? Math.sqrt(target!.position.x ** 2 + target!.position.y ** 2 + target!.position.z ** 2) : 0;
+  }
+
+  /** @returns true when the pinch was applied in standoff space. */
+  private applyStandoffPinch_(targetDist: number, dampenedRatio: number): boolean {
+    if (this.state.camZoomSnappedOnSat) {
+      // While zoom-snapped (desktop touchscreens), snapToSat() re-derives zoomTarget from
+      // camDistBuffer every frame, so standoff space is the only space that sticks.
+      this.applyStandoffZoom_(targetDist, <Kilometers>(this.state.camDistBuffer / dampenedRatio));
+
+      return true;
+    }
+
+    // Mobile clears camZoomSnappedOnSat right after the selection snap, so derive the standoff
+    // from the zoom target instead of camDistBuffer - after an Earth-centered pinch below, a
+    // stale camDistBuffer would teleport the camera on the next close-range pinch.
+    const currentStandoff = Math.max(this.calcDistanceBasedOnZoom(this.state.zoomTarget) - targetDist, this.state.effectiveMinDistanceFromTarget);
+    const newStandoff = <Kilometers>(currentStandoff / dampenedRatio);
+
+    if (newStandoff <= settingsManager.nearZoomLevel || this.state.maxDistanceFromTarget !== null) {
+      this.applyStandoffZoom_(targetDist, newStandoff);
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private applyEarthCenteredPinch_(targetDist: number, dampenedRatio: number): void {
     // Earth-centered: proportional in normalized zoom space.
     this.state.zoomTarget /= dampenedRatio;
 
@@ -621,7 +679,7 @@ export class Camera {
    * Splitting it into subfunctions would not be optimal
    */
   draw(sensorPos?: { lat: number; lon: number; gmst: GreenwichMeanSiderealTime; x: number; y: number; z: number } | null): void {
-    let target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    let target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
     // TODO: This should be handled better
     target ??= <Satellite>(<unknown>{
@@ -880,7 +938,7 @@ export class Camera {
    */
   getCameraOrientation() {
     if (this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
-      const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+      const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
       if (target && this.computeLvlhFrame_(target)) {
         // Compute camera forward direction in LVLH frame
@@ -1053,29 +1111,47 @@ export class Camera {
    * delegate) falls back to Earth view.
    */
   restoreCameraType(type: CameraType): void {
-    const ssm = PluginRegistry.getPlugin(SelectSatManager);
-    const isSatSelected = (ssm?.selectedSat ?? -1) !== -1;
+    const isSatSelected = FocusTarget.getInstance().primaryId !== -1;
     const isSensorSelected = ServiceLocator.getSensorManager()?.isSensorSelected() ?? false;
-    const needsSat = type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH || type === CameraType.SATELLITE_FIRST_PERSON;
-    const needsSensor = type === CameraType.POLAR_VIEW || type === CameraType.PLANETARIUM || type === CameraType.ASTRONOMY;
-    const needsDelegate = type === CameraType.FLAT_MAP || type === CameraType.POLAR_VIEW;
-    const isInvalid = type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS;
 
-    if (isInvalid || (needsSat && !isSatSelected) || (needsSensor && !isSensorSelected) || (needsDelegate && !this.hasModeDelegate(type))) {
+    if (this.isRestoreTypeUnavailable_(type, isSatSelected, isSensorSelected)) {
       this.cameraType = CameraType.FIXED_TO_EARTH;
 
       return;
     }
 
-    if (ssm && (type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH)) {
-      ssm.lastSatCameraType = type;
+    if (type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH) {
+      const focus = FocusTarget.getInstance();
+
+      focus.lastSatCameraType = type;
       this.cameraType = CameraType.FIXED_TO_EARTH;
-      ssm.selectSat(ssm.selectedSat);
+      FocusTarget.getInstance().requestSelect(focus.primaryId);
 
       return;
     }
 
     this.cameraType = type;
+  }
+
+  private isRestoreTypeUnavailable_(type: CameraType, isSatSelected: boolean, isSensorSelected: boolean): boolean {
+    const needsSat = Camera.isRestoreSatType_(type);
+    const needsSensor = Camera.isRestoreSensorType_(type);
+    const needsDelegate = type === CameraType.FLAT_MAP || type === CameraType.POLAR_VIEW;
+    const isInvalid = Camera.isRestoreTypeInvalid_(type);
+
+    return isInvalid || (needsSat && !isSatSelected) || (needsSensor && !isSensorSelected) || (needsDelegate && !this.hasModeDelegate(type));
+  }
+
+  private static isRestoreSatType_(type: CameraType): boolean {
+    return type === CameraType.FIXED_TO_SAT_ECI || type === CameraType.FIXED_TO_SAT_LVLH || type === CameraType.SATELLITE_FIRST_PERSON;
+  }
+
+  private static isRestoreSensorType_(type: CameraType): boolean {
+    return type === CameraType.POLAR_VIEW || type === CameraType.PLANETARIUM || type === CameraType.ASTRONOMY;
+  }
+
+  private static isRestoreTypeInvalid_(type: CameraType): boolean {
+    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS;
   }
 
   /**
@@ -1099,11 +1175,7 @@ export class Camera {
 
     if (sat.position.x === 0 && sat.position.y === 0 && sat.position.z === 0) {
       ServiceLocator.getUiManager().toast(t7e('toasts.objectInsideEarth'), ToastMsgType.critical);
-      const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
-
-      if (selectSatManagerInstance) {
-        selectSatManagerInstance.selectSat(-1);
-      }
+      FocusTarget.getInstance().requestSelect(-1);
       this.state.camZoomSnappedOnSat = false;
       this.state.camAngleSnappedOnSat = false;
 
@@ -1226,6 +1298,7 @@ export class Camera {
     this.updateAutoRotate_(dt);
 
     this.updateZoom_(dt);
+    this.syncCamDistBufferToStandoff_();
     this.updateFovLerp_(dt);
 
     this.updateCameraSnapMode(dt);
@@ -1478,7 +1551,7 @@ export class Camera {
    * Compute LVLH/RIC basis vectors from satellite ECI position and velocity.
    * Returns false if velocity is zero/missing (degenerate case).
    */
-  private computeLvlhFrame_(target: Satellite | MissileObject | OemSatellite): boolean {
+  private computeLvlhFrame_(target: Satellite | MissileObject | OemObject): boolean {
     const { position: pos, velocity: vel } = target;
 
     if (vel.x * vel.x + vel.y * vel.y + vel.z * vel.z < 1e-12) {
@@ -1502,7 +1575,7 @@ export class Camera {
     return true;
   }
 
-  private drawFixedToSatellite_(target: Satellite | MissileObject | OemSatellite) {
+  private drawFixedToSatellite_(target: Satellite | MissileObject | OemObject) {
     if (!this.computeLvlhFrame_(target)) {
       // Velocity is zero — fall back to ECI-style draw
       this.drawFixedToSatelliteEci_(target);
@@ -1602,7 +1675,7 @@ export class Camera {
    * Draw the camera pivoting around a satellite using Earth-referenced (ECI) coordinates.
    * Simpler than LVLH — no orbital frame needed, works for any object including zero-velocity.
    */
-  private drawFixedToSatelliteEci_(target: Satellite | MissileObject | OemSatellite) {
+  private drawFixedToSatelliteEci_(target: Satellite | MissileObject | OemObject) {
     mat4.rotateX(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.pitch);
     mat4.rotateY(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.roll);
     mat4.rotateZ(this.matrixWorldInverse, this.matrixWorldInverse, -this.state.localRotateCurrent.yaw);
@@ -1623,7 +1696,7 @@ export class Camera {
    * Default look direction: +inTrack (velocity). Yaw around radial, pitch around cross-track.
    * Falls back to old lookAt-based approach when velocity is zero.
    */
-  private drawSatelliteFirstPerson_(target: Satellite | MissileObject | OemSatellite) {
+  private drawSatelliteFirstPerson_(target: Satellite | MissileObject | OemObject) {
     if (!this.computeLvlhFrame_(target)) {
       this.drawSatelliteFirstPersonFallback_(target);
 
@@ -1699,7 +1772,7 @@ export class Camera {
   /**
    * Fallback first-person view when velocity is zero. Uses lookAt with ECI-based orientation.
    */
-  private drawSatelliteFirstPersonFallback_(target: Satellite | MissileObject | OemSatellite) {
+  private drawSatelliteFirstPersonFallback_(target: Satellite | MissileObject | OemObject) {
     const worldShift = Scene.getInstance().worldShift;
     const sx = target.position.x + worldShift[0];
     const sy = target.position.y + worldShift[1];
@@ -1975,7 +2048,7 @@ export class Camera {
       let targetYaw: Radians;
 
       if (this.cameraType === CameraType.FIXED_TO_SAT_ECI) {
-        const target = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+        const target = FocusTarget.getInstance().getPrimaryObject() as Satellite | null;
 
         if (target?.position) {
           const sx = target.position.x;
@@ -2123,14 +2196,19 @@ export class Camera {
     }
   }
 
+  /** True when -limit < value < limit. */
+  private static isWithinLimit_(value: number, limit: number): boolean {
+    return value > -limit && value < limit;
+  }
+
   private finalizeLocalRotateReset_(): void {
-    if (this.state.localRotateCurrent.pitch > -0.001 && this.state.localRotateCurrent.pitch < 0.001) {
+    if (Camera.isWithinLimit_(this.state.localRotateCurrent.pitch, 0.001)) {
       this.state.localRotateCurrent.pitch = <Radians>0;
     }
-    if (this.state.localRotateCurrent.roll > -0.001 && this.state.localRotateCurrent.roll < 0.001) {
+    if (Camera.isWithinLimit_(this.state.localRotateCurrent.roll, 0.001)) {
       this.state.localRotateCurrent.roll = <Radians>0;
     }
-    if (this.state.localRotateCurrent.yaw > -0.001 && this.state.localRotateCurrent.yaw < 0.001) {
+    if (Camera.isWithinLimit_(this.state.localRotateCurrent.yaw, 0.001)) {
       this.state.localRotateCurrent.yaw = <Radians>0;
     }
     if (this.state.localRotateCurrent.pitch === 0 && this.state.localRotateCurrent.roll === 0 && this.state.localRotateCurrent.yaw === <Radians>0) {
@@ -2209,35 +2287,43 @@ export class Camera {
     this.state.fpsPos[1] -= this.state.fpsPos[1] / 25;
     this.state.fpsPos[2] -= this.state.fpsPos[2] / 25;
 
-    if (this.state.panCurrent.x > -0.5 && this.state.panCurrent.x < 0.5) {
+    this.zeroNearOriginPan_();
+
+    if (this.isPanAtOrigin_()) {
+      this.state.isPanReset = false;
+    }
+  }
+
+  private zeroNearOriginPan_(): void {
+    if (Camera.isWithinLimit_(this.state.panCurrent.x, 0.5)) {
       this.state.panCurrent.x = 0;
     }
-    if (this.state.panCurrent.y > -0.5 && this.state.panCurrent.y < 0.5) {
+    if (Camera.isWithinLimit_(this.state.panCurrent.y, 0.5)) {
       this.state.panCurrent.y = 0;
     }
-    if (this.state.panCurrent.z > -0.5 && this.state.panCurrent.z < 0.5) {
+    if (Camera.isWithinLimit_(this.state.panCurrent.z, 0.5)) {
       this.state.panCurrent.z = 0;
     }
-    if (this.state.fpsPos[0] > -0.5 && this.state.fpsPos[0] < 0.5) {
+    if (Camera.isWithinLimit_(this.state.fpsPos[0], 0.5)) {
       this.state.fpsPos[0] = 0;
     }
-    if (this.state.fpsPos[1] > -0.5 && this.state.fpsPos[1] < 0.5) {
+    if (Camera.isWithinLimit_(this.state.fpsPos[1], 0.5)) {
       this.state.fpsPos[1] = 0;
     }
-    if (this.state.fpsPos[2] > -0.5 && this.state.fpsPos[2] < 0.5) {
+    if (Camera.isWithinLimit_(this.state.fpsPos[2], 0.5)) {
       this.state.fpsPos[2] = 0;
     }
+  }
 
-    if (
+  private isPanAtOrigin_(): boolean {
+    return (
       this.state.panCurrent.x === 0 &&
       this.state.panCurrent.y === 0 &&
       this.state.panCurrent.z === 0 &&
       this.state.fpsPos[0] === 0 &&
       this.state.fpsPos[1] === 0 &&
       this.state.fpsPos[2] === 0
-    ) {
-      this.state.isPanReset = false;
-    }
+    );
   }
 
   private applyAutoPan_(dt: number): void {

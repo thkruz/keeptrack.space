@@ -140,7 +140,26 @@ describe('StringExtractor_more', () => {
     expect(StringExtractor.extractUserUrl('Mystery User', 'Display')).toBe('Display');
   });
 
+  it('extractUserUrl escapes the label when no url is known', () => {
+    expect(StringExtractor.extractUserUrl('Mystery User', '<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
   it('extractLiftVehicle escapes an unknown vehicle name instead of returning markup', () => {
     expect(StringExtractor.extractLiftVehicle('<img src=x onerror="alert(1)">')).toBe('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+  });
+});
+
+describe('StringExtractor.extractManufacturer (gates y2)', () => {
+  it('returns the localized unknown label for an empty code', () => {
+    expect(StringExtractor.extractManufacturer('')).not.toBe('');
+    expect(StringExtractor.extractManufacturer('')).toBe(StringExtractor.extractManufacturer(undefined as unknown as string));
+  });
+
+  it('expands a known code to the full company name', () => {
+    expect(StringExtractor.extractManufacturer('LMSC')).toBe('Lockheed Martin Space');
+  });
+
+  it('expands each part of a composite code and keeps unknown parts', () => {
+    expect(StringExtractor.extractManufacturer('LMSC/ZZZ')).toBe('Lockheed Martin Space / ZZZ');
   });
 });

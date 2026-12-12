@@ -2,13 +2,14 @@
  * Base class for celestial objects that use Chebyshev polynomial interpolation
  * for compact ephemeris storage. Used by both dwarf planets and deep-space satellites.
  */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, TEME, Vector3D } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
-
 export abstract class ChebyshevBody extends CelestialBody {
   protected abstract interpolator_: ChebyshevInterpolator;
 

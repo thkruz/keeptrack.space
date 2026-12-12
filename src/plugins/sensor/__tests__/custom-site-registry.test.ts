@@ -2,7 +2,7 @@ import { PersistenceManager } from '@app/engine/persistence/persistence-manager'
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { SpaceObjectType } from '@ootk/src/main';
 import { vi } from 'vitest';
-import type { CustomSensorSource } from '../custom-sensor-persistence';
+import type { CustomSensorSource } from '../../../app/sensors/custom-sensor-persistence';
 import {
   getSavedSite,
   getSavedSites,
@@ -14,7 +14,7 @@ import {
   saveSite,
   saveSites,
   snapshotSavedSites,
-} from '../custom-site-registry';
+} from '../../../app/sensors/custom-site-registry';
 
 const site = (objName: string, name: string, lat = 10): CustomSensorSource => ({
   objName,

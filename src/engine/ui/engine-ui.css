@@ -156,7 +156,7 @@
 
 .confirm-modal__btn--primary {
   background-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--kt-on-accent, #fff);
 }
 
 .confirm-modal__btn--primary:hover {
@@ -166,7 +166,7 @@
 
 .confirm-modal__btn--destructive {
   background-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--kt-on-accent, #fff);
 }
 
 .confirm-modal__btn--destructive:hover {
@@ -205,7 +205,7 @@
 }
 
 .input-modal__label {
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   font-size: 0.9rem;
 }
 
@@ -277,7 +277,7 @@
 }
 
 .list-selector-modal__name {
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   font-size: 0.95rem;
   user-select: none;
 }

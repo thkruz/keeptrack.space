@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "Показати довідку",
     "toggleFullscreen": "Перемкнути повноекранний режим",
-    "searchPlaceholder": "Пошук..."
+    "searchPlaceholder": "Пошук...",
+    "searchPlaceholderCommands": "Пошук, або введіть > для команд"
   }
 }

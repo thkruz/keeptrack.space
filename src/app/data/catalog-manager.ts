@@ -31,11 +31,12 @@ import { launchSiteObjects, launchSites } from '@app/app/data/catalogs/launch-si
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { stars } from '@app/app/data/catalogs/stars';
 import { GetSatType, MissileParams } from '@app/engine/core/interfaces';
+import type { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
 import {
   BaseObject,
   CatalogSource,
@@ -53,14 +54,14 @@ import {
   TleLine1,
   TleLine2,
 } from '@ootk/src/main';
-import { SatMath } from '../analysis/sat-math';
+import { resolveStationHost } from '../../engine/data/station-modules';
+import { SatMath } from '../../engine/math/sat-math';
+import { MissileObject } from '../../engine/objects/MissileObject';
 import { SatCruncherThreadManager } from '../threads/sat-cruncher-thread-manager';
 import { SplashScreen } from '../ui/splash-screen';
 import { StringExtractor } from '../ui/string-extractor';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
-import { MissileObject } from './catalog-manager/MissileObject';
 import { SatLinkManager } from './catalog-manager/satLinkManager';
-import { resolveStationHost } from './station-modules';
 
 declare module '@app/engine/core/interfaces' {
   interface SatCruncherMessageData {
@@ -83,12 +84,7 @@ declare module '@app/engine/core/interfaces' {
   }
 }
 
-export interface DensityBin {
-  minAltitude: number;
-  maxAltitude: number;
-  count: number;
-  density: number; // spatial density (objects per km³)
-}
+export type { DensityBin };
 
 /**
  * Entry in {@link CatalogManager.staticSet}. The set is a heterogeneous bag of
@@ -218,6 +214,54 @@ export class CatalogManager {
     return typeof this.cosparIndex[`${intlDes}`] !== 'undefined' ? this.cosparIndex[`${intlDes}`] : null;
   }
 
+  /** Normalizes an object number to its display-canonical natural-number form (no leading zeros). */
+  private static stripLeadingZeros_(a5Num: string | number): string {
+    let key = typeof a5Num === 'number' ? a5Num.toString() : a5Num;
+
+    if (/^0+\d/u.test(key)) {
+      key = key.replace(/^0+/u, '');
+    }
+
+    return key;
+  }
+
+  /** Looks up the alpha-5 / 6-digit equivalent of a key in sccIndex; null when there is no equivalent hit. */
+  private lookupAltSccKey_(key: string): number | null {
+    const kind = Tle.classifySatNum(key);
+
+    if (kind === 'alpha5' || kind === 'numeric6') {
+      try {
+        const altKey = kind === 'alpha5' ? Tle.convertA5to6Digit(key) : Tle.convert6DigitToA5(key);
+
+        if (typeof this.sccIndex[altKey] !== 'undefined') {
+          return this.sccIndex[altKey];
+        }
+      } catch {
+        // Conversion threw — fall through to extensive search.
+      }
+    }
+
+    return null;
+  }
+
+  /** Linear search of the object cache for a satellite whose sccNum matches in any of its three forms. */
+  private searchObjectCacheBySccNum_(key: string): number | null {
+    for (let i = 0; i < this.objectCache.length; i++) {
+      const obj = this.objectCache[i];
+
+      if (!(obj instanceof Satellite)) {
+        continue;
+      }
+      // Match the canonical sccNum and both derived forms so user input in
+      // any of the three forms (numeric, alpha-5, 6-digit) resolves.
+      if (obj.sccNum === key || obj.sccNum5 === key || obj.sccNum6 === key) {
+        return i;
+      }
+    }
+
+    return null;
+  }
+
   /**
    * This method is used to get the ID from the object number.
    *
@@ -235,11 +279,7 @@ export class CatalogManager {
     // input of "5", "00005", or 5 (all referring to Vanguard) collapses to
     // a single sccIndex key. Alpha-5 ("T0001") and extended (7+ digit) IDs
     // have no leading zeros and pass through unchanged.
-    let key = typeof a5Num === 'number' ? a5Num.toString() : a5Num;
-
-    if (/^0+\d/u.test(key)) {
-      key = key.replace(/^0+/u, '');
-    }
+    let key = CatalogManager.stripLeadingZeros_(a5Num);
 
     // Attached station modules are merged into their host (#459): ?sat=25575 resolves to the ISS.
     key = resolveStationHost(key);
@@ -253,33 +293,14 @@ export class CatalogManager {
     // 6-digit numeric form (Tle.convertA5to6Digit), so a user typing "T0001"
     // would otherwise miss a satellite stored at sccIndex["270001"]. Try the
     // 6↔A5 conversion before falling through to extensive search.
-    const kind = Tle.classifySatNum(key);
+    const altId = this.lookupAltSccKey_(key);
 
-    if (kind === 'alpha5' || kind === 'numeric6') {
-      try {
-        const altKey = kind === 'alpha5' ? Tle.convertA5to6Digit(key) : Tle.convert6DigitToA5(key);
-
-        if (typeof this.sccIndex[altKey] !== 'undefined') {
-          return this.sccIndex[altKey];
-        }
-      } catch {
-        // Conversion threw — fall through to extensive search.
-      }
+    if (altId !== null) {
+      return altId;
     }
 
     if (isExtensiveSearch) {
-      for (let i = 0; i < this.objectCache.length; i++) {
-        const obj = this.objectCache[i];
-
-        if (!(obj instanceof Satellite)) {
-          continue;
-        }
-        // Match the canonical sccNum and both derived forms so user input in
-        // any of the three forms (numeric, alpha-5, 6-digit) resolves.
-        if (obj.sccNum === key || obj.sccNum5 === key || obj.sccNum6 === key) {
-          return i;
-        }
-      }
+      return this.searchObjectCacheBySccNum_(key);
     }
 
     return null;
@@ -365,6 +386,14 @@ export class CatalogManager {
     return null;
   }
 
+  /** The satellite occupying analyst slot `offset`, or null when the slot is empty or not a satellite. */
+  private getAnalystSlotSat_(offset: number): Satellite | null {
+    const slotId = this.analSatSet[offset]?.id;
+    const obj = typeof slotId === 'number' ? this.getObject(slotId) : null;
+
+    return obj?.isSatellite() ? (obj as Satellite) : null;
+  }
+
   /**
    * Bulk form of {@link getNextAvailableAnalystSat}: up to `count` free analyst slots from one scan, so claiming
    * thousands of slots is O(slots) instead of O(slots^2). The returned slots stay inactive until activated.
@@ -374,9 +403,7 @@ export class CatalogManager {
 
     for (let offset = startOffset; offset < endOffset && out.length < count; offset++) {
       // By slot id, not by sccNum: a slot activated under a real NORAD no longer answers to its analyst sccNum
-      const slotId = this.analSatSet[offset]?.id;
-      const obj = typeof slotId === 'number' ? this.getObject(slotId) : null;
-      const sat = obj?.isSatellite() ? (obj as Satellite) : null;
+      const sat = this.getAnalystSlotSat_(offset);
 
       if (sat && !sat.active && !AnalystSlotReservations.isReserved(sat.sccNum)) {
         out.push(sat);
@@ -387,7 +414,7 @@ export class CatalogManager {
   }
 
   /**
-   * @deprecated - Stars are not currently working
+   * @deprecated - Stars are not currently working. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696
    *
    * Converts a star name to its corresponding ID within a given range.
    * @param starName - The name of the star.
@@ -417,10 +444,13 @@ export class CatalogManager {
       return null;
     }
 
+    return this.getObjectAt_(index, type);
+  }
+
+  /** Returns the object at a non-negative index (updating its position as `type` requires), or null when the slot is empty. */
+  private getObjectAt_(index: number, type: GetSatType): BaseObject | null {
     if (index === -1 || !this.objectCache?.[index]) {
-      if (!isThisNode() && index >= 0 && !this.objectCache[index]) {
-        errorManagerInstance.debug(`Satellite ${index} not found`);
-      }
+      this.debugMissingObject_(index);
 
       return null;
     }
@@ -445,6 +475,13 @@ export class CatalogManager {
     }
 
     return this.objectCache[index];
+  }
+
+  /** Debug-logs a lookup of an empty slot (outside node, for non-negative indexes). */
+  private debugMissingObject_(index: number): void {
+    if (!isThisNode() && index >= 0 && !this.objectCache[index]) {
+      errorManagerInstance.debug(`Satellite ${index} not found`);
+    }
   }
 
   getSat(satId: string | number, type: GetSatType = GetSatType.DEFAULT): Satellite | null {
@@ -511,6 +548,31 @@ export class CatalogManager {
 
   initObjects() {
     // Create a buffer of missile objects
+    this.initMissiles_();
+
+    // Create a buffer of analyst satellite objects
+    this.initAnalystSats_();
+
+    // Create Stars
+    this.initStars_();
+
+    // Create Sensors
+    this.initSensors_();
+
+    // Create Launch Sites
+    this.initLaunchSites_();
+
+    // Try Loading the Control Site Module
+    this.initControlSites_();
+
+    this.initFovMarkers_();
+
+    // Initialize the satLinkMananger and then attach it to the object manager
+    this.initSatLinkManager_();
+  }
+
+  /** Creates the buffer of missile objects. */
+  private initMissiles_() {
     for (let i = 0; i < settingsManager.maxMissiles; i++) {
       this.missileSet.push(
         new MissileObject({
@@ -524,8 +586,10 @@ export class CatalogManager {
         } as unknown as MissileParams)
       );
     }
+  }
 
-    // Create a buffer of analyst satellite objects
+  /** Creates the buffer of analyst satellite objects. */
+  private initAnalystSats_() {
     for (let i = 0; i < settingsManager.maxAnalystSats; i++) {
       const sccNum = Tle.convert6DigitToA5((CatalogManager.ANALYST_START_ID + i).toString());
 
@@ -545,8 +609,10 @@ export class CatalogManager {
         })
       );
     }
+  }
 
-    // Create Stars
+  /** Creates the star objects. */
+  private initStars_() {
     if (!settingsManager.lowPerf && !settingsManager.isDisableStars) {
       stars.forEach((star) => {
         this.staticSet.push({
@@ -562,8 +628,10 @@ export class CatalogManager {
     } else {
       this.isStarManagerLoaded = false;
     }
+  }
 
-    // Create Sensors
+  /** Creates the sensor objects. */
+  private initSensors_() {
     if (!settingsManager.isDisableSensors) {
       let i = 0;
 
@@ -575,8 +643,10 @@ export class CatalogManager {
         }
       }
     }
+  }
 
-    // Create Launch Sites
+  /** Creates the launch site objects. */
+  private initLaunchSites_() {
     if (!settingsManager.isDisableLaunchSites) {
       for (const launchSiteName in launchSiteObjects) {
         if (launchSiteObjects[launchSiteName] instanceof LaunchSite) {
@@ -588,8 +658,10 @@ export class CatalogManager {
     } else {
       this.isLaunchSiteManagerLoaded = false;
     }
+  }
 
-    // Try Loading the Control Site Module
+  /** Loads the control sites. */
+  private initControlSites_() {
     if (!settingsManager.isDisableControlSites) {
       controlSites
         // Remove any control sites that are closed
@@ -604,7 +676,10 @@ export class CatalogManager {
           this.staticSet.push(controlSite);
         });
     }
+  }
 
+  /** Creates the field-of-view marker buffer. */
+  private initFovMarkers_() {
     if (typeof settingsManager.maxFieldOfViewMarkers !== 'undefined') {
       for (let i = 0; i < settingsManager.maxFieldOfViewMarkers; i++) {
         const fieldOfViewMarker = {
@@ -618,8 +693,10 @@ export class CatalogManager {
     } else {
       errorManagerInstance.debug('settingsManager.maxFieldOfViewMarkers missing or broken!');
     }
+  }
 
-    // Initialize the satLinkMananger and then attach it to the object manager
+  /** Initializes the satLinkManager and attaches it to the object manager. */
+  private initSatLinkManager_() {
     try {
       const satLinkManager = new SatLinkManager();
 
@@ -768,6 +845,24 @@ export class CatalogManager {
     }
   }
 
+  /** Writes one object's position (and velocity, when the buffer exists) into the dots buffers. */
+  private static writeDotPosVel_(
+    dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>,
+    id: number,
+    position: { x: number; y: number; z: number },
+    velocity: { x: number; y: number; z: number }
+  ): void {
+    dotsManagerInstance.positionData[id * 3] = position.x;
+    dotsManagerInstance.positionData[id * 3 + 1] = position.y;
+    dotsManagerInstance.positionData[id * 3 + 2] = position.z;
+
+    if (dotsManagerInstance.velocityData) {
+      dotsManagerInstance.velocityData[id * 3] = velocity.x;
+      dotsManagerInstance.velocityData[id * 3 + 1] = velocity.y;
+      dotsManagerInstance.velocityData[id * 3 + 2] = velocity.z;
+    }
+  }
+
   private seedDotPositionOnly_(id: number): void {
     const sat = this.objectCache[id] as Satellite | undefined;
 
@@ -779,15 +874,7 @@ export class CatalogManager {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
     if (dotsManagerInstance?.positionData && (position.x !== 0 || position.y !== 0 || position.z !== 0)) {
-      dotsManagerInstance.positionData[id * 3] = position.x;
-      dotsManagerInstance.positionData[id * 3 + 1] = position.y;
-      dotsManagerInstance.positionData[id * 3 + 2] = position.z;
-
-      if (dotsManagerInstance.velocityData) {
-        dotsManagerInstance.velocityData[id * 3] = velocity.x;
-        dotsManagerInstance.velocityData[id * 3 + 1] = velocity.y;
-        dotsManagerInstance.velocityData[id * 3 + 2] = velocity.z;
-      }
+      CatalogManager.writeDotPosVel_(dotsManagerInstance, id, position, velocity);
     }
   }
 

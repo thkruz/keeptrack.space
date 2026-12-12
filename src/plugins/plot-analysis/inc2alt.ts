@@ -1,18 +1,23 @@
-import { GetSatType, MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import {
+  escapeHtml,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  t7e,
+} from '@keeptrack/plugin-api';
 import waterfall2Png from '@public/img/icons/waterfall2.png';
 import * as echarts from 'echarts';
+import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './inc2alt.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
 
 // Constellation detection patterns
 const CONSTELLATION_PATTERNS: { name: string; regex: RegExp }[] = [
@@ -63,13 +68,7 @@ export interface Inc2AltFilters {
 
 export class Inc2AltPlots extends KeepTrackPlugin {
   readonly id = 'Inc2AltPlots';
-  dependencies_: string[] = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager;
-  }
+  dependencies_: string[] = [];
 
   // =========================================================================
   // Plugin-specific properties
@@ -308,25 +307,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       return;
     }
 
-    // Delete any old charts and start fresh
-    if (this.chart) {
-      echarts.dispose(this.chart);
-    }
-    this.chart = echarts.init(chartDom);
-    this.chart.on('click', (event) => {
-      const eventData = event.data as { id?: number };
-
-      if (eventData?.id) {
-        this.selectSatManager_.selectSat(eventData.id);
-      }
-    });
-
-    // Setup resize handler
-    if (this.resizeHandler_) {
-      window.removeEventListener('resize', this.resizeHandler_);
-    }
-    this.resizeHandler_ = () => this.chart?.resize();
-    window.addEventListener('resize', this.resizeHandler_);
+    this.initChart_(chartDom);
 
     /*
      * With no points echarts has no extent to scale from and stops drawing the axes. Pin them to
@@ -352,38 +333,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
           },
         },
         tooltip: {
-          formatter: (params) => {
-            const d = params.data as {
-              name: string;
-              value: number[];
-              constellation: string;
-              country: string;
-              raan: number;
-              ecc: number;
-            };
-
-            if (!d?.value) {
-              return '';
-            }
-
-            const color = params.color;
-
-            return `
-            <div style="text-align: left;">
-              <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                <div style="width: 10px; height: 10px; background-color: ${color}; border-radius: 50%; margin-right: 5px;"></div>
-                <span style="font-weight: bold;">${escapeHtml(d.name)}</span>
-              </div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.constellation')}:</b> ${d.constellation === 'Other' ? t7e('plugins.Inc2AltPlots.chart.other') : d.constellation}</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.country')}:</b> ${d.country ? escapeHtml(d.country) : t7e('plugins.Inc2AltPlots.chart.unknown')}</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.altitude')}:</b> ${d.value[0].toFixed(0)} km</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.inclination')}:</b> ${d.value[1].toFixed(2)}°</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.period')}:</b> ${d.value[2].toFixed(1)} min</div>
-              <div><b>RAAN:</b> ${d.raan?.toFixed(1) ?? 'N/A'}°</div>
-              <div><b>${t7e('plugins.Inc2AltPlots.chart.eccentricity')}:</b> ${d.ecc?.toFixed(5) ?? 'N/A'}</div>
-            </div>
-          `;
-          },
+          formatter: (params) => Inc2AltPlots.formatTooltip_(params),
         },
         xAxis: {
           name: t7e('plugins.Inc2AltPlots.chart.xAxis'),
@@ -464,32 +414,91 @@ export class Inc2AltPlots extends KeepTrackPlugin {
             },
           },
         ],
-        series: data.map((group) => ({
-          type: 'scatter',
-          name: group.name,
-          data: group.value?.map((item) => ({
-            name: item[3],
-            id: item[4],
-            value: [item[1], item[0], item[2]],
-            raan: item[5],
-            ecc: item[6],
-            country: item[7],
-            constellation: group.name,
-          })),
-          symbolSize: 12,
-          itemStyle: {
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.8)',
-          },
-          emphasis: {
-            itemStyle: {
-              color: '#fff',
-            },
-          },
-        })),
+        series: Inc2AltPlots.buildSeries_(data),
       },
       true
     );
+  }
+
+  private initChart_(chartDom: HTMLElement): void {
+    // Delete any old charts and start fresh
+    if (this.chart) {
+      echarts.dispose(this.chart);
+    }
+    this.chart = echarts.init(chartDom);
+    this.chart.on('click', (event) => {
+      const eventData = event.data as { id?: number };
+
+      if (eventData?.id) {
+        SatSelection.getInstance().select(eventData.id);
+      }
+    });
+
+    // Setup resize handler
+    if (this.resizeHandler_) {
+      window.removeEventListener('resize', this.resizeHandler_);
+    }
+    this.resizeHandler_ = () => this.chart?.resize();
+    window.addEventListener('resize', this.resizeHandler_);
+  }
+
+  private static formatTooltip_(params: { data?: unknown; color?: unknown }): string {
+    const d = params.data as {
+      name: string;
+      value: number[];
+      constellation: string;
+      country: string;
+      raan: number;
+      ecc: number;
+    };
+
+    if (!d?.value) {
+      return '';
+    }
+
+    const color = params.color;
+
+    return `
+            <div style="text-align: left;">
+              <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                <div style="width: 10px; height: 10px; background-color: ${color}; border-radius: 50%; margin-right: 5px;"></div>
+                <span style="font-weight: bold;">${escapeHtml(d.name)}</span>
+              </div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.constellation')}:</b> ${d.constellation === 'Other' ? t7e('plugins.Inc2AltPlots.chart.other') : d.constellation}</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.country')}:</b> ${d.country ? escapeHtml(d.country) : t7e('plugins.Inc2AltPlots.chart.unknown')}</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.altitude')}:</b> ${d.value[0].toFixed(0)} km</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.inclination')}:</b> ${d.value[1].toFixed(2)}°</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.period')}:</b> ${d.value[2].toFixed(1)} min</div>
+              <div><b>RAAN:</b> ${d.raan?.toFixed(1) ?? 'N/A'}°</div>
+              <div><b>${t7e('plugins.Inc2AltPlots.chart.eccentricity')}:</b> ${d.ecc?.toFixed(5) ?? 'N/A'}</div>
+            </div>
+          `;
+  }
+
+  private static buildSeries_(data: Inc2AltConstellationData[]) {
+    return data.map((group) => ({
+      type: 'scatter',
+      name: group.name,
+      data: group.value?.map((item) => ({
+        name: item[3],
+        id: item[4],
+        value: [item[1], item[0], item[2]],
+        raan: item[5],
+        ecc: item[6],
+        country: item[7],
+        constellation: group.name,
+      })),
+      symbolSize: 12,
+      itemStyle: {
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.8)',
+      },
+      emphasis: {
+        itemStyle: {
+          color: '#fff',
+        },
+      },
+    }));
   }
 
   getPlotData(): Inc2AltConstellationData[] {
@@ -505,8 +514,8 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       Other: [],
     };
 
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const now = ServiceLocator.getTimeManager().simulationTimeObj;
+    const catalogManager = keepTrackApi.getCatalogManager();
+    const now = keepTrackApi.getTimeManager().simulationTimeObj;
     const filters = this.currentFilters_;
     const allowedTypes = Inc2AltPlots.buildAllowedTypes_(filters);
 
@@ -515,35 +524,11 @@ export class Inc2AltPlots extends KeepTrackPlugin {
         return;
       }
 
-      // For payloads, check active/inactive status
-      if (obj.type === SpaceObjectType.PAYLOAD) {
-        const sat = obj as Satellite;
-        const isActive = sat.status === PayloadStatus.OPERATIONAL;
-
-        if (isActive && !filters.activePayloads) {
-          return;
-        }
-        if (!isActive && !filters.inactivePayloads) {
-          return;
-        }
+      if (Inc2AltPlots.isExcludedBeforePosition_(obj as Satellite, filters)) {
+        return;
       }
 
       let sat = obj as Satellite;
-
-      if (sat.period > filters.maxPeriod) {
-        return;
-      }
-      if (sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination) {
-        return;
-      }
-
-      // Source filter
-      if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
-        return;
-      }
-      if (sat.source !== CatalogSource.VIMPEL && !filters.celestrak) {
-        return;
-      }
 
       const satWithPos = catalogManager.getSat(sat.id, GetSatType.POSITION_ONLY);
 
@@ -555,7 +540,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
 
       const alt = sat.lla(now)?.alt ?? 0;
 
-      if (alt < filters.minAltitude || alt > filters.maxAltitude) {
+      if (Inc2AltPlots.isAltitudeExcluded_(alt, filters)) {
         return;
       }
 
@@ -576,6 +561,47 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       { name: 'Spire', value: constellations.Spire },
       { name: t7e('plugins.Inc2AltPlots.chart.other'), value: constellations.Other },
     ];
+  }
+
+  /** Payload status, orbit range and catalog source filters that need no propagated position. */
+  static isExcludedBeforePosition_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    return Inc2AltPlots.isPayloadStatusExcluded_(sat, filters) || Inc2AltPlots.isOrbitRangeExcluded_(sat, filters) || Inc2AltPlots.isSourceExcluded_(sat, filters);
+  }
+
+  /** For payloads, check active/inactive status. */
+  static isPayloadStatusExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.type !== SpaceObjectType.PAYLOAD) {
+      return false;
+    }
+
+    const isActive = sat.status === PayloadStatus.OPERATIONAL;
+
+    if (isActive && !filters.activePayloads) {
+      return true;
+    }
+
+    return !isActive && !filters.inactivePayloads;
+  }
+
+  static isOrbitRangeExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.period > filters.maxPeriod) {
+      return true;
+    }
+
+    return sat.inclination < filters.minInclination || sat.inclination > filters.maxInclination;
+  }
+
+  /** Source filter. */
+  static isSourceExcluded_(sat: Satellite, filters: Inc2AltFilters): boolean {
+    if (sat.source === CatalogSource.VIMPEL && !filters.vimpel) {
+      return true;
+    }
+
+    return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
+  }
+
+  static isAltitudeExcluded_(alt: number, filters: Inc2AltFilters): boolean {
+    return alt < filters.minAltitude || alt > filters.maxAltitude;
   }
 
   /** Axis bounds for an empty plot: the filter ranges, widened when a range collapses to one value. */

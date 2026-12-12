@@ -102,8 +102,8 @@
         "tooltipHorizonMask": "선택 사항. 방위각,고각(도) 점을 한 줄에 하나씩 또는 세미콜론으로 구분해 입력합니다. 최소 고각은 점 사이에서 보간되며 360에서 이어집니다. 2~72개 점, 0 <= az < 360, 0 <= el <= 89.",
         "maskStep": "계단식 구간(다음 방위각까지 고도 유지)",
         "tooltipMaskStep": "끔: 최소 고도가 점 사이에서 보간됩니다. 켬: 각 방위각이 다음 방위각까지 해당 고도를 유지하는 구간을 시작하며 360도에서 이어집니다(0,10 및 90,35는 0~90도는 10도, 이후 35도).",
-        "timeZone": "Time zone (IANA, optional)",
-        "tooltipTimeZone": "Optional. IANA time zone name of the site, for example America/New_York. Leave empty to use the browser time zone. Used only when a report asks for site local time; all tables stay in UTC by default.",
+        "timeZone": "시간대 (IANA, 선택 사항)",
+        "tooltipTimeZone": "선택 사항입니다. 지점의 IANA 시간대 이름입니다(예: America/New_York). 비워 두면 브라우저 시간대를 사용합니다. 보고서가 지점 현지 시간을 요구할 때만 사용되며, 모든 표는 기본적으로 UTC로 유지됩니다.",
         "latPlaceholder": "예: 41.75",
         "lonPlaceholder": "예: -70.54",
         "telescopeHint": "켜짐: 방위각 360° 전체, 고도각 마스크 10°, 거리 제한 없음. 꺼짐: 방위각, 고도각, 거리 한계를 직접 설정합니다."
@@ -143,7 +143,7 @@
         "maskDuplicateAz": "지평선 마스크: \"{{pair}}\"의 방위각이 두 번 이상 나옵니다.",
         "maskTooFew": "지평선 마스크에는 최소 2개의 점이 필요합니다.",
         "maskTooMany": "지평선 마스크는 최대 72개의 점까지 허용됩니다.",
-        "timeZoneInvalid": "Custom Sensor time zone must be a valid IANA name such as America/New_York, or empty."
+        "timeZoneInvalid": "사용자 지정 센서의 시간대는 America/New_York 같은 올바른 IANA 이름이거나 비어 있어야 합니다."
       },
       "sections": {
         "identity": "식별 정보",
@@ -256,7 +256,7 @@
         "imgAlt": "센서와 지향 데이터가 있는 다중 사이트 관측각 표",
         "imgCaption": "각 행은 패스의 한 순간과 그것을 보는 센서를 짝지어 보여줍니다.",
         "readingHeading": "표 읽는 방법",
-        "reading": "행은 활성화된 모든 사이트에 걸쳐 시간순으로 정렬되며, 각각 <strong>시간</strong>, 고도각(<strong>고도각</strong>), 방위각(<strong>방위각</strong>), 거리(<strong>거리</strong>), 관련된 <strong>센서</strong>, 수평선 위인지, 일조인지, (광학 센서에 한해) 광학 관측 가능한지를 나열합니다. 센서 토글 패널이 어떤 사이트를 계산할지 결정합니다: 초록색 센서는 포함되고 빨간색 센서는 제외됩니다.",
+        "reading": "행은 활성화된 모든 사이트에 걸쳐 시간순으로 정렬되며, 각각 <strong>시간</strong>, 고도각(<strong>고도각</strong>), 방위각(<strong>방위각</strong>), 거리(<strong>거리</strong>), 관련된 <strong>센서</strong>, <strong>수평선 위</strong>인지, <strong>일조</strong>인지, (광학 센서에 한해) <strong>광학 관측 가능</strong>한지를 나열합니다. 센서 토글 패널이 어떤 사이트를 계산할지 결정합니다: 초록색 센서는 포함되고 빨간색 센서는 제외됩니다.",
         "howToUse": "<ol><li>위성을 선택합니다. 선택할 때까지 해당 서랍 아이콘은 비활성화 상태로 유지됩니다. 센서 선택은 필요하지 않습니다.</li><li>서랍에서 <strong>다중 사이트 관측각</strong>을 엽니다. 기본 미사일 경보 네트워크가 자동으로 계산됩니다.</li><li>센서 목록 패널에서 센서를 켜거나 꺼서 네트워크를 변경합니다.</li><li>행을 클릭하면 해당 센서가 선택되고 시계가 그 순간으로 이동하며, 다운로드 버튼으로 표를 내보낼 수도 있습니다.</li></ol>",
         "tip1": "핸드오프 계획에 활용하세요: 한 센서의 커버리지가 끝나는 곳에서 다음 행이 어느 사이트가 위성을 이어받는지 보여줍니다.",
         "tip2": "광학 사이트는 위성이 수평선 위에 있고 일조를 받으며 사이트가 어두울 때(태양이 -12도 이하)에만 광학 관측 가능 열에 예를 표시하고, 그 외에는 아니요를 표시합니다. 레이더 행은 수평선 위와 일조를 표시하고 광학 관측 가능 열에는 \"-\"가 표시됩니다."

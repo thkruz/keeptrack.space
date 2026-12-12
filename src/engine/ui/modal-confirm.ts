@@ -1,12 +1,19 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
 import { html } from '../utils/development/formatter';
+import { escapeHtml } from '../utils/escape-html';
 import { DraggableModal } from './draggable-modal';
 
 interface ConfirmModalOptions {
   title?: string;
+  /** Plain text, rendered with textContent: callers pass raw values (names, labels) unescaped. */
   message?: string;
+  /**
+   * Trusted markup for the message (lists, emphasis); overrides `message`. The caller owns
+   * escaping: every external value (catalog, API, URL, user input) goes through escapeHtml first.
+   */
+  messageHtml?: string;
   confirmText?: string;
   cancelText?: string;
   confirmButtonClass?: string;
@@ -39,8 +46,14 @@ export class ModalConfirm extends DraggableModal {
     return this.instance_;
   }
 
+  /** The title is plain text; the base class writes this string into HTML. */
+  protected override getBoxTitleHtml(): string {
+    return escapeHtml(this.title);
+  }
+
   protected getModalContentHtml(): string {
-    const { message = t7e('modalConfirm.defaultMessage'), confirmText = t7e('modalConfirm.yes'), cancelText = t7e('modalConfirm.no'), isDestructive = false } = this.options;
+    const { confirmText = t7e('modalConfirm.yes'), cancelText = t7e('modalConfirm.no'), isDestructive = false } = this.options;
+    const message = this.options.messageHtml ?? escapeHtml(this.options.message ?? t7e('modalConfirm.defaultMessage'));
 
     return html`
       <div class="confirm-modal">
@@ -54,7 +67,7 @@ export class ModalConfirm extends DraggableModal {
             type="button"
             class="confirm-modal__btn ${isDestructive ? 'confirm-modal__btn--destructive' : 'confirm-modal__btn--primary'}"
           >
-            ${confirmText}
+            ${escapeHtml(confirmText)}
           </button>
 
           <button
@@ -62,7 +75,7 @@ export class ModalConfirm extends DraggableModal {
             type="button"
             class="confirm-modal__btn confirm-modal__btn--secondary"
           >
-            ${cancelText}
+            ${escapeHtml(cancelText)}
           </button>
         </div>
       </div>
@@ -107,17 +120,21 @@ export class ModalConfirm extends DraggableModal {
    * button ran the logout callback.
    */
   private renderOptions_(): void {
-    const { title = '', message = '', confirmText = '', cancelText = '', isDestructive = false } = this.options;
+    const { title = '', message = '', messageHtml, confirmText = '', cancelText = '', isDestructive = false } = this.options;
     const titleEl = this.boxEl?.querySelector('.draggable-box__title h3');
     const messageEl = this.boxEl?.querySelector('.confirm-modal__message');
     const confirmButton = this.getElement('confirm-action-btn');
     const cancelButton = this.getElement('cancel-action-btn');
 
     if (titleEl) {
-      titleEl.innerHTML = title;
+      titleEl.textContent = title;
     }
     if (messageEl) {
-      messageEl.innerHTML = message;
+      if (messageHtml === undefined) {
+        messageEl.textContent = message;
+      } else {
+        messageEl.innerHTML = messageHtml;
+      }
     }
     if (confirmButton) {
       confirmButton.textContent = confirmText;

@@ -14,7 +14,7 @@
   border: 1px solid rgb(255 255 255 / 30%);
   border-radius: 50%;
   background: rgb(0 0 0 / 55%);
-  color: #fff;
+  color: var(--kt-text-strong);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;

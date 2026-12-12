@@ -1,8 +1,9 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('ReportsPlugin', () => {
-  test('icon is disabled without satellite, drawer item visible in ANALYSIS group', async ({ page }) => {
+  test('icon is enabled without satellite, drawer item opens the menu', async ({ page }) => {
     await waitForAppReady(page, {
       plugins: { ReportsPlugin: { enabled: true } },
       settings: { isMobileModeEnabled: true },
@@ -11,34 +12,25 @@ test.describe('ReportsPlugin', () => {
     const bottomIcon = page.locator('#reports-bottom-icon');
     const sideMenu = page.locator('#reports-menu');
 
-    // Bottom icon should exist but be disabled (no satellite selected)
+    // Batch reports (search results, watchlist) need no selected object, so the icon is enabled without a satellite
+    // (isRequireSatelliteSelected = false in reports.ts)
     await expect(bottomIcon).toBeAttached();
-    await expect(bottomIcon).toHaveClass(/bmenu-item-disabled/u);
+    await expect(bottomIcon).not.toHaveClass(/bmenu-item-disabled/u);
 
     // Side menu HTML should exist in DOM but be hidden
     await expect(sideMenu).toBeAttached();
     await expect(sideMenu).toBeHidden();
 
-    // Open drawer and find the Reports item in the ANALYSIS group
-    await page.locator('#drawer-hamburger').click();
-
-    const analysisGroup = page.locator('.drawer-group[data-group-key="mode-4"]');
-    const groupItems = analysisGroup.locator('.drawer-group-items');
-
-    if (await groupItems.isHidden()) {
-      await analysisGroup.locator('.drawer-group-header').click();
-      await expect(groupItems).toBeVisible({ timeout: 2_000 });
-    }
-
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="reports-bottom-icon"]');
+    // Open drawer and find the Reports item in its drawer group
+    const drawerItem = await openDrawerItem(page, 'reports-bottom-icon');
 
     await expect(drawerItem).toBeVisible();
 
-    // Clicking a disabled plugin's drawer item should NOT open the side menu
+    // Clicking the drawer item opens the side menu even though no satellite is selected
     await drawerItem.scrollIntoViewIfNeeded();
     await drawerItem.click();
-    await expect(sideMenu).toBeHidden({ timeout: 2_000 });
-    await expect(bottomIcon).not.toHaveClass(/bmenu-item-selected/u);
+    await expect(sideMenu).toBeVisible({ timeout: 2_000 });
+    await expect(bottomIcon).toHaveClass(/bmenu-item-selected/u);
 
     // Verify the v13 menu root carries the marker class
     await expect(sideMenu).toHaveClass(/kt-ui-v13/u);

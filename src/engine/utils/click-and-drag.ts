@@ -1,5 +1,5 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ClickDragOptions } from '@app/engine/plugins/base-plugin';
-
 export const clickAndDragWidth = (
   el: HTMLElement | null,
   options: ClickDragOptions = {

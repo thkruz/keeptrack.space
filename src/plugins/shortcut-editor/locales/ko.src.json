@@ -1,0 +1,23 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "키보드 단축키",
+      "searchPlaceholder": "이름, 키 또는 플러그인으로 검색",
+      "resetAll": "모두 초기화",
+      "reset": "기본값으로 되돌리기",
+      "pressKey": "새 키 조합을 누르세요. 취소하려면 Esc",
+      "capturing": "키를 누르세요...",
+      "conflict": "{{combo}}은(는) 이미 \"{{owner}}\"에서 사용 중입니다. 다른 키를 선택하세요.",
+      "noResults": "검색과 일치하는 단축키가 없습니다.",
+      "count": "단축키 {{total}}개 중 {{shown}}개",
+      "fixedTooltip": "앱에 내장되어 있어 이 키는 변경할 수 없습니다",
+      "changedTooltip": "{{default}}에서 변경됨. 클릭하여 다시 지정",
+      "rebindTooltip": "클릭한 다음 새 키를 누르세요",
+      "commandPalette": {
+        "open": "키보드 단축키: 편집기 열기"
+      },
+      "bottomIconLabel": "키보드 단축키",
+      "shortcutDescription": "키보드 단축키 열기"
+    }
+  }
+}

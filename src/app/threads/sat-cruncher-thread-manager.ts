@@ -4,10 +4,10 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Degrees, Kilometers, SpaceObjectType } from '@app/engine/ootk/src/main';
 import { Satellite } from '@app/engine/ootk/src/objects';
+import { MarkerMode, PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
-import { MarkerMode, PosCruncherMsgType } from '@app/webworker/position-cruncher-messages';
 
 export class SatCruncherThreadManager extends WebWorkerThreadManager {
   readonly WEB_WORKER_CODE: string = 'js/positionCruncher.js';
@@ -51,6 +51,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1,
       tle2,
       active,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -62,6 +63,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1s,
       tle2s,
       actives,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -69,6 +71,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     this.postMessage({
       typ: PosCruncherMsgType.NEW_MISSILE,
       ...data,
+      seqNum: this.currentSeqNum_,
     });
   }
 

@@ -8,6 +8,43 @@ export const SELECT_TIMEOUT_MS = 30_000;
 
 const CAMERA_MODES = ['earth', 'orbit', 'flat-map', 'polar'];
 
+function assertCameraMode(mode: EmbedCameraOptions['mode']): void {
+  if (mode !== undefined && !CAMERA_MODES.includes(mode)) {
+    throw new EmbedError('INVALID_ARGUMENT', `Unknown camera mode '${String(mode)}'`);
+  }
+}
+
+function assertDistanceKm(distanceKm: EmbedCameraOptions['distanceKm']): void {
+  if (distanceKm !== undefined && (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm) || distanceKm <= 0)) {
+    throw new EmbedError('INVALID_ARGUMENT', 'distanceKm must be a positive number');
+  }
+}
+
+function isValidCenter(c: Partial<EmbedLatLon> | null): boolean {
+  return !(
+    !c ||
+    typeof c.lat !== 'number' ||
+    typeof c.lon !== 'number' ||
+    !Number.isFinite(c.lat) ||
+    !Number.isFinite(c.lon) ||
+    Math.abs(c.lat) > 90 ||
+    c.lon < -180 ||
+    c.lon > 360
+  );
+}
+
+function assertCenter(center: EmbedCameraOptions['center']): void {
+  if (center !== undefined && !isValidCenter(center as Partial<EmbedLatLon> | null)) {
+    throw new EmbedError('INVALID_ARGUMENT', 'center must be { lat: -90..90, lon: -180..360 }');
+  }
+}
+
+function assertZoom(zoom: EmbedCameraOptions['zoom']): void {
+  if (zoom !== undefined && (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < 1)) {
+    throw new EmbedError('INVALID_ARGUMENT', 'zoom must be a number >= 1');
+  }
+}
+
 /** Selection, hover and camera. Retries select() while the cruncher seeds a fresh dot. */
 export class EmbedSelection {
   private retryTimer_: ReturnType<typeof setTimeout> | null = null;
@@ -104,33 +141,12 @@ export class EmbedSelection {
   setCamera(options: EmbedCameraOptions): void {
     const { mode, distanceKm } = options ?? {};
 
-    if (mode !== undefined && !CAMERA_MODES.includes(mode)) {
-      throw new EmbedError('INVALID_ARGUMENT', `Unknown camera mode '${String(mode)}'`);
-    }
-    if (distanceKm !== undefined && (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm) || distanceKm <= 0)) {
-      throw new EmbedError('INVALID_ARGUMENT', 'distanceKm must be a positive number');
-    }
+    assertCameraMode(mode);
+    assertDistanceKm(distanceKm);
     const { center, zoom } = options ?? {};
 
-    if (center !== undefined) {
-      const c = center as Partial<EmbedLatLon> | null;
-
-      if (
-        !c ||
-        typeof c.lat !== 'number' ||
-        typeof c.lon !== 'number' ||
-        !Number.isFinite(c.lat) ||
-        !Number.isFinite(c.lon) ||
-        Math.abs(c.lat) > 90 ||
-        c.lon < -180 ||
-        c.lon > 360
-      ) {
-        throw new EmbedError('INVALID_ARGUMENT', 'center must be { lat: -90..90, lon: -180..360 }');
-      }
-    }
-    if (zoom !== undefined && (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < 1)) {
-      throw new EmbedError('INVALID_ARGUMENT', 'zoom must be a number >= 1');
-    }
+    assertCenter(center);
+    assertZoom(zoom);
     // center and zoom follow the selected object while one is selected
     const view = (center !== undefined || zoom !== undefined) && this.engine_.getSelectedId() < 0 ? { center, zoom } : undefined;
 

@@ -6,6 +6,8 @@
     "clickToResume": "Klicken zum Fortsetzen",
     "endOfScenario": "Wiedergabe nicht möglich: Die Simulationszeit befindet sich am Ende des Szenarios.",
     "clickToRewind": "Klicken zum Zurückspulen",
-    "clickToFastForward": "Klicken zum Vorspulen"
+    "clickToFastForward": "Klicken zum Vorspulen",
+    "cmdFastForward": "Zeit vorspulen",
+    "cmdRewind": "Zeit zurückspulen"
   }
 }

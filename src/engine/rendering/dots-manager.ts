@@ -1,16 +1,17 @@
+import { isOemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable max-lines */
 
+import type { EngineSettings } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable camelcase */
 /* eslint-disable no-useless-escape */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { BaseObject, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, KilometersPerSecond, lla2eci, Radians, Satellite, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { BaseObject, GreenwichMeanSiderealTime, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
-import { SettingsManager } from '../../settings/settings';
 import { CameraType } from '../camera/camera-type';
 import { EciArr3, SatCruncherMessageData, SolarBody } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -19,12 +20,14 @@ import { RADIUS_OF_EARTH } from '../utils/constants';
 import { glsl } from '../utils/development/formatter';
 import { CounterStage, CpuStage, FrameProfiler, GpuStage } from '../utils/frame-profiler';
 import { ensureVelocityVec3 } from '../utils/space-object-invariants';
+import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BODY_GLYPH_WORDS, BodyGlyph, DOT_HIDE_BODY_RADII, packBodyGlyphs } from './body-glyph';
 import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
 import { IDotsShaderProvider } from './dots-shader-provider';
 import { createBaseFragShader, createBaseVertShader, DotStatus } from './dots-shaders-base';
 import { GlUtils } from './gl-utils';
+import { WGS84_GLSL } from './shaders/wgs84-glsl';
 import { ViewportManager } from './viewport-manager';
 import { WebGlProgramHelper } from './webgl-program';
 import { WebGLRenderer } from './webgl-renderer';
@@ -101,6 +104,18 @@ export class DotsManager {
   lastPickDrawBox: PickBox | null = null;
 
   /**
+   * Drawing-buffer pixels per CSS pixel on each axis (settingsManager.canvasPixelRatio, hi-res
+   * screenshots). Measured from the canvas's client size only when the drawing buffer changes
+   * size (or the picking framebuffer is rebuilt), never per frame, because clientWidth forces a
+   * layout when the DOM was written earlier in the frame.
+   */
+  private pickScaleX_ = 0;
+  private pickScaleY_ = 0;
+  /** The drawing-buffer size the pick scale was measured for. */
+  private pickScaleBufferWidth_ = -1;
+  private pickScaleBufferHeight_ = -1;
+
+  /**
    * Distance from Earth's center (km) below which the dots shader rotates a dot by
    * (currentGmst - cruncherGmst) to un-lag worker-updated ground objects. MUST match the
    * `6421.0` literal in the dots vertex shaders (base + symbology); missile positions are
@@ -114,7 +129,7 @@ export class DotsManager {
    * glsl code - keep as a string
    */
   private positionBufferOneTime_ = false;
-  private settings_: SettingsManager;
+  private settings_: EngineSettings;
   private shaderProvider_: IDotsShaderProvider | null = null;
   private extraBuffers_: Record<string, WebGLBuffer> = {};
   // Array for which colors go to which ids
@@ -667,19 +682,48 @@ export class DotsManager {
    * actual cursor rather than the box centre.
    */
   getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): PickBox {
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
     // A canvas smaller than the box (unit tests, tiny embeds) would push readPixels out of range
-    const size = Math.max(1, Math.min(this.PICKING_READ_PIXEL_BUFFER_SIZE, gl.drawingBufferWidth, gl.drawingBufferHeight));
+    const size = Math.max(1, Math.min(this.PICKING_READ_PIXEL_BUFFER_SIZE, width, height));
     const half = size >> 1;
-    const cx = Math.round(mouseX);
-    const cy = Math.round(gl.drawingBufferHeight - mouseY);
+
+    if (this.pickScaleBufferWidth_ !== width || this.pickScaleBufferHeight_ !== height || this.pickScaleX_ <= 0) {
+      this.measurePickScale_(gl);
+    }
+    /*
+     * mouseX/mouseY are CSS pixels from the canvas's top-left corner; the picking buffer is
+     * drawing-buffer pixels with row 0 at the BOTTOM. CSS pixel column k covers [k, k + 1), so
+     * floor (not round) picks the pixel the cursor is in, and CSS row k from the top is GL row
+     * height - 1 - k. Clamping keeps a cursor on the last column or row (or a hair outside the
+     * canvas) inside the buffer, and therefore inside its own box.
+     */
+    const cx = Math.max(0, Math.min(width - 1, Math.floor(mouseX * this.pickScaleX_)));
+    const cy = Math.max(0, Math.min(height - 1, height - 1 - Math.floor(mouseY * this.pickScaleY_)));
 
     return {
-      x0: Math.max(0, Math.min(gl.drawingBufferWidth - size, cx - half)),
-      y0: Math.max(0, Math.min(gl.drawingBufferHeight - size, cy - half)),
+      x0: Math.max(0, Math.min(width - size, cx - half)),
+      y0: Math.max(0, Math.min(height - size, cy - half)),
       size,
       cx,
       cy,
     };
+  }
+
+  /**
+   * Measures drawing-buffer pixels per CSS pixel from the canvas's client size. A canvas with no
+   * layout (hidden, OffscreenCanvas, unit tests) maps 1:1 and is measured again on the next call.
+   */
+  private measurePickScale_(gl: WebGL2RenderingContext): void {
+    const canvas = gl.canvas as Partial<HTMLCanvasElement> | undefined;
+    const cssWidth = canvas?.clientWidth ?? 0;
+    const cssHeight = canvas?.clientHeight ?? 0;
+    const isMeasured = cssWidth > 0 && cssHeight > 0;
+
+    this.pickScaleX_ = isMeasured ? gl.drawingBufferWidth / cssWidth : 1;
+    this.pickScaleY_ = isMeasured ? gl.drawingBufferHeight / cssHeight : 1;
+    this.pickScaleBufferWidth_ = isMeasured ? gl.drawingBufferWidth : -1;
+    this.pickScaleBufferHeight_ = isMeasured ? gl.drawingBufferHeight : -1;
   }
 
   /**
@@ -865,7 +909,7 @@ export class DotsManager {
    * Initializes the dots manager with the given user settings.
    * @param settings - The user settings to use for initialization.
    */
-  init(settings: SettingsManager) {
+  init(settings: EngineSettings) {
     const renderer = ServiceLocator.getRenderer();
 
     this.settings_ = settings;
@@ -972,6 +1016,9 @@ export class DotsManager {
   resizePickingFramebuffer() {
     const gl = ServiceLocator.getRenderer().gl;
     const scene = ServiceLocator.getScene();
+
+    // The canvas's CSS size may have changed with it; measure the pick scale again on the next pick
+    this.pickScaleBufferWidth_ = -1;
 
     if (scene.frameBuffers.gpuPicking) {
       gl.deleteFramebuffer(scene.frameBuffers.gpuPicking);
@@ -1348,23 +1395,18 @@ export class DotsManager {
    * since their history update is not meant to run on every paused frame.
    */
   private updateSelectedPositionsOnMainThread_(isInterpolationFrame: boolean): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (!selectSatManager) {
-      return;
-    }
-
+    const focus = FocusTarget.getInstance();
     const catalogManager = ServiceLocator.getCatalogManager();
     const simTimeObj = ServiceLocator.getTimeManager().simulationTimeObj;
-    const primaryId = Number(selectSatManager.selectedSat ?? -1);
-    const secondaryId = Number(selectSatManager.secondarySat ?? -1);
+    const primaryId = focus.primaryId;
+    const secondaryId = focus.secondaryId;
 
     if (primaryId > -1) {
       const obj = catalogManager.objectCache[primaryId];
 
       if (obj instanceof Satellite) {
         this.writeSatelliteStateFromSgp4_(obj, simTimeObj);
-      } else if (obj instanceof OemSatellite && isInterpolationFrame) {
+      } else if (isOemObject(obj) && isInterpolationFrame) {
         // WARN: Necessary for orbit history
         const pv = obj.updatePosAndVel((simTimeObj.getTime() / 1000) as Seconds);
 
@@ -1477,37 +1519,41 @@ export class DotsManager {
         continue;
       }
 
-      const lastIdx = obj.altList.length - 1;
-      const elapsedSec = Math.max(0, Math.min((nowMs - obj.startTime) / 1000, lastIdx));
-      const i0 = Math.min(Math.floor(elapsedSec), Math.max(0, lastIdx - 1));
-      const i1 = Math.min(i0 + 1, lastIdx);
-      const frac = elapsedSec - i0;
-
-      const toEci = (idx: number, g: GreenwichMeanSiderealTime) =>
-        lla2eci({ lat: (obj.latList[idx] * DEG2RAD) as Radians, lon: (obj.lonList[idx] * DEG2RAD) as Radians, alt: obj.altList[idx] }, g);
-
-      // Current-frame position first; its magnitude (invariant under the Earth-rotation
-      // choice) decides whether the shader will apply the ground rotation.
-      let v0 = toEci(i0, currentGmst);
-      let v1 = toEci(i1, currentGmst);
-      let px = v0.x + (v1.x - v0.x) * frac;
-      let py = v0.y + (v1.y - v0.y) * frac;
-      let pz = v0.z + (v1.z - v0.z) * frac;
-
-      if (Math.hypot(px, py, pz) < DotsManager.MISSILE_GROUND_ROTATION_RADIUS_KM) {
-        // Inside the shader's ground band: pre-express in the cruncher frame so the
-        // shader's (currentGmst - cruncherGmst) rotation lands it back on the line.
-        v0 = toEci(i0, cruncherGmst);
-        v1 = toEci(i1, cruncherGmst);
-        px = v0.x + (v1.x - v0.x) * frac;
-        py = v0.y + (v1.y - v0.y) * frac;
-        pz = v0.z + (v1.z - v0.z) * frac;
-      }
-
-      this.positionData[id * 3] = px;
-      this.positionData[id * 3 + 1] = py;
-      this.positionData[id * 3 + 2] = pz;
+      this.writeMissilePosition_(id, obj, nowMs, currentGmst, cruncherGmst);
     }
+  }
+
+  /** Write one missile's interpolated dot position into positionData (see interpolatePositionsOfMissiles_). */
+  private writeMissilePosition_(id: number, obj: MissileObject, nowMs: number, currentGmst: GreenwichMeanSiderealTime, cruncherGmst: GreenwichMeanSiderealTime): void {
+    const lastIdx = obj.altList.length - 1;
+    const elapsedSec = Math.max(0, Math.min((nowMs - obj.startTime) / 1000, lastIdx));
+    const i0 = Math.min(Math.floor(elapsedSec), Math.max(0, lastIdx - 1));
+    const i1 = Math.min(i0 + 1, lastIdx);
+    const frac = elapsedSec - i0;
+
+    const toEci = (idx: number, g: GreenwichMeanSiderealTime) => llaDegToEciWgs84(obj.latList[idx], obj.lonList[idx], obj.altList[idx], g);
+
+    // Current-frame position first; its magnitude (invariant under the Earth-rotation
+    // choice) decides whether the shader will apply the ground rotation.
+    let v0 = toEci(i0, currentGmst);
+    let v1 = toEci(i1, currentGmst);
+    let px = v0.x + (v1.x - v0.x) * frac;
+    let py = v0.y + (v1.y - v0.y) * frac;
+    let pz = v0.z + (v1.z - v0.z) * frac;
+
+    if (Math.hypot(px, py, pz) < DotsManager.MISSILE_GROUND_ROTATION_RADIUS_KM) {
+      // Inside the shader's ground band: pre-express in the cruncher frame so the
+      // shader's (currentGmst - cruncherGmst) rotation lands it back on the line.
+      v0 = toEci(i0, cruncherGmst);
+      v1 = toEci(i1, cruncherGmst);
+      px = v0.x + (v1.x - v0.x) * frac;
+      py = v0.y + (v1.y - v0.y) * frac;
+      pz = v0.z + (v1.z - v0.z) * frac;
+    }
+
+    this.positionData[id * 3] = px;
+    this.positionData[id * 3 + 1] = py;
+    this.positionData[id * 3 + 2] = pz;
   }
 
   /**
@@ -1517,7 +1563,7 @@ export class DotsManager {
    */
   getSize(i: number): number {
     // Check if the index is the selected satellite
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     if (i === selectedSat) {
       return DotStatus.Selected;
@@ -1642,7 +1688,7 @@ export class DotsManager {
       this.sizeData[lastSearchResult] = DotStatus.Searched;
     }
 
-    const selectedSat = PluginRegistry.getPlugin(SelectSatManager)?.selectedSat ?? -1;
+    const selectedSat = FocusTarget.getInstance().primaryId;
 
     if (Number(selectedSat) > -1) {
       this.sizeData[Number(selectedSat)] = DotStatus.Selected;
@@ -1686,6 +1732,7 @@ export class DotsManager {
     this.shaders_.picking = {
       vert: glsl`#version 300 es
                 precision highp float;
+    ${WGS84_GLSL}
                 in vec3 a_position;
                 in vec3 a_color;
                 in float a_pickable;
@@ -1763,7 +1810,7 @@ export class DotsManager {
                     }
                     float lon = atan(eciPos.y, eciPos.x) - u_gmst;
                     lon = mod(lon + PI, 2.0 * PI) - PI;
-                    float lat = atan(eciPos.z, length(eciPos.xy));
+                    float lat = geodeticLatitude(eciPos);
                     float alt = eciDist - u_earthRadius;
                     vec3 flatPos = vec3(lon * u_earthRadius, lat * u_earthRadius, alt * 0.001);
 
@@ -1903,7 +1950,7 @@ export class DotsManager {
     for (const id of catalogManagerInstance.oemSatelliteIds) {
       const oemSat = catalogManagerInstance.objectCache[id];
 
-      if (!oemSat || !(oemSat instanceof OemSatellite)) {
+      if (!oemSat || !isOemObject(oemSat)) {
         continue;
       }
 

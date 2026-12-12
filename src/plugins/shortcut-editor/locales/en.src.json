@@ -1,0 +1,23 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Keyboard shortcuts",
+      "searchPlaceholder": "Search by name, key or plugin",
+      "resetAll": "Reset all",
+      "reset": "Reset to default",
+      "pressKey": "Press the new key combination, or Escape to cancel",
+      "capturing": "Press a key...",
+      "conflict": "{{combo}} is already used by \"{{owner}}\". Pick another key.",
+      "noResults": "No shortcuts match your search.",
+      "count": "{{shown}} of {{total}} shortcuts",
+      "fixedTooltip": "Built into the app; this key cannot be changed",
+      "changedTooltip": "Changed from {{default}}. Click to rebind",
+      "rebindTooltip": "Click, then press the new key",
+      "commandPalette": {
+        "open": "Keyboard shortcuts: Open editor"
+      },
+      "bottomIconLabel": "Keyboard shortcuts",
+      "shortcutDescription": "Open keyboard shortcuts"
+    }
+  }
+}

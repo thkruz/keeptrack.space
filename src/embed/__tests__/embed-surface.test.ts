@@ -425,4 +425,26 @@ describe('surface overlays', () => {
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('fills footprints at the object sub-point and circles at a sensor center', () => {
+    const { api, engine } = make();
+
+    api.addOverlay({ type: 'footprint', object: { hostId: 'iss' }, minElDeg: 5, fill: true });
+    api.addOverlay({ type: 'circle', center: { sensor: 's1' }, radius: { deg: 4 }, fill: true });
+    api.addOverlay({
+      type: 'polyline',
+      points: [
+        { lat: 0, lon: 0 },
+        { lat: 10, lon: 10 },
+      ],
+      fill: true,
+    } as never);
+    const specs = [...engine.surfaceLines.values()];
+    const pos = engine.positionFn(engine.objects.keys().next().value as number, engine.getTimeMs()) as { lla: { lat: number; lon: number } };
+
+    expect(specs[0].fillCenter?.lat).toBeCloseTo(pos.lla.lat, 6);
+    expect(specs[0].fillCenter?.lon).toBeCloseTo(pos.lla.lon, 6);
+    expect(specs[1].fillCenter).toEqual({ lat: 38.8, lon: -77 });
+    expect(specs[2].fillCenter).toBeUndefined();
+  });
 });

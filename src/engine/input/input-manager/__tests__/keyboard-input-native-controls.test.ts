@@ -194,15 +194,19 @@ describe('native control keyboard ownership', () => {
   it('handles same-origin serialized embed keys without a DOM target or preventDefault method', () => {
     const parent = Object.getOwnPropertyDescriptor(window, 'parent')!;
 
-    Object.defineProperty(window, 'parent', { configurable: true, value: {} });
+    const iframe = document.createElement('iframe');
+
+    document.body.append(iframe);
+    Object.defineProperty(window, 'parent', { configurable: true, value: iframe.contentWindow });
     settingsManager.isEmbedMode = true;
     try {
       new KeyboardInput().init();
       document.getElementById('first')!.focus();
-      const send = (keyValue: string, type: string, origin = window.origin) =>
+      const send = (keyValue: string, type: string, origin = window.origin, source: Window | null = window.parent) =>
         window.dispatchEvent(
           new window.MessageEvent('message', {
             origin,
+            source,
             data: { type, event: { key: keyValue, code: keyValue, shiftKey: false, altKey: false } },
           })
         );
@@ -212,6 +216,10 @@ describe('native control keyboard ownership', () => {
       expect(down).not.toHaveBeenCalled();
       expect(up).not.toHaveBeenCalled();
       send('Enter', 'keydown', 'https://untrusted.example');
+      send('Enter', 'keydown', window.origin, window);
+      send('Enter', 'keyup', window.origin, null);
+      send('Enter', 'keydown', 'null');
+      expect(up).not.toHaveBeenCalled();
       expect(down).not.toHaveBeenCalled();
       send('Enter', 'keydown');
       send('Enter', 'keyup');
@@ -220,6 +228,7 @@ describe('native control keyboard ownership', () => {
       expect(up.mock.calls.map((call) => call[0])).toEqual(['Enter']);
     } finally {
       Object.defineProperty(window, 'parent', parent);
+      iframe.remove();
       settingsManager.isEmbedMode = false;
     }
   });

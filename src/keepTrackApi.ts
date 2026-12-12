@@ -1,5 +1,4 @@
 import type { Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
-import type { SatMath } from './app/analysis/sat-math';
 import type { CatalogManager } from './app/data/catalog-manager';
 import type { GroupsManager } from './app/data/groups-manager';
 import type { OrbitManager } from './app/rendering/orbit-manager';
@@ -9,18 +8,21 @@ import type { HoverManager } from './app/ui/hover-manager';
 import type { UiManager } from './app/ui/ui-manager';
 import type { SoundManager } from './engine/audio/sound-manager';
 import type { Camera } from './engine/camera/camera';
-import type { ToastAction, ToastMsgType } from './engine/core/interfaces';
+import { Container } from './engine/core/container';
+import { Singletons, type ToastAction, type ToastMsgType } from './engine/core/interfaces';
 import { PluginRegistry } from './engine/core/plugin-registry';
 import type { Scene } from './engine/core/scene';
 import { ServiceLocator } from './engine/core/service-locator';
 import type { TimeManager } from './engine/core/time-manager';
 import { EventBus } from './engine/events/event-bus';
 import type { InputManager } from './engine/input/input-manager';
+import type { SatMath } from './engine/math/sat-math';
 import { KeepTrackPlugin } from './engine/plugins/base-plugin';
 import type { ColorSchemeManager } from './engine/rendering/color-scheme-manager';
 import type { DotsManager } from './engine/rendering/dots-manager';
 import type { LineManager } from './engine/rendering/line-manager';
 import type { MeshManager } from './engine/rendering/mesh-manager';
+import type { SatLabelManager } from './engine/rendering/sat-label-manager';
 import type { ViewportManager } from './engine/rendering/viewport-manager';
 import type { WebGLRenderer } from './engine/rendering/webgl-renderer';
 import { errorManagerInstance } from './engine/utils/errorManager';
@@ -41,12 +43,6 @@ declare global {
 }
 
 export class KeepTrackApi {
-  analytics: { track: (event: string, params?: Record<string, unknown>) => void } = {
-    track: () => {
-      // no-op when telemetry not initialized
-    },
-  };
-
   // UI related methods
   toast(toastText: string, type: ToastMsgType, isLong = false, action?: ToastAction) {
     const uiManagerInstance = ServiceLocator.getUiManager();
@@ -82,25 +78,26 @@ export class KeepTrackApi {
   unregisterAllPlugins = PluginRegistry.unregisterAllPlugins.bind(PluginRegistry);
 
   // Service locator methods
-  getSoundManager: () => SoundManager = ServiceLocator.getSoundManager.bind(ServiceLocator);
-  getRenderer: () => WebGLRenderer = ServiceLocator.getRenderer.bind(ServiceLocator);
-  getScene: () => Scene = ServiceLocator.getScene.bind(ServiceLocator);
-  getCatalogManager: () => CatalogManager = ServiceLocator.getCatalogManager.bind(ServiceLocator);
-  getSensorManager: () => SensorManager = ServiceLocator.getSensorManager.bind(ServiceLocator);
-  getUiManager: () => UiManager = ServiceLocator.getUiManager.bind(ServiceLocator);
-  getInputManager: () => InputManager = ServiceLocator.getInputManager.bind(ServiceLocator);
-  getGroupsManager: () => GroupsManager = ServiceLocator.getGroupsManager.bind(ServiceLocator);
-  getTimeManager: () => TimeManager = ServiceLocator.getTimeManager.bind(ServiceLocator);
-  getOrbitManager: () => OrbitManager = ServiceLocator.getOrbitManager.bind(ServiceLocator);
-  getColorSchemeManager: () => ColorSchemeManager = ServiceLocator.getColorSchemeManager.bind(ServiceLocator);
-  getDotsManager: () => DotsManager = ServiceLocator.getDotsManager.bind(ServiceLocator);
-  getSensorMath: () => SensorMath = ServiceLocator.getSensorMath.bind(ServiceLocator);
-  getLineManager: () => LineManager = ServiceLocator.getLineManager.bind(ServiceLocator);
-  getHoverManager: () => HoverManager = ServiceLocator.getHoverManager.bind(ServiceLocator);
-  getMainCamera: () => Camera = ServiceLocator.getMainCamera.bind(ServiceLocator);
-  getMeshManager: () => MeshManager = ServiceLocator.getMeshManager.bind(ServiceLocator);
+  getSoundManager: () => SoundManager = () => ServiceLocator.getSoundManager();
+  getRenderer: () => WebGLRenderer = () => ServiceLocator.getRenderer();
+  getScene: () => Scene = () => ServiceLocator.getScene();
+  getCatalogManager: () => CatalogManager = () => ServiceLocator.getCatalogManager();
+  getSensorManager: () => SensorManager = () => ServiceLocator.getSensorManager();
+  getUiManager: () => UiManager = () => ServiceLocator.getUiManager();
+  getInputManager: () => InputManager = () => ServiceLocator.getInputManager();
+  getGroupsManager: () => GroupsManager = () => ServiceLocator.getGroupsManager();
+  getTimeManager: () => TimeManager = () => ServiceLocator.getTimeManager();
+  getOrbitManager: () => OrbitManager = () => ServiceLocator.getOrbitManager();
+  getColorSchemeManager: () => ColorSchemeManager = () => ServiceLocator.getColorSchemeManager();
+  getDotsManager: () => DotsManager = () => ServiceLocator.getDotsManager();
+  getSensorMath: () => SensorMath = () => Container.getInstance().get<SensorMath>(Singletons.SensorMath);
+  getLineManager: () => LineManager = () => ServiceLocator.getLineManager();
+  getHoverManager: () => HoverManager = () => ServiceLocator.getHoverManager();
+  getMainCamera: () => Camera = () => ServiceLocator.getMainCamera();
+  getSatLabelManager: () => SatLabelManager = () => ServiceLocator.getSatLabelManager();
+  getMeshManager: () => MeshManager = () => ServiceLocator.getMeshManager();
   /** Multi-View pane layout and per-pane cameras; null before the engine registers it. */
-  getViewportManager: () => ViewportManager | null = ServiceLocator.getViewportManager.bind(ServiceLocator);
+  getViewportManager: () => ViewportManager | null = () => ServiceLocator.getViewportManager();
 
   // Save utilities
   saveCsv = saveCsv;

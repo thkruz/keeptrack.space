@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "Esquema de color no encontrado: {name}"
+      },
+      "statusBar": {
+        "name": "Esquema de color",
+        "tooltip": "Esquema de color en uso. Haz clic para cambiarlo."
       }
     }
   }

@@ -1,11 +1,8 @@
-import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getEl } from '@app/engine/utils/get-el';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { clearBreakupPieces } from '@app/plugins/breakup/breakup-runner';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite } from '@ootk/src/main';
+import { FocusTarget, getEl, keepTrackApi, SatSelection } from '@keeptrack/plugin-api';
+import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { Satellite } from 'ootk';
 
 /** Name prefix runBreakup gives every generated fragment (see breakup-runner.ts). */
 export const BREAKUP_PIECE_NAME_PREFIX = 'Breakup Piece';
@@ -26,7 +23,7 @@ export const classifyAnalystSat = (sat: Satellite): AnalystSatKind => {
  * has reserved (a New Launch trajectory is a separate object that merely borrows the id).
  */
 export const getActiveAnalystSats = (kind?: AnalystSatKind): Satellite[] => {
-  const catalog = ServiceLocator.getCatalogManager();
+  const catalog = keepTrackApi.getCatalogManager();
   const first = catalog.sccNum2Id(CatalogManager.ANALYST_START_ID);
   const found: Satellite[] = [];
 
@@ -58,13 +55,11 @@ export const clearAnalystSats = (ids: number[]): void => {
     return;
   }
 
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  if (selectSatManager && ids.includes(selectSatManager.secondarySat)) {
-    selectSatManager.setSecondarySat(-1, true);
+  if (ids.includes(FocusTarget.getInstance().secondaryId)) {
+    SatSelection.getInstance().setSecondary(-1, { silent: true });
   }
-  if (selectSatManager && ids.includes(selectSatManager.selectedSat)) {
-    selectSatManager.selectSat(-1);
+  if (ids.includes(FocusTarget.getInstance().primaryId)) {
+    SatSelection.getInstance().select(-1);
   }
 
   clearBreakupPieces(ids);
@@ -73,8 +68,8 @@ export const clearAnalystSats = (ids: number[]): void => {
 
   if (searchInput && searchInput.value.trim() !== '') {
     searchInput.value = '';
-    ServiceLocator.getUiManager().doSearch('');
+    keepTrackApi.getUiManager().doSearch('');
   }
 
-  ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+  keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
 };

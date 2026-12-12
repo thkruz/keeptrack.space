@@ -28,7 +28,8 @@
         "actionsHeader": "操作",
         "displayHeader": "显示",
         "labelsHeader": "标签",
-        "reportList": "关注列表报告"
+        "reportList": "关注列表报告",
+        "addSelectedCmd": "将所选卫星加入观察列表"
       },
       "msgs": {
         "watchlistLoaded": "关注列表已加载 {count} 颗卫星"

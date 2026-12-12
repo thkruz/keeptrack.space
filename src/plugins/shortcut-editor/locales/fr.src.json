@@ -1,0 +1,23 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Raccourcis clavier",
+      "searchPlaceholder": "Rechercher par nom, touche ou plugin",
+      "resetAll": "Tout réinitialiser",
+      "reset": "Rétablir la valeur par défaut",
+      "pressKey": "Appuyez sur la nouvelle combinaison, ou Échap pour annuler",
+      "capturing": "Appuyez sur une touche...",
+      "conflict": "{{combo}} est déjà utilisé par « {{owner}} ». Choisissez une autre touche.",
+      "noResults": "Aucun raccourci ne correspond à la recherche.",
+      "count": "{{shown}} raccourcis sur {{total}}",
+      "fixedTooltip": "Intégré à l'application ; cette touche ne peut pas être modifiée",
+      "changedTooltip": "Modifié depuis {{default}}. Cliquez pour réassigner",
+      "rebindTooltip": "Cliquez, puis appuyez sur la nouvelle touche",
+      "commandPalette": {
+        "open": "Raccourcis clavier : ouvrir l'éditeur"
+      },
+      "bottomIconLabel": "Raccourcis clavier",
+      "shortcutDescription": "Ouvrir les raccourcis clavier"
+    }
+  }
+}

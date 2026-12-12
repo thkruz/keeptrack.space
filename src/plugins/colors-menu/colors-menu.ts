@@ -1,28 +1,30 @@
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IContextMenuConfig,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IContextMenuConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  type IStatusBarCapable,
+  type IStatusBarItem,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { ColorScheme } from '@keeptrack/plugin-api/rendering';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
 
-export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable {
+export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable, IStatusBarCapable {
   readonly id = 'ColorMenu';
   dependencies_ = [];
 
@@ -70,7 +72,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private buildColorSchemeList_(): string {
-    const colorSchemes = ServiceLocator.getColorSchemeManager().colorSchemeInstances;
+    const colorSchemes = keepTrackApi.getColorSchemeManager().colorSchemeInstances;
     let result = '';
 
     for (const colorScheme in colorSchemes) {
@@ -102,7 +104,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   private buildRmbColorSchemeList_(): string {
-    const colorSchemes = ServiceLocator.getColorSchemeManager().colorSchemeInstances;
+    const colorSchemes = keepTrackApi.getColorSchemeManager().colorSchemeInstances;
     let result = '';
 
     for (const colorScheme in colorSchemes) {
@@ -117,7 +119,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
   }
 
   onContextMenuAction(targetId: string): void {
-    const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+    const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
     for (const colorScheme in colorSchemeManager.colorSchemeInstances) {
       if (targetId === `colors-${colorScheme}-rmb`) {
@@ -146,9 +148,29 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
     ];
   }
 
+  /** The scheme in use is not shown anywhere else on screen; clicking it opens this menu. */
+  getStatusBarItems(): IStatusBarItem[] {
+    return [
+      {
+        id: 'ColorMenu.scheme',
+        name: t7e('plugins.ColorMenu.statusBar.name'),
+        priority: 200,
+        tooltip: t7e('plugins.ColorMenu.statusBar.tooltip'),
+        onClick: () => {
+          if (!this.isMenuButtonActive) {
+            this.bottomMenuClicked();
+          }
+        },
+        update: (item) => {
+          item.setText(keepTrackApi.getColorSchemeManager()?.currentColorScheme?.label ?? '');
+        },
+      },
+    ];
+  }
+
   getCommandPaletteCommands(): ICommandPaletteCommand[] {
     const category = t7e('plugins.ColorMenu.commandPalette.category');
-    const colorSchemes = ServiceLocator.getColorSchemeManager().colorSchemeInstances;
+    const colorSchemes = keepTrackApi.getColorSchemeManager().colorSchemeInstances;
 
     return Object.values(colorSchemes)
       .filter((cs) => cs.isOptionInColorMenu && settingsManager.colorSchemeInstances[cs.id]?.enabled)
@@ -210,7 +232,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
   // =========================================================================
 
   static readonly colorsMenuClick = (colorName: string): void => {
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     // A scheme pick only recolors the catalog; the current satellite selection is kept.
 
@@ -224,9 +246,9 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
 
       if (colorSchemeInstance.id === colorName) {
         colorSchemeInstance.onSelected();
-        colorSchemeManagerInstance.isUseGroupColorScheme = ServiceLocator.getGroupsManager().selectedGroup !== null;
+        colorSchemeManagerInstance.isUseGroupColorScheme = keepTrackApi.getGroupsManager().selectedGroup !== null;
         colorSchemeManagerInstance.setColorScheme(colorSchemeInstance, true);
-        ServiceLocator.getUiManager().hideSideMenus();
+        keepTrackApi.getUiManager().hideSideMenus();
         // Briefing step: a color scheme was applied (no catalog subject, matched by order and time)
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'ColorMenu');
 

@@ -28,7 +28,8 @@
         "actionsHeader": "Действия",
         "displayHeader": "Отображение",
         "labelsHeader": "Метки",
-        "reportList": "Отчёт по списку наблюдения"
+        "reportList": "Отчёт по списку наблюдения",
+        "addSelectedCmd": "Добавить выбранный спутник в список наблюдения"
       },
       "msgs": {
         "watchlistLoaded": "Список наблюдения загружен: {count} спутников"

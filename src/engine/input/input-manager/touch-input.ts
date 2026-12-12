@@ -1,16 +1,15 @@
 import { Camera } from '@app/engine/camera/camera';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { normalizeAngle } from '@app/engine/utils/transforms';
-import { KeepTrack } from '@app/keeptrack';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { getContainerRoot } from '@engine/core/host';
 import { eci2lla, Radians } from '@ootk/src/main';
 import { userActionGate } from '../../core/user-action-gate';
 import { InputManager } from '../input-manager';
 import { MouseInput } from './mouse-input';
-
 export interface TapTouchEvent {
   x: number;
   y: number;
@@ -90,6 +89,8 @@ export class TouchInput {
   pressMinTime = 150;
 
   private touchMoveRafId_ = -1;
+  // Stays true while the last finger of a multi-touch gesture can still pan.
+  private gestureHadMultipleTouches_ = false;
   private cachedTouches_: CachedTouch[] = [];
   private debugOverlay_: HTMLDivElement | null = null;
   private tapMarker_: HTMLDivElement | null = null;
@@ -172,6 +173,8 @@ export class TouchInput {
         { passive: false }
       );
 
+      canvasDOM.addEventListener('touchcancel', (e) => this.updateForRemainingTouches_(e, ServiceLocator.getMainCamera()));
+
       // Recalculate max pinch size on orientation change or resize
       window.addEventListener('resize', () => {
         this.maxPinchSize = Math.hypot(window.innerWidth, window.innerHeight);
@@ -182,7 +185,7 @@ export class TouchInput {
   public canvasTouchEnd(evt: TouchEvent, mainCameraInstance: Camera) {
     const touchTime = Date.now() - this.touchStartTime;
 
-    if (!this.isPanning && !this.isPinching) {
+    if (!this.gestureHadMultipleTouches_ && !this.isPanning && !this.isPinching) {
       if (touchTime > this.pressMinTime) {
         this.press(evt);
       } else {
@@ -193,6 +196,10 @@ export class TouchInput {
       }
     }
 
+    this.updateForRemainingTouches_(evt, mainCameraInstance);
+  }
+
+  private updateForRemainingTouches_(evt: TouchEvent, mainCameraInstance: Camera): void {
     // A finger lifted but two or more remain: re-anchor the pinch to the surviving pair
     // so zoom and roll don't jump when the pair geometry changes
     if (evt.touches?.length >= 2) {
@@ -285,8 +292,9 @@ export class TouchInput {
 
   public canvasTouchStart(evt: TouchEvent): void {
     this.touchStartTime = Date.now();
+    this.gestureHadMultipleTouches_ = evt.touches.length > 1;
 
-    if (evt.touches.length > 1) {
+    if (this.gestureHadMultipleTouches_) {
       this.isPinching = true;
       this.isPanning = false;
       this.pinchStart(this.measurePinch_(Array.from(evt.touches)));
@@ -324,12 +332,22 @@ export class TouchInput {
 
   tap(evt: TapTouchEvent) {
     this.lastEvent = evt;
+    const inputManager = ServiceLocator.getInputManager();
+
+    // A quick tap can finish before the first post-pinch draw refreshes the ID buffer.
+    if (inputManager.isPickBufferStaleAfterPinch) {
+      EventBus.getInstance().once(EventBusEvent.endOfDraw, () => {
+        if (this.lastEvent === evt && !inputManager.isPickBufferStaleAfterPinch) {
+          this.tap(evt);
+        }
+      });
+
+      return;
+    }
 
     // Stop auto movement
     ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
     ServiceLocator.getMainCamera().autoRotate(false);
-
-    const inputManager = ServiceLocator.getInputManager();
 
     if (settingsManager.debugMobilePicking) {
       this.tapDebug_(evt, inputManager);
@@ -341,7 +359,7 @@ export class TouchInput {
     const satId = inputManager.getSatIdFromCoord(evt.x, evt.y);
 
     if (userActionGate.allowSelection(satId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+      FocusTarget.getInstance().requestSelect(satId);
     }
   }
 
@@ -349,7 +367,7 @@ export class TouchInput {
     const gl = ServiceLocator.getRenderer().gl;
     const canvas = this.canvasDOM;
     const rect = canvas.getBoundingClientRect();
-    const container = KeepTrack.getInstance().containerRoot;
+    const container = getContainerRoot();
 
     // Compute corrected coordinates (matching mouse-input.ts offset logic)
     const rectCorrX = evt.x - rect.left;
@@ -400,7 +418,7 @@ export class TouchInput {
 
     // Use rect-corrected ID for selection (fix probe)
     if (userActionGate.allowSelection(rectId)) {
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(rectId);
+      FocusTarget.getInstance().requestSelect(rectId);
     }
   }
 

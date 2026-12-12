@@ -10,9 +10,8 @@
  * The mod-10 computation is reused from ootk (FormatTle.tleChecksum); this
  * module only compares it against the trailing digit and raises the toast.
  */
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/locales/keys';
+import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { FormatTle } from '@ootk/src/main';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -78,7 +77,7 @@ export function warnOnTleChecksumMismatch(tle1: string, tle2: string): boolean {
     return false;
   }
 
-  const uiManager = ServiceLocator.getUiManager();
+  const uiManager = keepTrackApi.getUiManager();
 
   for (const mismatch of mismatches) {
     uiManager.toast(

@@ -1,5 +1,5 @@
-import crossLocale from '@app/locales/cross-locale.json';
-import { t7e } from '@app/locales/keys';
+import crossLocale from '@app/engine/locales/cross-locale.json';
+import { t7e } from '@app/engine/locales/keys';
 
 /**
  * Custom sensor identity helpers.

@@ -19,6 +19,7 @@ export enum StorageKey {
   SETTINGS_COMPENSATE_EARTH_ROTATION = 'v2-keepTrack-settings-compensateEarthRotation',
   SETTINGS_SHOW_NEXT_PASS = 'v2-keepTrack-settings-showNextPass',
   SETTINGS_DRAW_IN_COVERAGE_LINES = 'v2-keepTrack-settings-drawInCoverageLines',
+  SETTINGS_THEME = 'v2-keepTrack-settings-theme',
   SETTINGS_DRAW_BLACK_EARTH = 'v2-keepTrack-settings-drawBlackEarth',
   SETTINGS_DRAW_ATMOSPHERE = 'v2-keepTrack-settings-drawAtmosphere',
   SETTINGS_DRAW_MILKY_WAY = 'v2-keepTrack-settings-drawMilkyWay',
@@ -131,6 +132,14 @@ export enum StorageKey {
   DRAWER_RECENT_PLUGINS = 'v2-keepTrack-drawerRecentPlugins',
   DRAWER_RAIL_MODE = 'v2-keepTrack-drawerRailMode',
 
+  // Status Bar
+  STATUS_BAR_VISIBLE = 'v2-keepTrack-statusBarVisible',
+  STATUS_BAR_HIDDEN_ITEMS = 'v2-keepTrack-statusBarHiddenItems',
+
+  // Saved layouts
+  SAVED_LAYOUTS = 'v2-keepTrack-savedLayouts',
+  ACTIVE_LAYOUT = 'v2-keepTrack-activeLayout',
+
   VERSION = 'v2-version',
 
   // Doppler
@@ -174,6 +183,9 @@ export enum StorageKey {
 
   // Scenario Management Pro (saved scenario library: name -> { savedAt, data })
   SCENARIO_LIBRARY = 'v2-keepTrack-scenarioLibrary',
+
+  // Keyboard shortcut editor (JSON map of shortcut id -> rebound key combo)
+  SHORTCUT_OVERRIDES = 'v2-keepTrack-shortcutOverrides',
 
   // Stars Pro (vmag limit, constellation label toggle)
   STARS_SETTINGS = 'v2-keepTrack-starsSettings',

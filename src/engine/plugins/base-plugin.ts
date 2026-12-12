@@ -1,19 +1,22 @@
 /* eslint-disable max-lines */
-import { BottomMenu } from '@app/app/ui/bottom-menu';
+
 import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, Singletons, ToastMsgType } from '@app/engine/core/interfaces';
+import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
+import { BOTTOM_MENU_IDS, OfflineIconBehavior } from '@app/engine/core/leaf-types';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
-import { KeepTrack } from '@app/keeptrack';
-import { TranslationKey, t7e } from '@app/locales/keys';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
+import { getActiveEngine } from '@engine/core/host';
 import { BaseObject } from '@ootk/src/main';
 import downloadPng from '@public/img/icons/download.png';
 import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
 import Module from 'module';
+import { FeatureProviders } from '../core/feature-providers';
+import { FocusTarget } from '../core/focus-target';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
+import { bindShortcutTooltip, getPluginShortcutText } from '../core/shortcut-hints';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { clickAndDragWidth } from '../utils/click-and-drag';
@@ -28,9 +31,11 @@ import { BottomIconComponent } from './components/bottom-icon/bottom-icon-compon
 import { ContextMenuComponent } from './components/context-menu/context-menu-component';
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
+import type { PluginApiMap, PluginId } from './plugin-api-map';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 // Type guard imports for capability detection
 import {
   hasBottomIcon,
@@ -41,7 +46,10 @@ import {
   hasKeyboardShortcuts,
   hasSecondaryMenu,
   hasSideMenu,
+  IContextMenuConfig,
   IconPlacement,
+  IKeyboardShortcut,
+  ISecondaryMenuConfig,
   UtilityGroup,
 } from './core/plugin-capabilities';
 
@@ -93,9 +101,15 @@ export abstract class KeepTrackPlugin {
   id: string;
 
   /**
-   * The dependencies of the plugin.
+   * Ids of plugins this plugin cannot run without. They must load first, or init fails.
+   * Reach them with {@link requirePlugin_}.
    */
-  protected dependencies_: string[] = [];
+  protected dependencies_: readonly string[] = [];
+  /**
+   * Ids of plugins this plugin uses when they are loaded. Reach them with {@link optionalPlugin_},
+   * at use time, and handle `null`. Import only their types, never their values.
+   */
+  protected optionalDependencies_: readonly string[] = [];
   /**
    * Whether the plugin's HTML has been added.
    */
@@ -234,12 +248,6 @@ export abstract class KeepTrackPlugin {
    * The image to use for the bottom icon.
    */
   bottomIconImg: Module;
-
-  /**
-   * The singleton values for the plugin if it is registered as a singleton.
-   * @deprecated
-   */
-  singletonValue: Singletons;
 
   /**
    * The callback to run when the bottom icon is clicked.
@@ -465,6 +473,35 @@ export abstract class KeepTrackPlugin {
    * @returns {void}
    * @throws {Error} If any of the dependencies are not loaded.
    */
+  /**
+   * Returns a required plugin by id. Throws if the id is missing from `dependencies_` or the plugin is not loaded.
+   */
+  protected requirePlugin_<K extends PluginId>(id: K): PluginApiMap[K] {
+    if (!this.dependencies_.includes(id)) {
+      throw new Error(`${this.id} uses ${id} without listing it in dependencies_.`);
+    }
+
+    const plugin = PluginRegistry.getPluginById(id);
+
+    if (!plugin) {
+      throw new Error(`${this.id} requires ${id}, which is not loaded.`);
+    }
+
+    return plugin as unknown as PluginApiMap[K];
+  }
+
+  /**
+   * Returns an optional plugin by id, or `null` when it is not loaded. Look it up at use time; do not cache it.
+   * Throws if the id is in neither `optionalDependencies_` nor `dependencies_`.
+   */
+  protected optionalPlugin_<K extends PluginId>(id: K): PluginApiMap[K] | null {
+    if (!this.optionalDependencies_.includes(id) && !this.dependencies_.includes(id)) {
+      throw new Error(`${this.id} uses ${id} without listing it in optionalDependencies_.`);
+    }
+
+    return (PluginRegistry.getPluginById(id) as unknown as PluginApiMap[K] | null) ?? null;
+  }
+
   checkDependencies(): void {
     this.dependencies_?.forEach((dependency) => {
       if (!PluginRegistry.checkIfLoaded(dependency)) {
@@ -492,20 +529,50 @@ export abstract class KeepTrackPlugin {
 
     this.checkDependencies();
 
-    if (settingsManager.plugins[this.id]?.menuMode) {
-      this.menuMode = settingsManager.plugins[this.id].menuMode;
-    }
-
-    this.bottomIconOrder = settingsManager.plugins?.[this.id]?.order ?? null;
-    this.isBottomIconHidden_ = settingsManager.plugins?.[this.id]?.hideBottomIcon ?? false;
+    this.applySettingsOverrides_();
 
     // Check if this plugin uses the new composition-based architecture
     this.detectAndInitializeComponents_();
 
-    this.addHtml();
-    this.addJs();
+    /*
+     * addJs() may register feature providers. If init fails before the plugin is in the registry,
+     * put the slots back so the engine never consults a plugin that did not finish loading.
+     */
+    const providersBefore = FeatureProviders.snapshot();
 
-    // Register help - prefer config method, fall back to properties
+    try {
+      this.addHtml();
+      this.addJs();
+
+      this.registerHelpOnInit_();
+
+      PluginRegistry.addPlugin(this);
+    } catch (e) {
+      FeatureProviders.restore(providersBefore);
+      throw e;
+    }
+
+    this.isInitialized_ = true;
+  }
+
+  /**
+   * Apply the per-plugin settings (menu mode, icon order, icon visibility) during init.
+   */
+  private applySettingsOverrides_(): void {
+    const config = getPluginConfig(this.id);
+
+    if (config?.menuMode) {
+      this.menuMode = config.menuMode;
+    }
+
+    this.bottomIconOrder = config?.order ?? null;
+    this.isBottomIconHidden_ = config?.hideBottomIcon ?? false;
+  }
+
+  /**
+   * Register help during init - prefer config method, fall back to properties.
+   */
+  private registerHelpOnInit_(): void {
     if (hasHelp(this)) {
       const helpConfig = this.getHelpConfig();
 
@@ -517,10 +584,6 @@ export abstract class KeepTrackPlugin {
     } else if (this.helpBody) {
       throw new Error(`${this.id} help title and body must both be defined.`);
     }
-
-    PluginRegistry.addPlugin(this);
-
-    this.isInitialized_ = true;
   }
 
   /**
@@ -535,99 +598,140 @@ export abstract class KeepTrackPlugin {
       return;
     }
 
-    // Initialize bottom icon component if config method exists
-    if (hasBottomIcon(this)) {
-      this.initBottomIconComponent_();
+    this.initBottomIconComponent_();
+    this.initSideMenuConfig_();
+    this.initSecondaryMenuConfig_();
+    this.initContextMenuComponent_();
+    this.initKeyboardComponent_();
+    this.syncFormAndDownloadCallbacks_();
+  }
+
+  /**
+   * Sync the side menu config into the legacy properties.
+   */
+  private initSideMenuConfig_(): void {
+    if (!hasSideMenu(this)) {
+      return;
     }
 
-    // Initialize side menu component if config method exists
-    if (hasSideMenu(this)) {
-      const config = this.getSideMenuConfig();
+    const config = this.getSideMenuConfig();
 
-      // Sync with legacy properties for backwards compatibility
-      this.sideMenuElementName = config.elementName;
-      this.sideMenuTitle = config.title;
-      this.sideMenuElementHtml = config.html;
-      if (config.dragOptions) {
-        this.dragOptions = config.dragOptions as ClickDragOptions;
-      }
-      // addHtml() builds the panel from these legacy properties and openSideMenu() calls onSideMenuOpen.
+    // Sync with legacy properties for backwards compatibility
+    this.sideMenuElementName = config.elementName;
+    this.sideMenuTitle = config.title;
+    this.sideMenuElementHtml = config.html;
+    if (config.dragOptions) {
+      this.dragOptions = config.dragOptions as ClickDragOptions;
+    }
+    // addHtml() builds the panel from these legacy properties and openSideMenu() calls onSideMenuOpen.
+  }
+
+  /*
+   * Secondary menu: the config feeds the legacy properties, and addHtml() builds the
+   * `-secondary` panel, the gear toggle and the close button from them.
+   * openSecondaryMenu()/closeSecondaryMenu() call onSecondaryMenuOpen/Close.
+   */
+  private initSecondaryMenuConfig_(): void {
+    if (!(hasSecondaryMenu(this) && hasSideMenu(this))) {
+      return;
     }
 
-    /*
-     * Secondary menu: the config feeds the legacy properties, and addHtml() builds the
-     * `-secondary` panel, the gear toggle and the close button from them.
-     * openSecondaryMenu()/closeSecondaryMenu() call onSecondaryMenuOpen/Close.
-     */
-    if (hasSecondaryMenu(this) && hasSideMenu(this)) {
-      const config = this.getSecondaryMenuConfig();
+    const config: ISecondaryMenuConfig = this.getSecondaryMenuConfig();
 
-      this.sideMenuSecondaryHtml = config.html;
-      this.sideMenuSecondaryTitle = config.title;
-      this.sideMenuSecondaryOptions = {
-        width: config.width ?? 300,
-        leftOffset: config.leftOffset ?? null,
-        zIndex: config.zIndex ?? 3,
-      };
-      if (config.icon) {
-        this.secondaryMenuIcon = config.icon;
-      }
-      if (config.dragOptions) {
-        this.dragOptionsSecondary = config.dragOptions as ClickDragOptions;
-      }
+    this.sideMenuSecondaryHtml = config.html;
+    this.sideMenuSecondaryTitle = config.title;
+    this.sideMenuSecondaryOptions = {
+      width: config.width ?? 300,
+      leftOffset: config.leftOffset ?? null,
+      zIndex: config.zIndex ?? 3,
+    };
+    if (config.icon) {
+      this.secondaryMenuIcon = config.icon;
+    }
+    if (config.dragOptions) {
+      this.dragOptionsSecondary = config.dragOptions as ClickDragOptions;
+    }
+  }
+
+  /**
+   * Initialize the context menu component if the config method exists.
+   */
+  private initContextMenuComponent_(): void {
+    if (!hasContextMenu(this)) {
+      return;
     }
 
-    // Initialize context menu component if config method exists
-    if (hasContextMenu(this)) {
-      const config = this.getContextMenuConfig();
+    const config = this.getContextMenuConfig();
 
-      // Sync with legacy properties for backwards compatibility
-      this.rmbL1Html = config.level1Html;
-      this.rmbL1ElementName = config.level1ElementName;
-      this.rmbL2Html = config.level2Html ?? '';
-      this.rmbL2ElementName = config.level2ElementName ?? '';
-      this.rmbMenuOrder = config.order ?? 100;
-      this.isRmbOnEarth = config.isVisibleOnEarth ?? false;
-      this.isRmbOffEarth = config.isVisibleOffEarth ?? false;
-      this.isRmbOnSat = config.isVisibleOnSatellite ?? false;
+    this.syncContextMenuLegacyProps_(config);
 
-      this.contextMenuComponent_ = new ContextMenuComponent(this.id, config, {
-        onAction: (targetId: string, clickedSatId?: number) => {
-          this.onContextMenuAction(targetId, clickedSatId);
-        },
-        onOpen: typeof this.onContextMenuOpen === 'function' ? (ctx) => this.onContextMenuOpen!(ctx) : undefined,
-      });
-      this.contextMenuComponent_.init();
+    this.contextMenuComponent_ = new ContextMenuComponent(this.id, config, {
+      onAction: (targetId: string, clickedSatId?: number) => {
+        this.onContextMenuAction(targetId, clickedSatId);
+      },
+      onOpen: typeof this.onContextMenuOpen === 'function' ? (ctx) => this.onContextMenuOpen!(ctx) : undefined,
+    });
+    this.contextMenuComponent_.init();
+  }
+
+  /**
+   * Sync the context menu config with the legacy properties for backwards compatibility.
+   */
+  private syncContextMenuLegacyProps_(config: IContextMenuConfig): void {
+    this.rmbL1Html = config.level1Html;
+    this.rmbL1ElementName = config.level1ElementName;
+    this.rmbL2Html = config.level2Html ?? '';
+    this.rmbL2ElementName = config.level2ElementName ?? '';
+    this.rmbMenuOrder = config.order ?? 100;
+    this.isRmbOnEarth = config.isVisibleOnEarth ?? false;
+    this.isRmbOffEarth = config.isVisibleOffEarth ?? false;
+    this.isRmbOnSat = config.isVisibleOnSatellite ?? false;
+  }
+
+  /**
+   * Initialize the keyboard component if the config method exists.
+   */
+  private initKeyboardComponent_(): void {
+    if (!hasKeyboardShortcuts(this)) {
+      return;
     }
 
-    // Initialize keyboard component if config method exists
-    if (hasKeyboardShortcuts(this)) {
-      const shortcuts = this.getKeyboardShortcuts();
+    const shortcuts = this.getKeyboardShortcuts();
 
-      // A lone shortcut on a plugin with a bottom icon is, by convention, its
-      // menu toggle; give it a description so guides never fall back to the id.
-      if (shortcuts.length === 1 && !shortcuts[0].description && this.bottomIconLabel) {
-        // addHtml() localizes bottomIconLabel later, so read the translated label directly here.
-        const name = this.t7eIfFound_(`plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
+    this.describeLoneShortcut_(shortcuts);
 
-        shortcuts[0].description = t7e('keyboard.toggleMenu' as TranslationKey, { name });
-      }
+    this.keyboardComponent_ = new KeyboardComponent(
+      this.id,
+      shortcuts,
+      this.isLoginRequired ? () => this.isLoginGateValid_() : undefined,
+      this.isLoginRequired
+        ? () => {
+            errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
+            this.shakeBottomIcon();
+            KeepTrackPlugin.loginGateOpenModal?.();
+          }
+        : undefined
+    );
+    this.keyboardComponent_.init();
+  }
 
-      this.keyboardComponent_ = new KeyboardComponent(
-        this.id,
-        shortcuts,
-        this.isLoginRequired ? () => this.isLoginGateValid_() : undefined,
-        this.isLoginRequired
-          ? () => {
-              errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
-              this.shakeBottomIcon();
-              KeepTrackPlugin.loginGateOpenModal?.();
-            }
-          : undefined
-      );
-      this.keyboardComponent_.init();
+  /**
+   * A lone shortcut on a plugin with a bottom icon is, by convention, its
+   * menu toggle; give it a description so guides never fall back to the id.
+   */
+  private describeLoneShortcut_(shortcuts: IKeyboardShortcut[]): void {
+    if (shortcuts.length === 1 && !shortcuts[0].description && this.bottomIconLabel) {
+      // addHtml() localizes bottomIconLabel later, so read the translated label directly here.
+      const name = this.t7eIfFound_(`plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
+
+      shortcuts[0].description = t7e('keyboard.toggleMenu' as TranslationKey, { name });
     }
+  }
 
+  /**
+   * Sync the form submit and download callbacks when the plugin has them.
+   */
+  private syncFormAndDownloadCallbacks_(): void {
     // Sync form submit callback if present
     if (hasFormSubmit(this)) {
       this.submitCallback = () => this.onFormSubmit();
@@ -690,28 +794,78 @@ export abstract class KeepTrackPlugin {
    * Adds HTML for the KeepTrackPlugin.
    * @throws {Error} If HTML has already been added.
    */
-  // eslint-disable-next-line complexity
   addHtml(): void {
     if (this.isHtmlAdded) {
       throw new Error(`${this.id} HTML already added.`);
     }
 
+    this.localizeLabels_();
+    this.addBottomAndUtilityIcons_();
+    this.addPrimarySideMenu_();
+
+    if (this.sideMenuSecondaryHtml) {
+      this.addSecondaryMenu_();
+    }
+
+    if (this.downloadIconCb) {
+      this.registerDownloadButtonClick_();
+    }
+
+    if (this.submitCallback) {
+      this.registerSubmitButtonClicked(this.submitCallback);
+    }
+
+    this.registerDragOptions_();
+
+    // Capability-based context menus register themselves via ContextMenuComponent.init()
+    if (!this.contextMenuComponent_) {
+      this.addLegacyContextMenu_();
+    }
+
+    this.isHtmlAdded = true;
+  }
+
+  /**
+   * Add the primary side menu when both its element name and html are defined.
+   */
+  private addPrimarySideMenu_(): void {
+    if (this.sideMenuElementName && this.sideMenuElementHtml) {
+      this.addSideMenuWithCloseButton_();
+    } else if (this.sideMenuElementName || this.sideMenuElementHtml) {
+      throw new Error(`${this.id} side menu element name and html must both be defined.`);
+    }
+  }
+
+  /**
+   * Register click-and-drag resizing for the primary and secondary side menus.
+   */
+  private registerDragOptions_(): void {
+    if (this.dragOptions) {
+      this.registerClickAndDragOptions(this.dragOptions);
+    }
+
+    if (this.dragOptionsSecondary) {
+      this.registerClickAndDragOptionsSecondary(this.dragOptionsSecondary);
+    }
+  }
+
+  /**
+   * Resolve the localized titles and labels used by addHtml().
+   */
+  private localizeLabels_(): void {
     this.sideMenuSecondaryOptions.leftOffset = typeof this.sideMenuSecondaryOptions.leftOffset === 'number' ? this.sideMenuSecondaryOptions.leftOffset : null;
 
     this.helpTitle = this.t7eIfFound_(`plugins.${this.id}.title`) ?? this.helpTitle ?? this.sideMenuTitle;
     this.helpBody = this.t7eIfFound_(`plugins.${this.id}.helpBody`) ?? this.helpBody;
     this.sideMenuTitle = this.t7eIfFound_(`plugins.${this.id}.title`) ?? this.sideMenuTitle;
     this.bottomIconLabel = this.t7eIfFound_(`plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
+  }
 
-    if (this.bottomIconLabel) {
-      this.bottomIconElementName = this.bottomIconElementName ?? KeepTrackPlugin.defaultBottomIconElementName(this.id, this.bottomIconLabel);
-    }
-
-    if (this.bottomIconImg || this.bottomIconElementName || this.bottomIconLabel) {
-      if (!this.bottomIconElementName || !this.bottomIconLabel) {
-        throw new Error(`${this.id} bottom icon element name, image, and label must all be defined.`);
-      }
-    }
+  /**
+   * Validate the bottom icon definition and add the bottom and/or utility icons.
+   */
+  private addBottomAndUtilityIcons_(): void {
+    this.validateBottomIconDefinition_();
 
     if (this.bottomIconImg && this.bottomIconElementName && !this.isBottomIconHidden_) {
       if (this.iconPlacement !== IconPlacement.UTILITY_ONLY) {
@@ -722,17 +876,30 @@ export abstract class KeepTrackPlugin {
       }
       this.isIconDisabled = this.isIconDisabledOnLoad;
     }
+  }
 
-    if (this.sideMenuElementName && this.sideMenuElementHtml) {
-      this.addSideMenuWithCloseButton_();
-    } else if (this.sideMenuElementName || this.sideMenuElementHtml) {
-      throw new Error(`${this.id} side menu element name and html must both be defined.`);
+  /**
+   * Default the bottom icon element name and throw when the definition is incomplete.
+   */
+  private validateBottomIconDefinition_(): void {
+    if (this.bottomIconLabel) {
+      this.bottomIconElementName = this.bottomIconElementName ?? KeepTrackPlugin.defaultBottomIconElementName(this.id, this.bottomIconLabel);
     }
 
-    if (this.sideMenuSecondaryHtml) {
-      const secondaryWidthStyle = settingsManager.isMobileModeEnabled ? '' : `width: ${this.sideMenuSecondaryOptions.width.toString()}px;`;
+    if (this.bottomIconImg || this.bottomIconElementName || this.bottomIconLabel) {
+      if (!this.bottomIconElementName || !this.bottomIconLabel) {
+        throw new Error(`${this.id} bottom icon element name, image, and label must all be defined.`);
+      }
+    }
+  }
 
-      const sideMenuHtmlWrapped = html`
+  /**
+   * Add the secondary side menu panel and wire its gear and close buttons.
+   */
+  private addSecondaryMenu_(): void {
+    const secondaryWidthStyle = settingsManager.isMobileModeEnabled ? '' : `width: ${this.sideMenuSecondaryOptions.width.toString()}px;`;
+
+    const sideMenuHtmlWrapped = html`
         <div id="${this.sideMenuElementName}-secondary"
           class="side-menu-parent start-hidden"
           style="z-index: ${this.sideMenuSecondaryOptions.zIndex.toString()};
@@ -755,94 +922,100 @@ export abstract class KeepTrackPlugin {
         </div>
       `;
 
-      this.addSideMenu(sideMenuHtmlWrapped);
+    this.addSideMenu(sideMenuHtmlWrapped);
 
-      EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-        getEl(`${this.sideMenuElementName}-secondary-btn`)?.addEventListener('click', () => {
-          if (!this.isSettingsMenuEnabled_) {
-            errorManagerInstance.debug('Settings menu is disabled');
+    this.registerSecondaryMenuButtons_();
+  }
 
-            return;
-          }
+  /**
+   * Wire the secondary menu gear toggle and close button once the UI is final.
+   */
+  private registerSecondaryMenuButtons_(): void {
+    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
+      getEl(`${this.sideMenuElementName}-secondary-btn`)?.addEventListener('click', () => {
+        if (!this.isSettingsMenuEnabled_) {
+          errorManagerInstance.debug('Settings menu is disabled');
 
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-          if (this.isSideMenuSettingsOpen) {
-            this.closeSecondaryMenu();
+          return;
+        }
 
-            const settingsButtonElement = getEl(`${this.sideMenuElementName}-secondary-btn`);
-
-            if (settingsButtonElement) {
-              settingsButtonElement.style.color = 'var(--color-dark-text-accent)';
-            }
-          } else {
-            this.openSecondaryMenu();
-            const settingsButtonElement = getEl(`${this.sideMenuElementName}-secondary-btn`);
-
-            if (settingsButtonElement) {
-              settingsButtonElement.style.color = 'var(--statusDarkNormal)';
-            }
-          }
-        });
-
-        getEl(`${this.sideMenuElementName}-secondary-close-btn`)?.addEventListener('click', () => {
+        ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+        if (this.isSideMenuSettingsOpen) {
           this.closeSecondaryMenu();
-
-          const settingsButtonElement = getEl(`${this.sideMenuElementName}-secondary-btn`);
-
-          if (settingsButtonElement) {
-            settingsButtonElement.style.color = 'var(--color-dark-text-accent)';
-          }
-        });
+          this.setSecondaryButtonColor_('var(--color-dark-text-accent)');
+        } else {
+          this.openSecondaryMenu();
+          this.setSecondaryButtonColor_('var(--statusDarkNormal)');
+        }
       });
-    }
 
-    if (this.downloadIconCb) {
-      EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-        getEl(`${this.sideMenuElementName}-download-btn`)?.addEventListener('click', () => {
-          ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
-
-          if (this.downloadIconCb) {
-            this.downloadIconCb();
-          }
-        });
+      getEl(`${this.sideMenuElementName}-secondary-close-btn`)?.addEventListener('click', () => {
+        this.closeSecondaryMenu();
+        this.setSecondaryButtonColor_('var(--color-dark-text-accent)');
       });
+    });
+  }
+
+  /**
+   * Tint the secondary menu gear button (when it exists).
+   */
+  private setSecondaryButtonColor_(color: string): void {
+    const settingsButtonElement = getEl(`${this.sideMenuElementName}-secondary-btn`);
+
+    if (settingsButtonElement) {
+      settingsButtonElement.style.color = color;
+    }
+  }
+
+  /**
+   * Wire the title-bar download button once the UI is final.
+   */
+  private registerDownloadButtonClick_(): void {
+    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
+      getEl(`${this.sideMenuElementName}-download-btn`)?.addEventListener('click', () => {
+        ServiceLocator.getSoundManager()?.play(SoundNames.EXPORT);
+
+        if (this.downloadIconCb) {
+          this.downloadIconCb();
+        }
+      });
+    });
+  }
+
+  /**
+   * Register the legacy (non-composition) right mouse button menu items.
+   */
+  private addLegacyContextMenu_(): void {
+    if ((this.rmbL1Html || this.rmbL2Html) && !this.rmbCallback) {
+      throw new Error(`${this.id} right mouse button callback must be defined if right mouse button html is defined.`);
     }
 
-    if (this.submitCallback) {
-      this.registerSubmitButtonClicked(this.submitCallback);
+    if (this.isLegacyContextMenuComplete_()) {
+      this.registerLegacyContextMenuItems_(this.rmbL1Html, this.rmbL1ElementName, this.rmbL2Html, this.rmbL2ElementName);
+    } else if (this.hasAnyLegacyContextMenuField_()) {
+      throw new Error(`${this.id} right mouse button level 1 html, element name, level 2 html, and element name must all be defined.`);
     }
+  }
 
-    if (this.dragOptions) {
-      this.registerClickAndDragOptions(this.dragOptions);
-    }
+  private isLegacyContextMenuComplete_(): boolean {
+    return !!(this.rmbL1Html && this.rmbL1ElementName && this.rmbL2Html && this.rmbL2ElementName);
+  }
 
-    if (this.dragOptionsSecondary) {
-      this.registerClickAndDragOptionsSecondary(this.dragOptionsSecondary);
-    }
+  private hasAnyLegacyContextMenuField_(): boolean {
+    return !!(this.rmbL1Html || this.rmbL1ElementName || this.rmbL2Html || this.rmbL2ElementName);
+  }
 
-    // Capability-based context menus register themselves via ContextMenuComponent.init()
-    if (!this.contextMenuComponent_) {
-      if ((this.rmbL1Html || this.rmbL2Html) && !this.rmbCallback) {
-        throw new Error(`${this.id} right mouse button callback must be defined if right mouse button html is defined.`);
-      }
-
-      if (this.rmbL1Html && this.rmbL1ElementName && this.rmbL2Html && this.rmbL2ElementName) {
-        ServiceLocator.getInputManager().rmbMenuItems.push({
-          elementIdL1: this.rmbL1ElementName,
-          elementIdL2: this.rmbL2ElementName,
-          order: this.rmbMenuOrder,
-          isRmbOnEarth: this.isRmbOnEarth,
-          isRmbOffEarth: this.isRmbOffEarth,
-          isRmbOnSat: this.isRmbOnSat,
-        });
-        this.addContextMenuLevel1Item(this.rmbL1Html);
-        this.addContextMenuLevel2Item(this.rmbL2ElementName, this.rmbL2Html);
-      } else if (this.rmbL1Html || this.rmbL1ElementName || this.rmbL2Html || this.rmbL2ElementName) {
-        throw new Error(`${this.id} right mouse button level 1 html, element name, level 2 html, and element name must all be defined.`);
-      }
-    }
-
-    this.isHtmlAdded = true;
+  private registerLegacyContextMenuItems_(level1Html: string, level1ElementName: string, level2Html: string, level2ElementName: string): void {
+    ServiceLocator.getInputManager().rmbMenuItems.push({
+      elementIdL1: level1ElementName,
+      elementIdL2: level2ElementName,
+      order: this.rmbMenuOrder,
+      isRmbOnEarth: this.isRmbOnEarth,
+      isRmbOffEarth: this.isRmbOffEarth,
+      isRmbOnSat: this.isRmbOnSat,
+    });
+    this.addContextMenuLevel1Item(level1Html);
+    this.addContextMenuLevel2Item(level2ElementName, level2Html);
   }
 
   rmbMenuOrder: number = 100;
@@ -986,6 +1159,25 @@ export abstract class KeepTrackPlugin {
       throw new Error(`${this.id} JS already added.`);
     }
 
+    this.registerBottomIconHandlers_();
+
+    if (this.rmbCallback) {
+      this.registerRmbCallback(this.rmbCallback);
+    }
+
+    this.registerMenuModeHandlers_();
+
+    if (this.requiresInternet) {
+      this.registerConnectivityHandlers_();
+    }
+
+    this.isJsAdded = true;
+  }
+
+  /**
+   * Register the bottom icon click handler and the side menu hide handlers.
+   */
+  private registerBottomIconHandlers_(): void {
     if (this.bottomIconElementName && !this.isBottomIconHidden_) {
       if (this.bottomIconCallback) {
         this.registerBottomMenuClicked(this.bottomIconCallback);
@@ -1001,23 +1193,18 @@ export abstract class KeepTrackPlugin {
     if (this.sideMenuSecondaryHtml && !this.isBottomIconHidden_) {
       this.registerHideSideMenu(this.bottomIconElementName, this.closeSecondaryMenu.bind(this));
     }
+  }
 
-    if (this.rmbCallback) {
-      this.registerRmbCallback(this.rmbCallback);
-    }
-
+  /**
+   * Register the menu mode handler and record this icon in the registered menus.
+   */
+  private registerMenuModeHandlers_(): void {
     if (this.bottomIconElementName && !this.isBottomIconHidden_ && this.iconPlacement !== IconPlacement.UTILITY_ONLY) {
       this.registerMenuMode();
       this.menuMode.forEach((menuMode) => {
         KeepTrackPlugin.registeredMenus[menuMode].push(this.bottomIconElementName);
       });
     }
-
-    if (this.requiresInternet) {
-      this.registerConnectivityHandlers_();
-    }
-
-    this.isJsAdded = true;
   }
 
   static readonly registeredMenus = {
@@ -1040,42 +1227,31 @@ export abstract class KeepTrackPlugin {
         const menuElements = KeepTrackPlugin.registeredMenus[menuMode];
 
         if (menuElements.length === 0) {
-          switch (parseInt(menuMode)) {
-            case MenuMode.CATALOG:
-              hideEl(BottomMenu.catalogMenuId);
-              break;
-            case MenuMode.SENSORS:
-              hideEl(BottomMenu.sensorsMenuId);
-              break;
-            case MenuMode.EVENTS:
-              hideEl(BottomMenu.eventsMenuId);
-              break;
-            case MenuMode.CREATE:
-              hideEl(BottomMenu.createMenuId);
-              break;
-            case MenuMode.ANALYSIS:
-              hideEl(BottomMenu.analysisMenuId);
-              break;
-            case MenuMode.CONJUNCTIONS:
-              hideEl(BottomMenu.conjunctionsMenuId);
-              break;
-            case MenuMode.DISPLAY:
-              hideEl(BottomMenu.displayMenuId);
-              break;
-            case MenuMode.TOOLS:
-              hideEl(BottomMenu.toolsMenuId);
-              break;
-            case MenuMode.SETTINGS:
-              hideEl(BottomMenu.settingsMenuId);
-              break;
-            case MenuMode.EXPERIMENTAL:
-              hideEl(BottomMenu.experimentalMenuId);
-              break;
-            default:
-              break;
-          }
+          KeepTrackPlugin.hideMenuForMode_(parseInt(menuMode));
         }
       }
+    }
+  }
+
+  /**
+   * Hide the bottom menu belonging to a menu mode (modes without a menu are ignored).
+   */
+  private static hideMenuForMode_(menuMode: number): void {
+    const menuIds = {
+      [MenuMode.CATALOG]: BOTTOM_MENU_IDS.catalogMenuId,
+      [MenuMode.SENSORS]: BOTTOM_MENU_IDS.sensorsMenuId,
+      [MenuMode.EVENTS]: BOTTOM_MENU_IDS.eventsMenuId,
+      [MenuMode.CREATE]: BOTTOM_MENU_IDS.createMenuId,
+      [MenuMode.ANALYSIS]: BOTTOM_MENU_IDS.analysisMenuId,
+      [MenuMode.CONJUNCTIONS]: BOTTOM_MENU_IDS.conjunctionsMenuId,
+      [MenuMode.DISPLAY]: BOTTOM_MENU_IDS.displayMenuId,
+      [MenuMode.TOOLS]: BOTTOM_MENU_IDS.toolsMenuId,
+      [MenuMode.SETTINGS]: BOTTOM_MENU_IDS.settingsMenuId,
+      [MenuMode.EXPERIMENTAL]: BOTTOM_MENU_IDS.experimentalMenuId,
+    };
+
+    if (Object.hasOwn(menuIds, menuMode)) {
+      hideEl(menuIds[menuMode]);
     }
   }
 
@@ -1181,6 +1357,9 @@ export abstract class KeepTrackPlugin {
           </div>
           <span class="bmenu-title">${this.bottomIconLabel}</span>
           `;
+      if (getPluginShortcutText(this.id)) {
+        bindShortcutTooltip(button, this.bottomIconLabel, this.id);
+      }
       getEl(KeepTrackPlugin.bottomIconsContainerId)?.appendChild(button);
     });
   }
@@ -1201,22 +1380,35 @@ export abstract class KeepTrackPlugin {
         return;
       }
 
-      const item = document.createElement('div');
+      const item = this.createUtilityIconItem_(icon, isDisabled);
 
-      item.id = `${this.id}-utility-icon`;
-      item.dataset.order = this.bottomIconOrder?.toString() ?? '100';
-      item.classList.add('bmenu-filter-item');
-      if (isDisabled) {
-        item.classList.add('bmenu-item-disabled');
-      }
-      if (this.isLoginRequired) {
-        item.dataset.proGated = '';
-        if (!settingsManager.isDisableLoginGate) {
-          item.classList.add('bmenu-item-pro');
-        }
-      }
+      const containerId = this.getUtilityContainerId_();
+      const container = getEl(containerId) ?? getEl(KeepTrackPlugin.utilityPanelContainerId);
 
-      item.innerHTML = `
+      container?.appendChild(item);
+    });
+  }
+
+  /**
+   * Build the utility panel icon element for this plugin, with its click handler attached.
+   */
+  private createUtilityIconItem_(icon: Module, isDisabled: boolean): HTMLDivElement {
+    const item = document.createElement('div');
+
+    item.id = `${this.id}-utility-icon`;
+    item.dataset.order = this.bottomIconOrder?.toString() ?? '100';
+    item.classList.add('bmenu-filter-item');
+    if (isDisabled) {
+      item.classList.add('bmenu-item-disabled');
+    }
+    if (this.isLoginRequired) {
+      item.dataset.proGated = '';
+      if (!settingsManager.isDisableLoginGate) {
+        item.classList.add('bmenu-item-pro');
+      }
+    }
+
+    item.innerHTML = `
           <div class="bmenu-filter-item-inner">
             <img
               alt="${this.id}"
@@ -1226,33 +1418,34 @@ export abstract class KeepTrackPlugin {
             />
           </div>
         `;
-      item.addEventListener('click', () => {
-        if (item.classList.contains(KeepTrackPlugin.iconDisabledClassString)) {
-          shake(item);
-          // Explain why, like the drawer footer does (explainDisabledUtilityIcon). Only toasts;
-          // the action never runs from here.
-          this.explainDisabledIcon();
+    item.addEventListener('click', () => {
+      if (item.classList.contains(KeepTrackPlugin.iconDisabledClassString)) {
+        shake(item);
+        // Explain why, like the drawer footer does (explainDisabledUtilityIcon). Only toasts;
+        // the action never runs from here.
+        this.explainDisabledIcon();
 
-          return;
-        }
-        ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-        EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, this.bottomIconElementName);
-      });
-
-      let containerId: string;
-
-      if (this.utilityGroup === UtilityGroup.CAMERA_MODE) {
-        containerId = KeepTrackPlugin.utilityCameraContainerId;
-      } else if (this.utilityGroup === UtilityGroup.SETTINGS_TOGGLE) {
-        containerId = KeepTrackPlugin.utilitySettingsContainerId;
-      } else {
-        containerId = KeepTrackPlugin.utilityLayerContainerId;
+        return;
       }
-
-      const container = getEl(containerId) ?? getEl(KeepTrackPlugin.utilityPanelContainerId);
-
-      container?.appendChild(item);
+      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, this.bottomIconElementName);
     });
+
+    return item;
+  }
+
+  /**
+   * The utility panel container id for this plugin's utility group.
+   */
+  private getUtilityContainerId_(): string {
+    if (this.utilityGroup === UtilityGroup.CAMERA_MODE) {
+      return KeepTrackPlugin.utilityCameraContainerId;
+    }
+    if (this.utilityGroup === UtilityGroup.SETTINGS_TOGGLE) {
+      return KeepTrackPlugin.utilitySettingsContainerId;
+    }
+
+    return KeepTrackPlugin.utilityLayerContainerId;
   }
 
   shakeBottomIcon(): void {
@@ -1495,19 +1688,8 @@ export abstract class KeepTrackPlugin {
     if (this.isRequireSensorSelected && !ServiceLocator.getSensorManager().isSensorSelected()) {
       return;
     }
-    if (this.isRequireSatelliteSelected) {
-      const selectSatManager = PluginRegistry.getPluginByName('SelectSatManager');
-
-      if (!selectSatManager || (selectSatManager as unknown as { selectedSat: number }).selectedSat === -1) {
-        return;
-      }
-
-      // An unsupported selection (e.g. an OEM object for a TLE-only plugin) keeps the icon disabled
-      const selectedObj = (selectSatManager as unknown as { getSelectedSat?: () => BaseObject | null }).getSelectedSat?.();
-
-      if (selectedObj && !this.isSelectionSupported_(selectedObj)) {
-        return;
-      }
+    if (this.isRequireSatelliteSelected && this.isSatelliteSelectionBlocking_()) {
+      return;
     }
 
     if (settingsManager.offlineIconBehavior === OfflineIconBehavior.HIDE) {
@@ -1518,6 +1700,20 @@ export abstract class KeepTrackPlugin {
     } else {
       this.setBottomIconToEnabled();
     }
+  }
+
+  /**
+   * True when no satellite is selected, or the selection is unsupported by this plugin.
+   */
+  private isSatelliteSelectionBlocking_(): boolean {
+    if (FocusTarget.getInstance().primaryId === -1) {
+      return true;
+    }
+
+    // An unsupported selection (e.g. an OEM object for a TLE-only plugin) keeps the icon disabled
+    const selectedObj = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+
+    return !!selectedObj && !this.isSelectionSupported_(selectedObj);
   }
 
   /**
@@ -1548,7 +1744,7 @@ export abstract class KeepTrackPlugin {
      * const searchDom = getEl('search', true);
      * if (!selectSatManagerInstance || (selectSatManagerInstance?.selectedSat === -1 && (!searchDom || (<HTMLInputElement>searchDom).value === ''))) {
      */
-    if (((PluginRegistry.getPluginByName('SelectSatManager') as unknown as { selectedSat: number } | null)?.selectedSat ?? -1) === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       if (isMakeToast) {
         errorManagerInstance.warnToast(t7e('errorMsgs.SelectSatelliteFirst'));
         this.shakeBottomIcon();
@@ -1576,6 +1772,25 @@ export abstract class KeepTrackPlugin {
       // Do Nothing
     }
   ) {
+    this.registerSelectionRequirementHandlers_();
+
+    EventBus.getInstance().on(EventBusEvent.bottomMenuClick, (iconName: string): void => {
+      if (iconName === this.bottomIconElementName) {
+        this.handleOwnBottomIconClick_(callback);
+      }
+    });
+  }
+
+  /**
+   * Disable or enable the bottom icon as the sensor/satellite selection changes, for plugins that need one.
+   */
+  private registerSelectionRequirementHandlers_(): void {
+    this.registerSensorAndSatelliteRequirementHandler_();
+    this.registerSatelliteOnlyRequirementHandler_();
+    this.registerSensorOnlyRequirementHandler_();
+  }
+
+  private registerSensorAndSatelliteRequirementHandler_(): void {
     if (this.isRequireSensorSelected && this.isRequireSatelliteSelected) {
       EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject): void => {
         if (!obj?.isSatellite() || !ServiceLocator.getSensorManager().isSensorSelected()) {
@@ -1585,6 +1800,9 @@ export abstract class KeepTrackPlugin {
         }
       });
     }
+  }
+
+  private registerSatelliteOnlyRequirementHandler_(): void {
     if (this.isRequireSatelliteSelected && !this.isRequireSensorSelected) {
       EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject): void => {
         if (!obj || !this.isSelectionSupported_(obj)) {
@@ -1594,7 +1812,9 @@ export abstract class KeepTrackPlugin {
         }
       });
     }
+  }
 
+  private registerSensorOnlyRequirementHandler_(): void {
     if (this.isRequireSensorSelected && !this.isRequireSatelliteSelected) {
       EventBus.getInstance().on(EventBusEvent.setSensor, (sensor, sensorId): void => {
         if (!sensor && !sensorId) {
@@ -1604,64 +1824,86 @@ export abstract class KeepTrackPlugin {
         }
       });
     }
+  }
 
-    EventBus.getInstance().on(EventBusEvent.bottomMenuClick, (iconName: string): void => {
-      if (iconName === this.bottomIconElementName) {
-        if (this.isMenuButtonActive) {
-          if (this.sideMenuElementName || this.isForceHideSideMenus) {
-            this.hideSideMenus();
-          }
-          this.markMenuButtonInactive_();
-          getEl(this.bottomIconElementName, true)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);
-          getEl(`${this.id}-utility-icon`, true)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);
-        } else {
-          // Check login gate before any other activation logic
-          if (this.isLoginRequired && !this.isLoginGateValid_()) {
-            errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
-            this.shakeBottomIcon();
-            KeepTrackPlugin.loginGateOpenModal?.();
-
-            return;
-          }
-
-          // Verify that the user has selected a sensor and/or satellite if required
-          if (this.isRequireSensorSelected) {
-            if (!this.verifySensorSelected()) {
-              return;
-            }
-          }
-
-          if (this.isRequireSatelliteSelected) {
-            if (!this.verifySatelliteSelected()) {
-              return;
-            }
-          }
-
-          // If the icon is disabled, skip automatically selecting it
-          if (!this.isIconDisabled) {
-            // Show the side menu if it exists
-            if (this.sideMenuElementName) {
-              this.openSideMenu();
-            } else if (this.isForceHideSideMenus) {
-              // A plugin without its own side menu (e.g. one that opens a colorbox overlay) still closes
-              // whatever side menu is open, before it marks itself active so it is not closed in turn.
-              this.hideSideMenus();
-            }
-
-            // Show the bottom icon as selected
-            this.isMenuButtonActive = true;
-            getEl(this.bottomIconElementName, true)?.classList.add(KeepTrackPlugin.iconSelectedClassString);
-            getEl(`${this.id}-utility-icon`, true)?.classList.add(KeepTrackPlugin.iconSelectedClassString);
-          }
-        }
-
-        // If a callback is defined, call it even if the icon is disabled
-        if (callback) {
-          // eslint-disable-next-line callback-return
-          callback();
-        }
+  /**
+   * Handle a bottomMenuClick event addressed to this plugin's icon.
+   */
+  private handleOwnBottomIconClick_(callback: () => void): void {
+    if (this.isMenuButtonActive) {
+      if (this.sideMenuElementName || this.isForceHideSideMenus) {
+        this.hideSideMenus();
       }
-    });
+      this.markMenuButtonInactive_();
+      getEl(this.bottomIconElementName, true)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);
+      getEl(`${this.id}-utility-icon`, true)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);
+    } else if (!this.activateFromBottomIconClick_()) {
+      return;
+    }
+
+    // If a callback is defined, call it even if the icon is disabled
+    if (callback) {
+      // eslint-disable-next-line callback-return
+      callback();
+    }
+  }
+
+  /**
+   * Run the activation checks and select the icon. Returns false when a check rejects the click
+   * (login gate or missing sensor/satellite), in which case the click callback must not run.
+   */
+  private activateFromBottomIconClick_(): boolean {
+    // Check login gate before any other activation logic
+    if (this.isLoginRequired && !this.isLoginGateValid_()) {
+      this.rejectLoginGate_();
+
+      return false;
+    }
+
+    // Verify that the user has selected a sensor and/or satellite if required
+    if (!this.verifyRequiredSelections_()) {
+      return false;
+    }
+
+    // If the icon is disabled, skip automatically selecting it
+    if (!this.isIconDisabled) {
+      this.selectBottomIconAndOpenMenu_();
+    }
+
+    return true;
+  }
+
+  private rejectLoginGate_(): void {
+    errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
+    this.shakeBottomIcon();
+    KeepTrackPlugin.loginGateOpenModal?.();
+  }
+
+  private verifyRequiredSelections_(): boolean {
+    if (this.isRequireSensorSelected && !this.verifySensorSelected()) {
+      return false;
+    }
+
+    return !(this.isRequireSatelliteSelected && !this.verifySatelliteSelected());
+  }
+
+  /**
+   * Open the side menu (or close the others) and show the bottom icon as selected.
+   */
+  private selectBottomIconAndOpenMenu_(): void {
+    // Show the side menu if it exists
+    if (this.sideMenuElementName) {
+      this.openSideMenu();
+    } else if (this.isForceHideSideMenus) {
+      // A plugin without its own side menu (e.g. one that opens a colorbox overlay) still closes
+      // whatever side menu is open, before it marks itself active so it is not closed in turn.
+      this.hideSideMenus();
+    }
+
+    // Show the bottom icon as selected
+    this.isMenuButtonActive = true;
+    getEl(this.bottomIconElementName, true)?.classList.add(KeepTrackPlugin.iconSelectedClassString);
+    getEl(`${this.id}-utility-icon`, true)?.classList.add(KeepTrackPlugin.iconSelectedClassString);
   }
 
   bottomMenuClicked() {
@@ -1711,7 +1953,7 @@ export abstract class KeepTrackPlugin {
     slideInRight(getEl(this.sideMenuElementName), 300);
 
     if (this.isRenderPausedOnOpen) {
-      KeepTrack.getInstance().engine.pause();
+      getActiveEngine()?.pause();
     }
 
     // Every open path (bottom icon, palette, shortcut, direct calls) ends here, legacy and
@@ -1894,7 +2136,7 @@ export abstract class KeepTrackPlugin {
   registerHideSideMenu(bottomIconElementName: string, slideCb: () => void): void {
     EventBus.getInstance().on(EventBusEvent.hideSideMenus, (): void => {
       if (this.isRenderPausedOnOpen && this.isMenuButtonActive) {
-        KeepTrack.getInstance().engine.resume();
+        getActiveEngine()?.resume();
       }
       slideCb();
       getEl(bottomIconElementName)?.classList.remove(KeepTrackPlugin.iconSelectedClassString);

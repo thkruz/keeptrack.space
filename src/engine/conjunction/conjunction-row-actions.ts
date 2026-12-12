@@ -1,3 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
+
 /**
  * Shared results-row behaviors for the Conjunctions family.
  *
@@ -8,15 +11,12 @@
  * Debris Screening.
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite } from '@ootk/src/main';
 
-type LineObject = Satellite | MissileObject | OemSatellite | null;
+type LineObject = Satellite | MissileObject | OemObject | null;
 
 /** Minimal handle to a LineManager line owned by a plugin (for removal). */
 export interface RemovableLine {
@@ -63,14 +63,10 @@ export const selectPair = (primaryId: number | null, secondaryId: number | null)
     return false;
   }
 
-  const selection = PluginRegistry.getPlugin(SelectSatManager);
+  const focus = FocusTarget.getInstance();
 
-  if (!selection) {
-    return false;
-  }
-
-  selection.selectSat(primaryId);
-  selection.setSecondarySat(secondaryId, true);
+  focus.requestSelect(primaryId);
+  focus.requestSecondary(secondaryId, true);
 
   return true;
 };

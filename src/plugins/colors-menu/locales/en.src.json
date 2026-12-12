@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "Color scheme not found: {name}"
+      },
+      "statusBar": {
+        "name": "Color scheme",
+        "tooltip": "Color scheme in use. Click to change it."
       }
     }
   }

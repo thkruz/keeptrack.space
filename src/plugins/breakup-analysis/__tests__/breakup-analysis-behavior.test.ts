@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { BreakupAnalysis } from '@app/plugins/breakup-analysis/breakup-analysis';
@@ -122,7 +123,7 @@ describe('BreakupAnalysis behavior', () => {
   it('selecting a fragment row jumps to that satellite (single delegated listener)', () => {
     p().debrisResults_ = [fakeSat({ sccNum: '25730' })];
     vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(7);
-    const selectSpy = vi.spyOn(SelectSatManager.prototype, 'selectSat').mockImplementation(() => undefined as never);
+    const selectSpy = vi.spyOn(SatSelection.prototype, 'select').mockImplementation(() => undefined as never);
 
     // Render the table twice; the delegated listener lives on the persistent
     // container, so a row click must fire selectSat exactly once (no per-render leak).

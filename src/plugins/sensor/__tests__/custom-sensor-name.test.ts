@@ -1,6 +1,6 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { describe, expect, it } from 'vitest';
-import { buildCustomSensorParams, type CustomSensorFormValues } from '../custom-sensor-core';
+import { buildCustomSensorParams, type CustomSensorFormValues } from '../../../app/sensors/custom-sensor-core';
 
 describe('custom sensor typed name (#282)', () => {
   it('uses the typed name as name and uiName; objName stays the id', () => {

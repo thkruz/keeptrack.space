@@ -2,24 +2,28 @@
 /* eslint-disable max-lines-per-function */
 /* eslint-disable max-lines */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@app/app/sensors/display-time-zone';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { readPositiveNumberInput } from '@app/engine/utils/positive-number-input';
-import { createBrandedCsvBlob } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
+import {
+  createBrandedCsvBlob,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  readPositiveNumberInput,
+  SoundNames,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { RADIUS_OF_EARTH, SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone, SensorManager } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
   angularVelocityOfEarth,
   BaseObject,
@@ -29,7 +33,7 @@ import {
   earthGravityParam,
   Hours,
   Kilometers,
-  lla2eci,
+  llaRad2eci,
   MILLISECONDS_PER_SECOND,
   Milliseconds,
   Radians,
@@ -38,12 +42,8 @@ import {
   Seconds,
   SpaceObjectType,
   Sun,
-} from '@ootk/src/main';
-import viewTimelinePng from '@public/img/icons/view_timeline.png';
+} from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
-import { SensorManager } from '../../app/sensors/sensorManager';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './sensor-timeline.css';
 
 interface Pass {
@@ -85,9 +85,11 @@ type WeatherDataInput = {
 }[];
 
 export class SensorTimeline extends KeepTrackPlugin {
+  private static readonly GAP_BETWEEN_ROWS_ = 5;
+
   readonly id = 'SensorTimeline';
   private lastActionKey_ = '';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
 
   /** Translated display label for a pass type drawn on the canvas. */
   private static passTypeLabel_(type: PassTypes): string {
@@ -133,23 +135,24 @@ export class SensorTimeline extends KeepTrackPlugin {
   constructor() {
     super();
 
-    this.allSensorLists_ = ServiceLocator.getSensorManager()
+    this.allSensorLists_ = keepTrackApi
+      .getSensorManager()
       .getSensorList('ssn')
       .concat(
-        ServiceLocator.getSensorManager().getSensorList('mw'),
-        ServiceLocator.getSensorManager().getSensorList('md'),
-        ServiceLocator.getSensorManager().getSensorList('OWL-Net'),
-        ServiceLocator.getSensorManager().getSensorList('leolabs'),
-        ServiceLocator.getSensorManager().getSensorList('esoc'),
-        ServiceLocator.getSensorManager().getSensorList('rus'),
-        ServiceLocator.getSensorManager().getSensorList('prc'),
-        ServiceLocator.getSensorManager().getSensorList('other')
+        keepTrackApi.getSensorManager().getSensorList('mw'),
+        keepTrackApi.getSensorManager().getSensorList('md'),
+        keepTrackApi.getSensorManager().getSensorList('OWL-Net'),
+        keepTrackApi.getSensorManager().getSensorList('leolabs'),
+        keepTrackApi.getSensorManager().getSensorList('esoc'),
+        keepTrackApi.getSensorManager().getSensorList('rus'),
+        keepTrackApi.getSensorManager().getSensorList('prc'),
+        keepTrackApi.getSensorManager().getSensorList('other')
       );
 
     // remove duplicates in sensorList
     this.allSensorLists_ = this.allSensorLists_.filter((sensor, index, self) => index === self.findIndex((t) => t.uiName === sensor.uiName));
 
-    this.enabledSensors_ = this.allSensorLists_.filter((s) => ServiceLocator.getSensorManager().getSensorList('mw').includes(s));
+    this.enabledSensors_ = this.allSensorLists_.filter((s) => keepTrackApi.getSensorManager().getSensorList('mw').includes(s));
   }
 
   menuMode: MenuMode[] = [MenuMode.DISPLAY, MenuMode.ALL];
@@ -274,7 +277,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     link.href = URL.createObjectURL(blob);
 
-    const timelineSat = PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat() as Satellite;
+    const timelineSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     link.download = `sat-${timelineSat.sccNum6 ?? timelineSat.sccNum}-timeline.csv`;
     link.click();
@@ -428,7 +431,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
   async updateTimeline(): Promise<void> {
     try {
-      if (PluginRegistry.getPlugin(SelectSatManager)!.selectedSat === -1) {
+      if (FocusTarget.getInstance().primaryId === -1) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -476,33 +479,35 @@ export class SensorTimeline extends KeepTrackPlugin {
       sensorButton.classList.add('stl-sensor-toggle', isEnabled ? 'is-on' : 'is-off');
 
       sensorButton.innerText = sensor.uiName ?? sensor.shortName ?? sensor.objName;
-      sensorButton.addEventListener('click', () => {
-        if (sensorButton.classList.contains('is-off')) {
-          sensorButton.classList.replace('is-off', 'is-on');
-          this.enabledSensors_.push(sensor);
-          ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-        } else {
-          sensorButton.classList.replace('is-on', 'is-off');
-          this.enabledSensors_.splice(this.enabledSensors_.indexOf(sensor), 1);
-          ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-        }
-
-        this.ctxStatic_.reset();
-        this.updateTimeline();
-
-        PersistenceManager.getInstance().saveItem(StorageKey.SENSOR_TIMELINE_ENABLED_SENSORS, JSON.stringify(this.enabledSensors_.map((s) => s.sensorId!)));
-      });
+      sensorButton.addEventListener('click', () => this.onSensorToggleClick_(sensorButton, sensor));
       sensorListDom.appendChild(sensorButton);
     }
+  }
+
+  private onSensorToggleClick_(sensorButton: HTMLButtonElement, sensor: DetailedSensor): void {
+    if (sensorButton.classList.contains('is-off')) {
+      sensorButton.classList.replace('is-off', 'is-on');
+      this.enabledSensors_.push(sensor);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    } else {
+      sensorButton.classList.replace('is-on', 'is-off');
+      this.enabledSensors_.splice(this.enabledSensors_.indexOf(sensor), 1);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    }
+
+    this.ctxStatic_.reset();
+    this.updateTimeline();
+
+    PersistenceManager.getInstance().saveItem(StorageKey.SENSOR_TIMELINE_ENABLED_SENSORS, JSON.stringify(this.enabledSensors_.map((s) => s.sensorId!)));
   }
 
   //
   // eslint-disable-next-line complexity
   /** Achievement signal: timeline drawn for the selected sat. Once per sat + enabled-sensor set. */
   private emitActionUsed_(): void {
-    const satId = PluginRegistry.getPlugin(SelectSatManager)!.selectedSat;
+    const satId = FocusTarget.getInstance().primaryId;
     // Prefer the user's chosen sensor when it is enabled in the timeline
-    const current = ServiceLocator.getSensorManager().getSensor();
+    const current = keepTrackApi.getSensorManager().getSensor();
     const shown = this.enabledSensors_.find((s) => s.objName === current?.objName) ?? this.enabledSensors_[0];
     const sensorId = shown?.objName ?? shown?.name;
     const key = `${satId}|${this.enabledSensors_.map((s) => s.objName).join(',')}`;
@@ -520,8 +525,8 @@ export class SensorTimeline extends KeepTrackPlugin {
     const AllSatinSuns: Passes[] = [];
     const AllSensorNights: Passes[] = [];
     const AllClearSkies: Passes[] = [];
-    const satellite = PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat() as Satellite;
-    const startDate = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const satellite = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
+    const startDate = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
     startDate.setMinutes(0, 0, 0);
     /*
      * console.log('start date', startDate);
@@ -538,122 +543,169 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     // Get weather data if we are using it
     if (this.useWeather) {
-      // Get the optical sensors that need weather data, no reason to fetch weather for other sensors
-      const weatherDataInput = this.enabledSensors_
-        .filter((sensor) => sensor.type === SpaceObjectType.OPTICAL)
-        .map((sensor) => ({
-          id: sensor.sensorId,
-          lat: sensor.lat,
-          lon: sensor.lon,
-        })) as WeatherDataInput; // We will only use this if it is not empty
+      const weatherDataInput = this.buildWeatherInput_();
 
       // Get weather from API if we are using it otherwise set it to null
       const weatherDataOutput = weatherDataInput.length > 0 ? await this.getWeather_(weatherDataInput, startDate, endDate) : null;
 
-      weatherDataForAllSensors = this.enabledSensors_.map((sensor) => {
-        const idx = weatherDataInput.findIndex((weather) => weather.id === sensor.sensorId);
-
-        // A failed forecast fetch returns null: the sensor's weather is then unknown, which is not a reason to stop drawing
-        if (idx !== -1) {
-          return weatherDataOutput?.[idx] ?? null;
-        }
-
-        return null;
-      }) as weatherReport[]; // We will only use this if it is not empty
+      weatherDataForAllSensors = this.mapWeatherToSensors_(weatherDataInput, weatherDataOutput);
     }
 
     // Satellite sunlight does not depend on the sensor: compute it once for the whole window (only drawn in Detailed Plot)
     const satInSunPasses = this.detailedPlot ? SensorTimeline.calculateSatInSunPasses(satellite, startDate, endDate, this.angleCalculationInterval_) : [];
+    const records = [AllPasses, AllSatInFoVs, AllSatinSuns, AllSensorNights, AllClearSkies];
 
     // Loop through all the enabled sensors and calculate the passes
     for (const [sensorIdx, sensor] of this.enabledSensors_.entries()) {
-      const observable: Passes = { sensor, type: PassTypes.CAN_OBSERVE, passes: [] };
-      const inFov: Passes = { sensor, type: PassTypes.IN_FOV, passes: [] };
-      const inSun: Passes = { sensor, type: PassTypes.SAT_IN_SUN, passes: satInSunPasses };
-      const night: Passes = { sensor, type: PassTypes.STATION_IN_NIGHT, passes: [] };
-      const clear: Passes = { sensor, type: PassTypes.CLEAR_SKIES, passes: [] };
-      const pushRecords = () => {
-        AllPasses.push(observable);
-        AllSatInFoVs.push(inFov);
-        AllSatinSuns.push(inSun);
-        AllSensorNights.push(night);
-        AllClearSkies.push(clear);
-      };
-
       // Get weather data for the sensor if it is available
       const weatherReport = weatherDataForAllSensors ? weatherDataForAllSensors[sensorIdx] : null;
 
-      // Skip if satellite is above the max range of the sensor
-      if (sensor.maxRng < satellite.perigee && (!sensor.maxRng2 || sensor.maxRng2 < satellite.perigee)) {
-        // Every list gets an entry so index i still means the same sensor in all five (drawTimeline_ reads them by index)
-        pushRecords();
-        continue;
-      }
-
-      SensorManager.updateSensorUiStyling([sensor]);
-
-      const isOptical = sensor.type === SpaceObjectType.OPTICAL;
-      const durationInSeconds = ((endDate.getTime() - startDate.getTime()) / 1000) as Seconds;
-      const interval = this.angleCalculationInterval_;
-      const trackObservable = SensorTimeline.createIntervalTracker_(observable.passes);
-      const trackInFov = SensorTimeline.createIntervalTracker_(inFov.passes);
-      const trackNight = SensorTimeline.createIntervalTracker_(night.passes);
-      const trackClear = SensorTimeline.createIntervalTracker_(clear.passes);
-      // Detailed Plot also tracks night and clear skies, which change while the satellite is out of view
-      const canSkip = !this.detailedPlot;
-      const reach = SensorTimeline.visibilityReach_(satellite, sensor);
-
-      // Radar and other non-optical sites do not care about daylight or clouds: those rows span the whole window
-      if (!isOptical) {
-        night.passes.push({ start: startDate, end: endDate });
-
-        if (this.useWeather) {
-          clear.passes.push({ start: startDate, end: endDate });
-        }
-      }
-
-      for (let i = 0; i < durationInSeconds; i += interval) {
-        const now = new Date(startDate.getTime() + i * 1000);
-        const isLastSample = i + interval >= durationInSeconds;
-        const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
-        const isSatInFov = SensorTimeline.isRaeInFov_(rae, sensor);
-        let weather = WeatherStatus.UNKOWN;
-
-        // Weather only matters while the satellite is in view
-        if (isSatInFov) {
-          if (isOptical && this.useWeather) {
-            if (weatherReport) {
-              weather = SensorTimeline.checkWeatherIsGood(weatherReport, now) ? WeatherStatus.CLEAR : WeatherStatus.CLOUDY;
-            }
-          } else {
-            weather = WeatherStatus.CLEAR;
-          }
-        }
-
-        const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);
-
-        trackObservable(canObserve && weather === WeatherStatus.CLEAR, now, isLastSample);
-
-        trackInFov(isSatInFov, now, isLastSample);
-
-        if (isOptical && this.detailedPlot) {
-          trackNight(SensorTimeline.checkStationInNight(now, sensor), now, isLastSample);
-
-          if (this.useWeather) {
-            trackClear(weather === WeatherStatus.CLEAR, now, isLastSample);
-          }
-        }
-
-        // Jump over samples the satellite cannot reach the sensor's view in; whole intervals keep the sample grid
-        if (canSkip && !isSatInFov) {
-          i += Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, reach) / interval) * interval;
-        }
-      }
-
-      pushRecords();
+      this.calculateSensorPasses_(sensor, satellite, startDate, endDate, satInSunPasses, weatherReport, records);
     }
 
-    return [AllPasses, AllSatInFoVs, AllSatinSuns, AllSensorNights, AllClearSkies];
+    return records;
+  }
+
+  /** Get the optical sensors that need weather data, no reason to fetch weather for other sensors. */
+  private buildWeatherInput_(): WeatherDataInput {
+    return this.enabledSensors_
+      .filter((sensor) => sensor.type === SpaceObjectType.OPTICAL)
+      .map((sensor) => ({
+        id: sensor.sensorId,
+        lat: sensor.lat,
+        lon: sensor.lon,
+      })) as WeatherDataInput; // We will only use this if it is not empty
+  }
+
+  private mapWeatherToSensors_(weatherDataInput: WeatherDataInput, weatherDataOutput: weatherReport[] | null): weatherReport[] {
+    return this.enabledSensors_.map((sensor) => {
+      const idx = weatherDataInput.findIndex((weather) => weather.id === sensor.sensorId);
+
+      // A failed forecast fetch returns null: the sensor's weather is then unknown, which is not a reason to stop drawing
+      if (idx !== -1) {
+        return weatherDataOutput?.[idx] ?? null;
+      }
+
+      return null;
+    }) as weatherReport[]; // We will only use this if it is not empty
+  }
+
+  private calculateSensorPasses_(
+    sensor: DetailedSensor,
+    satellite: Satellite,
+    startDate: Date,
+    endDate: Date,
+    satInSunPasses: Passes['passes'],
+    weatherReport: weatherReport | null,
+    records: Passes[][]
+  ): void {
+    const observable: Passes = { sensor, type: PassTypes.CAN_OBSERVE, passes: [] };
+    const inFov: Passes = { sensor, type: PassTypes.IN_FOV, passes: [] };
+    const inSun: Passes = { sensor, type: PassTypes.SAT_IN_SUN, passes: satInSunPasses };
+    const night: Passes = { sensor, type: PassTypes.STATION_IN_NIGHT, passes: [] };
+    const clear: Passes = { sensor, type: PassTypes.CLEAR_SKIES, passes: [] };
+    const pushRecords = () => {
+      records[0].push(observable);
+      records[1].push(inFov);
+      records[2].push(inSun);
+      records[3].push(night);
+      records[4].push(clear);
+    };
+
+    // Skip if satellite is above the max range of the sensor
+    if (sensor.maxRng < satellite.perigee && (!sensor.maxRng2 || sensor.maxRng2 < satellite.perigee)) {
+      // Every list gets an entry so index i still means the same sensor in all five (drawTimeline_ reads them by index)
+      pushRecords();
+
+      return;
+    }
+
+    SensorManager.updateSensorUiStyling([sensor]);
+
+    this.scanSensorWindow_(sensor, satellite, startDate, endDate, weatherReport, observable, inFov, night, clear);
+
+    pushRecords();
+  }
+
+  // biome-ignore lint/complexity/useMaxParams: split verbatim from one function; bundling the arguments would add an allocation per sensor scan
+  private scanSensorWindow_(
+    sensor: DetailedSensor,
+    satellite: Satellite,
+    startDate: Date,
+    endDate: Date,
+    weatherReport: weatherReport | null,
+    observable: Passes,
+    inFov: Passes,
+    night: Passes,
+    clear: Passes
+  ): void {
+    const isOptical = sensor.type === SpaceObjectType.OPTICAL;
+    const durationInSeconds = ((endDate.getTime() - startDate.getTime()) / 1000) as Seconds;
+    const interval = this.angleCalculationInterval_;
+    const trackObservable = SensorTimeline.createIntervalTracker_(observable.passes);
+    const trackInFov = SensorTimeline.createIntervalTracker_(inFov.passes);
+    const trackNight = SensorTimeline.createIntervalTracker_(night.passes);
+    const trackClear = SensorTimeline.createIntervalTracker_(clear.passes);
+    // Detailed Plot also tracks night and clear skies, which change while the satellite is out of view
+    const canSkip = !this.detailedPlot;
+    const reach = SensorTimeline.visibilityReach_(satellite, sensor);
+
+    this.prefillNonOpticalRows_(isOptical, startDate, endDate, night, clear);
+
+    for (let i = 0; i < durationInSeconds; i += interval) {
+      const now = new Date(startDate.getTime() + i * 1000);
+      const isLastSample = i + interval >= durationInSeconds;
+      const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
+      const isSatInFov = SensorTimeline.isRaeInFov_(rae, sensor);
+      const weather = this.weatherAt_(isSatInFov, isOptical, weatherReport, now);
+
+      const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);
+
+      trackObservable(canObserve && weather === WeatherStatus.CLEAR, now, isLastSample);
+
+      trackInFov(isSatInFov, now, isLastSample);
+
+      if (isOptical && this.detailedPlot) {
+        trackNight(SensorTimeline.checkStationInNight(now, sensor), now, isLastSample);
+
+        if (this.useWeather) {
+          trackClear(weather === WeatherStatus.CLEAR, now, isLastSample);
+        }
+      }
+
+      // Jump over samples the satellite cannot reach the sensor's view in; whole intervals keep the sample grid
+      if (canSkip && !isSatInFov) {
+        i += Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, reach) / interval) * interval;
+      }
+    }
+  }
+
+  /** Radar and other non-optical sites do not care about daylight or clouds: those rows span the whole window. */
+  private prefillNonOpticalRows_(isOptical: boolean, startDate: Date, endDate: Date, night: Passes, clear: Passes): void {
+    if (!isOptical) {
+      night.passes.push({ start: startDate, end: endDate });
+
+      if (this.useWeather) {
+        clear.passes.push({ start: startDate, end: endDate });
+      }
+    }
+  }
+
+  /** Weather only matters while the satellite is in view. */
+  private weatherAt_(isSatInFov: boolean, isOptical: boolean, weatherReport: weatherReport | null, now: Date): WeatherStatus {
+    let weather = WeatherStatus.UNKOWN;
+
+    if (isSatInFov) {
+      if (isOptical && this.useWeather) {
+        if (weatherReport) {
+          weather = SensorTimeline.checkWeatherIsGood(weatherReport, now) ? WeatherStatus.CLEAR : WeatherStatus.CLOUDY;
+        }
+      } else {
+        weather = WeatherStatus.CLEAR;
+      }
+    }
+
+    return weather;
   }
 
   /**
@@ -754,7 +806,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       alt: sensor.alt,
     };
     const { gmst } = calcGmst(now);
-    const sensorPos = lla2eci(lla, gmst);
+    const sensorPos = llaRad2eci(lla, gmst);
 
     sensor.position = sensorPos;
 
@@ -816,7 +868,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   }
 
   private drawTimeline_(Passes: Passes[], SatinFoVs: Passes[], SatinSuns: Passes[], StationInNights: Passes[], clearSkies: Passes[]): void {
-    const startDate = ServiceLocator.getTimeManager().getOffsetTimeObj(0);
+    const startDate = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
 
     startDate.setMinutes(0, 0, 0);
     const startTime = startDate.getTime() as Milliseconds;
@@ -837,31 +889,9 @@ export class SensorTimeline extends KeepTrackPlugin {
     const barHeight = rowHeight * 0.75;
     const interBarHeight = rowHeight * 0.25;
     let yPos = this.topOffset + barHeight + interBarHeight + 5;
-    let plotHeight = this.topOffset + barHeight + interBarHeight + 5;
-    const gapBetweenRows = 5;
+    const gapBetweenRows = SensorTimeline.GAP_BETWEEN_ROWS_;
 
-    // Draw passes grouped by sensor
-    for (let i = 0; i < Passes.length; i++) {
-      plotHeight += gapBetweenRows + barHeight + interBarHeight;
-
-      if (this.detailedPlot) {
-        if (SatinFoVs[i] && SatinFoVs[i].sensor.type === SpaceObjectType.OPTICAL) {
-          plotHeight += gapBetweenRows + barHeight + interBarHeight;
-        }
-        if (StationInNights[i] && StationInNights[i].sensor.type === SpaceObjectType.OPTICAL) {
-          plotHeight += gapBetweenRows + barHeight + interBarHeight;
-        }
-        if (this.useWeather && clearSkies[i] && clearSkies[i].sensor.type === SpaceObjectType.OPTICAL) {
-          plotHeight += gapBetweenRows + barHeight + interBarHeight;
-        }
-      }
-      plotHeight += gapBetweenRows * 2;
-    }
-
-    if (this.detailedPlot) {
-      plotHeight += 5 + barHeight + interBarHeight;
-    }
-    plotHeight += barHeight + interBarHeight + 5; // Bottom padding
+    const plotHeight = this.calcPlotHeight_(Passes, SatinFoVs, StationInNights, clearSkies, barHeight, interBarHeight, gapBetweenRows);
 
     this.drawEmptyPlot_(startTime, endTime, plotHeight);
 
@@ -872,23 +902,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       yPos += gapBetweenRows + barHeight + interBarHeight;
 
       if (this.detailedPlot) {
-        // Draw "in FoV" pass (only for OPTICAL sensors)
-        if (SatinFoVs[i] && SatinFoVs[i].sensor.type === SpaceObjectType.OPTICAL) {
-          this.drawPasses_(SatinFoVs[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
-          yPos += gapBetweenRows + barHeight + interBarHeight;
-        }
-
-        // Draw "in Eclipse" pass (only for OPTICAL sensors)
-        if (StationInNights[i] && StationInNights[i].sensor.type === SpaceObjectType.OPTICAL) {
-          this.drawPasses_(StationInNights[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
-          yPos += gapBetweenRows + barHeight + interBarHeight;
-        }
-
-        // Draw "has good weather" pass (only for OPTICAL sensors and if useWeather)
-        if (this.useWeather && clearSkies[i] && clearSkies[i].sensor.type === SpaceObjectType.OPTICAL) {
-          this.drawPasses_(clearSkies[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
-          yPos += gapBetweenRows + barHeight + interBarHeight;
-        }
+        yPos = this.drawDetailedSensorRows_(i, SatinFoVs, StationInNights, clearSkies, startHourOffset, startTime, yPos, barHeight, interBarHeight, nameOffset);
       }
 
       yPos += gapBetweenRows * 2;
@@ -907,6 +921,85 @@ export class SensorTimeline extends KeepTrackPlugin {
     // Save initial state as staticCtx_ so we can redraw the static elements without clearing the canvas
     this.ctxStatic_ = this.canvasStatic_.getContext('2d')!;
     this.ctxStatic_.drawImage(this.canvas_, 0, 0);
+  }
+
+  private static isOpticalRow_(list: Passes[], i: number): boolean {
+    return !!list[i] && list[i].sensor.type === SpaceObjectType.OPTICAL;
+  }
+
+  private calcPlotHeight_(
+    Passes: Passes[],
+    SatinFoVs: Passes[],
+    StationInNights: Passes[],
+    clearSkies: Passes[],
+    barHeight: number,
+    interBarHeight: number,
+    gapBetweenRows: number
+  ): number {
+    let plotHeight = this.topOffset + barHeight + interBarHeight + 5;
+
+    // Draw passes grouped by sensor
+    for (let i = 0; i < Passes.length; i++) {
+      plotHeight += gapBetweenRows + barHeight + interBarHeight;
+
+      if (this.detailedPlot) {
+        if (SensorTimeline.isOpticalRow_(SatinFoVs, i)) {
+          plotHeight += gapBetweenRows + barHeight + interBarHeight;
+        }
+        if (SensorTimeline.isOpticalRow_(StationInNights, i)) {
+          plotHeight += gapBetweenRows + barHeight + interBarHeight;
+        }
+        if (this.useWeather && SensorTimeline.isOpticalRow_(clearSkies, i)) {
+          plotHeight += gapBetweenRows + barHeight + interBarHeight;
+        }
+      }
+      plotHeight += gapBetweenRows * 2;
+    }
+
+    if (this.detailedPlot) {
+      plotHeight += 5 + barHeight + interBarHeight;
+    }
+    plotHeight += barHeight + interBarHeight + 5; // Bottom padding
+
+    return plotHeight;
+  }
+
+  /** Draws the optical-only rows of one sensor in the Detailed Plot and returns the y position below them. */
+  // biome-ignore lint/complexity/useMaxParams: split verbatim from drawTimeline_; this runs every frame, so no argument object is allocated
+  private drawDetailedSensorRows_(
+    i: number,
+    SatinFoVs: Passes[],
+    StationInNights: Passes[],
+    clearSkies: Passes[],
+    startHourOffset: Milliseconds,
+    startTime: Milliseconds,
+    yPosIn: number,
+    barHeight: number,
+    interBarHeight: number,
+    nameOffset: number
+  ): number {
+    const gapBetweenRows = SensorTimeline.GAP_BETWEEN_ROWS_;
+    let yPos = yPosIn;
+
+    // Draw "in FoV" pass (only for OPTICAL sensors)
+    if (SensorTimeline.isOpticalRow_(SatinFoVs, i)) {
+      this.drawPasses_(SatinFoVs[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
+      yPos += gapBetweenRows + barHeight + interBarHeight;
+    }
+
+    // Draw "in Eclipse" pass (only for OPTICAL sensors)
+    if (SensorTimeline.isOpticalRow_(StationInNights, i)) {
+      this.drawPasses_(StationInNights[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
+      yPos += gapBetweenRows + barHeight + interBarHeight;
+    }
+
+    // Draw "has good weather" pass (only for OPTICAL sensors and if useWeather)
+    if (this.useWeather && SensorTimeline.isOpticalRow_(clearSkies, i)) {
+      this.drawPasses_(clearSkies[i], i, startHourOffset, startTime, yPos, barHeight, nameOffset);
+      yPos += gapBetweenRows + barHeight + interBarHeight;
+    }
+
+    return yPos;
   }
 
   private drawTooltip_(text: string, mouseX: number, mouseY: number) {
@@ -1007,7 +1100,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     this.ctx_.lineTo(this.leftOffset + this.width, this.topOffset + this.height - 20);
     this.ctx_.stroke();
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const initialHour = timeManager.simulationTimeObj.getUTCHours();
 
     for (let i = 0; i <= this.lengthOfLookAngles_ + 1; i++) {
@@ -1043,21 +1136,7 @@ export class SensorTimeline extends KeepTrackPlugin {
     height: number = 20,
     nameOffset: number = 200
   ): void {
-    // Draw sensor name
-    this.ctx_.fillStyle = 'rgb(255, 255, 255)';
-    this.ctx_.font = '14px Consolas';
-    this.ctx_.textAlign = 'right';
-    if (this.detailedPlot) {
-      if (sensorPass.type === PassTypes.SAT_IN_SUN) {
-        this.ctx_.fillText(SensorTimeline.passTypeLabel_(PassTypes.SAT_IN_SUN), this.leftOffset - nameOffset, yPos + 5);
-      } else if (sensorPass.type === PassTypes.CAN_OBSERVE) {
-        this.ctx_.fillText(sensorPass.sensor.uiName ?? t7e('plugins.SensorTimeline.msgs.missingUiName'), this.leftOffset - nameOffset, yPos + 5);
-      } else {
-        this.ctx_.fillText(SensorTimeline.passTypeLabel_(sensorPass.type as PassTypes), this.leftOffset - nameOffset, yPos + 5);
-      }
-    } else {
-      this.ctx_.fillText(sensorPass.sensor.uiName ?? t7e('plugins.SensorTimeline.msgs.missingUiName'), this.leftOffset - nameOffset, yPos + 5);
-    }
+    this.drawPassRowName_(sensorPass, yPos, nameOffset);
 
     sensorPass.passes.forEach((pass) => {
       const passStart = pass.start.getTime() + startHourOffset;
@@ -1067,49 +1146,15 @@ export class SensorTimeline extends KeepTrackPlugin {
 
       const passLength = (passEnd - passStart) / MILLISECONDS_PER_SECOND;
 
-      if (sensorPass.type === PassTypes.CAN_OBSERVE) {
-        if (passLength < this.lengthOfBadPass_) {
-          this.ctx_.fillStyle = 'rgb(255, 42, 4)';
-        } else if (passLength < this.lengthOfAvgPass_) {
-          this.ctx_.fillStyle = 'rgb(252, 232, 58)';
-        } else {
-          this.ctx_.fillStyle = 'rgb(86, 240, 0)';
-        }
-      } else if (sensorPass.type === PassTypes.IN_FOV) {
-        this.ctx_.fillStyle = 'rgb(14, 140, 140)';
-      } else if (sensorPass.type === PassTypes.CLEAR_SKIES) {
-        this.ctx_.fillStyle = 'rgb(24, 49, 163)';
-      } else if (sensorPass.type === PassTypes.SAT_IN_SUN) {
-        this.ctx_.fillStyle = 'rgb(255, 238, 0)';
-      } else if (sensorPass.type === PassTypes.STATION_IN_NIGHT) {
-        this.ctx_.fillStyle = 'rgb(11, 80, 63)';
-      }
+      this.setPassFillStyle_(sensorPass.type, passLength);
 
       this.ctx_.fillRect(x1, yPos - height / 2, x2 - x1, height);
       const drawEvent = (mouseX: number, mouseY: number): boolean => {
         if (mouseX >= x1 - 10 && mouseX <= x2 + 10 && mouseY >= yPos - 10 && mouseY <= yPos + 10) {
           const startTime = new Date(passStart).toISOString().slice(11, 19);
           const endTime = new Date(passEnd).toISOString().slice(11, 19);
-          let text = '';
 
-          switch (sensorPass.type) {
-            case PassTypes.CAN_OBSERVE:
-              text = `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.observable')})`;
-              break;
-            case PassTypes.IN_FOV:
-              text = `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.inFov')})`;
-              break;
-            case PassTypes.STATION_IN_NIGHT:
-              text = `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.atNight')})`;
-              break;
-            case PassTypes.CLEAR_SKIES:
-              text = `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.clearSkies')})`;
-              break;
-            default:
-              text = `${sensorPass.sensor.uiName}: ${startTime} - ${endTime}`;
-              break;
-          }
-          this.drawTooltip_(text, mouseX, mouseY);
+          this.drawTooltip_(SensorTimeline.passTooltipText_(sensorPass, startTime, endTime), mouseX, mouseY);
 
           return true;
         }
@@ -1127,34 +1172,92 @@ export class SensorTimeline extends KeepTrackPlugin {
 
         // If the mouse is over a pass change the sensor
         if (drawEvent(mouseX, mouseY)) {
-          const timeManagerInstance = ServiceLocator.getTimeManager();
+          const timeManagerInstance = keepTrackApi.getTimeManager();
           // Jump the clock first: setSensor re-emits selectSatData for the selected satellite, which redraws this
           // timeline from the new time. No deselect/reselect: deselecting closed this menu (it needs a satellite).
           timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
           timeManagerInstance.calculateSimulationTime();
-          ServiceLocator.getSensorManager().setSensor(sensorPass.sensor);
+          keepTrackApi.getSensorManager().setSensor(sensorPass.sensor);
         }
       });
     });
 
     // If no passes draw a light gray bar to indicate no passes
     if (sensorPass.passes.length === 0) {
-      this.ctx_.fillStyle = 'rgba(200, 200, 200, 0.2)';
-      this.ctx_.fillRect(this.leftOffset, yPos - height / 2, this.width, height);
-
-      const drawEvent = (mouseX: number, mouseY: number): boolean => {
-        if (mouseX >= this.leftOffset && mouseX <= this.leftOffset + this.width && mouseY >= yPos - 10 && mouseY <= yPos + 10) {
-          const text = `${sensorPass.sensor.uiName}: ${t7e('plugins.SensorTimeline.msgs.noPasses')}`;
-          this.drawTooltip_(text, mouseX, mouseY);
-
-          return true;
-        }
-
-        return false;
-      };
-
-      this.drawEvents_[`${index} - ${sensorPass.sensor.id} - no - passes`] = drawEvent;
+      this.drawNoPassesBar_(sensorPass, index, yPos, height);
     }
+  }
+
+  private drawPassRowName_(sensorPass: Passes, yPos: number, nameOffset: number): void {
+    // Draw sensor name
+    this.ctx_.fillStyle = 'rgb(255, 255, 255)';
+    this.ctx_.font = '14px Consolas';
+    this.ctx_.textAlign = 'right';
+    if (this.detailedPlot) {
+      if (sensorPass.type === PassTypes.SAT_IN_SUN) {
+        this.ctx_.fillText(SensorTimeline.passTypeLabel_(PassTypes.SAT_IN_SUN), this.leftOffset - nameOffset, yPos + 5);
+      } else if (sensorPass.type === PassTypes.CAN_OBSERVE) {
+        this.ctx_.fillText(sensorPass.sensor.uiName ?? t7e('plugins.SensorTimeline.msgs.missingUiName'), this.leftOffset - nameOffset, yPos + 5);
+      } else {
+        this.ctx_.fillText(SensorTimeline.passTypeLabel_(sensorPass.type as PassTypes), this.leftOffset - nameOffset, yPos + 5);
+      }
+    } else {
+      this.ctx_.fillText(sensorPass.sensor.uiName ?? t7e('plugins.SensorTimeline.msgs.missingUiName'), this.leftOffset - nameOffset, yPos + 5);
+    }
+  }
+
+  private setPassFillStyle_(type: Passes['type'], passLength: number): void {
+    if (type === PassTypes.CAN_OBSERVE) {
+      if (passLength < this.lengthOfBadPass_) {
+        this.ctx_.fillStyle = 'rgb(255, 42, 4)';
+      } else if (passLength < this.lengthOfAvgPass_) {
+        this.ctx_.fillStyle = 'rgb(252, 232, 58)';
+      } else {
+        this.ctx_.fillStyle = 'rgb(86, 240, 0)';
+      }
+    } else if (type === PassTypes.IN_FOV) {
+      this.ctx_.fillStyle = 'rgb(14, 140, 140)';
+    } else if (type === PassTypes.CLEAR_SKIES) {
+      this.ctx_.fillStyle = 'rgb(24, 49, 163)';
+    } else if (type === PassTypes.SAT_IN_SUN) {
+      this.ctx_.fillStyle = 'rgb(255, 238, 0)';
+    } else if (type === PassTypes.STATION_IN_NIGHT) {
+      this.ctx_.fillStyle = 'rgb(11, 80, 63)';
+    }
+  }
+
+  private static passTooltipText_(sensorPass: Passes, startTime: string, endTime: string): string {
+    switch (sensorPass.type) {
+      case PassTypes.CAN_OBSERVE:
+        return `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.observable')})`;
+      case PassTypes.IN_FOV:
+        return `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.inFov')})`;
+      case PassTypes.STATION_IN_NIGHT:
+        return `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.atNight')})`;
+      case PassTypes.CLEAR_SKIES:
+        return `${sensorPass.sensor.uiName}: ${startTime} - ${endTime} (${t7e('plugins.SensorTimeline.msgs.clearSkies')})`;
+      default:
+        return `${sensorPass.sensor.uiName}: ${startTime} - ${endTime}`;
+    }
+  }
+
+  private drawNoPassesBar_(sensorPass: Passes, index: number, yPos: number, height: number): void {
+    this.ctx_.fillStyle = 'rgba(200, 200, 200, 0.2)';
+    this.ctx_.fillRect(this.leftOffset, yPos - height / 2, this.width, height);
+
+    const drawEvent = (mouseX: number, mouseY: number): boolean => {
+      if (mouseX >= this.leftOffset && mouseX <= this.leftOffset + this.width && mouseY >= yPos - 10 && mouseY <= yPos + 10) {
+        const text = `${sensorPass.sensor.uiName}: ${t7e('plugins.SensorTimeline.msgs.noPasses')}`;
+
+        this.drawTooltip_(text, mouseX, mouseY);
+
+        return true;
+      }
+
+      return false;
+    };
+
+    this.drawEvents_[`${index} - ${sensorPass.sensor.id} - no - passes`] = drawEvent;
   }
 
   private async getWeather_(weatherDataInput: WeatherDataInput, startDate: Date, endDate: Date): Promise<weatherReport[] | null> {

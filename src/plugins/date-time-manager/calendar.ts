@@ -1,14 +1,6 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { setInnerHtml } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { ScenarioManagementPlugin } from '../scenario-management/scenario-management';
-import { WatchlistOverlay } from '../watchlist/watchlist-overlay';
+import { errorManagerInstance, html, keepTrackApi, setInnerHtml, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import './date-time-manager.css';
-import { userActionGate } from '@app/engine/core/user-action-gate';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
 
 const dt = (key: string) => t7e(`plugins.DateTimeManager.${key}` as Parameters<typeof t7e>[0]);
@@ -37,7 +29,7 @@ export class Calendar {
   constructor(containerId: string) {
     this.containerId = containerId;
     this.calendarDate = new Date();
-    this.simulationDate = new Date(ServiceLocator.getTimeManager().simulationTimeObj);
+    this.simulationDate = new Date(keepTrackApi.getTimeManager().simulationTimeObj);
   }
 
   private render(date?: Date): void {
@@ -112,6 +104,27 @@ export class Calendar {
   }
 
   private attachEvents(): void {
+    this.bindContainerClick_();
+    this.attachNavigationEvents_();
+    this.attachGotoInputEvents_();
+    this.attachActionButtonEvents_();
+
+    // Attach events for time sliders
+    this.attachSliderEvents('ui_tpicker_hour_slider', this.updateHour.bind(this));
+    this.attachSliderEvents('ui_tpicker_minute_slider', this.updateMinute.bind(this));
+    this.attachSliderEvents('ui_tpicker_second_slider', this.updateSecond.bind(this));
+    this.attachSliderEvents('ui_tpicker_proprate_slider', this.updatePropRate.bind(this));
+
+    this.attachTimeInputEvents_();
+
+    // Attach events for time adjustment buttons
+    this.attachTimeAdjustmentEvents('hour');
+    this.attachTimeAdjustmentEvents('minute');
+    this.attachTimeAdjustmentEvents('second');
+    this.attachTimeAdjustmentEvents('rate');
+  }
+
+  private bindContainerClick_(): void {
     if (!this.isContainerClickBound_) {
       const container = document.querySelector(`#${this.containerId}`);
 
@@ -120,7 +133,10 @@ export class Calendar {
         this.isContainerClickBound_ = true;
       }
     }
+  }
 
+  /** Previous/next month buttons and the month/year selects. */
+  private attachNavigationEvents_(): void {
     const prevButton = document.querySelector('#ui-datepicker-div .ui-datepicker-prev');
     const nextButton = document.querySelector('#ui-datepicker-div .ui-datepicker-next');
 
@@ -138,7 +154,10 @@ export class Calendar {
     document.querySelector('#ui-datepicker-div select.ui-datepicker-year')?.addEventListener('change', (e) => {
       this.jumpToMonthYear_(this.calendarDate.getUTCMonth(), parseInt((e.target as HTMLSelectElement).value, 10));
     });
+  }
 
+  /** The typed go-to field and the day cells. */
+  private attachGotoInputEvents_(): void {
     const gotoInput = document.getElementById(Calendar.GOTO_INPUT_ID) as HTMLInputElement | null;
 
     gotoInput?.addEventListener('keydown', (e) => {
@@ -152,7 +171,10 @@ export class Calendar {
     document.querySelectorAll('#ui-datepicker-div td[data-handler="selectDay"]').forEach((td) => {
       td.addEventListener('click', (event) => this.selectDay(event));
     });
+  }
 
+  /** The now, pause and done buttons. */
+  private attachActionButtonEvents_(): void {
     const nowButton = document.querySelector('#ui-datepicker-div .ui-datepicker-current');
     const pauseButton = document.querySelector('#ui-datepicker-div .ui-datepicker-pause');
     const doneButton = document.querySelector('#ui-datepicker-div .ui-datepicker-close');
@@ -174,14 +196,10 @@ export class Calendar {
     if (doneButton) {
       doneButton.addEventListener('click', this.hideDatePicker.bind(this));
     }
+  }
 
-    // Attach events for time sliders
-    this.attachSliderEvents('ui_tpicker_hour_slider', this.updateHour.bind(this));
-    this.attachSliderEvents('ui_tpicker_minute_slider', this.updateMinute.bind(this));
-    this.attachSliderEvents('ui_tpicker_second_slider', this.updateSecond.bind(this));
-    this.attachSliderEvents('ui_tpicker_proprate_slider', this.updatePropRate.bind(this));
-
-    // Attach event for time text input
+  /** The time text input. */
+  private attachTimeInputEvents_(): void {
     const timeInput = document.getElementById('calendar-time-input') as HTMLInputElement;
 
     if (timeInput) {
@@ -200,12 +218,6 @@ export class Calendar {
         this.onTextInputChange();
       });
     }
-
-    // Attach events for time adjustment buttons
-    this.attachTimeAdjustmentEvents('hour');
-    this.attachTimeAdjustmentEvents('minute');
-    this.attachTimeAdjustmentEvents('second');
-    this.attachTimeAdjustmentEvents('rate');
   }
 
   private attachTimeAdjustmentEvents(unit: 'hour' | 'minute' | 'second' | 'rate'): void {
@@ -219,58 +231,20 @@ export class Calendar {
   }
 
   private adjustTime(unit: 'hour' | 'minute' | 'second' | 'rate', change: 1 | -1): void {
-    let currentValue: number;
-
     if (unit === 'hour') {
-      currentValue = this.simulationDate.getUTCHours();
-      const updatedHour = (currentValue + change + 24) % 24;
-
-      if (updatedHour === 0 && currentValue === 23) {
-        // The date is now the next day
-        this.simulationDate.setUTCDate(this.simulationDate.getUTCDate() + 1);
-      } else if (updatedHour === 23 && currentValue === 0) {
-        // The date is now the previous day
-        this.simulationDate.setUTCDate(this.simulationDate.getUTCDate() - 1);
-      }
-
-      this.simulationDate.setUTCHours(updatedHour);
+      this.adjustHour_(change);
     }
 
     if (unit === 'minute') {
-      currentValue = this.simulationDate.getUTCMinutes();
-      const updatedMinute = (currentValue + change + 60) % 60;
-
-      if (updatedMinute === 0 && currentValue !== 0) {
-        // The hour is now the next hour
-        this.simulationDate.setUTCHours(this.simulationDate.getUTCHours() + 1);
-      } else if (updatedMinute === 59 && currentValue !== 59) {
-        // The hour is now the previous hour
-        this.simulationDate.setUTCHours(this.simulationDate.getUTCHours() - 1);
-      }
-
-      this.simulationDate.setUTCMinutes(updatedMinute);
+      this.adjustMinute_(change);
     }
 
     if (unit === 'second') {
-      currentValue = this.simulationDate.getUTCSeconds();
-      const updatedSecond = (currentValue + change + 60) % 60;
-
-      if (updatedSecond === 0 && currentValue !== 0) {
-        // The minute is now the next minute
-        this.simulationDate.setUTCMinutes(this.simulationDate.getUTCMinutes() + 1);
-      } else if (updatedSecond === 59 && currentValue !== 59) {
-        // The minute is now the previous minute
-        this.simulationDate.setUTCMinutes(this.simulationDate.getUTCMinutes() - 1);
-      }
-
-      this.simulationDate.setUTCSeconds(updatedSecond);
+      this.adjustSecond_(change);
     }
 
     if (unit === 'rate') {
-      currentValue = this.propagationRate;
-      const updatedRate = Math.max(this.propRateLimitMin, Math.min(currentValue + change, this.propRateLimitMax));
-
-      this.updatePropRate(updatedRate);
+      this.adjustRate_(change);
     }
 
     this.datetimeInputFormChange();
@@ -279,6 +253,58 @@ export class Calendar {
     }
     this.render();
     this.attachEvents();
+  }
+
+  private adjustHour_(change: 1 | -1): void {
+    const currentValue = this.simulationDate.getUTCHours();
+    const updatedHour = (currentValue + change + 24) % 24;
+
+    if (updatedHour === 0 && currentValue === 23) {
+      // The date is now the next day
+      this.simulationDate.setUTCDate(this.simulationDate.getUTCDate() + 1);
+    } else if (updatedHour === 23 && currentValue === 0) {
+      // The date is now the previous day
+      this.simulationDate.setUTCDate(this.simulationDate.getUTCDate() - 1);
+    }
+
+    this.simulationDate.setUTCHours(updatedHour);
+  }
+
+  private adjustMinute_(change: 1 | -1): void {
+    const currentValue = this.simulationDate.getUTCMinutes();
+    const updatedMinute = (currentValue + change + 60) % 60;
+
+    if (updatedMinute === 0 && currentValue !== 0) {
+      // The hour is now the next hour
+      this.simulationDate.setUTCHours(this.simulationDate.getUTCHours() + 1);
+    } else if (updatedMinute === 59 && currentValue !== 59) {
+      // The hour is now the previous hour
+      this.simulationDate.setUTCHours(this.simulationDate.getUTCHours() - 1);
+    }
+
+    this.simulationDate.setUTCMinutes(updatedMinute);
+  }
+
+  private adjustSecond_(change: 1 | -1): void {
+    const currentValue = this.simulationDate.getUTCSeconds();
+    const updatedSecond = (currentValue + change + 60) % 60;
+
+    if (updatedSecond === 0 && currentValue !== 0) {
+      // The minute is now the next minute
+      this.simulationDate.setUTCMinutes(this.simulationDate.getUTCMinutes() + 1);
+    } else if (updatedSecond === 59 && currentValue !== 59) {
+      // The minute is now the previous minute
+      this.simulationDate.setUTCMinutes(this.simulationDate.getUTCMinutes() - 1);
+    }
+
+    this.simulationDate.setUTCSeconds(updatedSecond);
+  }
+
+  private adjustRate_(change: 1 | -1): void {
+    const currentValue = this.propagationRate;
+    const updatedRate = Math.max(this.propRateLimitMin, Math.min(currentValue + change, this.propRateLimitMax));
+
+    this.updatePropRate(updatedRate);
   }
 
   private attachSliderEvents(sliderId: string, updateFunction: (value: number) => void): void {
@@ -348,36 +374,7 @@ export class Calendar {
         if (i === 0 && j < firstDay) {
           row += '<td class="ui-datepicker-other-month ui-datepicker-unselectable ui-state-disabled">&nbsp;</td>';
         } else if (dayCount <= daysInMonth) {
-          const isToday =
-            this.calendarDate.getUTCFullYear() === today.getUTCFullYear() && this.calendarDate.getUTCMonth() === today.getUTCMonth() && dayCount === today.getUTCDate();
-          const isSelected =
-            !!this.simulationDate &&
-            this.simulationDate.getUTCFullYear() === this.calendarDate.getUTCFullYear() &&
-            this.simulationDate.getUTCMonth() === this.calendarDate.getUTCMonth() &&
-            this.simulationDate.getUTCDate() === dayCount;
-          const isWeekend = j === 0 || j === 6;
-          let classes = isWeekend ? 'ui-datepicker-week-end' : '';
-
-          if (isToday) {
-            classes = `${classes} ui-datepicker-today`.trim();
-          }
-          if (isSelected) {
-            classes = `${classes} ui-datepicker-current-day`.trim();
-          }
-
-          const jday = ServiceLocator.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
-
-          const dayCountPadded = dayCount.toString().padStart(2, '0');
-          const jdayPadded = jday.toString().padStart(3, '0');
-
-          row += `
-            <td class="${classes}" data-handler="selectDay" data-event="click" data-month="${this.calendarDate.getUTCMonth()}" data-year="${this.calendarDate.getUTCFullYear()}">
-              <a class="ui-state-default${isToday ? ' ui-state-highlight' : ''}${isSelected ? ' ui-state-active' : ''}" href="#">
-                <span class="ui-datepicker-cal-day">${dayCountPadded}</span>
-                <span class="ui-datepicker-jday">${jdayPadded}</span>
-              </a>
-            </td>
-          `;
+          row += this.renderDayCell_(dayCount, j === 0 || j === 6, today);
           dayCount++;
         } else {
           row += '<td class="ui-datepicker-other-month ui-datepicker-unselectable ui-state-disabled">&nbsp;</td>';
@@ -388,6 +385,47 @@ export class Calendar {
     }
 
     return dayHtml;
+  }
+
+  /** The markup of one selectable day cell of the displayed month. */
+  private renderDayCell_(dayCount: number, isWeekend: boolean, today: Date): string {
+    const isToday = this.isTodayCell_(dayCount, today);
+    const isSelected = this.isSelectedCell_(dayCount);
+    let classes = isWeekend ? 'ui-datepicker-week-end' : '';
+
+    if (isToday) {
+      classes = `${classes} ui-datepicker-today`.trim();
+    }
+    if (isSelected) {
+      classes = `${classes} ui-datepicker-current-day`.trim();
+    }
+
+    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
+
+    const dayCountPadded = dayCount.toString().padStart(2, '0');
+    const jdayPadded = jday.toString().padStart(3, '0');
+
+    return `
+            <td class="${classes}" data-handler="selectDay" data-event="click" data-month="${this.calendarDate.getUTCMonth()}" data-year="${this.calendarDate.getUTCFullYear()}">
+              <a class="ui-state-default${isToday ? ' ui-state-highlight' : ''}${isSelected ? ' ui-state-active' : ''}" href="#">
+                <span class="ui-datepicker-cal-day">${dayCountPadded}</span>
+                <span class="ui-datepicker-jday">${jdayPadded}</span>
+              </a>
+            </td>
+          `;
+  }
+
+  private isTodayCell_(dayCount: number, today: Date): boolean {
+    return this.calendarDate.getUTCFullYear() === today.getUTCFullYear() && this.calendarDate.getUTCMonth() === today.getUTCMonth() && dayCount === today.getUTCDate();
+  }
+
+  private isSelectedCell_(dayCount: number): boolean {
+    return (
+      !!this.simulationDate &&
+      this.simulationDate.getUTCFullYear() === this.calendarDate.getUTCFullYear() &&
+      this.simulationDate.getUTCMonth() === this.calendarDate.getUTCMonth() &&
+      this.simulationDate.getUTCDate() === dayCount
+    );
   }
 
   private renderTimePicker(): string {
@@ -561,7 +599,7 @@ export class Calendar {
 
     if (!parsed) {
       input.classList.add('invalid');
-      ServiceLocator.getUiManager().toast(dt('calendar.goToInvalid'), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(dt('calendar.goToInvalid'), ToastMsgType.caution);
 
       return;
     }
@@ -589,9 +627,7 @@ export class Calendar {
 
   /** The time (ms) the scenario bounds let the clock reach for a requested time (ms); unchanged without bounds. */
   static clampToScenario(timeMs: number): number {
-    const scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario;
-    const start = scenario?.startTime?.getTime();
-    const end = scenario?.endTime?.getTime();
+    const { start, end } = Calendar.getScenarioBoundsMs_();
 
     if (typeof start === 'number' && timeMs < start) {
       return start;
@@ -602,6 +638,13 @@ export class Calendar {
     }
 
     return timeMs;
+  }
+
+  /** The scenario start and end times in ms, each undefined when the scenario or bound is absent. */
+  private static getScenarioBoundsMs_(): { start: number | undefined; end: number | undefined } {
+    const scenario = ScenarioWindow.getInstance().scenario;
+
+    return { start: scenario?.startTime?.getTime(), end: scenario?.endTime?.getTime() };
   }
 
   private goToPreviousMonth(): void {
@@ -633,7 +676,7 @@ export class Calendar {
       return;
     }
 
-    const selectedDate = ServiceLocator.getTimeManager().getUTCDateFromDayOfYear(this.calendarDate.getUTCFullYear(), dayOfYear);
+    const selectedDate = keepTrackApi.getTimeManager().getUTCDateFromDayOfYear(this.calendarDate.getUTCFullYear(), dayOfYear);
 
     selectedDate.setUTCHours(this.simulationDate.getUTCHours());
     selectedDate.setUTCMinutes(this.simulationDate.getUTCMinutes());
@@ -672,8 +715,8 @@ export class Calendar {
   }
 
   toggleDatePicker(): void {
-    if (!ServiceLocator.getTimeManager().isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+    if (!keepTrackApi.getTimeManager().isTimeChangingEnabled) {
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return;
     }
@@ -686,8 +729,8 @@ export class Calendar {
   }
 
   showDatePicker(): void {
-    if (!ServiceLocator.getTimeManager().isTimeChangingEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
+    if (!keepTrackApi.getTimeManager().isTimeChangingEnabled) {
+      keepTrackApi.getUiManager().toast(t7e('errorMsgs.catalogNotFullyInitialized'), ToastMsgType.caution, true);
 
       return;
     }
@@ -731,7 +774,7 @@ export class Calendar {
   }
 
   updatePropRate(propRate: number): void {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     propRate = Math.max(this.propRateLimitMin, Math.min(propRate, this.propRateLimitMax));
     if (!userActionGate.allowTime({ rate: propRate })) {
@@ -850,8 +893,8 @@ export class Calendar {
   }
 
   datetimeInputFormChange() {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (!userActionGate.allowTime({ timeMs: this.simulationDate.getTime() })) {
       return;
@@ -862,13 +905,9 @@ export class Calendar {
     colorSchemeManagerInstance.calculateColorBuffers(true);
 
     try {
-      const watchlistOverlay = PluginRegistry.getPlugin(WatchlistOverlay);
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      const uiManagerInstance = keepTrackApi.getUiManager();
 
-      if (watchlistOverlay) {
-        watchlistOverlay.lastOverlayUpdateTime = timeManagerInstance.realTime * 1 - 7000;
-      }
-
+      // The watchlist overlay forces its own refresh on the staticOffsetChange the jump above emitted.
       uiManagerInstance.updateNextPassOverlay(true);
     } catch {
       // Ignore

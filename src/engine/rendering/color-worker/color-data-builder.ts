@@ -1,11 +1,11 @@
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
 /**
  * Builds struct-of-arrays ColorDataArrays from the main-thread objectCache.
  * Runs once on catalog load and again on catalog swap.
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { BaseObject } from '../../ootk/src/objects';
 import { MissionColorScheme } from '../color-schemes/mission-color-scheme';
@@ -109,8 +109,8 @@ function buildObjFlags(obj: BaseObject): number {
   if (obj instanceof Planet) {
     flags |= ObjFlags.IS_PLANET;
   }
-  if (obj instanceof OemSatellite) {
-    const oemSource = (obj as OemSatellite).source ?? '';
+  if (isOemObject(obj)) {
+    const oemSource = (obj as OemObject).source ?? '';
 
     if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
       flags |= ObjFlags.IS_OEM;
@@ -236,11 +236,11 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
     }
 
     // OEM satellite colors
-    if (obj instanceof OemSatellite) {
-      const oemSource = (obj as OemSatellite).source ?? '';
+    if (isOemObject(obj)) {
+      const oemSource = (obj as OemObject).source ?? '';
 
       if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
-        const color = (obj as OemSatellite).dotColor;
+        const color = (obj as OemObject).dotColor;
 
         data.specialColor[i * 4] = color[0];
         data.specialColor[i * 4 + 1] = color[1];

@@ -1,16 +1,20 @@
-import { GroupType } from '@app/app/data/object-group';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SettingsManager,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import disabledVisiblePng from '@public/img/icons/disabled-visible.png';
 
 /**
@@ -87,7 +91,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
   }
 
   hideOtherSats(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     settingsManager.colors.transparent = [...HideOtherSatellitesPlugin.HIDDEN_COLOR];
     this.saveState_(true);
     this.groupSelectedObjects_();
@@ -96,7 +100,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
   }
 
   showOtherSats(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     settingsManager.colors.transparent = [...HideOtherSatellitesPlugin.DIM_COLOR];
     this.saveState_(false);
     this.undoGroup_();
@@ -110,17 +114,16 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
    * or search result is left alone, and with nothing selected nothing changes.
    */
   private groupSelectedObjects_(): void {
-    const groupsManager = ServiceLocator.getGroupsManager();
+    const groupsManager = keepTrackApi.getGroupsManager();
 
     if (!groupsManager || groupsManager.selectedGroup) {
       return;
     }
 
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const ids = [selectSatManager?.selectedSat, selectSatManager?.secondarySat].filter((id): id is number => typeof id === 'number' && id >= 0);
+    const ids = HideOtherSatellitesPlugin.getSelectedIds_();
 
     if (ids.length > 0) {
-      const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+      const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
       this.prevColorScheme_ = colorSchemeManager?.currentColorScheme ?? null;
       this.prevUseGroupColorScheme_ = colorSchemeManager?.isUseGroupColorScheme ?? false;
@@ -131,6 +134,11 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       this.createdGroup_ = group;
       groupsManager.selectGroup(this.createdGroup_ as never);
     }
+  }
+
+  /** The primary and secondary selected object ids that are valid catalog indexes. */
+  private static getSelectedIds_(): number[] {
+    return [FocusTarget.getInstance().primaryId, FocusTarget.getInstance().secondaryId].filter((id): id is number => typeof id === 'number' && id >= 0);
   }
 
   /**
@@ -145,7 +153,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const groupsManager = ServiceLocator.getGroupsManager();
+    const groupsManager = keepTrackApi.getGroupsManager();
 
     if (groupsManager?.selectedGroup !== created) {
       return;
@@ -153,7 +161,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
     groupsManager.clearSelect();
 
-    const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+    const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
     if (colorSchemeManager) {
       colorSchemeManager.isUseGroupColorScheme = this.prevUseGroupColorScheme_;
@@ -199,7 +207,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
   }
 
   private recolor_(): void {
-    const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+    const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
     if (!colorSchemeManager) {
       return;

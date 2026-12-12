@@ -51,6 +51,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1,
       tle2,
       active,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -62,6 +63,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1s,
       tle2s,
       actives,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -69,6 +71,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     this.postMessage({
       typ: PosCruncherMsgType.NEW_MISSILE,
       ...data,
+      seqNum: this.currentSeqNum_,
     });
   }
 

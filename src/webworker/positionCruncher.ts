@@ -441,10 +441,40 @@ const handleSatEditBatchMsg_ = (m: PositionCruncherIncomingMsg): void => {
   }
 };
 
+/**
+ * Worker lifecycle state (see docs/worker-protocol.md). Derived from existing flags so the hot path pays nothing.
+ * AWAITING_CATALOG: no OBJ_DATA yet, nothing propagates. RUNNING: a catalog is loaded and cycles are scheduled.
+ * PAUSED: a catalog is loaded but the loop is parked (embed suspend).
+ */
+export type PosCruncherWorkerState = 'AWAITING_CATALOG' | 'RUNNING' | 'PAUSED';
+
+export const getWorkerState = (): PosCruncherWorkerState => {
+  if (!propagationRunning) {
+    return 'AWAITING_CATALOG';
+  }
+
+  return isPaused_ ? 'PAUSED' : 'RUNNING';
+};
+
+/**
+ * True when a message was tagged with a catalog sequence number older than the catalog the worker holds.
+ * Untagged messages (seqNum undefined) are always accepted for backwards compatibility.
+ */
+const isStaleMsg_ = (seqNum: number | undefined): boolean => typeof seqNum === 'number' && seqNum < catalogSeqNum;
+
+/** Messages that mutate per-object state of a specific catalog; a stale one must not touch the new catalog. */
+const isCatalogScopedEdit_ = (typ: PosCruncherMsgType): boolean =>
+  typ === PosCruncherMsgType.SAT_EDIT || typ === PosCruncherMsgType.SAT_EDIT_BATCH || typ === PosCruncherMsgType.NEW_MISSILE;
+
 export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
   if (isSgp4WasmBackendMsg(m.data)) {
     handleSgp4WasmBackendMsg(m.data);
 
+    return;
+  }
+
+  // Out-of-order catalog (older than the one already loaded) or an edit aimed at a previous catalog: drop it.
+  if ((m.data.typ === PosCruncherMsgType.OBJ_DATA || isCatalogScopedEdit_(m.data.typ)) && isStaleMsg_(m.data.seqNum)) {
     return;
   }
 
@@ -524,11 +554,16 @@ export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
       break;
   }
 
-  // Don't start before getting satData!
-  if (!propagationRunning && m.data.typ === PosCruncherMsgType.OBJ_DATA) {
+  /*
+   * Every catalog (first or swap) propagates synchronously with its OBJ_DATA. A swap used to wait for the
+   * already-pending timer, which left a window (up to a full interval) in which stale-sized arrays were posted.
+   * propagationLoop reschedules itself through scheduleNextPropagation_, which cancels the pending timer first,
+   * so exactly one loop survives.
+   */
+  if (m.data.typ === PosCruncherMsgType.OBJ_DATA) {
     len = -1; // propagteCruncher needs to start at -1 not 0
-    propagationLoop();
     propagationRunning = true;
+    propagationLoop();
   }
 };
 
@@ -1001,6 +1036,7 @@ const markSatelliteAsBad_ = (i: number): void => {
 
   postMessage({
     badObjectId: i,
+    seqNum: catalogSeqNum,
   });
 
   satPos[i * 3] = 0;

@@ -1,3 +1,4 @@
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
 import { lastMsg, makeThreadManager } from '@test/environment/worker-stub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +90,7 @@ describe('SatCruncherThreadManager', () => {
         tle1: 'TLE-1',
         tle2: 'TLE-2',
         active: true,
+        seqNum: 0,
       });
     });
 
@@ -103,6 +105,7 @@ describe('SatCruncherThreadManager', () => {
         tle1s: ['a1', 'b1'],
         tle2s: ['a2', 'b2'],
         actives: [true, false],
+        seqNum: 0,
       });
     });
 
@@ -170,6 +173,62 @@ describe('SatCruncherThreadManager', () => {
 
       // A message with a lower seqNum must be ignored without touching DotsManager.
       expect(() => (mgr as unknown as { onMessage: (e: { data: unknown }) => void }).onMessage({ data: { seqNum: 0 } })).not.toThrow();
+    });
+
+    describe('catalog swap races (main thread)', () => {
+      type Handler = { onMessage: (e: { data: unknown }) => void };
+
+      const setup = () => {
+        const { mgr, worker } = makeMgr();
+        const updateCruncherBuffers = vi.fn();
+        const objectCache: unknown[] = [];
+
+        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ updateCruncherBuffers, positionData: null, velocityData: null } as never);
+        vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ objectCache, sensorMarkerArray: [], numObjects: 0 } as never);
+
+        return { mgr, worker, updateCruncherBuffers, objectCache, deliver: (data: unknown) => (mgr as unknown as Handler).onMessage({ data }) };
+      };
+
+      it('drops position output from the old catalog that arrives after a swap, accepts the new one', () => {
+        const { mgr, updateCruncherBuffers, deliver } = setup();
+
+        mgr.sendCatalogData('old', 1); // seq 1
+        mgr.sendCatalogData('new', 1); // seq 2 (swap)
+
+        deliver({ satPos: new Float32Array(3), gmst: 0, seqNum: 1 }); // in flight from the old loop
+        expect(updateCruncherBuffers).not.toHaveBeenCalled();
+
+        deliver({ satPos: new Float32Array(3), gmst: 0, seqNum: 2 });
+        expect(updateCruncherBuffers).toHaveBeenCalledTimes(1);
+      });
+
+      it('drops a stale badObjectId so an old index cannot deactivate a satellite in the new catalog', () => {
+        const { mgr, objectCache, deliver, updateCruncherBuffers } = setup();
+        const sat = { active: true };
+
+        objectCache[3] = sat;
+        mgr.sendCatalogData('old', 1);
+        mgr.sendCatalogData('new', 1);
+
+        deliver({ badObjectId: 3, seqNum: 1 });
+
+        expect(sat.active).toBe(true);
+        expect(updateCruncherBuffers).not.toHaveBeenCalled();
+      });
+
+      it('tags edits and missiles with the current catalog sequence number', () => {
+        const { mgr, worker } = makeMgr();
+
+        mgr.sendCatalogData('c', 1);
+        mgr.sendCatalogData('c', 1);
+
+        mgr.sendSatEdit(1, 'a', 'b');
+        expect(lastMsg(worker).seqNum).toBe(2);
+        mgr.sendSatEditBatch([1], ['a'], ['b']);
+        expect(lastMsg(worker).seqNum).toBe(2);
+        mgr.sendNewMissile({ id: 1, active: true, latList: [], lonList: [], altList: [], startTime: 0 });
+        expect(lastMsg(worker).seqNum).toBe(2);
+      });
     });
   });
 });

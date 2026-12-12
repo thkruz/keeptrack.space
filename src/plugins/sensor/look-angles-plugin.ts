@@ -235,7 +235,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return;
     }
     const result = computeFraming(
-      LookAnglesPlugin.firstSensorRows_(this.lastlooksArray_),
+      LookAnglesPlugin.firstSensorRows_(this.lastlooksArray_, LookAnglesPlugin.firstSelectedSensorName_()),
       input.startMs,
       input.lengthSec,
       this.isRiseSetOnly_ ? undefined : this.angleCalculationInterval_
@@ -251,12 +251,21 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
   /**
    * Framing is computed for the first selected sensor only: rows of several sensors interleave their rise and set
-   * edges, which would pair edges from different sensors. Rows are blocks per sensor, led by the first sensor's.
+   * edges, which would pair edges from different sensors. The first sensor is named by the selection, not by the rows:
+   * when it has no passes the result is empty instead of falling to the next sensor's rows. Without a selection the
+   * first row's sensor is used.
    */
-  private static firstSensorRows_(looks: LookAngleData[]): LookAngleData[] {
-    const first = looks[0]?.objName;
+  private static firstSensorRows_(looks: LookAngleData[], firstName?: string): LookAngleData[] {
+    const first = firstName ?? looks[0]?.objName;
 
     return looks.filter((look) => look.objName === first);
+  }
+
+  /** objName of the first selected sensor, which is the name its rows carry. */
+  private static firstSelectedSensorName_(): string | undefined {
+    const first = keepTrackApi.getSensorManager().currentSensors?.[0];
+
+    return first?.objName;
   }
 
   /** Export rows. Numeric columns stay numbers (not toFixed strings) so the XLSX has number cells. */
@@ -281,7 +290,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     }));
 
     if (framing) {
-      const result = computeFraming(LookAnglesPlugin.firstSensorRows_(looks), framing.startMs, framing.lengthSec);
+      const result = computeFraming(LookAnglesPlugin.firstSensorRows_(looks, LookAnglesPlugin.firstSelectedSensorName_()), framing.startMs, framing.lengthSec);
 
       rows.push({
         Time: dateFormat(new Date(framing.startMs).toISOString(), 'isoDateTime', false),

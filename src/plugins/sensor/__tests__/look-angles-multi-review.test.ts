@@ -15,6 +15,14 @@ describe('LookAnglesPlugin multi-sensor review fixes', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
   const base = { az: 120 as Degrees, el: 25 as Degrees, rng: 900 as Kilometers };
+  const rise = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.RISE });
+  const set = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.SET });
+  const startMs = Date.UTC(2026, 9, 16, 6, 0, 0);
+  const lastInView = (looks: unknown[]) => {
+    const rows = p().constructor.buildExportRows_(looks, 'S', { startMs, lengthSec: 1800 }) as Record<string, unknown>[];
+
+    return rows[rows.length - 1]['Time in view (s)'];
+  };
   const cells = (rowIdx: number) => Array.from(getEl('looks')!.querySelectorAll('tr')[rowIdx].querySelectorAll('td')).map((c) => c.textContent);
 
   beforeEach(() => {
@@ -41,13 +49,18 @@ describe('LookAnglesPlugin multi-sensor review fixes', () => {
   });
 
   it('framing is computed from the first sensor rows only', () => {
-    const rise = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.RISE });
-    const set = (time: string, objName: string) => ({ ...base, time, objName, type: TearrType.SET });
     const looks = [rise('2026-10-16 06:00:00', 'A'), set('2026-10-16 06:10:00', 'A'), rise('2026-10-16 06:00:00', 'B'), set('2026-10-16 06:20:00', 'B')];
-    const startMs = Date.UTC(2026, 9, 16, 6, 0, 0);
-    const rows = p().constructor.buildExportRows_(looks, 'S', { startMs, lengthSec: 1800 }) as Record<string, unknown>[];
 
-    expect(rows[rows.length - 1]['Time in view (s)']).toBe(600);
+    expect(lastInView(looks)).toBe(600);
+  });
+
+  it('framing is empty when the first selected sensor has no passes but the second does', () => {
+    ServiceLocator.getSensorManager().currentSensors = [
+      { ...defaultSensor, objName: 'A' },
+      { ...sensors.GEODDSSOC, objName: 'B' },
+    ];
+
+    expect(lastInView([rise('2026-10-16 06:00:00', 'B'), set('2026-10-16 06:10:00', 'B')])).toBe(0);
   });
 
   it('tags rows with the sensor when several sensors are selected even if only one has rows', () => {

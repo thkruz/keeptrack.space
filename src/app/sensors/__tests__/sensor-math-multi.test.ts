@@ -71,19 +71,20 @@ describe('SensorMath multi-sensor review fixes', () => {
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue({ verifySensors: (s?: DetailedSensor[]) => s ?? list } as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ simulationTimeObj: now } as never);
   };
-
-  it('getTearrAll rows carry each sensor objName, also when propagation fails', () => {
+  const useFailedPropagation = () => {
     useSensors([high, low]);
     vi.spyOn(SatMath, 'calculateTimeVariables').mockReturnValue({ m: 1, gmst: 0 } as never);
     vi.spyOn(Sgp4, 'propagate').mockReturnValue({ position: false, velocity: false } as never);
+  };
+
+  it('getTearrAll rows carry each sensor objName, also when propagation fails', () => {
+    useFailedPropagation();
 
     expect(SensorMath.getTearrAll(sat, [high, low]).map((t) => t.objName)).toEqual(['HIGH', 'LOW']);
   });
 
   it('getTearr computes only the first sensor', () => {
-    useSensors([high, low]);
-    vi.spyOn(SatMath, 'calculateTimeVariables').mockReturnValue({ m: 1, gmst: 0 } as never);
-    vi.spyOn(Sgp4, 'propagate').mockReturnValue({ position: false, velocity: false } as never);
+    useFailedPropagation();
     const spy = vi.spyOn(SensorMath as never, 'getTearrForSensor_');
 
     expect(SensorMath.getTearr(sat, [high, low]).objName).toBe('HIGH');

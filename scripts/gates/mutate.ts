@@ -10,6 +10,7 @@
  * that overlay text for the one target module (env KT_MUTATE_TARGET / KT_MUTATE_OVERLAY).
  * Exit code 0 on survivors always (baseline); a killed run, a timeout and a failed transform all count as killed.
  */
+import { compareStrings } from './lib/compare-strings';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -288,7 +289,7 @@ async function runMutants(flags: Flags, head: string, base: string): Promise<voi
   };
   /** Clean run of a stage's test list: pass/fail and duration (sets the mutant timeout). Same-list calls share one run. */
   const baselineFor = (st: Stage, file: string, w: number): Promise<{ ok: boolean; ms: number }> => {
-    const key = `${st.isolate ? 'i' : 'n'}:${[...st.tests].sort().join(',')}`;
+    const key = `${st.isolate ? 'i' : 'n'}:${JSON.stringify([...st.tests].sort(compareStrings))}`;
     let p = baselines.get(key);
 
     if (!p) {

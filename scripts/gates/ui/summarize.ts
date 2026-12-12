@@ -1,4 +1,5 @@
 /** Reads .metrics/ui/*.json and writes .metrics/ui/summary.md: findings per rule per viewport/locale, worst offenders, I results. */
+import { compareStrings } from '../lib/compare-strings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,11 +17,11 @@ interface RunFile {
 const runs = fs
   .readdirSync(OUT)
   .filter((f) => /^[a-z-]+-(en|pseudo)\.json$/u.test(f))
-  .sort()
+  .sort(compareStrings)
   .map((f) => JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8')) as RunFile);
 
 const all = (r: RunFile): { menu: string; f: UiFinding }[] => [...r.chrome.map((f) => ({ menu: 'chrome', f })), ...Object.entries(r.menus).flatMap(([menu, m]) => m.findings.map((f) => ({ menu, f })))];
-const rules = [...new Set(runs.flatMap((r) => all(r).map((x) => x.f.rule)))].sort();
+const rules = [...new Set(runs.flatMap((r) => all(r).map((x) => x.f.rule)))].sort(compareStrings);
 const lines: string[] = ['# UI gate baseline summary', '', `Runs: ${runs.length}. Generated ${new Date().toISOString().slice(0, 16)}Z.`, '', '## Findings per rule per run', ''];
 
 lines.push(`| run | menus | menu errors | ${rules.join(' | ')} | total |`, `|---|---|---|${rules.map(() => '---').join('|')}|---|`);

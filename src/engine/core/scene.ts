@@ -415,20 +415,28 @@ export class Scene {
     this.earth.isHdrSceneTarget = false;
     renderer.postProcessingManager.curBuffer = null;
     if (this.sceneryTarget && this.sceneryTargetHook) {
+      const profiler = FrameProfiler.getInstance();
+
+      profiler.beginGpu(GpuStage.sceneryResolve);
       this.sceneryTarget.resolve(this.sceneryTargetHook);
+      profiler.endGpu(GpuStage.sceneryResolve);
     }
   }
 
   render(renderer: WebGLRenderer, camera: Camera): void {
-    this.clear(camera);
-
     const profiler = FrameProfiler.getInstance();
+
+    profiler.beginGpu(GpuStage.clear);
+    this.clear(camera);
+    profiler.endGpu(GpuStage.clear);
 
     this.renderBackground(renderer, camera);
     this.renderOpaque(renderer, camera);
     this.endSceneryTarget_(renderer);
 
+    profiler.beginGpu(GpuStage.overlay);
     EventBus.getInstance().emit(EventBusEvent.drawOverlay);
+    profiler.endGpu(GpuStage.overlay);
 
     profiler.beginGpu(GpuStage.transparent);
     this.renderTransparent(renderer, camera);
@@ -476,7 +484,9 @@ export class Scene {
 
     this.isSceneryTargetActive_ = false;
     if (!settingsManager.isDrawLess) {
+      profiler.beginGpu(GpuStage.sceneryTarget);
       this.isSceneryTargetActive_ = this.beginSceneryTarget_(camera);
+      profiler.endGpu(GpuStage.sceneryTarget);
       renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
     }
 
@@ -776,7 +786,9 @@ export class Scene {
     // Political borders/labels share Natural Earth data; drive fetch + rasterization
     // before the Earth binds the political texture this frame.
     if (settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels) {
+      profiler.beginGpu(GpuStage.politicalMap);
       PoliticalMap.getInstance().update(this.gl_);
+      profiler.endGpu(GpuStage.politicalMap);
     }
 
     this.drawEarthOpaque_(renderer, camera);
@@ -805,7 +817,9 @@ export class Scene {
 
     // "You are here" + selected-sat glow markers (depth-occluded against the globe).
     // Cheap no-op unless observerMarkerLla / isDrawSelectionGlow are set (both off in OSS).
+    profiler.beginGpu(GpuStage.worldMarkers);
     this.worldMarkers.draw(renderer.projectionCameraMatrix, this.worldShift as [number, number, number], renderer.postProcessingManager.curBuffer);
+    profiler.endGpu(GpuStage.worldMarkers);
 
     this.drawCountryLabels_(renderer, camera);
 
@@ -848,7 +862,11 @@ export class Scene {
       !EventBus.getInstance().methods.shouldSkipEarthDraw()
     ) {
       this.countryLabels.update(camera.getDistFromEarth(), performance.now());
+      const profiler = FrameProfiler.getInstance();
+
+      profiler.beginGpu(GpuStage.countryLabels);
       this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst, renderer.postProcessingManager.curBuffer);
+      profiler.endGpu(GpuStage.countryLabels);
     }
   }
 

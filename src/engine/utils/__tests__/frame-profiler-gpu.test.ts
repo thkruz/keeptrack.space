@@ -64,6 +64,34 @@ describe('GpuTimer via FrameProfiler', () => {
     expect(rig.gl.endQuery).toHaveBeenCalledWith(1);
   });
 
+  it('attributes delayed queries to their submission frame and excludes disjoint results', async () => {
+    start(rig.gl);
+    profiler.setEnabled(false);
+    const trace = profiler.startRotationGpuTrace(performance.now());
+
+    rig.state.available = false;
+    profiler.frameStart(16);
+    profiler.monitorFrameGpuBegin();
+    profiler.beginGpu('earth');
+    profiler.endGpu('earth');
+    profiler.monitorFrameGpuEnd();
+    profiler.frameEnd();
+    profiler.frameStart(16);
+    rig.state.available = true;
+    profiler.frameEnd();
+    profiler.beginGpu('picking');
+    profiler.endGpu('picking');
+    rig.state.disjoint = true;
+    profiler.frameEnd();
+    await profiler.finishRotationGpuTrace();
+
+    expect(rig.gl.beginQuery).toHaveBeenCalledTimes(2);
+    expect(trace.frames.map((frame) => frame.passes)).toEqual([
+      [{ stage: 'earth', durationMs: 2, status: 'measured' }],
+      [{ stage: 'picking', durationMs: null, status: 'disjoint' }],
+    ]);
+  });
+
   it('does not begin when the driver cannot create a query', () => {
     start(rig.gl);
     rig.gl.createQuery.mockReturnValue(null as never);

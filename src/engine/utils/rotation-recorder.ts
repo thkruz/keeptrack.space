@@ -1,3 +1,5 @@
+import { FrameProfiler, GpuStage, type RotationGpuTrace } from './frame-profiler';
+
 type View = 'Default' | 'Close';
 type Span = { tMs: number; durationMs: number };
 
@@ -7,6 +9,7 @@ export let recordCameraWorkerSend: ((start: number, end: number) => void) | unde
 interface RotationTrace {
   view: View;
   startZoom: number;
+  gpu: RotationGpuTrace;
   workerAvailable: boolean;
   cameraWorkerSends: Span[];
   positionWorkerMessages: Span[];
@@ -23,6 +26,8 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
   const info = document.createElement('div');
   const results = document.createElement('div');
   const saved: Partial<Record<View, RotationTrace>> = {};
+  let finishing = false;
+  const profiler = FrameProfiler.getInstance();
   let armed: View | undefined;
   let active: RotationTrace | undefined;
   let startMs = 0;
@@ -65,13 +70,16 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
 
   for (const view of ['Default', 'Close'] as const) {
     button(view, () => {
+      if (finishing) {
+        return;
+      }
       armed = view;
       info.textContent = `${view} armed. Drag with one finger, then lift.`;
     });
   }
   const download = button('Save JSON', () => {
     const link = document.createElement('a');
-    const blob = new Blob([JSON.stringify({ schemaVersion: 2, traces: saved })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ schemaVersion: 3, gpuStages: Object.values(GpuStage), traces: saved })], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
 
     link.href = url;
@@ -86,7 +94,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
   document.body.append(panel);
   window.dispatchEvent(new Event('rotation-recorder-ready'));
 
-  function finish(keep: boolean): void {
+  async function finish(keep: boolean): Promise<void> {
     cancelAnimationFrame(raf);
     clearTimeout(timeout);
     const trace = active;
@@ -104,6 +112,12 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
     if (!trace) {
       return;
     }
+    finishing = true;
+    download.disabled = true;
+    info.textContent = 'Finishing GPU measurements...';
+    await profiler.finishRotationGpuTrace();
+    finishing = false;
+    download.disabled = Object.keys(saved).length === 0;
     if (!keep || trace.frames.length < 3 || !trace.touches.some((sample) => sample.type === 'touchmove')) {
       info.textContent = 'Capture discarded. Choose a label and drag again.';
 
@@ -111,7 +125,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
     }
     saved[trace.view] = trace;
     download.disabled = false;
-    info.textContent = 'Captured. Adjust zoom before arming the next drag.';
+    info.textContent = trace.gpu.supported ? 'Captured. Adjust zoom before the next drag.' : 'GPU timer unavailable in this browser. Frame timings saved.';
     results.textContent = Object.values(saved)
       .map((run) => {
         const gaps = run.frames
@@ -138,7 +152,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
 
       return;
     }
-    if (!active && armed && event.type === 'touchstart' && event.touches.length === 1 && event.target === canvas) {
+    if (!active && !finishing && armed && event.type === 'touchstart' && event.touches.length === 1 && event.target === canvas) {
       startMs = event.timeStamp;
       worker = getWorker();
       const hasLongTasks = typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes.includes('longtask');
@@ -147,6 +161,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
         view: armed,
         startZoom: camera.zoomLevel,
         workerAvailable: !!worker,
+        gpu: profiler.startRotationGpuTrace(startMs),
         cameraWorkerSends: [],
         positionWorkerMessages: [],
         longTasks: hasLongTasks ? [] : null,

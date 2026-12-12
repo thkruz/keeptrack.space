@@ -77,3 +77,13 @@ export const CONFIDENCE_BAND_CSS_COLOR: Readonly<Record<ConfidenceBand, string>>
   medium: 'orange',
   low: 'red',
 });
+
+/** Colour-theme and object-type-flag key of each band, so consumers look a band up instead of branching on it. */
+export const CONFIDENCE_BAND_KEY = Object.freeze({
+  high: 'confidenceHi',
+  medium: 'confidenceMed',
+  low: 'confidenceLow',
+} as const);
+
+/** Band keys in ascending score order: index 0 is Low, 1 is Medium, 2 is High (for allocation-free lookups in the color worker). */
+export const CONFIDENCE_KEYS_BY_RANK = Object.freeze([CONFIDENCE_BAND_KEY.low, CONFIDENCE_BAND_KEY.medium, CONFIDENCE_BAND_KEY.high] as const);

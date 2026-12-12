@@ -1,7 +1,7 @@
 /* eslint-disable complexity */
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
-import { CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
+import { CONFIDENCE_BAND_KEY, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
@@ -57,27 +57,18 @@ export class ConfidenceColorScheme extends ColorScheme {
       };
     }
 
-    const band = confidenceBand(getConfidence(sat));
-    let pickable: Pickable;
-    let color: [number, number, number, number];
+    const key = CONFIDENCE_BAND_KEY[confidenceBand(getConfidence(sat))];
 
-    if (band === 'high' && this.objectTypeFlags.confidenceHi) {
-      color = this.colorTheme.confidenceHi;
-      pickable = Pickable.Yes;
-    } else if (band === 'medium' && this.objectTypeFlags.confidenceMed) {
-      color = this.colorTheme.confidenceMed;
-      pickable = Pickable.Yes;
-    } else if (band === 'low' && this.objectTypeFlags.confidenceLow) {
-      color = this.colorTheme.confidenceLow;
-      pickable = Pickable.Yes;
-    } else {
-      color = this.colorTheme.transparent;
-      pickable = Pickable.No;
+    if (!this.objectTypeFlags[key]) {
+      return {
+        color: this.colorTheme.transparent,
+        pickable: Pickable.No,
+      };
     }
 
     return {
-      color,
-      pickable,
+      color: this.colorTheme[key],
+      pickable: Pickable.Yes,
     };
   }
 

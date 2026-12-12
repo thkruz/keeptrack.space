@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { OEM_OBJECT_BRAND } from '@app/engine/objects/oem-object';
+import { Planet } from '@app/engine/objects/planet';
 import { CountryCode, ObjFlags } from '@app/engine/rendering/color-worker/color-data-arrays';
 import { buildColorDataArrays } from '@app/engine/rendering/color-worker/color-data-builder';
 import { Satellite, SpaceObjectType } from '@ootk/src/main';
@@ -90,5 +93,54 @@ describe('buildColorDataArrays', () => {
 
     expect(data.active[0]).toBe(1);
     expect(data.active[1]).toBe(0);
+  });
+
+  it('copies the planet color into the special-color slot', () => {
+    const planet = new Planet({ id: 5, name: 'Test planet' });
+
+    planet.color = [0.1, 0.2, 0.3, 0.4];
+    const data = buildColorDataArrays([makeSat(), planet]);
+
+    expect(Array.from(data.specialColor.slice(4, 8)).map((v) => Math.round(v * 10) / 10)).toEqual([0.1, 0.2, 0.3, 0.4]);
+    expect(Array.from(data.specialColor.slice(0, 4))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('copies the dot color of imported and KeepTrack OEM objects only', () => {
+    const oem = (source: string | undefined, color: number[]): Satellite => {
+      const sat = makeSat();
+
+      (sat as any)[OEM_OBJECT_BRAND] = true;
+      (sat as any).source = source;
+      (sat as any).dotColor = color;
+
+      return sat;
+    };
+    const data = buildColorDataArrays([oem('OEM Import', [1, 0, 0, 1]), oem('KeepTrack', [0, 1, 0, 1]), oem('Other', [0, 0, 1, 1]), oem(undefined, [1, 1, 1, 1])]);
+
+    expect(Array.from(data.specialColor.slice(0, 4))).toEqual([1, 0, 0, 1]);
+    expect(Array.from(data.specialColor.slice(4, 8))).toEqual([0, 1, 0, 1]);
+    expect(Array.from(data.specialColor.slice(8, 16))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('leaves optional satellite fields at their defaults when the catalog has none', () => {
+    const data = buildColorDataArrays([
+      makeSat({ apogee: undefined, perigee: undefined, inclination: undefined, eccentricity: undefined, status: '', rcs: undefined, vmag: undefined }),
+    ]);
+
+    expect(data.apogee[0]).toBe(0);
+    expect(data.perigee[0]).toBe(0);
+    expect(data.inclination[0]).toBe(0);
+    expect(data.eccentricity[0]).toBe(0);
+    expect(data.status[0]).toBe(0);
+    expect(Number.isNaN(data.rcs[0])).toBe(true);
+    expect(Number.isNaN(data.vmag[0])).toBe(true);
+  });
+
+  it('leaves a star color temperature at 0 when it has none', () => {
+    const star = makeSat({ colorTemp: undefined });
+
+    star.isStar = () => true;
+
+    expect(buildColorDataArrays([star]).starColorTemp[0]).toBe(0);
   });
 });

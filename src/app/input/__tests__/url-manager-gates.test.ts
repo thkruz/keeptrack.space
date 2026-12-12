@@ -45,6 +45,21 @@ describe('UrlManager.updateURL gating and writing', () => {
     expect(replaceState).toHaveBeenCalledWith(null, '', 'http://localhost/?sat=25544frag');
   });
 
+  it('falls back to window.history when no history sink is installed', () => {
+    const prev = Url.historySink_;
+
+    Url.historySink_ = null;
+    const spy = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
+
+    try {
+      UrlManager.updateURL();
+      vi.advanceTimersByTime(100);
+      expect(spy).toHaveBeenCalledWith(null, '', 'http://localhost/?sat=25544frag');
+    } finally {
+      Url.historySink_ = prev;
+    }
+  });
+
   it('does nothing when live updates are off unless forced', () => {
     settingsManager.isUpdateUrlBarLive = false;
     UrlManager.updateURL();

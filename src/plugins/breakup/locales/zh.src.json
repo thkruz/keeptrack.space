@@ -5,7 +5,7 @@
       "title": "解体菜单",
       "sideMenuTitle": "解体模拟器",
       "labels": {
-        "satelliteScc": "卫星 SCC#",
+        "satelliteScc": "卫星 NORAD ID",
         "initialSatelliteNumber": "初始卫星编号",
         "pieces": "碎片数量",
         "sourceSection": "来源",

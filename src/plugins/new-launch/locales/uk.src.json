@@ -6,7 +6,7 @@
       "sideMenuTitle": "Новий запуск",
       "leoOptimizedNote": "Примітка: цей інструмент оптимізовано для супутників LEO, і він може некоректно працювати для орбіт HEO або GEO.",
       "labels": {
-        "satelliteScc": "SCC# супутника",
+        "satelliteScc": "NORAD ID супутника",
         "inclination": "Нахил",
         "launchingNorthOrSouth": "Запуск на північ чи на південь",
         "launchFacility": "Місце запуску",

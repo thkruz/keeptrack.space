@@ -114,7 +114,7 @@
       "satProcessFailed": "无法处理卫星：{name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "此导出中有 {count} 颗使用扩展 sccNum（7 位以上）的卫星。TLE 格式第 3-7 列只能容纳 5 个字符，因此重新导入此文件会丢失规范 ID。请使用 CSV/OMM 导出以保留扩展 ID。",
+      "extendedIdsInTle": "此导出中有 {count} 颗使用扩展 NORAD ID（7 位以上）的卫星。TLE 格式第 3-7 列只能容纳 5 个字符，因此重新导入此文件会丢失规范 ID。请使用 CSV/OMM 导出以保留扩展 ID。",
       "noTleData": "没有可导出的 TLE 数据"
     },
     "CatalogManager": {

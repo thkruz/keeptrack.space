@@ -5,7 +5,7 @@
       "title": "Zerfall-Menü",
       "sideMenuTitle": "Zerfallssimulator",
       "labels": {
-        "satelliteScc": "Satelliten-SCC#",
+        "satelliteScc": "Satelliten-NORAD-ID",
         "initialSatelliteNumber": "Anfangs-Satellitennummer",
         "pieces": "Teile",
         "sourceSection": "Quelle",

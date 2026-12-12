@@ -6,7 +6,7 @@
       "sideMenuTitle": "Nuevo Lanzamiento",
       "leoOptimizedNote": "Nota: Esta herramienta está optimizada para satélites LEO y puede no funcionar correctamente para órbitas HEO o GEO.",
       "labels": {
-        "satelliteScc": "SCC# del satélite",
+        "satelliteScc": "ID NORAD del satélite",
         "inclination": "Inclinación",
         "launchingNorthOrSouth": "Lanzamiento hacia el Norte o el Sur",
         "launchFacility": "Instalación de Lanzamiento",

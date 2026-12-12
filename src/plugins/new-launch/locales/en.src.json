@@ -6,7 +6,7 @@
       "sideMenuTitle": "New Launch",
       "leoOptimizedNote": "Note: This tool is optimized for LEO satellites and may not work correctly for HEO or GEO orbits.",
       "labels": {
-        "satelliteScc": "Satellite SCC#",
+        "satelliteScc": "Satellite NORAD ID",
         "inclination": "Inclination",
         "launchingNorthOrSouth": "Launching North or South",
         "launchFacility": "Launch Facility",

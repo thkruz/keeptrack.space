@@ -5,7 +5,7 @@
       "title": "Меню фрагментации",
       "sideMenuTitle": "Симулятор фрагментации",
       "labels": {
-        "satelliteScc": "SCC# спутника",
+        "satelliteScc": "NORAD ID спутника",
         "initialSatelliteNumber": "Начальный номер спутника",
         "pieces": "Количество фрагментов",
         "sourceSection": "Источник",

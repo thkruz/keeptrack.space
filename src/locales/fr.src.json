@@ -114,7 +114,7 @@
       "satProcessFailed": "Impossible de traiter le satellite : {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satellite(s) avec un sccNum étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
+      "extendedIdsInTle": "{count} satellite(s) avec un ID NORAD étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
       "noTleData": "Aucune donnée TLE à exporter"
     },
     "CatalogManager": {

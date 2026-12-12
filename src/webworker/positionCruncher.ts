@@ -530,7 +530,16 @@ export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
     return;
   }
 
-  MESSAGE_HANDLERS_.get(m.data.typ)?.(m);
+  const type = m.data.typ;
+
+  if (typeof type !== 'number') {
+    return;
+  }
+  const handler = MESSAGE_HANDLERS_.get(type);
+
+  if (typeof handler === 'function') {
+    handler(m);
+  }
 };
 
 /**

@@ -10,15 +10,11 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { BaseObject, CatalogSource } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 
-/**
- * Point JSDOM's window.location at the given URL. location itself is non-configurable,
- * but history.replaceState changes search/hash/pathname, which is all UrlManager reads.
- */
+/** Point UrlManager's injected location at the given URL (no window.location involved). */
 function mockWindowLocation(url: string) {
-  const urlObj = new URL(url);
-
-  window.history.replaceState(null, '', `${urlObj.pathname}${urlObj.search}${urlObj.hash}`);
+  setUrlLocation(url);
 }
 
 /**
@@ -37,9 +33,6 @@ function setupUrlTest(url: string, enableSearch = false) {
     settingsManager.lastSearchResults = [1] as never;
   }
 
-  vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
-    // noop
-  });
   const focus = FocusTarget.getInstance();
 
   expect(focus).toBeDefined();
@@ -69,7 +62,7 @@ function runParse() {
 describe('UrlManager_class', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    window.history.replaceState(null, '', '/');
+    resetUrlLocation();
   });
 
   // Tests that URL parameters with valid satellite and search values are parsed correctly
@@ -149,8 +142,28 @@ describe('UrlManager_class', () => {
     expect(time.staticOffset).not.toBe(unexpectedStaticOffset);
   });
 
-  // Test missile params are parsed correctly
-  it.todo('test_parse_missile_params');
+  // Test missile params are parsed correctly: all three selects are filled from the comma list
+  it('should_parse_missile_params', () => {
+    const { ui } = setupUrlTest('http://localhost:5544/?misl=2,5,9');
+    const toast = vi.fn();
+
+    document.body.innerHTML =
+      '<select id="ms-type"><option value="2">2</option></select>' +
+      '<select id="ms-attacker"><option value="5">5</option></select>' +
+      '<select id="ms-target"><option value="9">9</option></select><button id="missile"></button>';
+    const click = vi.fn();
+
+    document.getElementById('missile')!.addEventListener('click', click);
+    ui.toast = toast as never;
+    runParse();
+
+    expect((document.getElementById('ms-type') as HTMLSelectElement).value).toBe('2');
+    expect((document.getElementById('ms-attacker') as HTMLSelectElement).value).toBe('5');
+    expect((document.getElementById('ms-target') as HTMLSelectElement).value).toBe('9');
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+    document.body.innerHTML = '';
+  });
 });
 
 /*

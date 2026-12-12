@@ -4,22 +4,22 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 // relying on the ambient global (which another test file may stub, diverging
 // the two references under the full shared-worker suite).
 import { settingsManager } from '@app/settings/settings';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 import { vi } from 'vitest';
 
 /*
  * UrlManager query parsing + per-parameter validation handlers. The pure
- * parsers read window.location, which jsdom lets us drive via history
- * .replaceState. The private handlers are reached through a typed cast.
+ * parsers read the injected location (setUrlLocation). The private handlers are reached through a typed cast.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Url = UrlManager as any;
 
 const setLocation = (queryOrHash: string) => {
-  window.history.replaceState(null, '', queryOrHash);
+  setUrlLocation(queryOrHash);
 };
 
 afterEach(() => {
-  window.history.replaceState(null, '', '/');
+  resetUrlLocation();
 });
 
 describe('UrlManager.getParams / getKeyValuePairs', () => {
@@ -169,7 +169,7 @@ describe('UrlManager.handleDotsParam_', () => {
 
 describe('UrlManager.parseGetVariables', () => {
   afterEach(() => {
-    window.history.replaceState(null, '', '/');
+    resetUrlLocation();
   });
 
   it('returns false when there are no query params', () => {

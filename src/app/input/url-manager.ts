@@ -22,7 +22,39 @@ import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@o
  * completes. doSearch hides the info box, so selecting first left the object selected with the
  * info box closed. Single-parameter links behave as before.
  */
+/** The parts of `window.location` that UrlManager reads. */
+export interface UrlLocationSource {
+  readonly search: string;
+  readonly hash: string;
+  readonly href: string;
+}
+
+/** The part of `window.history` that UrlManager writes through. */
+export interface UrlHistorySink {
+  replaceState(data: unknown, unused: string, url?: string | URL | null): void;
+}
+
 export abstract class UrlManager {
+  private static locationSource_: UrlLocationSource | null = null;
+  private static historySink_: UrlHistorySink | null = null;
+
+  /**
+   * Overrides where UrlManager reads the page URL from. Tests inject a fake so they do not touch
+   * the global; pass null to go back to `window.location`.
+   */
+  static setLocationSource(source: UrlLocationSource | null): void {
+    UrlManager.locationSource_ = source;
+  }
+
+  /** Overrides where UrlManager writes the URL bar. Pass null to go back to `window.history`. */
+  static setHistorySink(sink: UrlHistorySink | null): void {
+    UrlManager.historySink_ = sink;
+  }
+
+  private static getLocation_(): UrlLocationSource {
+    return UrlManager.locationSource_ ?? window.location;
+  }
+
   private static selectedSat_: Satellite | null = null;
   private static searchString_: string = '';
   private static propRate_: number;
@@ -96,13 +128,14 @@ export abstract class UrlManager {
   }
 
   static getParams(): string[] {
-    let queryStr = window.location.search.substring(1);
+    const loc = UrlManager.getLocation_();
+    let queryStr = loc.search.substring(1);
 
     // if queryStr includes '#' it will break params, so we need to remove it and retry
-    const hashIndex = window.location.hash?.indexOf('#') ?? -1;
+    const hashIndex = loc.hash?.indexOf('#') ?? -1;
 
     if (hashIndex !== -1) {
-      queryStr = window.location.hash.split('#')[1]; // Get the part after the hash
+      queryStr = loc.hash.split('#')[1]; // Get the part after the hash
       queryStr = queryStr.split('?')[1]; // Remove any query string after the hash
     }
 
@@ -407,7 +440,7 @@ export abstract class UrlManager {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const mainCamera = ServiceLocator.getMainCamera();
 
-    const arr = window.location.href.split('?');
+    const arr = UrlManager.getLocation_().href.split('?');
     let url = arr[0];
     const paramSlices = [] as string[];
 
@@ -610,11 +643,11 @@ export abstract class UrlManager {
       return;
     }
 
-    if (url !== window.location.href) {
+    if (url !== UrlManager.getLocation_().href) {
       setTimeout(() => {
         // Find any # in the URL and replace it with an empty string
         url = url.replace(/#/gu, '');
-        window.history.replaceState(null, '', url);
+        (UrlManager.historySink_ ?? window.history).replaceState(null, '', url);
       }, 100);
     }
   }

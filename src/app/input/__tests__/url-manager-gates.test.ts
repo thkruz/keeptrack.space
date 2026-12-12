@@ -4,13 +4,15 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { settingsManager } from '@app/settings/settings';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Url = UrlManager as any;
 
 describe('UrlManager.updateURL gating and writing', () => {
-  let replaceState: ReturnType<typeof vi.spyOn>;
+  let replaceState: ReturnType<typeof setUrlLocation>['replaceState'];
+  let currentHref: string;
   let shareUrl: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -19,12 +21,14 @@ describe('UrlManager.updateURL gating and writing', () => {
     Url.lastUpdateTime_ = 0;
     settingsManager.isUpdateUrlBarLive = true;
     settingsManager.isDisableUrlBar = false;
-    replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
+    ({ replaceState } = setUrlLocation('http://localhost/'));
+    currentHref = 'http://localhost/';
     shareUrl = vi.spyOn(UrlManager, 'getShareUrl').mockReturnValue('http://localhost/?sat=25544#frag');
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ searchManager: {} } as never);
   });
 
   afterEach(() => {
+    resetUrlLocation();
     settingsManager.isUpdateUrlBarLive = false;
     settingsManager.isDisableUrlBar = false;
     Url.lastUpdateTime_ = 0;
@@ -80,7 +84,7 @@ describe('UrlManager.updateURL gating and writing', () => {
   });
 
   it('skips the write when the URL already matches the location', () => {
-    shareUrl.mockReturnValue(window.location.href);
+    shareUrl.mockReturnValue(currentHref);
     UrlManager.updateURL();
     vi.advanceTimersByTime(200);
     expect(replaceState).not.toHaveBeenCalled();

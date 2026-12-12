@@ -43,6 +43,7 @@ describe('MouseInput handlers', () => {
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue(camera as never);
 
     inputManager = {
+      pickAfterRotation: vi.fn(() => false),
       hidePopUps: vi.fn(),
       openRmbMenu: vi.fn(),
       clearRMBSubMenu: vi.fn(),

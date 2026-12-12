@@ -137,7 +137,7 @@ export class WebGLRenderer {
 
     // Decide once per frame whether the GPU picking buffer needs redrawing
     // (reads projectionCameraMatrix, just computed, for camera-motion detection).
-    this.shouldRenderPicking = ServiceLocator.getInputManager().isPickingRenderNeeded();
+    this.shouldRenderPicking = ServiceLocator.getInputManager().isPickingRenderNeeded(camera);
 
     scene.render(this, camera);
   }

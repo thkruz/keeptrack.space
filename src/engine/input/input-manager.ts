@@ -5,6 +5,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { Degrees, Kilometers, Milliseconds, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
+import type { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
@@ -123,6 +124,61 @@ export class InputManager {
   private forcePickRender_ = false;
   private pickSkippedForPinch_ = false;
 
+  private readonly pickOrientations_ = new WeakMap<Camera, Float32Array>();
+  private readonly rotationSkipped_ = new WeakSet<Camera>();
+  private readonly selectionNeedsRefresh_ = new WeakSet<Camera>();
+  private selectionRequest_: { camera: Camera; x: number; y: number } | null = null;
+
+  /** An intentional click may need one picking frame even during continuous rotation. */
+  pickAfterRotation(x: number, y: number, select: (id: number) => void): boolean {
+    const camera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+
+    if (!this.selectionNeedsRefresh_.has(camera)) {
+      return false;
+    }
+    const request = { camera, x, y };
+
+    this.selectionRequest_ = request;
+    EventBus.getInstance().once(EventBusEvent.endOfDraw, () => {
+      if (this.selectionRequest_ !== request) {
+        return;
+      }
+      this.selectionRequest_ = null;
+      if (!this.rotationSkipped_.has(camera)) {
+        this.selectionNeedsRefresh_.delete(camera);
+        select(this.getSatIdFromCoord(x, y, true));
+      }
+    });
+
+    return true;
+  }
+
+  private orientationChanged_(camera: Camera): boolean {
+    const view = camera.matrixWorldInverse;
+    const previous = this.pickOrientations_.get(camera);
+
+    if (!previous) {
+      this.pickOrientations_.set(camera, new Float32Array(view));
+
+      return false;
+    }
+    // Only the view basis rotates. Translation and projection changes retain their existing picking behavior.
+    // An Earth-locked view drifts by about 0.0000012 rad per frame at 60 Hz.
+    // Treat subpixel basis jitter as settled so a stationary pointer can hover.
+    let rotated = false;
+
+    for (let column = 0; column < 3; column++) {
+      for (let row = 0; row < 3; row++) {
+        const i = column * 4 + row;
+
+        rotated ||= Math.abs(previous[i] - view[i]) > 1e-5;
+      }
+    }
+    previous.set(view);
+
+    return rotated;
+  }
+
   get isPickBufferStaleAfterPinch(): boolean {
     return this.pickSkippedForPinch_;
   }
@@ -191,7 +247,7 @@ export class InputManager {
    * recent pointer/read activity, camera motion, or a forced refresh; false when
    * idle so the two full-catalog picking passes can be skipped.
    */
-  isPickingRenderNeeded(): boolean {
+  isPickingRenderNeeded(camera?: Camera): boolean {
     if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
       return false;
     }
@@ -199,6 +255,32 @@ export class InputManager {
       this.pickSkippedForPinch_ = true;
 
       return false;
+    }
+    if (camera) {
+      const rotated = this.orientationChanged_(camera);
+      const request = this.selectionRequest_;
+
+      if (request?.camera === camera) {
+        camera.state.mouseX = request.x;
+        camera.state.mouseY = request.y;
+        this.rotationSkipped_.delete(camera);
+
+        return true;
+      }
+      if (rotated || this.touch.isPanning) {
+        this.selectionNeedsRefresh_.add(camera);
+        this.rotationSkipped_.add(camera);
+        if (this.asyncHoverPick_.isPending) {
+          this.asyncHoverPick_.cancel(ServiceLocator.getRenderer().gl);
+        }
+
+        return false;
+      }
+      if (this.rotationSkipped_.delete(camera)) {
+        this.lastUpdateTime = 0;
+
+        return true;
+      }
     }
     if (this.pickSkippedForPinch_ || this.forcePickRender_) {
       this.pickSkippedForPinch_ = false;
@@ -449,7 +531,7 @@ export class InputManager {
    * @param y The y-coordinate of the screen position.
    * @returns The ID of the satellite at the given screen coordinates.
    */
-  public getSatIdFromCoord(x: number, y: number): number {
+  public getSatIdFromCoord(x: number, y: number, sync = false): number {
     // With GPU picking disabled nothing ever writes the picking buffer (and its
     // per-frame clear is skipped) — skip the sync readPixels pipeline stall too.
     if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
@@ -475,7 +557,7 @@ export class InputManager {
 
     profiler.beginCpu(CpuStage.pickRead);
     try {
-      if (!this.readPickBox_(gl, pickBox, dotsManagerInstance)) {
+      if (!this.readPickBox_(gl, pickBox, dotsManagerInstance, sync)) {
         return -1;
       }
     } finally {
@@ -496,12 +578,12 @@ export class InputManager {
    * Reads the pick box into the staging buffer (async when possible, sync otherwise).
    * @returns false when the sync read threw and picking was disabled.
    */
-  private readPickBox_(gl: WebGL2RenderingContext, pickBox: PickBox, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>): boolean {
+  private readPickBox_(gl: WebGL2RenderingContext, pickBox: PickBox, dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>, sync = false): boolean {
     gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
     // isDisableAsyncReadPixels must fall back to the sync read, not skip reading
     // altogether: with async still flagged as working, both branches were skipped
     // and every pick returned the stale buffer (id -1 forever).
-    const isAsyncRead = !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
+    const isAsyncRead = !sync && !isThisNode() && this.isAsyncWorking && !settingsManager.isDisableAsyncReadPixels;
 
     /*
      * The bytes in the staging buffer only describe this pixel if BOTH are true:
@@ -1082,6 +1164,9 @@ export class InputManager {
      * if we skip it this loop, we want to still draw the last thing
      * it was looking at
      */
+    if (this.rotationSkipped_.has(ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera())) {
+      return;
+    }
     this.hoverFrame_++;
     this.pollAsyncHoverPick_();
 

@@ -41,6 +41,21 @@ describe('InputManager gates W7', () => {
     expect(im.isPickingRenderNeeded()).toBe(false);
   });
 
+  it('skips orientation changes regardless of input source and refreshes when rotation ends', () => {
+    settingsManager.isDisableGpuPicking = false;
+    const camera = ServiceLocator.getMainCamera();
+    const view = new Float32Array(16);
+
+    Object.defineProperty(camera, 'matrixWorldInverse', { configurable: true, value: view });
+    im.markPickActivity();
+    expect(im.isPickingRenderNeeded(camera)).toBe(true);
+    view[0] = 0.9;
+    expect(im.isPickingRenderNeeded(camera)).toBe(false);
+    view[1] = 0.1;
+    expect(im.isPickingRenderNeeded(camera)).toBe(false);
+    expect(im.isPickingRenderNeeded(camera)).toBe(true);
+  });
+
   describe('hasCameraMoved_', () => {
     const withMatrix = (m: Float32Array) => {
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: m } as never);

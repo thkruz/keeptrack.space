@@ -20,11 +20,11 @@ export function withLimit<T>(ms: number, label: string, work: () => Promise<T>):
 }
 
 /** After a failed menu the page may be stuck: reload and rebuild the fixed scene. Returns null when it worked, else the reason (the loop should stop). */
-export async function reloadScene(page: Page, testInfo: TestInfo): Promise<string | null> {
+export async function reloadScene(page: Page, testInfo: TestInfo, query?: string): Promise<string | null> {
   try {
     await withLimit(RELOAD_LIMIT_MS, 'reload and rebuild the scene', async () => {
       await page.reload();
-      await bootMenuScene(page, testInfo);
+      await bootMenuScene(page, testInfo, query);
     });
 
     return null;

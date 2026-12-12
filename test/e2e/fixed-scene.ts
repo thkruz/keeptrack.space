@@ -35,7 +35,7 @@ export async function loadFixedIssScene(page: Page, options: FixedSceneOptions):
   // The supplement fetch only adds metadata; keep the spec offline and deterministic.
   await page.route('**/v4/sats/**', (route) => route.fulfill({ contentType: 'application/json', body: '[]' }));
 
-  const query = [`date=${options.date.toISOString()}`, 'rate=0', 'external-only', `tle=${encodeURIComponent(FIXED_TLE_URL)}`].join('&');
+  const query = [options.query, `date=${options.date.toISOString()}`, 'rate=0', 'external-only', `tle=${encodeURIComponent(FIXED_TLE_URL)}`].filter(Boolean).join('&');
 
   const { extraTle: _extraTle, ...appOptions } = options;
 

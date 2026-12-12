@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
-import { compareOrRecord } from '@test/e2e/baseline-store';
+import { type CompareOptions, compareOrRecord } from '@test/e2e/baseline-store';
 import { expect, test } from '@test/e2e/coverage';
 import { fixedSceneMasks } from '@test/e2e/fixed-scene';
 import { closeMenu, listMenus, loadSkipList, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
@@ -114,6 +114,10 @@ async function clipShot(page: Page, locator: Locator, mask: Locator[]): Promise<
   return page.screenshot({ ...shotOptions, clip: box, mask, timeout: 20_000 });
 }
 
+// Element screenshots can extend beyond the viewport. Paint only the external status bar
+// with a distinct mask so old per-machine PNGs can still be compared at their original size.
+const statusBarMask = [1, 254, 3] as const;
+const menuShotStyle = `${HIDDEN_SCENE_CSS} #status-bar { background: rgb(${statusBarMask.join(',')}) !important; } #status-bar > * { visibility: hidden !important; }`;
 const shotOptions = { animations: 'disabled', caret: 'hide', style: HIDDEN_SCENE_CSS } as const;
 
 /**
@@ -149,7 +153,8 @@ async function shoot(
   take: () => Promise<Buffer>,
   flaky: Map<string, string>,
   taken: string[],
-  failures: string[]
+  failures: string[],
+  options?: CompareOptions
 ): Promise<void> {
   const png = await stableShot(name, take);
 
@@ -157,7 +162,7 @@ async function shoot(
   if (flaky.has(name) && !UPDATE) {
     return;
   }
-  const failure = await compareOrRecord(testInfo, name, png);
+  const failure = await compareOrRecord(testInfo, name, png, options);
 
   if (failure) {
     failures.push(failure);
@@ -196,7 +201,17 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     test.setTimeout(1_800_000);
     const project = testInfo.project.name;
 
-    await bootMenuScene(page, testInfo);
+    // EPIC is a live daily feed; pin its rows just as the scene pins the satellite catalog.
+    await page.route('https://epic.gsfc.nasa.gov/api/natural', (route) =>
+      route.fulfill({
+        json: Array.from({ length: 10 }, (_, i) => ({
+          identifier: `20080920${String(i).padStart(2, '0')}0000`,
+          image: `fixed-epic-${i + 1}`,
+          centroid_coordinates: { lat: 0, lon: 0 },
+        })),
+      })
+    );
+    await bootMenuScene(page, testInfo, 'santa=1');
     const menus = (await listMenus(page)).filter((m) => !FILTER.length || FILTER.includes(m.plugin));
     const skips = new Set(loadSkipList().map((s) => s.plugin));
     const flaky = flakyFor(project);
@@ -237,7 +252,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
             menuShot(menu.plugin),
             async () => {
               mark('el.screenshot');
-              const png = await el.screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 });
+              const png = await el.screenshot({ ...shotOptions, style: menuShotStyle, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 });
 
               mark('compare');
 
@@ -245,7 +260,8 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
             },
             flaky,
             taken,
-            failures
+            failures,
+            { actualMask: statusBarMask }
           );
           mark('closeMenu');
           await closeMenu(page, menu);
@@ -261,7 +277,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
         problems.push({ plugin: menu.plugin, problem });
         failures.push(`${menuShot(menu.plugin)}: ${problem}`);
         // The page may be stuck (hung menu, menu still open): reload and rebuild the fixed scene so later menus start clean.
-        const rebuildError = await reloadScene(page, testInfo);
+        const rebuildError = await reloadScene(page, testInfo, 'santa=1');
 
         if (rebuildError) {
           failures.push(`${menuShot(menu.plugin)}: scene rebuild failed (${rebuildError}); the remaining menus were not run`);

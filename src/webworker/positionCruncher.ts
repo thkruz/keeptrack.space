@@ -338,7 +338,7 @@ const handleObjDataMsg_ = (m: PositionCruncherIncomingMsg): void => {
     buildCacheEntry_(satData[i]);
   }
 
-  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? 0);
+  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? catalogSeqNum);
 
   if (m.data.isLowPerf) {
     isLowPerf = true;
@@ -441,6 +441,83 @@ const handleSatEditBatchMsg_ = (m: PositionCruncherIncomingMsg): void => {
   }
 };
 
+const handleSatelliteSelectedMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  const ids = m.data.satelliteSelected ?? [-1];
+
+  if (ids[0] === -1) {
+    isResetSatOverfly = true;
+  }
+};
+
+const handleSensorMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  sensors = (m.data.sensor ?? []).filter((s) => s).map((s) => new DetailedSensor(s));
+  isSensor = sensors.length > 0;
+  isSensors = sensors.length > 1;
+};
+
+const handleUpdateMarkersMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  if (m.data.fieldOfViewSetLength) {
+    fieldOfViewSetLength = m.data.fieldOfViewSetLength;
+  }
+
+  if (typeof m.data.markerMode !== 'undefined') {
+    markerMode = m.data.markerMode;
+  }
+};
+
+const handleSunlightViewMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  // Assign both states — the old truthy guard latched sunlight view on forever
+  if (typeof m.data.isSunlightView === 'boolean') {
+    isSunlightView = m.data.isSunlightView;
+  }
+};
+
+const handleNewMissileMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  const index = toCacheIndex(m.data.id, objCache.length);
+
+  if (index !== null) {
+    objCache[index] = <PosCruncherCachedObject>(<unknown>m.data);
+  }
+};
+
+/** CAMERA_DATA: stores the view-projection matrix and camera position for tiered visibility updates. */
+const handleCameraMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  if (m.data.vpMatrix) {
+    vpMatrix_ = m.data.vpMatrix;
+  }
+  if (m.data.camPosEci) {
+    camPosEci_ = m.data.camPosEci;
+  }
+  if (typeof m.data.isFrustumCullingEnabled === 'boolean') {
+    isFrustumCullingEnabled_ = m.data.isFrustumCullingEnabled;
+  }
+};
+
+/**
+ * Worker lifecycle state (see docs/worker-protocol.md). Derived from existing flags so the hot path pays nothing.
+ * AWAITING_CATALOG: no OBJ_DATA yet, nothing propagates. RUNNING: a catalog is loaded and cycles are scheduled.
+ * PAUSED: a catalog is loaded but the loop is parked (embed suspend).
+ */
+export type PosCruncherWorkerState = 'AWAITING_CATALOG' | 'RUNNING' | 'PAUSED';
+
+export const getWorkerState = (): PosCruncherWorkerState => {
+  if (!propagationRunning) {
+    return 'AWAITING_CATALOG';
+  }
+
+  return isPaused_ ? 'PAUSED' : 'RUNNING';
+};
+
+/**
+ * True when a message was tagged with a catalog sequence number older than the catalog the worker holds.
+ * Untagged messages (seqNum undefined) are always accepted for backwards compatibility.
+ */
+const isStaleMsg_ = (seqNum: number | undefined): boolean => typeof seqNum === 'number' && seqNum < catalogSeqNum;
+
+/** Messages that mutate per-object state of a specific catalog; a stale one must not touch the new catalog. */
+const isCatalogScopedEdit_ = (typ: PosCruncherMsgType): boolean =>
+  typ === PosCruncherMsgType.SAT_EDIT || typ === PosCruncherMsgType.SAT_EDIT_BATCH || typ === PosCruncherMsgType.NEW_MISSILE;
+
 export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
   if (isSgp4WasmBackendMsg(m.data)) {
     handleSgp4WasmBackendMsg(m.data);
@@ -448,89 +525,50 @@ export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
     return;
   }
 
-  switch (m.data.typ) {
-    case PosCruncherMsgType.OFFSET:
-      handleOffsetMsg_(m);
-
-      return;
-    case PosCruncherMsgType.PAUSE:
-      handlePauseMsg_(m);
-
-      return;
-    case PosCruncherMsgType.OBJ_DATA:
-      handleObjDataMsg_(m);
-      break;
-    case PosCruncherMsgType.SAT_EDIT:
-      handleSatEditMsg_(m);
-      break;
-    case PosCruncherMsgType.SAT_EDIT_BATCH:
-      handleSatEditBatchMsg_(m);
-      break;
-    case PosCruncherMsgType.NEW_MISSILE: {
-      const index = toCacheIndex(m.data.id, objCache.length);
-
-      if (index !== null) {
-        objCache[index] = <PosCruncherCachedObject>(<unknown>m.data);
-      }
-      break;
-    }
-    case PosCruncherMsgType.SATELLITE_SELECTED:
-      {
-        const ids = m.data.satelliteSelected ?? [-1];
-
-        if (ids[0] === -1) {
-          isResetSatOverfly = true;
-        }
-      }
-      break;
-    case PosCruncherMsgType.SENSOR:
-      sensors = (m.data.sensor ?? []).filter((s) => s).map((s) => new DetailedSensor(s));
-      isSensor = sensors.length > 0;
-      isSensors = sensors.length > 1;
-      break;
-    case PosCruncherMsgType.UPDATE_MARKERS:
-      if (m.data.fieldOfViewSetLength) {
-        fieldOfViewSetLength = m.data.fieldOfViewSetLength;
-      }
-
-      if (typeof m.data.markerMode !== 'undefined') {
-        markerMode = m.data.markerMode;
-      }
-
-      break;
-    case PosCruncherMsgType.SUNLIGHT_VIEW:
-      // Assign both states — the old truthy guard latched sunlight view on forever
-      if (typeof m.data.isSunlightView === 'boolean') {
-        isSunlightView = m.data.isSunlightView;
-      }
-      break;
-    case PosCruncherMsgType.CAMERA_DATA:
-      if (m.data.vpMatrix) {
-        vpMatrix_ = m.data.vpMatrix;
-      }
-      if (m.data.camPosEci) {
-        camPosEci_ = m.data.camPosEci;
-      }
-      if (typeof m.data.isFrustumCullingEnabled === 'boolean') {
-        isFrustumCullingEnabled_ = m.data.isFrustumCullingEnabled;
-      }
-
-      return;
-    default:
-      // NOTE: For debugging turn this on
-
-      // console.warn(`Unknown message typ: ${m.data.typ}`);
-
-      break;
+  // Out-of-order catalog (older than the one already loaded) or an edit aimed at a previous catalog: drop it.
+  if ((m.data.typ === PosCruncherMsgType.OBJ_DATA || isCatalogScopedEdit_(m.data.typ)) && isStaleMsg_(m.data.seqNum)) {
+    return;
   }
 
-  // Don't start before getting satData!
-  if (!propagationRunning && m.data.typ === PosCruncherMsgType.OBJ_DATA) {
-    len = -1; // propagteCruncher needs to start at -1 not 0
-    propagationLoop();
-    propagationRunning = true;
+  const type = m.data.typ;
+
+  if (typeof type !== 'number') {
+    return;
+  }
+  const handler = MESSAGE_HANDLERS_.get(type);
+
+  if (typeof handler === 'function') {
+    handler(m);
   }
 };
+
+/**
+ * OBJ_DATA: loads the catalog, then runs one cycle synchronously. Every catalog (first or swap) propagates with its
+ * OBJ_DATA. A swap used to wait for the already-pending timer, which left a window (up to a full interval) in which
+ * stale-sized arrays were posted. propagationLoop reschedules through scheduleNextPropagation_, which cancels the
+ * pending timer first, so exactly one loop survives.
+ */
+const handleCatalogMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  handleObjDataMsg_(m);
+  len = -1; // propagteCruncher needs to start at -1 not 0
+  propagationRunning = true;
+  propagationLoop();
+};
+
+/** Dispatch table (no per-message allocation). Types without an entry are ignored. */
+const MESSAGE_HANDLERS_ = new Map<number, (m: PositionCruncherIncomingMsg) => void>([
+  [PosCruncherMsgType.OFFSET, handleOffsetMsg_],
+  [PosCruncherMsgType.PAUSE, handlePauseMsg_],
+  [PosCruncherMsgType.OBJ_DATA, handleCatalogMsg_],
+  [PosCruncherMsgType.SAT_EDIT, handleSatEditMsg_],
+  [PosCruncherMsgType.SAT_EDIT_BATCH, handleSatEditBatchMsg_],
+  [PosCruncherMsgType.NEW_MISSILE, handleNewMissileMsg_],
+  [PosCruncherMsgType.SATELLITE_SELECTED, handleSatelliteSelectedMsg_],
+  [PosCruncherMsgType.SENSOR, handleSensorMsg_],
+  [PosCruncherMsgType.UPDATE_MARKERS, handleUpdateMarkersMsg_],
+  [PosCruncherMsgType.SUNLIGHT_VIEW, handleSunlightViewMsg_],
+  [PosCruncherMsgType.CAMERA_DATA, handleCameraMsg_],
+]);
 
 /**
  * Tests if a point is inside the view frustum by multiplying by the VP matrix
@@ -1001,6 +1039,7 @@ const markSatelliteAsBad_ = (i: number): void => {
 
   postMessage({
     badObjectId: i,
+    seqNum: catalogSeqNum,
   });
 
   satPos[i * 3] = 0;

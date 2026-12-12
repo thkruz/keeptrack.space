@@ -40,6 +40,8 @@ The simulation clock is managed by
 are propagated from orbital data for that clock time; they are not a stream of
 measured positions.
 
+The position cruncher worker's states, sequence numbers and message effects are documented in [worker-protocol.md](worker-protocol.md).
+
 ## Services, events, and plugins
 
 [`ServiceLocator`](../src/engine/core/service-locator.ts) provides access to shared

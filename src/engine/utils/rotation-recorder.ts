@@ -84,6 +84,7 @@ export function installRotationRecorder(canvas: HTMLElement, camera: { camYaw: n
   info.textContent = 'Choose a zoom label, then drag.';
   panel.append(info, results);
   document.body.append(panel);
+  window.dispatchEvent(new Event('rotation-recorder-ready'));
 
   function finish(keep: boolean): void {
     cancelAnimationFrame(raf);

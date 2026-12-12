@@ -6,6 +6,7 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  escapeHtml,
   FocusTarget,
   formatLocaleNumber,
   getEl,
@@ -46,6 +47,7 @@ const EL = {
   VMAG: 'sat-vmag',
   NEXT_PASS: 'sat-nextpass',
   REASON: 'sat-fov-reason',
+  OTHER_SENSORS: 'sat-other-sensors',
 };
 
 /** Rows whose jargon label gets a visible info circle (the key's hover tooltip alone is not discoverable). */
@@ -217,6 +219,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       `
         )
         .join('')}
+      <div id="${EL.OTHER_SENSORS}" class="sat-info-row" style="display: none; flex-direction: column;"></div>
       </div>
     `;
   }
@@ -817,6 +820,32 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     } else {
       this.updateSatTearrOutFov_(elements, sensorManagerInstance);
     }
+    SatInfoBoxSensor.updateOtherSensors_(obj, sensorManagerInstance, timeManagerInstance);
+  }
+
+  /** Text lines for the sensors after the first: "name: az / el / range (in view)". Empty with one sensor. */
+  static formatOtherSensorLines(tearrs: { objName?: string; az: number; el: number; rng: number; inView: boolean }[]): string[] {
+    return tearrs.slice(1).map((t) => `${t.objName ?? ''}: ${t.az.toFixed(1)}° / ${t.el.toFixed(1)}° / ${t.rng.toFixed(0)} km${t.inView ? '' : ` (${l('values.outOfFov')})`}`);
+  }
+
+  /** With several sensors selected, list the look angles from every sensor after the first (the first fills the rows above). */
+  private static updateOtherSensors_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager): void {
+    const container = getEl(EL.OTHER_SENSORS, true);
+
+    if (!container) {
+      return;
+    }
+    const sensors = sensorManagerInstance.currentSensors;
+
+    if (!(obj instanceof Satellite) || !sensors || sensors.length < 2) {
+      container.style.display = 'none';
+
+      return;
+    }
+    const lines = SatInfoBoxSensor.formatOtherSensorLines(SensorMath.getTearrAll(obj, sensors, timeManagerInstance.simulationTimeObj) as never);
+
+    container.style.display = 'flex';
+    writeHtmlIfChanged(container, lines.map((line) => `<div class="sat-info-value">${escapeHtml(line)}</div>`).join(''));
   }
 
   private updateSatTearrOutFov_(elements: SensorInfoElements, sensorManagerInstance: SensorManager) {

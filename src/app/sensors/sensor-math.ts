@@ -89,9 +89,20 @@ export class SensorMath {
    * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearData(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound = false): TearrData {
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
+    return SensorMath.getTearDataForSensor_(now, satrec, sensors[0], isRiseSetLookangles, isMaxElFound);
+  }
 
+  /**
+   * TEARR for every sensor, in the order given. `isMaxElFound` is tracked per sensor, so pass an array
+   * (one flag per sensor) or a single boolean applied to all.
+   */
+  static getTearDataAll(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound: boolean | boolean[] = false): TearrData[] {
+    return sensors.map((sensor, idx) =>
+      SensorMath.getTearDataForSensor_(now, satrec, sensor, isRiseSetLookangles, Array.isArray(isMaxElFound) ? (isMaxElFound[idx] ?? false) : isMaxElFound)
+    );
+  }
+
+  private static getTearDataForSensor_(now: Date, satrec: SatelliteRecord, sensor: DetailedSensor, isRiseSetLookangles: boolean, isMaxElFound: boolean): TearrData {
     const aer = SatMath.getRae(now, satrec, sensor);
     const isInFOV = SatMath.checkIsInView(sensor, aer);
 
@@ -229,15 +240,21 @@ export class SensorMath {
    * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
+    return SensorMath.getTearrAll(sat, sensors, propTime)[0];
+  }
+
+  /** TEARR (position plus look angles) from every selected sensor, in order. Always at least one entry. */
+  static getTearrAll(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData[] {
+    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const verified = sensorManagerInstance.verifySensors(sensors);
+
+    return verified.map((sensor) => SensorMath.getTearrForSensor_(sat, sensor, propTime));
+  }
+
+  private static getTearrForSensor_(sat: Satellite, sensor: DetailedSensor, propTime?: Date): TearrData {
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
     const tearr = <TearrData>{}; // Most current TEARR data that is set in satellite object and returned.
-
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
 
     // Set default timing settings. These will be changed to find look angles at different times in future.
     const now = typeof propTime !== 'undefined' ? propTime : timeManagerInstance.simulationTimeObj;
@@ -410,12 +427,18 @@ export class SensorMath {
   }
 
   static nextNpasses(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[] {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    return SensorMath.nextNpassesAll(sat, sensors, searchLength, interval, numPasses)[0] ?? [];
+  }
 
-    sensors = sensorManagerInstance.verifySensors(sensors);
-    // TODO: Instead of doing the first sensor this should return an array of TEARRs for all sensors.
-    const sensor = sensors[0];
+  /** Next N pass start times for every sensor, in the order given. Always at least one entry. */
+  static nextNpassesAll(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[][] {
+    const verified = ServiceLocator.getSensorManager().verifySensors(sensors);
+
+    return verified.map((sensor) => SensorMath.nextNpassesForSensor_(sat, sensor, searchLength, interval, numPasses));
+  }
+
+  private static nextNpassesForSensor_(sat: Satellite, sensor: DetailedSensor, searchLength: number, interval: number, numPasses: number): Date[] {
+    const timeManagerInstance = ServiceLocator.getTimeManager();
 
     // If length and interval not set try to use defaults
     searchLength = searchLength || 2;

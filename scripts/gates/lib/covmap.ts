@@ -8,7 +8,7 @@
  * foreground call) and packed into covmap.json by `packCovmap`.
  *
  * Packed form: per source file, segments [startLine, endLine, [testIndex...]] where every line in the segment is executed
- * by exactly that set of tests, plus the sha1 of the source text the map was built from (a changed file is stale).
+ * by exactly that set of tests, plus the SHA-256 digest of the source text the map was built from (a changed file is stale).
  * `select(file, lo, hi)` returns the tests that execute any line in lo..hi.
  */
 import { createHash } from 'node:crypto';
@@ -37,7 +37,7 @@ export interface PackedCovMap {
 }
 
 export function hashText(text: string): string {
-  return createHash('sha1').update(text).digest('hex');
+  return createHash('sha256').update(text).digest('hex');
 }
 
 export function encodeLines(lines: number[]): string {

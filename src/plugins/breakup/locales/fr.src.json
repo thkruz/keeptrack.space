@@ -5,7 +5,7 @@
       "title": "Menu Fragmentation",
       "sideMenuTitle": "Simulateur de fragmentation",
       "labels": {
-        "satelliteScc": "SCC# du satellite",
+        "satelliteScc": "ID NORAD du satellite",
         "initialSatelliteNumber": "Numéro de satellite initial",
         "pieces": "Fragments",
         "sourceSection": "Source",

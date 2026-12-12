@@ -27,7 +27,7 @@
         "apogeeKm": "遠地点 (km)",
         "perigeeKm": "近地点 (km)",
         "periodMin": "周期 (分)",
-        "scc": "衛星 SCC#",
+        "scc": "衛星 NORAD ID",
         "country": "国",
         "epochYear": "エポック年",
         "epochDay": "エポック日",

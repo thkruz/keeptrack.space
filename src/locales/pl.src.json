@@ -114,7 +114,7 @@
       "satProcessFailed": "Nie udało się przetworzyć satelity: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym sccNum (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
+      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym NORAD ID (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
       "noTleData": "Brak danych TLE do eksportu"
     },
     "CatalogManager": {

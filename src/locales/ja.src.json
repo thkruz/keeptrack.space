@@ -114,7 +114,7 @@
       "satProcessFailed": "衛星を処理できませんでした: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "このエクスポートには拡張 sccNum (7 桁以上) の衛星が {count} 件含まれています。TLE 形式の 3-7 列目は 5 文字しか入らないため、このファイルを再インポートすると正規の ID が失われます。拡張 ID を保持するには CSV/OMM エクスポートを使用してください。",
+      "extendedIdsInTle": "このエクスポートには拡張 NORAD ID (7 桁以上) の衛星が {count} 件含まれています。TLE 形式の 3-7 列目は 5 文字しか入らないため、このファイルを再インポートすると正規の ID が失われます。拡張 ID を保持するには CSV/OMM エクスポートを使用してください。",
       "noTleData": "エクスポートする TLE データがありません"
     },
     "CatalogManager": {

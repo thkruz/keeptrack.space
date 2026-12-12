@@ -5,7 +5,7 @@
       "title": "Меню руйнування",
       "sideMenuTitle": "Симулятор руйнування",
       "labels": {
-        "satelliteScc": "SCC# супутника",
+        "satelliteScc": "NORAD ID супутника",
         "initialSatelliteNumber": "Початковий номер супутника",
         "pieces": "Кількість уламків",
         "sourceSection": "Джерело",

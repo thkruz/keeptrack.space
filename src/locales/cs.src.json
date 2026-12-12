@@ -114,7 +114,7 @@
       "satProcessFailed": "Nepodařilo se zpracovat družici: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným sccNum (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
+      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným NORAD ID (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
       "noTleData": "Žádná data TLE k exportu"
     },
     "CatalogManager": {

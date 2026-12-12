@@ -5,7 +5,7 @@
       "title": "파편화 메뉴",
       "sideMenuTitle": "파편화 시뮬레이터",
       "labels": {
-        "satelliteScc": "위성 SCC#",
+        "satelliteScc": "위성 NORAD ID",
         "initialSatelliteNumber": "초기 위성 번호",
         "pieces": "조각 수",
         "sourceSection": "소스",

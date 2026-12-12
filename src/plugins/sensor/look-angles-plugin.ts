@@ -234,7 +234,12 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       return;
     }
-    const result = computeFraming(this.lastlooksArray_, input.startMs, input.lengthSec, this.isRiseSetOnly_ ? undefined : this.angleCalculationInterval_);
+    const result = computeFraming(
+      LookAnglesPlugin.firstSensorRows_(this.lastlooksArray_),
+      input.startMs,
+      input.lengthSec,
+      this.isRiseSetOnly_ ? undefined : this.angleCalculationInterval_
+    );
 
     out.textContent = describeFraming(result, {
       inFrame: l('framing.inFrame'),
@@ -242,6 +247,16 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       leaves: l('framing.leaves'),
       none: l('framing.none'),
     });
+  }
+
+  /**
+   * Framing is computed for the first selected sensor only: rows of several sensors interleave their rise and set
+   * edges, which would pair edges from different sensors. Rows are blocks per sensor, led by the first sensor's.
+   */
+  private static firstSensorRows_(looks: LookAngleData[]): LookAngleData[] {
+    const first = looks[0]?.objName;
+
+    return looks.filter((look) => look.objName === first);
   }
 
   /** Export rows. Numeric columns stay numbers (not toFixed strings) so the XLSX has number cells. */
@@ -259,14 +274,14 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       Azimuth: roundOrNull(look.az, 1),
       Elevation: roundOrNull(look.el, 1),
       Range: roundOrNull(look.rng, 1),
-      Sensor: looks.some((other) => other.objName !== look.objName) && look.objName ? look.objName : sensorDisplayName,
+      Sensor: look.objName || sensorDisplayName,
       sunlit: look.sunlit ?? '',
       opticalVisible: look.opticalVisible ?? '',
       'Exposure length (s)': '',
     }));
 
     if (framing) {
-      const result = computeFraming(looks, framing.startMs, framing.lengthSec);
+      const result = computeFraming(LookAnglesPlugin.firstSensorRows_(looks), framing.startMs, framing.lengthSec);
 
       rows.push({
         Time: dateFormat(new Date(framing.startMs).toISOString(), 'isoDateTime', false),
@@ -745,7 +760,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
+    const selectedSensors = keepTrackApi.getSensorManager().currentSensors ?? [];
+    const showOptical = selectedSensors.some((sensor) => SensorMath.isOpticalSensor(sensor));
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {
@@ -754,7 +770,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     const durations = LookAnglesPlugin.passDurations_(lookAngleData);
     // With more than one sensor selected, each row names the sensor it was computed for
-    const isMultiSensor = new Set(lookAngleData.map((look) => look.objName)).size > 1;
+    const isMultiSensor = selectedSensors.length > 1 || new Set(lookAngleData.map((look) => look.objName)).size > 1;
 
     lookAngleData.forEach((entry, idx) => {
       LookAnglesPlugin.populateSideMenuRow_({
@@ -879,7 +895,10 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     } else {
       LookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.sunlit, l('msgs.yes'), l('msgs.eclipsed'));
     }
-    if (showOptical) {
+    if (showOptical && typeof entry.opticalVisible === 'undefined') {
+      // A row from a non-optical sensor has no optical verdict
+      tr.insertCell().appendChild(document.createTextNode('-'));
+    } else if (showOptical) {
       LookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.opticalVisible === true, l('msgs.yes'), l('msgs.no'));
     }
   }

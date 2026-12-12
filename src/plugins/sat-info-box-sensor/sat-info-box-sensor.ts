@@ -828,6 +828,26 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     return tearrs.slice(1).map((t) => `${t.objName ?? ''}: ${t.az.toFixed(1)}° / ${t.el.toFixed(1)}° / ${t.rng.toFixed(0)} km${t.inView ? '' : ` (${l('values.outOfFov')})`}`);
   }
 
+  /** Per-sensor look angles for an OEM object, interpolated from its ephemeris at the given time. */
+  private static getOemTearrAll_(
+    obj: OemSatellite,
+    sensors: DetailedSensor[],
+    simTime: Date
+  ): { objName: string; az: number | null; el: number | null; rng: number | null; inView: boolean }[] {
+    return sensors.map((sensor) => {
+      const raw = obj.rae(sensor, simTime);
+      const rae = raw ? { az: raw.az ?? 0, el: raw.el ?? 0, rng: raw.rng ?? 0 } : ZERO_RAE;
+
+      return {
+        objName: sensor.objName,
+        az: rae.az as number,
+        el: rae.el as number,
+        rng: rae.rng as number,
+        inView: !!raw && sensor.isRaeInFov(rae.az as Degrees, rae.el as Degrees, rae.rng as Kilometers),
+      };
+    });
+  }
+
   /** With several sensors selected, list the look angles from every sensor after the first (the first fills the rows above). */
   private static updateOtherSensors_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager): void {
     const container = getEl(EL.OTHER_SENSORS, true);
@@ -837,12 +857,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
     const sensors = sensorManagerInstance.currentSensors;
 
-    if (!(obj instanceof Satellite) || !sensors || sensors.length < 2) {
+    if (!(obj instanceof Satellite || obj instanceof OemSatellite) || !sensors || sensors.length < 2) {
       container.style.display = 'none';
 
       return;
     }
-    const lines = SatInfoBoxSensor.formatOtherSensorLines(SensorMath.getTearrAll(obj, sensors, timeManagerInstance.simulationTimeObj) as never);
+    const simTime = timeManagerInstance.simulationTimeObj;
+    const tearrs = obj instanceof OemSatellite ? SatInfoBoxSensor.getOemTearrAll_(obj, sensors, simTime) : SensorMath.getTearrAll(obj, sensors, simTime);
+    const lines = SatInfoBoxSensor.formatOtherSensorLines(tearrs as never);
 
     container.style.display = 'flex';
     writeHtmlIfChanged(container, lines.map((line) => `<div class="sat-info-value">${escapeHtml(line)}</div>`).join(''));

@@ -187,13 +187,31 @@ describe('SatInfoBox selectSat_ and search box offset', () => {
       expect(bottom()).toBe('240px');
     });
 
-    it('uses the content rect when no border box size is given, and the last entry', () => {
+    it('uses the full border box height (not the content rect) when no border box size is given, and the last entry', () => {
       ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
       (SatInfoBox as any).observeBoxHeight_();
 
-      cb!([{ contentRect: { height: 10 } }, { contentRect: { height: 75 } }]);
+      const target = (h: number) => ({ getBoundingClientRect: () => ({ height: h }) });
 
-      expect(bottom()).toBe('75px');
+      cb!([
+        { contentRect: { height: 10 }, target: target(20) },
+        { contentRect: { height: 75 }, target: target(123) },
+      ]);
+
+      expect(bottom()).toBe('123px');
+    });
+
+    it('keeps the search box offset at zero when a 0-height report follows deselection', () => {
+      ServiceLocator.getUiManager().searchManager.isResultsOpen = true;
+      document.documentElement.style.setProperty('--bottom-menu-top', '30');
+      (SatInfoBox as any).observeBoxHeight_();
+      // What the selectionCleared handler does to the offset.
+      SatInfoBox.setSearchBoxBottom('0px');
+      expect(bottom()).toBe('0px');
+
+      cb!([{ borderBoxSize: [{ blockSize: 0 }], contentRect: { height: 0 }, target: {} }]);
+
+      expect(bottom()).toBe('0px');
     });
 
     it('disconnects the previous observer when called again', () => {

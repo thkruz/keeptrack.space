@@ -838,7 +838,16 @@ export class SatInfoBox extends KeepTrackPlugin {
     SatInfoBox.boxResizeObserver_ = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
 
-      SatInfoBox.observedBoxHeight_ = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      // contentRect excludes padding and border (phone bottom border), so the fallback reads the full border box.
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+
+      SatInfoBox.observedBoxHeight_ = height;
+      if (height <= 0) {
+        // The box is hidden (e.g. after deselection): keep the reset offset instead of re-syncing over it with the bottom menu top.
+        SatInfoBox.setSearchBoxBottom('0px');
+
+        return;
+      }
       SatInfoBox.syncSearchBoxBottom_();
     });
     SatInfoBox.boxResizeObserver_.observe(box);

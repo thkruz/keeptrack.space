@@ -338,7 +338,7 @@ const handleObjDataMsg_ = (m: PositionCruncherIncomingMsg): void => {
     buildCacheEntry_(satData[i]);
   }
 
-  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? 0);
+  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? catalogSeqNum);
 
   if (m.data.isLowPerf) {
     isLowPerf = true;
@@ -530,7 +530,7 @@ export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
     return;
   }
 
-  MESSAGE_HANDLERS_[m.data.typ]?.(m);
+  MESSAGE_HANDLERS_.get(m.data.typ)?.(m);
 };
 
 /**
@@ -547,19 +547,19 @@ const handleCatalogMsg_ = (m: PositionCruncherIncomingMsg): void => {
 };
 
 /** Dispatch table (no per-message allocation). Types without an entry are ignored. */
-const MESSAGE_HANDLERS_: Partial<Record<number, (m: PositionCruncherIncomingMsg) => void>> = {
-  [PosCruncherMsgType.OFFSET]: handleOffsetMsg_,
-  [PosCruncherMsgType.PAUSE]: handlePauseMsg_,
-  [PosCruncherMsgType.OBJ_DATA]: handleCatalogMsg_,
-  [PosCruncherMsgType.SAT_EDIT]: handleSatEditMsg_,
-  [PosCruncherMsgType.SAT_EDIT_BATCH]: handleSatEditBatchMsg_,
-  [PosCruncherMsgType.NEW_MISSILE]: handleNewMissileMsg_,
-  [PosCruncherMsgType.SATELLITE_SELECTED]: handleSatelliteSelectedMsg_,
-  [PosCruncherMsgType.SENSOR]: handleSensorMsg_,
-  [PosCruncherMsgType.UPDATE_MARKERS]: handleUpdateMarkersMsg_,
-  [PosCruncherMsgType.SUNLIGHT_VIEW]: handleSunlightViewMsg_,
-  [PosCruncherMsgType.CAMERA_DATA]: handleCameraMsg_,
-};
+const MESSAGE_HANDLERS_ = new Map<number, (m: PositionCruncherIncomingMsg) => void>([
+  [PosCruncherMsgType.OFFSET, handleOffsetMsg_],
+  [PosCruncherMsgType.PAUSE, handlePauseMsg_],
+  [PosCruncherMsgType.OBJ_DATA, handleCatalogMsg_],
+  [PosCruncherMsgType.SAT_EDIT, handleSatEditMsg_],
+  [PosCruncherMsgType.SAT_EDIT_BATCH, handleSatEditBatchMsg_],
+  [PosCruncherMsgType.NEW_MISSILE, handleNewMissileMsg_],
+  [PosCruncherMsgType.SATELLITE_SELECTED, handleSatelliteSelectedMsg_],
+  [PosCruncherMsgType.SENSOR, handleSensorMsg_],
+  [PosCruncherMsgType.UPDATE_MARKERS, handleUpdateMarkersMsg_],
+  [PosCruncherMsgType.SUNLIGHT_VIEW, handleSunlightViewMsg_],
+  [PosCruncherMsgType.CAMERA_DATA, handleCameraMsg_],
+]);
 
 /**
  * Tests if a point is inside the view frustum by multiplying by the VP matrix

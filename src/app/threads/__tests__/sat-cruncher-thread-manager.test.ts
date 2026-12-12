@@ -1,8 +1,12 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
+import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { lastMsg, makeThreadManager } from '@test/environment/worker-stub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SatCruncherThreadManager } from '../sat-cruncher-thread-manager';
+
+const TLE1 = '1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927';
+const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537';
 
 const makeMgr = () => makeThreadManager(() => new SatCruncherThreadManager([]));
 
@@ -203,17 +207,19 @@ describe('SatCruncherThreadManager', () => {
       });
 
       it('drops a stale badObjectId so an old index cannot deactivate a satellite in the new catalog', () => {
-        const { mgr, objectCache, deliver, updateCruncherBuffers } = setup();
-        const sat = { active: true };
+        const { mgr, objectCache, deliver } = setup();
+        const sat = new Satellite({ id: 3, tle1: TLE1 as TleLine1, tle2: TLE2 as TleLine2 });
 
         objectCache[3] = sat;
         mgr.sendCatalogData('old', 1);
         mgr.sendCatalogData('new', 1);
 
         deliver({ badObjectId: 3, seqNum: 1 });
-
         expect(sat.active).toBe(true);
-        expect(updateCruncherBuffers).not.toHaveBeenCalled();
+
+        // Control: the same message at the current sequence does deactivate it.
+        deliver({ badObjectId: 3, seqNum: 2 });
+        expect(sat.active).toBe(false);
       });
 
       it('tags edits and missiles with the current catalog sequence number', () => {

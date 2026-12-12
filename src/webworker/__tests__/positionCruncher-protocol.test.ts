@@ -1,4 +1,5 @@
 import { getWorkerState, isPropagationScheduled, onmessageProcessing, PositionCruncherIncomingMsg } from '@app/webworker/positionCruncher';
+import { Sgp4 } from '@ootk/src/main';
 import { vi } from 'vitest';
 
 // PosCruncherMsgType is a const enum (erased); use literal values.
@@ -216,10 +217,19 @@ describe('positionCruncher protocol (catalog swap races)', () => {
       expect(posted.at(-1)!.satInSun).toHaveLength(1);
 
       posted = [];
-      send(catalog(22));
+      send({
+        typ: MSG.OBJ_DATA,
+        dat: JSON.stringify([
+          { tle1: TLE1, tle2: TLE2, active: true },
+          { tle1: TLE1, tle2: TLE2_MOVED, active: true },
+          { tle1: TLE1, tle2: TLE2, active: true },
+        ]),
+        fieldOfViewSetLength: 0,
+        seqNum: 22,
+      });
 
       expect(posted[0].seqNum).toBe(22);
-      expect(posted[0].satInSun).toHaveLength(1);
+      expect(posted[0].satInSun).toHaveLength(3);
       send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: false });
     });
 
@@ -246,5 +256,36 @@ describe('positionCruncher protocol (catalog swap races)', () => {
 
       expect(cycleAtFixedTime()).toEqual(original);
     });
+  });
+
+  it('keeps the last tagged sequence when an untagged catalog is accepted, so older edits and catalogs stay stale', () => {
+    send(catalog(200));
+    send(catalog(undefined));
+    posted = [];
+
+    send(catalog(199, TLE2_MOVED));
+    expect(posted).toHaveLength(0);
+
+    const original = cycleAtFixedTime().slice();
+
+    send({ typ: MSG.SAT_EDIT, id: 0, tle1: TLE1, tle2: TLE2_MOVED, active: true, seqNum: 199 });
+    expect(cycleAtFixedTime()).toEqual(original);
+    expect(posted.every((p) => p.seqNum === 200)).toBe(true);
+  });
+
+  it('tags the badObjectId it emits with the loaded catalog sequence, including after a swap', () => {
+    const impossibleOrbit = { position: { x: 1, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } };
+    const spy = vi.spyOn(Sgp4, 'propagate').mockReturnValue(impossibleOrbit as never);
+
+    try {
+      send(catalog(300));
+      expect(posted.filter((p) => p.badObjectId !== undefined).map((p) => p.seqNum)).toEqual([300]);
+
+      posted = [];
+      send(catalog(301));
+      expect(posted.filter((p) => p.badObjectId !== undefined).map((p) => p.seqNum)).toEqual([301]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -6,6 +6,12 @@ const MSG = {
   OBJ_DATA: 0,
   OFFSET: 1,
   SAT_EDIT: 2,
+  NEW_MISSILE: 3,
+  SENSOR: 4,
+  UPDATE_MARKERS: 5,
+  SUNLIGHT_VIEW: 6,
+  SATELLITE_SELECTED: 7,
+  CAMERA_DATA: 8,
   SAT_EDIT_BATCH: 9,
   PAUSE: 10,
 } as const;
@@ -15,7 +21,7 @@ const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563
 // Same orbit with a different mean anomaly: propagates to a clearly different position.
 const TLE2_MOVED = '2 25544  51.6416 247.4627 0006703 130.5360 125.0288 15.72125391563537';
 
-type Posted = { satPos?: Float32Array; seqNum?: number; badObjectId?: number };
+type Posted = { satPos?: Float32Array; satInView?: Int8Array; satInSun?: Int8Array; seqNum?: number; badObjectId?: number };
 
 const send = (data: Record<string, unknown>) => onmessageProcessing({ data } as unknown as PositionCruncherIncomingMsg);
 const catalog = (seqNum?: number, tle2 = TLE2) => ({
@@ -181,5 +187,64 @@ describe('positionCruncher protocol (catalog swap races)', () => {
     expect(posted[0].seqNum).toBe(15);
     vi.advanceTimersByTime(1);
     expect(posted).toHaveLength(1);
+  });
+
+  describe('observer and display messages survive a swap and never corrupt output', () => {
+    it('SENSOR toggles the satInView array and SUNLIGHT_VIEW the satInSun array; non-boolean sunlight is ignored', () => {
+      send(catalog(20));
+      cycleAtFixedTime();
+      expect(posted.at(-1)!.satInView).toHaveLength(0);
+      expect(posted.at(-1)!.satInSun).toHaveLength(0);
+
+      send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: true });
+      send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: 'yes' });
+      send({ typ: MSG.SENSOR, sensor: [undefined] });
+      cycleAtFixedTime();
+      expect(posted.at(-1)!.satInSun).toHaveLength(1);
+      expect(posted.at(-1)!.satInView).toHaveLength(0);
+
+      send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: false });
+      send({ typ: MSG.SENSOR });
+      cycleAtFixedTime();
+      expect(posted.at(-1)!.satInSun).toHaveLength(0);
+    });
+
+    it('keeps sunlight view across a catalog swap and re-sizes the flag array to the new catalog', () => {
+      send(catalog(21));
+      send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: true });
+      cycleAtFixedTime();
+      expect(posted.at(-1)!.satInSun).toHaveLength(1);
+
+      posted = [];
+      send(catalog(22));
+
+      expect(posted[0].seqNum).toBe(22);
+      expect(posted[0].satInSun).toHaveLength(1);
+      send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: false });
+    });
+
+    it('UPDATE_MARKERS, SATELLITE_SELECTED, CAMERA_DATA and an unknown type leave positions unchanged', () => {
+      send(catalog(23));
+      const original = cycleAtFixedTime().slice();
+
+      send({ typ: MSG.UPDATE_MARKERS, fieldOfViewSetLength: 0, markerMode: 0 });
+      send({ typ: MSG.UPDATE_MARKERS });
+      send({ typ: MSG.SATELLITE_SELECTED, satelliteSelected: [-1] });
+      send({ typ: MSG.SATELLITE_SELECTED });
+      send({ typ: MSG.CAMERA_DATA, vpMatrix: new Float32Array(16), camPosEci: new Float32Array(3), isFrustumCullingEnabled: false });
+      send({ typ: 999 });
+
+      expect(cycleAtFixedTime()).toEqual(original);
+    });
+
+    it('NEW_MISSILE for an id outside the catalog is ignored; a stale one is dropped before it is looked at', () => {
+      send(catalog(24));
+      const original = cycleAtFixedTime().slice();
+
+      send({ typ: MSG.NEW_MISSILE, id: 9000, active: true, latList: [], lonList: [], altList: [], startTime: 0, seqNum: 24 });
+      send({ typ: MSG.NEW_MISSILE, id: 0, active: true, latList: [], lonList: [], altList: [], startTime: 0, seqNum: 23 });
+
+      expect(cycleAtFixedTime()).toEqual(original);
+    });
   });
 });

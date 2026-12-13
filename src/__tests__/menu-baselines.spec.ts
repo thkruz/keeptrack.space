@@ -335,12 +335,15 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       'chrome-infobox',
       // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
       () =>
-        page
-          .locator('#sat-infobox')
-          .screenshot({ ...shotOptions, mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')] }),
+        page.locator('#sat-infobox').screenshot({
+          ...shotOptions,
+          style: menuShotStyle,
+          mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')],
+        }),
       flaky,
       taken,
-      failures
+      failures,
+      { actualMask: statusBarMask }
     ).catch((e: Error) => {
       failures.push(`chrome-infobox: error ${e.message.split('\n')[0]}`);
     });

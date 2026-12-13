@@ -1,0 +1,29 @@
+/*
+ * Satellite Timeline menu styles. The settings secondary menu opts into the
+ * shared v13 card system (.kt-ui-v13 + kt-section/kt-field-row); see
+ * the host v13 menu styles. Only the dense-form fixes for the stacked
+ * settings fields need plugin-specific styling.
+ */
+
+/* 1. Stacked-field headroom: the settings card stacks four labelled fields, so
+ *    the floating "active" labels collide with the row above without extra top
+ *    margin. The first row only needs the section-label gap. */
+#pass-timeline-menu-secondary .kt-field-row .input-field.col { margin-top: 20px; }
+#pass-timeline-menu-secondary .kt-section-label + .kt-field-row .input-field.col { margin-top: 8px; }
+
+/* 3. Focus indication: swap the app-wide :focus-visible outline (which overlaps
+ *    the floating label) for KeepTrack's underline. */
+#pass-timeline-menu-secondary .input-field input:focus {
+  border-bottom-color: var(--color-primary) !important;
+  box-shadow: 0 1px 0 0 var(--color-primary);
+}
+
+#pass-timeline-menu-secondary .input-field input:focus-visible { outline: none; }
+
+/* Settings panel stacking (same fix as Sensor Timeline): the global rule puts secondary panels at z-index 4, under
+ * this full-width timeline (z-index 5), and the panel opens at x 0 under the drawer rail. Lift it above the timeline
+ * and start it at the rail's right edge so mouse clicks reach it. */
+#pass-timeline-menu-secondary.side-menu-parent {
+  z-index: 6 !important;
+  left: var(--drawer-offset, 0px) !important;
+}

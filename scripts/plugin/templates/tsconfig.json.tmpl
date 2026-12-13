@@ -17,9 +17,11 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "newLine": "LF",
+    "types": ["node", "vitest/globals"],
     "baseUrl": ".",
     "paths": {
       "@keeptrack/plugin-api": ["../keeptrack.space/src/plugin-api/index.ts", ".keeptrack-space/src/plugin-api/index.ts"],
+      "@keeptrack/plugin-api/internal": ["../keeptrack.space/src/plugin-api/internal.ts", ".keeptrack-space/src/plugin-api/internal.ts"],
       "@keeptrack/plugin-api/testing": ["../keeptrack.space/src/plugin-api/testing.ts", ".keeptrack-space/src/plugin-api/testing.ts"],
       "@keeptrack/plugin-api/catalog": ["../keeptrack.space/src/plugin-api/catalog.ts", ".keeptrack-space/src/plugin-api/catalog.ts"],
       "@keeptrack/plugin-api/analysis": ["../keeptrack.space/src/plugin-api/analysis.ts", ".keeptrack-space/src/plugin-api/analysis.ts"],
@@ -33,5 +35,12 @@
       "@test/*": ["../keeptrack.space/test/*", ".keeptrack-space/test/*"]
     }
   },
-  "include": ["src/**/*.ts", "__tests__/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "__tests__/**/*.ts",
+    "../keeptrack.space/src/global.d.ts",
+    "../keeptrack.space/src/engine/types/declaration.d.ts",
+    ".keeptrack-space/src/global.d.ts",
+    ".keeptrack-space/src/engine/types/declaration.d.ts"
+  ]
 }

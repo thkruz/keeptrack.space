@@ -124,6 +124,9 @@ jobs:
           pnpm run generate-t7e
           echo "Running Type Check..."
           pnpm run typecheck
+          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
+          pnpm run typecheck:examples
+          pnpm run typecheck:plugin-api
           echo '### Type Check Passed' >> $GITHUB_STEP_SUMMARY
   unit-coverage:
     name: Combined unit coverage
@@ -244,6 +247,9 @@ jobs:
           pnpm run generate-t7e
           echo "Running Type Check (OSS)..."
           pnpm run typecheck
+          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
+          pnpm run typecheck:examples
+          pnpm run typecheck:plugin-api
           echo '### Type Check (OSS) Passed' >> $GITHUB_STEP_SUMMARY
   build:
     needs: [lint-and-test, lint-and-test-oss, unit-coverage]

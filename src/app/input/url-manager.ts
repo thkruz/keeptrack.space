@@ -143,6 +143,15 @@ export abstract class UrlManager {
       queryStr = queryStr.split('?')[1]; // Remove any query string after the hash
     }
 
+    // The settingsManagerOverride value is JSON, so its double quotes are part of the value, not quote
+    // delimiters. Take it out before the quote-aware encoding below, which would drop every %22, and put it
+    // back untouched (a browser encodes the JSON's quotes as %22 and Settings decodes the value).
+    const overrideMatch = /(?:^|&)(settingsManagerOverride=[^&]*)/u.exec(queryStr);
+
+    if (overrideMatch) {
+      queryStr = queryStr.replace(overrideMatch[0], '').replace(/^&/u, '');
+    }
+
     // Normalize "smart"/curly quotes (U+2018/U+2019/U+201C/U+201D) to a straight
     // double quote. Browsers and rich-text editors often substitute these when a
     // user pastes a quoted URL, and a mismatched pair (e.g. a curly opening quote
@@ -160,7 +169,12 @@ export abstract class UrlManager {
         return encodeURIComponent(item);
       })
       .join('')
-      .split('&');
+      .split('&')
+      .filter((param) => !overrideMatch || param !== '');
+
+    if (overrideMatch) {
+      params.push(overrideMatch[1]);
+    }
 
     return params;
   }

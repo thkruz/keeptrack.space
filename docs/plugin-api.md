@@ -101,7 +101,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
 `SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,
 `ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
-`hideEl`, `setInnerHtml`, `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
+`hideEl`, `setInnerHtml`, `readPositiveNumberInput` (validate a numeric settings field), `shake` (shake an element to refuse a click), `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
@@ -164,6 +164,14 @@ never import `@test/*`:
 - `standardPluginSuite(Plugin, configKey)`, `standardPluginSmokeSuite(...)`,
   `standardPluginMenuButtonTests(...)`: the lifecycle and drawer-icon tests every built-in plugin runs.
 - `websiteInit(plugin)`: boot a minimal engine, init the plugin, and emit the UI lifecycle events.
+- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, so the test can register it without
+  importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered
+  instance with `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))`. Ids available: `SelectSatManager`,
+  `WatchlistPlugin` (more on request). A plugin with a required dependency must register it, or `init()` throws
+  "depends on SelectSatManager".
+
+The sample catalog is `keepTrackApi.getCatalogManager().objectCache` (two satellites); `getSats()` is empty in the
+test environment.
 
 ```ts
 import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';

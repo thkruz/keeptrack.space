@@ -34,7 +34,7 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
-| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only) |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `builtInPlugin(id)` for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 
 Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"
@@ -86,7 +86,8 @@ they return is stable. Treat them as experimental.
   `SensorSurvFence`, `SettingsMenuPlugin`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`,
   `WatchlistPlugin`. Builds with the Pro plugins add `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin` and
   `UserAccountPlugin`; a plugin that uses one of those should list it in `optionalDependencies_`.
-- To make your own plugin available to other plugins, add its id through the public facade:
+- To make your own plugin available to other plugins, add its id through the public facade (built-in plugins use the
+  same specifier, so all ids end up in one interface):
 
 ```ts
 declare module '@keeptrack/plugin-api' {
@@ -113,8 +114,16 @@ On `KeepTrackPlugin` (and `TopMenuPlugin`):
   `onSecondaryMenuClose()`, `getContextMenuConfig()`, `onContextMenuAction()`, `onContextMenuOpen()`,
   `getHelpConfig()`, `onFormSubmit()`, `onDownload()`, `getKeyboardShortcuts()`, `getCommandPaletteCommands()`,
   `getStatusBarItems()`, `getSettingsContribution()`, `getSettingsContributions()`.
+- `onBottomIconClick()` runs only through the `bottomIconCallback` field. Keep the bridge the scaffold writes,
+  `bottomIconCallback = (): void => { this.onBottomIconClick(); };`; without it the menu opens but your click code
+  never runs.
 - Icon state: `showBottomIcon()`, `hideBottomIcon()`, `setBottomIconToSelected()`, `setBottomIconToUnselected()`,
-  `shakeBottomIcon()`, `getDisabledReason()`, and the `iconPlacement`, `utilityGroup`, `bottomIconOrder` fields.
+  `setBottomIconToEnabled()`, `setBottomIconToDisabled()` (both overridable), `shakeBottomIcon()`, `getDisabledReason()`,
+  `bottomMenuClicked()` (open or close the menu as a click would; the scaffold's command palette entry calls it),
+  the read-only `isMenuButtonActive` and `bottomIconElementName`, and the `iconPlacement`, `utilityGroup`,
+  `bottomIconOrder` fields.
+- Sensor gating: set `isRequireSensorSelected = true` to keep the icon disabled until a sensor is chosen, and call
+  `verifySensorSelected(isMakeToast?)` before work that needs one.
 
 ### Other stable parts
 

@@ -10,6 +10,8 @@ what you have to change and in what order.
 2. Replace the removed APIs (table below).
 3. Replace imports of other plugins with `dependencies_` and `requirePlugin_`.
 4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+   If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
+   handler moves into `onBottomIconClick()`, which runs only through that bridge.
 5. Run `npm run plugin -- doctor <name>`. It lists each import that is still outside the facade and
    suggests the replacement.
 6. Run `npm run plugin -- test <name>`.
@@ -152,7 +154,16 @@ export class MyPlugin extends KeepTrackPlugin {
 
 - Import another plugin's types with `import type` only. A value import bundles that plugin into yours.
 - Look up optional plugins when you use them. Do not cache the result in `init()`.
-- Test your plugin with each optional dependency absent.
+- Test your plugin with each optional dependency absent and present. In tests, register built-in dependencies with
+  `builtInPlugin(id)` from `@keeptrack/plugin-api/testing`, for example
+  `setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')])`; leave an optional one
+  out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
+- To try the absent case in the app, turn the built-in plugin off with a settings override, either
+  `core: { plugins: { WatchlistPlugin: { enabled: false } } }` in `settings/settingsOverride.js` (the file's comments
+  show the format) or the URL parameter
+  `?settingsManagerOverride={"plugins":{"WatchlistPlugin":{"enabled":false}}}` (URL-encoded).
+- List required built-in plugins in the manifest too: `plugins[].dependencies` in `keeptrack-plugin.json` takes their
+  config keys (for example `["SelectSatManager"]`) so `npm run plugin -- dev` loads them with yours.
 - Required dependencies load first. An optional dependency loads before yours when it is present.
 
 An id is the plugin's stable `id` string, which is not always its class name. Ids registered in v14 are: `SelectSatManager`, `SatInfoBox`, `SensorInfoPlugin`, `SensorFov`, `SensorSurvFence`, `SettingsMenuPlugin`, `ScenarioManagementPlugin`, `PlanetsMenuPlugin`, `SatConstellations`, `DebrisScreening`, `GraticuleToggle`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`, `WatchlistPlugin`, and in Pro `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin`, `UserAccountPlugin`. The set grows as built-in plugins move to this pattern. Search the `declare module` blocks (`git grep "interface PluginApiMap"`) on your target version.

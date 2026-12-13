@@ -14,7 +14,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  ServiceLocator,
   saveXlsx,
   showLoading,
   TimeManager,
@@ -27,6 +26,7 @@ import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite

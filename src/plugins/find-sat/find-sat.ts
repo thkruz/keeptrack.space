@@ -22,7 +22,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  ServiceLocator,
   setMaterialSelectItems,
   showLoading,
   syncMaterialSelect,
@@ -34,6 +33,7 @@ import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
 import './find-sat.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {
   DecayedPredicate,

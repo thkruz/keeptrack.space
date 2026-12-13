@@ -1,4 +1,4 @@
-import { errorManagerInstance, getEl, LogLevel, OfflineIconBehavior, SatSelection, ServiceLocator, settingsManager } from '@keeptrack/plugin-api';
+import { errorManagerInstance, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection, settingsManager } from '@keeptrack/plugin-api';
 import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
@@ -186,7 +186,7 @@ describe('MostTracked fetching and rendering', () => {
     plugin = new MostTracked();
     websiteInit(plugin);
     // The app indexes catalog numbers in canonical form (no leading zeros); the shared fixture still uses '00005'.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0 };
+    keepTrackApi.getCatalogManager().sccIndex = { 5: 0 };
     settingsManager.isEmbedMode = false;
     settingsManager.offlineMode = false;
     fetchMock = vi.fn().mockResolvedValue(okResponse(payload));
@@ -221,7 +221,7 @@ describe('MostTracked fetching and rendering', () => {
 
   it('names attached station modules instead of showing a second host row (#459)', async () => {
     // 49044 (Nauka) is merged into the ISS (25544); map the ISS to the test object.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
+    keepTrackApi.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
     fetchMock.mockResolvedValue(okResponse({ top: [{ rank: 1, norad_cat_id: '49044', count: 4, users: 2 }], trending: [] }));
     const selectSat = vi.fn();
 
@@ -251,7 +251,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('writes catalog text with textContent, never as HTML', async () => {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const original = catalogManager.getObject.bind(catalogManager);
 
     vi.spyOn(catalogManager, 'getObject').mockImplementation((id) => {
@@ -329,7 +329,7 @@ describe('MostTracked fetching and rendering', () => {
 
   it('makes the menu unavailable without a toast on 503, then recovers', async () => {
     vi.useFakeTimers();
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
 
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({ error: 'Usage data unavailable' }) });
     await internals(plugin).fetchData_();
@@ -349,7 +349,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not toast a failure even with LOG output on (the localhost default)', async () => {
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     errorManagerInstance.setLogLevel(LogLevel.LOG);

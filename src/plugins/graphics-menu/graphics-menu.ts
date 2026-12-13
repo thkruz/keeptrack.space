@@ -19,13 +19,13 @@ import {
   keepTrackApi,
   MenuMode,
   OrbitalSettings,
-  PluginRegistry,
   SettingsManager,
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
 
 /**

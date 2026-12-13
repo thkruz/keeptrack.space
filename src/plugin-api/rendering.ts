@@ -2,7 +2,8 @@
  * `@keeptrack/plugin-api/rendering`: WebGL building blocks for plugins that draw (EXPERIMENTAL).
  *
  * Re-exports of the engine's rendering modules (`Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`,
- * `CustomMesh`, the line classes, celestial bodies, shaders and GLSL snippets, `WebWorkerThreadManager`), so
+ * `CustomMesh`, the line classes, celestial bodies, shaders and GLSL snippets, `WebWorkerThreadManager`, gl-matrix
+ * `mat4` / `vec3`), so
  * `instanceof` and module state stay identical to the app's own. These APIs track the renderer and may change in
  * a minor release: pin an app version if you depend on them.
  *
@@ -97,3 +98,10 @@ export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
 export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
+/**
+ * The engine's matrix and vector maths (gl-matrix 3). `CustomMesh` subclasses own a `mvMatrix_: mat4` and a
+ * `Mesh`'s `geometry.localMvMatrix` is a `mat4`; plugins may not import gl-matrix directly, so transform them with
+ * these (e.g. `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)`, which replaces the removed
+ * `BufferGeometry.lookAt()`). `mat4` and `vec3` are both the function namespaces and the array types.
+ */
+export { mat4, vec3 } from 'gl-matrix';

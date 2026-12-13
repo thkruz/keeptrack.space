@@ -29,11 +29,11 @@
     },
     "engine": {
       "type": "string",
-      "description": "semver range of compatible KeepTrack host versions, e.g. \">=13.0.0 <14.0.0\"."
+      "description": "semver range of compatible KeepTrack host versions, e.g. \">=14.0.0 <15.0.0\"."
     },
     "pluginApi": {
       "type": "string",
-      "description": "Optional semver range of the @keeptrack/plugin-api facade the plugin imports from, e.g. \"^1.0.0\". `plugin add`/`update` refuse a host whose PLUGIN_API_VERSION is outside it (unless --force); `plugin doctor` reports it."
+      "description": "Optional semver range of the @keeptrack/plugin-api facade the plugin imports from, e.g. \"^2.0.0\". `plugin add`/`update` refuse a host whose PLUGIN_API_VERSION is outside it (unless --force); `plugin doctor` reports it."
     },
     "plugins": {
       "type": "array",

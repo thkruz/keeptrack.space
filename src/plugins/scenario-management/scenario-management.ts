@@ -19,8 +19,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 export type { ScenarioData };
 

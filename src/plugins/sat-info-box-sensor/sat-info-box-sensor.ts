@@ -18,7 +18,6 @@ import {
   keepTrackApi,
   requestIdleWrite,
   SatSelection,
-  ServiceLocator,
   showEl,
   type TimeManager,
   ToastMsgType,
@@ -28,6 +27,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, RfSensor, type SensorManager } from '@keeptrack/plugin-api/catalog';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import { missileManager } from '../missile/missile-manager';
 

@@ -15,10 +15,16 @@
  * Exports are grouped by the module they come from (Biome keeps re-exports
  * sorted by source). Each specifier carries its own doc comment.
  *
+ * First-party-only names (PluginRegistry, ServiceLocator, the full keepTrackApi type) live in
+ * `@keeptrack/plugin-api/internal`, which the community import policy rejects. What is and is not a
+ * contract: docs/plugin-api-compatibility.md.
+ *
  * Docs: docs/plugin-api.md
  *
  * @packageDocumentation
  */
+
+import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
 
 /** URL parameter manager. */
 export { UrlManager } from '@app/app/input/url-manager';
@@ -97,14 +103,7 @@ export {
   KeyboardShortcutRegistry,
   type RegisteredShortcut,
 } from '@app/engine/core/keyboard-shortcut-registry';
-/** Registries. */
-export {
-  /** Loaded-plugin registry (`PluginRegistry.getPlugin(...)`). */
-  PluginRegistry,
-} from '@app/engine/core/plugin-registry';
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
-/** Engine service locator (prefer keepTrackApi getters). */
-export { ServiceLocator } from '@app/engine/core/service-locator';
 /** Shortcut override helpers. */
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 /** Time manager class (statics and types). */
@@ -417,17 +416,6 @@ export { extractTarEntry } from '@app/engine/utils/tar';
 export { triggerSubmit } from '@app/engine/utils/trigger-submit';
 /** Truncate text. */
 export { truncateString } from '@app/engine/utils/truncate-string';
-/** The service entry point. */
-export {
-  /** Type of `keepTrackApi`. */
-  type KeepTrackApi,
-  /**
-   * Toast, event-bus shortcuts, plugin lookup (`getPlugin`), and getters for the app's managers
-   * (`getCatalogManager()`, `getTimeManager()`, `getSensorManager()`, ...). Prefer the narrow
-   * helpers in this module when one fits; managers are larger and change more often.
-   */
-  keepTrackApi,
-} from '@app/keepTrackApi';
 /** Boot state without loading the application (`currentKeepTrack?.isInitialized`). */
 export { currentKeepTrack } from '@app/keeptrack-instance';
 export { SUPPORTED_LOCALES } from '@app/locales/locales';
@@ -484,3 +472,17 @@ export {
 export { createPluginStorage, type PluginStorage } from './plugin-storage';
 /** Semver of this facade. A plugin declares the range it needs as `pluginApi` in keeptrack-plugin.json. */
 export { PLUGIN_API_VERSION } from './version';
+
+/**
+ * The service entry point: toast, event-bus shortcuts, plugin lookup (`getPlugin`, `checkIfLoaded`), and getters
+ * for the app's managers (`getCatalogManager()`, `getTimeManager()`, `getSensorManager()`, ...). Prefer the narrow
+ * helpers in this module when one fits; managers are larger and change more often, and only the manager members
+ * listed in docs/plugin-api-compatibility.md are part of the contract.
+ *
+ * The same object as the app's own `keepTrackApi`, typed without the registry administration members
+ * (`getPluginByName`, `getPluginList`, `unregisterAllPlugins`).
+ */
+export const keepTrackApi: KeepTrackApi = appKeepTrackApi;
+
+/** Type of `keepTrackApi`: its public members only (the full type is first-party only, `@keeptrack/plugin-api/internal`). */
+export type KeepTrackApi = PublicKeepTrackApi;

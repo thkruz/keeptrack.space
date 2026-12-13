@@ -20,9 +20,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  PluginRegistry,
   type RmbMenuContext,
-  ServiceLocator,
   SoundNames,
   showEl,
   t7e,
@@ -42,6 +40,7 @@ import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
+import { PluginRegistry, ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 // TODO: Add a search bar and filter for sensors
 

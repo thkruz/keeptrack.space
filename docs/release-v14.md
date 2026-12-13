@@ -1,6 +1,6 @@
 # KeepTrack v14.0.0: scope, breaking changes and release checklist
 
-Status as of 2026-12-09. Current release: 13.16.0. The plan was approved on 2026-12-05 (issue #579 in
+Status as of 2026-12-09. Current release: 13.17.0. The plan was approved on 2026-12-05 (issue #579 in
 `thkruz/keeptrack-space-pro`; issue numbers below are in that repo unless a PR is named). Update the status
 column when an issue closes. The generated changelog is `docs/CHANGELOG.md` (auto-changelog, `changelog.hbs`);
 this file is the hand-written part: what is in the release, what breaks and what to run before tagging.
@@ -46,13 +46,12 @@ Process and infrastructure: #580 release train, #585, #592, #595, #597, #599, #6
 
 ### Deferred to v15
 
-Deprecated APIs that stay in v14 because they have live callers and no replacement with identical behaviour
-(listed in `docs/plugin-api.md`, "Still deprecated and kept"):
+Twelve deprecated APIs stay in v14 because they have live callers and no replacement with identical behaviour. The list, with what to use instead of each, is in `docs/plugin-api.md` ("Still deprecated and kept") and `docs/plugin-api-migration.md`:
 
-- #693: `ReportData.body`, `columns`, `isHeaders` (reports-core legacy fields)
-- #694: saved-settings fields `isSatLabelModeOn` and `earthPoliticalTextureQuality`
-- #695: `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds
-- #696: `CatalogManager.starName2Id`, the `sensorGroups` const, breakup legacy element-variation fields
+- `ReportData.body`, `columns`, `isHeaders` (reports-core legacy fields)
+- saved-settings fields `isSatLabelModeOn` and `earthPoliticalTextureQuality`
+- `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds
+- `CatalogManager.starName2Id`, the `sensorGroups` const, breakup legacy element-variation fields
 
 ## 2. Breaking changes
 
@@ -69,11 +68,12 @@ migration steps:
 | `KeepTrackPlugin.singletonValue` removed | Delete the field; nothing read it |
 | `settingsManager.touchCameraDecayFactor` removed | Use `momentumDamping` / `touchMomentumDamping` |
 | `WebGLRenderer.resizePostProcessingTexture()` removed | Delete the call; the renderer reallocates its targets |
-| `BufferGeometry.lookAt()` removed | `mat4.lookAt` from `gl-matrix` on `geometry.localMvMatrix` |
+| `BufferGeometry.lookAt()` removed | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` from `@keeptrack/plugin-api/rendering` (experimental) |
 | `UserProfile` (Pro `user-account/auth`) removed | `LegacyUserProfile` from `user-account/types` |
 | `SatMath.pow2db`, `distance`, `findClosestApproachTime`, `getAngleBetweenTwoSatellites`, `getDirection`, `getSunDirection`, `getNodalPrecessionRate` removed | Use the ootk or satellite-object replacements in the "v14 removals" table. `pow2db` now throws for `power <= 0`; `getAngleBetweenTwoSatellites` replacement propagates to the date given |
 | `StringPad.pad`, `padEmpty`, `trail0` removed | `String.prototype.padStart` / `padEnd` |
-| Built-in plugins no longer call `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` | Use `ServiceLocator.getUiManager()` etc. `keepTrackApi` itself is unchanged |
+| Built-in plugins no longer call `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` | Built-in code uses `ServiceLocator` internally; it is not part of the plugin contract. Community plugins keep calling the `keepTrackApi` getters, which are unchanged |
+| `PluginRegistry`, `ServiceLocator` and `keepTrackApi.getPluginByName` / `getPluginList` / `unregisterAllPlugins` removed from `@keeptrack/plugin-api` | `requirePlugin_` / `optionalPlugin_`, `keepTrackApi.checkIfLoaded(id)`, the helpers and the `keepTrackApi` getters. The removed names are first-party only (`@keeptrack/plugin-api/internal`); see docs/plugin-api-compatibility.md |
 | Plugin import rule (#671): first-party plugins import only from `@keeptrack/plugin-api` | Third-party plugins should do the same. Deep `@app/*` imports are not covered by the API version |
 | Engine no longer imports app (#672); several modules moved (math, objects, select, url-manager, settings interface) | Update deep imports. If you need something that is not exported, ask for it in the plugin API instead of importing the app path |
 

@@ -39,7 +39,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  PluginRegistry,
   refreshMaterialSelect,
   SatSelection,
   t7e,
@@ -93,6 +92,7 @@ import {
 } from './reports-core';
 import { diffScreeningRuns, pickScreeningRunPair, ScreeningRunInput } from './screening-diff';
 import './reports.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ReportsPlugin.${key}` as Parameters<typeof t7e>[0]);

@@ -1,0 +1,155 @@
+# Plugin API compatibility (plugin API 2.0.0)
+
+This page says which parts of KeepTrack a community plugin can rely on across releases, which parts may change in a
+minor release, and which parts are not a contract at all. It applies to plugins in `src/plugins-external/` that
+declare a `pluginApi` range in `keeptrack-plugin.json`. For how to write a plugin, see
+[plugin-api.md](plugin-api.md).
+
+## What the boundary is, and what it is not
+
+The TypeScript types and the import policy (`npm run plugin -- doctor`, the Biome rule for `src/plugins-external/`)
+are a compatibility boundary and a tooling check. They tell you what will keep working when KeepTrack changes.
+
+They are not runtime security. A plugin runs in the page with the same privileges as KeepTrack itself: it can reach
+the DOM, `window`, local storage, network requests and every object the app holds, whether or not the types show it.
+Only install plugins you trust.
+
+## Version rules
+
+`PLUGIN_API_VERSION` follows semantic versioning for the stable contract below:
+
+- A **major** version removes, renames or changes something in the stable contract.
+- A **minor** version adds to it, or changes something marked experimental.
+- A **patch** version fixes behaviour without changing the contract.
+
+## 1. Stable public contract
+
+You can rely on these for every 2.x release.
+
+### Entry points
+
+| Import | Contents |
+| --- | --- |
+| `@keeptrack/plugin-api` | The main facade: plugin base classes, capability types, events, helpers, `keepTrackApi`, `settingsManager`, DOM and file helpers, locales, `PluginApiMap` and `PluginId`, `PLUGIN_API_VERSION` |
+| `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
+| `@keeptrack/plugin-api/catalog` | Catalog objects and data |
+| `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only) |
+| `ootk` | The public astrodynamics package |
+
+Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"
+and "Unsupported" below. The export groups are described in [plugin-api.md](plugin-api.md) ("What is exported").
+
+`@keeptrack/plugin-api` no longer exports `PluginRegistry` or `ServiceLocator`, and its `keepTrackApi` no longer
+includes `getPluginByName`, `getPluginList` or `unregisterAllPlugins`. See "Unsupported implementation details".
+
+### `keepTrackApi`
+
+These members of `keepTrackApi` are stable:
+
+- `toast(text, type, isLong?, action?)`
+- Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`, `events`, `methods`
+- `getPlugin(PluginClass)` for your own plugin class, and `checkIfLoaded(id)` (true when a plugin with that id is
+  loaded)
+- File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`
+- The manager getters listed in the next section
+
+### Manager operations you may rely on
+
+The getters return the app's own manager objects. Only the members in this table are part of the contract. Every
+other member of these objects is an implementation detail (see section 3). Where a helper exists in
+`@keeptrack/plugin-api` (`getSimTime`, `jumpToTime`, `getSensor`, `getSelectedSat`, `selectSat`, `getSatByNorad`,
+`toast`), prefer it.
+
+| Getter | Supported members |
+| --- | --- |
+| `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
+| `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
+| `getTimeManager()` | `simulationTimeObj` (read only), `selectedDate` (read only), `gmst` (read only), `propRate` (read only), `getOffsetTimeObj(offsetMs)`, `changeSimulationTime(date)`, `changePropRate(rate)` |
+| `getCatalogManager()` | `getObject(id)`, `getSat(id)`, `getSats()`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `objectCache` (read only) |
+| `getSensorManager()` | `currentSensors` (read only), `isSensorSelected()`, `getSensor(name)`, `getSensorList(name)`, `setSensor(sensor)` |
+| `getGroupsManager()` | `createGroup(...)`, `selectGroup(group)`, `clearSelect()` |
+| `getColorSchemeManager()` | `calculateColorBuffers(force?)` |
+| `getMainCamera()` | `cameraType` (read only), `autoRotate(enable?)`, `lookAtLatLon(...)` |
+
+The other getters (`getRenderer`, `getScene`, `getInputManager`, `getOrbitManager`, `getDotsManager`,
+`getLineManager`, `getHoverManager`, `getSatLabelManager`, `getMeshManager`, `getViewportManager`, `getSensorMath`)
+and the wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) exist, but nothing on the objects
+they return is stable. Treat them as experimental.
+
+### Other plugins
+
+- Plugin ids are stable strings, independent of class names. Declare them in `dependencies_` or
+  `optionalDependencies_` and look them up with `this.requirePlugin_('Id')` or `this.optionalPlugin_('Id')`.
+- These ids are registered in `PluginApiMap`: `DebrisScreening`, `GraticuleToggle`, `PlanetsMenuPlugin`,
+  `SatConstellations`, `SatInfoBox`, `ScenarioManagementPlugin`, `SelectSatManager`, `SensorFov`, `SensorInfoPlugin`,
+  `SensorSurvFence`, `SettingsMenuPlugin`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`,
+  `WatchlistPlugin`. Builds with the Pro plugins add `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin` and
+  `UserAccountPlugin`; a plugin that uses one of those should list it in `optionalDependencies_`.
+- To make your own plugin available to other plugins, add its id through the public facade:
+
+```ts
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    MyPlugin: MyPlugin;
+  }
+}
+```
+
+### Manifest fields
+
+`keeptrack-plugin.json` fields: `formatVersion`, `name`, `version`, `description`, `author`, `repository`,
+`engine`, `pluginApi`, `plugins`, `localesDir`, `workers`, `runtime`. Required: `formatVersion`, `name`, `version`,
+`engine`, `plugins`. The schema is `schemas/keeptrack-plugin.schema.json`.
+
+### Base-class hooks
+
+On `KeepTrackPlugin` (and `TopMenuPlugin`):
+
+- Identity and wiring: `id`, `dependencies_`, `optionalDependencies_`, `menuMode`, `init()`, `addHtml()`, `addJs()`,
+  `requirePlugin_()`, `optionalPlugin_()`.
+- Capability methods a plugin implements: `getBottomIconConfig()`, `onBottomIconClick()`, `onBottomIconDeselect()`,
+  `getSideMenuConfig()`, `onSideMenuOpen()`, `getSecondaryMenuConfig()`, `onSecondaryMenuOpen()`,
+  `onSecondaryMenuClose()`, `getContextMenuConfig()`, `onContextMenuAction()`, `onContextMenuOpen()`,
+  `getHelpConfig()`, `onFormSubmit()`, `onDownload()`, `getKeyboardShortcuts()`, `getCommandPaletteCommands()`,
+  `getStatusBarItems()`, `getSettingsContribution()`, `getSettingsContributions()`.
+- Icon state: `showBottomIcon()`, `hideBottomIcon()`, `setBottomIconToSelected()`, `setBottomIconToUnselected()`,
+  `shakeBottomIcon()`, `getDisabledReason()`, and the `iconPlacement`, `utilityGroup`, `bottomIconOrder` fields.
+
+### Other stable parts
+
+- Event names in `EventBusEvent` and their payload types in `EngineEventMap`.
+- `StorageKey` string values (they are the names of users' saved data).
+- Your own namespace in `settingsManager.plugins[configKey]`, `createPluginStorage(configKey)` and
+  `plugins.<configKey>.*` locale keys.
+
+## 2. Experimental
+
+These are available to community plugins but may change in a minor release. Pin a KeepTrack version if you depend on
+them.
+
+- `@keeptrack/plugin-api/rendering`: WebGL building blocks (`Scene`, `DepthManager`, `CustomMesh`, `BufferAttribute`,
+  `WebGlProgramHelper`, the line classes, celestial bodies, shaders and GLSL snippets) and the gl-matrix `mat4` and
+  `vec3` namespaces.
+- The members of built-in plugins returned by `requirePlugin_` and `optionalPlugin_`. The id is stable; the class it
+  returns tracks the plugin's code. Use the helpers in `@keeptrack/plugin-api` where one exists.
+- The manager getters without a supported-member row above, and every member of the listed managers that is not in
+  its row.
+- `settingsManager` fields outside your own `plugins[configKey]` entry: read them, but expect names and defaults to
+  change.
+
+## 3. Unsupported implementation details
+
+These are reachable at runtime, but they are not part of the contract and can change or disappear in any release,
+including a patch:
+
+- `ServiceLocator`, `PluginRegistry`, the full `KeepTrackApi` object type and its registry members
+  `getPluginByName`, `getPluginList` and `unregisterAllPlugins`. They live in `@keeptrack/plugin-api/internal`, which
+  is for built-in plugins only; the import policy rejects it in `src/plugins-external/`.
+- Any `@app/...`, `@engine/...`, `@ootk/...`, `@public/...` or `@test/...` path, any other npm package imported
+  directly, and any `@keeptrack/plugin-api/...` subpath not listed in section 1 or 2.
+- Members of manager objects that are not in the table in section 1.
+- DOM element ids, class names and CSS of the host app, other than the elements your own plugin creates and the
+  ids your plugin configures (`sideMenuElementName`, `bottomIconElementName` and the like).
+- Private and underscore-suffixed members of any class, other than the base-class hooks listed above.
+- `window` globals set by the app.

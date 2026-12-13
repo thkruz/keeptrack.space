@@ -16,7 +16,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  PluginRegistry,
   SatSelection,
   showLoading,
   t7e,
@@ -38,6 +37,7 @@ import {
   Seconds,
 } from 'ootk';
 import './debris-screening.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 interface RiskLevel {
   label: string;

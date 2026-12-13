@@ -1,4 +1,5 @@
-import { EventBus, EventBusEvent, PluginRegistry } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import { sensorsChapter } from './chapters/chapter-sensors';
 import type { ChapterDefinition } from './chapters/chapter-types';
 import { visualizationChapter } from './chapters/chapter-visualization';

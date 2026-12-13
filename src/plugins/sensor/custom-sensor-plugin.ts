@@ -14,7 +14,6 @@ import {
   keepTrackApi,
   MenuMode,
   type PluginApiMap,
-  PluginRegistry,
   type RmbMenuContext,
   type SideMenuSettingsOptions,
   SoundNames,
@@ -53,6 +52,7 @@ import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import './custom-sensor.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
   readonly id = 'CustomSensorPlugin';

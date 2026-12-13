@@ -8,7 +8,6 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
-  ServiceLocator,
   TOP_NAV_WRAPPER_ID,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
@@ -22,6 +21,7 @@ import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
 import './vcr.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
 // While open the container lives directly under <body> (z-index in vcr.css), and goes back to the bar on close.

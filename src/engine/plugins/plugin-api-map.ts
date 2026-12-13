@@ -11,6 +11,17 @@
  * }
  * ```
  *
+ * Community plugins (src/plugins-external) may not import this path; they augment the same interface through the
+ * public facade, which re-exports it:
+ *
+ * ```ts
+ * declare module '@keeptrack/plugin-api' {
+ *   interface PluginApiMap {
+ *     MyPlugin: MyPlugin;
+ *   }
+ * }
+ * ```
+ *
  * Callers then import nothing from that plugin: `this.requirePlugin_('SelectSatManager')` is typed
  * through this map, and the other plugin's code is not bundled into theirs.
  */

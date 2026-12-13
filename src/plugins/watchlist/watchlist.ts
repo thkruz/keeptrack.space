@@ -1206,7 +1206,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     WatchlistPlugin: WatchlistPlugin;
   }

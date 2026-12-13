@@ -86,7 +86,7 @@ export class GraticuleToggle extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     GraticuleToggle: GraticuleToggle;
   }

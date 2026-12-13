@@ -226,7 +226,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     SelectSatManager: SelectSatManager;
   }

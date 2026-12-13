@@ -160,8 +160,9 @@ export class MyPlugin extends KeepTrackPlugin {
   out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
 - To try the absent case in the app, turn the built-in plugin off with a settings override, either
   `core: { plugins: { WatchlistPlugin: { enabled: false } } }` in `settings/settingsOverride.js` (the file's comments
-  show the format) or the URL parameter
-  `?settingsManagerOverride={"plugins":{"WatchlistPlugin":{"enabled":false}}}` (URL-encoded).
+  show the format) or, from v14.0.0, the URL parameter
+  `?settingsManagerOverride={"plugins":{"WatchlistPlugin":{"enabled":false}}}`. The browser encodes the quotes; before v14.0.0
+  the URL parser dropped them and boot failed, so use the settings file on older builds.
 - List required built-in plugins in the manifest too: `plugins[].dependencies` in `keeptrack-plugin.json` takes their
   config keys (for example `["SelectSatManager"]`) so `npm run plugin -- dev` loads them with yours.
 - Required dependencies load first. An optional dependency loads before yours when it is present.

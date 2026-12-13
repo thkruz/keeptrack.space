@@ -33,7 +33,7 @@ export const fetchSensorGroups = async (): Promise<SensorGroup[]> => {
 };
 
 /**
- * @deprecated Migrate to fetchSensorGroups. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696
+ * @deprecated Migrate to fetchSensorGroups. Removed in v15
  */
 export const sensorGroups: SensorGroup[] = [
   {

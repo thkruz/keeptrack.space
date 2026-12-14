@@ -29,27 +29,33 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SensorMath } from '@app/app/sensors/sensor-math';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { SatMath } from '@app/engine/math/sat-math';
-import { estimateStdMag } from '@app/engine/math/std-mag-estimator';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { getStaleGpThresholdHours, gpAgeHours, gpEpochMs, isGpStale } from '@app/engine/utils/gp-age';
-import { t7e } from '@app/locales/keys';
-import { calcGmst, Degrees, Kilometers, lla2eci, Satellite, Sun, solarPhaseAngle, TemeVec3 } from '@ootk/src/main';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  findObjectIdByNorad,
+  getEl,
+  getStaleGpThresholdHours,
+  gpAgeHours,
+  gpEpochMs,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  i18next,
+  isGpStale,
+  jumpToTime,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  selectSat,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { estimateStdMag, findPassesForSat, SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
 import telescopePng from '@public/img/icons/telescope.png';
 import { saveAs } from 'file-saver';
-import i18next from 'i18next';
-import { findPassesForSat } from '../best-pass/best-pass-calculator';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { calcGmst, Degrees, Kilometers, lla2eci, Satellite, Sun, solarPhaseAngle, TemeVec3 } from 'ootk';
 import { compassPoint, findVisiblePasses, VISIBLE_TONIGHT_DEFAULTS, VisiblePass, VisibleTonightTarget } from './visible-tonight-calc';
 import { buildIcs, icsFileName } from './visible-tonight-ics';
 import './visible-tonight.css';
@@ -455,11 +461,11 @@ export class VisibleTonight extends KeepTrackPlugin {
 
   /** Curated objects first, then the brightest low-orbit catalog objects. */
   private static candidates_(): Satellite[] {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const curated: Satellite[] = [];
 
     for (const norad of VISIBLE_TONIGHT_CURATED) {
-      const id = catalogManager.sccNum2Id(norad, false);
+      const id = findObjectIdByNorad(norad);
       const obj = id === null ? null : catalogManager.getObject(id);
 
       // Without a standard magnitude there is no brightness estimate, so the object could never be listed.
@@ -587,15 +593,15 @@ export class VisibleTonight extends KeepTrackPlugin {
 
   /** Selects the object and moves the clock to the pass's highest point, keeping play or pause. */
   protected showPass_(pass: VisiblePass): void {
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const id = catalogManager.sccNum2Id(pass.norad, false);
+    const id = findObjectIdByNorad(pass.norad);
 
     if (id === null) {
       return;
     }
 
-    ServiceLocator.getTimeManager().changeSimulationTime(pass.peakMs);
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    // jumpToTime is changeSimulationTime underneath, so play or pause is kept (docs/claude code-style).
+    jumpToTime(pass.peakMs);
+    selectSat(id);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
   }
 

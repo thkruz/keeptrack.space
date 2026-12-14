@@ -1,11 +1,11 @@
 import { SensorMath } from '@app/app/sensors/sensor-math';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { hasBottomIcon, hasHelp, hasSideMenu } from '@app/engine/plugins/core/plugin-capabilities';
 import { getEl } from '@app/engine/utils/get-el';
-import { findPassesForSat } from '@app/plugins/best-pass/best-pass-calculator';
 import { dayLabel, formatCoords, parseCoordinate, VisibleTonight } from '@app/plugins/visible-tonight/visible-tonight';
 import { VisiblePass } from '@app/plugins/visible-tonight/visible-tonight-calc';
+import { findPassesForSat } from '@keeptrack/plugin-api/analysis';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { saveAs } from 'file-saver';
@@ -13,8 +13,9 @@ import { vi } from 'vitest';
 
 vi.mock('file-saver', () => ({ saveAs: vi.fn() }));
 // The pass search itself is covered by best-pass-calculator's tests; here only its output matters.
-vi.mock('@app/plugins/best-pass/best-pass-calculator', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@app/plugins/best-pass/best-pass-calculator')>()),
+// Mocked where the plugin imports it: the analysis facade.
+vi.mock('@keeptrack/plugin-api/analysis', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@keeptrack/plugin-api/analysis')>()),
   findPassesForSat: vi.fn(() => ({ passes: [], truncated: false })),
 }));
 
@@ -196,11 +197,10 @@ describe('VisibleTonight_flow', () => {
   });
 
   it('tapping a pass selects the object and jumps the clock to its peak', () => {
-    const selectSat = vi.fn();
     const changeSimulationTime = vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime').mockImplementation(() => undefined);
+    // The facade's selectSat() goes through SatSelection, the same path as clicking a dot on the globe.
+    const selectSat = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
     showPasses(plugin, [pass()]);
     const button = document.querySelector<HTMLButtonElement>('#visible-tonight-list .visible-tonight-row');
 
@@ -212,10 +212,8 @@ describe('VisibleTonight_flow', () => {
   });
 
   it('Add to calendar downloads a one-event .ics without selecting anything', () => {
-    const selectSat = vi.fn();
+    const selectSat = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
     showPasses(plugin, [pass()]);
     const button = document.querySelector<HTMLButtonElement>('#visible-tonight-list .visible-tonight-calendar');
 

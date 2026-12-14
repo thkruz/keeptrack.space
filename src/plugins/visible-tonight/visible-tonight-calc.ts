@@ -29,9 +29,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
-import { findPassPeakMs } from '@app/app/sensors/pass-peak';
-import { apparentVmagFromStdMag } from '@ootk/src/main';
+import { findPassPeakMs, refinePassEdgeMs } from '@keeptrack/plugin-api/analysis';
+import { apparentVmagFromStdMag } from 'ootk';
 
 /**
  * Fixed defaults. Visible Tonight is deliberately not configurable (see #1468):

@@ -8,7 +8,7 @@
  * ServiceLocator/network - so it stays unit-testable.
  */
 
-import { ConjunctionColumn, renderConjunctionTable } from '@app/engine/conjunction/conjunction-results-table';
+import { type ConjunctionColumn, renderConjunctionTable } from '@keeptrack/plugin-api/analysis';
 import { ProximityOpsEvent } from './proximity-ops-core';
 import { RpoSortKey } from './proximity-ops-sort';
 

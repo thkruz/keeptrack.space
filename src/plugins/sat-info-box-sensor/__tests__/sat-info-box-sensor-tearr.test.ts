@@ -1,7 +1,7 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { RfSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';

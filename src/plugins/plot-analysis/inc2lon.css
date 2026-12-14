@@ -1,8 +1,10 @@
 #inc2lon-plots-menu.side-menu-parent {
   z-index: 10001 !important;
-  width: 100% !important;
-  min-width: 100% !important;
-  max-width: 100% !important;
+  /* The base .side-menu-parent is offset by the icon rail (--drawer-offset); subtract it so the menu ends at the
+     right edge instead of overflowing. */
+  width: calc(100vw - var(--drawer-offset, 0px)) !important;
+  min-width: calc(100vw - var(--drawer-offset, 0px)) !important;
+  max-width: calc(100vw - var(--drawer-offset, 0px)) !important;
 }
 
 #inc2lon-plots-menu .side-menu {

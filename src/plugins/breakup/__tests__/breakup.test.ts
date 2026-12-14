@@ -2,10 +2,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
 
-import { SatMath } from '@app/app/analysis/sat-math';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { Kilometers, Satellite, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';

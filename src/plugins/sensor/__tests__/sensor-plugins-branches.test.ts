@@ -1,11 +1,11 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
 import { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
 import { SensorToSunLine } from '@app/engine/rendering/line-manager/sensor-to-sun-line';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { keepTrackApi } from '@app/keepTrackApi';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';

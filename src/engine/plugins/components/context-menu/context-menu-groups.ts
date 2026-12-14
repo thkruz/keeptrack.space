@@ -40,8 +40,8 @@
  *   </div>
  */
 
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { ContextMenuGroupId, RmbMenuContext } from '../../core/plugin-capabilities';
 
 export interface ContextMenuGroupDef {

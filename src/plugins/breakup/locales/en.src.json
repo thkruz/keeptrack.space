@@ -5,7 +5,7 @@
       "title": "Breakup Menu",
       "sideMenuTitle": "Breakup Simulator",
       "labels": {
-        "satelliteScc": "Satellite SCC#",
+        "satelliteScc": "Satellite NORAD ID",
         "initialSatelliteNumber": "Initial Satellite Number",
         "pieces": "Pieces",
         "sourceSection": "Source",

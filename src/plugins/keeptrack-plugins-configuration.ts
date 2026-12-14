@@ -66,6 +66,7 @@ export type KeepTrackPluginsConfiguration = {
   SeismicActivityPlugin?: PluginConfiguration;
   AuroraPlugin?: PluginConfiguration;
   NaturalEventsPlugin?: PluginConfiguration;
+  SantaTrackerPlugin?: PluginConfiguration;
   FindSatPlugin?: PluginConfiguration;
   ProximityOps?: PluginConfiguration;
   OrbitReferences?: PluginConfiguration;

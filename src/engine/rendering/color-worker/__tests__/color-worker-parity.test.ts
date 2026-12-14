@@ -835,7 +835,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 
@@ -876,7 +876,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 
@@ -918,7 +918,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 

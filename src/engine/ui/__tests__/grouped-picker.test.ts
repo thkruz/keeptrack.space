@@ -1,5 +1,6 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { localesReady } from '@app/locales/locales';
 import { describe, expect, it, vi } from 'vitest';
 import { GroupedPicker } from '../grouped-picker';
 
@@ -30,6 +31,17 @@ describe('GroupedPicker', () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].open).toBe(true);
     expect(groups[1].open).toBe(false);
+  });
+
+  it('labels the close button through the locale lookup', async () => {
+    await localesReady;
+    const { picker } = build();
+
+    picker.open();
+    const close = document.querySelector('.kt-picker-close');
+
+    expect(close?.getAttribute('aria-label')).toBeTruthy();
+    expect(close?.getAttribute('aria-label')).not.toBe('Common.close');
   });
 
   it('filters by option text and by group label, opening matches', () => {

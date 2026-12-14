@@ -1,5 +1,5 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { SensorMath } from '@app/app/sensors/sensor-math';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { Kilometers, KilometersPerSecond, Satellite, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { vi } from 'vitest';

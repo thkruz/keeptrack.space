@@ -2,12 +2,14 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { StatusBar } from '@app/plugins/status-bar/status-bar';
-import { applyTheme, nextTheme, THEME_ATTRIBUTE } from '@app/plugins/theme-switcher/theme';
+import { applyTheme, nextTheme, THEME_ATTRIBUTE, THEME_NIGHT_LIGHTS_GAIN } from '@app/plugins/theme-switcher/theme';
 import { ThemeSwitcher } from '@app/plugins/theme-switcher/theme-switcher';
 import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE } from '@app/settings/persisted-settings-table';
 import { SettingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { vi } from 'vitest';
 
 describe('ThemeSwitcher', () => {
@@ -26,11 +28,18 @@ describe('theme helpers', () => {
     expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('night-vision');
   });
 
-  it('cycles through all four themes and wraps', () => {
+  it('cycles through all five themes and wraps', () => {
     expect(nextTheme('graphite')).toBe('light');
     expect(nextTheme('light')).toBe('high-contrast');
     expect(nextTheme('high-contrast')).toBe('night-vision');
-    expect(nextTheme('night-vision')).toBe('graphite');
+    expect(nextTheme('night-vision')).toBe('christmas');
+    expect(nextTheme('christmas')).toBe('graphite');
+  });
+
+  it('brightens the night-side city lights only for the Christmas theme', () => {
+    expect(THEME_NIGHT_LIGHTS_GAIN.christmas).toBeGreaterThan(1);
+    expect(THEME_NIGHT_LIGHTS_GAIN.graphite).toBe(1);
+    expect(THEME_NIGHT_LIGHTS_GAIN['night-vision']).toBe(1);
   });
 });
 
@@ -89,8 +98,8 @@ describe('ThemeSwitcher behaviour', () => {
   it('offers one palette command per theme except the active one', () => {
     const available = plugin.getCommandPaletteCommands().filter((c) => c.isAvailable?.() ?? true);
 
-    expect(plugin.getCommandPaletteCommands()).toHaveLength(4);
-    expect(available.map((c) => c.id)).toEqual(['ThemeSwitcher.light', 'ThemeSwitcher.high-contrast', 'ThemeSwitcher.night-vision']);
+    expect(plugin.getCommandPaletteCommands()).toHaveLength(5);
+    expect(available.map((c) => c.id)).toEqual(['ThemeSwitcher.light', 'ThemeSwitcher.high-contrast', 'ThemeSwitcher.night-vision', 'ThemeSwitcher.christmas']);
   });
 
   it('a palette command switches the theme', () => {
@@ -114,5 +123,27 @@ describe('ThemeSwitcher behaviour', () => {
     item.onClick?.();
     expect(settingsManager.theme).toBe('light');
     expect(item.text).toBeDefined();
+  });
+});
+
+describe('night vision canvas filter', () => {
+  const css = readFileSync(resolve(__dirname, '../../../../public/css/design-tokens.css'), 'utf8');
+
+  it('styles the WebGL canvas, flags and switch knobs only under the night-vision attribute', () => {
+    const rule = css.split('}').find((block) => block.includes('#keeptrack-canvas') && block.includes('night-vision'));
+
+    expect(rule).toBeDefined();
+    expect(rule).toContain(`html[${THEME_ATTRIBUTE}="night-vision"] #keeptrack-canvas`);
+    expect(rule).toContain('.country-flag');
+    expect(rule).toContain('.lever::after');
+    expect(rule).toContain('feColorMatrix');
+  });
+
+  it('toggling night vision on and off sets then restores the root attribute', () => {
+    applyTheme('graphite');
+    applyTheme('night-vision');
+    expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('night-vision');
+    applyTheme('graphite');
+    expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('graphite');
   });
 });

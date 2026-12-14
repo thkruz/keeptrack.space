@@ -1,30 +1,35 @@
 /* eslint-disable max-lines */
 
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { estimateStdMag } from '@app/app/analysis/std-mag-estimator';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
-import { SensorMath, TearrData } from '@app/app/sensors/sensor-math';
-import { SatSelection } from '@app/app/ui/sat-selection';
-import { FocusTarget } from '@app/engine/core/focus-target';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { formatLocaleNumber } from '@app/engine/utils/format-locale-number';
-import { getEl, hideEl, requestIdleWrite, showEl, writeHtmlIfChanged, writeTitleIfChanged } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from '@ootk/src/main';
-import type { SensorManager } from '../../app/sensors/sensorManager';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import {
+  currentKeepTrack,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  formatLocaleNumber,
+  getEl,
+  hideEl,
+  html,
+  infoCircleHtml,
+  isCurrentSelection,
+  KeepTrackPlugin,
+  keepTrackApi,
+  requestIdleWrite,
+  SatSelection,
+  showEl,
+  type TimeManager,
+  ToastMsgType,
+  t7e,
+  writeHtmlIfChanged,
+  writeTitleIfChanged,
+} from '@keeptrack/plugin-api';
+import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
+import { MissileObject, OemSatellite, RfSensor, type SensorManager } from '@keeptrack/plugin-api/catalog';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
+import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import { missileManager } from '../missile/missile-manager';
-import { infoCircleHtml } from '../sat-info-box/info-value';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
 
 const SECTIONS = {
   SENSOR: 'sensor-sat-info',
@@ -42,6 +47,7 @@ const EL = {
   VMAG: 'sat-vmag',
   NEXT_PASS: 'sat-nextpass',
   REASON: 'sat-fov-reason',
+  OTHER_SENSORS: 'sat-other-sensors',
 };
 
 /** Rows whose jargon label gets a visible info circle (the key's hover tooltip alone is not discoverable). */
@@ -148,12 +154,12 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.updateSensorInfo_(obj);
       }
     });
     EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.updateSelectBox_(obj);
       }
     });
@@ -213,13 +219,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       `
         )
         .join('')}
+      <div id="${EL.OTHER_SENSORS}" class="sat-info-row" style="display: none; flex-direction: column;"></div>
       </div>
     `;
   }
 
   private updateSensorVisibility_(): void {
     const hasSatSelected = FocusTarget.getInstance().primaryId >= 0;
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (hasSatSelected && sensorManagerInstance.isSensorSelected()) {
       showEl(SECTIONS.SENSOR);
@@ -242,7 +249,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     this.updateSensorVisibility_();
 
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (!sensorManagerInstance.isSensorSelected()) {
       const satSunDom = getEl(EL.SUN);
@@ -258,8 +265,8 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private calculateSunStatus_(obj: BaseObject) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const { sunTime, satInSun } = SatInfoBoxSensor.readSunState_(obj, timeManagerInstance, sensorManagerInstance);
 
     // Reset the time to the current simulation time
@@ -282,7 +289,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     try {
       return {
         sunTime: Sun.getTimes(now, sensorManagerInstance.currentSensors[0].lat, sensorManagerInstance.currentSensors[0].lon),
-        satInSun: SatMath.calculateIsInSun(obj, ServiceLocator.getScene().sun.eci),
+        satInSun: SatMath.calculateIsInSun(obj, keepTrackApi.getScene().sun.eci),
       };
     } catch {
       return {
@@ -353,8 +360,8 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
 
     try {
-      const timeManagerInstance = ServiceLocator.getTimeManager();
-      const sensorManagerInstance = ServiceLocator.getSensorManager();
+      const timeManagerInstance = keepTrackApi.getTimeManager();
+      const sensorManagerInstance = keepTrackApi.getSensorManager();
 
       if (!SatInfoBoxSensor.updateCurrentTearr_(obj, timeManagerInstance)) {
         return;
@@ -372,7 +379,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private static isSelectBoxUpdatable_(obj: BaseObject): boolean {
-    if (!KeepTrack.getInstance().isInitialized) {
+    if (!currentKeepTrack?.isInitialized) {
       return false;
     }
 
@@ -394,14 +401,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
       const currentTearr = SatInfoBoxSensor.buildSatelliteTearr_(obj, timeManagerInstance);
 
-      ServiceLocator.getSensorManager().currentTEARR = currentTearr;
+      keepTrackApi.getSensorManager().currentTEARR = currentTearr;
     } else if (obj instanceof OemSatellite) {
       const currentTearr = SatInfoBoxSensor.buildOemTearr_(obj, timeManagerInstance);
 
-      ServiceLocator.getSensorManager().currentTEARR = currentTearr;
+      keepTrackApi.getSensorManager().currentTEARR = currentTearr;
     } else {
       // Is Missile
-      ServiceLocator.getSensorManager().currentTEARR = missileManager.getMissileTEARR(obj as MissileObject);
+      keepTrackApi.getSensorManager().currentTEARR = missileManager.getMissileTEARR(obj as MissileObject);
     }
 
     return true;
@@ -427,11 +434,9 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const newPosition = SatMath.getEci(obj, timeManagerInstance.simulationTimeObj).position as { x: number; y: number; z: number };
 
     if (!newPosition || (newPosition?.x === 0 && newPosition?.y === 0 && newPosition?.z === 0)) {
-      ServiceLocator.getUiManager().toast(
-        l('values.notInOrbitToast').replace('{sccNum}', obj.sccNum).replace('{simTime}', timeManagerInstance.simulationTimeObj.toUTCString()),
-        ToastMsgType.error,
-        true
-      );
+      keepTrackApi
+        .getUiManager()
+        .toast(l('values.notInOrbitToast').replace('{sccNum}', obj.sccNum).replace('{simTime}', timeManagerInstance.simulationTimeObj.toUTCString()), ToastMsgType.error, true);
       SatSelection.getInstance().select(-1);
 
       return true;
@@ -442,14 +447,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
   private static buildSatelliteTearr_(obj: Satellite, timeManagerInstance: TimeManager): TearrData {
     const { rae, isInView, fovReason } = SatInfoBoxSensor.readSatelliteRae_(obj, timeManagerInstance);
-    const lla = eci2lla(obj.position, ServiceLocator.getTimeManager().gmst);
+    const lla = eci2lla(obj.position, keepTrackApi.getTimeManager().gmst);
 
     return SatInfoBoxSensor.toTearr_(obj, timeManagerInstance, rae, isInView, fovReason, lla);
   }
 
   private static buildOemTearr_(obj: OemSatellite, timeManagerInstance: TimeManager): TearrData {
     const { rae, isInView, fovReason } = SatInfoBoxSensor.readOemRae_(obj, timeManagerInstance);
-    const lla = obj.lla(timeManagerInstance.simulationTimeObj) ?? eci2lla(obj.position, ServiceLocator.getTimeManager().gmst);
+    const lla = obj.lla(timeManagerInstance.simulationTimeObj) ?? eci2lla(obj.position, keepTrackApi.getTimeManager().gmst);
 
     return SatInfoBoxSensor.toTearr_(obj, timeManagerInstance, rae, isInView, fovReason, lla);
   }
@@ -477,8 +482,8 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private static readSatelliteRae_(obj: Satellite, timeManagerInstance: TimeManager): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
-    if (ServiceLocator.getSensorManager().isSensorSelected()) {
-      const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+    if (keepTrackApi.getSensorManager().isSensorSelected()) {
+      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
       const rae = sensor.rae(obj, timeManagerInstance.simulationTimeObj);
       const isInView = sensor.isRaeInFov(rae.az, rae.el, rae.rng);
 
@@ -489,8 +494,8 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private static readOemRae_(obj: OemSatellite, timeManagerInstance: TimeManager): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
-    if (ServiceLocator.getSensorManager().isSensorSelected()) {
-      const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+    if (keepTrackApi.getSensorManager().isSensorSelected()) {
+      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
       // Use SpaceObject.rae() which properly interpolates the ephemeris at the exact time
       const raeResult = obj.rae(sensor, timeManagerInstance.simulationTimeObj);
@@ -605,13 +610,13 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     this.nextPassPending_ = null;
 
     const { satId, sensorName } = job;
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (!SatInfoBoxSensor.isSelectionCurrent_(obj, sensorManagerInstance, job)) {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const nextPassText = this.calculateNextPassText_(obj, sensorManagerInstance);
     const parsedMs = SatInfoBoxSensor.parseNextPassTime_(nextPassText);
     const simNowMs = timeManagerInstance.simulationTimeObj.getTime();
@@ -753,14 +758,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
 
     const reasonEl = getEl(EL.REASON, true);
-    const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const sensor = keepTrackApi.getSensorManager().currentSensors[0];
     const obj = SatSelection.getInstance().primarySatObj;
 
     if (!reasonEl || !sensor || !obj) {
       return;
     }
 
-    const time = ServiceLocator.getTimeManager().simulationTimeObj;
+    const time = keepTrackApi.getTimeManager().simulationTimeObj;
     const lines = SatInfoBoxSensor.collectReasonLines_({ sensor, obj, time });
 
     if (lines.length === 0 || (inFov && !lines.some((x) => x.category === 'sensor'))) {
@@ -810,15 +815,41 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       maxTmx: getEl('sat-maxTmx'),
     };
 
-    if (ServiceLocator.getSensorManager().currentTEARR.inView) {
+    if (keepTrackApi.getSensorManager().currentTEARR.inView) {
       this.updateSatTearrInFov_(elements, obj, sensorManagerInstance, timeManagerInstance);
     } else {
       this.updateSatTearrOutFov_(elements, sensorManagerInstance);
     }
+    SatInfoBoxSensor.updateOtherSensors_(obj, sensorManagerInstance, timeManagerInstance);
+  }
+
+  /** Text lines for the sensors after the first: "name: az / el / range (in view)". Empty with one sensor. */
+  static formatOtherSensorLines(tearrs: { objName?: string; az: number; el: number; rng: number; inView: boolean }[]): string[] {
+    return tearrs.slice(1).map((t) => `${t.objName ?? ''}: ${t.az.toFixed(1)}° / ${t.el.toFixed(1)}° / ${t.rng.toFixed(0)} km${t.inView ? '' : ` (${l('values.outOfFov')})`}`);
+  }
+
+  /** With several sensors selected, list the look angles from every sensor after the first (the first fills the rows above). */
+  private static updateOtherSensors_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager): void {
+    const container = getEl(EL.OTHER_SENSORS, true);
+
+    if (!container) {
+      return;
+    }
+    const sensors = sensorManagerInstance.currentSensors;
+
+    if (!(obj instanceof Satellite) || !sensors || sensors.length < 2) {
+      container.style.display = 'none';
+
+      return;
+    }
+    const lines = SatInfoBoxSensor.formatOtherSensorLines(SensorMath.getTearrAll(obj, sensors, timeManagerInstance.simulationTimeObj) as never);
+
+    container.style.display = 'flex';
+    writeHtmlIfChanged(container, lines.map((line) => `<div class="sat-info-value">${escapeHtml(line)}</div>`).join(''));
   }
 
   private updateSatTearrOutFov_(elements: SensorInfoElements, sensorManagerInstance: SensorManager) {
-    const tearr = ServiceLocator.getSensorManager().currentTEARR;
+    const tearr = keepTrackApi.getSensorManager().currentTEARR;
 
     if (elements.vmag) {
       writeHtmlIfChanged(elements.vmag, '-');
@@ -935,11 +966,11 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     SatInfoBoxSensor.appendReasonExtras_(true);
 
-    SatInfoBoxSensor.writeLookAngles_(elements, ServiceLocator.getSensorManager().currentTEARR, false);
+    SatInfoBoxSensor.writeLookAngles_(elements, keepTrackApi.getSensorManager().currentTEARR, false);
 
     SatInfoBoxSensor.updateRaDec_(elements, obj, sensorManagerInstance.currentSensors[0], timeManagerInstance.simulationTimeObj);
 
-    const sun = ServiceLocator.getScene().sun;
+    const sun = keepTrackApi.getScene().sun;
 
     if (elements.vmag) {
       SatInfoBoxSensor.writeVisMag_(elements.vmag, obj, sensorManagerInstance, timeManagerInstance, sun);
@@ -950,7 +981,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       writeHtmlIfChanged(elements.beamwidth, beamwidthString);
     }
     if (elements.maxTmx) {
-      const currentRange = ServiceLocator.getSensorManager().currentTEARR.rng;
+      const currentRange = keepTrackApi.getSensorManager().currentTEARR.rng;
       // Time for RF to hit target and bounce back
 
       writeHtmlIfChanged(elements.maxTmx, currentRange ? `${formatLocaleNumber((currentRange / cKmPerMs) * 2, 2)} ms` : l('values.unknown'));
@@ -989,7 +1020,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   /** The RF beam footprint at the current range, or "unknown" for a non-RF sensor or a missing beamwidth or range. */
   private static inFovBeamwidthText_(sensorManagerInstance: SensorManager): string {
     if (sensorManagerInstance.currentSensors[0] instanceof RfSensor) {
-      const currentRange = ServiceLocator.getSensorManager().currentTEARR.rng;
+      const currentRange = keepTrackApi.getSensorManager().currentTEARR.rng;
 
       return sensorManagerInstance.currentSensors[0].beamwidth && currentRange
         ? `${formatLocaleNumber(currentRange * Math.sin(DEG2RAD * sensorManagerInstance.currentSensors[0].beamwidth), 2)} km`

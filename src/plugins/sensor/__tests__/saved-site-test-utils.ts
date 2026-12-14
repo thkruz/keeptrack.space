@@ -1,7 +1,7 @@
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { SpaceObjectType } from '@ootk/src/main';
 import { vi } from 'vitest';
-import type { CustomSensorSource } from '../custom-sensor-persistence';
+import type { CustomSensorSource } from '../../../app/sensors/custom-sensor-persistence';
 
 /** In-memory PersistenceManager so a test sees exactly what the registry writes. Restore with vi.restoreAllMocks(). */
 export const mockPersistence = (): Map<string, string> => {

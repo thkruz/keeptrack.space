@@ -12,6 +12,9 @@ import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
 import { EventBusEvent, PluginActionSubject } from './event-bus-events';
 
+/** Engine boot steps the splash screen can announce; the app maps each to its own text. */
+export type LoadingStatus = 'painting' | 'models';
+
 export interface EngineEventMap {
   [EventBusEvent.update]: [number];
   [EventBusEvent.bottomMenuClick]: [string];
@@ -108,6 +111,8 @@ export interface EngineEventMap {
   [EventBusEvent.settingsMenuRefresh]: [];
   [EventBusEvent.userPreferencesApplied]: [];
   [EventBusEvent.splashScreenHidden]: [];
+  [EventBusEvent.loadingStatus]: [LoadingStatus];
+  [EventBusEvent.colorSchemeLayerChange]: [string]; // scheme id
   [EventBusEvent.keyboardShortcutUsed]: [string, string]; // pluginId, key
   [EventBusEvent.pluginFormSubmitted]: [string]; // pluginId
   [EventBusEvent.pluginActionUsed]: [string, PluginActionSubject?]; // pluginId, what the action was about

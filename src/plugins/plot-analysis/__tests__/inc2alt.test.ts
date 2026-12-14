@@ -2,7 +2,7 @@
 
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Inc2AltPlots } from '@app/plugins/plot-analysis/inc2alt';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { mockSelection } from '@test/environment/selection-requests';

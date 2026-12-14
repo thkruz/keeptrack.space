@@ -1,20 +1,28 @@
+import * as bandsCore from '@app/app/analysis/slider-bands-core';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
-import * as bandsCore from '@app/plugins/time-slider/slider-bands-core';
 import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
-vi.mock('@app/plugins/time-slider/slider-bands-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@app/plugins/time-slider/slider-bands-core')>();
+vi.mock('@app/app/analysis/slider-bands-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/app/analysis/slider-bands-core')>();
 
   return { ...actual, bandsToGradient: vi.fn(actual.bandsToGradient) };
+});
+
+// The plugin reads the module through the facade, which is loaded before this mock; overlay it the same way.
+vi.mock('@keeptrack/plugin-api/analysis', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@keeptrack/plugin-api/analysis')>();
+  const core = await import('@app/app/analysis/slider-bands-core');
+
+  return { ...actual, bandsToGradient: core.bandsToGradient };
 });
 
 // Canonical Vallado SGP4 ISS test TLE, epoch 2008-09-20 12:25:40 UTC.

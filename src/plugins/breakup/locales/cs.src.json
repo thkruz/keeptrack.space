@@ -5,7 +5,7 @@
       "title": "Menu rozpadu",
       "sideMenuTitle": "Simulátor rozpadu",
       "labels": {
-        "satelliteScc": "SCC# satelitu",
+        "satelliteScc": "NORAD ID satelitu",
         "initialSatelliteNumber": "Počáteční číslo satelitu",
         "pieces": "Počet úlomků",
         "sourceSection": "Zdroj",

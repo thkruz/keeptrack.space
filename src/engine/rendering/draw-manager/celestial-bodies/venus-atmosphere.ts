@@ -21,9 +21,9 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 import { DEG2RAD } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { DepthManager } from '../../depth-manager';

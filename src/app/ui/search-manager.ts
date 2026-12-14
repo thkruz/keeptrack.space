@@ -1,6 +1,5 @@
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
@@ -8,14 +7,18 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType, Star, ZoomValue } from '@ootk/src/main';
 import searchPng from '@public/img/icons/search.png';
 import { userActionGate } from '../../engine/core/user-action-gate';
+import { getDockedHostLabel, isDocked } from '../../engine/data/docked-vehicles';
+import { getHostLabel } from '../../engine/data/station-modules';
+import { MissileObject } from '../../engine/objects/MissileObject';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';
 import { getEl } from '../../engine/utils/get-el';
@@ -23,9 +26,6 @@ import { slideInDown, slideOutUp } from '../../engine/utils/slide';
 import { TopMenu } from '../../plugins/top-menu/top-menu';
 import { CatalogManager } from '../data/catalog-manager';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
-import { MissileObject } from '../data/catalog-manager/MissileObject';
-import { getDockedHostLabel, isDocked } from '../data/docked-vehicles';
-import { getHostLabel } from '../data/station-modules';
 import { getSearchAlias, isNeverDecayed, runNumOnlySearch, runRegularSearch } from './search-query';
 
 export interface SearchResult {

@@ -1,11 +1,11 @@
+import { parseCustomSensorStore } from '@app/app/sensors/custom-sensor-persistence';
+import { getSavedSites } from '@app/app/sensors/custom-site-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { getEl } from '@app/engine/utils/get-el';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
-import { parseCustomSensorStore } from '@app/plugins/sensor/custom-sensor-persistence';
 import { CustomSensorPlugin } from '@app/plugins/sensor/custom-sensor-plugin';
-import { getSavedSites } from '@app/plugins/sensor/custom-site-registry';
 import { makeSavedSiteCurrent } from '@app/plugins/sensor/saved-site-activation';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';

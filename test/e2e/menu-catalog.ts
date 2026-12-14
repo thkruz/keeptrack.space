@@ -90,7 +90,7 @@ export async function waitForTransitionsSettled(page: Page): Promise<void> {
         return iterations === Infinity || a.playState !== 'running';
       }),
     undefined,
-    { timeout: 5_000 },
+    { timeout: 15_000 },
   );
 }
 

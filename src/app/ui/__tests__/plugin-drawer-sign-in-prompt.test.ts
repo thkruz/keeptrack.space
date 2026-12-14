@@ -1,7 +1,7 @@
 import { drawerRowFeatureName, isSignedOutGatedRow, showSignInPrompt, syncDrawerItemReason } from '@app/app/ui/plugin-drawer-helpers';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import * as keys from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import * as keys from '@app/locales/keys';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 describe('drawer signed-out sign-in prompt', () => {

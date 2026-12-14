@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';

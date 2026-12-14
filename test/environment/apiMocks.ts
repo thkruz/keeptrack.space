@@ -2,9 +2,9 @@ import { vi } from 'vitest';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Operators } from '@app/app/data/catalogs/sensors';
-import { RfSensor } from '@app/app/sensors/DetailedSensor';
+import { RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { CatalogSource, CommLink, Degrees, Kilometers, Milliseconds, Satellite, SpaceObjectType, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
 

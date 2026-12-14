@@ -54,6 +54,8 @@ export interface PosCruncherMsgSatEdit {
   tle1: string;
   tle2: string;
   active?: boolean;
+  /** Catalog version the edit was made against; the worker drops it if it already holds a newer catalog. */
+  seqNum?: number;
 }
 
 export interface PosCruncherMsgSatEditBatch {
@@ -63,6 +65,7 @@ export interface PosCruncherMsgSatEditBatch {
   tle2s: string[];
   /** Parallel to ids. false deactivates the object. Omitted = all active. */
   actives?: boolean[];
+  seqNum?: number;
 }
 
 export interface PosCruncherMsgNewMissile {
@@ -74,6 +77,7 @@ export interface PosCruncherMsgNewMissile {
   lonList: Degrees[];
   altList: Kilometers[];
   startTime: number;
+  seqNum?: number;
 }
 
 export interface PosCruncherMsgSensor {
@@ -145,6 +149,7 @@ export interface PosCruncherOutExtraData {
 
 export interface PosCruncherOutBadObject {
   badObjectId: number;
+  seqNum?: number;
 }
 
 export type PosCruncherOutMsg = PosCruncherOutPosition | PosCruncherOutVelocity | PosCruncherOutExtraData | PosCruncherOutBadObject;

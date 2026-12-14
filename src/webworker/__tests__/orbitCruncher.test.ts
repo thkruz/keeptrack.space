@@ -1,6 +1,6 @@
+import { SGP4_WASM_BACKEND_MSG_TYPE } from '@app/engine/threads/sgp4-wasm-backend-messages';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
 import { onMessage } from '@app/webworker/orbitCruncher';
-import { SGP4_WASM_BACKEND_MSG_TYPE } from '@app/webworker/shared/sgp4-wasm-backend-messages';
 import { Sgp4, Sgp4Wasm } from '@ootk/src/main';
 import { vi } from 'vitest';
 

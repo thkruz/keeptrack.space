@@ -1,8 +1,8 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';

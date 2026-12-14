@@ -1,10 +1,12 @@
 // Custom Biome lint plugin: the engine never imports the app (Pro #672).
 //
 // App may import engine; engine may not import app. Applies to non-test files under src/engine/
-// (ootk excluded: it is its own package). Reports any @app/ specifier outside @app/engine/, and
-// relative paths that reach app, plugins, settings or locales. settings and locales count as app:
-// the engine gets its settings passed in, and the t7e mechanism moves into the engine.
-// WARNING until the count is 0, then "error" and a release:check gate.
+// (ootk excluded: it is its own package). Any import path that leaves src/engine into app code is an
+// error: a @app/ alias outside @app/engine/, the other app-side aliases (@plugins-pro, @plugins-external,
+// @wallpapers, @keeptrack/plugin-api), or a relative path with more "../" than the file's depth below
+// src/engine (so webworker/, keeptrack, settings, locales and plugins are all covered). Assets under
+// @public and @css are not code and stay allowed. The engine gets its settings and services passed in.
+// release:check runs the same check (npm run check:engine-boundary).
 language js
 
 or {
@@ -18,11 +20,53 @@ or {
             $source <: r"['\"]@app/.*['\"]",
             not $source <: r"['\"]@app/engine/.*['\"]"
         },
-        $source <: r"['\"](?:\.\./)+(?:app|plugins|plugins-pro|settings|locales)(?:/.*)?['\"]"
+        $source <: r"['\"]@(?:plugins-pro|plugins-external|wallpapers|keeptrack/plugin-api)(?:/.*)?['\"]",
+        or {
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/][^\\/]+",
+                $source <: r"['\"](?:\.\./){1}.*['\"]",
+                not $source <: r"['\"](?:\.\./){1}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){1}[^\\/]+",
+                $source <: r"['\"](?:\.\./){2}.*['\"]",
+                not $source <: r"['\"](?:\.\./){2}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){2}[^\\/]+",
+                $source <: r"['\"](?:\.\./){3}.*['\"]",
+                not $source <: r"['\"](?:\.\./){3}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){3}[^\\/]+",
+                $source <: r"['\"](?:\.\./){4}.*['\"]",
+                not $source <: r"['\"](?:\.\./){4}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){4}[^\\/]+",
+                $source <: r"['\"](?:\.\./){5}.*['\"]",
+                not $source <: r"['\"](?:\.\./){5}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){5}[^\\/]+",
+                $source <: r"['\"](?:\.\./){6}.*['\"]",
+                not $source <: r"['\"](?:\.\./){6}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){6}[^\\/]+",
+                $source <: r"['\"](?:\.\./){7}.*['\"]",
+                not $source <: r"['\"](?:\.\./){7}engine/.*['\"]"
+            },
+            and {
+                $filename <: r".*[\\/]src[\\/]engine[\\/](?:[^\\/]+[\\/]){7}[^\\/]+",
+                $source <: r"['\"](?:\.\./){8}.*['\"]",
+                not $source <: r"['\"](?:\.\./){8}engine/.*['\"]"
+            }
+        }
     },
     register_diagnostic(
         span = $source,
         message = "The engine may not import app code (Pro #672). Move it into the engine, or have the app pass it in.",
-        severity = "warn"
+        severity = "error"
     )
 }

@@ -9,6 +9,14 @@ const openColorbox = vi.hoisted(() => vi.fn());
 
 vi.mock('@app/engine/utils/colorbox', () => ({ openColorbox }));
 
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/engine/utils/colorbox'), { openColorbox: 'openColorbox' }]]);
+});
+
 describe('SatInfoBoxObject updateLaunchVehicleCorrelationTable_', () => {
   let plugin: SatInfoBoxObject;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

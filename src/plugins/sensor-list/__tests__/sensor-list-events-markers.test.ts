@@ -1,10 +1,10 @@
 /* eslint-disable dot-notation, @typescript-eslint/no-explicit-any */
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { StorageKey } from '@app/engine/persistence/storage-key';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';

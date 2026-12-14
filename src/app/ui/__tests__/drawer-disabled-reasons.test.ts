@@ -1,7 +1,7 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import { EditSat } from '@app/plugins/edit-sat/edit-sat';
 import { NewLaunch } from '@app/plugins/new-launch/new-launch';

@@ -22,9 +22,9 @@ import { Milliseconds } from '@app/engine/ootk/src/main';
 import { SatLabelMode } from '../engine/core/leaf-types';
 
 /** Ids of the interface colour themes; each has a token set in public/css/design-tokens.css. */
-export type UiThemeId = 'graphite' | 'light' | 'high-contrast' | 'night-vision';
+export type UiThemeId = 'graphite' | 'light' | 'high-contrast' | 'night-vision' | 'christmas';
 
-export const UI_THEME_IDS: readonly UiThemeId[] = ['graphite', 'light', 'high-contrast', 'night-vision'];
+export const UI_THEME_IDS: readonly UiThemeId[] = ['graphite', 'light', 'high-contrast', 'night-vision', 'christmas'];
 
 export { SatLabelMode };
 
@@ -183,7 +183,7 @@ export class UiSettings {
   // Labels
   /**
    * Determines whether or not to show the satellite labels.
-   * @deprecated Use satLabelMode instead. Kept for backward compatibility.
+   * @deprecated Use satLabelMode instead. Kept for backward compatibility. Removed in v15
    */
   isSatLabelModeOn = true;
   /**

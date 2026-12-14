@@ -25,8 +25,6 @@ import type { OemObject } from '@app/engine/objects/oem-object';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ColorCruncherThreadManager } from '@app/app/threads/color-cruncher-thread-manager';
-import { LayersManager } from '@app/app/ui/layers-manager';
 import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
 import { DensityBin } from '@app/engine/core/leaf-types';
@@ -42,6 +40,7 @@ import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { BaseObject } from '../ootk/src/objects';
+import { ColorCruncherThreadManager } from '../threads/color-cruncher-thread-manager';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
@@ -374,7 +373,7 @@ export class ColorSchemeManager {
        * this can result in all dots turning black
        */
       if (cachedColorScheme) {
-        LayersManager.change(cachedColorScheme);
+        EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, cachedColorScheme);
         possibleColorScheme = this.colorSchemeInstances[cachedColorScheme] as ColorScheme;
       }
       this.currentColorScheme = possibleColorScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
@@ -526,7 +525,7 @@ export class ColorSchemeManager {
       this.calculateColorBuffers(false); // avoid recalculating ALL colors
     });
 
-    LayersManager.change(this.currentColorScheme.id);
+    EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, this.currentColorScheme.id);
   }
 
   isInView(obj: BaseObject) {
@@ -718,7 +717,7 @@ export class ColorSchemeManager {
       const dotsManagerInstance = ServiceLocator.getDotsManager();
       const uiManagerInstance = ServiceLocator.getUiManager();
 
-      LayersManager.change(scheme.id);
+      EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, scheme.id);
       uiManagerInstance.colorSchemeChangeAlert(scheme);
 
       scheme ??= this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];

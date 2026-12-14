@@ -1,6 +1,4 @@
-import { computeSideTooltipPlacement, type SideTooltipRects, Tooltips } from '@app/app/ui/tooltips';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { computeSideTooltipPlacement, KeepTrackPlugin, MenuMode, type SideTooltipRects, Tooltips } from '@keeptrack/plugin-api';
 
 export { computeSideTooltipPlacement, type SideTooltipRects };
 
@@ -40,7 +38,8 @@ export class TooltipsPlugin extends KeepTrackPlugin {
   }
 }
 
-declare module '@app/engine/plugins/plugin-api-map' {
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     TooltipsPlugin: TooltipsPlugin;
   }

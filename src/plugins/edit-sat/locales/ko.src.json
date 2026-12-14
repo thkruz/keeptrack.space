@@ -27,7 +27,7 @@
         "apogeeKm": "원지점 (km)",
         "perigeeKm": "근지점 (km)",
         "periodMin": "주기 (분)",
-        "scc": "위성 SCC#",
+        "scc": "위성 NORAD ID",
         "country": "국가",
         "epochYear": "에포크 연도",
         "epochDay": "에포크 일",

@@ -1,5 +1,4 @@
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { KeepTrack } from '@app/keeptrack';
+import { errorManagerInstance, getContainerRoot } from '@keeptrack/plugin-api';
 import { createWatermarkedStream, WatermarkedStream } from './recording-watermark';
 import { injectWebmDuration } from './webm-duration';
 
@@ -187,7 +186,7 @@ export class StreamManager {
     anchor.style.display = 'none';
     anchor.href = url;
     anchor.download = fileName;
-    KeepTrack.getInstance().containerRoot.appendChild(anchor);
+    getContainerRoot().appendChild(anchor);
     anchor.click();
     setTimeout(() => {
       anchor.remove();

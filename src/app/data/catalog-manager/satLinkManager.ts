@@ -1,12 +1,12 @@
 /* eslint-disable max-depth */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { LineManager } from '@app/engine/rendering/line-manager';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { RAD2DEG, Satellite } from '@ootk/src/main';
 import numeric from 'numeric';

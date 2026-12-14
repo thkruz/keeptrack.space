@@ -8,7 +8,8 @@
         "graphite": "Graphit",
         "light": "Hell",
         "highContrast": "Hoher Kontrast",
-        "nightVision": "Nachtsicht"
+        "nightVision": "Nachtsicht",
+        "christmas": "Weihnachten"
       },
       "statusBar": {
         "name": "Design",

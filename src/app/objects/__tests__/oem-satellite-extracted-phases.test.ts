@@ -1,8 +1,8 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { OemSatellite, ParsedOem } from '@app/app/objects/oem-satellite';
 import { TearrType } from '@app/app/sensors/sensor-math';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { SpaceObjectType } from '@app/engine/ootk/src/main';
 import { dateFormat } from '@app/engine/utils/dateFormat';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Vector3D } from '@ootk/src/main';

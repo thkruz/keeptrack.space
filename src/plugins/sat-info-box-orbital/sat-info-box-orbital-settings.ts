@@ -1,5 +1,5 @@
 // Ensure imports are type only to avoid circular dependencies
-import type { PluginConfiguration } from '../keeptrack-plugins-configuration';
+import type { PluginConfiguration } from '@keeptrack/plugin-api';
 
 export interface SatInfoBoxOrbitalConfiguration extends PluginConfiguration {
   isShowCovariance: boolean;

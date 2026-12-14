@@ -1,4 +1,4 @@
-import crossLocale from '@app/locales/cross-locale.json';
+import crossLocale from '@app/engine/locales/cross-locale.json';
 
 /**
  * Legacy slug rule for default bottom icon ids. Only the first space becomes a dash; keeping it

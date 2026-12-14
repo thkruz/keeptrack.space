@@ -1,0 +1,16 @@
+/**
+ * Compile-time checks for the public plugin API, run with `npm run typecheck:plugin-api`:
+ *  - the community-plugin fixtures under test/fixtures/community-plugins (their src/ only; their tests run in vitest),
+ *    which import the public facade and nothing else;
+ *  - the type tests under test/type-tests/plugin-api, whose `// @ts-expect-error` lines fail the build when a
+ *    guarded type error stops being an error.
+ *
+ * tsconfig.build.json excludes test/**; this config re-includes just those two folders. The
+ * `declare module '@keeptrack/plugin-api'` augmentation in the type tests only exists in this program.
+ */
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src/**/*.ts", "src/**/*.png", "src/**/*.jpg", "src/**/*.mp3", "test/fixtures/community-plugins/*/src/**/*.ts", "test/type-tests/plugin-api/**/*.ts"],
+  "exclude": ["node_modules/**/*", "dist/**/*", "src/admin/**/*", "src/plugins-pro/docs/**/*", "src/engine/ootk/examples/**/*", "src/engine/ootk/test/**/*", "src/engine/ootk/sgp4-test/**/*", "src/engine/ootk/**/__tests__/**/*", "src/**/*.test.ts", "src/**/*.test.tsx", "src/plugins-external/**/__tests__/**/*", "src/plugin-api/testing.ts"]
+}

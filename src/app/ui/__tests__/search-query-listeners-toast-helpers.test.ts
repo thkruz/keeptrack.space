@@ -1,12 +1,12 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive private helpers directly. */
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { SearchManager, SearchResultType } from '@app/app/ui/search-manager';
 import { runRegularSearch } from '@app/app/ui/search-query';
 import { UiManager } from '@app/app/ui/ui-manager';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { settingsManager } from '@app/settings/settings';
 import { Satellite, SpaceObjectType } from '@ootk/src/main';
 import cancelPng from '@public/img/icons/cancel.png';

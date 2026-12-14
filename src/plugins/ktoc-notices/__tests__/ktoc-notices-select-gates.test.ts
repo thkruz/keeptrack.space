@@ -3,7 +3,6 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
@@ -46,7 +45,7 @@ describe('KtocNoticesPlugin row selection', () => {
   it('toasts a caution and leaves the clock and selection alone when the NORAD id is not in the catalog', () => {
     const jump = vi.spyOn(ServiceLocator.getTimeManager(), 'changeSimulationTime').mockImplementation(() => undefined);
     const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
-    const toastSpy = vi.spyOn(keepTrackApi, 'toast').mockImplementation(() => undefined);
+    const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 
     rowFor(NOTICE_RELOCATION.notice_id).querySelector('td')!.click();
 

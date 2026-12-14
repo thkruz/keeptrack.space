@@ -1,7 +1,7 @@
 import { validateConjunctionAnalysisState } from '@app/engine/conjunction/analysis-state';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { ScreeningRunInput } from '@app/plugins/reports/screening-diff';

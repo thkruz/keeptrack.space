@@ -5,7 +5,7 @@
       "title": "分裂メニュー",
       "sideMenuTitle": "分裂シミュレーター",
       "labels": {
-        "satelliteScc": "衛星 SCC#",
+        "satelliteScc": "衛星 NORAD ID",
         "initialSatelliteNumber": "初期衛星番号",
         "pieces": "破片数",
         "sourceSection": "ソース",

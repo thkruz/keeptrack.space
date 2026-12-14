@@ -1,8 +1,8 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, Kilometers, Satellite, SpaceObjectType, TAU, TemeVec3 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

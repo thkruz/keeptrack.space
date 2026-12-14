@@ -1,7 +1,7 @@
 import { Degrees, Kilometers, Radians, SatelliteRecord, ZoomValue } from '@ootk/src/main';
 import { SensorObjectCruncher } from '../engine/core/interfaces';
+import { MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
 import type { PositionCruncherOutgoingMsg } from '../engine/threads/position-cruncher-outgoing-msg';
-import { MarkerMode, PosCruncherMsgType } from './position-cruncher-messages';
 
 // Typing
 

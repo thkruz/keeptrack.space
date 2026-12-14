@@ -56,7 +56,6 @@ export class PluginRegistry {
    * Retrieves a plugin by its name.
    *
    * This is for debugging from the console and should not be used in production.
-   * @deprecated
    *
    * @param pluginName - The name of the plugin to retrieve.
    * @returns The plugin with the specified name, or null if not found.

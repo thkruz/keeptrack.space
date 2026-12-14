@@ -5,7 +5,7 @@
       "title": "Menu frammentazione",
       "sideMenuTitle": "Simulatore di frammentazione",
       "labels": {
-        "satelliteScc": "SCC# satellite",
+        "satelliteScc": "ID NORAD satellite",
         "initialSatelliteNumber": "Numero iniziale del satellite",
         "pieces": "Frammenti",
         "sourceSection": "Origine",

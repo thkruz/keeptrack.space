@@ -1,6 +1,7 @@
 /* eslint-disable dot-notation */
-import { SatMath } from '@app/app/analysis/sat-math';
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { NewLaunch } from '@app/plugins/new-launch/new-launch';

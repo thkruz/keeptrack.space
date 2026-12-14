@@ -78,7 +78,7 @@ describe('SatInfoBoxObject gates y2', () => {
       [SpaceObjectType.DEBRIS, 'SatInfoBoxObject.Type.debris'],
       [SpaceObjectType.SPECIAL, 'SatInfoBoxObject.Type.special'],
     ])('writes the label for type %s', async (type, key) => {
-      const { t7e } = await import('@app/locales/keys');
+      const { t7e } = await import('@app/engine/locales/keys');
 
       p().updateSatType_({ type, isMissile: () => false });
 
@@ -86,7 +86,7 @@ describe('SatInfoBoxObject gates y2', () => {
     });
 
     it('labels a missile when the type is otherwise unmatched', async () => {
-      const { t7e } = await import('@app/locales/keys');
+      const { t7e } = await import('@app/engine/locales/keys');
 
       p().updateSatType_({ type: SpaceObjectType.MOON, isMissile: () => true });
 

@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { TearrType } from '@app/app/sensors/sensor-math';
+import { SatMath } from '@app/engine/math/sat-math';
 import { LookAnglesPlugin, lookSpanSeconds } from '@app/plugins/sensor/look-angles-plugin';
 import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-look-angles-plugin';
 import { vi } from 'vitest';

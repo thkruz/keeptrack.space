@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import * as colorbox from '@app/engine/utils/colorbox';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { ViewInfoRmbPlugin } from '@app/plugins/view-info-rmb/view-info-rmb';

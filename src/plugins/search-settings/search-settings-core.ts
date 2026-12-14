@@ -4,7 +4,7 @@
  * this pure makes it unit-testable without jsdom and keeps the plugin file
  * focused on DOM wiring.
  */
-import type { SearchableFields, SearchableTypes } from '@app/settings/core-settings';
+import type { SearchableFields, SearchableTypes } from '@keeptrack/plugin-api';
 
 /** Allowed range and default for the maximum number of search results. */
 export const SEARCH_LIMIT_MIN = 1;

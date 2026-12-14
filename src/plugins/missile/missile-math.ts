@@ -5,12 +5,10 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
-import { Degrees, Kilometers, Meters, SpaceObjectType } from '@ootk/src/main';
+import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
+import type { MissileObject } from '@keeptrack/plugin-api/catalog';
+import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
 import { greatCircleCoordinates } from './missile-geometry';
 import { missileManager } from './missile-manager';
 
@@ -1058,7 +1056,7 @@ export class Missile {
     country: string;
     minAltitude: number;
   }) {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const missileObj = catalogManagerInstance.getMissile(MissileObjectNum);
 
     if (!missileObj) {

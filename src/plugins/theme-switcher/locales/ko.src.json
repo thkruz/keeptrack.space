@@ -8,7 +8,8 @@
         "graphite": "그래파이트",
         "light": "라이트",
         "highContrast": "고대비",
-        "nightVision": "야간 시야"
+        "nightVision": "야간 시야",
+        "christmas": "크리스마스"
       },
       "statusBar": {
         "name": "테마",

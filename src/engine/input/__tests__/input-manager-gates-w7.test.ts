@@ -26,6 +26,36 @@ describe('InputManager gates W7', () => {
     document.getElementById('w7-root')?.remove();
   });
 
+  it('skips picking throughout a pinch and forces the first draw after release', () => {
+    settingsManager.isDisableGpuPicking = false;
+    im.touch.isPinching = true;
+    im.markPickActivity();
+    expect(im.isPickingRenderNeeded()).toBe(false);
+    expect(im.isPickBufferStaleAfterPinch).toBe(true);
+
+    im.touch.isPinching = false;
+    imAny.lastPickActivityMs_ = 0;
+    vi.spyOn(imAny, 'hasCameraMoved_').mockReturnValue(false);
+    expect(im.isPickingRenderNeeded()).toBe(true);
+    expect(im.isPickBufferStaleAfterPinch).toBe(false);
+    expect(im.isPickingRenderNeeded()).toBe(false);
+  });
+
+  it('skips orientation changes regardless of input source and refreshes when rotation ends', () => {
+    settingsManager.isDisableGpuPicking = false;
+    const camera = ServiceLocator.getMainCamera();
+    const view = new Float32Array(16);
+
+    Object.defineProperty(camera, 'matrixWorldInverse', { configurable: true, value: view });
+    im.markPickActivity();
+    expect(im.isPickingRenderNeeded(camera)).toBe(true);
+    view[0] = 0.9;
+    expect(im.isPickingRenderNeeded(camera)).toBe(false);
+    view[1] = 0.1;
+    expect(im.isPickingRenderNeeded(camera)).toBe(false);
+    expect(im.isPickingRenderNeeded(camera)).toBe(true);
+  });
+
   describe('hasCameraMoved_', () => {
     const withMatrix = (m: Float32Array) => {
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: m } as never);

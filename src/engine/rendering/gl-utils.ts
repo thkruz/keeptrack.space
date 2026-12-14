@@ -1,5 +1,5 @@
 // import 'webgl-lint';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { vec3 } from 'gl-matrix';
 import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';

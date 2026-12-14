@@ -1,4 +1,4 @@
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { KeepTrackPlugin } from '@keeptrack/plugin-api';
 
 export class NaturalEventsPlugin extends KeepTrackPlugin {
   readonly id = 'NaturalEventsPlugin';

@@ -1,4 +1,4 @@
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { KeepTrackPlugin } from '@keeptrack/plugin-api';
 
 export class FovFadePlugin extends KeepTrackPlugin {
   readonly id = 'FovFadePlugin';

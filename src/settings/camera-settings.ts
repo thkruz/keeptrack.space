@@ -29,14 +29,12 @@ export class CameraSettings {
    */
   fieldOfView = 0.6 as Radians;
   /**
-   * @deprecated
    * The maximum value for the field of view setting.
    *
    * TODO: Implement this for FPS, Planetarium, Astronomy, and Satellite View
    */
   fieldOfViewMax = 1.75 as Radians;
   /**
-   * @deprecated
    * The minimum value for the field of view setting.
    *
    * * TODO: Implement this for FPS, Planetarium, Astronomy, and Satellite View
@@ -138,10 +136,6 @@ export class CameraSettings {
   initZoomLevel: number;
 
   // Touch-specific settings
-  /**
-   * @deprecated Use momentumDamping / touchMomentumDamping instead.
-   */
-  touchCameraDecayFactor = 2;
   /**
    * Base speed for touch camera rotation. Higher than mouse because
    * touch movements are coarser.

@@ -6,7 +6,7 @@
       "sideMenuTitle": "Nový start",
       "leoOptimizedNote": "Poznámka: Tento nástroj je optimalizován pro satelity na LEO a nemusí správně fungovat pro dráhy HEO nebo GEO.",
       "labels": {
-        "satelliteScc": "SCC# satelitu",
+        "satelliteScc": "NORAD ID satelitu",
         "inclination": "Inklinace",
         "launchingNorthOrSouth": "Start na sever nebo na jih",
         "launchFacility": "Místo startu",

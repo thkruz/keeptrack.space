@@ -1,4 +1,4 @@
-import { SatMath } from '@app/app/analysis/sat-math';
+import { SatMath } from '@app/engine/math/sat-math';
 import { RicPlot } from '@app/plugins/plot-analysis/ric-plots';
 import { vi } from 'vitest';
 

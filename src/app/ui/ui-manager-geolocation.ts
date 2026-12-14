@@ -1,8 +1,8 @@
 import { formatCustomSensorLocation, resolveCustomSensorName } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { GeolocationPosition, SensorGeolocation } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, Kilometers, ZoomValue } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { getEl, setInnerHtml } from '../../engine/utils/get-el';

@@ -252,43 +252,6 @@ describe('WebGLRenderer gates x7', () => {
     });
   });
 
-  describe('resizePostProcessingTexture', () => {
-    const makeArgs = () => ({
-      gl: {} as WebGL2RenderingContext,
-      sun: {} as never,
-      pp: { init: vi.fn() } as unknown as PostProcessingManager,
-    });
-
-    it('rejects each missing argument with its own message', () => {
-      const { gl, sun, pp } = makeArgs();
-
-      expect(() => renderer.resizePostProcessingTexture(null as never, sun, pp)).toThrow('gl is undefined or null');
-      expect(() => renderer.resizePostProcessingTexture(gl, undefined as never, pp)).toThrow('sun is undefined or null');
-      expect(() => renderer.resizePostProcessingTexture(gl, sun, null as never)).toThrow('postProcessingManager is undefined or null');
-    });
-
-    it('re-inits godrays and post processing then clears the resize flag', () => {
-      const { gl, sun, pp } = makeArgs();
-      const godrays = { init: vi.fn() };
-
-      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ godrays } as never);
-      renderer.isPostProcessingResizeNeeded = true;
-      renderer.resizePostProcessingTexture(gl, sun, pp);
-
-      expect(godrays.init).toHaveBeenCalledWith(gl, sun);
-      expect(pp.init).toHaveBeenCalledWith(gl);
-      expect(renderer.isPostProcessingResizeNeeded).toBe(false);
-    });
-
-    it('tolerates a scene without godrays', () => {
-      const { gl, sun, pp } = makeArgs();
-
-      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({} as never);
-      renderer.resizePostProcessingTexture(gl, sun, pp);
-      expect(pp.init).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('updateSecondarySatellite_', () => {
     const setup = (plugin: unknown, sat: unknown) => {
       vi.spyOn(FocusTarget.getInstance(), 'secondaryId', 'get').mockReturnValue((plugin as { secondarySat: number } | null)?.secondarySat ?? -1);

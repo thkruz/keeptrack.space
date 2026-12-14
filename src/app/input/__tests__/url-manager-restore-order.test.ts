@@ -4,13 +4,14 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 import { vi } from 'vitest';
 
 /*
  * Restore ordering: a link with both search= and sat=/intldes= must run the search first and
  * apply the selection after it, because doSearch hides the info box.
  */
-const setLocation = (q: string) => window.history.replaceState(null, '', q);
+const setLocation = (q: string) => setUrlLocation(q);
 
 describe('UrlManager restore order (search + sat/intldes)', () => {
   let calls: string[];
@@ -35,7 +36,7 @@ describe('UrlManager restore order (search + sat/intldes)', () => {
   });
 
   afterEach(() => {
-    window.history.replaceState(null, '', '/');
+    resetUrlLocation();
     vi.restoreAllMocks();
   });
 

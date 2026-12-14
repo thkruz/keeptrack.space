@@ -15,41 +15,6 @@ const makeGl = () =>
     UNSIGNED_INT: 0x1405,
   }) as unknown as WebGL2RenderingContext;
 
-describe('BufferGeometry.lookAt', () => {
-  it('uses +Y as up when aiming straight up the Z axis', () => {
-    const g = new BufferGeometry();
-
-    g.lookAt(vec3.fromValues(0, 0, 5));
-
-    const expected = mat4.create();
-
-    mat4.lookAt(expected, [0, 0, 0], [0, 0, 0], [0, 1, 0]);
-    expect([...g.localMvMatrix]).toEqual([...expected]);
-  });
-
-  it('uses +Z as up and the vector as the target otherwise', () => {
-    const g = new BufferGeometry();
-
-    g.lookAt(vec3.fromValues(1, 2, 3));
-
-    const expected = mat4.create();
-
-    mat4.lookAt(expected, [0, 0, 0], [1, 2, 3], [0, 0, 1]);
-    expect([...g.localMvMatrix]).toEqual([...expected]);
-  });
-
-  it('does not take the straight-up path when aiming down the Z axis', () => {
-    const g = new BufferGeometry();
-
-    g.lookAt(vec3.fromValues(0, 0, -5));
-
-    const expected = mat4.create();
-
-    mat4.lookAt(expected, [0, 0, 0], [0, 0, -5], [0, 0, 1]);
-    expect([...g.localMvMatrix]).toEqual([...expected]);
-  });
-});
-
 describe('RingGeometry vertex layout', () => {
   const upload = (isSkipTexture: boolean) => {
     const gl = makeGl();

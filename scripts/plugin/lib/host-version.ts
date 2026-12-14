@@ -6,9 +6,23 @@ import { HOST_PACKAGE_JSON_PATH } from './paths';
 export { PLUGIN_API_VERSION };
 
 let cachedVersion: string | null = null;
+let overrideVersion: string | null = null;
+
+/**
+ * Test seam: report a host version other than package.json's, for code that needs a v14 host
+ * (package.json stays at the semantic-release version until v14 ships). In-process only, with no
+ * environment-variable form. Pass `null` to read package.json again.
+ */
+export function setHostVersionForTests(version: string | null): void {
+  overrideVersion = version;
+  cachedVersion = null;
+}
 
 /** The host KeepTrack version (the value injected as __VERSION__ at build time). */
 export function hostVersion(): string {
+  if (overrideVersion !== null) {
+    return overrideVersion;
+  }
   if (cachedVersion === null) {
     const pkg = JSON.parse(readFileSync(HOST_PACKAGE_JSON_PATH, 'utf8')) as { version: string };
 
@@ -27,9 +41,7 @@ export type CompatLevel = 'ok' | 'minor-mismatch' | 'incompatible' | 'invalid-ra
  * - incompatible: different major (error unless --force).
  * - invalid-range: the range string is not valid semver.
  */
-export function classifyCompat(engineRange: string): CompatLevel {
-  const host = hostVersion();
-
+export function classifyCompat(engineRange: string, host: string = hostVersion()): CompatLevel {
   if (!semver.validRange(engineRange)) {
     return 'invalid-range';
   }
@@ -47,8 +59,8 @@ export function classifyCompat(engineRange: string): CompatLevel {
 }
 
 /** Boolean the generated meta embeds so the browser needs no semver library. */
-export function isCompatible(engineRange: string): boolean {
-  return classifyCompat(engineRange) === 'ok';
+export function isCompatible(engineRange: string, host: string = hostVersion()): boolean {
+  return classifyCompat(engineRange, host) === 'ok';
 }
 
 export type PluginApiCompat = 'ok' | 'missing' | 'unsatisfied' | 'invalid-range';

@@ -1,4 +1,4 @@
-import { Tooltips } from '@app/app/ui/tooltips';
+import { Tooltips } from '@keeptrack/plugin-api';
 
 /**
  * Phone layout (pro issue #464): a label with a kt-tooltip is a tap target, which forced 45 px rows. On phones the

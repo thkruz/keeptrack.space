@@ -92,6 +92,9 @@ export class KeyboardInput {
       if (window !== window.parent && settingsManager.isEmbedMode) {
         // Listen for keyboard events sent from the parent via postMessage
         window.addEventListener('message', (event: MessageEvent) => {
+          if (event.origin !== window.origin || event.origin === 'null' || event.source !== window.parent) {
+            return;
+          }
           this.onParentKeyMessage_(event);
         });
         /**
@@ -106,7 +109,7 @@ export class KeyboardInput {
          *     ctrlKey: e.ctrlKey,
          *     altKey: e.altKey,
          *     metaKey: e.metaKey
-         *   } }, '*');
+         *   } }, window.origin);
          * });
          * window.addEventListener('keyup', (e) => {
          *   iframe.contentWindow.postMessage({ type: 'keyup', event: {
@@ -116,7 +119,7 @@ export class KeyboardInput {
          *     ctrlKey: e.ctrlKey,
          *     altKey: e.altKey,
          *     metaKey: e.metaKey
-         *   } }, '*');
+         *   } }, window.origin);
          * });
          */
       }
@@ -132,11 +135,6 @@ export class KeyboardInput {
   private isAcceptableParentKeyMessage_(event: MessageEvent): boolean {
     // If event.target's class contains "keyboard-priority", ignore it
     if (event.target instanceof Element && event.target.classList.contains('keyboard-priority')) {
-      return false;
-    }
-
-    // Verify the origin of the received message
-    if (event.origin !== window.origin) {
       return false;
     }
 

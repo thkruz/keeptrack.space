@@ -1,10 +1,10 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { DraggableBox } from '@app/engine/ui/draggable-box';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, showEl } from '@app/engine/utils/get-el';
 import { getTopChromeBottom } from '@app/engine/utils/top-chrome';
-import { t7e } from '@app/locales/keys';
 import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import cancelPng from '@public/img/icons/cancel.png';
 import { LayersManager } from './layers-manager';

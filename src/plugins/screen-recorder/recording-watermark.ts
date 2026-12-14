@@ -8,7 +8,7 @@
  * https://keeptrack.space
  */
 
-import { drawBrandMark, getBrandLogo, preloadBrandLogo } from '@app/engine/utils/branding';
+import { drawBrandMark, getBrandLogo, preloadBrandLogo } from '@keeptrack/plugin-api';
 
 export interface WatermarkedStream {
   stream: MediaStream;

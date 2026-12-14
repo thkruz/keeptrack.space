@@ -8,7 +8,8 @@
         "graphite": "Graphite",
         "light": "Clair",
         "highContrast": "Contraste élevé",
-        "nightVision": "Vision nocturne"
+        "nightVision": "Vision nocturne",
+        "christmas": "Noël"
       },
       "statusBar": {
         "name": "Thème",

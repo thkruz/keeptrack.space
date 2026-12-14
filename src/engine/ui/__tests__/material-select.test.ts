@@ -1,11 +1,11 @@
 import type { MaterialSelectItem } from '@app/engine/ui/material-select';
 import { vi } from 'vitest';
 
-// The global setup replaces Materialize with plain objects; the styled control needs the real Dropdown.
-vi.mock('@materializecss/materialize', async (importOriginal) => importOriginal());
+// The global setup replaces KtDropdown with a plain object; the styled control needs the real KtDropdown.
+vi.mock('@app/engine/ui/kt-dropdown', async (importOriginal) => importOriginal());
 
 /*
- * The setup file imports settings, which pulls this module in with the mocked Materialize. Reload it so it binds to
+ * The setup file imports settings, which pulls this module in with the mocked KtDropdown. Reload it so it binds to
  * the real Dropdown.
  */
 type MaterialSelectModule = typeof import('@app/engine/ui/material-select');
@@ -36,7 +36,14 @@ const windowSize = (): number => Math.ceil((window.innerHeight * 0.4) / 50) + 1 
 const makeItems = (n: number): MaterialSelectItem[] => Array.from({ length: n }, (_, i) => ({ value: `v${i}`, label: `Option ${i.toString().padStart(4, '0')}` }));
 
 const mountSelect = (html: string): HTMLSelectElement => {
-  document.body.innerHTML = `<div class="input-field">${html}<label for="sel">Label</label></div>`;
+  const wrapper = document.createElement('div');
+
+  wrapper.className = 'input-field';
+  const holder = document.createElement('template');
+
+  holder.innerHTML = html;
+  wrapper.replaceChildren(holder.content, Object.assign(document.createElement('label'), { htmlFor: 'sel', textContent: 'Label' }));
+  document.body.replaceChildren(wrapper);
 
   return document.getElementById('sel') as HTMLSelectElement;
 };
@@ -835,5 +842,42 @@ describe('material-select review fixes (X4)', () => {
     expect(document.querySelector('.kt-select-open')).toBeNull();
     vi.advanceTimersByTime(500);
     expect(section.classList.contains('kt-dropdown-open')).toBe(false);
+  });
+
+  it('a disabled select with aria attributes copies them to the trigger and starts disabled', () => {
+    document.body.innerHTML = '<div class="input-field"><select id="sel" disabled required aria-label="Pick"><option>a</option></select></div>';
+    const select = document.getElementById('sel') as HTMLSelectElement;
+
+    refreshMaterialSelect(select);
+    const input = document.querySelector('.select-dropdown') as HTMLInputElement;
+
+    expect(input.disabled).toBe(true);
+    expect(input.getAttribute('aria-label')).toBe('Pick');
+    expect(input.getAttribute('aria-required')).toBe('true');
+    expect(document.querySelector('.select-wrapper')?.classList.contains('disabled')).toBe(true);
+  });
+
+  it('destroying while a type-ahead timer is pending clears it', () => {
+    document.body.innerHTML = '<div class="input-field"><select id="sel"><option>alpha</option><option>beta</option></select></div>';
+    const select = document.getElementById('sel') as HTMLSelectElement;
+
+    refreshMaterialSelect(select);
+    open(select);
+    key(select, 'b');
+    refreshMaterialSelect(select);
+    vi.advanceTimersByTime(2000);
+    expect(document.querySelector('.kt-select-open')).toBeNull();
+  });
+
+  it('destroys a closed control and one without an id', () => {
+    document.body.innerHTML = '<div class="input-field"><select><option>a</option></select></div><div class="input-field"><select id="sel2"><option>a</option></select></div>';
+    const bare = document.querySelector('select:not([id])') as HTMLSelectElement;
+    const withId = document.getElementById('sel2') as HTMLSelectElement;
+
+    refreshMaterialSelect(bare);
+    refreshMaterialSelect(bare);
+    refreshMaterialSelect(withId);
+    refreshMaterialSelect(withId);
+    expect(document.querySelectorAll('.select-wrapper')).toHaveLength(2);
   });
 });

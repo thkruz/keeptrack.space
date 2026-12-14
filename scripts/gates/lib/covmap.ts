@@ -8,9 +8,10 @@
  * foreground call) and packed into covmap.json by `packCovmap`.
  *
  * Packed form: per source file, segments [startLine, endLine, [testIndex...]] where every line in the segment is executed
- * by exactly that set of tests, plus the sha1 of the source text the map was built from (a changed file is stale).
+ * by exactly that set of tests, plus the SHA-256 digest of the source text the map was built from (a changed file is stale).
  * `select(file, lo, hi)` returns the tests that execute any line in lo..hi.
  */
+import { compareStrings } from './compare-strings';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ export interface PackedCovMap {
 }
 
 export function hashText(text: string): string {
-  return createHash('sha1').update(text).digest('hex');
+  return createHash('sha256').update(text).digest('hex');
 }
 
 export function encodeLines(lines: number[]): string {
@@ -121,7 +122,7 @@ export function packCovmap(partialFile: string, outFile: string, head: string, b
       byTest.set(r.test, r);
     } catch { /* torn line */ }
   }
-  const tests = [...byTest.keys()].sort();
+  const tests = [...byTest.keys()].sort(compareStrings);
   const testInfo: PackedCovMap['testInfo'] = {};
   const perFile = new Map<string, Map<number, [number, number][]>>();
 

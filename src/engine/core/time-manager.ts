@@ -1,7 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ToastMsgType } from '@app/engine/core/interfaces';
+import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
-import { t7e } from '@app/locales/keys';
 import { GreenwichMeanSiderealTime, getDayOfYear, Milliseconds } from '@ootk/src/main';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';

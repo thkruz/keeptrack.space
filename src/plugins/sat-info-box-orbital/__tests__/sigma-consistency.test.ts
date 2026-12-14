@@ -1,3 +1,4 @@
+import { screeningSigmasKm } from '@app/app/analysis/screening-sigmas';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
@@ -6,7 +7,6 @@ import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxOrbital } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital';
 import { EL } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital-html';
-import { screeningSigmasKm } from '@app/plugins/sat-info-box-orbital/screening-sigmas';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

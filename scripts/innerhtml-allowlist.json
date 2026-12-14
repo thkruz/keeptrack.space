@@ -1,0 +1,517 @@
+{
+  "src/app/sensors/sensorManager.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/bottom-menu.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/layers-manager.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "color scheme legend markup built from locale strings and constants"
+  },
+  "src/app/ui/layers-popup-box.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/plugin-drawer-helpers.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/plugin-drawer.ts": {
+    "count": 6,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/search-manager.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/app/ui/splash-screen.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/input/input-manager/touch-input.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/input/input-manager.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/plugins/base-plugin.ts": {
+    "count": 5,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/plugins/components/bottom-icon/bottom-icon-component.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/plugins/components/context-menu/context-menu-component.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/plugins/top-menu-plugin.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/rendering/show-fatal-error.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/ui/draggable-box.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/ui/draggable-modal.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/ui/material-select.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/ui/modal-confirm.ts": {
+    "count": 2,
+    "status": "caller-escapes",
+    "source": "title/message come from callers; every caller passes locale strings or escapeHtml output (command palette, find-sat escaped). Tracked with tour-engine in #676"
+  },
+  "src/engine/utils/adviceManager.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "help title/text come from plugin help configs (locale strings), no runtime data"
+  },
+  "src/engine/utils/colorbox.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/engine/utils/get-el.ts": {
+    "count": 1,
+    "status": "caller-escapes",
+    "source": "helper; callers listed in this table"
+  },
+  "src/engine/utils/sanitize-tooltip-html.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/keeptrack.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/breakup/breakup.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/breakup-analysis/breakup-analysis.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/calculator/calculator.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "field definitions are code constants, labels are locale strings"
+  },
+  "src/plugins/classification-bar/classification-bar.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/countries/countries.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/create-sat/create-sat.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "country list is the bundled countryCodeList"
+  },
+  "src/plugins/date-time-manager/calendar.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/date-time-manager/date-time-manager.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/filter-menu/filter-menu.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/find-sat/find-sat.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/graphics-menu/graphics-menu.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/new-launch/new-launch.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/onboarding/get-started-card.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/onboarding/onboarding.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/onboarding/tour-engine.ts": {
+    "count": 2,
+    "status": "caller-escapes",
+    "source": "step texts are locale strings from the tour definition; see #676"
+  },
+  "src/plugins/orbit-references/orbit-references.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/plot-analysis/ric-plots.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/plugin-manager/plugin-manager.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/reports/reports.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/sat-constellations/sat-constellations.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/sat-info-box/sat-info-box.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/sat-info-box-object/sat-info-box-object.ts": {
+    "count": 24,
+    "status": "escaped",
+    "source": "catalog country/launch site/vehicle escaped; flag key restricted to /^[a-z0-9/-]{1,16}$/; numbers formatted"
+  },
+  "src/plugins/satellite-photos/satellite-photos.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/sensor/sensor-info-plugin.ts": {
+    "count": 9,
+    "status": "safe-static",
+    "source": "numbers via toFixed; sensor text fields set with textContent"
+  },
+  "src/plugins/sensor-list/sensor-list.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/settings-menu/settings-menu.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/short-term-fences/short-term-fences.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/shortcut-editor/shortcut-editor.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/time-slider/time-slider.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/top-menu/top-menu.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/vcr/vcr.ts": {
+    "count": 4,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/watchlist/watchlist-overlay.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins/watchlist/watchlist.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/access-timeline/access-timeline.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/best-pass/best-pass.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/color-scheme-editor/color-scheme-editor.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "scheme labels are built-in strings; empty messages are locale strings"
+  },
+  "src/plugins-pro/command-palette/command-palette.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/create-sat/create-sat.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "country list is the bundled countryCodeList"
+  },
+  "src/plugins-pro/debug/debug-performance-panel.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/dops/dops.ts": {
+    "count": 6,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/eclipse-solar-analysis/eclipse-solar-analysis.ts": {
+    "count": 4,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/favorites-menu/favorites-menu.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/find-sat/find-sat.ts": {
+    "count": 7,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/find-sat/token-input.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/fov-fade/fov-fade.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/keyboard-shortcuts/keyboard-shortcuts.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/launchpad/launchpad.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/maneuver/maneuver.ts": {
+    "count": 4,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/multi-view/multi-view.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/neighborhood-history/neighborhood-history.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/neighborhood-watch/neighborhood-watch.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/new-launch/new-launch.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/observation-reader/observation-reader.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/oem-reader/oem-reader.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/offline-bundle/offline-bundle-modal.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/optical-simulation/optical-simulation.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/plot-analysis/ric-plots-pro.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/reports-pro/reports-pro.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/sat-info-box-mission/sat-info-box-mission.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/satellite-fov/satellite-fov.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts": {
+    "count": 1,
+    "status": "escaped",
+    "source": "event.label is a locale string, escaped anyway; candidate names escaped"
+  },
+  "src/plugins-pro/scenario-management-pro/scenario-library-controller.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/scripts/browser-agent/remediation-dashboard-client.js": {
+    "count": 6,
+    "status": "dev-tool",
+    "source": "internal dashboard script, not shipped in the app bundle"
+  },
+  "src/plugins-pro/scripts/perf-bench/hover-probe.mjs": {
+    "count": 2,
+    "status": "dev-tool",
+    "source": "perf probe script, not shipped in the app bundle"
+  },
+  "src/plugins-pro/stk-file-handler/stk-file-handler.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/symbology/symbology-plugin.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/tip-and-cue/tip-and-cue.ts": {
+    "count": 3,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/trajectory-compare/trajectory-compare.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/user-account/achievement-toast.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/user-account/ads-controller.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/user-account/modal-profile.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/user-account/user-account-button.ts": {
+    "count": 2,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/user-account/user-account.ts": {
+    "count": 2,
+    "status": "escaped",
+    "source": "account full name reduced to two initials then escapeHtml; icon URLs bundled"
+  },
+  "src/plugins-pro/watchlist/watchlist.ts": {
+    "count": 5,
+    "status": "safe-static",
+    "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/settings/presets/presets.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "time machine overlay built from a two-digit year and constants"
+  }
+}

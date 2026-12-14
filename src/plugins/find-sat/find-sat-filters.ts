@@ -7,6 +7,7 @@
  * caller-supplied resolver so the sensor/time/position lookup stays in the
  * plugin while the filtering logic lives here.
  */
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, Hours, Kilometers, Minutes, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 /** Range-azimuth-elevation triple as produced by the plugin's resolver. */

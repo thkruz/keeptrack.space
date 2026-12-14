@@ -1,10 +1,15 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
+import {
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  settingsManager,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import toasterPng from '@public/img/icons/toaster.png';
 
 export class SkipInterpolationToggle extends KeepTrackPlugin {
@@ -39,11 +44,11 @@ export class SkipInterpolationToggle extends KeepTrackPlugin {
 
   onBottomIconClick(): void {
     if (this.isMenuButtonActive) {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       settingsManager.isSkipTleInterpolation = true;
       this.setBottomIconToSelected();
     } else {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
       settingsManager.isSkipTleInterpolation = false;
       this.setBottomIconToUnselected();
     }

@@ -1,7 +1,9 @@
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { registerMeshPacks } from './app/rendering/mesh/mesh-packs';
+import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
+import { installRotationRecorder } from './engine/utils/rotation-recorder';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -30,7 +32,7 @@ import { registerSolarSystemContent } from './engine/rendering/draw-manager/cele
 import 'material-icons/iconfont/material-icons.css';
 import './engine/ui/menu-v13.css'; // v13+ menu UI standard (opt-in via .kt-ui-v13)
 import './engine/ui/theme-form-controls.css'; // global brand theming for native form controls
-import 'requestidlecallback-polyfill';
+import '@app/engine/utils/idle-callback-polyfill';
 
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getContainerRoot, setActiveEngine, setContainerRoot } from '@engine/core/host';
@@ -119,6 +121,7 @@ export class KeepTrack {
     Localization.getInstance(); // Initialize localization early
     this.engine = new Engine(this);
     setActiveEngine(this.engine);
+    registerRenderingHooks();
 
     settingsManager.init(this.settingsOverride_);
 
@@ -256,7 +259,7 @@ export class KeepTrack {
       // Load the CSS
       if (!settingsManager.isDisableCss) {
         import('@css/fonts.css');
-        import(/* webpackMode: "eager" */ '@materializecss/materialize/dist/css/materialize.css').catch(() => {
+        import(/* webpackMode: "eager" */ '@css/materialize-vendored.css').catch(() => {
           // This is intentional
         });
         import(/* webpackMode: "eager" */ '@css/astroux/css/astro.css').catch(() => {
@@ -557,6 +560,13 @@ theodore.kruczek at gmail dot com.
     }
 
     this.isReady = true;
+    if (settingsManager.noCatalogOnLoad && new URLSearchParams(window.location.search).has('rotationTrace')) {
+      const canvas = document.getElementById('keeptrack-canvas');
+
+      if (canvas) {
+        installRotationRecorder(canvas, ServiceLocator.getMainCamera().state, () => ServiceLocator.getCatalogManager().satCruncherThread?.worker ?? null);
+      }
+    }
     // Boot succeeded: clear the self-heal marker so a genuine future failure in
     // this session still gets its one reload attempt. (The cache-bust token is
     // left in place so reloads keep using the fresh worker URL.)

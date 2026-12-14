@@ -7,6 +7,7 @@
  */
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import './grouped-picker.css';
 
 export interface GroupedPickerOptions {
@@ -121,7 +122,7 @@ export class GroupedPicker {
 
     closeBtn.type = 'button';
     closeBtn.className = 'kt-picker-close';
-    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.setAttribute('aria-label', t7e('Common.close'));
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', () => this.close());
     head.append(title, closeBtn);

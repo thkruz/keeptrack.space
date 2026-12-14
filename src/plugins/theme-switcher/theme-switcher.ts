@@ -1,11 +1,16 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { ICommandPaletteCommand, IStatusBarItem, IStatusBarItemHandle } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
-import { UI_THEME_IDS, UiThemeId } from '@app/settings/ui-settings';
-import { applyTheme, isThemeId, nextTheme } from './theme';
+import {
+  EventBus,
+  EventBusEvent,
+  type ICommandPaletteCommand,
+  type IStatusBarItem,
+  type IStatusBarItemHandle,
+  KeepTrackPlugin,
+  SettingsManager,
+  t7e,
+  UI_THEME_IDS,
+  type UiThemeId,
+} from '@keeptrack/plugin-api';
+import { applyTheme, isThemeId, nextTheme, THEME_NIGHT_LIGHTS_GAIN } from './theme';
 
 /** Locale key suffix per theme. */
 const THEME_KEYS: Record<UiThemeId, string> = {
@@ -13,12 +18,13 @@ const THEME_KEYS: Record<UiThemeId, string> = {
   light: 'light',
   'high-contrast': 'highContrast',
   'night-vision': 'nightVision',
+  christmas: 'christmas',
 };
 
 const l = (key: string): string => t7e(`plugins.ThemeSwitcher.${key}` as Parameters<typeof t7e>[0]);
 
 /**
- * Colour themes for the interface: graphite (default), light, high contrast and red night vision.
+ * Colour themes for the interface: graphite (default), light, high contrast, red night vision and Christmas.
  * The choice is `settingsManager.theme`, saved with the other settings. A status-bar item shows
  * the theme and cycles it on click; the command palette has one command per other theme.
  */
@@ -89,6 +95,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
 
   private apply_(theme: UiThemeId): void {
     applyTheme(theme);
+    // Runtime only (never saved): the renderer multiplies earthNightBrightness by it.
+    settingsManager.themeNightLightsGain = THEME_NIGHT_LIGHTS_GAIN[theme];
     if (this.itemHandle_) {
       this.syncItem_(this.itemHandle_);
     }

@@ -1,3 +1,18 @@
+import {
+  defaultCameraSettings,
+  defaultCoreSettings,
+  defaultOrbitalSettings,
+  defaultUiSettings,
+  EventBus,
+  EventBusEvent,
+  type ISettingSelectControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  keepTrackApi,
+  SatLabelMode,
+  SettingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -30,17 +45,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
-import { defaultCameraSettings } from '@app/settings/camera-settings';
-import { defaultCoreSettings } from '@app/settings/core-settings';
-import { defaultOrbitalSettings } from '@app/settings/orbital-settings';
-import { SettingsManager } from '@app/settings/settings';
-import { defaultUiSettings, SatLabelMode } from '@app/settings/ui-settings';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { collectSettingsContributions } from './settings-contributions';
 
 /** Section ids for the Settings menu's own contributions. */
@@ -61,7 +66,7 @@ const persist_ = (): void => {
  * which is the one case that needs the heavier {@link drawOrbitsSettingChanged}.
  */
 const applyOrbitChange_ = (drawOrbitsChanged = false): void => {
-  const orbitManager = ServiceLocator.getOrbitManager();
+  const orbitManager = keepTrackApi.getOrbitManager();
 
   if (drawOrbitsChanged) {
     orbitManager.drawOrbitsSettingChanged();
@@ -71,7 +76,7 @@ const applyOrbitChange_ = (drawOrbitsChanged = false): void => {
 
 /** Recompute color buffers so confidence-level coloring takes effect immediately. */
 const applyColorRecalc_ = (): void => {
-  const colorSchemeManager = ServiceLocator.getColorSchemeManager();
+  const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
   colorSchemeManager.calculateColorBuffers(true);
   colorSchemeManager.reloadColors();
@@ -153,7 +158,7 @@ export const OWN_SETTING_DEFAULTS = {
 const ecfOrbitsSelect_ = (): OwnSettingDescriptor => {
   const setCount = (count: number): void => {
     if (count !== settingsManager.numberOfEcfOrbitsToDraw) {
-      ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
+      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
     }
     settingsManager.numberOfEcfOrbitsToDraw = count;
     applyOrbitChange_();

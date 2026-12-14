@@ -165,8 +165,9 @@ cypress.config.ts
 /playwright/.cache/
 
 # Generated Locale Files
-src/locales/keys.ts
 src/locales/*.json
+src/engine/locales/keys.ts
+src/engine/locales/cross-locale.json
 
 # Generated Version File (version is injected at build time via DefinePlugin)
 src/settings/version.js

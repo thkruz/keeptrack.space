@@ -27,7 +27,7 @@
         "apogeeKm": "Апогей (км)",
         "perigeeKm": "Перигей (км)",
         "periodMin": "Период (мин)",
-        "scc": "SCC# спутника",
+        "scc": "NORAD ID спутника",
         "country": "Страна",
         "epochYear": "Год эпохи",
         "epochDay": "День эпохи",

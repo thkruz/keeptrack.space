@@ -8,7 +8,7 @@ import {
   parseMask,
   sensorTypeToFormValue,
   validateCustomSensor,
-} from '@app/plugins/sensor/custom-sensor-core';
+} from '@app/app/sensors/custom-sensor-core';
 import { Degrees, SpaceObjectType, ZoomValue } from '@ootk/src/main';
 
 const VALID: CustomSensorFormValues = {

@@ -875,3 +875,52 @@ describe('Camera.zoomWheel scroll-out floor', () => {
     }
   });
 });
+
+describe('Camera standoff after the zoom snap is cleared', () => {
+  let cameraInstance: Camera;
+  const targetDist = 7000;
+  const zoomAt = (dist: number) => cameraInstance.getZoomFromDistance(dist as Kilometers);
+
+  beforeEach(() => {
+    cameraInstance = new Camera();
+    cameraInstance.cameraType = CameraType.FIXED_TO_SAT_ECI;
+    cameraInstance.state.camZoomSnappedOnSat = false;
+    cameraInstance.state.speedModifier = 1;
+    cameraInstance.state.minDistanceFromTarget = 0.0005 as Kilometers;
+    settingsManager.nearZoomLevel = 25 as Kilometers;
+    settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
+    settingsManager.maxZoomDistance = 1.2e6 as Kilometers;
+    settingsManager.isZoomStopsRotation = false;
+    settingsManager.isZoomStopsSnappedOnSat = false;
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ id: 42, position: { x: targetDist, y: 0, z: 0 } } as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('tracks camDistBuffer to the real standoff while the camera is far from the satellite', () => {
+    cameraInstance.state.camDistBuffer = 0.03 as Kilometers;
+    cameraInstance.state.zoomTarget = zoomAt(targetDist + 50000);
+    cameraInstance.state.zoomLevel = cameraInstance.state.zoomTarget;
+
+    cameraInstance.update(16 as Milliseconds);
+
+    expect(cameraInstance.state.camDistBuffer).toBeGreaterThan(40000);
+    expect(cameraInstance.state.camDistBuffer).toBeLessThan(60000);
+  });
+
+  it('moves one wheel notch out from a 30 m standoff by a proportional step, not kilometers', () => {
+    cameraInstance.state.camDistBuffer = 0.03 as Kilometers;
+    cameraInstance.state.zoomTarget = zoomAt(targetDist + 0.03);
+    cameraInstance.state.zoomLevel = cameraInstance.state.zoomTarget;
+
+    cameraInstance.zoomWheel(100);
+
+    const standoff = cameraInstance.calcDistanceBasedOnZoom(cameraInstance.state.zoomTarget) - targetDist;
+
+    expect(standoff).toBeGreaterThan(0.03);
+    expect(standoff).toBeLessThan(0.05);
+  });
+});

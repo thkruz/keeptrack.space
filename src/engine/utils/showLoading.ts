@@ -1,5 +1,5 @@
 import { SoundNames } from '@app/engine/audio/sounds';
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { ServiceLocator } from '../core/service-locator';
 import { fadeIn, fadeOut } from './fade';
 

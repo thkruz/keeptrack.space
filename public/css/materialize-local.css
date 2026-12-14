@@ -176,6 +176,55 @@ textarea.materialize-textarea {
     font-size: 14px !important;
 }
 
+/* Toast container and card base (KtToast, src/engine/ui/kt-toast.ts). */
+#toast-container {
+    display: block;
+    position: fixed;
+    z-index: 10000;
+}
+
+@media only screen and (max-width : 600.99px) {
+    #toast-container {
+        min-width: 100%;
+        bottom: 0%;
+    }
+}
+
+@media only screen and (min-width : 601px) and (max-width : 992.99px) {
+    #toast-container {
+        left: 5%;
+        bottom: 7%;
+        max-width: 90%;
+    }
+}
+
+@media only screen and (min-width : 993px) {
+    #toast-container {
+        top: 10%;
+        right: 7%;
+        max-width: 86%;
+    }
+}
+
+.toast {
+    width: auto;
+    margin-top: 10px;
+    max-width: 100%;
+    height: auto;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: default;
+    touch-action: pan-y;
+}
+
+@media only screen and (max-width : 600.99px) {
+    .toast {
+        width: 100%;
+        border-radius: 0;
+    }
+}
+
 .toast {
     --kt-toast-accent: #a4abb6;
     border-radius: var(--kt-radius-md, 6px) !important;
@@ -246,10 +295,7 @@ textarea.materialize-textarea {
     outline-offset: 2px;
 }
 
-/*
- * Dismissal: Materialize transitions `margin` + `opacity` inline (outDuration 375ms, margin-top -40px), which cannot
- * run on the compositor. Same motion with transform instead; the inline values are beaten by !important.
- */
+/* Dismissal: transform + opacity (compositor-only) over KtToast's 375 ms exit delay. */
 .toast.kt-toast-dismissing {
     animation: none !important;
     margin-top: 0 !important;

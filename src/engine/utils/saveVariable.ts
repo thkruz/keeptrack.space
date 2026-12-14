@@ -23,7 +23,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
 import { appendTextBrandFooter, BRAND_SHEET_NAME, brandCsv, brandSheetRows } from './branding';

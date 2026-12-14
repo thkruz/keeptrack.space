@@ -1,7 +1,7 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

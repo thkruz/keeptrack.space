@@ -8,7 +8,8 @@
         "graphite": "Grafit",
         "light": "Světlý",
         "highContrast": "Vysoký kontrast",
-        "nightVision": "Noční vidění"
+        "nightVision": "Noční vidění",
+        "christmas": "Vánoce"
       },
       "statusBar": {
         "name": "Motiv",

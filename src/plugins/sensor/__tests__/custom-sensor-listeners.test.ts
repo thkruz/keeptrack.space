@@ -1,5 +1,5 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { CustomSensorPlugin } from '@app/plugins/sensor/custom-sensor-plugin';

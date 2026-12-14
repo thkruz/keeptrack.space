@@ -5,7 +5,6 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { keepTrackApi } from '@app/keepTrackApi';
 import { PolarPlotPlugin } from '@app/plugins/polar-plot/polar-plot';
 import { PolarPass } from '@app/plugins/polar-plot/polar-plot-pass';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -24,6 +23,14 @@ vi.mock('@app/engine/utils/get-el', async (importOriginal) => {
     ...original,
     getEl: (...args: Parameters<typeof original.getEl>) => (getElMock.missing ? null : original.getEl(...args)),
   };
+});
+
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/engine/utils/get-el'), { getEl: 'getEl', hideEl: 'hideEl', showEl: 'showEl' }]]);
 });
 
 vi.mock('@app/plugins/polar-plot/polar-plot-pass', async (importOriginal) => ({
@@ -402,7 +409,7 @@ describe('PolarPlotPlugin gate coverage', () => {
   });
 
   describe('copyImage_', () => {
-    const toast = () => vi.spyOn(keepTrackApi, 'toast').mockImplementation(() => undefined as never);
+    const toast = () => vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
     const fakeCanvas = (blob: Blob | null) => ({ toBlob: (cb: (b: Blob | null) => void) => cb(blob) });
     const flush = async () => {
       for (let i = 0; i < 10; i++) {

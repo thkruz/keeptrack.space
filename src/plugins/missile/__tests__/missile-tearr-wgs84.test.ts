@@ -1,6 +1,6 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getMissileTEARR, isMissileTearrInFov } from '@app/plugins/missile/missile-manager';
 import { Degrees, Kilometers, SpaceObjectType } from '@ootk/src/main';
 import { vi } from 'vitest';

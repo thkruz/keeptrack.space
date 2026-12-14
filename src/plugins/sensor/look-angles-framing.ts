@@ -1,4 +1,4 @@
-import { TearrType } from '@app/app/sensors/sensor-math';
+import { TearrType } from '@keeptrack/plugin-api/analysis';
 
 /** Minimal shape of a look-angle row the framing plan needs. */
 export interface FramingLook {

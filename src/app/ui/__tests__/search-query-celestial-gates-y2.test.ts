@@ -1,8 +1,8 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
-import { Planet } from '@app/app/objects/planet';
 import { SearchResultType } from '@app/app/ui/search-manager';
 import { runRegularSearch } from '@app/app/ui/search-query';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { Planet } from '@app/engine/objects/planet';
 import { settingsManager } from '@app/settings/settings';
 import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';

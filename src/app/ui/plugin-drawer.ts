@@ -6,10 +6,10 @@ import { SHORTCUT_HINT_ATTR, tooltipWithShortcut } from '@app/engine/core/shortc
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isKeyboardFocusableTarget } from '@app/engine/input/input-manager/keyboard-native-target';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
 import appsPng from '@public/img/icons/apps.png';

@@ -17,6 +17,7 @@
  * Output matches {@link MissileTrajectory}: 1 Hz samples (one per second of flight),
  * which is the cadence the position cruncher assumes (index -> seconds).
  */
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { MissileTrajectory } from './missile-types';
 

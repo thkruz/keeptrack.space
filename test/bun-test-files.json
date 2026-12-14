@@ -3,7 +3,6 @@
   "build/__tests__/deploy-asset-size.test.ts",
   "build/__tests__/dev-api-key.test.ts",
   "build/__tests__/generate-cross-locale.test.ts",
-  "build/__tests__/strip-unused-materialize-css.test.ts",
   "scripts/gates/lib/covmap.test.ts",
   "scripts/gates/lib/gates-lib.test.ts",
   "scripts/gates/lib/mutants.test.ts",

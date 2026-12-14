@@ -1,10 +1,11 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { GroupType } from '@app/app/data/object-group';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { LayersManager } from '@app/app/ui/layers-manager';
 import { UiManager } from '@app/app/ui/ui-manager';
 import { Pickable } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
@@ -504,7 +505,7 @@ describe('ColorSchemeManager Block 2', () => {
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue(mockUiManager as unknown as UiManager);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(mockCatalogManager as unknown as CatalogManager);
 
-    LayersManager.change = vi.fn();
+    const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
 
     const colorSchemeManager = new ColorSchemeManager();
     const renderer = new WebGLRenderer();
@@ -523,7 +524,7 @@ describe('ColorSchemeManager Block 2', () => {
     colorSchemeManager.setColorScheme(mockColorScheme, true);
 
     // Assert
-    expect(LayersManager.change).toHaveBeenCalledWith(mockColorScheme.id);
+    expect(emitSpy).toHaveBeenCalledWith(EventBusEvent.colorSchemeLayerChange, mockColorScheme.id);
     expect(mockUiManager.colorSchemeChangeAlert).toHaveBeenCalledWith(mockColorScheme);
     expect(colorSchemeManager.currentColorScheme).toBe(colorSchemeManager.colorSchemeInstances[mockColorScheme.id]);
     expect(colorSchemeManager.currentColorSchemeUpdate).toBe(colorSchemeManager.colorSchemeInstances[mockColorScheme.id].update);

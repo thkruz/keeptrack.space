@@ -3,8 +3,8 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { settingsManager } from '@app/settings/settings';
+import { Planet } from '../../engine/objects/planet';
 import { OemSatellite } from './oem-satellite';
-import { Planet } from './planet';
 
 /**
  * Allocates object-cache slots for OEM-backed satellites.

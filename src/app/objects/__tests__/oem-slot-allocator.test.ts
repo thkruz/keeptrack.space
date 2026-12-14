@@ -1,7 +1,7 @@
 import { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
-import { Planet } from '@app/app/objects/planet';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { Planet } from '@app/engine/objects/planet';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
 import { mockSelection } from '@test/environment/selection-requests';

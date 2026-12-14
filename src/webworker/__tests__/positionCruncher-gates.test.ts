@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { checkForNaN, onmessageProcessing, PositionCruncherIncomingMsg, propagationLoop, resetInactiveMarkers, sendDataToSatSet } from '@app/webworker/positionCruncher';
 import { Sgp4, SpaceObjectType, Sun } from '@ootk/src/main';
 import { vi } from 'vitest';
@@ -30,13 +30,12 @@ const sensorOf = (type: number) => ({ lat: 35, lon: -106, alt: 1.5, minAz: 0, ma
 const radar = SpaceObjectType.PHASED_ARRAY_RADAR as number;
 const optical = SpaceObjectType.OPTICAL as number;
 
-/** Loads a catalog with culling off, runs the first cycle so every satellite has a position. */
+/** Loads a catalog with culling off. OBJ_DATA propagates synchronously, so every satellite has a position afterwards. */
 const freshCatalog = (objs: Record<string, unknown>[] = [sat], opts: { sun?: boolean; sensors?: unknown[] } = {}) => {
   send({ typ: MSG.CAMERA_DATA, isFrustumCullingEnabled: false });
   send({ typ: MSG.SUNLIGHT_VIEW, isSunlightView: Boolean(opts.sun) });
   send({ typ: MSG.SENSOR, sensor: opts.sensors ?? [] });
   send({ typ: MSG.OBJ_DATA, dat: JSON.stringify(objs), seqNum: 1, fieldOfViewSetLength: 0 });
-  propagationLoop();
 };
 
 describe('positionCruncher gate coverage', () => {

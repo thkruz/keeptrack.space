@@ -1,4 +1,5 @@
 /** Shared CLI plumbing for gate entry points. */
+import { gitExecutable } from './process-tools';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './functions';
@@ -39,7 +40,7 @@ export function parseGateArgs(argv: string[]): GateOptions {
   let head = 'unknown';
 
   try {
-    head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf-8' }).trim();
+    head = execFileSync(gitExecutable(), ['rev-parse', '--short', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf-8' }).trim();
   } catch { /* not a git checkout */ }
 
   return { all, base: resolveBase(REPO_ROOT, explicitBase), head, flags };

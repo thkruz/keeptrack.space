@@ -1,3 +1,4 @@
+import { getSavedSites, saveSites } from '@app/app/sensors/custom-site-registry';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -5,7 +6,6 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { makeSiteSource, mockPersistence } from '@app/plugins/sensor/__tests__/saved-site-test-utils';
-import { getSavedSites, saveSites } from '@app/plugins/sensor/custom-site-registry';
 import { getSavedSiteState } from '@app/plugins/sensor/saved-site-activation';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';

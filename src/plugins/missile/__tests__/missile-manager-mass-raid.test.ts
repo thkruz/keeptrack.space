@@ -1,8 +1,8 @@
 /* eslint-disable max-lines-per-function */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { MassRaidPre, missileManager } from '@app/plugins/missile/missile-manager';
 import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -10,6 +10,14 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 const fetchJsonMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@app/app/data/fetch-json', () => ({ fetchJson: fetchJsonMock }));
+
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api/catalog' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api/catalog', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/app/data/fetch-json'), { fetchJson: 'fetchJson' }]]);
+});
 
 const SLOTS = 40;
 const START = 1_700_000_000_000;

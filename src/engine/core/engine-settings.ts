@@ -145,6 +145,8 @@ export interface EngineSettings {
   earthCloudTextureQuality: EarthCloudTextureQuality;
   earthDayTextureQuality: EarthDayTextureQuality;
   earthNightBrightness: number;
+  /** Night-lights gain set by the colour theme at runtime (not saved); multiplies earthNightBrightness. */
+  themeNightLightsGain: number;
   earthNightTextureQuality: EarthNightTextureQuality;
   earthNumLatSegs: number;
   earthNumLonSegs: number;

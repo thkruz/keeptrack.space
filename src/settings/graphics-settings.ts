@@ -49,7 +49,7 @@ export class GraphicsSettings {
   earthBumpTextureQuality: EarthBumpTextureQuality;
   earthCloudTextureQuality: EarthCloudTextureQuality;
   /**
-   * @deprecated Political borders are now rasterized from GeoJSON with automatic
+   * @deprecated Removed in v15. Political borders are now rasterized from GeoJSON with automatic
    * camera-distance LOD; this quality setting is ignored. Kept so saved
    * settings/URLs referencing it don't break.
    */
@@ -119,6 +119,11 @@ export class GraphicsSettings {
    * mobile screens without touching the day side. The companion profile raises it.
    */
   earthNightBrightness = 1;
+  /**
+   * Night-lights gain the colour theme adds on top of earthNightBrightness (the Christmas theme
+   * brightens the city lights). Set by the theme switcher at runtime and never saved.
+   */
+  themeNightLightsGain = 1;
   /**
    * Vertical exaggeration of terrain relief shading (Earth and Moon), which lights the
    * day side from the bump map's slope (0 = off, 1 = true scale). Earth's mountains are

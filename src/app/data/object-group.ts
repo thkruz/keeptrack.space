@@ -1,7 +1,7 @@
 import { GroupType } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BaseObject, Satellite } from '@ootk/src/main';
-import { MissileObject } from './catalog-manager/MissileObject';
+import { MissileObject } from '../../engine/objects/MissileObject';
 import { CatalogSearch } from './catalog-search';
 import { getCountryMapList } from './catalogs/countries';
 

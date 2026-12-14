@@ -14,6 +14,9 @@
  * @packageDocumentation
  */
 
+import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+
 /** Test-environment setup. */
 export {
   /**
@@ -40,3 +43,19 @@ export {
   /** Boot a minimal engine (renderer, scene, camera, time), init `plugin`, and emit the UI lifecycle events (uiManagerInit, uiManagerFinal, uiManagerOnReady). */
   websiteInit,
 } from '@test/generic-tests';
+
+const BUILT_IN_TEST_PLUGINS = {
+  SelectSatManager,
+  WatchlistPlugin,
+} as const;
+
+/** Ids of the built-in plugins a plugin's tests can register with {@link builtInPlugin}. */
+export type TestableBuiltInPluginId = keyof typeof BUILT_IN_TEST_PLUGINS;
+
+/**
+ * The class of a built-in plugin, for registering a dependency in a test without importing the host's internals:
+ * `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`, then
+ * `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))` to reach the registered instance. Covers the built-in plugins community plugins
+ * depend on most; the set grows on request.
+ */
+export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): (typeof BUILT_IN_TEST_PLUGINS)[K] => BUILT_IN_TEST_PLUGINS[id];

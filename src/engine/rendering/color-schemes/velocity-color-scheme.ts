@@ -2,8 +2,8 @@
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
-import { t7e } from '@app/locales/keys';
 import { BaseObject, Star } from '@ootk/src/main';
 import { ColorScheme } from './color-scheme';
 import { legendLabel } from './legend-label';

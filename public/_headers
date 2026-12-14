@@ -10,3 +10,13 @@
 
 /textures/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Baseline security headers. CSP is report-only until the report stream is clean (Pro issue #589).
+# Deliberately no frame-ancestors / X-Frame-Options: licensed hosts embed the app.
+# 'unsafe-inline' (script): index.html has 3 inline <script> blocks; style: widespread style= attributes.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://*.google-analytics.com https://pagead2.googlesyndication.com https://securepubads.g.doubleclick.net https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://www.google.com https://www.gstatic.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://r2.keeptrack.space; connect-src 'self' blob: https://api.keeptrack.space https://user.keeptrack.space https://telemetry.keeptrack.space https://link.keeptrack.space https://r2.keeptrack.space https://storage.keeptrack.space https://*.supabase.co wss://*.supabase.co https://celestrak.org https://eonet.gsfc.nasa.gov https://epic.gsfc.nasa.gov https://services.swpc.noaa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://*.thespacedevs.com https://cdn.star.nesdis.noaa.gov https://view.eumetsat.int https://himawari8.nict.go.jp https://electro.ntsomz.ru https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://pagead2.googlesyndication.com stun:stun.l.google.com:19302; worker-src 'self' blob:; frame-src https://*.googlesyndication.com https://*.doubleclick.net https://www.google.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; report-uri https://telemetry.keeptrack.space/api/csp-report; report-to csp
+  Reporting-Endpoints: csp="https://telemetry.keeptrack.space/api/csp-report"
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self), fullscreen=(self)

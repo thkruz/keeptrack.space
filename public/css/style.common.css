@@ -2465,7 +2465,10 @@ button.ui-button::-moz-focus-inner {
   display: none;
   position: absolute;
   width: 800px;
-  left: 0;
+  /* Start right of the icon rail; the plugins set an inline width of the full window, so cap it to the free space
+     or the menu overflows and the rail covers the first letters of the title. */
+  left: var(--drawer-offset, 0px);
+  max-width: calc(100vw - var(--drawer-offset, 0px));
   margin: 0;
   border-top: 3px solid var(--color-dark-border);
   border-left: 0;

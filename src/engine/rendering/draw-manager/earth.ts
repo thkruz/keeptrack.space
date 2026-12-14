@@ -20,7 +20,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SplashScreen } from '@app/app/ui/splash-screen';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -29,6 +28,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
@@ -40,7 +40,6 @@ import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
-import { t7e } from '@app/locales/keys';
 import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, Sun, TEME, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat3, mat4, vec3 } from 'gl-matrix';
@@ -1177,7 +1176,7 @@ export class Earth {
 
   private setSurfaceOptionUniforms_(gl: WebGL2RenderingContext): void {
     gl.uniform1f(this.surfaceMesh.material.uniforms.uisDrawNightAsDay, settingsManager.isDrawNightAsDay ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, settingsManager.earthNightBrightness ?? 1.0);
+    gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, (settingsManager.earthNightBrightness ?? 1.0) * (settingsManager.themeNightLightsGain ?? 1.0));
     gl.uniform1f(this.surfaceMesh.material.uniforms.uReliefExaggeration, settingsManager.terrainReliefExaggeration ?? 2.5);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uShowGraticule, settingsManager.isDrawGraticule ? 1.0 : 0.0);
     gl.uniform1f(this.surfaceMesh.material.uniforms.uCoverageEnabled, this.isDrawCoverageOverlay ? 1.0 : 0.0);
@@ -1295,7 +1294,7 @@ export class Earth {
     const dayKey = sm.earthTextureStyle + sm.earthDayTextureQuality;
 
     if (!this.textureDay[dayKey]) {
-      SplashScreen.loadStr(SplashScreen.msg.painting);
+      EventBus.getInstance().emit(EventBusEvent.loadingStatus, 'painting');
       this.loadChannel_(
         'day',
         this.textureDay,

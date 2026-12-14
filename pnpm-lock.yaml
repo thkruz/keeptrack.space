@@ -251,8 +251,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.3)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       vitest-canvas-mock:
-        specifier: ^0.3.3
-        version: 0.3.3(vitest@4.1.12)
+        specifier: ^1.2.0
+        version: 1.2.0(vitest@4.1.12)
       webgl-lint:
         specifier: ^1.11.4
         version: 1.11.4
@@ -2882,9 +2882,6 @@ packages:
     resolution: {integrity: sha512-qjdpeo2yKlYTH7nFdK0vbZWuTCesk4o63v5iVOlhMQPfuIZQfW/HI35SjfhA+4qpg36rnFSvUK5b1m+ckIblQQ==}
     engines: {node: '>= 0.6.0'}
 
-  jest-canvas-mock@2.5.8:
-    resolution: {integrity: sha512-RUZRaFHCnLjg0/UAodCai5PTsa7kQI1rUXE5wsQu9f2315dh2YSN7/i3fObTycs7PO09DLSiGXiJTALYIw2yuw==}
-
   jest-worker@27.5.1:
     resolution: {integrity: sha512-7vuh85V5cdDofPyxn58nrPjBktZo0u9x1g8WtjQol+jZDaE+fhN+cIvTj11GndBnMnyfrUOG1sZQxCdjKh+DKg==}
     engines: {node: '>= 10.13.0'}
@@ -4322,10 +4319,10 @@ packages:
       yaml:
         optional: true
 
-  vitest-canvas-mock@0.3.3:
-    resolution: {integrity: sha512-3P968tYBpqYyzzOaVtqnmYjqbe13576/fkjbDEJSfQAkHtC5/UjuRHOhFEN/ZV5HVZIkaROBUWgazDKJ+Ibw+Q==}
+  vitest-canvas-mock@1.2.0:
+    resolution: {integrity: sha512-gTy8+dL7aDFZq2EOGCk5krSVsvszTW/M+58efNzybehZNakON2HiPfi3bDBAp85L8DL+D+f/cNtQ5N60rZEL7A==}
     peerDependencies:
-      vitest: '*'
+      vitest: ^3.0.0 || ^4.0.0 || ^5.0.0
 
   vitest@4.1.12:
     resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
@@ -7011,11 +7008,6 @@ snapshots:
 
   java-properties@1.0.2: {}
 
-  jest-canvas-mock@2.5.8:
-    dependencies:
-      cssfontparser: 1.2.1
-      moo-color: 1.0.3
-
   jest-worker@27.5.1:
     dependencies:
       '@types/node': 24.19.2
@@ -8293,9 +8285,10 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest-canvas-mock@0.3.3(vitest@4.1.12):
+  vitest-canvas-mock@1.2.0(vitest@4.1.12):
     dependencies:
-      jest-canvas-mock: 2.5.8
+      cssfontparser: 1.2.1
+      moo-color: 1.0.3
       vitest: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.3)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   vitest@4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(jsdom@30.1.3)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)):

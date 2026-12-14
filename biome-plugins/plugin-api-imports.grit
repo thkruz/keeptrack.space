@@ -8,6 +8,8 @@
 //   - @keeptrack/plugin-api/analysis  orbital maths and analysis (SatMath, SensorMath, conjunction)
 //   - @keeptrack/plugin-api/rendering WebGL building blocks (experimental: Scene, DepthManager, CustomMesh, lines)
 //   - @keeptrack/plugin-api/testing   the unit-test kit (tests only, by convention)
+// NOT allowed: @keeptrack/plugin-api/internal (first-party only: PluginRegistry, ServiceLocator, the full
+// keepTrackApi), and any other subpath. The subpaths are listed by name for that reason.
 //   - ootk                            the public astrodynamics package
 //   - vitest                          the test runner
 //   - ./ or ../                       the plugin's own files and assets
@@ -26,10 +28,10 @@ or {
     `import($source)`
 } where {
     $filename <: r".*plugins-external.*",
-    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/[A-Za-z0-9_./-]+)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
+    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/(?:analysis|catalog|rendering|storage|testing))?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
     register_diagnostic(
         span = $source,
-        message = "External plugins may import only @keeptrack/plugin-api, @keeptrack/plugin-api/testing, ootk, vitest, and their own relative files.",
+        message = "External plugins may import only @keeptrack/plugin-api, its public subpaths (/analysis, /catalog, /rendering, /storage, /testing), ootk, vitest, and their own relative files. @keeptrack/plugin-api/internal is first-party only.",
         severity = "error"
     )
 }

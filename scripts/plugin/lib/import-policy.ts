@@ -18,7 +18,7 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/[\w./-]+)?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|testing))?|ootk|vitest|\.\.?\/.*)$/u;
 
 const BIOME_CONFIG_DIR = resolve(REPO_ROOT, 'biome-plugins', 'plugin-api');
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/u;
@@ -49,6 +49,10 @@ const TESTING = "'@keeptrack/plugin-api/testing'";
 
 /** Internal module -> what to import instead. First match wins. */
 const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
+  {
+    match: /^@keeptrack\/plugin-api\/internal$/u,
+    hint: `requirePlugin_ / optionalPlugin_ (dependencies by id) and the helpers or keepTrackApi getters from ${FACADE}; '@keeptrack/plugin-api/internal' is first-party only`,
+  },
   { match: /engine\/plugins\/base-plugin$/u, hint: `KeepTrackPlugin from ${FACADE}` },
   { match: /engine\/plugins\/top-menu-plugin$/u, hint: `TopMenuPlugin from ${FACADE}` },
   {
@@ -62,7 +66,7 @@ const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
     match: /engine\/core\/service-locator$/u,
     hint: `a helper from ${FACADE} (toast, getSimTime, jumpToTime, getSensor, getSatByNorad, findObjectIdByNorad) or keepTrackApi.getXxxManager()`,
   },
-  { match: /engine\/core\/plugin-registry$/u, hint: `keepTrackApi.getPlugin(...) from ${FACADE}` },
+  { match: /engine\/core\/plugin-registry$/u, hint: `requirePlugin_('PluginId') / optionalPlugin_('PluginId') on your KeepTrackPlugin (dependencies by id)` },
   { match: /keepTrackApi$/u, hint: `keepTrackApi from ${FACADE}` },
   { match: /engine\/utils\/get-el$/u, hint: `getEl from ${FACADE}` },
   { match: /engine\/utils\/development\/formatter$/u, hint: `html from ${FACADE}` },

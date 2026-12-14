@@ -57,6 +57,7 @@
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",
     "typecheck:examples": "tsgo --noEmit -p tsconfig.examples.json",
+    "typecheck:plugin-api": "tsgo --noEmit -p tsconfig.plugin-api.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
     "check:load-budget": "node scripts/check-load-budget.mjs",

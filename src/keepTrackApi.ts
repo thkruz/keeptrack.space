@@ -35,7 +35,7 @@ declare global {
     gremlins: unknown;
     randomizer: unknown;
     // eslint-disable-next-line no-use-before-define
-    keepTrackApi: KeepTrackApi;
+    keepTrackApi: PublicKeepTrackApi;
     dataLayer?: unknown[]; // For Google Tag Manager / gtag
     _numeric: unknown;
     satellite: SatMath;
@@ -117,3 +117,13 @@ export class KeepTrackApi {
 }
 
 export const keepTrackApi = new KeepTrackApi();
+
+/**
+ * Members of {@link KeepTrackApi} that manage the plugin registry itself (test teardown, console
+ * debugging). They are first-party only: `@keeptrack/plugin-api` omits them, and
+ * `@keeptrack/plugin-api/internal` exposes the full object.
+ */
+export type KeepTrackApiAdminMember = 'getPluginByName' | 'getPluginList' | 'unregisterAllPlugins';
+
+/** The public view of {@link KeepTrackApi} that `@keeptrack/plugin-api` exports as `KeepTrackApi`. */
+export type PublicKeepTrackApi = Omit<KeepTrackApi, KeepTrackApiAdminMember>;

@@ -9,12 +9,12 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  ServiceLocator,
   SoundNames,
   t7e,
 } from '@keeptrack/plugin-api';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS, SPEED_CONFIGS, speedDefault } from './video-director-core';
 
 /**

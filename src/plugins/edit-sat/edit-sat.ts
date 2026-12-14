@@ -17,7 +17,6 @@ import {
   MenuMode,
   type RmbMenuContext,
   SatSelection,
-  ServiceLocator,
   SoundNames,
   showLoading,
   ToastMsgType,
@@ -33,6 +32,7 @@ import { applyTleToSat, buildEditedTle, buildPreviewTleFromForm, buildSaveBlob, 
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';
 import './edit-sat.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 type T7eKey = Parameters<typeof t7e>[0];
 

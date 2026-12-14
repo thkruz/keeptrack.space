@@ -62,4 +62,43 @@ describe('checkPluginImports', () => {
     expect(checkPluginImports(dir).biomeError).toBe('not under src/plugins-external/');
     expect(summary(dir)).toEqual(EXPECTED);
   });
+
+  /** First-party-only and unknown subpaths are rejected; the public subpaths and a facade `declare module` are not. */
+  const writeSubpathPlugin = (dir: string): void => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'index.ts'),
+      [
+        "import { KeepTrackPlugin } from '@keeptrack/plugin-api';",
+        "import { CatalogManager } from '@keeptrack/plugin-api/catalog';",
+        "import { mat4 } from '@keeptrack/plugin-api/rendering';",
+        "import { PluginRegistry } from '@keeptrack/plugin-api/internal';",
+        "import { z } from '@keeptrack/plugin-api/unknown';",
+        'export class P extends KeepTrackPlugin { readonly id = "P"; }',
+        "declare module '@keeptrack/plugin-api' { interface PluginApiMap { P: P } }",
+        'export const c = [CatalogManager, mat4, PluginRegistry, z];',
+        '',
+      ].join('\n'),
+    );
+  };
+  const SUBPATH_EXPECTED = ['index.ts:4 not-allowed @keeptrack/plugin-api/internal', 'index.ts:5 not-allowed @keeptrack/plugin-api/unknown'];
+
+  it('rejects @keeptrack/plugin-api/internal and unknown subpaths under src/plugins-external/ (Biome)', () => {
+    const dir = mkdtempSync(join(EXTERNAL_DIR, 'zz-import-policy-'));
+
+    made.push(dir);
+    writeSubpathPlugin(dir);
+
+    expect(checkPluginImports(dir).biomeError).toBeNull();
+    expect(summary(dir)).toEqual(SUBPATH_EXPECTED);
+  });
+
+  it('rejects @keeptrack/plugin-api/internal and unknown subpaths in the TypeScript scan', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kt-import-policy-'));
+
+    made.push(dir);
+    writeSubpathPlugin(dir);
+
+    expect(summary(dir)).toEqual(SUBPATH_EXPECTED);
+  });
 });

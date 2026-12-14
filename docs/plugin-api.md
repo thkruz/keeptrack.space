@@ -6,8 +6,9 @@ refactored without breaking your plugin, and `plugin add` can tell a user up fro
 their KeepTrack.
 
 Writing a plugin? Read the [plugin style guide](plugin-style-guide.md). The reference community plugin is
-**Most Tracked** ([`src/plugins/most-tracked/`](../src/plugins/most-tracked/)): all of its code and tests import only from
-`@keeptrack/plugin-api`. Moving from API 1.x? See the [migration guide](plugin-api-migration.md).
+**Most Tracked** ([`src/plugins/most-tracked/`](../src/plugins/most-tracked/)): its source and unit tests import only from
+`@keeptrack/plugin-api` (and its `catalog` and `testing` subpaths) and its own files. Its Playwright spec
+(`__tests__/most-tracked.spec.ts`) imports the host's `@test/e2e/*` fixtures, which community plugins do not have. Moving from API 1.x? See the [migration guide](plugin-api-migration.md).
 
 Source: [`src/plugin-api/index.ts`](../src/plugin-api/index.ts) (every export carries a doc comment).
 
@@ -27,7 +28,7 @@ A plugin's files may import only:
 | `vitest` | tests |
 | `./...`, `../...` | your own files and assets (icons, CSS), inside the plugin folder |
 
-Anything else (`@app/*`, `@engine/*`, `@ootk/*`, `@public/*`, `@test/*`, a relative path that climbs out of
+Anything else (`@keeptrack/plugin-api/internal`, any other subpath, `@app/*`, `@engine/*`, `@ootk/*`, `@public/*`, `@test/*`, a relative path that climbs out of
 the plugin folder, a non-literal `import()`) is rejected. The rule is the Biome grit plugin
 `biome-plugins/plugin-api-imports.grit`, run by:
 
@@ -40,8 +41,9 @@ works across the boundary). Ship your own icon: copy the PNG into your plugin an
 ## First-party boundary (enforced)
 
 Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
-`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. It is a
-release gate, not a guideline:
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. Built-in plugins may
+also import `@keeptrack/plugin-api/internal` (`PluginRegistry`, `ServiceLocator`, the full `keepTrackApi` type), which is
+not part of the plugin contract. It is a release gate, not a guideline:
 
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
 - `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
@@ -77,8 +79,8 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 
 **Events:** `EventBus`, `EventBusEvent`, `EngineEventMap` (payload types).
 
-**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, manager getters), its type
-`KeepTrackApi`, and `settingsManager`.
+**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, `checkIfLoaded`, manager getters), its type
+`KeepTrackApi`, and `settingsManager`. Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
 
@@ -97,9 +99,9 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`, `createBrandedCsvBlob`.
 
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
-`SolarBody`, `lookanglesRow`, `PluginRegistry`, `KeyboardShortcutRegistry`, `ModalConfirm`,
+`SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,
 `ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
-`hideEl`, `setInnerHtml`, `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
+`hideEl`, `setInnerHtml`, `readPositiveNumberInput` (validate a numeric settings field), `shake` (shake an element to refuse a click), `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
@@ -113,22 +115,25 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 `plugins.<configKey>.*` keys (plain strings, no casts), `TranslationKey`.
 
 **Types:** `BaseObject`, `Satellite` (types only; import the classes from `ootk`), `DetailedSensor`,
-`FilterPluginSettings` (1.2.0, the `settingsManager.filter` shape).
+`FilterPluginSettings` (the `settingsManager.filter` shape).
 
 **Version:** `PLUGIN_API_VERSION`.
 
-**Other plugins (1.1.0):** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
+**Other plugins:** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
 `this.requirePlugin_('Id')` (throws if undeclared or missing) or `this.optionalPlugin_('Id')` (`null` when absent;
 look it up at use time, do not cache it). Lookups are typed through `PluginApiMap`; a plugin that others use adds
-`declare module '@app/engine/plugins/plugin-api-map' { interface PluginApiMap { Id: MyPlugin } }` next to its class.
-Import other plugins' types only, never their values.
+`declare module '@keeptrack/plugin-api' { interface PluginApiMap { Id: MyPlugin } }` next to its class (in a file that
+has a top-level `import` or `export`; see the migration guide, "Using another plugin"). Import other plugins' types only, never their values. Ids are the plugins' stable `id` strings (for example
+`'SelectSatManager'`, `'WatchlistPlugin'`), not class names.
 
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
 
 ## Versioning
 
-`PLUGIN_API_VERSION` is semver (currently `2.1.0`), separate from the app version. 2.1.0 added `ModelResolver.setObjectModelOverride` and `getObjectModelOverride` (rendering subpath) for drawing one catalog object with another mesh.
+`PLUGIN_API_VERSION` is semver (currently `2.0.0`), separate from the app version. Version 2.0.0 is the first release of this
+facade in the v14 line; it includes `ModelResolver.setObjectModelOverride` and `getObjectModelOverride` (rendering subpath) for
+drawing one catalog object with another mesh.
 
 - **Major:** an export is removed or renamed, or its signature or behaviour changes incompatibly.
 - **Minor:** an export (or an optional parameter or field) is added.
@@ -138,14 +143,14 @@ Declare the range you build against in `keeptrack-plugin.json` (the scaffold wri
 
 ```json
 {
-  "engine": ">=13.0.0 <14.0.0",
-  "pluginApi": "^1.0.0"
+  "engine": ">=14.0.0 <15.0.0",
+  "pluginApi": "^2.0.0"
 }
 ```
 
 `plugin add` and `update` refuse a host whose `PLUGIN_API_VERSION` is outside `pluginApi` (unless `--force`),
-and `doctor` reports it. There is no "same major, warn" tier as there is for `engine`: needing `^1.3.0` on a
-`1.2.0` host means you use an export that host lacks. `pluginApi` is optional (older plugins omit it; `doctor`
+and `doctor` reports it. There is no "same major, warn" tier as there is for `engine`: needing `^2.3.0` on a
+`2.2.0` host means you use an export that host lacks. `pluginApi` is optional (older plugins omit it; `doctor`
 warns). The build itself never blocks on it. `engine` stays as the coarse app-version gate.
 
 ## Testing kit
@@ -159,6 +164,14 @@ never import `@test/*`:
 - `standardPluginSuite(Plugin, configKey)`, `standardPluginSmokeSuite(...)`,
   `standardPluginMenuButtonTests(...)`: the lifecycle and drawer-icon tests every built-in plugin runs.
 - `websiteInit(plugin)`: boot a minimal engine, init the plugin, and emit the UI lifecycle events.
+- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, so the test can register it without
+  importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered
+  instance with `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))`. Ids available: `SelectSatManager`,
+  `WatchlistPlugin` (more on request). A plugin with a required dependency must register it, or `init()` throws
+  "depends on SelectSatManager".
+
+The sample catalog is `keepTrackApi.getCatalogManager().objectCache` (two satellites); `getSats()` is empty in the
+test environment.
 
 ```ts
 import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
@@ -182,17 +195,17 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | --- | --- |
 | `SatMath.pow2db(power)` | `pow2db(power)` from `ootk` (throws for `power <= 0`; the old shim returned `NaN`) |
 | `SatMath.distance(a, b)` | `linearDistance(a, b)` from `ootk` |
-| `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)` |
-| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)` (propagates to `date`; the shim used stored positions) |
-| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` |
-| `SatMath.getSunDirection(jd)` | `Sun.position(epoch)` from `ootk` (returns a `Vector3D`) |
+| `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)`; `duration` and `stepSize` are in seconds, and the result is `{ offset, distance, ric, date }` (the old field `dist` is now `distance`) |
+| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)` (same `{ az, el }` result; it propagates to `date`, the shim used stored positions) |
+| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` (returns `'N'` or `'S'`) |
+| `SatMath.getSunDirection(jd)` | `Sun.eci(date)` from `ootk` (takes a `Date`, returns a J2000 `Vector3D` in km) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` / `padEnd` |
-| `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | `ServiceLocator.getUiManager()` etc.; `keepTrackApi` itself is unchanged |
+| `keepTrackApi.getUiManager()`, `getMainCamera()`, `getLineManager()` call sites inside built-in plugins | Nothing for community plugins: built-in code moved to `ServiceLocator` internally, and the `keepTrackApi` getters are unchanged |
 
 ## Removed in v14 (plugin API 2.0.0)
 
-`PLUGIN_API_VERSION` is `2.0.0`. Plugins built against `^1.x` must update `pluginApi` in `keeptrack-plugin.json`.
+`PLUGIN_API_VERSION` is `2.0.0`. Plugins built against `^1.x` must set `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
 
 | Removed | Use instead |
 | --- | --- |
@@ -200,9 +213,21 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | `KeepTrackPlugin.singletonValue` | Nothing; the field was never read. Delete it from your plugin |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` (the old value was already ignored) |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing; the renderer reallocates post-processing targets itself |
-| `BufferGeometry.lookAt()` | `mat4.lookAt` from `gl-matrix` on `geometry.localMvMatrix` |
+| `BufferGeometry.lookAt()` | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` (and `vec3`) from `@keeptrack/plugin-api/rendering` (experimental). `Mesh` and `CustomMesh` are on that subpath; do not import `gl-matrix` directly |
 | `UserProfile` (Pro `user-account/auth`) | `LegacyUserProfile` from `user-account/types` (same fields) |
 
-Still present, no longer tagged as deprecated because they are not API deprecations: `settingsManager.fieldOfViewMax` / `fieldOfViewMin` (in use by the camera), `CatalogEntry.JCAT` (internal marker), `PluginRegistry.getPluginByName` (console debug helper, also on `keepTrackApi`).
+Still present, no longer tagged as deprecated because they are not API deprecations: `settingsManager.fieldOfViewMax` / `fieldOfViewMin` (in use by the camera), `CatalogEntry.JCAT` (internal marker).
 
-Still deprecated and kept (v15 issues 693 to 696, linked from each `@deprecated` tag in source), with the reason: `ReportData.body` / `columns` / `isHeaders` (externally registered reports build on them), `settingsManager.isSatLabelModeOn` and `earthPoliticalTextureQuality` (saved settings and URLs reference them), `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds, `CatalogManager.starName2Id`, `sensorGroups`, breakup legacy element-variation fields (each has live callers and no behaviour-identical replacement).
+Removed from `@keeptrack/plugin-api` in 2.0.0 (first-party only now, in `@keeptrack/plugin-api/internal`): `PluginRegistry`, `ServiceLocator`, and the `keepTrackApi` members `getPluginByName`, `getPluginList` and `unregisterAllPlugins`. Use `requirePlugin_` / `optionalPlugin_` for other plugins, `keepTrackApi.checkIfLoaded(id)` to test whether one is loaded, and the helpers or `keepTrackApi` getters instead of `ServiceLocator`.
+
+Still deprecated and kept in v14. Each has live callers and no behaviour-identical replacement, so it is removed in v15 at the earliest. What to use instead:
+
+- `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
+- `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
+- `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
+- `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
+- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.

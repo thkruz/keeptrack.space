@@ -663,7 +663,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     PlanetsMenuPlugin: PlanetsMenuPlugin;
   }

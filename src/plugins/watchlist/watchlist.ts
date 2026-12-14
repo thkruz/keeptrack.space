@@ -52,11 +52,9 @@ import {
   MAX_STALE_GP_HOURS,
   MenuMode,
   MIN_STALE_GP_HOURS,
-  PluginRegistry,
   type RmbMenuContext,
   SatLabelMode,
   SatSelection,
-  ServiceLocator,
   SoundNames,
   setStaleGpThresholdHours,
   showEl,
@@ -74,6 +72,7 @@ import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import './watchlist.css';
+import { PluginRegistry, ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /** Element id of the sat info box title name (owned by the sat-info-box plugin). */
 const SAT_INFO_TITLE_NAME_ID = 'sat-info-title-name';
@@ -1207,7 +1206,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     WatchlistPlugin: WatchlistPlugin;
   }

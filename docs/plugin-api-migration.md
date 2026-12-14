@@ -10,6 +10,8 @@ what you have to change and in what order.
 2. Replace the removed APIs (table below).
 3. Replace imports of other plugins with `dependencies_` and `requirePlugin_`.
 4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+   If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
+   handler moves into `onBottomIconClick()`, which runs only through that bridge.
 5. Run `npm run plugin -- doctor <name>`. It lists each import that is still outside the facade and
    suggests the replacement.
 6. Run `npm run plugin -- test <name>`.
@@ -68,30 +70,30 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `KeepTrackPlugin.singletonValue` | Nothing. The field was never read; delete it |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` or `touchMomentumDamping` |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing. The renderer reallocates its own targets |
-| `BufferGeometry.lookAt()` | `mat4.lookAt` from `gl-matrix` on `geometry.localMvMatrix` |
+| `BufferGeometry.lookAt()` | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` (and `vec3`) from `@keeptrack/plugin-api/rendering` (experimental). `Mesh` and `CustomMesh` are on that subpath; do not import `gl-matrix` directly |
 | `SatMath.pow2db(power)` | `pow2db(power)` from `ootk`. It throws for `power <= 0`; the old version returned `NaN` |
 | `SatMath.distance(a, b)` | `linearDistance(a, b)` from `ootk` |
-| `SatMath.findClosestApproachTime(...)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)` |
-| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)`. It propagates to `date`; the old version used stored positions |
-| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` |
-| `SatMath.getSunDirection(jd)` | `Sun.position(epoch)` from `ootk` (returns a `Vector3D`) |
+| `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)`; `duration` and `stepSize` are in seconds, and the result is `{ offset, distance, ric, date }` (the old field `dist` is now `distance`) |
+| `SatMath.getAngleBetweenTwoSatellites(sat1, sat2)` | `sat1.angleTo(sat2, date)`. Same `{ az, el }` result; it propagates to `date`, the old version used stored positions |
+| `SatMath.getDirection(sat, date)` | `sat.getDirection(date)` (returns `'N'` or `'S'`) |
+| `SatMath.getSunDirection(jd)` | `Sun.eci(date)` from `ootk` (takes a `Date`, returns a J2000 `Vector3D` in km) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
 
 ### Still present in v14, planned for removal in v15
 
 Twelve deprecated APIs stay in v14 because code still calls them and the replacement does not behave
-identically. They are tracked as four v15 issues (numbers 693 to 696):
+identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
-- Issue 693: `ReportsCore` fields `body`, `columns`, `isHeaders`. Move to the report definition API in the
-  reports README.
-- Issue 694: `settingsManager.isSatLabelModeOn` (use `satLabelMode`) and `earthPoliticalTextureQuality`.
-- Issue 695: `SensorMath.getTearData`, `SensorMath.getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`,
-  and the legacy FOV check on `DetailedSensor` (use `isRaeInFov`).
-- Issue 696: `CatalogManager.starName2Id`, the `sensorGroups` constant (use `fetchSensorGroups`), and the
-  legacy breakup element-variation fields.
-
-You can keep using them in v14. Plan to move off them before v15.
+- `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
+- `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
+- `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
+- `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
+- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## keepTrackApi getters
 
@@ -109,12 +111,15 @@ const time = keepTrackApi.getTimeManager();
 Other getters include `getGroupsManager`, `getOrbitManager`, `getColorSchemeManager`, `getDotsManager`,
 `getLineManager`, `getMainCamera`, `getUiManager`, `getInputManager`, `getSoundManager` and `getScene`.
 Prefer a helper (`getSimTime`, `getSensor`, `selectSat`, `toast`) when one exists, because helpers keep
-working when the manager behind them is refactored. Do not import `ServiceLocator` in a plugin; built-in
-code uses it, but it is not part of the plugin contract.
+working when the manager behind them is refactored. `ServiceLocator` and `PluginRegistry` are not exported from
+`@keeptrack/plugin-api` in 2.0.0; built-in code imports them from `@keeptrack/plugin-api/internal`, which community
+plugins may not import. The registry members `getPluginByName`, `getPluginList` and `unregisterAllPlugins` are gone
+from the public `keepTrackApi` for the same reason. Which manager members you can rely on is listed in
+[plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 ## Using another plugin
 
-Do not import another plugin's class to pass to `PluginRegistry.getPlugin`. Declare the dependency by id
+Do not import another plugin's class to look it up. Declare the dependency by id
 and ask for it through the base class:
 
 ```ts
@@ -123,11 +128,11 @@ import { KeepTrackPlugin } from '@keeptrack/plugin-api';
 export class MyPlugin extends KeepTrackPlugin {
   readonly id = 'MyPlugin';
   dependencies_ = ['SelectSatManager'] as const;           // must be loaded
-  optionalDependencies_ = ['Watchlist'] as const;          // used when present
+  optionalDependencies_ = ['WatchlistPlugin'] as const;    // used when present
 
   private doWork_(): void {
     const ssm = this.requirePlugin_('SelectSatManager');   // throws if undeclared or missing
-    const wl = this.optionalPlugin_('Watchlist');          // null when not loaded
+    const wl = this.optionalPlugin_('WatchlistPlugin');    // null when not loaded
 
     if (wl) {
       // use the watchlist
@@ -137,10 +142,10 @@ export class MyPlugin extends KeepTrackPlugin {
 }
 ```
 
-- Ids are typed through `PluginApiMap`. A plugin that others use declares itself next to its class:
+- Ids are typed through `PluginApiMap`, which `@keeptrack/plugin-api` exports. A plugin that others use declares itself next to its class, through the facade. Put the block in a file that has a top-level `import` or `export` (the plugin's class file is fine; a standalone `.d.ts` needs `export {};`). In a file with no top-level import or export, `declare module` replaces the whole facade instead of adding to it, and every facade import breaks:
 
   ```ts
-  declare module '@app/engine/plugins/plugin-api-map' {
+  declare module '@keeptrack/plugin-api' {
     interface PluginApiMap {
       MyPlugin: MyPlugin;
     }
@@ -149,10 +154,20 @@ export class MyPlugin extends KeepTrackPlugin {
 
 - Import another plugin's types with `import type` only. A value import bundles that plugin into yours.
 - Look up optional plugins when you use them. Do not cache the result in `init()`.
-- Test your plugin with each optional dependency absent.
+- Test your plugin with each optional dependency absent and present. In tests, register built-in dependencies with
+  `builtInPlugin(id)` from `@keeptrack/plugin-api/testing`, for example
+  `setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')])`; leave an optional one
+  out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
+- To try the absent case in the app, turn the built-in plugin off with a settings override, either
+  `core: { plugins: { WatchlistPlugin: { enabled: false } } }` in `settings/settingsOverride.js` (the file's comments
+  show the format) or, from v14.0.0, the URL parameter
+  `?settingsManagerOverride={"plugins":{"WatchlistPlugin":{"enabled":false}}}`. The browser encodes the quotes; before v14.0.0
+  the URL parser dropped them and boot failed, so use the settings file on older builds.
+- List required built-in plugins in the manifest too: `plugins[].dependencies` in `keeptrack-plugin.json` takes their
+  config keys (for example `["SelectSatManager"]`) so `npm run plugin -- dev` loads them with yours.
 - Required dependencies load first. An optional dependency loads before yours when it is present.
 
-The set of ids you can ask for grows as built-in plugins move to this pattern. Check `src/engine/plugins/plugin-api-map.ts` and the plugins' `declare module` blocks on your target version.
+An id is the plugin's stable `id` string, which is not always its class name. Ids registered in v14 are: `SelectSatManager`, `SatInfoBox`, `SensorInfoPlugin`, `SensorFov`, `SensorSurvFence`, `SettingsMenuPlugin`, `ScenarioManagementPlugin`, `PlanetsMenuPlugin`, `SatConstellations`, `DebrisScreening`, `GraticuleToggle`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`, `WatchlistPlugin`, and in Pro `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin`, `UserAccountPlugin`. The set grows as built-in plugins move to this pattern. Search the `declare module` blocks (`git grep "interface PluginApiMap"`) on your target version.
 
 ## Example plugin
 
@@ -160,5 +175,5 @@ The set of ids you can ask for grows as built-in plugins move to this pattern. C
 written against this API. It uses `@keeptrack/plugin-api` and `@keeptrack/plugin-api/analysis`, and is type-checked against the facade with `npm run typecheck:examples`.
 
 [Most Tracked](../src/plugins/most-tracked/) is the reference community plugin: a side menu with a bottom icon, network data,
-locale keys and tests, all built only on `@keeptrack/plugin-api`. Read the [plugin style guide](plugin-style-guide.md) for the
+locale keys and tests, its source and unit tests import only from `@keeptrack/plugin-api` (and its `catalog` and `testing` subpaths) and its own files. Its Playwright spec imports the host's `@test/e2e/*` fixtures, which community plugins do not have. Read the [plugin style guide](plugin-style-guide.md) for the
 conventions it follows.

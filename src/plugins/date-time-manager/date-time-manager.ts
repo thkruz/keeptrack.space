@@ -8,12 +8,12 @@ import {
   isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
-  ServiceLocator,
   setInnerHtml,
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
 import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 

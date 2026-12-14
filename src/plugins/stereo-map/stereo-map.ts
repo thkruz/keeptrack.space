@@ -62,7 +62,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  PluginRegistry,
   SatSelection,
   showEl,
   t7e,
@@ -74,6 +73,7 @@ import satellite2 from '@public/img/satellite-2.png';
 import yellowSquare from '@public/img/yellow-square.png';
 import { BaseObject, calcGmst, Degrees, eci2lla, Kilometers, LlaVec3, Satellite, TemeVec3 } from 'ootk';
 import './stereo-map.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 interface GroundTracePoint {
   x: number;

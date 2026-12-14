@@ -86,7 +86,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
+   * @deprecated - Use ootk instead. Removed in v15
    */
   static getTearData(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound = false): TearrData {
     return SensorMath.getTearDataForSensor_(now, satrec, sensors[0], isRiseSetLookangles, isMaxElFound);
@@ -237,7 +237,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/695
+   * @deprecated - Use ootk instead. Removed in v15
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
     return SensorMath.getTearrAll(sat, sensors, propTime)[0];

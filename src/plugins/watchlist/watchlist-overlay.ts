@@ -11,7 +11,6 @@ import {
   MenuMode,
   type SatPassTimes,
   SatSelection,
-  ServiceLocator,
   SoundNames,
   showLoading,
   ToastMsgType,
@@ -23,6 +22,7 @@ import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /**
  * Tier CSS class names returned by classifyTier_.

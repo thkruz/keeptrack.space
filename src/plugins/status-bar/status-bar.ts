@@ -10,13 +10,13 @@ import {
   type IStatusBarItemHandle,
   KeepTrackPlugin,
   keepTrackApi,
-  PluginRegistry,
   type StatusBarTone,
   t7e,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.StatusBar.${key}` as Parameters<typeof t7e>[0]);

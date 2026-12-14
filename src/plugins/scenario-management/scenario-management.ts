@@ -19,8 +19,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
+import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 export type { ScenarioData };
 
@@ -96,7 +97,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api' {
   interface PluginApiMap {
     ScenarioManagementPlugin: ScenarioManagementPlugin;
   }

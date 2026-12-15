@@ -225,7 +225,10 @@ describe('Plugin API 2.0 manager contracts', () => {
 
       expect(updateFilterSettings({ [filterKey]: !settingsManager.filter[filterKey] })).toEqual([`filter.${filterKey}`]);
       expect(() => updateFilterSettings({ nope: true } as never)).toThrow(/not a filter setting/u);
-      expect(() => updateObjectColors({ colors: { nope: [1, 1, 1, 1] } })).toThrow(RangeError);
+      // Colour schemes add their own keys (the scheme editor writes them), so only identifier-shaped keys pass.
+      expect(() => updateObjectColors({ colors: { 'not a key': [1, 1, 1, 1] } })).toThrow(RangeError);
+      expect(() => updateObjectColors({ colors: { schemeOwnKey: [1, 2, 1, 1] } })).toThrow(RangeError);
+      expect(updateObjectColors({ colors: { schemeOwnKey: [1, 1, 1, 1] } })).toEqual(['colors.schemeOwnKey']);
       expect(() => updateObjectColors({ selectedColor: [2, 0, 0, 1] })).toThrow(RangeError);
       updateObjectColors({ selectedColor: [1, 0, 0, 1] });
       expect(settingsManager.selectedColor).toEqual([1, 0, 0, 1]);

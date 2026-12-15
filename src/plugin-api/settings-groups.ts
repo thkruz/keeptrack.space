@@ -2,6 +2,7 @@
  * Settings command groups: which keys each `update*Settings` command may change. Dependency-free (types only) so
  * tooling such as the managers codemod can load it outside the app.
  */
+import type { FilterPluginSettings } from '@app/engine/core/engine-settings';
 import type { SettingsKey } from './settings';
 
 /** What the globe and overlays draw, and how labels and hover behave. */
@@ -214,3 +215,47 @@ export const RUNTIME_SETTING_KEYS = [
   'godraysIlluminationDecay',
   'satLabelMode',
 ] as const satisfies readonly SettingsKey[];
+
+/**
+ * Every object-type filter (`settingsManager.filter` keys). The app starts with an empty filter block and fills keys
+ * on first use, so the allowed keys cannot be read from the live object.
+ */
+export const FILTER_SETTING_KEYS = [
+  'xGEOSatellites',
+  'vLEOSatellites',
+  'operationalPayloads',
+  'nonOperationalPayloads',
+  'rocketBodies',
+  'debris',
+  'unknownType',
+  'groundSensors',
+  'launchFacilities',
+  'starlinkSatellites',
+  'hEOSatellites',
+  'mEOSatellites',
+  'gEOSatellites',
+  'lEOSatellites',
+  'unitedStates',
+  'unitedKingdom',
+  'france',
+  'germany',
+  'japan',
+  'china',
+  'india',
+  'russia',
+  'uSSR',
+  'southKorea',
+  'australia',
+  'otherCountries',
+  'vimpelSatellites',
+  'celestrakSatellites',
+  'celestrakSupSatellites',
+  'satnogsSatellites',
+  'notionalSatellites',
+] as const satisfies readonly (keyof FilterPluginSettings)[];
+
+/** Compile-time check that {@link FILTER_SETTING_KEYS} lists every filter key. */
+export type MissingFilterKeys_ = Exclude<keyof FilterPluginSettings, (typeof FILTER_SETTING_KEYS)[number]>;
+const FILTER_KEYS_COMPLETE_: [MissingFilterKeys_] extends [never] ? true : MissingFilterKeys_ = true;
+
+void FILTER_KEYS_COMPLETE_;

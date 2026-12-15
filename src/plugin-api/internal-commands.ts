@@ -3,6 +3,8 @@
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import { settingsManager } from '@app/settings/settings';
+
 /** Turn the login-gate bypass on or off for this session (the user-account cheat code). */
 export function setLoginGateBypass(isBypassed: boolean): void {
   if (typeof isBypassed !== 'boolean') {

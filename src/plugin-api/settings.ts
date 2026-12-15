@@ -35,7 +35,7 @@ import {
 import type { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { OfflineIconBehavior, SearchableFields, SearchableTypes } from '@app/settings/core-settings';
-import { SettingsManager } from '@app/settings/settings';
+import { settingsManager as appSettings_, SettingsManager } from '@app/settings/settings';
 import { SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
 import type { Degrees, Kilometers, Milliseconds } from '@ootk/src/main';
 
@@ -466,7 +466,15 @@ export interface SettingsView {
 /** Keys of {@link SettingsView}. */
 export type SettingsKey = keyof SettingsView;
 
-import { BEHAVIOR_SETTING_KEYS, CAMERA_SETTING_KEYS, DISPLAY_SETTING_KEYS, GRAPHICS_SETTING_KEYS, OBSERVER_SETTING_KEYS, SEARCH_SETTING_KEYS } from './settings-groups';
+import {
+  BEHAVIOR_SETTING_KEYS,
+  CAMERA_SETTING_KEYS,
+  DISPLAY_SETTING_KEYS,
+  FILTER_SETTING_KEYS,
+  GRAPHICS_SETTING_KEYS,
+  OBSERVER_SETTING_KEYS,
+  SEARCH_SETTING_KEYS,
+} from './settings-groups';
 
 export {
   BEHAVIOR_SETTING_KEYS,
@@ -520,7 +528,8 @@ const RULES: Partial<Record<SettingsKey, Validator>> = {
   maxZoomDistance: (v, next) => positive(v, next) ?? ((v as number) > ((next.minZoomDistance as number | undefined) ?? 0) ? null : 'must be above minZoomDistance'),
 };
 
-const live_ = (): Record<string, unknown> => settingsManager as unknown as Record<string, unknown>;
+// The module instance plugins imported before 2.0 (in the app it is also the global; test environments replace the global).
+const live_ = (): Record<string, unknown> => appSettings_ as unknown as Record<string, unknown>;
 
 function typeError_(value: unknown, current: unknown): string | null {
   if (value === null || value === undefined) {
@@ -612,25 +621,27 @@ export function updateBehaviorSettings(patch: BehaviorSettings): string[] {
 /** RGBA colour, components 0 to 1. */
 export type RgbaColor = readonly [number, number, number, number];
 
+/** Colour schemes add their own keys to `colors` (the scheme editor writes them), so new identifier-shaped keys are allowed. */
+const COLOR_KEY_ = /^[a-z][A-Za-z0-9]*$/u;
 const isRgba_ = (v: unknown): boolean => Array.isArray(v) && v.length === 4 && v.every((c) => typeof c === 'number' && c >= 0 && c <= 1);
 
 /**
  * Change object colours: entries of `colors` (by colour key) and the selection colours. Each value is an RGBA tuple
- * with components 0 to 1; unknown colour keys throw. Colour schemes pick the change up on their next recolour.
+ * with components 0 to 1; keys must be identifiers (schemes add their own). Colour schemes pick the change up on their next recolour.
  */
 export function updateObjectColors(patch: { colors?: Readonly<Record<string, RgbaColor>>; selectedColor?: RgbaColor; selectedColorFallback?: RgbaColor }): string[] {
   const colors = live_().colors as Record<string, unknown>;
   const bad = [
     ...Object.entries(patch.colors ?? {})
-      .filter(([k, v]) => !(k in colors) || !isRgba_(v))
+      .filter(([k, v]) => !(k in colors || COLOR_KEY_.test(k)) || !isRgba_(v))
       .map(([k]) => `colors.${k}`),
     ...(['selectedColor', 'selectedColorFallback'] as const).filter((k) => patch[k] !== undefined && !isRgba_(patch[k])),
   ];
 
   if (bad.length > 0) {
-    throw new RangeError(`Settings not changed: ${bad.join(', ')} must be a known colour key with an RGBA tuple of 0..1 values`);
+    throw new RangeError(`Settings not changed: ${bad.join(', ')} must be an identifier-shaped colour key with an RGBA tuple of 0..1 values`);
   }
-  const changed = applyPatch_('colors', Object.keys(colors), patch.colors ?? {}, colors).map((k) => `colors.${k}`);
+  const changed = applyPatch_('colors', [...Object.keys(colors), ...Object.keys(patch.colors ?? {})], patch.colors ?? {}, colors).map((k) => `colors.${k}`);
   const top: Record<string, RgbaColor> = {};
 
   for (const k of ['selectedColor', 'selectedColorFallback'] as const) {
@@ -645,8 +656,13 @@ export function updateObjectColors(patch: { colors?: Readonly<Record<string, Rgb
 /** Turn object-type filters on or off (`filter` keys). Unknown filter keys throw. */
 export function updateFilterSettings(patch: Partial<Record<keyof FilterPluginSettings, boolean>>): string[] {
   const filter = live_().filter as Record<string, unknown>;
+  const notBoolean = Object.entries(patch).filter(([, value]) => typeof value !== 'boolean');
 
-  return applyPatch_('filter', Object.keys(filter), patch, filter).map((k) => `filter.${k}`);
+  if (notBoolean.length > 0) {
+    throw new RangeError(`Settings not changed: ${notBoolean.map(([key]) => key).join(', ')} must be a boolean`);
+  }
+
+  return applyPatch_('filter', FILTER_SETTING_KEYS, patch, filter).map((k) => `filter.${k}`);
 }
 
 /**

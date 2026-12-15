@@ -1,4 +1,9 @@
 import type { EngineSettings } from '@app/engine/core/engine-settings';
+import type { DeepReadonly } from '@app/engine/utils/deep-readonly';
+
+/** The settings a dots shader provider reads, read-only. */
+export type DotsShaderSettings = DeepReadonly<EngineSettings>;
+
 import { BufferAttribute } from './buffer-attribute';
 
 export interface DotsShaderProviderConfig {
@@ -18,7 +23,7 @@ export interface DotsShaderProviderConfig {
  */
 export interface IDotsShaderProvider {
   /** Return shader configuration. Called during DotsManager.initShaders_(). */
-  getShaderConfig(settings: EngineSettings): DotsShaderProviderConfig;
+  getShaderConfig(settings: DotsShaderSettings): DotsShaderProviderConfig;
 
   /** Create extra WebGL buffers. Called during DotsManager.initBuffers(). */
   initExtraBuffers(gl: WebGL2RenderingContext): Record<string, WebGLBuffer>;

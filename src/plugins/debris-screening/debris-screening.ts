@@ -18,6 +18,7 @@ import {
   keepTrackApi,
   MenuMode,
   SatSelection,
+  settingsManager,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';

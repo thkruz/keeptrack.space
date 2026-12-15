@@ -21,6 +21,7 @@ import {
   SoundNames,
   setCameraZoom,
   setInnerHtml,
+  settingsManager,
   slideInRight,
   syncMaterialSelect,
   ToastMsgType,

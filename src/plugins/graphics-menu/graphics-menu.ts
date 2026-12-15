@@ -22,6 +22,7 @@ import {
   OrbitalSettings,
   SoundNames,
   saveSettings,
+  settingsManager,
   t7e,
   updateDisplaySettings,
   updateGraphicsSettings,

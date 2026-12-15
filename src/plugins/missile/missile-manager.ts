@@ -2,7 +2,7 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { DetailedSensor, keepTrackApi, type MissileParams, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
+import { DetailedSensor, keepTrackApi, type MissileParams, settingsManager, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
 import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import { PluginRegistry } from '@keeptrack/plugin-api/internal';

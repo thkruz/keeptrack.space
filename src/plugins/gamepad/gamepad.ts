@@ -12,6 +12,7 @@ import {
   resetCameraRotation,
   SatSelection,
   setCameraAutoRotate,
+  settingsManager,
   ToastMsgType,
   t7e,
   toDisposable,

@@ -11,6 +11,7 @@ import {
   keepTrackApi,
   SatLabelMode,
   saveSettings,
+  settingsManager,
   t7e,
   type UpdatableSettingKey,
   updateBehaviorSettings,

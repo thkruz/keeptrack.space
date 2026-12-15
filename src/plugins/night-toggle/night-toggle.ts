@@ -11,6 +11,7 @@ import {
   MenuMode,
   SoundNames,
   saveSettings,
+  settingsManager,
   t7e,
   UtilityGroup,
   updateDisplaySettings,

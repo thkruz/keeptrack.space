@@ -15,7 +15,7 @@ import {
   readPositiveNumberInput,
   SatSelection,
   shake,
-  type TimeManager,
+  type TimeView,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -460,7 +460,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     this.drawEvents_ = {};
   }
 
-  private drawTimeAxis_(timeManager: TimeManager, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
+  private drawTimeAxis_(timeManager: TimeView, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
     // Draw time axis
     this.ctx_.strokeStyle = 'rgb(255, 255, 255)';
     this.ctx_.lineWidth = 5; // Increase line width to make it thicker

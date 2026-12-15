@@ -522,8 +522,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      settingsManager.mapWidth = settingsManager.mapHeight * 2;
-      menu.style.width = `${settingsManager.mapWidth}px`;
+      menu.style.width = `${settingsManager.mapHeight * 2}px`;
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;
       this.canvas_.height = window.innerHeight - 100;

@@ -8,6 +8,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  settingsManager,
   ToastMsgType,
   t7e,
   updateDisplaySettings,
@@ -96,7 +97,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
-    keepTrackApi.getOrbitManager().tempTransColor = settingsManager.colors.transparent;
+    keepTrackApi.getOrbitManager().tempTransColor = [...settingsManager.colors.transparent] as [number, number, number, number];
     updateObjectColors({ colors: { transparent: [0, 0, 0, 0] } });
     for (let yy = 0; yy <= 200; yy++) {
       let year = 57 + yy;

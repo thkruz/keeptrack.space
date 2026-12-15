@@ -8,6 +8,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   type RmbMenuContext,
+  settingsManager,
   t7e,
   updateDisplaySettings,
   updateGraphicsSettings,

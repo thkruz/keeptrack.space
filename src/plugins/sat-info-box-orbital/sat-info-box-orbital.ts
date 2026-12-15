@@ -14,6 +14,7 @@ import {
   keepTrackApi,
   SatSelection,
   SolarBody,
+  settingsManager,
   setValueWithInfo,
   t7e,
   writeAttrIfChanged,

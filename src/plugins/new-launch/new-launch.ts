@@ -9,6 +9,7 @@ import {
   GetSatType,
   GroupedPicker,
   getEl,
+  getTleEpochFields,
   hideLoading,
   html,
   type IHelpConfig,
@@ -23,7 +24,6 @@ import {
   SoundNames,
   showLoadingSticky,
   stopCameraAutoPan,
-  TimeManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -975,7 +975,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
       return null;
     }
 
-    const currentEpoch = TimeManager.currentEpoch(keepTrackApi.getTimeManager().simulationTimeObj);
+    const currentEpoch = getTleEpochFields(keepTrackApi.getTimeManager().simulationTimeObj);
 
     const tle1 = (tle1_.slice(0, 18) + currentEpoch[0] + currentEpoch[1] + tle1_.slice(32)) as TleLine1;
 

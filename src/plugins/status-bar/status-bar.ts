@@ -12,6 +12,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   type StatusBarTone,
+  settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -468,7 +469,7 @@ export class StatusBar extends KeepTrackPlugin {
     if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
       return '';
     }
-    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY, camera);
+    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
 
     if (!point || Number.isNaN(point[0])) {
       return '';

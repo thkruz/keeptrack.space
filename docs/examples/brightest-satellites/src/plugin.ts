@@ -17,6 +17,8 @@ import {
   html,
   keepTrackApi,
   selectSat,
+  settingsManager,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
 import { Satellite, Sun } from 'ootk';
@@ -111,6 +113,10 @@ export class BrightestSatellites extends KeepTrackPlugin {
       link.addEventListener('click', (e) => {
         e.preventDefault();
         selectSat(row.id);
+        // Settings are read-only in plugin API 2.0: read the view, change it through a command.
+        if (!settingsManager.isDrawOrbits) {
+          updateDisplaySettings({ isDrawOrbits: true });
+        }
       });
       item.appendChild(link);
       list.appendChild(item);

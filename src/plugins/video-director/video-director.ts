@@ -11,6 +11,7 @@ import {
   MenuMode,
   SoundNames,
   setCameraAutoRotate,
+  settingsManager,
   t7e,
   updateCameraSettings,
   updateDisplaySettings,

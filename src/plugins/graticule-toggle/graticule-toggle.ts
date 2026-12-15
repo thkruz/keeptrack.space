@@ -9,6 +9,7 @@ import {
   keepTrackApi,
   SoundNames,
   saveSettings,
+  settingsManager,
   t7e,
   UtilityGroup,
   updateDisplaySettings,

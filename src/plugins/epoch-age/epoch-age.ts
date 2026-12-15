@@ -8,6 +8,7 @@ import {
   keepTrackApi,
   SatSelection,
   saveSettings,
+  settingsManager,
   ToastMsgType,
   t7e,
   updateDisplaySettings,

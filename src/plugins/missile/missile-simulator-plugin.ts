@@ -15,6 +15,7 @@ import {
   type MaterialSelectItem,
   MenuMode,
   setMaterialSelectItems,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,

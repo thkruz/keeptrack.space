@@ -25,6 +25,8 @@
  */
 
 import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
+import { type CameraView, getCamera } from './camera';
+import { getTime, type TimeView } from './time';
 
 /** URL parameter manager. */
 export { UrlManager } from '@app/app/input/url-manager';
@@ -107,8 +109,6 @@ export {
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 /** Shortcut override helpers. */
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
-/** Time manager class (statics and types). */
-export { TimeManager } from '@app/engine/core/time-manager';
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
 /** The app-wide event bus. */
@@ -432,15 +432,8 @@ export { defaultCoreSettings, OfflineIconBehavior, type SearchableFields, type S
 export { GraphicsSettings } from '@app/settings/graphics-settings';
 /** Orbital settings shape and defaults. */
 export { defaultOrbitalSettings, OrbitalSettings } from '@app/settings/orbital-settings';
-/** Apply one persisted setting. */
-export { applyPersistedSetting, holdPersistedValue, releasePersistedValue } from '@app/settings/persisted-settings-table';
-/** App settings. */
-export {
-  /** The app settings class: type `settingsManager` parameters, and static helpers such as `SettingsManager.preserveSettings()`. */
-  SettingsManager,
-  /** The live app settings (`settingsManager.apiServer`, `settingsManager.plugins[configKey]`, ...). Treat as read-mostly. */
-  settingsManager,
-} from '@app/settings/settings';
+/** Hold a persisted value while a plugin overrides the live setting (a save writes the held value). */
+export { holdPersistedValue, releasePersistedValue } from '@app/settings/persisted-settings-table';
 /** UI settings defaults. */
 export { defaultUiSettings, SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
 /** Catalog object types (runtime ootk classes come from the `ootk` package itself). */
@@ -482,19 +475,34 @@ export { PLUGIN_API_VERSION } from './version';
  * helpers in this module when one fits; managers are larger and change more often, and only the manager members
  * listed in docs/plugin-api-compatibility.md are part of the contract.
  *
- * The same object as the app's own `keepTrackApi`, typed without the registry administration members
- * (`getPluginByName`, `getPluginList`, `unregisterAllPlugins`).
+ * Delegates to the app's own `keepTrackApi`, without the registry administration members (`getPluginByName`,
+ * `getPluginList`, `unregisterAllPlugins`), and with `getMainCamera()` / `getTimeManager()` returning the read-only
+ * views of {@link getCamera} and {@link getTime} instead of the manager objects.
  */
-export const keepTrackApi: KeepTrackApi = appKeepTrackApi;
+export const keepTrackApi: KeepTrackApi = Object.create(appKeepTrackApi, {
+  getMainCamera: { value: getCamera, configurable: true, enumerable: true, writable: true },
+  getTimeManager: { value: getTime, configurable: true, enumerable: true, writable: true },
+}) as KeepTrackApi;
 
-/** Type of `keepTrackApi`: its public members only (the full type is first-party only, `@keeptrack/plugin-api/internal`). */
-export type KeepTrackApi = PublicKeepTrackApi;
+/**
+ * Type of `keepTrackApi`: its public members only (the full type is first-party only, `@keeptrack/plugin-api/internal`).
+ * `getMainCamera()` and `getTimeManager()` return the read-only {@link CameraView} and {@link TimeView}; change the
+ * camera and the clock with the command functions (`setCameraMode`, `jumpToTime`, ...).
+ */
+export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager'> & {
+  /** The main camera, read-only. Same object as {@link getCamera}. */
+  readonly getMainCamera: () => CameraView;
+  /** The simulation clock, read-only. Same object as {@link getTime}. */
+  readonly getTimeManager: () => TimeView;
+};
 /** Plugin API 2.0 read-only views and command functions for settings, camera and simulation time (v14 decision 2). */
 export * from './camera';
 /** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */
 export * from './camera-commands';
 export * from './camera-modes';
 export * from './settings';
+/** The read-only settings view under its 1.x name: `settingsManager.isDrawOrbits` reads as before. Same object as {@link settings}. */
+export { settings as settingsManager } from './settings';
 export * from './settings-commands';
 export * from './time';
 export * from './time-commands';

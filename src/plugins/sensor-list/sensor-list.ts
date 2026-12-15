@@ -24,6 +24,7 @@ import {
   MenuMode,
   type RmbMenuContext,
   SoundNames,
+  settingsManager,
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';

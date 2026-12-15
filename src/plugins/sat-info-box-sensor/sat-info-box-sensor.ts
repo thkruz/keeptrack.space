@@ -19,7 +19,7 @@ import {
   requestIdleWrite,
   SatSelection,
   showEl,
-  type TimeManager,
+  type TimeView,
   ToastMsgType,
   t7e,
   writeHtmlIfChanged,
@@ -283,7 +283,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   /** The sun rise/set times at the first sensor and whether the object is lit; a failure reads as "unknown". */
-  private static readSunState_(obj: BaseObject, timeManagerInstance: TimeManager, sensorManagerInstance: SensorManager): { sunTime: SunTime; satInSun: SunStatus } {
+  private static readSunState_(obj: BaseObject, timeManagerInstance: TimeView, sensorManagerInstance: SensorManager): { sunTime: SunTime; satInSun: SunStatus } {
     const now = new Date(timeManagerInstance.simulationTimeObj.getTime());
 
     try {
@@ -393,7 +393,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   /** Stores the TEARR for the object; false when a satellite is not in orbit (the user is told and the selection cleared). */
-  private static updateCurrentTearr_(obj: BaseObject, timeManagerInstance: TimeManager): boolean {
+  private static updateCurrentTearr_(obj: BaseObject, timeManagerInstance: TimeView): boolean {
     if (obj instanceof Satellite) {
       if (SatInfoBoxSensor.rejectIfNotInOrbit_(obj, timeManagerInstance)) {
         return false;
@@ -426,7 +426,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   /** Toasts and clears the selection when the satellite has no usable position and none can be computed. */
-  private static rejectIfNotInOrbit_(obj: Satellite, timeManagerInstance: TimeManager): boolean {
+  private static rejectIfNotInOrbit_(obj: Satellite, timeManagerInstance: TimeView): boolean {
     if (!SatInfoBoxSensor.hasUnusablePosition_(obj)) {
       return false;
     }
@@ -445,14 +445,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     return false;
   }
 
-  private static buildSatelliteTearr_(obj: Satellite, timeManagerInstance: TimeManager): TearrData {
+  private static buildSatelliteTearr_(obj: Satellite, timeManagerInstance: TimeView): TearrData {
     const { rae, isInView, fovReason } = SatInfoBoxSensor.readSatelliteRae_(obj, timeManagerInstance);
     const lla = eci2lla(obj.position, keepTrackApi.getTimeManager().gmst);
 
     return SatInfoBoxSensor.toTearr_(obj, timeManagerInstance, rae, isInView, fovReason, lla);
   }
 
-  private static buildOemTearr_(obj: OemSatellite, timeManagerInstance: TimeManager): TearrData {
+  private static buildOemTearr_(obj: OemSatellite, timeManagerInstance: TimeView): TearrData {
     const { rae, isInView, fovReason } = SatInfoBoxSensor.readOemRae_(obj, timeManagerInstance);
     const lla = obj.lla(timeManagerInstance.simulationTimeObj) ?? eci2lla(obj.position, keepTrackApi.getTimeManager().gmst);
 
@@ -461,7 +461,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
   private static toTearr_(
     obj: BaseObject,
-    timeManagerInstance: TimeManager,
+    timeManagerInstance: TimeView,
     rae: RaeLike,
     isInView: boolean,
     fovReason: string | undefined,
@@ -481,7 +481,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     };
   }
 
-  private static readSatelliteRae_(obj: Satellite, timeManagerInstance: TimeManager): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
+  private static readSatelliteRae_(obj: Satellite, timeManagerInstance: TimeView): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
     if (keepTrackApi.getSensorManager().isSensorSelected()) {
       const sensor = keepTrackApi.getSensorManager().currentSensors[0];
       const rae = sensor.rae(obj, timeManagerInstance.simulationTimeObj);
@@ -493,7 +493,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     return { rae: ZERO_RAE, isInView: false, fovReason: undefined };
   }
 
-  private static readOemRae_(obj: OemSatellite, timeManagerInstance: TimeManager): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
+  private static readOemRae_(obj: OemSatellite, timeManagerInstance: TimeView): { rae: RaeLike; isInView: boolean; fovReason: string | undefined } {
     if (keepTrackApi.getSensorManager().isSensorSelected()) {
       const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
@@ -515,7 +515,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
    * cached, but the cache must follow the sim clock: a time jump (backwards, or forwards past the
    * cached pass) has to trigger a new search or the row shows a pass computed for another time.
    */
-  private updateNextPass_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager): void {
+  private updateNextPass_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeView): void {
     const nextPassElement = getEl(EL.NEXT_PASS, true);
 
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -803,7 +803,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     return lines;
   }
 
-  private updateSatelliteTearrData_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager) {
+  private updateSatelliteTearrData_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeView) {
     const elements: SensorInfoElements = {
       az: getEl('sat-azimuth'),
       el: getEl('sat-elevation'),
@@ -829,7 +829,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   /** With several sensors selected, list the look angles from every sensor after the first (the first fills the rows above). */
-  private static updateOtherSensors_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager): void {
+  private static updateOtherSensors_(obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeView): void {
     const container = getEl(EL.OTHER_SENSORS, true);
 
     if (!container) {
@@ -961,7 +961,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
   }
 
-  private updateSatTearrInFov_(elements: SensorInfoElements, obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeManager) {
+  private updateSatTearrInFov_(elements: SensorInfoElements, obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeView) {
     SatInfoBoxSensor.setReasonRow_(null);
 
     SatInfoBoxSensor.appendReasonExtras_(true);
@@ -992,7 +992,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     vmagEl: HTMLElement,
     obj: BaseObject,
     sensorManagerInstance: SensorManager,
-    timeManagerInstance: TimeManager,
+    timeManagerInstance: TimeView,
     sun: ReturnType<typeof ServiceLocator.getScene>['sun']
   ): void {
     if (obj.isMissile() || obj instanceof OemSatellite) {

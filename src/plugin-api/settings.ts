@@ -34,6 +34,7 @@ import {
   type EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
+import type { DeepReadonly } from '@app/engine/utils/deep-readonly';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { OfflineIconBehavior, SearchableFields, SearchableTypes } from '@app/settings/core-settings';
@@ -41,16 +42,7 @@ import { settingsManager as appSettings_, SettingsManager } from '@app/settings/
 import { SatLabelMode, UI_THEME_IDS, type UiThemeId } from '@app/settings/ui-settings';
 import type { Degrees, Kilometers, Milliseconds } from '@ootk/src/main';
 
-/** Deeply read-only form of a plain data value (objects, arrays, tuples, maps and sets); functions pass through. */
-export type DeepReadonly<T> = T extends (...args: never[]) => unknown
-  ? T
-  : T extends ReadonlySet<infer U>
-    ? ReadonlySet<DeepReadonly<U>>
-    : T extends ReadonlyMap<infer K, infer V>
-      ? ReadonlyMap<K, DeepReadonly<V>>
-      : T extends object
-        ? { readonly [P in keyof T]: DeepReadonly<T[P]> }
-        : T;
+export type { DeepReadonly } from '@app/engine/utils/deep-readonly';
 
 /**
  * The app settings plugins may read. A public contract, written out field by field: adding a field is a minor
@@ -457,6 +449,8 @@ export interface SettingsView {
   readonly timeMachineDelayAtPresentDay: Milliseconds;
   /** Read by plugins. */
   readonly timeMachineLongToast: boolean;
+  /** The Time Machine toast text for a two-digit year, or false for the default text (a settings-override hook). */
+  readonly timeMachineString: (yearStr: string) => string | boolean;
   /** Read by plugins. */
   readonly urlOverriddenSettingKeys: ReadonlySet<StorageKey>;
   /** Read by plugins. */
@@ -763,6 +757,9 @@ function readOnly_<T>(value: T): T {
   if (value === null || typeof value !== 'object') {
     return value;
   }
+  if (value instanceof Date) {
+    return new Date(value.getTime()) as T;
+  }
   if (value instanceof Set) {
     return new Set(value) as T;
   }
@@ -967,21 +964,29 @@ const VIEW_KEYS_ = new Set<string>([
   'timeMachineDelay',
   'timeMachineDelayAtPresentDay',
   'timeMachineLongToast',
+  'timeMachineString',
   'urlOverriddenSettingKeys',
   'userServer',
   'videoBitsPerSecond',
 ] satisfies readonly SettingsKey[]);
+
+/** One view value: hooks (functions) are bound to the live settings, data goes through {@link readOnly_}. */
+const viewValue_ = (key: string): unknown => {
+  const live = live_();
+  const value = live[key];
+
+  return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(live) : readOnly_(value);
+};
 
 /**
  * The app settings, read-only and live. Reading a key outside {@link SettingsView} returns `undefined`. Available
  * from the first plugin hook on (the app creates its settings before any plugin loads).
  */
 export const settings: SettingsView = new Proxy({} as SettingsView, {
-  get: (_t, p) => (typeof p === 'string' && VIEW_KEYS_.has(p) ? readOnly_(live_()[p]) : undefined),
+  get: (_t, p) => (typeof p === 'string' && VIEW_KEYS_.has(p) ? viewValue_(p) : undefined),
   has: (_t, p) => typeof p === 'string' && VIEW_KEYS_.has(p),
   ownKeys: () => [...VIEW_KEYS_],
-  getOwnPropertyDescriptor: (_t, p) =>
-    typeof p === 'string' && VIEW_KEYS_.has(p) ? { configurable: true, enumerable: true, value: readOnly_(live_()[p]), writable: false } : undefined,
+  getOwnPropertyDescriptor: (_t, p) => (typeof p === 'string' && VIEW_KEYS_.has(p) ? { configurable: true, enumerable: true, value: viewValue_(p), writable: false } : undefined),
   set: () => {
     throw new TypeError(READONLY_ERROR);
   },

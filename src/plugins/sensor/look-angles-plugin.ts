@@ -17,6 +17,7 @@ import {
   MenuMode,
   saveXlsx,
   showLoading,
+  type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
@@ -26,7 +27,6 @@ import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -39,12 +39,7 @@ type LookAngleData = TearrData & { sunlit?: boolean | null; opticalVisible?: boo
 const l = (key: string): string => t7e(`plugins.LookAnglesPlugin.${key}` as Parameters<typeof t7e>[0]);
 
 /** Seconds of look-angle search: to the OEM stop time, or the configured number of days. */
-export const lookSpanSeconds = (
-  sat: Satellite,
-  isOemSat: boolean,
-  timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>,
-  lengthOfLookAnglesDays: number
-): number =>
+export const lookSpanSeconds = (sat: Satellite, isOemSat: boolean, timeManagerInstance: TimeView, lengthOfLookAnglesDays: number): number =>
   isOemSat
     ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
     : lengthOfLookAnglesDays * 24 * 60 * 60;

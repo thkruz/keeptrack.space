@@ -1,4 +1,5 @@
 import {
+  beginCenterBodyTransition,
   CameraType,
   clearCameraPan,
   EventBus,
@@ -332,8 +333,6 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     }
 
     const catalogManager = keepTrackApi.getCatalogManager();
-    const camera = keepTrackApi.getMainCamera();
-
     keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
     SatSelection.getInstance().select(-1);
 
@@ -343,7 +342,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
      * one-frame jump otherwise: centerBody moves the world origin and the zoom limits change what
      * the (unchanged) zoom level means.
      */
-    camera.beginCenterBodyTransition();
+    beginCenterBodyTransition();
     // A pan offset from the old view would shove the new body off center.
     clearCameraPan();
 

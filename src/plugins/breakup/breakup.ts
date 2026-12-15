@@ -19,6 +19,7 @@ import {
   keepTrackApi,
   MenuMode,
   refreshMaterialSelect,
+  settingsManager,
   showLoading,
   stopCameraAutoPan,
   ToastMsgType,

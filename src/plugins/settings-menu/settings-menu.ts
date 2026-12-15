@@ -1,5 +1,4 @@
 import {
-  applyPersistedSetting,
   EventBus,
   EventBusEvent,
   getEl,
@@ -13,10 +12,12 @@ import {
   keepTrackApi,
   MenuMode,
   ModalConfirm,
+  reloadPersistedSetting,
   SoundNames,
+  settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
 import { collectSettingsContributions } from './settings-contributions';
 import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
@@ -156,7 +157,6 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
    * Keys the URL explicitly overrode this session keep their forced value.
    */
   private static onRemoteSettingsApplied_(changedKeys: StorageKey[]): void {
-    const persistence = PersistenceManager.getInstance();
     let anyApplied = false;
     let needsOrbitRedraw = false;
     let needsOrbitTypeUpdate = false;
@@ -166,7 +166,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
         continue;
       }
 
-      if (!applyPersistedSetting(settingsManager, key, persistence.getItem(key))) {
+      if (!reloadPersistedSetting(key)) {
         continue;
       }
 

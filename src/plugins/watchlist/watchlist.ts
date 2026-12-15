@@ -58,6 +58,7 @@ import {
   SatSelection,
   SoundNames,
   setStaleGpThresholdHours,
+  settingsManager,
   showEl,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,

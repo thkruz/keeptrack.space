@@ -14,6 +14,7 @@ import {
   keepTrackApi,
   MenuMode,
   SoundNames,
+  settingsManager,
   showEl,
   TOP_RIGHT_NAV_ID,
   t7e,

@@ -19,6 +19,7 @@ import {
   plainValueText,
   SatSelection,
   SoundNames,
+  settingsManager,
   showEl,
   ToastMsgType,
   t7e,

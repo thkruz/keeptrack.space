@@ -11,6 +11,7 @@ import {
   type SearchableFields,
   type SearchableTypes,
   saveSettings,
+  settingsManager,
   ToastMsgType,
   t7e,
   updateSearchSettings,

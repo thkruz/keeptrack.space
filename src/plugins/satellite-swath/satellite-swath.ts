@@ -18,6 +18,7 @@ import {
   MenuMode,
   SoundNames,
   saveSettings,
+  settingsManager,
   slideInRight,
   slideOutLeft,
   syncMaterialSelect,

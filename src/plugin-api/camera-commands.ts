@@ -60,6 +60,14 @@ export function setCameraFollowDistance(distance: Kilometers): void {
   camera_().state.camDistBuffer = distance;
 }
 
+/**
+ * Freeze the view on screen before the centre body changes, so the camera blends to the new body instead of jumping.
+ * Call it right before `updateCameraSettings({ centerBody })`.
+ */
+export function beginCenterBodyTransition(): void {
+  camera_().beginCenterBodyTransition();
+}
+
 /** Drop any pan offset at once (no easing), so the view is centred on the centre body again. */
 export function clearCameraPan(): void {
   const state = camera_().state;

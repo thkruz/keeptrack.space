@@ -16,6 +16,7 @@ import {
   MenuMode,
   SatSelection,
   saveCsv,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,

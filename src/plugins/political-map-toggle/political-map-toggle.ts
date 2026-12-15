@@ -8,6 +8,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SoundNames,
+  settingsManager,
   ToastMsgType,
   t7e,
   UtilityGroup,

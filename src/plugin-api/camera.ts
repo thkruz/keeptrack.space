@@ -18,7 +18,7 @@ import type { Camera } from '@app/engine/camera/camera';
 import type { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
-import type { ReadonlyMat4 } from 'gl-matrix';
+import type { ReadonlyMat4, ReadonlyVec3, vec3 } from 'gl-matrix';
 
 /** Read-only camera motion state (the `state` member of the main camera). */
 export interface CameraStateView {
@@ -59,6 +59,24 @@ export interface CameraView {
   readonly projectionMatrix: ReadonlyMat4;
   /** Live view matrix of the frame being drawn. */
   readonly matrixWorldInverse: ReadonlyMat4;
+  /** Flat-map pan east-west, km (0 when the flat map is not in use). */
+  readonly flatMapPanX: number;
+  /** Flat-map pan north-south, km. */
+  readonly flatMapPanY: number;
+  /** Flat-map zoom: 1 shows the whole Earth. */
+  readonly flatMapZoom: number;
+  /** Camera position relative to `origin` (default the world origin), km, as a new vector. */
+  readonly getCamPos: (origin?: ReadonlyVec3) => vec3;
+  /** Camera position in Earth-centred coordinates (+Z north), km, as a new vector. */
+  readonly getCamPosEarthCentered: () => vec3;
+  /** Distance from the Earth's centre, km. */
+  readonly getDistFromEarth: () => Kilometers;
+  /** Distance from the centre at zoom level `zoom` (default the current zoom), km. */
+  readonly calcDistanceBasedOnZoom: (zoom?: number) => Kilometers;
+  /** Width over height of the camera's viewport. */
+  readonly getAspectRatio: (gl: WebGL2RenderingContext) => number;
+  /** True when a camera mode (built-in or registered with `registerCameraMode`) drives `type`. */
+  readonly hasModeDelegate: (type: CameraType) => boolean;
 }
 
 /** A saved camera view: plain, frozen data. Restore it with {@link restoreCameraView}. */
@@ -149,6 +167,21 @@ const cameraView_: CameraView = Object.freeze({
   get matrixWorldInverse(): ReadonlyMat4 {
     return manager_().matrixWorldInverse;
   },
+  get flatMapPanX() {
+    return manager_().flatMapPanX;
+  },
+  get flatMapPanY() {
+    return manager_().flatMapPanY;
+  },
+  get flatMapZoom() {
+    return manager_().flatMapZoom;
+  },
+  getCamPos: (origin?: ReadonlyVec3) => (origin ? manager_().getCamPos(origin as number[]) : manager_().getCamPos()),
+  getCamPosEarthCentered: () => manager_().getCamPosEarthCentered(),
+  getDistFromEarth: () => manager_().getDistFromEarth(),
+  calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
+  getAspectRatio: (gl: WebGL2RenderingContext) => manager_().getAspectRatio(gl),
+  hasModeDelegate: (type: CameraType) => manager_().hasModeDelegate(type),
 });
 
 /**

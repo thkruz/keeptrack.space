@@ -11,6 +11,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
+  settingsManager,
   TOP_SEARCH_RESULT_ID,
   t7e,
   updateCameraSettings,

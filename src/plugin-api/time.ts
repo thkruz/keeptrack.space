@@ -9,7 +9,8 @@
  * `propRateChanged`, `updateDateTime`, `calculateSimulationTime`), the worker time sync and the toast stay identical.
  */
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { TimeManager } from '@app/engine/core/time-manager';
+import { type TimeManager, TimeManager as TimeManagerClass } from '@app/engine/core/time-manager';
+import type { GreenwichMeanSiderealTime, Milliseconds } from '@ootk/src/main';
 
 /** Read-only view of the simulation clock. Live: each read reflects the clock at that moment. */
 export interface TimeView {
@@ -18,7 +19,7 @@ export interface TimeView {
   /** Simulation time in epoch milliseconds (no allocation; prefer this in per-frame code). */
   readonly simulationTimeMs: number;
   /** Greenwich mean sidereal time at the simulation time, radians. */
-  readonly gmst: number;
+  readonly gmst: GreenwichMeanSiderealTime;
   /** Playback rate: 0 paused, 1 real time, 60 one minute per second; negative runs backwards. */
   readonly propRate: number;
   /** The rate `resumeTime()` returns to. */
@@ -26,11 +27,17 @@ export interface TimeView {
   /** Simulation time minus wall-clock time when the clock last jumped, ms. */
   readonly staticOffset: number;
   /** Wall-clock time of the last frame, epoch ms. */
-  readonly realTime: number;
+  readonly realTime: Milliseconds;
   /** Date picked in the date-time selector, as a new Date. */
   readonly selectedDate: Date;
   /** False while the catalog is still loading; time commands are ignored by the app's own controls then. */
   readonly isTimeChangingEnabled: boolean;
+  /** Simulation time plus `offsetMs`, as a new Date. */
+  readonly getOffsetTimeObj: (offsetMs: number) => Date;
+  /** UTC day of the year (1-366) of `date`. */
+  readonly getUTCDayOfYear: (date: Date) => number;
+  /** The UTC date of day `dayOfYear` (1-based) in `year`, as a new Date. */
+  readonly getUTCDateFromDayOfYear: (year: number, dayOfYear: number) => Date;
 }
 
 const manager_ = (): TimeManager => {
@@ -51,7 +58,7 @@ const timeView_: TimeView = Object.freeze({
     return manager_().simulationTimeObj.getTime();
   },
   get gmst() {
-    return manager_().gmst as number;
+    return manager_().gmst;
   },
   get propRate() {
     return manager_().propRate;
@@ -63,7 +70,7 @@ const timeView_: TimeView = Object.freeze({
     return manager_().staticOffset;
   },
   get realTime() {
-    return manager_().realTime as number;
+    return manager_().realTime;
   },
   get selectedDate() {
     return new Date(manager_().selectedDate.getTime());
@@ -71,7 +78,17 @@ const timeView_: TimeView = Object.freeze({
   get isTimeChangingEnabled() {
     return manager_().isTimeChangingEnabled;
   },
+  getOffsetTimeObj: (offsetMs: number) => manager_().getOffsetTimeObj(offsetMs),
+  getUTCDayOfYear: (date: Date) => manager_().getUTCDayOfYear(date),
+  getUTCDateFromDayOfYear: (year: number, dayOfYear: number) => manager_().getUTCDateFromDayOfYear(year, dayOfYear),
 });
+
+/**
+ * The two-line-element epoch fields for `date`: `[yy, ddd.dddddddd]` (two-digit year, day of year with fraction).
+ */
+export function getTleEpochFields(date: Date): [string, string] {
+  return TimeManagerClass.currentEpoch(date);
+}
 
 /**
  * The simulation clock, read-only. Available once the app has created its TimeManager (before any plugin `init()`);

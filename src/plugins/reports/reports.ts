@@ -42,6 +42,7 @@ import {
   MenuMode,
   refreshMaterialSelect,
   SatSelection,
+  settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
 import {

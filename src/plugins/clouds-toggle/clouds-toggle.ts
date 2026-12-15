@@ -8,6 +8,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SoundNames,
+  settingsManager,
   t7e,
   UtilityGroup,
   updateDisplaySettings,

@@ -128,7 +128,6 @@ SearchableTypes type
 SensorObjectCruncher type
 SettingsGroup type
 SettingsKey type
-SettingsManager value
 SettingsMenuTarget type
 SettingsView type
 ShortcutOverrides value
@@ -142,7 +141,6 @@ StatusBarTone type
 TOP_NAV_WRAPPER_ID value
 TOP_RIGHT_NAV_ID value
 TOP_SEARCH_RESULT_ID value
-TimeManager value
 TimeView type
 ToastAction type
 ToastMsgType value
@@ -161,8 +159,8 @@ adviceManagerInstance value
 appendCsvBrandFooter value
 appendTextBrandFooter value
 applyOverride value
-applyPersistedSetting value
 applySettingsEach value
+beginCenterBodyTransition value
 brandHtmlDocument value
 brandImageDataUrl value
 brandJsonMeta value
@@ -222,6 +220,7 @@ getSensor value
 getSimTime value
 getStaleGpThresholdHours value
 getTime value
+getTleEpochFields value
 getUnique value
 glsl value
 gpAgeHours value
@@ -268,6 +267,7 @@ registerCameraInputSource value
 registerCameraMode value
 releaseCameraSpeedModifiers value
 releasePersistedValue value
+reloadPersistedSetting value
 requestIdleWrite value
 resetCameraRotation value
 restoreCameraMode value
@@ -581,7 +581,6 @@ AtmosphereSettings value
 BodyGlyph value
 BufferAttribute value
 CLOUD_MAX_OPACITY value
-Camera value
 CameraViewportRect type
 CelestialBody value
 ColorScheme value
@@ -591,6 +590,7 @@ CustomMesh value
 DepthManager value
 DotStatus value
 DotsShaderProviderConfig type
+DotsShaderSettings type
 Earth value
 EarthAtmosphereBindContext type
 EarthAtmosphereRenderHook type
@@ -612,7 +612,6 @@ GalileanMoon value
 GalileanMoonSpec type
 GenericShapeContext type
 GodraySamples value
-ICameraModeDelegate type
 IDotsShaderProvider type
 IrregularBodyShape type
 KEYBOARD_DRIVEN_CAMERA_TYPES value
@@ -650,8 +649,10 @@ StageStat type
 SurfaceLine value
 SwathParams type
 TextureStatus type
+ViewportControl type
 ViewportLayout value
 ViewportManager value
+ViewportPaneView type
 WGS84_GLSL value
 WebGlProgramHelper value
 WebWorkerThreadManager value

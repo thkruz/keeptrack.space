@@ -6,6 +6,7 @@ import {
   type IStatusBarItemHandle,
   KeepTrackPlugin,
   saveSettings,
+  settingsManager,
   t7e,
   UI_THEME_IDS,
   type UiThemeId,

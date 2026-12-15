@@ -8,7 +8,9 @@
 
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { PersistenceManager, type StorageKey } from '@app/engine/utils/persistence-manager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
+import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
 import { settingsManager } from '@app/settings/settings';
 import {
   type BehaviorSettings,
@@ -160,4 +162,13 @@ export function restorePluginSettings(configKey: keyof KeepTrackPluginsConfigura
   }
   plugins[configKey] = typeof block === 'boolean' ? block : { ...block };
   EventBus.getInstance().emit(EventBusEvent.settingsUpdated, 'plugin', [`plugins.${configKey}`]);
+}
+
+/**
+ * Re-read one persisted setting from storage and apply it to the live settings, through the same parser the app uses
+ * at start-up (a corrupt stored value is logged and skipped). Use it when storage changed under the app, e.g. a reset
+ * or another tab. Returns false when `key` is not one of the persisted settings.
+ */
+export function reloadPersistedSetting(key: StorageKey): boolean {
+  return applyPersistedSetting(settingsManager, key, PersistenceManager.getInstance().getItem(key));
 }

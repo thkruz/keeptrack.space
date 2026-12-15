@@ -14,6 +14,7 @@ import {
   keepTrackApi,
   openColorbox,
   saveSettings,
+  settingsManager,
   showEl,
   t7e,
   updateDisplaySettings,

@@ -80,7 +80,7 @@
     "start:solar-system": "tsx ./build/dev-server.ts --profile=solar-system",
     "start:ci": "tsx ./build/dev-server.ts --static",
     "test": "node scripts/test/local-runner.mjs",
-    "test:packages": "npm test --prefix packages/embed-sdk && npm test --prefix packages/embed-client && npm test --prefix packages/embed-relay",
+    "test:packages": "npm test --prefix packages/embed-sdk && npm test --prefix packages/embed-relay && npm test --prefix packages/embed-client",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
     "test:mutation:file": "stryker run --mutate",

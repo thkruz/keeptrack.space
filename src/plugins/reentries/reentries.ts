@@ -729,7 +729,7 @@ export class Reentries extends KeepTrackPlugin {
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
 
     if (this.isFlyToCorridor_) {
-      this.flyToCorridor_(this.tipList_[row], sat.id);
+      this.flyToCorridor_(this.tipList_[row], decayEpoch, sat.id);
 
       return;
     }
@@ -746,7 +746,7 @@ export class Reentries extends KeepTrackPlugin {
    * without the camera recentring on it, so the camera looks at the ground
    * point on the globe rather than chasing the decaying satellite.
    */
-  private flyToCorridor_(tip: TipMsg, satId: number): void {
+  private flyToCorridor_(tip: TipMsg, decayEpoch: Date, satId: number): void {
     const lat = <Degrees>Reentries.parseLat_(tip.LAT);
     const lon = <Degrees>Reentries.parseLon_(tip.LON);
     /*
@@ -762,7 +762,7 @@ export class Reentries extends KeepTrackPlugin {
      * camera at a stale corridor position.
      */
     requestAnimationFrame(() => {
-      lookAtLatLon(lat, lon, 0);
+      lookAtLatLon(lat, lon, 0, decayEpoch);
     });
   }
 

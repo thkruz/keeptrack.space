@@ -17,6 +17,7 @@
 import type { ClassificationString } from '@app/app/ui/classification';
 import type { FilterPluginSettings } from '@app/engine/core/engine-settings';
 import { type MenuMode, type SensorGeolocation, SolarBody } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { StorageKey } from '@app/engine/persistence/storage-key';
@@ -621,25 +622,44 @@ export function updateBehaviorSettings(patch: BehaviorSettings): string[] {
 /** RGBA colour, components 0 to 1. */
 export type RgbaColor = readonly [number, number, number, number];
 
-/** Colour schemes add their own keys to `colors` (the scheme editor writes them), so new identifier-shaped keys are allowed. */
-const COLOR_KEY_ = /^[a-z][A-Za-z0-9]*$/u;
+/**
+ * The colour keys a write may target: the base keys already in `colors`, plus every key a colour scheme has registered.
+ * A scheme declares its own keys (`uniqueColorTheme`) and adds them to `colors` when it is constructed; the set is read
+ * from the live scheme instances at call time, so a scheme the app adds later is covered without a list here.
+ */
+function registeredColorKeys_(colors: Record<string, unknown>): Set<string> {
+  const keys = new Set(Object.keys(colors));
+  const manager = ServiceLocator.getColorSchemeManager();
+
+  for (const scheme of Object.values(manager?.colorSchemeInstances ?? {})) {
+    const declared = (scheme.constructor as { uniqueColorTheme?: Record<string, unknown> }).uniqueColorTheme ?? {};
+
+    for (const key of [...Object.keys(declared), ...Object.keys(scheme.colorTheme ?? {})]) {
+      keys.add(key);
+    }
+  }
+
+  return keys;
+}
 const isRgba_ = (v: unknown): boolean => Array.isArray(v) && v.length === 4 && v.every((c) => typeof c === 'number' && c >= 0 && c <= 1);
 
 /**
  * Change object colours: entries of `colors` (by colour key) and the selection colours. Each value is an RGBA tuple
- * with components 0 to 1; keys must be identifiers (schemes add their own). Colour schemes pick the change up on their next recolour.
+ * with components 0 to 1. A colour key must be a base key or one a colour scheme has registered; any other key throws.
+ * Colour schemes pick the change up on their next recolour.
  */
 export function updateObjectColors(patch: { colors?: Readonly<Record<string, RgbaColor>>; selectedColor?: RgbaColor; selectedColorFallback?: RgbaColor }): string[] {
   const colors = live_().colors as Record<string, unknown>;
+  const allowed = registeredColorKeys_(colors);
   const bad = [
     ...Object.entries(patch.colors ?? {})
-      .filter(([k, v]) => !(k in colors || COLOR_KEY_.test(k)) || !isRgba_(v))
+      .filter(([k, v]) => !allowed.has(k) || !isRgba_(v))
       .map(([k]) => `colors.${k}`),
     ...(['selectedColor', 'selectedColorFallback'] as const).filter((k) => patch[k] !== undefined && !isRgba_(patch[k])),
   ];
 
   if (bad.length > 0) {
-    throw new RangeError(`Settings not changed: ${bad.join(', ')} must be an identifier-shaped colour key with an RGBA tuple of 0..1 values`);
+    throw new RangeError(`Settings not changed: ${bad.join(', ')} must be a known colour key (a base key or one a colour scheme registered) with an RGBA tuple of 0..1 values`);
   }
   const changed = applyPatch_('colors', [...Object.keys(colors), ...Object.keys(patch.colors ?? {})], patch.colors ?? {}, colors).map((k) => `colors.${k}`);
   const top: Record<string, RgbaColor> = {};

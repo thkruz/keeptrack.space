@@ -6,6 +6,9 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
+/** The map size and last redraw time live on the plugin (moved out of settingsManager), so tests set them there. */
+const mapState = StereoMap as unknown as { mapWidth_: number; mapHeight_: number; lastMapUpdateTime_: number };
+
 const makeCtx = () => ({
   drawImage: vi.fn(),
   fillText: vi.fn(),
@@ -30,8 +33,8 @@ describe('StereoMap legend, watermark and earth layer', () => {
 
   beforeEach(() => {
     setupStandardEnvironment([SelectSatManager]);
-    settingsManager.mapWidth = 1000;
-    settingsManager.mapHeight = 500;
+    mapState.mapWidth_ = 1000;
+    mapState.mapHeight_ = 500;
     settingsManager.classificationStr = '';
     settingsManager.copyrightOveride = false;
     settingsManager.isShowSecondaryLogo = false;
@@ -149,7 +152,7 @@ describe('StereoMap legend, watermark and earth layer', () => {
       p().drawEarthLayer_();
       expect(p().earthImg_.src).toContain('earthmap');
       p().earthImg_.onload();
-      expect(ctx.drawImage).toHaveBeenCalledWith(p().earthImg_, 0, 0, settingsManager.mapWidth, settingsManager.mapHeight);
+      expect(ctx.drawImage).toHaveBeenCalledWith(p().earthImg_, 0, 0, mapState.mapWidth_, mapState.mapHeight_);
     });
 
     it('warns when drawing after the load throws, and when the load fails', () => {
@@ -169,7 +172,7 @@ describe('StereoMap legend, watermark and earth layer', () => {
       loadedImage(p().earthImg_, true);
       ctx.drawImage.mockClear();
       p().drawEarthLayer_();
-      expect(ctx.drawImage).toHaveBeenCalledWith(p().earthImg_, 0, 0, settingsManager.mapWidth, settingsManager.mapHeight);
+      expect(ctx.drawImage).toHaveBeenCalledWith(p().earthImg_, 0, 0, mapState.mapWidth_, mapState.mapHeight_);
     });
 
     it('warns when drawing the cached image throws', () => {

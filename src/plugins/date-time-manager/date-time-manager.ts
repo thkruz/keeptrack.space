@@ -341,7 +341,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     // Refresh the sim time first: the copy below must be the clock the header shows, not the last drawn frame's.
-    syncSimulationClock();
+    syncSimulationClock({ propagate: true });
     const simulationDateObj = new Date(timeManagerInstance.simulationTimeObj);
 
     this.updateDateTime(simulationDateObj);

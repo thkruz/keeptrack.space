@@ -193,8 +193,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
             return;
           }
           updateCameraSettings({ centerBody: SolarBody.Earth });
-          updateCameraSettings({ minZoomDistance: (WGS84_A + 50) as Kilometers });
-          updateCameraSettings({ maxZoomDistance: 1.2e6 as Kilometers }); // 1.2 million km
+          updateCameraSettings({ minZoomDistance: (WGS84_A + 50) as Kilometers, maxZoomDistance: 1.2e6 as Kilometers }); // 1.2 million km
           // Same reason as in changePlanet: nothing else notices maxZoomDistance moved.
           this.refreshCatalogVisibility_();
           this.updateActiveBody_();
@@ -360,8 +359,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       this.drawOrbits_(planetName);
     }
 
-    updateCameraSettings({ minZoomDistance: view.minZoom });
-    updateCameraSettings({ maxZoomDistance: view.maxZoom });
+    updateCameraSettings({ minZoomDistance: view.minZoom, maxZoomDistance: view.maxZoom });
     // Frame the body itself. Must follow the zoom limits above - they define the curve.
     zoomCameraToDistance(view.framingDistance);
     this.setAllPlanetsDotSize(view.dotSize);

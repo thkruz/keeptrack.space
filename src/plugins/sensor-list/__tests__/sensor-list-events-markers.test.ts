@@ -101,7 +101,8 @@ describe('SensorListPlugin context menu, events and markers', () => {
       emit(EventBusEvent.sensorDotSelected, { isSensor: () => true, sensorId: 7 });
 
       expect(sm.setSensor).toHaveBeenCalledWith(null, 7);
-      expect(lookAt).toHaveBeenCalledWith(1, 2, expect.anything(), expect.anything());
+      // No date argument: the camera turns the longitude at the simulation time
+      expect(lookAt).toHaveBeenCalledWith(1, 2, expect.anything(), undefined);
     });
 
     it('loads the saved sensor after the cruncher is ready only when allowed', () => {

@@ -187,9 +187,13 @@ export function setCameraOrientation(pitch: Radians, yaw: Radians): void {
   manager_().camSnap(pitch, yaw);
 }
 
-/** Look at a point on Earth, optionally setting the zoom (0 to 1), at the simulation time. */
-export function lookAtLatLon(lat: Degrees, lon: Degrees, zoom?: number): void {
-  manager_().lookAtLatLon(lat, lon, zoom);
+/**
+ * Look at a point on Earth, optionally setting the zoom (0 to 1). The longitude is turned into a view angle at `date`
+ * (the Earth rotates, so the same longitude points a different way at different times); it defaults to the simulation
+ * time.
+ */
+export function lookAtLatLon(lat: Degrees, lon: Degrees, zoom?: number, date?: Date): void {
+  manager_().lookAtLatLon(lat, lon, zoom, date);
 }
 
 /** Stop easing toward an orientation target (hand the view back to the user before moving the selection). */

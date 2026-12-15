@@ -12,6 +12,7 @@ import {
   getCameraViewSnapshot,
   getTime,
   jumpToNow,
+  lookAtLatLon,
   pauseTime,
   restoreCameraView,
   resumeTime,
@@ -24,6 +25,7 @@ import {
   settings,
   stepTime,
   stopCameraAutoPan,
+  syncSimulationClock,
   updateCameraSettings,
   updateDisplaySettings,
   updateFilterSettings,
@@ -32,7 +34,7 @@ import {
   updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
-import type { Kilometers, Radians } from 'ootk';
+import type { Degrees, Kilometers, Radians } from 'ootk';
 import { vi } from 'vitest';
 
 describe('Plugin API 2.0 manager contracts', () => {
@@ -51,6 +53,20 @@ describe('Plugin API 2.0 manager contracts', () => {
       expect(tm.simulationTimeObj.getTime()).toBe(Date.UTC(2026, 0, 1));
       expect(getTime().simulationTimeMs).toBe(Date.UTC(2026, 0, 1));
       expect(getTime().propRate).toBe(tm.propRate);
+    });
+
+    it('syncSimulationClock advances the clock, and posts it to the propagation worker only on request', () => {
+      const tm = ServiceLocator.getTimeManager();
+      const calculate = vi.spyOn(tm, 'calculateSimulationTime');
+      const synchronize = vi.spyOn(tm, 'synchronize').mockImplementation(() => undefined);
+
+      syncSimulationClock();
+      expect(calculate).toHaveBeenCalledTimes(1);
+      expect(synchronize).not.toHaveBeenCalled();
+
+      syncSimulationClock({ propagate: true });
+      expect(calculate).toHaveBeenCalledTimes(2);
+      expect(synchronize).toHaveBeenCalledTimes(1);
     });
 
     it('rejects writes through the view', () => {
@@ -144,6 +160,21 @@ describe('Plugin API 2.0 manager contracts', () => {
       expect(getCamera().state.zoomTarget).toBeCloseTo(0.25);
     });
 
+    it('lookAtLatLon turns the longitude into a view angle at the given date, not only at the simulation time', () => {
+      const camera = ServiceLocator.getMainCamera();
+      const spy = vi.spyOn(camera, 'lookAtLatLon');
+      const date = new Date('2026-03-01T12:00:00Z');
+
+      lookAtLatLon(10 as Degrees, 20 as Degrees, 0, date);
+      expect(spy).toHaveBeenLastCalledWith(10, 20, 0, date);
+      const yawAtDate = getCamera().state.camYawTarget;
+
+      lookAtLatLon(10 as Degrees, 20 as Degrees, 0, new Date('2026-03-01T18:00:00Z'));
+      // Six hours later the Earth has turned a quarter turn, so the same longitude needs a different yaw
+      expect(getCamera().state.camYawTarget).not.toBeCloseTo(yawAtDate, 3);
+      expect(getCamera().cameraType).toBe(CameraType.FIXED_TO_EARTH);
+    });
+
     it('snapshot is frozen and restores mode, orientation and zoom', () => {
       setCameraZoom(0.3);
       const snap = getCameraViewSnapshot();
@@ -220,16 +251,38 @@ describe('Plugin API 2.0 manager contracts', () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
 
+    it('accepts a colour key that a colour scheme has registered, and only once it is registered', () => {
+      const manager = ServiceLocator.getColorSchemeManager();
+      const scheme = Object.values(manager.colorSchemeInstances)[0];
+
+      expect(() => updateObjectColors({ colors: { schemeOwnKey: [1, 1, 1, 1] } })).toThrow(RangeError);
+      scheme.colorTheme.schemeOwnKey = [0.5, 0.5, 0.5, 1];
+      expect(updateObjectColors({ colors: { schemeOwnKey: [1, 1, 1, 1] } })).toEqual(['colors.schemeOwnKey']);
+      expect(settingsManager.colors.schemeOwnKey).toEqual([1, 1, 1, 1]);
+      expect(() => updateObjectColors({ colors: { schemeOwnKey: [1, 2, 1, 1] } })).toThrow(RangeError);
+    });
+
+    it('a min and max zoom distance written together are checked as a pair, not one after the other', () => {
+      settingsManager.minZoomDistance = 100 as Kilometers;
+      settingsManager.maxZoomDistance = 200 as Kilometers;
+      expect(updateCameraSettings({ minZoomDistance: 5000 as Kilometers, maxZoomDistance: 9000 as Kilometers }).sort()).toEqual(['maxZoomDistance', 'minZoomDistance']);
+      expect(settingsManager.minZoomDistance).toBe(5000);
+      expect(settingsManager.maxZoomDistance).toBe(9000);
+    });
+
     it('filters, colours and plugin blocks accept only existing keys', () => {
       settingsManager.filter = { debris: true, rocketBodies: true };
       const filterKey = Object.keys(settingsManager.filter)[0] as keyof typeof settingsManager.filter;
 
       expect(updateFilterSettings({ [filterKey]: !settingsManager.filter[filterKey] })).toEqual([`filter.${filterKey}`]);
       expect(() => updateFilterSettings({ nope: true } as never)).toThrow(/not a filter setting/u);
-      // Colour schemes add their own keys (the scheme editor writes them), so only identifier-shaped keys pass.
+      // A key no base colour and no scheme knows is refused, whatever its shape
       expect(() => updateObjectColors({ colors: { 'not a key': [1, 1, 1, 1] } })).toThrow(RangeError);
-      expect(() => updateObjectColors({ colors: { schemeOwnKey: [1, 2, 1, 1] } })).toThrow(RangeError);
-      expect(updateObjectColors({ colors: { schemeOwnKey: [1, 1, 1, 1] } })).toEqual(['colors.schemeOwnKey']);
+      expect(() => updateObjectColors({ colors: { unknownColorKey: [1, 1, 1, 1] } })).toThrow(RangeError);
+      expect(settingsManager.colors).not.toHaveProperty('unknownColorKey');
+      const baseKey = Object.keys(settingsManager.colors).find((k) => Array.isArray(settingsManager.colors[k])) as string;
+
+      expect(() => updateObjectColors({ colors: { [baseKey]: [1, 2, 1, 1] } })).toThrow(RangeError);
       expect(() => updateObjectColors({ selectedColor: [2, 0, 0, 1] })).toThrow(RangeError);
       updateObjectColors({ selectedColor: [1, 0, 0, 1] });
       expect(settingsManager.selectedColor).toEqual([1, 0, 0, 1]);

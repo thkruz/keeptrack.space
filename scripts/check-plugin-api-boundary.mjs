@@ -3,6 +3,9 @@
 // biome-plugins/first-party-plugin-api-exceptions.json. The Biome rule first-party-plugin-api-imports.grit warns
 // on the same imports at lint time (but cannot resolve relative escapes or the exceptions).
 // Exits 1 on any non-exempt violation (release gate, Pro #671 Q8) and on an exception entry without a reason.
+// Plugin API 2.0 (Pro #594): a deep import of the settings, camera, time or viewport manager implementation is a
+// violation no exception can cover, and so is plugin code (src/plugins-external included) that reads the
+// `settingsManager` global or `window.settingsManager` instead of importing the read-only view from the facade.
 // usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path/posix';
@@ -12,6 +15,11 @@ const ROOTS = ['src/plugins', 'src/plugins-pro'];
 const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
 const FACADE = /^@keeptrack\/plugin-api(?:\/[\w./-]+)?$/u;
 const IMPORT_RE = /(?<![\w$.'"-])(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
+/** Manager implementations plugins reach only through the read-only views and commands of the facade. */
+const MANAGER_MODULES = ['src/settings/settings', 'src/engine/camera/camera', 'src/engine/core/time-manager', 'src/engine/rendering/viewport-manager', 'src/engine/rendering/viewport'];
+const GLOBAL_ROOTS = [...['src/plugins', 'src/plugins-pro'], 'src/plugins-external'];
+const GLOBAL_SKIP = /^src\/plugins-pro\/(?:scripts|docs)\//u;
+const FACADE_SETTINGS_IMPORT = /import\s*\{[^}]*\bsettingsManager\b[^}]*\}\s*from\s*['"]@keeptrack\/plugin-api['"]/u;
 const ALIASES = [
   ['@app/', 'src/'],
   ['@plugins-pro/', 'src/plugins-pro/'],
@@ -104,6 +112,10 @@ export function classify(file, spec, ex) {
   if (pathExempt) {
     return { status: 'exempt', reason: pathExempt.reason };
   }
+  // Plugin code (not the exempt scripts/docs/e2e paths) never reaches a manager implementation, exception or not.
+  if (isManagerModule(resolveSpecifier(file, spec))) {
+    return { status: 'violation', reason: 'manager-implementation' };
+  }
   const specExempt = ex.specifiers.find((s) => s.re.test(spec));
 
   if (specExempt) {
@@ -143,6 +155,37 @@ export function classify(file, spec, ex) {
   }
 
   return { status: 'violation', reason: spec.startsWith('.') ? 'escapes-plugin' : 'not-allowed' };
+}
+
+/** True when a resolved import target is one of the MANAGER_MODULES (with or without extension or /index). */
+export function isManagerModule(target) {
+  if (target === null) {
+    return false;
+  }
+  const bare = path.normalize(target).replace(/\.(?:ts|js|mjs)$/u, '').replace(/\/index$/u, '');
+
+  return MANAGER_MODULES.includes(bare);
+}
+
+/**
+ * Lines (1-based) where plugin code uses the ambient `settingsManager` global: `window.settingsManager` or
+ * `globalThis.settingsManager` anywhere, or a bare `settingsManager` in a file that does not import the read-only
+ * view from '@keeptrack/plugin-api'. Comments and string literals are ignored.
+ */
+export function findGlobalSettingsUses(source) {
+  const blanked = source
+    .replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' '))
+    .replace(/\/\/.*$/gmu, '')
+    .replace(/(['"])(?:\\.|(?!\1)[^\\\n])*\1/gu, (c) => (FACADE_SETTINGS_IMPORT.test(`import { settingsManager } from ${c}`) ? c : '""'));
+  const imported = FACADE_SETTINGS_IMPORT.test(blanked);
+  const re = imported ? /\b(?:window|globalThis|self)\s*\.\s*settingsManager\b/gu : /(?<![\w$])settingsManager\b/gu;
+  const lines = new Set();
+
+  for (const m of blanked.matchAll(re)) {
+    lines.add(blanked.slice(0, m.index).split('\n').length);
+  }
+
+  return [...lines];
 }
 
 /** Extract import specifiers with 1-based lines; comments are blanked first (line count preserved). */
@@ -196,6 +239,13 @@ function main() {
         } else if (r.status === 'exempt') {
           exempt++;
         }
+      }
+    }
+  }
+  for (const root of GLOBAL_ROOTS) {
+    for (const f of walk(root).filter((g) => !GLOBAL_SKIP.test(g))) {
+      for (const line of findGlobalSettingsUses(readFileSync(f, 'utf8'))) {
+        violations.push({ file: f, line, spec: 'settingsManager (global)', reason: 'global-settings', repo: root.endsWith('-pro') ? 'pro' : 'oss' });
       }
     }
   }

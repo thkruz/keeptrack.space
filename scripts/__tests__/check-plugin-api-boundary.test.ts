@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // @ts-expect-error plain .mjs script without type declarations
-import { classify, extractImports, loadExceptions, validateExceptions } from '../check-plugin-api-boundary.mjs';
+import { classify, extractImports, findGlobalSettingsUses, loadExceptions, validateExceptions } from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
 const status = (file: string, spec: string) => classify(file, spec, ex).status;
@@ -134,5 +134,26 @@ describe('check-plugin-api-boundary validateExceptions', () => {
     const problems = validateExceptions({ exemptPaths: [{ glob: 'a/**' }], exemptSpecifiers: [{ pattern: 'x', reason: '' }], exemptImports: [] });
 
     expect(problems).toHaveLength(2);
+  });
+});
+
+describe('check-plugin-api-boundary manager implementations (Plugin API 2.0)', () => {
+  it('rejects deep imports of the settings, camera, time and viewport managers even where a pair exception applies', () => {
+    expect(classify('src/plugins/vcr/vcr.ts', '@app/engine/core/time-manager', ex)).toEqual({ status: 'violation', reason: 'manager-implementation' });
+    expect(classify('src/plugins-pro/stars/stars-plugin.ts', '../../engine/camera/camera.ts', ex).reason).toBe('manager-implementation');
+    expect(classify('src/plugins/vcr/vcr.ts', '@app/settings/settings', ex).reason).toBe('manager-implementation');
+    expect(classify('src/plugins/vcr/vcr.ts', '@app/engine/rendering/viewport-manager', ex).reason).toBe('manager-implementation');
+  });
+
+  it('leaves neighbouring modules and the exempt script paths alone', () => {
+    expect(classify('src/plugins/vcr/vcr.ts', '@app/engine/camera/camera-type', ex).reason).not.toBe('manager-implementation');
+    expect(classify('src/plugins-pro/scripts/x.ts', '@app/engine/core/time-manager', ex).status).toBe('exempt');
+  });
+
+  it('finds the settingsManager global unless the facade view is imported', () => {
+    expect(findGlobalSettingsUses('const a = settingsManager.isDrawOrbits;\n')).toEqual([1]);
+    expect(findGlobalSettingsUses("import { settingsManager } from '@keeptrack/plugin-api';\nconst a = settingsManager.isDrawOrbits;\n")).toEqual([]);
+    expect(findGlobalSettingsUses("import { settingsManager } from '@keeptrack/plugin-api';\nconst a = window.settingsManager.x;\n")).toEqual([2]);
+    expect(findGlobalSettingsUses("// settingsManager in a comment\nconst s = 'settingsManager';\n")).toEqual([]);
   });
 });

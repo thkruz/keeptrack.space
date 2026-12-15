@@ -490,6 +490,21 @@ export class CatalogLoader {
   }
 
   /**
+   * {@link parseTceContent} for user-supplied files: returns null instead of throwing when the
+   * text is not a usable TLE catalog (unrecognised layout, a parser fault on malformed lines, or
+   * no element sets at all). Nothing is modified, so a caller can refuse the file cleanly.
+   */
+  static tryParseTceContent(content: string): AsciiTleSat[] | null {
+    try {
+      const catalog = CatalogLoader.parseTceContent(content);
+
+      return catalog.length > 0 ? catalog : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * True when the text starts like a .tce (2-line) or 3LE file: its first or second line is a
    * TLE line 1. Lets fetch callers reject a non-TLE body (e.g. a plain-text notice from CelesTrak)
    * before {@link parseTceContent} throws on it.

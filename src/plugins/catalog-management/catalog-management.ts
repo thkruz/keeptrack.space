@@ -32,6 +32,8 @@ import {
   FocusTarget,
   GetSatType,
   getEl,
+  gpAgeHours,
+  gpEpochMs,
   html,
   type IBottomIconConfig,
   type IDragOptions,
@@ -39,6 +41,7 @@ import {
   type ISideMenuConfig,
   initMaterialSelects,
   initSideMenuTabs,
+  isGpStale,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -605,6 +608,31 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     return sat.country === 'ANALSAT' && scc >= CatalogManager.ANALYST_START_ID && scc < CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats;
   }
 
+  /**
+   * Toast a caution when the newest element set in an imported file is older than the stale-GP
+   * threshold (the same `staleGpThresholdHours` setting the stale marker uses). The file is
+   * still loaded; the warning only says how old it is.
+   */
+  private warnIfStale_(parsed: ReturnType<typeof CatalogLoader.parseTceContent>, fileName: string): void {
+    const epochs = parsed
+      .map((entry) => gpEpochMs(Number.parseInt(entry.TLE1.slice(18, 20), 10), Number.parseFloat(entry.TLE1.slice(20, 32))))
+      .filter((ms): ms is number => ms !== null);
+
+    if (epochs.length === 0) {
+      return;
+    }
+
+    const ageHours = gpAgeHours(Math.max(...epochs), Date.now());
+
+    if (ageHours === null || !isGpStale(ageHours)) {
+      return;
+    }
+
+    const days = Math.floor(ageHours / 24).toString();
+
+    keepTrackApi.getUiManager().toast(l('toasts.staleCatalog').replace('{file}', fileName).replace('{days}', days), ToastMsgType.caution);
+  }
+
   protected handleImportFile_(file: File): void {
     if (this.isLoading_) {
       return;
@@ -631,6 +659,19 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
         return;
       }
 
+      /*
+       * Parse first, before anything is torn down: a file that is not a TLE catalog must leave the
+       * loaded catalog alone and say so in plain words, not surface the parser's raw message.
+       */
+      const parsed = CatalogLoader.tryParseTceContent(content);
+
+      if (parsed === null) {
+        keepTrackApi.getUiManager().toast(l('toasts.invalidCatalogFile').replace('{file}', file.name), ToastMsgType.caution);
+        this.isLoading_ = false;
+
+        return;
+      }
+
       try {
         if (this.importNewOnly_) {
           const addedCount = await this.importNewSatsOnly_(content);
@@ -647,6 +688,8 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
           await CatalogLoader.reloadCatalog(content);
           keepTrackApi.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
         }
+
+        this.warnIfStale_(parsed, file.name);
       } catch (error) {
         errorManagerInstance.error(error, 'CatalogManagementPlugin');
         keepTrackApi.getUiManager().toast(l('toasts.failedToLoad').replace('{file}', file.name), ToastMsgType.critical);

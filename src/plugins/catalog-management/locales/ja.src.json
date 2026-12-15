@@ -50,6 +50,8 @@
         "addedNewSats": "{file} から {count} 個の新しい衛星を追加しました",
         "loadedCatalog": "{file} からカタログを読み込みました",
         "failedToLoad": "{file} の読み込みに失敗しました",
+        "invalidCatalogFile": "{file} は有効な TLE カタログファイルではありません。現在のカタログは変更されていません。",
+        "staleCatalog": "{file} を読み込みました。最新の軌道要素は {days} 日前のものです。位置が不正確な可能性があります。",
         "noSatelliteSelected": "衛星が選択されていません！",
         "noSensorSelected": "センサーが選択されていません!",
         "exportTooLarge": "エクスポートが大きすぎます。時間範囲を狭めるか、ステップサイズを大きくしてください。",

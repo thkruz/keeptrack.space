@@ -15,6 +15,12 @@ import { websiteInit } from '@test/generic-tests';
 import { saveAs } from 'file-saver';
 import { vi } from 'vitest';
 
+const flush = async () => {
+  for (let i = 0; i < 20; i++) {
+    await Promise.resolve();
+  }
+};
+
 vi.mock('file-saver', () => ({ __esModule: true, default: vi.fn(), saveAs: vi.fn() }));
 
 describe('CatalogManagementPlugin behavior', () => {
@@ -90,6 +96,58 @@ describe('CatalogManagementPlugin behavior', () => {
     p().handleImportFile_(new File(['1 25544U\n2 25544'], 'cat.tle'));
 
     await vi.waitFor(() => expect(reloadSpy).toHaveBeenCalled());
+  });
+
+  describe('handleImportFile_ validation and age (F-021)', () => {
+    const tle = (epochYear: string, epochDay: string) =>
+      `SYNTH-ONE\n1 90001U 99999A   ${epochYear}${epochDay}  .00000100  00000-0  10000-3 0  9995\n2 90001 051.6400 120.0000 0001000 090.0000 270.0000 15.50000000000012\n`;
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const toastTexts = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.map((c) => String(c[0]));
+
+    it('a malformed file keeps the loaded catalog and shows a plain message, not the parser error', async () => {
+      const reloadSpy = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue(undefined as never);
+      const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
+
+      toastSpy.mockClear();
+      p().handleImportFile_(new File(['SYNTH-BAD\n1 90003U garbage line not a tle\n2 90003 also garbage 12345\nrandom text\n'], 'malformed.tle'));
+
+      await vi.waitFor(() => expect(toastSpy).toHaveBeenCalled());
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(toastTexts(toastSpy).join('|')).not.toMatch(/substring|undefined/u);
+      expect(toastTexts(toastSpy)[0]).toBe(t7e('plugins.CatalogManagementPlugin.toasts.invalidCatalogFile' as never).replace('{file}', 'malformed.tle'));
+      expect(p().isLoading_).toBe(false);
+    });
+
+    it('a stale file still loads and warns with its age', async () => {
+      const reloadSpy = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue(undefined as never);
+      const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
+
+      toastSpy.mockClear();
+      p().handleImportFile_(new File([tle('18', '100.50000000')], 'stale.tle'));
+
+      await vi.waitFor(() => expect(toastSpy).toHaveBeenCalledTimes(2));
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(toastTexts(toastSpy)[1]).toMatch(/stale\.tle/u);
+      expect(toastTexts(toastSpy)[1]).toMatch(/\d{4} day/u);
+    });
+
+    it('a fresh file loads with no warning', async () => {
+      vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue(undefined as never);
+      const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
+      const now = new Date();
+      const yy = String(now.getUTCFullYear() % 100).padStart(2, '0');
+      const day = ((Date.now() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 86400000 + 1).toFixed(8).padStart(12, '0');
+
+      toastSpy.mockClear();
+      p().handleImportFile_(new File([tle(yy, day)], 'fresh.tle'));
+
+      await vi.waitFor(() => expect(toastSpy).toHaveBeenCalled());
+      await flush();
+      expect(toastSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('handleImportFile_ merges when keepSatInfo_ is set', async () => {

@@ -108,18 +108,26 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       const spy = vi.fn();
 
       EventBus.getInstance().on(EventBusEvent.settingsUpdated, spy);
-      const key: string = 'isDisableStars';
+      const key: string = 'isDrawOrbits';
 
       expect(isUpdatableSettingKey(key)).toBe(true);
       if (isUpdatableSettingKey(key)) {
-        updateSetting(key, !settingsManager.isDisableStars);
+        updateSetting(key, !settingsManager.isDrawOrbits);
       }
-      expect(spy).toHaveBeenCalledWith('display', ['isDisableStars']);
+      expect(spy).toHaveBeenCalledWith('display', ['isDrawOrbits']);
       expect(isUpdatableSettingKey('apiKey')).toBe(false);
       // @ts-expect-error keys outside the groups are not accepted
       expect(() => updateSetting('apiKey', 'x')).toThrow(RangeError);
       // @ts-expect-error the value type follows the key
-      expect(() => updateSetting('isDisableStars', 3)).toThrow(RangeError);
+      expect(() => updateSetting('isDrawOrbits', 3)).toThrow(RangeError);
+    });
+
+    it('accepts only the closed runtime-key list, not every group key', () => {
+      // isDisableStars is in the display group but no plugin binds it at runtime: use updateDisplaySettings.
+      expect(isUpdatableSettingKey('isDisableStars')).toBe(false);
+      // @ts-expect-error a fixed-key setting is not a runtime key
+      expect(() => updateSetting('isDisableStars', true)).toThrow(RangeError);
+      expect(settingsManager.isDisableStars).not.toBeUndefined();
     });
 
     it('changes object size limits with range checks', () => {

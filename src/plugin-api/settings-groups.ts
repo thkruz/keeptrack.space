@@ -49,6 +49,19 @@ export const DISPLAY_SETTING_KEYS = [
   'sizeOfSun',
   'theme',
   'themeNightLightsGain',
+  'drawCameraWidget',
+  'isDrawBumpMap',
+  'isDrawOrbitEclipse',
+  'isDrawSpecMap',
+  'isDrawTrailingOrbits',
+  'isEarthAmbientLighting',
+  'isEarthGrayScale',
+  'isEciOnHover',
+  'isShowConfidenceLevels',
+  'isShowNextPass',
+  'showOrbitThroughEarth',
+  'orbitGroupAlpha',
+  'orbitSegments',
 ] as const satisfies readonly SettingsKey[];
 /** Rendering quality: textures, god rays, clouds, high-quality pipeline, screenshot size. */
 export const GRAPHICS_SETTING_KEYS = [
@@ -104,6 +117,15 @@ export const CAMERA_SETTING_KEYS = [
   'isFocusOnSatelliteWhenSelected',
   'maxZoomDistance',
   'minZoomDistance',
+  'autoPanSpeed',
+  'autoRotateSpeed',
+  'autoZoomSpeed',
+  'isAutoPanD',
+  'isAutoPanL',
+  'isAutoPanR',
+  'isAutoPanU',
+  'isAutoZoomIn',
+  'isAutoZoomOut',
 ] as const satisfies readonly SettingsKey[];
 /** The observer's own location (geolocation) and the GPS elevation mask used for DOP. */
 export const OBSERVER_SETTING_KEYS = ['geolocation', 'geolocationUsed', 'gpsElevationMask'] as const satisfies readonly SettingsKey[];
@@ -116,4 +138,79 @@ export const BEHAVIOR_SETTING_KEYS = [
   'isEnableJscCatalog',
   'isPreventColorboxClose',
   'isShowAds',
+  'isDisableToasts',
+  'isFreezePropRateOnDrag',
+] as const satisfies readonly SettingsKey[];
+
+/**
+ * The settings plugins change with a key chosen at runtime (a toggle table, a saved-scenario key list, a texture
+ * quality select), the only keys {@link updateSetting} accepts. A closed list, not every group key: a key joins it
+ * only when a plugin binds a control or a restore loop to it. Every key here is also in one group above, whose
+ * validation it goes through.
+ */
+export const RUNTIME_SETTING_KEYS = [
+  // video-director: direction toggles and speed inputs
+  'isAutoPanD',
+  'isAutoPanL',
+  'isAutoPanR',
+  'isAutoPanU',
+  'isAutoRotateD',
+  'isAutoRotateL',
+  'isAutoRotateR',
+  'isAutoRotateU',
+  'isAutoZoomIn',
+  'isAutoZoomOut',
+  'autoPanSpeed',
+  'autoRotateSpeed',
+  'autoZoomSpeed',
+  // graphics-menu (OSS): earth and orbit toggles
+  'isBlackEarth',
+  'isEarthGrayScale',
+  'isEarthAmbientLighting',
+  'isDrawNightAsDay',
+  'isDrawGraticule',
+  'isDrawPoliticalMap',
+  'isDrawOrbitEclipse',
+  // graphics-menu (Pro): earth texture quality selects
+  'earthBumpTextureQuality',
+  'earthCloudTextureQuality',
+  'earthDayTextureQuality',
+  'earthNightTextureQuality',
+  'earthSpecTextureQuality',
+  // settings-menu: boolean toggles
+  'drawCameraWidget',
+  'enableHoverOverlay',
+  'isCompensateForEarthRotation',
+  'isDisableToasts',
+  'isDrawInCoverageLines',
+  'isDrawOrbits',
+  'isDrawTrailingOrbits',
+  'isEciOnHover',
+  'isFreezePropRateOnDrag',
+  'isOrbitCruncherInEcf',
+  'isShowConfidenceLevels',
+  'isShowNextPass',
+  // scenario-restore (Pro): saved display settings
+  'showOrbitThroughEarth',
+  'isDrawCovarianceEllipsoid',
+  'isDrawCloudsMap',
+  'isDrawAurora',
+  'isDrawMilkyWay',
+  'isGraySkybox',
+  'isDrawSun',
+  'isDrawFlatMapTerminator',
+  'isDisableGodrays',
+  'enableHoverOrbits',
+  'orbitSegments',
+  'orbitGroupAlpha',
+  'orbitFadeFactor',
+  'isDrawAtmosphere',
+  'sizeOfSun',
+  'godraysSamples',
+  'godraysDecay',
+  'godraysExposure',
+  'godraysDensity',
+  'godraysWeight',
+  'godraysIlluminationDecay',
+  'satLabelMode',
 ] as const satisfies readonly SettingsKey[];

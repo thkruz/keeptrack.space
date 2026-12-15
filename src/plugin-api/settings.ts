@@ -55,6 +55,34 @@ export type DeepReadonly<T> = T extends (...args: never[]) => unknown
  * change, removing or retyping one is major.
  */
 export interface SettingsView {
+  /** Written by plugins (runtime-key control). */
+  readonly isFreezePropRateOnDrag: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isDisableToasts: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoZoomOut: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoZoomIn: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoPanU: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoPanR: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoPanL: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isAutoPanD: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly autoZoomSpeed: number;
+  /** Written by plugins (runtime-key control). */
+  readonly autoPanSpeed: number;
+  /** Written by plugins (runtime-key control). */
+  readonly isEarthAmbientLighting: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isDrawOrbitEclipse: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly isDrawBumpMap: boolean;
+  /** Written by plugins (runtime-key control). */
+  readonly drawCameraWidget: boolean;
   /** Read by plugins. */
   readonly activeMenuMode: MenuMode;
   /** Read by plugins (read and written). */
@@ -680,6 +708,20 @@ function readOnly_<T>(value: T): T {
 }
 
 const VIEW_KEYS_ = new Set<string>([
+  'isFreezePropRateOnDrag',
+  'isDisableToasts',
+  'isAutoZoomOut',
+  'isAutoZoomIn',
+  'isAutoPanU',
+  'isAutoPanR',
+  'isAutoPanL',
+  'isAutoPanD',
+  'autoZoomSpeed',
+  'autoPanSpeed',
+  'isEarthAmbientLighting',
+  'isDrawOrbitEclipse',
+  'isDrawBumpMap',
+  'drawCameraWidget',
   'activeMenuMode',
   'apiKey',
   'apiServer',

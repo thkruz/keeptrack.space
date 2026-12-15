@@ -23,19 +23,27 @@ import {
   updateObserverSettings,
   updateSearchSettings,
 } from './settings';
-import { BEHAVIOR_SETTING_KEYS, CAMERA_SETTING_KEYS, DISPLAY_SETTING_KEYS, GRAPHICS_SETTING_KEYS, OBSERVER_SETTING_KEYS, SEARCH_SETTING_KEYS } from './settings-groups';
+import {
+  BEHAVIOR_SETTING_KEYS,
+  CAMERA_SETTING_KEYS,
+  DISPLAY_SETTING_KEYS,
+  GRAPHICS_SETTING_KEYS,
+  OBSERVER_SETTING_KEYS,
+  RUNTIME_SETTING_KEYS,
+  SEARCH_SETTING_KEYS,
+} from './settings-groups';
 
-/** Every key one of the group commands accepts. */
-export type UpdatableSettingKey =
-  | (typeof DISPLAY_SETTING_KEYS)[number]
-  | (typeof GRAPHICS_SETTING_KEYS)[number]
-  | (typeof SEARCH_SETTING_KEYS)[number]
-  | (typeof CAMERA_SETTING_KEYS)[number]
-  | (typeof OBSERVER_SETTING_KEYS)[number]
-  | (typeof BEHAVIOR_SETTING_KEYS)[number];
+/**
+ * The settings a plugin may change with a key chosen at runtime: the closed list {@link RUNTIME_SETTING_KEYS}, one
+ * entry per key some plugin control or restore loop binds. Not every group key; a fixed key uses its group command.
+ */
+export type UpdatableSettingKey = (typeof RUNTIME_SETTING_KEYS)[number];
 
 /** Value type of each {@link UpdatableSettingKey}. */
-export type UpdatableSettings = Required<DisplaySettings & GraphicsSettingsPatch & SearchSettings & CameraSettingsPatch & ObserverSettings & BehaviorSettings>;
+export type UpdatableSettings = Pick<
+  Required<DisplaySettings & GraphicsSettingsPatch & SearchSettings & CameraSettingsPatch & ObserverSettings & BehaviorSettings>,
+  UpdatableSettingKey
+>;
 
 const ROUTES_: readonly (readonly [readonly string[], (patch: Record<string, unknown>) => string[]])[] = [
   [DISPLAY_SETTING_KEYS, (p) => updateDisplaySettings(p as DisplaySettings)],
@@ -48,19 +56,20 @@ const ROUTES_: readonly (readonly [readonly string[], (patch: Record<string, unk
 
 /** True when `key` is a setting {@link updateSetting} accepts. Narrows a runtime key (e.g. from a `data-` attribute). */
 export function isUpdatableSettingKey(key: string): key is UpdatableSettingKey {
-  return ROUTES_.some(([keys]) => keys.includes(key));
+  return (RUNTIME_SETTING_KEYS as readonly string[]).includes(key);
 }
 
 /**
  * Change one setting through the group command that owns it, with the same validation and `settingsUpdated` event.
- * For controls whose key is only known at runtime; prefer the group command when the key is fixed. Returns the keys
- * that changed (empty when the value was already set). Throws RangeError for a key outside the groups.
+ * Only for controls whose key is chosen at runtime from {@link RUNTIME_SETTING_KEYS}; a fixed key uses its group
+ * command. Returns the keys that changed (empty when the value was already set). Throws RangeError for any other key,
+ * so it is not a way to write arbitrary settings.
  */
 export function updateSetting<K extends UpdatableSettingKey>(key: K, value: UpdatableSettings[K]): string[] {
-  const route = ROUTES_.find(([keys]) => keys.includes(key));
+  const route = isUpdatableSettingKey(key) ? ROUTES_.find(([keys]) => keys.includes(key)) : undefined;
 
   if (!route) {
-    throw new RangeError(`Settings not changed: ${String(key)} is not in any settings group`);
+    throw new RangeError(`Settings not changed: ${String(key)} is not a runtime-key setting`);
   }
 
   return route[1]({ [key]: value });

@@ -29,8 +29,9 @@ export default defineConfig({
   fullyParallel: !process.env.CI,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // 4 locally: at 6 the per-menu baseline limit was hit under load (35 s per menu against 15 s at 4 workers).
-  workers: process.env.CI ? 1 : 4,
+  // 2 locally (the @local screenshot gates): measured on an idle machine, menu-baselines + layout-invariants at 4 workers
+  // failed 2 of 3 runs on timeouts; at 2 workers they passed 3 of 3. At 6 workers a menu took 35 s against a 15 s limit.
+  workers: process.env.CI ? 1 : 2,
   reporter: process.env.CI ? 'github' : 'html',
   timeout: 60_000,
   expect: {

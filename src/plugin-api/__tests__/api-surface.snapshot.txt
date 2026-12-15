@@ -686,6 +686,7 @@ registerAccountMergeHook value
 # @keeptrack/plugin-api/testing
 TestableBuiltInPluginId type
 builtInPlugin value
+setTestSettings value
 setupDefaultHtml value
 setupStandardEnvironment value
 standardPluginMenuButtonTests value

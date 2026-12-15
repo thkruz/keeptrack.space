@@ -210,6 +210,8 @@ never import `@test/*`:
   instance with `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))`. Ids available: `SelectSatManager`,
   `WatchlistPlugin` (more on request). A plugin with a required dependency must register it, or `init()` throws
   "depends on SelectSatManager".
+- `setTestSettings(initial)`: test-only. Sets boot settings a plugin cannot change at runtime (`isEmbedMode`, `offlineMode`,
+  `offlineIconBehavior`, and any other `SettingsView` key) on the test environment. Call it after `setupStandardEnvironment()`.
 
 The sample catalog is `keepTrackApi.getCatalogManager().objectCache` (two satellites); `getSats()` is empty in the
 test environment.

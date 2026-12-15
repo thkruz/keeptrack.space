@@ -38,7 +38,7 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
-| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `builtInPlugin(id)` for registering a built-in dependency |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 
 Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"

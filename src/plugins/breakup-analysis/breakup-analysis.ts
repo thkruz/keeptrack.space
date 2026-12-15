@@ -581,6 +581,11 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     });
   }
 
+  /** Plugin teardown (KeepTrackPlugin.destroy): releases the chart. */
+  protected override onDestroy(): void {
+    this.disposeChart_();
+  }
+
   private disposeChart_(): void {
     if (this.resizeHandler_) {
       window.removeEventListener('resize', this.resizeHandler_);

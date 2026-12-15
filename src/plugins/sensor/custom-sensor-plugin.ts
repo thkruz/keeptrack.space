@@ -5,6 +5,7 @@ import {
   EventBusEvent,
   errorManagerInstance,
   getEl,
+  getPlugin,
   hideEl,
   html,
   type IContextMenuConfig,
@@ -52,7 +53,6 @@ import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import './custom-sensor.css';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
   readonly id = 'CustomSensorPlugin';
@@ -803,7 +803,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const fovPlugin = PluginRegistry.getPluginByName<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
+    const fovPlugin = getPlugin<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
 
     if (fovPlugin && !fovPlugin.isIconDisabled && !fovPlugin.isMenuButtonActive) {
       fovPlugin.enableFovView();

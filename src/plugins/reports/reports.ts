@@ -30,6 +30,7 @@ import {
   errorManagerInstance,
   GetSatType,
   getEl,
+  getLoadedPlugins,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCommand,
@@ -92,7 +93,6 @@ import {
 } from './reports-core';
 import { diffScreeningRuns, pickScreeningRunPair, ScreeningRunInput } from './screening-diff';
 import './reports.css';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ReportsPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -1528,7 +1528,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Burns that produced an analyst object, from the Maneuver plugin, or null when unavailable. */
   protected readBurnHistory_(sccNum: string): BurnSummary[] | null {
-    const plugin = PluginRegistry.plugins.find((p) => p.id === MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
+    const plugin = getLoadedPlugins().find((p) => p.id === MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
 
     try {
       const chain = plugin?.getBurnChain?.(sccNum);

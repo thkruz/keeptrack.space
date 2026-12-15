@@ -1,5 +1,4 @@
-import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
+import { EventBus, EventBusEvent, getLoadedPlugins } from '@keeptrack/plugin-api';
 import { sensorsChapter } from './chapters/chapter-sensors';
 import type { ChapterDefinition } from './chapters/chapter-types';
 import { visualizationChapter } from './chapters/chapter-visualization';
@@ -26,7 +25,7 @@ export const MISSION_POWER_TOUR = 'powerTour';
 /** Watchlist has a different class name (= plugin id) in Pro builds. */
 const WATCHLIST_IDS = ['WatchlistPlugin', 'WatchlistProPlugin'];
 
-const findPluginByIds = (pluginIds: string[]) => PluginRegistry.plugins.find((plugin) => pluginIds.includes(plugin.id));
+const findPluginByIds = (pluginIds: string[]) => getLoadedPlugins().find((plugin) => pluginIds.includes(plugin.id));
 
 /** Emits the drawer/bottom-menu activation event for a plugin by id. */
 export const openPluginMenu = (pluginIds: string[]): void => {

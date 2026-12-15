@@ -16,7 +16,7 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
 
   it('lights the other plugin icon when the flag turns on', () => {
     const target = { setBottomIconToSelected: vi.fn(), setBottomIconToUnselected: vi.fn() };
-    const lookup = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(target as never);
+    const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(target as never);
 
     sync('SomePlugin', true);
 
@@ -28,7 +28,7 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
   it('dims it without closing the Graphics menu when the flag turns off', () => {
     const target = { setBottomIconToSelected: vi.fn(), setBottomIconToUnselected: vi.fn() };
 
-    vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(target as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(target as never);
 
     sync('SomePlugin', false);
 
@@ -37,7 +37,7 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
   });
 
   it('ignores a plugin that is not registered', () => {
-    const lookup = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(null as never);
+    const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(null as never);
 
     sync('Missing', true);
     expect(lookup).toHaveBeenCalledWith('Missing');

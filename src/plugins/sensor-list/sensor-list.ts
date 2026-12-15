@@ -10,6 +10,7 @@ import {
   GetSatType,
   getClass,
   getEl,
+  getPlugin,
   hideEl,
   html,
   type ICommandPaletteCapable,
@@ -40,7 +41,7 @@ import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
-import { PluginRegistry, ServiceLocator } from '@keeptrack/plugin-api/internal';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 // TODO: Add a search bar and filter for sensors
 
@@ -52,7 +53,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
 
   bottomIconCallback: () => void = () => {
     if (this.isMenuButtonActive) {
-      if (PluginRegistry.getPluginByName('Planetarium')?.isMenuButtonActive) {
+      if (getPlugin('Planetarium')?.isMenuButtonActive) {
         getClass('sensor-top-link').forEach((el) => {
           el.style.display = 'none';
         });

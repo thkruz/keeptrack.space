@@ -6,6 +6,7 @@ import {
   FocusTarget,
   GetSatType,
   getEl,
+  getLoadedPlugins,
   html,
   type IBottomIconConfig,
   type IDragOptions,
@@ -37,7 +38,6 @@ import {
   Seconds,
 } from 'ootk';
 import './debris-screening.css';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 interface RiskLevel {
   label: string;
@@ -490,7 +490,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     if (iconName === this.bottomIconElementName || !this.isSideMenuSettingsOpen) {
       return;
     }
-    const other = PluginRegistry.plugins.find((plugin) => plugin.bottomIconElementName === iconName);
+    const other = getLoadedPlugins().find((plugin) => plugin.bottomIconElementName === iconName);
 
     if (other?.sideMenuElementName) {
       this.closeSecondaryMenu();

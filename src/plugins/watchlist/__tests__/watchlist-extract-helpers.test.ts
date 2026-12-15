@@ -251,7 +251,7 @@ describe('WatchlistPlugin extracted helpers', () => {
     });
 
     it('looks up the reports plugin and raises no error when it is missing', () => {
-      const lookup = vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(undefined as never);
+      const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(undefined as never);
       const errors: unknown[] = [];
       const onError = (evt: ErrorEvent) => {
         evt.preventDefault();
@@ -268,7 +268,7 @@ describe('WatchlistPlugin extracted helpers', () => {
     });
 
     it('raises no error when the reports plugin has no openForBatch', () => {
-      vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue({} as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({} as never);
       const errors: unknown[] = [];
       const onError = (evt: ErrorEvent) => {
         evt.preventDefault();

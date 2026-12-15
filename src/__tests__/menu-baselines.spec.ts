@@ -276,6 +276,42 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
         }
         const problem = (e as Error).message.split('\n')[0];
 
+        if ((e as Error).message.includes('Timeout')) {
+          // [probe] why a screenshot never settled: frame cadence, element box movement and running animations right after the timeout
+          const state = await page
+            .evaluate(
+              (id) =>
+                new Promise<string>((resolve) => {
+                  const el = document.getElementById(id);
+                  const boxes: string[] = [];
+                  let frames = 0;
+                  const t0 = performance.now();
+                  const tick = (): void => {
+                    frames++;
+                    const r = el?.getBoundingClientRect();
+
+                    boxes.push(r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` : 'none');
+                    if (performance.now() - t0 < 2000) {
+                      requestAnimationFrame(tick);
+                    } else {
+                      const running = document
+                        .getAnimations()
+                        .filter((a) => a.playState === 'running')
+                        .map((a) => (a.effect as KeyframeEffect | null)?.target?.id ?? '?');
+
+                      resolve(`frames in 2s=${frames} distinctBoxes=${new Set(boxes).size} first=${boxes[0]} last=${boxes.at(-1)} running=${JSON.stringify(running)}`);
+                    }
+                  };
+
+                  requestAnimationFrame(tick);
+                }),
+              menu.sideMenuId
+            )
+            .catch((err: Error) => `evaluate failed: ${err.message.split('\n')[0]}`);
+
+          console.log(`[probe-timeout] ${menu.plugin} ${project} ${state}`);
+        }
+
         note = `error ${problem}`;
         problems.push({ plugin: menu.plugin, problem });
         failures.push(`${menuShot(menu.plugin)}: ${problem}`);

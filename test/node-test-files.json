@@ -1,4 +1,5 @@
 [
+  "test/e2e/baseline-store.test.ts",
   "build/__tests__/cloud-tiles-route.test.ts",
   "build/__tests__/deploy-asset-size.test.ts",
   "build/__tests__/dev-api-key.test.ts",

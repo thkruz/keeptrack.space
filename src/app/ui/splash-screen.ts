@@ -43,6 +43,10 @@ export abstract class SplashScreen {
    * @param rootDom The root DOM element to which the loading screen will be appended.
    */
   static initLoadingScreen(rootDom: HTMLElement) {
+    // Lets the e2e baseline store read the profile from the running build (test/e2e/baseline-store.ts).
+    if (rootDom.ownerDocument?.documentElement) {
+      rootDom.ownerDocument.documentElement.dataset.buildProfile = typeof __IS_PRO__ !== 'undefined' && __IS_PRO__ ? 'pro' : 'oss';
+    }
     rootDom.innerHTML += html`
       <div id="loading-screen" class="valign-wrapper full-loader">
         <div id="logo-inner-container" class="valign">

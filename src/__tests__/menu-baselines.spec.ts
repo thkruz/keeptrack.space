@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
-import { type CompareOptions, compareOrRecord } from '@test/e2e/baseline-store';
+import { bindBuildProfile, type CompareOptions, compareOrRecord, getBoundProfile } from '@test/e2e/baseline-store';
 import { expect, test } from '@test/e2e/coverage';
 import { fixedSceneMasks } from '@test/e2e/fixed-scene';
 import { closeMenu, listMenus, loadSkipList, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
@@ -10,7 +10,7 @@ import { MENU_LIMIT_MS, reloadScene, withLimit } from '@test/e2e/menu-loop';
 import { bootMenuScene } from '@test/e2e/menu-scene';
 
 /*
- * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine and per project
+ * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine, per build profile (oss or pro, see baseline-store.ts) and per project
  * (chromium = desktop 1920x1080, laptop, phone) and are NOT committed: see test/e2e/baseline-store.ts. The committed
  * manifest test/e2e/menu-baselines.json (Pro-only names: src/plugins-pro/e2e/menu-baselines.json) lists the shot
  * names expected per project; the test fails when the shots taken differ from it.
@@ -55,7 +55,8 @@ type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[] }>;
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OSS_MANIFEST = join(ROOT, 'test/e2e/menu-baselines.json');
 const PRO_MANIFEST = join(ROOT, 'src/plugins-pro/e2e/menu-baselines.json');
-const PRO_PRESENT = existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
+/** The Pro manifest applies only to a Pro build: an OSS build never takes the Pro-only menus. */
+const proBuild = (): boolean => getBoundProfile() === 'pro' && existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
 const UPDATE = process.env.KT_BASELINE_UPDATE === '1';
 const FILTER = (process.env.KT_MENU_FILTER ?? '')
   .split(',')
@@ -73,12 +74,13 @@ function writeManifest(path: string, data: Manifest): void {
 const menuShot = (plugin: string): string => `menu-${plugin}`;
 
 const flakyFor = (project: string): Map<string, string> => {
-  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(readManifest(PRO_MANIFEST)[project]?.flaky ?? [])];
+  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.flaky ?? []) : [])];
 
   return new Map(list.map((f) => [f.name, f.reason]));
 };
 
-const expectedShots = (project: string): Set<string> => new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(readManifest(PRO_MANIFEST)[project]?.shots ?? [])]);
+const expectedShots = (project: string): Set<string> =>
+  new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.shots ?? []) : [])]);
 
 /** Replaces this project's shots with the given prefix in the manifest files, keeping the flaky list. */
 function updateManifest(project: string, prefix: string, taken: string[]): void {
@@ -86,14 +88,14 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
   const isProShot = (name: string): boolean => name.startsWith('menu-') && proIds.has(name.slice('menu-'.length));
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
-  if (PRO_PRESENT) {
+  if (proBuild()) {
     files.push([PRO_MANIFEST, true]);
   }
   for (const [path, isPro] of files) {
     const all = readManifest(path);
     const entry = all[project] ?? { shots: [], flaky: [] };
     const kept = entry.shots.filter((s) => !s.startsWith(prefix));
-    const mine = taken.filter((s) => (PRO_PRESENT ? isProShot(s) === isPro : !isPro));
+    const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
     all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky };
     writeManifest(path, all);
@@ -212,6 +214,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       })
     );
     await bootMenuScene(page, testInfo, 'santa=1');
+    await bindBuildProfile(page);
     const menus = (await listMenus(page)).filter((m) => !FILTER.length || FILTER.includes(m.plugin));
     const skips = new Set(loadSkipList().map((s) => s.plugin));
     const flaky = flakyFor(project);
@@ -302,6 +305,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     const isPhone = project === 'phone';
 
     await bootMenuScene(page, testInfo);
+    await bindBuildProfile(page);
     const flaky = flakyFor(project);
     const taken: string[] = [];
     const failures: string[] = [];

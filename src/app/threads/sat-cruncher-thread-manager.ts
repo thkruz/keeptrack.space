@@ -220,6 +220,13 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     return true;
   }
 
+  /** Reports the position cruncher ready without a worker (builds with isDisablePropagationWorkers). */
+  markReadyWithoutWorker(): void {
+    if (!settingsManager.cruncherReady) {
+      this.onCruncherReady_();
+    }
+  }
+
   private onCruncherReady_() {
     const stars = ServiceLocator.getCatalogManager().objectCache.filter((sat) => sat?.type === SpaceObjectType.STAR);
 

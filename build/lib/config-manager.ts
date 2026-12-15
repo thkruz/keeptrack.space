@@ -42,6 +42,9 @@ export interface BuildConfig {
    */
   propagatorBackend: PropagatorBackend;
 
+  /** Directories under public/ this build leaves out of dist (profile.env EXCLUDE_STATIC_DIRS, comma separated). */
+  excludeStaticDirs?: string[];
+
   PUBLIC_SUPABASE_URL?: string;
   PUBLIC_SUPABASE_ANON_KEY?: string;
   /** Cloudflare Turnstile public site key (build-time). Empty or unset disables captcha. */

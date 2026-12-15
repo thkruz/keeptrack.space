@@ -58,7 +58,7 @@ class BuildManager {
         // Copy resource directories
         const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle'];
 
-        resourceDirs.forEach((dir) => {
+        resourceDirs.filter((dir) => !config.excludeStaticDirs?.includes(dir)).forEach((dir) => {
           fileManager.copyDirectory(`public/${dir}`, `${buildDirectory}/${dir}`, { recursive: true });
         });
 

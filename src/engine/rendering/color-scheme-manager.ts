@@ -358,7 +358,7 @@ export class ColorSchemeManager {
     }
 
     // Initialize color worker if registry is provided
-    if (threadsRegistry) {
+    if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
     }
 

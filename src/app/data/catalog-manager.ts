@@ -522,6 +522,12 @@ export class CatalogManager {
   }
 
   init(satCruncherOveride?: Worker): void {
+    if (settingsManager.isDisablePropagationWorkers && !satCruncherOveride) {
+      // No worker is started and the manager is kept out of the boot gate's registry, so boot never waits on it.
+      this.satCruncherThread = new SatCruncherThreadManager([]);
+
+      return;
+    }
     if (!satCruncherOveride) {
       const threadManager = new SatCruncherThreadManager(KeepTrack.getInstance().threads);
 

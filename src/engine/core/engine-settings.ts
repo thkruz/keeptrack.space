@@ -127,6 +127,7 @@ export interface EngineSettings {
   // data
   isDisableLaunchSites: boolean;
   isDisableSensors: boolean;
+  isDisablePropagationWorkers: boolean;
   staleGpThresholdHours: number;
   // performance
   cruncherReady: boolean;

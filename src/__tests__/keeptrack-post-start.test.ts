@@ -35,6 +35,25 @@ describe('KeepTrack boot steps', () => {
     settingsManager.isDisableCanvas = false;
   });
 
+  describe('postStart_ with no workers registered (F-020)', () => {
+    it('lets the UI image pass run first: completes on the 100 ms retry, not the first call', () => {
+      vi.useFakeTimers();
+      vi.spyOn(UiManager, 'postStart').mockImplementation(() => undefined);
+      const app = makeApp();
+
+      app.threads = [];
+      app.postStartElapsed_ = 0;
+      app.essentialsReadyAtMs_ = -1;
+      app.completeBoot_ = vi.fn();
+
+      app.postStart_();
+      expect(app.completeBoot_).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(150);
+      expect(app.completeBoot_).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('noteEssentialsReady_', () => {
     it('records the elapsed time only the first time essentials are ready', () => {
       const app = makeApp();

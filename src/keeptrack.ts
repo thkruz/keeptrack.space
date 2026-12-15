@@ -446,6 +446,11 @@ theodore.kruczek at gmail dot com.
       this.engine.run();
 
       this.postStart_();
+
+      if (settingsManager.isDisablePropagationWorkers) {
+        // Queued after UiManager.postStart()'s image pass: the plugin drawer reads the icons' final src on this event.
+        setTimeout(() => ServiceLocator.getCatalogManager().satCruncherThread.markReadyWithoutWorker(), 0);
+      }
     } catch (error) {
       KeepTrack.showErrorCode(<Error & { lineNumber: number }>error);
     }
@@ -475,7 +480,14 @@ theodore.kruczek at gmail dot com.
     // so it no longer holds up boot.
     const optionalsResolved = optionalThreads.every((t) => t.isReady || t.isDisabled);
 
-    if (essentialsReady && optionalsResolved) {
+    /*
+     * With no workers registered (isDisablePropagationWorkers) nothing delays the gate, so it would open before
+     * UiManager.postStart() has swapped the icons' delayed src and the plugin drawer would copy empty icon sources.
+     * One 100 ms retry lets that pass run first; with workers their first reply always provided that delay.
+     */
+    const isWaitingForUiPass = essentialThreads.length === 0 && this.postStartElapsed_ === 0;
+
+    if (essentialsReady && optionalsResolved && !isWaitingForUiPass) {
       this.completeBoot_();
     } else {
       this.postStartElapsed_ += 100;

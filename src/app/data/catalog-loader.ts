@@ -450,6 +450,11 @@ export class CatalogLoader {
       const satDataString = CatalogLoader.getSatDataString_(catalogManagerInstance.objectCache);
 
       /** Send satDataString to satCruncher to begin propagation loop */
+      if (settingsManager.isDisablePropagationWorkers) {
+        // Nothing to propagate and no worker to tell. KeepTrack.start() reports the cruncher ready after the UI's
+        // post-start pass, the point where a worker's first reply would have arrived.
+        return;
+      }
       catalogManagerInstance.satCruncherThread.sendCatalogData(satDataString, catalogManagerInstance.fieldOfViewSet.length, settingsManager.lowPerf);
     });
   }

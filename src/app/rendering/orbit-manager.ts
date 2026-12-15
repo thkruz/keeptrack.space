@@ -307,8 +307,8 @@ export class OrbitManager {
     if (this.isInitialized_) {
       return;
     } // Only initialize once
-    if (!settingsManager.isDrawOrbits) {
-      // Orbit lines are off, so the orbit cruncher is intentionally deferred
+    if (!settingsManager.isDrawOrbits || settingsManager.isDisablePropagationWorkers) {
+      // Orbit lines are off (or the build runs no propagation workers), so the orbit cruncher is intentionally deferred
       // (drawOrbitsSettingChanged() will start it if the user turns orbits on).
       // Tell the boot gate to skip it - otherwise a registered-but-unstarted
       // worker hangs boot forever (the drawOrbits:false boot-hang bug).

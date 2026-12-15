@@ -75,7 +75,7 @@
         "multiView": "多视图,多窗口"
       },
       "loader": {
-        "proFailed": "插件“{plugin}”的 Pro 版本加载失败（{error}）。{consequence} 此构建包含 KeepTrack Pro，因此 src/plugins-pro 文件可能缺失、过期或无法访问。了解更多：{url}。",
+        "proFailed": "插件“{plugin}”的 Pro 版本加载失败（{error}）。{consequence} 请重新加载页面后重试。如果仍然失败，您的 Pro 访问权限可能缺失或已过期。了解更多：{url}。",
         "consequenceFallback": "将改为加载标准版本。",
         "consequenceUnavailable": "此功能在本次会话中不可用。",
         "downloadFailed": "插件“{plugin}”下载失败（{error}），本次会话中将不可用。这通常是网络中断导致的，重新加载页面将会重试。",

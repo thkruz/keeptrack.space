@@ -4,7 +4,7 @@
 // on the same imports at lint time (but cannot resolve relative escapes or the exceptions).
 // Exits 1 on any non-exempt violation (release gate, Pro #671 Q8) and on an exception entry without a reason.
 // usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path/posix';
 import { fileURLToPath } from 'node:url';
 
@@ -230,6 +230,9 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1].replaceAll('\\', '/')) === path.resolve(fileURLToPath(import.meta.url).replaceAll('\\', '/'))) {
+// Compare real paths: node resolves the main module through junctions/symlinks (C:/code -> D:/code), argv[1] keeps the spelling it was given.
+const isMain = process.argv[1] && realpathSync(process.argv[1]).replaceAll('\\', '/') === realpathSync(fileURLToPath(import.meta.url)).replaceAll('\\', '/');
+
+if (isMain) {
   main();
 }

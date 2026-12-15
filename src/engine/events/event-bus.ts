@@ -122,6 +122,7 @@ export interface EngineEventMap {
   [EventBusEvent.languageChanged]: [string]; // language code
   [EventBusEvent.shareAction]: [string]; // 'copy' | 'native'
   [EventBusEvent.settingsChanged]: [string]; // control id
+  [EventBusEvent.settingsUpdated]: [string, string[]]; // settings command group, changed keys
 }
 
 export interface EventBusRegisterParams<T extends EventBusEvent> {

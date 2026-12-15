@@ -552,8 +552,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     // display:block in this same tick, so measuring now gives a near-zero width
     // and echarts wraps the legend into a vertical stack (and that wrap sticks
     // even after a later resize). One frame later the card is laid out and the
-    // chart sizes against its real width.
-    requestAnimationFrame(() => {
+    // chart sizes against its real width. Through the plugin scope, so a destroy before that frame cancels it
+    // (otherwise the callback would build a chart and a resize listener after teardown).
+    this.scope_.requestAnimationFrame(() => {
       const dom = getEl('breakup-analysis-gabbard', true);
 
       if (!dom || this.selectedEventId_ === null) {

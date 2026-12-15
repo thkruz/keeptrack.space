@@ -488,5 +488,10 @@ export const keepTrackApi: KeepTrackApi = appKeepTrackApi;
 export type KeepTrackApi = PublicKeepTrackApi;
 /** Plugin API 2.0 read-only views and command functions for settings, camera and simulation time (v14 decision 2). */
 export * from './camera';
+/** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */
+export * from './camera-commands';
+export * from './camera-modes';
 export * from './settings';
+export * from './settings-commands';
 export * from './time';
+export * from './time-commands';

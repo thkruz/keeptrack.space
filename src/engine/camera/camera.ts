@@ -77,6 +77,11 @@ export interface ICameraModeDelegate {
   onEnter(camera: Camera): void;
   /** Called when leaving this camera mode. */
   onExit(camera: Camera): void;
+  /**
+   * Optional: called at the end of Camera.update() every frame while this camera is in the delegate's type, after the
+   * engine has integrated input (also for engine-drawn types such as PLANETARIUM, where update() is not called).
+   */
+  afterUpdate?(camera: Camera, dt: Milliseconds): void;
 }
 
 /**
@@ -1310,6 +1315,7 @@ export class Camera {
     this.state.camYaw = <Radians>(((this.state.camYaw % TAU) + TAU) % TAU);
 
     this.syncEarthCenteredAngles_();
+    this.getModeDelegate_(this.cameraType)?.afterUpdate?.(this, dt);
   }
 
   private updateModeMovement_(dt: Milliseconds): void {

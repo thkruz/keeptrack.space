@@ -5,8 +5,17 @@ BRAND_URL value
 BaseObject type
 BehaviorSettings type
 CAMERA_SETTING_KEYS value
+CameraInputSource type
+CameraModeCameraType type
+CameraModeDefinition type
+CameraModeFrame type
+CameraModeHandler type
+CameraModeOverrides type
+CameraMotionFrame type
+CameraRegistration type
 CameraSettings value
 CameraSettingsPatch type
+CameraStateToken type
 CameraStateView type
 CameraType value
 CameraView type
@@ -25,6 +34,7 @@ DraggableBox value
 DraggableModal value
 EChartsData type
 EngineEventMap type
+EngineProjectedCameraType type
 EventBus value
 EventBusEvent value
 ExportFormat type
@@ -83,6 +93,7 @@ ModalInput value
 NO_FOCUS_ID value
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
+ObjectSizeSettings type
 ObserverSettings type
 OfflineIconBehavior value
 OrbitalSettings value
@@ -92,6 +103,7 @@ PluginActionSubject type
 PluginApiMap type
 PluginConfiguration type
 PluginId type
+PluginProjectedCameraType type
 PluginStorage type
 RegisteredShortcut type
 RgbaColor type
@@ -132,8 +144,11 @@ TopMenuPlugin value
 TranslationKey type
 UI_THEME_IDS value
 UiThemeId type
+UpdatableSettingKey type
+UpdatableSettings type
 UrlManager value
 UtilityGroup value
+activateCameraMode value
 addSatInfoBoxSection value
 adviceManagerInstance value
 appendCsvBrandFooter value
@@ -145,6 +160,7 @@ brandImageDataUrl value
 brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
+clearCameraPan value
 clickAndDragWidth value
 closeColorbox value
 compressToGzip value
@@ -155,6 +171,7 @@ createPluginStorage value
 createTooltip value
 currentKeepTrack value
 dateFormat value
+deactivateCameraMode value
 decompressFromGzip value
 decompressGzipToBytes value
 defaultCameraSettings value
@@ -179,6 +196,7 @@ formatGpAge value
 formatLocaleNumber value
 fuzzyMatchIndices value
 fuzzyScore value
+getActiveCameraMode value
 getActiveTabId value
 getBrandLogo value
 getCamera value
@@ -207,6 +225,7 @@ hasStatusBarItems value
 hideAsyncIndicator value
 hideEl value
 hideLoading value
+holdCameraOrientation value
 holdPersistedValue value
 html value
 i18next value
@@ -217,6 +236,7 @@ isCurrentSelection value
 isGpStale value
 isProContentAllowed value
 isThisNode value
+isUpdatableSettingKey value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
@@ -233,13 +253,19 @@ pluginT7e value
 preloadBrandLogo value
 readPositiveNumberInput value
 refreshMaterialSelect value
+registerCameraInputSource value
+registerCameraMode value
+releaseCameraSpeedModifiers value
 releasePersistedValue value
 requestIdleWrite value
 resetCameraRotation value
 restoreCameraMode value
+restoreCameraState value
 restoreCameraView value
+restorePluginSettings value
 resumeTime value
 rgbaArray type
+saveCameraState value
 saveCsv value
 saveSettings value
 saveTable value
@@ -251,9 +277,12 @@ selectSideMenuTab value
 setAnalyticsSink value
 setCameraAutoRotate value
 setCameraFieldOfView value
+setCameraFollowDistance value
+setCameraLookDirection value
 setCameraMode value
 setCameraOrientation value
 setCameraZoom value
+setCatalogReferenceTime value
 setInnerHtml value
 setMaterialSelectItems value
 setResumeRate value
@@ -269,10 +298,12 @@ showLoading value
 showLoadingSticky value
 slideInRight value
 slideOutLeft value
+snapCameraView value
 stepTime value
 stopCameraAutoPan value
 stripUtf8Bom value
 syncMaterialSelect value
+syncSimulationClock value
 t7e value
 toast value
 trackEvent value
@@ -284,9 +315,11 @@ updateDisplaySettings value
 updateFilterSettings value
 updateGraphicsSettings value
 updateObjectColors value
+updateObjectSizeSettings value
 updateObserverSettings value
 updatePluginSettings value
 updateSearchSettings value
+updateSetting value
 updateSideMenuTabIndicator value
 userActionGate value
 withBrandComment value
@@ -525,6 +558,9 @@ KeepTrackApi value
 PluginRegistry value
 ServiceLocator value
 keepTrackApi value
+setAccountApiKey value
+setDebugMobilePicking value
+setLoginGateBypass value
 
 # @keeptrack/plugin-api/rendering
 AnalyticMoon value

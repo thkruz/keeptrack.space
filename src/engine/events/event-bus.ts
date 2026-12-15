@@ -3,6 +3,7 @@ import type { OemObject } from '@app/engine/objects/oem-object';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';
+import type { CameraType } from '../camera/camera-type';
 import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
@@ -123,6 +124,8 @@ export interface EngineEventMap {
   [EventBusEvent.shareAction]: [string]; // 'copy' | 'native'
   [EventBusEvent.settingsChanged]: [string]; // control id
   [EventBusEvent.settingsUpdated]: [string, string[]]; // settings command group, changed keys
+  [EventBusEvent.cameraModeActivated]: [string, CameraType]; // mode name, camera type it drives
+  [EventBusEvent.cameraModeDeactivated]: [string, CameraType];
 }
 
 export interface EventBusRegisterParams<T extends EventBusEvent> {

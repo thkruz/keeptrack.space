@@ -1,0 +1,153 @@
+/**
+ * Settings commands for the write sites the group commands in `./settings` do not reach (Plugin API 2.0, v14
+ * decision 2): a typed single-key router for controls bound to a key at runtime, the object-size shader limits, the
+ * catalog reference time and whole plugin blocks restored from a saved scenario.
+ *
+ * Like the group commands, none of these persist; call `saveSettings()` for that.
+ */
+
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
+import {
+  type BehaviorSettings,
+  type CameraSettingsPatch,
+  type DisplaySettings,
+  type GraphicsSettingsPatch,
+  type ObserverSettings,
+  type SearchSettings,
+  updateBehaviorSettings,
+  updateCameraSettings,
+  updateDisplaySettings,
+  updateGraphicsSettings,
+  updateObserverSettings,
+  updateSearchSettings,
+} from './settings';
+import { BEHAVIOR_SETTING_KEYS, CAMERA_SETTING_KEYS, DISPLAY_SETTING_KEYS, GRAPHICS_SETTING_KEYS, OBSERVER_SETTING_KEYS, SEARCH_SETTING_KEYS } from './settings-groups';
+
+/** Every key one of the group commands accepts. */
+export type UpdatableSettingKey =
+  | (typeof DISPLAY_SETTING_KEYS)[number]
+  | (typeof GRAPHICS_SETTING_KEYS)[number]
+  | (typeof SEARCH_SETTING_KEYS)[number]
+  | (typeof CAMERA_SETTING_KEYS)[number]
+  | (typeof OBSERVER_SETTING_KEYS)[number]
+  | (typeof BEHAVIOR_SETTING_KEYS)[number];
+
+/** Value type of each {@link UpdatableSettingKey}. */
+export type UpdatableSettings = Required<DisplaySettings & GraphicsSettingsPatch & SearchSettings & CameraSettingsPatch & ObserverSettings & BehaviorSettings>;
+
+const ROUTES_: readonly (readonly [readonly string[], (patch: Record<string, unknown>) => string[]])[] = [
+  [DISPLAY_SETTING_KEYS, (p) => updateDisplaySettings(p as DisplaySettings)],
+  [GRAPHICS_SETTING_KEYS, (p) => updateGraphicsSettings(p as GraphicsSettingsPatch)],
+  [SEARCH_SETTING_KEYS, (p) => updateSearchSettings(p as SearchSettings)],
+  [CAMERA_SETTING_KEYS, (p) => updateCameraSettings(p as CameraSettingsPatch)],
+  [OBSERVER_SETTING_KEYS, (p) => updateObserverSettings(p as ObserverSettings)],
+  [BEHAVIOR_SETTING_KEYS, (p) => updateBehaviorSettings(p as BehaviorSettings)],
+];
+
+/** True when `key` is a setting {@link updateSetting} accepts. Narrows a runtime key (e.g. from a `data-` attribute). */
+export function isUpdatableSettingKey(key: string): key is UpdatableSettingKey {
+  return ROUTES_.some(([keys]) => keys.includes(key));
+}
+
+/**
+ * Change one setting through the group command that owns it, with the same validation and `settingsUpdated` event.
+ * For controls whose key is only known at runtime; prefer the group command when the key is fixed. Returns the keys
+ * that changed (empty when the value was already set). Throws RangeError for a key outside the groups.
+ */
+export function updateSetting<K extends UpdatableSettingKey>(key: K, value: UpdatableSettings[K]): string[] {
+  const route = ROUTES_.find(([keys]) => keys.includes(key));
+
+  if (!route) {
+    throw new RangeError(`Settings not changed: ${String(key)} is not in any settings group`);
+  }
+
+  return route[1]({ [key]: value });
+}
+
+/** Dot size limits of the object shader, pixels. */
+export interface ObjectSizeSettings {
+  minSize?: number;
+  maxSize?: number;
+  minSizePlanetarium?: number;
+  maxSizePlanetarium?: number;
+}
+
+const OBJECT_SIZE_KEYS_ = ['minSize', 'maxSize', 'minSizePlanetarium', 'maxSizePlanetarium'] as const;
+
+/**
+ * Change the object dot size limits (`satShader`). Values must be positive and finite, and each minimum at most its
+ * maximum after the patch. Emits `settingsUpdated('graphics', ['satShader.minSize', ...])`. Returns the changed keys.
+ */
+export function updateObjectSizeSettings(patch: Readonly<ObjectSizeSettings>): string[] {
+  const shader = settingsManager.satShader as Record<(typeof OBJECT_SIZE_KEYS_)[number], number>;
+  const next = { ...shader, ...patch };
+  const errors: string[] = [];
+
+  for (const key of Object.keys(patch)) {
+    const value = (patch as Record<string, unknown>)[key];
+
+    if (!(OBJECT_SIZE_KEYS_ as readonly string[]).includes(key)) {
+      errors.push(`${key} is not an object size setting`);
+    } else if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      errors.push(`${key} must be a positive finite number (got ${JSON.stringify(value)})`);
+    }
+  }
+  if (errors.length === 0 && next.minSize > next.maxSize) {
+    errors.push('minSize must not exceed maxSize');
+  }
+  if (errors.length === 0 && next.minSizePlanetarium > next.maxSizePlanetarium) {
+    errors.push('minSizePlanetarium must not exceed maxSizePlanetarium');
+  }
+  if (errors.length > 0) {
+    throw new RangeError(`Settings not changed: ${errors.join('; ')}`);
+  }
+  const changed: string[] = [];
+
+  for (const key of OBJECT_SIZE_KEYS_) {
+    const value = patch[key];
+
+    if (typeof value === 'number' && shader[key] !== value) {
+      shader[key] = value;
+      changed.push(`satShader.${key}`);
+    }
+  }
+  if (changed.length > 0) {
+    EventBus.getInstance().emit(EventBusEvent.settingsUpdated, 'graphics', changed);
+  }
+
+  return changed;
+}
+
+/**
+ * Set the time catalog ages are measured against (a historic catalog snapshot), or null for the wall clock. The
+ * catalog loader clears it on every reload, so set it after loading.
+ */
+export function setCatalogReferenceTime(time: Date | number | null): void {
+  const ms = time instanceof Date ? time.getTime() : time;
+
+  if (ms !== null && (typeof ms !== 'number' || !Number.isFinite(ms))) {
+    throw new RangeError(`setCatalogReferenceTime: time must be a valid Date, finite epoch milliseconds or null, got ${String(time)}`);
+  }
+  settingsManager.catalogReferenceTime = ms;
+}
+
+/**
+ * Replace a plugin's whole settings block with one saved earlier (scenario restore): `true`/`false` for a plugin
+ * whose block is just its on/off flag, or the saved object. Only blocks that exist can be restored; the object is
+ * copied. Whether the plugin is loaded does not change until the next start. Emits
+ * `settingsUpdated('plugin', ['plugins.<key>'])`.
+ */
+export function restorePluginSettings(configKey: keyof KeepTrackPluginsConfiguration & string, block: boolean | Readonly<Record<string, unknown>>): void {
+  const plugins = settingsManager.plugins as unknown as Record<string, unknown>;
+
+  if (!(configKey in plugins)) {
+    throw new RangeError(`Settings not changed: no plugin settings block "${configKey}"`);
+  }
+  if (typeof block !== 'boolean' && (typeof block !== 'object' || block === null || Array.isArray(block))) {
+    throw new RangeError(`Settings not changed: plugins.${configKey} must be a boolean or a settings object`);
+  }
+  plugins[configKey] = typeof block === 'boolean' ? block : { ...block };
+  EventBus.getInstance().emit(EventBusEvent.settingsUpdated, 'plugin', [`plugins.${configKey}`]);
+}

@@ -142,6 +142,8 @@ const slotNames_ = new Map<CameraType, Set<string>>();
 /** Mode requested by {@link activateCameraMode} for the main camera, by camera type. */
 const requested_ = new Map<CameraType, string>();
 const adapters_ = new WeakMap<Camera, Map<CameraType, ModeAdapter_>>();
+/** Cameras holding an adapter, by type, so the last dispose of a type can release them (held only while registered). */
+const boundCameras_ = new Map<CameraType, Set<Camera>>();
 
 /** The app's main camera (not the camera of the render pass in progress). */
 const appCamera_ = (): Camera | null => Container.getInstance().get<Camera | undefined>(Singletons.MainCamera) ?? null;
@@ -219,6 +221,13 @@ class ModeAdapter_ implements ICameraModeDelegate {
         adapters_.set(camera, byType);
       }
       byType.set(this.type_, this);
+      let cameras = boundCameras_.get(this.type_);
+
+      if (!cameras) {
+        cameras = new Set();
+        boundCameras_.set(this.type_, cameras);
+      }
+      cameras.add(camera);
     }
   }
 
@@ -512,8 +521,18 @@ export function registerCameraMode(definition: CameraModeDefinition): CameraRegi
       if (names.size === 0) {
         slotNames_.delete(cameraType);
         Camera.unregisterModeDelegateFactory(cameraType);
+        // No mode left for the type: deactivate and drop every camera's adapter, so hasModeDelegate() turns false and
+        // the V-cycle and multi-view stop offering the type.
+        for (const camera of boundCameras_.get(cameraType) ?? []) {
+          const adapter = adapters_.get(camera)?.get(cameraType);
+
+          adapter?.onExit(camera);
+          adapters_.get(camera)?.delete(cameraType);
+          camera.unregisterCameraModeDelegate(cameraType);
+        }
+        boundCameras_.delete(cameraType);
       }
-      // Cameras already holding an adapter run the deactivation on their next frame (afterUpdate sees the mode gone).
+      // Otherwise cameras holding an adapter run the deactivation on their next frame (afterUpdate sees the mode gone).
       if (wasActive) {
         const camera = mainCamera_();
 
@@ -544,8 +563,8 @@ export function activateCameraMode(name: string): void {
 }
 
 /**
- * Leave a mode on the main camera, switching to `fallback` (Earth view by default). No-op when the mode is not active
- * or requested. Throws on an unknown name or a fallback that is not a camera type.
+ * Leave a mode on the main camera, switching to `fallback` (Earth view by default). No-op when the mode is not active,
+ * requested, or about to activate as its type's default. Throws on an unknown name or a fallback that is not a camera type.
  */
 export function deactivateCameraMode(name: string, fallback: CameraType = CameraType.FIXED_TO_EARTH): void {
   const entry = modes_.get(name);
@@ -559,9 +578,11 @@ export function deactivateCameraMode(name: string, fallback: CameraType = Camera
   const type = entry.def.cameraType;
   const isRequested = requested_.get(type) === name;
   const isActive = getActiveCameraMode() === name;
+  // A camera that entered the type by a raw switch activates the default mode on its next frame: that counts too.
+  const isPending = !isRequested && !requested_.has(type) && defaultModeFor_(type) === name;
 
   requested_.delete(type);
-  if ((isRequested || isActive) && mainCamera_().cameraType === type) {
+  if ((isRequested || isActive || isPending) && mainCamera_().cameraType === type) {
     mainCamera_().cameraType = fallback;
   }
 }

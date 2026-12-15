@@ -171,7 +171,19 @@ describe('Plugin API 2.0 camera modes', () => {
     expect(onDeactivate).toHaveBeenCalledTimes(1);
     expect(camera.cameraType).toBe(CameraType.FIXED_TO_EARTH);
     expect(Camera.prototype.hasModeDelegate.call(new Camera(), CameraType.FLAT_MAP)).toBe(false);
+    // The camera that held the adapter drops it too, so the V-cycle stops offering the type
+    expect(camera.hasModeDelegate(CameraType.FLAT_MAP)).toBe(false);
     register({ name: 'test-dispose', cameraType: CameraType.FLAT_MAP, createHandler: () => ({}) });
+  });
+
+  it('deactivate leaves a default mode the camera entered by a raw switch before its first frame', () => {
+    register({ name: 'test-pending', cameraType: CameraType.FLAT_MAP, createHandler: () => ({}) });
+    camera.cameraType = CameraType.FLAT_MAP;
+    expect(getActiveCameraMode()).toBeNull();
+
+    deactivateCameraMode('test-pending');
+
+    expect(camera.cameraType).toBe(CameraType.FIXED_TO_EARTH);
   });
 
   it('routes wheel and drag to the handler', () => {

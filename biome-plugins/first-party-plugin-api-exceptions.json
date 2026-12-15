@@ -384,11 +384,6 @@
       "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
-      "file": "src/plugins-pro/keyboard-shortcuts/keyboard-shortcuts.ts",
-      "pattern": "^(?:@app/keeptrack)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/launchpad/launchpad-helpers.ts",
       "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
       "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
@@ -564,11 +559,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/qa-state/qa-state.ts",
-      "pattern": "^(?:@app/keeptrack)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/reports-pro/reports-pro.ts",
       "pattern": "^(?:../breakup-analysis-pro/breakup-brief-export)$",
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin); to move to shared/ or PluginApiMap in the v15 review (#671)"
@@ -582,16 +572,6 @@
       "file": "src/plugins-pro/sat-info-box-doppler/doppler-pass-table.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
-      "pattern": "^(?:@app/keeptrack)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
-      "file": "src/plugins-pro/sat-info-box-mission/sat-info-box-mission.ts",
-      "pattern": "^(?:@app/keeptrack)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
       "file": "src/plugins-pro/sat-info-box-sponsor/sat-info-box-sponsor.ts",
@@ -792,11 +772,6 @@
       "file": "src/plugins-pro/transit-finder/transitFinderWorker.ts",
       "pattern": "^@app/engine/utils/transforms$",
       "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
-    },
-    {
-      "file": "src/plugins-pro/scenario-management-pro/scenario-management-pro.ts",
-      "pattern": "^@app/app/data/catalog-loader$",
-      "reason": "Dynamic import mocked by scenario-management-pro-load.test.ts (vi.mock); the facade re-export would bypass the mock"
     }
   ],
   "ossPairs": {

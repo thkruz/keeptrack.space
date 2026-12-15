@@ -53,6 +53,7 @@
     "lint:fix": "biome check --write ./src",
     "check:engine-boundary": "node scripts/check-engine-boundary.mjs",
     "check:plugin-api-boundary": "node scripts/check-plugin-api-boundary.mjs",
+    "check:deps": "tsx scripts/gates/deps.ts --all --strict",
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
     "typecheck": "tsgo --noEmit -p tsconfig.build.json",

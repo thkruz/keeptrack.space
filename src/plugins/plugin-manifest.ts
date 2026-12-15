@@ -17,6 +17,13 @@ import type { PluginDescriptor } from './plugin-descriptor';
 import { externalPluginManifest } from './plugin-manifest.external.generated';
 import { satInfoBoxOrbitalConfigurationDefaults } from './sat-info-box-orbital/sat-info-box-orbital-settings';
 
+/** Pro content-pack loaders. Composition-root only: the app receives these instead of naming Pro modules (rule: nothing outside plugins-pro imports plugins-pro). Undefined in OSS builds. */
+export const solarSystemPackLoader = __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined;
+export const meshPackLoaders = {
+  hero: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/hero-meshes/hero-meshes') : undefined,
+  variants: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/variant-meshes/variant-meshes') : undefined,
+};
+
 export const pluginManifest: PluginDescriptor[] = [
   // ── Always-enabled infrastructure ──────────────────────────────────────────
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractImports, violates, type DepRule } from '../deps';
+import { extractImports, loadRules, loadTracked, violates, type DepRule } from '../deps';
 import { fingerprints, findDuplicates, jaccard } from '../dry';
 import { classify, lintTestSource } from '../test-lint';
 import { isChangedRange, parseDiff, rangesOverlap } from './changed';
@@ -152,6 +152,29 @@ describe('deps', () => {
     expect(violates(rule, 'src/engine/ootk/x.ts', 'src/plugins/p/p.ts')).toBe(false);
     expect(violates(rule, 'src/app/x.ts', 'src/plugins/p/p.ts')).toBe(false);
     expect(violates(rule, 'src/engine/x.ts', 'src/engine/y.ts')).toBe(false);
+  });
+
+  it('honours exact-file exceptions', () => {
+    const r: DepRule = { id: 'r', description: '', from: ['src/**'], exceptions: [{ from: 'src/main.ts', reason: 'root' }], to: ['src/plugins-pro/**'], confirmed: true };
+
+    expect(violates(r, 'src/main.ts', 'src/plugins-pro/a/a.ts')).toBe(false);
+    expect(violates(r, 'src/main2.ts', 'src/plugins-pro/a/a.ts')).toBe(true);
+  });
+
+  it('keeps every rule confirmed, every exception reasoned and every tracked edge exact', () => {
+    const rules = loadRules();
+
+    expect(rules.map((r) => r.confirmed)).toEqual([true, true, true]);
+    for (const e of rules.flatMap((r) => r.exceptions ?? [])) {
+      expect(e.from).not.toContain('*');
+      expect(e.reason.length).toBeGreaterThan(10);
+    }
+    for (const t of loadTracked()) {
+      expect(`${t.from}${t.to}`).not.toContain('*');
+      expect(rules.map((r) => r.id)).toContain(t.rule);
+      expect(t.reason.length).toBeGreaterThan(10);
+      expect(t.removal.length).toBeGreaterThan(10);
+    }
   });
 });
 

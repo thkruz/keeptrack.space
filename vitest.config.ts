@@ -134,6 +134,8 @@ export const baseConfig = defineConfig({
       'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
       'dist/**',
+      // build:lib output (prepublishOnly) holds compiled copies of test files.
+      'lib/**',
       'src/admin/**',
       'src/engine/ootk/**',
       // External plugin tests run in the plugin's own repo CI, not the host suite.

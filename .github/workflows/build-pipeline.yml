@@ -261,7 +261,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [oss, pro, celestrak, embed, epfl, offline]
+        profile: [oss, pro, embed, epfl, offline]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6

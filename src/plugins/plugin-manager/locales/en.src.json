@@ -75,7 +75,7 @@
         "multiView": "Multi-View,Multi View"
       },
       "loader": {
-        "proFailed": "The Pro version of the \"{plugin}\" plugin failed to load ({error}). {consequence} This build includes KeepTrack Pro, so the src/plugins-pro files may be missing, out of date, or unreachable. Learn more at {url}.",
+        "proFailed": "The Pro version of the \"{plugin}\" plugin failed to load ({error}). {consequence} Reload the page to try again. If it keeps failing, your Pro access may be missing or out of date. Learn more at {url}.",
         "consequenceFallback": "Loading the standard version instead.",
         "consequenceUnavailable": "This feature will be unavailable this session.",
         "downloadFailed": "The \"{plugin}\" plugin failed to download ({error}) and will be unavailable this session. This is usually a network interruption; reloading the page will retry it.",

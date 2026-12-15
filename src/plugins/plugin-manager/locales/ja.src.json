@@ -75,7 +75,7 @@
         "multiView": "マルチビュー,複数ビュー"
       },
       "loader": {
-        "proFailed": "プラグイン「{plugin}」のPro版を読み込めませんでした ({error})。{consequence} このビルドにはKeepTrack Proが含まれているため、src/plugins-pro のファイルが存在しない、古い、またはアクセスできない可能性があります。詳しくは {url} をご覧ください。",
+        "proFailed": "プラグイン「{plugin}」のPro版を読み込めませんでした ({error})。{consequence} ページを再読み込みして再試行してください。それでも失敗する場合は、Proのアクセス権が存在しないか、古くなっている可能性があります。詳しくは {url} をご覧ください。",
         "consequenceFallback": "代わりに標準版を読み込みます。",
         "consequenceUnavailable": "この機能は今回のセッションでは利用できません。",
         "downloadFailed": "プラグイン「{plugin}」をダウンロードできませんでした ({error})。今回のセッションでは利用できません。通常はネットワークの一時的な切断が原因です。ページを再読み込みすると再試行します。",

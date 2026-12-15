@@ -1,6 +1,7 @@
 {
   "name": "keeptrack.space",
   "version": "13.17.0",
+  "private": true,
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",
   "author": "Theodore Kruczek",
@@ -23,23 +24,12 @@
     "url": "https://github.com/thkruz/keeptrack.space/issues",
     "email": "theodore.kruczek@gmail.com"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "main": "lib/index.js",
-  "module": "lib/index.js",
-  "types": "lib/index.d.ts",
-  "files": [
-    "lib",
-    "lib/workers"
-  ],
   "scripts": {
     "setenv": "tsx ./build/set-env.ts",
     "prebuild": "tsx ./build/get-submodules.ts && tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts",
     "build": "tsx ./build/build-manager.ts production --skip-locales",
     "build:pro": "tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts && tsx ./build/build-manager.ts production --profile=pro --skip-locales",
     "build:coverage": "cross-env COVERAGE=1 pnpm run build:pro",
-    "build:celestrak": "tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts && tsx ./build/build-manager.ts production --profile=celestrak --skip-locales",
     "build:embed": "tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts && tsx ./build/build-manager.ts production --profile=embed --skip-locales",
     "build:companion": "tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts && tsx ./build/build-manager.ts production --profile=companion --skip-locales",
     "build:epfl": "tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts && tsx ./build/build-manager.ts production --profile=epfl --skip-locales",
@@ -61,7 +51,6 @@
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
     "check:load-budget": "node scripts/check-load-budget.mjs",
-    "build:lib": "tsgo -p tsconfig.library.json",
     "createtest": "tsx ./build/utils/create-test-file.ts",
     "pro": "tsx ./scripts/pro.ts",
     "missile:scenarios": "tsx --tsconfig scripts/missile-scenario/tsconfig.json scripts/missile-scenario/generate-scenarios.ts",
@@ -76,7 +65,6 @@
     "plugin:export-template": "tsx ./scripts/plugin/export-template.ts",
     "start": "tsx ./build/dev-server.ts --profile=oss",
     "start:pro": "tsx ./build/dev-server.ts --profile=pro",
-    "start:celestrak": "tsx ./build/dev-server.ts --profile=celestrak",
     "start:solar-system": "tsx ./build/dev-server.ts --profile=solar-system",
     "start:ci": "tsx ./build/dev-server.ts --static",
     "test": "node scripts/test/local-runner.mjs",
@@ -102,7 +90,6 @@
     "sonar": "pnpm run test:coverage && pnpm run sonar:scan",
     "test:watch": "vitest",
     "test:watchCoverage": "vitest --coverage",
-    "prepublishOnly": "pnpm run build:lib",
     "version": "tsx ./build/update-version-references.ts && git add README.md CITATION.cff",
     "release": "semantic-release",
     "release:dry": "semantic-release --dry-run --no-ci",

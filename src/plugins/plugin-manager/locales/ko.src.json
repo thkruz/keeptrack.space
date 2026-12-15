@@ -75,7 +75,7 @@
         "multiView": "멀티뷰,다중 보기"
       },
       "loader": {
-        "proFailed": "'{plugin}' 플러그인의 Pro 버전을 불러오지 못했습니다 ({error}). {consequence} 이 빌드에는 KeepTrack Pro가 포함되어 있으므로 src/plugins-pro 파일이 없거나 오래되었거나 접근할 수 없을 수 있습니다. 자세한 내용은 {url}에서 확인하세요.",
+        "proFailed": "'{plugin}' 플러그인의 Pro 버전을 불러오지 못했습니다 ({error}). {consequence} 페이지를 새로 고쳐 다시 시도하세요. 계속 실패하면 Pro 액세스 권한이 없거나 오래되었을 수 있습니다. 자세한 내용은 {url}에서 확인하세요.",
         "consequenceFallback": "대신 표준 버전을 불러옵니다.",
         "consequenceUnavailable": "이 기능은 이번 세션에서 사용할 수 없습니다.",
         "downloadFailed": "'{plugin}' 플러그인을 다운로드하지 못했습니다 ({error}). 이번 세션에서는 사용할 수 없습니다. 보통 네트워크 연결이 끊긴 경우이며, 페이지를 새로 고치면 다시 시도합니다.",

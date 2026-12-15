@@ -414,7 +414,7 @@ export class CoreSettings {
   /**
    * When true, the override's `plugins` map is treated as an exhaustive allowlist:
    * any plugin not listed (regardless of manifest default) is forced to enabled:false.
-   * Profiles like celestrak/embed should set this to true so new plugins added to the
+   * Profiles like embed should set this to true so new plugins added to the
    * manifest later don't leak into the deployment.
    */
   isStrictPluginList = false;

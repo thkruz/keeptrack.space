@@ -75,7 +75,7 @@
         "multiView": "Wiele widoków,Multiwidok"
       },
       "loader": {
-        "proFailed": "Nie udało się wczytać wersji Pro wtyczki „{plugin}” ({error}). {consequence} Ta kompilacja zawiera KeepTrack Pro, więc pliki src/plugins-pro mogą być brakujące, nieaktualne lub niedostępne. Więcej informacji na {url}.",
+        "proFailed": "Nie udało się wczytać wersji Pro wtyczki „{plugin}” ({error}). {consequence} Odśwież stronę i spróbuj ponownie. Jeśli problem się powtarza, Twój dostęp do wersji Pro może być brakujący lub nieaktualny. Więcej informacji na {url}.",
         "consequenceFallback": "Zamiast niej wczytywana jest wersja standardowa.",
         "consequenceUnavailable": "Ta funkcja będzie niedostępna w tej sesji.",
         "downloadFailed": "Nie udało się pobrać wtyczki „{plugin}” ({error}) i będzie ona niedostępna w tej sesji. Zwykle jest to przerwa w połączeniu sieciowym; ponowne wczytanie strony spróbuje ponownie.",

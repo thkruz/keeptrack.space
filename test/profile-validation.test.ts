@@ -80,7 +80,6 @@ describe('Profile configuration validation', () => {
   it('should find all expected profiles', () => {
     expect(profiles).toContain('oss');
     expect(profiles).toContain('pro');
-    expect(profiles).toContain('celestrak');
     expect(profiles).toContain('embed');
     expect(profiles).toContain('epfl');
     expect(profiles).toContain('offline');

@@ -4,7 +4,8 @@ import { Singletons } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { SettingsManager } from '@app/settings/settings';
+// The module instance the commands and the view use (setupStandardEnvironment replaces the global one).
+import { SettingsManager, settingsManager } from '@app/settings/settings';
 import {
   CameraType,
   getCamera,

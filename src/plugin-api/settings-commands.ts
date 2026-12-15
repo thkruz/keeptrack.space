@@ -9,6 +9,7 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
+import { settingsManager } from '@app/settings/settings';
 import {
   type BehaviorSettings,
   type CameraSettingsPatch,

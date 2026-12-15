@@ -9,12 +9,14 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
   showEl,
   showLoading,
+  stopCameraAutoPan,
   t7e,
 } from '@keeptrack/plugin-api';
 import { apiFetch } from '@keeptrack/plugin-api/catalog';
@@ -318,8 +320,8 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private eventClicked_(row: number) {
-    keepTrackApi.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
-    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+    jumpToTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
+    stopCameraAutoPan();
 
     const sat1 = this.collisionList_[row].SAT1.toString().padStart(5, '0');
     const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');

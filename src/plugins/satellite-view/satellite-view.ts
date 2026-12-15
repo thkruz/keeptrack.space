@@ -31,6 +31,7 @@ import {
   keepTrackApi,
   MenuMode,
   SoundNames,
+  setCameraMode,
   ToastMsgType,
   t7e,
   UtilityGroup,
@@ -102,7 +103,7 @@ export class SatelliteViewPlugin extends KeepTrackPlugin {
     }
 
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    keepTrackApi.getMainCamera().cameraType = CameraType.SATELLITE_FIRST_PERSON;
+    setCameraMode(CameraType.SATELLITE_FIRST_PERSON);
     this.setBottomIconToSelected();
   };
 }

@@ -1,6 +1,18 @@
 /* eslint-disable no-console */
 /* eslint-disable class-methods-use-this */
-import { CameraType, EventBus, EventBusEvent, errorManagerInstance, keepTrackApi, SatSelection, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  keepTrackApi,
+  resetCameraRotation,
+  SatSelection,
+  setCameraAutoRotate,
+  ToastMsgType,
+  t7e,
+  updateCameraSettings,
+} from '@keeptrack/plugin-api';
 import { Radians } from 'ootk';
 
 export class GamepadPlugin {
@@ -180,7 +192,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('X');
-    keepTrackApi.getMainCamera().autoRotate();
+    setCameraAutoRotate();
   }
 
   private btnY_() {
@@ -220,9 +232,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('Home');
-    keepTrackApi.getMainCamera().state.isPanReset = true;
-    keepTrackApi.getMainCamera().state.isLocalRotateReset = true;
-    keepTrackApi.getMainCamera().state.ftsRotateReset = true;
+    resetCameraRotation();
   }
 
   private btnXbox() {
@@ -243,30 +253,30 @@ export class GamepadPlugin {
 
   private btnDpadUp_() {
     console.log('D-Pad Up');
-    settingsManager.isAutoRotateD = false;
-    settingsManager.isAutoRotateU = !settingsManager.isAutoRotateU;
-    keepTrackApi.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateD: false });
+    updateCameraSettings({ isAutoRotateU: !settingsManager.isAutoRotateU });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadDown_() {
     console.log('D-Pad Down');
-    settingsManager.isAutoRotateU = false;
-    settingsManager.isAutoRotateD = !settingsManager.isAutoRotateD;
-    keepTrackApi.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateU: false });
+    updateCameraSettings({ isAutoRotateD: !settingsManager.isAutoRotateD });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadLeft_() {
     console.log('D-Pad Left');
-    settingsManager.isAutoRotateR = false;
-    settingsManager.isAutoRotateL = !settingsManager.isAutoRotateL;
-    keepTrackApi.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateR: false });
+    updateCameraSettings({ isAutoRotateL: !settingsManager.isAutoRotateL });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadRight_() {
     console.log('Right');
-    settingsManager.isAutoRotateL = false;
-    settingsManager.isAutoRotateR = !settingsManager.isAutoRotateR;
-    keepTrackApi.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateL: false });
+    updateCameraSettings({ isAutoRotateR: !settingsManager.isAutoRotateR });
+    setCameraAutoRotate(true);
   }
 
   private updateZoom_(): void {
@@ -326,10 +336,8 @@ export class GamepadPlugin {
     const y = this.currentController.axes[1];
 
     if (x > this.deadzone || x < -this.deadzone || y > this.deadzone || y < -this.deadzone) {
-      keepTrackApi.getMainCamera().autoRotate(false);
+      setCameraAutoRotate(false);
       const drawManagerInstance = keepTrackApi.getRenderer();
-
-      settingsManager.lastGamepadMovement = Date.now();
 
       switch (keepTrackApi.getMainCamera().cameraType) {
         case CameraType.FIXED_TO_EARTH:
@@ -369,7 +377,7 @@ export class GamepadPlugin {
 
     keepTrackApi.getMainCamera().state.isLocalRotateOverride = false;
     if (y > this.deadzone || y < -this.deadzone || x > this.deadzone || x < -this.deadzone) {
-      keepTrackApi.getMainCamera().autoRotate(false);
+      setCameraAutoRotate(false);
       switch (keepTrackApi.getMainCamera().cameraType) {
         case CameraType.FIXED_TO_EARTH:
         case CameraType.FIXED_TO_SAT_LVLH:

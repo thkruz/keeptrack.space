@@ -5,10 +5,11 @@ import {
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
-  SettingsManager,
+  saveSettings,
   t7e,
   UI_THEME_IDS,
   type UiThemeId,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { applyTheme, isThemeId, nextTheme, THEME_NIGHT_LIGHTS_GAIN } from './theme';
 
@@ -57,8 +58,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
     if (!isThemeId(theme)) {
       return;
     }
-    settingsManager.theme = theme;
-    SettingsManager.preserveSettings();
+    updateDisplaySettings({ theme: theme });
+    saveSettings();
     this.apply_(theme);
   }
 
@@ -96,7 +97,7 @@ export class ThemeSwitcher extends KeepTrackPlugin {
   private apply_(theme: UiThemeId): void {
     applyTheme(theme);
     // Runtime only (never saved): the renderer multiplies earthNightBrightness by it.
-    settingsManager.themeNightLightsGain = THEME_NIGHT_LIGHTS_GAIN[theme];
+    updateDisplaySettings({ themeNightLightsGain: THEME_NIGHT_LIGHTS_GAIN[theme] });
     if (this.itemHandle_) {
       this.syncItem_(this.itemHandle_);
     }

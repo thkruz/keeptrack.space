@@ -11,6 +11,7 @@ import {
   ToastMsgType,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import mapImage from '@public/img/icons/map.png';
 
@@ -101,8 +102,8 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
     const current = MODES.findIndex((m) => m.borders === settingsManager.isDrawPoliticalMap && m.labels === settingsManager.isDrawPoliticalLabels);
     const next = MODES[(current + 1) % MODES.length];
 
-    settingsManager.isDrawPoliticalMap = next.borders;
-    settingsManager.isDrawPoliticalLabels = next.labels;
+    updateDisplaySettings({ isDrawPoliticalMap: next.borders });
+    updateDisplaySettings({ isDrawPoliticalLabels: next.labels });
 
     this.syncIconState();
     keepTrackApi.getSoundManager()?.play(next.borders || next.labels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
@@ -110,14 +111,14 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
   }
 
   toggleBorders(): void {
-    settingsManager.isDrawPoliticalMap = !settingsManager.isDrawPoliticalMap;
+    updateDisplaySettings({ isDrawPoliticalMap: !settingsManager.isDrawPoliticalMap });
     this.syncIconState();
     keepTrackApi.getSoundManager()?.play(settingsManager.isDrawPoliticalMap ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
   }
 
   /** Country name labels are independent of the border overlay so either can be shown alone. */
   toggleCountryLabels(): void {
-    settingsManager.isDrawPoliticalLabels = !settingsManager.isDrawPoliticalLabels;
+    updateDisplaySettings({ isDrawPoliticalLabels: !settingsManager.isDrawPoliticalLabels });
     this.syncIconState();
     keepTrackApi.getSoundManager()?.play(settingsManager.isDrawPoliticalLabels ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
   }

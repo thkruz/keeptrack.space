@@ -20,9 +20,12 @@ import {
   keepTrackApi,
   MenuMode,
   OrbitalSettings,
-  SettingsManager,
   SoundNames,
+  saveSettings,
   t7e,
+  updateDisplaySettings,
+  updateGraphicsSettings,
+  updateSetting,
 } from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
@@ -207,7 +210,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
     this.runBatched_(() => {
       applyQualityLevel(level, this.allControls_());
-      settingsManager.graphicsQuality = level;
+      updateGraphicsSettings({ graphicsQuality: level });
       this.isAutoReduced_ = false;
       this.persist_();
       this.refresh_();
@@ -264,7 +267,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         0.05,
         () => settingsManager.orbitEclipseAlpha,
         (next) => {
-          settingsManager.orbitEclipseAlpha = next;
+          updateDisplaySettings({ orbitEclipseAlpha: next });
           keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged();
         }
       ),
@@ -275,7 +278,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         0.05,
         () => settingsManager.orbitFadeFactor,
         (next) => {
-          settingsManager.orbitFadeFactor = next;
+          updateDisplaySettings({ orbitFadeFactor: next });
           keepTrackApi.getOrbitManager()?.orbitFadeSettingChanged();
         }
       ),
@@ -353,7 +356,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
     if (this.isPersistPending_) {
       this.isPersistPending_ = false;
-      SettingsManager.preserveSettings();
+      saveSettings();
     }
     if (this.isRefreshPending_) {
       this.isRefreshPending_ = false;
@@ -368,7 +371,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
       return;
     }
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 
   /** Re-render every settings menu now, or once at the end of the current batch. */
@@ -400,7 +403,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       quality: opts.quality,
       get: () => settingsManager[key],
       set: (next: boolean) => {
-        settingsManager[key] = next;
+        updateSetting(key, next);
         opts.apply?.(next);
         this.persist_();
       },

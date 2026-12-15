@@ -20,8 +20,10 @@ import {
   MenuMode,
   refreshMaterialSelect,
   showLoading,
+  stopCameraAutoPan,
   ToastMsgType,
   t7e,
+  updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import { CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -508,7 +510,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     const priorSearchLimit = settingsManager.searchLimit;
 
     if (breakupCount > settingsManager.searchLimit) {
-      settingsManager.searchLimit = breakupCount;
+      updateSearchSettings({ searchLimit: breakupCount });
     }
 
     this.lastBreakup_ = {
@@ -543,7 +545,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
       return;
     }
 
-    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+    stopCameraAutoPan();
 
     // The breakup happens at the parent's exact position/velocity at the current sim
     // time. The catalog-facing orchestration lives in runBreakup so other plugins
@@ -593,7 +595,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
 
     clearBreakupPieces(pieceIds);
 
-    settingsManager.searchLimit = priorSearchLimit;
+    updateSearchSettings({ searchLimit: priorSearchLimit });
     this.lastBreakup_ = null;
     this.updateClearButton_();
 

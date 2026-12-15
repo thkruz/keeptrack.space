@@ -8,6 +8,7 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -561,10 +562,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
       // If the mouse is over a pass change the sensor
       if (drawEvent(mouseX, mouseY)) {
-        const timeManagerInstance = keepTrackApi.getTimeManager();
-
-        timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
-        timeManagerInstance.calculateSimulationTime();
+        jumpToTime(new Date(passStart).getTime());
         SatSelection.getInstance().select(satellitePass.satellite.id);
       }
     });
@@ -703,8 +701,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      settingsManager.mapWidth = settingsManager.mapHeight * 2;
-      timelineMenuDOM.style.width = `${settingsManager.mapWidth}px`;
+      timelineMenuDOM.style.width = `${settingsManager.mapHeight * 2}px`;
 
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;

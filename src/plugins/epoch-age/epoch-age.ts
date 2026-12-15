@@ -7,9 +7,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
-  SettingsManager,
+  saveSettings,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
@@ -70,8 +71,8 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
           helpText: t7e('plugins.EpochAge.settings.showEpochAge.helpText'),
           get: () => settingsManager.isShowEpochAge,
           set: (next: boolean) => {
-            settingsManager.isShowEpochAge = next;
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ isShowEpochAge: next });
+            saveSettings();
             this.refresh();
           },
         },

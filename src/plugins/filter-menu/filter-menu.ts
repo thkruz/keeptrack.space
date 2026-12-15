@@ -16,6 +16,8 @@ import {
   showEl,
   TOP_RIGHT_NAV_ID,
   t7e,
+  updateDisplaySettings,
+  updateFilterSettings,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
@@ -416,7 +418,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const persistence = PersistenceManager.getInstance();
 
     for (const [key, storageKey] of Object.entries(FILTER_STORAGE_MAP)) {
-      settingsManager.filter[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
+      updateFilterSettings({ [key]: persistence.checkIfEnabled(storageKey, settingsManager.filter[key]) });
     }
   }
 
@@ -445,7 +447,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
    * sync. Unconditional - used for load/reset seeding.
    */
   private writeFilterValue_(filterId: string, checked: boolean): void {
-    settingsManager.filter[filterId] = checked;
+    updateFilterSettings({ [filterId]: checked });
 
     const checkbox = getEl(`filter-${filterId}`, true) as HTMLInputElement | null;
 
@@ -455,9 +457,9 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
 
     // Bridge ground-site toggles to existing settings flags.
     if (filterId === 'groundSensors') {
-      settingsManager.isDisableSensors = !checked;
+      updateDisplaySettings({ isDisableSensors: !checked });
     } else if (filterId === 'launchFacilities') {
-      settingsManager.isDisableLaunchSites = !checked;
+      updateDisplaySettings({ isDisableLaunchSites: !checked });
     }
   }
 

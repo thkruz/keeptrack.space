@@ -13,14 +13,17 @@ import {
   type IKeyboardShortcut,
   type ISideMenuConfig,
   initSideMenuTabs,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
+  lookAtLatLon,
   MenuMode,
   SatSelection,
   settingsManager,
   showEl,
   showLoading,
   showLoadingSticky,
+  stopCameraAutoPan,
   ToastMsgType,
   t7e,
   updateSideMenuTabIndicator,
@@ -721,12 +724,12 @@ export class Reentries extends KeepTrackPlugin {
       )
     );
 
-    keepTrackApi.getTimeManager().changeSimulationTime(decayEpoch.getTime());
-    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+    jumpToTime(decayEpoch.getTime());
+    stopCameraAutoPan();
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
 
     if (this.isFlyToCorridor_) {
-      this.flyToCorridor_(this.tipList_[row], decayEpoch, sat.id);
+      this.flyToCorridor_(this.tipList_[row], sat.id);
 
       return;
     }
@@ -743,11 +746,9 @@ export class Reentries extends KeepTrackPlugin {
    * without the camera recentring on it, so the camera looks at the ground
    * point on the globe rather than chasing the decaying satellite.
    */
-  private flyToCorridor_(tip: TipMsg, decayEpoch: Date, satId: number): void {
+  private flyToCorridor_(tip: TipMsg, satId: number): void {
     const lat = <Degrees>Reentries.parseLat_(tip.LAT);
     const lon = <Degrees>Reentries.parseLon_(tip.LON);
-    const camera = keepTrackApi.getMainCamera();
-
     /*
      * Select on the next cruncher update, like the follow path: right after the time jump the
      * object has no propagated position yet and selectSat would refuse it.
@@ -761,7 +762,7 @@ export class Reentries extends KeepTrackPlugin {
      * camera at a stale corridor position.
      */
     requestAnimationFrame(() => {
-      camera.lookAtLatLon(lat, lon, 0, decayEpoch);
+      lookAtLatLon(lat, lon, 0);
     });
   }
 

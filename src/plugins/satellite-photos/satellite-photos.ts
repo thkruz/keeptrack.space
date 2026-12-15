@@ -15,9 +15,11 @@ import {
   MenuMode,
   openColorbox,
   SatSelection,
-  settingsManager,
+  setCameraOrientation,
+  setCameraZoom,
   ToastMsgType,
   t7e,
+  updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
 import { lat2pitch, lon2yaw } from '@keeptrack/plugin-api/analysis';
 import satellitePng from '@public/img/icons/satellite.png';
@@ -192,7 +194,6 @@ export class SatellitePhotos extends KeepTrackPlugin {
   private loadSource_(source: ImagerySource, bustCache = false): void {
     const timeManager = keepTrackApi.getTimeManager();
     const uiManager = keepTrackApi.getUiManager();
-    const camera = keepTrackApi.getMainCamera();
     const result = source.buildImage(timeManager.simulationTimeObj, Date.now());
 
     this.lastSource_ = source;
@@ -205,9 +206,9 @@ export class SatellitePhotos extends KeepTrackPlugin {
     }
 
     if (result.snap) {
-      camera.camSnap(lat2pitch(result.snap.lat), lon2yaw(result.snap.lon, timeManager.simulationTimeObj));
+      setCameraOrientation(lat2pitch(result.snap.lat), lon2yaw(result.snap.lon, timeManager.simulationTimeObj));
     }
-    camera.changeZoom(0.7);
+    setCameraZoom(0.7);
 
     if (result.isFuture) {
       uiManager.toast(t7e('plugins.SatellitePhotos.errorMsgs.FuturePictures' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
@@ -226,9 +227,9 @@ export class SatellitePhotos extends KeepTrackPlugin {
   }
 
   private static openImage_(url: string, title: string, imageErrorMessage: string): void {
-    settingsManager.isPreventColorboxClose = true;
+    updateBehaviorSettings({ isPreventColorboxClose: true });
     setTimeout(() => {
-      settingsManager.isPreventColorboxClose = false;
+      updateBehaviorSettings({ isPreventColorboxClose: false });
     }, 2000);
 
     openColorbox(url, { title, image: true, imageErrorMessage });

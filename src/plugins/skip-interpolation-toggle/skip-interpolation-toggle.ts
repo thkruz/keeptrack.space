@@ -6,9 +6,9 @@ import {
   keepTrackApi,
   MenuMode,
   SoundNames,
-  settingsManager,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import toasterPng from '@public/img/icons/toaster.png';
 
@@ -45,11 +45,11 @@ export class SkipInterpolationToggle extends KeepTrackPlugin {
   onBottomIconClick(): void {
     if (this.isMenuButtonActive) {
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-      settingsManager.isSkipTleInterpolation = true;
+      updateDisplaySettings({ isSkipTleInterpolation: true });
       this.setBottomIconToSelected();
     } else {
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-      settingsManager.isSkipTleInterpolation = false;
+      updateDisplaySettings({ isSkipTleInterpolation: false });
       this.setBottomIconToUnselected();
     }
   }

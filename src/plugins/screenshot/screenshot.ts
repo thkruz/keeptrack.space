@@ -38,6 +38,7 @@ import {
   MenuMode,
   SatSelection,
   t7e,
+  updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
 import cameraPng from '@public/img/icons/camera.png';
 
@@ -133,16 +134,16 @@ export class Screenshot extends KeepTrackPlugin {
   saveHiResPhoto = (resolution: string) => {
     switch (resolution) {
       case 'hd':
-        settingsManager.hiResWidth = 1920;
-        settingsManager.hiResHeight = 1080;
+        updateGraphicsSettings({ hiResWidth: 1920 });
+        updateGraphicsSettings({ hiResHeight: 1080 });
         break;
       case '4k':
-        settingsManager.hiResWidth = 3840;
-        settingsManager.hiResHeight = 2160;
+        updateGraphicsSettings({ hiResWidth: 3840 });
+        updateGraphicsSettings({ hiResHeight: 2160 });
         break;
       case '8k':
-        settingsManager.hiResWidth = 7680;
-        settingsManager.hiResHeight = 4320;
+        updateGraphicsSettings({ hiResWidth: 7680 });
+        updateGraphicsSettings({ hiResHeight: 4320 });
         break;
       default:
         break;

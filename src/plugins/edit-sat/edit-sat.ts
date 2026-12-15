@@ -18,7 +18,9 @@ import {
   type RmbMenuContext,
   SatSelection,
   SoundNames,
+  setCameraZoom,
   showLoading,
+  stopCameraAutoPan,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -442,7 +444,7 @@ export class EditSat extends KeepTrackPlugin {
 
       const mainsat = obj as Satellite;
 
-      keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+      stopCameraAutoPan();
 
       const result = reEpochToNow(mainsat);
 
@@ -525,7 +527,7 @@ export class EditSat extends KeepTrackPlugin {
     }
 
     this.orbitPreview_.clear();
-    keepTrackApi.getMainCamera().state.zoomTarget = pickZoomForApogee(sat.apogee);
+    setCameraZoom(pickZoomForApogee(sat.apogee));
     this.populateFormFields_(sat);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
   }

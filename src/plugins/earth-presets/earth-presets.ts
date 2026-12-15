@@ -9,6 +9,8 @@ import {
   keepTrackApi,
   type RmbMenuContext,
   t7e,
+  updateDisplaySettings,
+  updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
 import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -37,22 +39,28 @@ interface EarthPresetDef {
   apply: () => void;
 }
 
-const LOOK_FLAGS_ = ['isDrawCloudsMap', 'isDrawBumpMap', 'isDrawSpecMap', 'isEarthGrayScale', 'isDrawPoliticalMap', 'isDrawAtmosphere', 'isEarthAmbientLighting'] as const;
-
 function applyLook_(look: EarthPresetLook): void {
   // A texture that fails to start loading must not abort the rest of the switch (flags, night, saved id).
   try {
     keepTrackApi.getScene().earth.changeEarthTextureStyle(look.texture);
   } catch (e) {
     errorManagerInstance.log('EarthPresets: texture change failed, applying the rest of the look', e);
-    settingsManager.earthTextureStyle = look.texture;
-  }
-  for (const flag of LOOK_FLAGS_) {
-    (settingsManager as unknown as Record<string, unknown>)[flag] = look[flag];
+    updateGraphicsSettings({ earthTextureStyle: look.texture });
   }
   // The Night toggle (when loaded) hears earthLookApplied and brings its icon and the saved setting in step.
-  settingsManager.isDrawNightAsDay = look.isNight;
+  updateDisplaySettings({
+    isDrawCloudsMap: look.isDrawCloudsMap,
+    isDrawBumpMap: look.isDrawBumpMap,
+    isDrawSpecMap: look.isDrawSpecMap,
+    isEarthGrayScale: look.isEarthGrayScale,
+    isDrawPoliticalMap: look.isDrawPoliticalMap,
+    isDrawAtmosphere: look.isDrawAtmosphere,
+    isEarthAmbientLighting: look.isEarthAmbientLighting,
+    isDrawNightAsDay: look.isNight,
+  });
 }
+
+const LOOK_FLAGS_ = ['isDrawCloudsMap', 'isDrawBumpMap', 'isDrawSpecMap', 'isEarthGrayScale', 'isDrawPoliticalMap', 'isDrawAtmosphere', 'isEarthAmbientLighting'] as const;
 
 function isLookActive_(look: EarthPresetLook): boolean {
   return (

@@ -10,6 +10,7 @@ import {
   keepTrackApi,
   setInnerHtml,
   settingsManager,
+  syncSimulationClock,
   t7e,
 } from '@keeptrack/plugin-api';
 import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
@@ -340,8 +341,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     // Refresh the sim time first: the copy below must be the clock the header shows, not the last drawn frame's.
-    timeManagerInstance.calculateSimulationTime();
-    timeManagerInstance.synchronize();
+    syncSimulationClock();
     const simulationDateObj = new Date(timeManagerInstance.simulationTimeObj);
 
     this.updateDateTime(simulationDateObj);

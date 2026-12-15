@@ -10,7 +10,12 @@ import {
   keepTrackApi,
   MenuMode,
   SoundNames,
+  setCameraAutoRotate,
   t7e,
+  updateCameraSettings,
+  updateDisplaySettings,
+  updateObjectColors,
+  updateSetting,
 } from '@keeptrack/plugin-api';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
@@ -235,7 +240,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
       // Reflect the clamped/sanitized value so the user never sees a stale or invalid entry.
       input.value = value.toString();
-      settingsManager[cfg.flag] = value;
+      updateSetting(cfg.flag, value);
     });
   }
 
@@ -245,7 +250,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       const checkbox = getEl(toggle.id) as HTMLInputElement | null;
 
       if (checkbox) {
-        settingsManager[toggle.flag] = checkbox.checked;
+        updateSetting(toggle.flag, checkbox.checked);
       }
     });
   }
@@ -261,11 +266,11 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
     if (isHide) {
       if (settingsManager.selectedColor[3] !== 0) {
-        settingsManager.selectedColorFallback = settingsManager.selectedColor;
-        settingsManager.selectedColor = [0, 0, 0, 0];
+        updateObjectColors({ selectedColorFallback: settingsManager.selectedColor });
+        updateObjectColors({ selectedColor: [0, 0, 0, 0] });
       }
     } else if (isToggleChanged) {
-      settingsManager.selectedColor = settingsManager.selectedColorFallback;
+      updateObjectColors({ selectedColor: settingsManager.selectedColorFallback });
     }
   }
 
@@ -274,7 +279,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
     const scene = keepTrackApi.getScene();
 
     if (elementId === 'video-director-blackEarth') {
-      settingsManager.isBlackEarth = (getEl('video-director-blackEarth') as HTMLInputElement).checked;
+      updateDisplaySettings({ isBlackEarth: (getEl('video-director-blackEarth') as HTMLInputElement).checked });
       scene?.earth?.init?.();
     }
 
@@ -283,7 +288,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
   private applyMilkyWay_(elementId: string, scene: ReturnType<typeof ServiceLocator.getScene>): void {
     if (elementId === 'video-director-milkyWay') {
-      settingsManager.isDrawMilkyWay = (getEl('video-director-milkyWay') as HTMLInputElement).checked;
+      updateDisplaySettings({ isDrawMilkyWay: (getEl('video-director-milkyWay') as HTMLInputElement).checked });
       scene?.skybox?.init?.(keepTrackApi.getRenderer()?.gl);
     }
   }
@@ -297,7 +302,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
     if (willStart && !this.hasRotateDirection_()) {
       // Default to rotate-left so "Start" always produces visible motion.
-      settingsManager.isAutoRotateL = true;
+      updateCameraSettings({ isAutoRotateL: true });
       const rotateL = getEl('video-director-rotateL') as HTMLInputElement | null;
 
       if (rotateL) {
@@ -305,7 +310,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       }
     }
 
-    camera.autoRotate(willStart);
+    setCameraAutoRotate(willStart);
     // Starting may replace a zero rotate speed with the camera's own; show the value in use.
     this.syncRotateSpeedField_();
     this.updateRotateButtonLabel_(willStart);

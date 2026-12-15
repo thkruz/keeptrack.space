@@ -8,10 +8,11 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  SettingsManager,
   SoundNames,
+  saveSettings,
   t7e,
   UtilityGroup,
+  updateObjectColors,
 } from '@keeptrack/plugin-api';
 import { GroupType } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -92,7 +93,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
   hideOtherSats(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    settingsManager.colors.transparent = [...HideOtherSatellitesPlugin.HIDDEN_COLOR];
+    updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.HIDDEN_COLOR] } });
     this.saveState_(true);
     this.groupSelectedObjects_();
     this.applyColorChange_();
@@ -101,7 +102,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
   showOtherSats(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-    settingsManager.colors.transparent = [...HideOtherSatellitesPlugin.DIM_COLOR];
+    updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.DIM_COLOR] } });
     this.saveState_(false);
     this.undoGroup_();
     this.applyColorChange_();
@@ -185,9 +186,9 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
     }
 
     if (saved === 'true') {
-      colors.transparent = [...HideOtherSatellitesPlugin.HIDDEN_COLOR];
+      updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.HIDDEN_COLOR] } });
     } else if (saved === 'false' && colors.transparent?.[3] === 0) {
-      colors.transparent = [...HideOtherSatellitesPlugin.DIM_COLOR];
+      updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.DIM_COLOR] } });
     }
 
     if (colors.transparent?.[3] === 0) {
@@ -203,7 +204,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
   private applyColorChange_(): void {
     this.recolor_();
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 
   private recolor_(): void {

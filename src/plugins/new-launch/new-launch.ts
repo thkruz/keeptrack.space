@@ -15,12 +15,14 @@ import {
   type IKeyboardShortcut,
   type IScenarioCapable,
   initMaterialSelects,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
   SoundNames,
   showLoadingSticky,
+  stopCameraAutoPan,
   TimeManager,
   ToastMsgType,
   t7e,
@@ -617,11 +619,11 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
 
     const cacheStaticOffset = timeManagerInstance.staticOffset; // Cache the current static offset
 
-    timeManagerInstance.changeSimulationTime(launchTime.getTime());
+    jumpToTime(launchTime.getTime());
 
     colorSchemeManagerInstance.calculateColorBuffers(true);
 
-    keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+    stopCameraAutoPan();
 
     const simulationTimeObj = timeManagerInstance.simulationTimeObj;
 
@@ -634,7 +636,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
       this.toastTleFailure_(tle1, tle2, eMsg);
 
       // We have to change the time for the TLE creation, but it failed, so revert it.
-      timeManagerInstance.changeStaticOffset(cacheStaticOffset);
+      jumpToTime(Date.now() + cacheStaticOffset);
       this.isDoingCalculations_ = false;
       hideLoading();
 

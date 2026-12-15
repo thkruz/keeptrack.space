@@ -10,6 +10,7 @@ import {
   type IHelpConfig,
   type ISideMenuConfig,
   i18next,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -18,6 +19,7 @@ import {
   showLoading,
   ToastMsgType,
   t7e,
+  updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
@@ -434,7 +436,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       if (this.priorSearchLimit_ === null) {
         this.priorSearchLimit_ = settingsManager.searchLimit;
       }
-      settingsManager.searchLimit = this.debrisResults_.length;
+      updateSearchSettings({ searchLimit: this.debrisResults_.length });
     }
 
     const sccNums = this.debrisResults_.map((s) => s.sccNum).join(',');
@@ -445,7 +447,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   /** Restore the search limit the plugin bumped in {@link filterDebrisOnGlobe_}. */
   private restoreSearchLimit_(): void {
     if (this.priorSearchLimit_ !== null) {
-      settingsManager.searchLimit = this.priorSearchLimit_;
+      updateSearchSettings({ searchLimit: this.priorSearchLimit_ });
       this.priorSearchLimit_ = null;
     }
   }
@@ -655,7 +657,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    keepTrackApi.getTimeManager().changeSimulationTime(targetMs);
+    jumpToTime(targetMs);
   }
 
   /** Select the parent object on the globe if it is present in the catalog. */

@@ -1,4 +1,4 @@
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, jumpToTime, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
 import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
 import { Satellite, Sun } from 'ootk';
@@ -286,15 +286,13 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
+    jumpToTime(newDate.getTime());
 
     // Notify other components of the time change
     EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
   }
 
   private sliderWithBounds(value: number) {
-    const timeManager = keepTrackApi.getTimeManager();
-
     const minPosition = this.scenario!.startTime as Date;
     const maxPosition = this.scenario!.endTime as Date;
     const differenceInMs = maxPosition.getTime() - minPosition.getTime();
@@ -305,7 +303,7 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
+    jumpToTime(newDate.getTime());
 
     // Notify other components of the time change
     EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);

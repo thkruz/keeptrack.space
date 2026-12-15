@@ -10,6 +10,8 @@ import {
   MenuMode,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
+  updateObjectColors,
 } from '@keeptrack/plugin-api';
 import { CatalogManager, GroupType } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -31,7 +33,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
       this.historyOfSatellitesPlay();
     } else {
       this.isTimeMachineRunning = false;
-      settingsManager.colors.transparent = orbitManagerInstance.tempTransColor;
+      updateObjectColors({ colors: { transparent: orbitManagerInstance.tempTransColor } });
       groupManagerInstance.clearSelect();
       colorSchemeManagerInstance.calculateColorBuffers(true); // force color recalc
       this.setBottomIconToUnselected();
@@ -67,7 +69,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
           helpText: t7e('plugins.TimeMachine.settings.disableToasts.helpText'),
           get: () => settingsManager.isDisableTimeMachineToasts,
           set: (next) => {
-            settingsManager.isDisableTimeMachineToasts = next;
+            updateDisplaySettings({ isDisableTimeMachineToasts: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_DISABLE_TIME_MACHINE_TOASTS, next.toString());
           },
         },
@@ -95,7 +97,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
     keepTrackApi.getOrbitManager().tempTransColor = settingsManager.colors.transparent;
-    settingsManager.colors.transparent = [0, 0, 0, 0];
+    updateObjectColors({ colors: { transparent: [0, 0, 0, 0] } });
     for (let yy = 0; yy <= 200; yy++) {
       let year = 57 + yy;
 
@@ -189,7 +191,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     if (!this.isMenuButtonActive) {
       return;
     }
-    settingsManager.colors.transparent = orbitManagerInstance.tempTransColor;
+    updateObjectColors({ colors: { transparent: orbitManagerInstance.tempTransColor } });
     this.isTimeMachineRunning = false;
     // A natural end must un-light the rail item too; keep any side menu the user opened meanwhile.
     this.setBottomIconToUnselected(false);

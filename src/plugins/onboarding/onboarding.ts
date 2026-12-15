@@ -19,6 +19,7 @@ import {
   ToastMsgType,
   toast,
   trackEvent,
+  updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
 import checkCirclePng from '@public/img/icons/check-circle.png';
 import type { User } from '@supabase/supabase-js';
@@ -136,7 +137,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
           label: l('settings.showOnFirstRun'),
           get: () => !settingsManager.isDisableOnboarding,
           set: (next: boolean) => {
-            settingsManager.isDisableOnboarding = !next;
+            updateBehaviorSettings({ isDisableOnboarding: !next });
           },
         },
         {

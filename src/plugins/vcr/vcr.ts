@@ -6,8 +6,10 @@ import {
   type ICommandPaletteCapable,
   type ICommandPaletteCommand,
   type IKeyboardShortcut,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
+  setTimeRate,
   TOP_NAV_WRAPPER_ID,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
@@ -132,7 +134,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
         keywords: [...keywords, 'now'],
         callback: () => {
           if (this.verifyTimeControl() && userActionGate.allowTime({ timeMs: Date.now() })) {
-            keepTrackApi.getTimeManager().changeSimulationTime(Date.now());
+            jumpToTime(Date.now());
           }
         },
       },
@@ -248,7 +250,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
     if (!userActionGate.allowTime({ rate: nextRate })) {
       return;
     }
-    timeManager.changePropRate(nextRate);
+    setTimeRate(nextRate);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
 
     this.updatePausePlayBtn_();
@@ -261,18 +263,16 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = keepTrackApi.getTimeManager();
-
     if (!userActionGate.allowTime({ rate: this.isRewinding ? 1 : -this.forwardRewindSpeed })) {
       return;
     }
     if (this.isRewinding) {
       this.stopRewind_();
-      timeManager.changePropRate(1);
+      setTimeRate(1);
       this.rewindBtn_?.classList.remove('bmenu-item-selected');
     } else {
       this.isRewinding = true;
-      timeManager.changePropRate(-this.forwardRewindSpeed);
+      setTimeRate(-this.forwardRewindSpeed);
       this.rewindBtn_?.classList.add('bmenu-item-selected');
     }
 
@@ -286,18 +286,16 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = keepTrackApi.getTimeManager();
-
     if (!userActionGate.allowTime({ rate: this.isFastForwarding ? 1 : this.forwardRewindSpeed })) {
       return;
     }
     if (this.isFastForwarding) {
       this.stopFastForward_();
-      timeManager.changePropRate(1);
+      setTimeRate(1);
       this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
     } else {
       this.isFastForwarding = true;
-      timeManager.changePropRate(this.forwardRewindSpeed);
+      setTimeRate(this.forwardRewindSpeed);
       this.fastForwardBtn_?.classList.add('bmenu-item-selected');
     }
 

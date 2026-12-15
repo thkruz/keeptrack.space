@@ -89,6 +89,19 @@ interface LangResult {
   pngBase64: string;
 }
 
+/**
+ * Installed Chromium browser (real GPU) when KEEPTRACK_USE_LOCAL_BROWSER=1. The bundled headless Chromium renders this
+ * app with SwiftShader at about 1 fps, which makes every menu screenshot wait about 30 s.
+ */
+const localBrowserPath = (): string | undefined =>
+  process.env.KEEPTRACK_USE_LOCAL_BROWSER === '1'
+    ? [
+        'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
+        'C:/Program Files/Google/Chrome/Application/chrome.exe',
+        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+      ].find((p) => fs.existsSync(p))
+    : undefined;
+
 const log = (msg: string): void => {
   // eslint-disable-next-line no-console
   console.log(msg);
@@ -837,7 +850,7 @@ const runSweep = async (parsed: ParsedArgs): Promise<void> => {
   let browser: Browser | null = null;
 
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: localBrowserPath() });
 
     for (const l of langs) {
       const t0 = Date.now();

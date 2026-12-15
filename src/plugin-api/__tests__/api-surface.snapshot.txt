@@ -11,6 +11,8 @@ ClickDragOptions type
 ColorInformation type
 ColorPick value
 DetailedSensor value
+Disposable type
+DisposableStore value
 DraggableBox value
 DraggableModal value
 EChartsData type
@@ -68,6 +70,7 @@ MenuMode value
 MissileParams type
 ModalConfirm value
 ModalInput value
+NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NotificationHistoryStore value
 OfflineIconBehavior value
@@ -78,6 +81,9 @@ PluginActionSubject type
 PluginApiMap type
 PluginConfiguration type
 PluginId type
+PluginInfo type
+PluginScope value
+PluginState type
 PluginStorage type
 RegisteredShortcut type
 RmbMenuContext type
@@ -163,7 +169,9 @@ getBrandLogo value
 getClass value
 getContainerRoot value
 getEl value
+getLoadedPlugins value
 getMaterialSelectItems value
+getPlugin value
 getPresetOpenGroups value
 getSatByNorad value
 getSelectedSat value
@@ -195,6 +203,7 @@ isProContentAllowed value
 isThisNode value
 jumpToTime value
 keepTrackApi value
+listPlugins value
 lookanglesRow type
 migrateLegacyBottomIconId value
 normalizePluginSearch value
@@ -232,6 +241,7 @@ slideOutLeft value
 stripUtf8Bom value
 syncMaterialSelect value
 t7e value
+toDisposable value
 toast value
 trackEvent value
 triggerSubmit value

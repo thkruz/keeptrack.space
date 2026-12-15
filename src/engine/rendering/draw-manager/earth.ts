@@ -21,6 +21,7 @@
  */
 
 import { CameraType } from '@app/engine/camera/camera-type';
+import type { Disposable } from '@app/engine/core/disposable';
 import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
@@ -966,8 +967,8 @@ export class Earth {
   }
 
   /** Add (or replace, by id) a layer drawn over the Earth surface each frame. */
-  registerSurfaceOverlay(overlay: EarthSurfaceOverlay): void {
-    this.surfaceOverlays_.register(overlay);
+  registerSurfaceOverlay(overlay: EarthSurfaceOverlay): Disposable {
+    return this.surfaceOverlays_.register(overlay);
   }
 
   unregisterSurfaceOverlay(id: string): boolean {

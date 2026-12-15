@@ -41,6 +41,36 @@ export class PluginRegistry {
    * Checks if a plugin with the given name is loaded
    * We use the id instead of the class name to avoid issues with minification
    */
+  /** Drops `plugin` from the registry without tearing it down. `KeepTrackPlugin.destroy()` calls this. */
+  static removePlugin(plugin: KeepTrackPlugin): void {
+    this.instance_.loadedPlugins = this.instance_.loadedPlugins.filter((p) => p !== plugin);
+  }
+
+  /**
+   * Host path for unloading one plugin: runs its `destroy()` (teardown hook, disposal scope, listeners, UI,
+   * shortcuts, feature providers) and removes it from the registry. Returns false when no plugin with `id` is
+   * loaded. Destroying an already destroyed plugin does nothing.
+   */
+  static destroyPlugin(id: string): boolean {
+    const plugin = this.instance_.loadedPlugins.find((p) => p.id === id);
+
+    if (!plugin) {
+      return false;
+    }
+    plugin.destroy();
+    // destroy() removes it; this also covers a subclass that overrode destroy() without calling super.
+    this.removePlugin(plugin);
+
+    return true;
+  }
+
+  /** Destroys every loaded plugin, last loaded first (dependents before their dependencies). */
+  static destroyAll(): void {
+    for (const plugin of [...this.instance_.loadedPlugins].reverse()) {
+      this.destroyPlugin(plugin.id);
+    }
+  }
+
   static checkIfLoaded(pluginName: string): boolean {
     return !!this.instance_.loadedPlugins.find((plugin) => plugin.id === pluginName);
   }

@@ -1,4 +1,5 @@
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
@@ -87,10 +88,18 @@ export abstract class UrlManager {
    * Lets a plugin add one `key=value` slice (already URL-safe) to the share URL, for example the Best Passes search.
    * The provider returns null when it has nothing to share. Registering the same function twice is a no-op.
    */
-  static registerShareParamProvider(provider: () => string | null): void {
+  static registerShareParamProvider(provider: () => string | null): Disposable {
     if (!UrlManager.shareParamProviders_.includes(provider)) {
       UrlManager.shareParamProviders_.push(provider);
     }
+
+    return toDisposable(() => {
+      const index = UrlManager.shareParamProviders_.indexOf(provider);
+
+      if (index >= 0) {
+        UrlManager.shareParamProviders_.splice(index, 1);
+      }
+    });
   }
 
   static {

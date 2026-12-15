@@ -193,6 +193,23 @@ export class FeatureProviders {
     };
   }
 
+  /**
+   * Undoes what one plugin's init set: every slot that init changed (`before` vs `after`) and that still holds the
+   * value init left there goes back to its `before` value. Slots another plugin replaced since are left alone.
+   * Used when the host destroys a plugin.
+   */
+  static release(before: FeatureProvidersSnapshot, after: FeatureProvidersSnapshot): void {
+    const now = FeatureProviders.snapshot();
+    const next = { ...now } as Record<keyof FeatureProvidersSnapshot, unknown>;
+
+    for (const key of Object.keys(now) as (keyof FeatureProvidersSnapshot)[]) {
+      if (after[key] !== before[key] && now[key] === after[key]) {
+        next[key] = before[key];
+      }
+    }
+    FeatureProviders.restore(next as unknown as FeatureProvidersSnapshot);
+  }
+
   /** Put every slot back to a {@link snapshot}. */
   static restore(snapshot: FeatureProvidersSnapshot): void {
     FeatureProviders.timeReplay_ = snapshot.timeReplay;

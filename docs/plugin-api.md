@@ -105,6 +105,29 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
 
+**Teardown and lifecycle:** `Disposable` (`{ dispose(): void }`, safe to call twice), `toDisposable(fn)`,
+`NOOP_DISPOSABLE`, `DisposableStore`, `PluginScope`. `EventBus.on` and `once` return a `Disposable`, and so does every
+public `register*` call on the facade (body providers, planet systems, context-menu groups, surface overlays, search alias
+sources, simulation cleaners, share-URL providers, camera mode delegates, shader providers, account merge hooks).
+`KeyboardShortcutRegistry.register` and `ModelResolver.registerModelPack` / `registerVariantPack` do not return one yet.
+
+Inside a plugin, register through `this.scope_` (a `PluginScope`): `this.scope_.on(event, cb)`, `once`,
+`listen(target, type, listener, options?)` for DOM listeners, `setTimeout`, `setInterval`, `requestAnimationFrame`, and
+`track(disposableOrFn)` for anything else. Override `protected onDestroy(): void` for teardown the scope cannot see
+(workers, charts, meshes, overlays). The host destroys a plugin by calling `plugin.destroy()`; it runs once (a second
+call does nothing), in this order: close the plugin's menus, `onDestroy()`, dispose the scope, remove every `EventBus`
+listener the plugin registered (registrations made during `init()` or from inside the plugin's own listeners are
+attributed to it even without the scope), remove its bottom icon, side menus, context menu, help and shortcuts, put back
+any feature-provider slot it set, and drop it from the registry. Each step runs even if an earlier one throws; errors
+are logged as warnings. A destroyed plugin cannot be initialised again (`isDestroyed` is `true`).
+
+**Reading the plugin list:** `listPlugins(): readonly PluginInfo[]` returns `{ id, name, version?, state }` for each
+loaded plugin, in load order (`state` is `'loaded'` or `'destroyed'` and stays current on an entry you keep).
+`getPlugin(id)` returns the plugin typed through `PluginApiMap`, or `undefined` when it is not loaded; with an id not in
+the map, pass the type: `getPlugin<MyPlugin>('MyPlugin')`. Prefer `requirePlugin_` / `optionalPlugin_` for your declared
+dependencies; use these for capability scans and diagnostics. `getLoadedPlugins()` returns the instances themselves
+(read-only array) for first-party scans such as "every plugin with `getCommandPaletteCommands`".
+
 **Errors/logging:** `errorManagerInstance`, `LogLevel`.
 
 **Persistence:** `createPluginStorage(configKey)` returns `getItem`/`setItem`/`removeItem`/`getJson`/`setJson`/
@@ -218,7 +241,7 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 
 Still present, no longer tagged as deprecated because they are not API deprecations: `settingsManager.fieldOfViewMax` / `fieldOfViewMin` (in use by the camera), `CatalogEntry.JCAT` (internal marker).
 
-Removed from `@keeptrack/plugin-api` in 2.0.0 (first-party only now, in `@keeptrack/plugin-api/internal`): `PluginRegistry`, `ServiceLocator`, and the `keepTrackApi` members `getPluginByName`, `getPluginList` and `unregisterAllPlugins`. Use `requirePlugin_` / `optionalPlugin_` for other plugins, `keepTrackApi.checkIfLoaded(id)` to test whether one is loaded, and the helpers or `keepTrackApi` getters instead of `ServiceLocator`.
+Removed from `@keeptrack/plugin-api` in 2.0.0 (first-party only now, in `@keeptrack/plugin-api/internal`): `PluginRegistry`, `ServiceLocator`, and the `keepTrackApi` members `getPluginByName`, `getPluginList` and `unregisterAllPlugins`. Use `requirePlugin_` / `optionalPlugin_` for other plugins, `getPlugin(id)` / `listPlugins()` to look one up or list them, `keepTrackApi.checkIfLoaded(id)` to test whether one is loaded, and the helpers or `keepTrackApi` getters instead of `ServiceLocator`.
 
 Still deprecated and kept in v14. Each has live callers and no behaviour-identical replacement, so it is removed in v15 at the earliest. What to use instead:
 

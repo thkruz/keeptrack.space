@@ -26,6 +26,7 @@ import { LineManager } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { setAnalyticsSink } from '@app/engine/utils/analytics';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { resetCameraModes } from '@app/plugin-api/camera-mode-reset';
 import { resetAppSettings } from '@test/environment/plugin-api-command-mocks';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -36,6 +37,8 @@ import { WebGLRenderer } from '../../src/engine/rendering/webgl-renderer';
 import { defaultSat, defaultSensor } from './apiMocks';
 
 export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlugin>[]) => {
+  // Plugins inited by the previous test registered camera modes that were never disposed
+  resetCameraModes();
   document.body.innerHTML = '<div id="keeptrack-root"></div>';
   const settingsManager = resetAppSettings(true);
 

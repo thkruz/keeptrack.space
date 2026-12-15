@@ -26,6 +26,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import type { Degrees, Milliseconds } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
+import { onCameraModeReset } from './camera-mode-reset';
 import type { RgbaColor } from './settings';
 
 /** Returned by the register functions: call `dispose()` to unregister (deactivates the mode if it is active). */
@@ -138,6 +139,8 @@ interface ModeEntry_ {
 }
 
 const modes_ = new Map<string, ModeEntry_>();
+/** Every registration not yet disposed (modes and input sources), for the test-environment reset. */
+const live_ = new Set<CameraRegistration>();
 const slotNames_ = new Map<CameraType, Set<string>>();
 /** Mode requested by {@link activateCameraMode} for the main camera, by camera type. */
 const requested_ = new Map<CameraType, string>();
@@ -435,8 +438,9 @@ class ModeAdapter_ implements ICameraModeDelegate {
   }
 
   draw(camera: Camera): void {
-    if (this.activeName_ !== null && camera.projectionMatrix !== this.frame_.projectionMatrix) {
-      // Hand the camera the frame's matrix once; the mode then updates it in place every frame.
+    // Engine-projected types keep the engine's perspective; only plugin-projected modes own the projection.
+    if (this.activeName_ !== null && PLUGIN_PROJECTED_.has(this.type_) && camera.projectionMatrix !== this.frame_.projectionMatrix) {
+      // Hand the camera the frame's matrix once per perspective rebuild; the mode updates it in place every frame.
       camera.projectionMatrix = this.frame_.projectionMatrix;
     }
   }
@@ -504,13 +508,13 @@ export function registerCameraMode(definition: CameraModeDefinition): CameraRegi
   }
 
   let isDisposed = false;
-
-  return {
+  const registration: CameraRegistration = {
     dispose: () => {
       if (isDisposed) {
         return;
       }
       isDisposed = true;
+      live_.delete(registration);
       const wasActive = getActiveCameraMode() === name;
 
       modes_.delete(name);
@@ -541,6 +545,10 @@ export function registerCameraMode(definition: CameraModeDefinition): CameraRegi
       }
     },
   };
+
+  live_.add(registration);
+
+  return registration;
 }
 
 /**
@@ -728,8 +736,9 @@ export function registerCameraInputSource(source: CameraInputSource): CameraRegi
     isLoopBound_ = true;
   }
 
-  return {
+  const registration: CameraRegistration = {
     dispose: () => {
+      live_.delete(registration);
       if (sources_.get(source.name) !== source) {
         return;
       }
@@ -740,4 +749,20 @@ export function registerCameraInputSource(source: CameraInputSource): CameraRegi
       }
     },
   };
+
+  live_.add(registration);
+
+  return registration;
 }
+
+onCameraModeReset(() => {
+  for (const registration of [...live_]) {
+    try {
+      registration.dispose();
+    } catch {
+      // A test may have replaced the camera or the event bus; the registry is cleared either way.
+    }
+  }
+  requested_.clear();
+  isLoopBound_ = false;
+});

@@ -139,6 +139,11 @@ describe('Plugin API 2.0 camera modes', () => {
     activateCameraMode('test-planetarium-a');
     frame(camera);
     expect(getActiveCameraMode()).toBe('test-planetarium-a');
+    // The engine keeps projecting engine-projected types: draw leaves the perspective matrix alone
+    const perspective = camera.projectionMatrix;
+
+    (camera as unknown as { getModeDelegate_(t: CameraType): { draw(c: Camera): void } }).getModeDelegate_(CameraType.PLANETARIUM).draw(camera);
+    expect(camera.projectionMatrix).toBe(perspective);
     activateCameraMode('test-planetarium-b');
     frame(camera);
     expect(getActiveCameraMode()).toBe('test-planetarium-b');

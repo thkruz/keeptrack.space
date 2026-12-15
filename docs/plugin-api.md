@@ -80,7 +80,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **Events:** `EventBus`, `EventBusEvent`, `EngineEventMap` (payload types).
 
 **Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, `checkIfLoaded`, manager getters), its type
-`KeepTrackApi`, and `settingsManager`. Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
+`KeepTrackApi`, and `settingsManager` (read-only, see "Settings, camera and time"). Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
 
@@ -151,6 +151,24 @@ has a top-level `import` or `export`; see the migration guide, "Using another pl
 
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
+
+## Settings, camera and time
+
+Plugins read these three through read-only views and change them through commands (plugin API 2.0.0):
+
+- `settingsManager` (or `settings`): `SettingsView`. Nested objects are read-only; `Set`, `Map` and `Date` values are
+  copies. Change settings with the group commands (`updateDisplaySettings`, `updateGraphicsSettings`,
+  `updateSearchSettings`, `updateCameraSettings`, `updateObserverSettings`, `updateBehaviorSettings`,
+  `updateFilterSettings`, `updateObjectColors`, `updateObjectSizeSettings`). A control whose key is chosen at runtime
+  uses `updateSetting(key, value)`, which accepts only `UpdatableSettingKey`.
+- `getCamera()` (and `keepTrackApi.getMainCamera()`): `CameraView`. Change it with `setCameraMode`, `setCameraZoom`,
+  `setCameraOrientation`, `lookAtLatLon` and the other camera commands; add a mode with `registerCameraMode`.
+- `getTime()` (and `keepTrackApi.getTimeManager()`): `TimeView`. Change it with `jumpToTime` (keeps play or pause),
+  `setTimeRate`, `pauseTime`, `resumeTime`.
+
+There is no generic setter. `test/type-tests/plugin-api/read-only-managers.ts` (run by `npm run typecheck`) fails if a
+write compiles, and `node scripts/check-plugin-api-boundary.mjs` fails on a deep import of the manager modules or on
+plugin code that uses the `settingsManager` global instead of the facade import.
 
 ## Versioning
 
@@ -234,6 +252,10 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | --- | --- |
 | `keepTrackApi.analytics` (and `keepTrackApi.analytics.track(event, params)`) | `trackEvent(event, params)` from `@keeptrack/plugin-api` (no-op until telemetry is initialized) |
 | `KeepTrackPlugin.singletonValue` | Nothing; the field was never read. Delete it from your plugin |
+| Writes to `settingsManager`, `keepTrackApi.getMainCamera()` and `keepTrackApi.getTimeManager()` | The command functions (`updateDisplaySettings`, `setCameraMode`, `jumpToTime`, ...); see "Settings, camera and time" below and the table in [plugin-api-migration.md](plugin-api-migration.md) |
+| `SettingsManager`, `TimeManager` (from `@keeptrack/plugin-api`), `Camera`, `ICameraModeDelegate` (from `/rendering`) | `SettingsView`, `TimeView`, `CameraView`; `registerCameraMode(definition)` for a camera mode |
+| `applyPersistedSetting(settings, key, value)` | `reloadPersistedSetting(key)` |
+| `TimeManager.currentEpoch(date)` | `getTleEpochFields(date)` |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` (the old value was already ignored) |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing; the renderer reallocates post-processing targets itself |
 | `BufferGeometry.lookAt()` | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` (and `vec3`) from `@keeptrack/plugin-api/rendering` (experimental). `Mesh` and `CustomMesh` are on that subpath; do not import `gl-matrix` directly |

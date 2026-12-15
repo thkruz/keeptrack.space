@@ -31,7 +31,7 @@ export interface BuildConfig {
   loadingScreenCssPath: string;
   wallpapersPath: string;
   isPro: boolean;
-  /** Build edition shown on the splash screen (e.g. 'oss', 'pro', 'celestrak', 'embed'). */
+  /** Build edition shown on the splash screen (e.g. 'oss', 'pro', 'embed'). */
   edition: string;
   /** Path to the env file for dotenv-webpack (relative to project root). Defaults to '.env'. */
   envFilePath: string;
@@ -146,7 +146,7 @@ export class ConfigManager {
 
     Object.assign(this.config, profileOverrides);
 
-    // CLI args override profile settings (e.g., "production --profile=celestrak")
+    // CLI args override profile settings (e.g., "production --profile=pro")
     if (this.cliMode_) {
       this.config.mode = this.cliMode_;
     }

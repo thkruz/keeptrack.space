@@ -75,7 +75,7 @@
         "multiView": "Mehrfachansicht,Mehrere Ansichten"
       },
       "loader": {
-        "proFailed": "Die Pro-Version des Plugins „{plugin}“ konnte nicht geladen werden ({error}). {consequence} Dieser Build enthält KeepTrack Pro, daher fehlen die Dateien in src/plugins-pro möglicherweise, sind veraltet oder nicht erreichbar. Mehr erfahren unter {url}.",
+        "proFailed": "Die Pro-Version des Plugins „{plugin}“ konnte nicht geladen werden ({error}). {consequence} Laden Sie die Seite neu; besteht das Problem weiterhin, fehlt Ihr Pro-Zugang möglicherweise oder ist veraltet. Mehr erfahren unter {url}.",
         "consequenceFallback": "Stattdessen wird die Standardversion geladen.",
         "consequenceUnavailable": "Diese Funktion ist in dieser Sitzung nicht verfügbar.",
         "downloadFailed": "Das Plugin „{plugin}“ konnte nicht heruntergeladen werden ({error}) und ist in dieser Sitzung nicht verfügbar. Meist liegt eine Netzwerkunterbrechung vor; ein Neuladen der Seite versucht es erneut.",

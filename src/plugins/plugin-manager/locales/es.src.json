@@ -75,7 +75,7 @@
         "multiView": "Vista múltiple,Multivista"
       },
       "loader": {
-        "proFailed": "No se pudo cargar la versión Pro del plugin \"{plugin}\" ({error}). {consequence} Esta compilación incluye KeepTrack Pro, por lo que los archivos de src/plugins-pro pueden faltar, estar desactualizados o no ser accesibles. Más información en {url}.",
+        "proFailed": "No se pudo cargar la versión Pro del plugin \"{plugin}\" ({error}). {consequence} Vuelva a cargar la página para intentarlo de nuevo. Si sigue fallando, es posible que falte su acceso Pro o que esté desactualizado. Más información en {url}.",
         "consequenceFallback": "Se cargará la versión estándar en su lugar.",
         "consequenceUnavailable": "Esta función no estará disponible en esta sesión.",
         "downloadFailed": "No se pudo descargar el plugin \"{plugin}\" ({error}) y no estará disponible en esta sesión. Suele deberse a una interrupción de la red; al recargar la página se volverá a intentar.",

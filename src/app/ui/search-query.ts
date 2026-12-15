@@ -1,3 +1,4 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SearchableFields } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
@@ -57,8 +58,15 @@ export type SearchAliasSource = () => ReadonlyMap<number, string>;
 let aliasSource_: SearchAliasSource | null = null;
 
 /** Register (or clear with null) the alias source consulted by the regular text search. */
-export function registerSearchAliasSource(source: SearchAliasSource | null): void {
+export function registerSearchAliasSource(source: SearchAliasSource | null): Disposable {
   aliasSource_ = source;
+
+  // Clears the slot only while it still holds this source.
+  return toDisposable(() => {
+    if (aliasSource_ === source) {
+      aliasSource_ = null;
+    }
+  });
 }
 
 /** The alias for an object id, or undefined when none is registered. */

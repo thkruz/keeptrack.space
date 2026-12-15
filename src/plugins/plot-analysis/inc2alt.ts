@@ -208,6 +208,11 @@ export class Inc2AltPlots extends KeepTrackPlugin {
   }
 
   /** Disposes the chart instance and its window resize listener. */
+  /** Plugin teardown (KeepTrackPlugin.destroy): releases the chart. */
+  protected override onDestroy(): void {
+    this.disposeChart_();
+  }
+
   protected disposeChart_(): void {
     if (this.resizeHandler_) {
       window.removeEventListener('resize', this.resizeHandler_);

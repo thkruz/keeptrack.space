@@ -58,12 +58,13 @@ export {
   /** Camera modes (`getMainCamera().cameraType`). */
   CameraType,
 } from '@app/engine/camera/camera-type';
+/** Feature provider registry. */
+export { type Disposable, DisposableStore, NOOP_DISPOSABLE, toDisposable } from '@app/engine/core/disposable';
 /** Settings shapes. */
 export type {
   /** Which object categories the filter menu shows (`settingsManager.filter`). */
   FilterPluginSettings,
 } from '@app/engine/core/engine-settings';
-/** Feature provider registry. */
 export { FeatureProviders } from '@app/engine/core/feature-providers';
 /** Selection and camera targets. */
 /** Id meaning no focus. */
@@ -211,6 +212,7 @@ export {
 } from '@app/engine/plugins/core/plugin-capabilities';
 /** Plugin dependencies by id: augment `PluginApiMap` to expose a plugin to `requirePlugin_` / `optionalPlugin_`. */
 export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
+export { PluginScope } from '@app/engine/plugins/plugin-scope';
 /** Top-menu plugin base class. */
 export {
   /** DOM id of the wrapper around the top nav items. */
@@ -470,6 +472,7 @@ export {
 } from './helpers';
 /** Namespaced per-plugin storage (documented in ./plugin-storage). */
 export { createPluginStorage, type PluginStorage } from './plugin-storage';
+export { getLoadedPlugins, getPlugin, listPlugins, type PluginInfo, type PluginState } from './plugins';
 /** Semver of this facade. A plugin declares the range it needs as `pluginApi` in keeptrack-plugin.json. */
 export { PLUGIN_API_VERSION } from './version';
 

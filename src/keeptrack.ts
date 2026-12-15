@@ -4,6 +4,7 @@ import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
 import { installRotationRecorder } from './engine/utils/rotation-recorder';
+import { meshPackLoaders, solarSystemPackLoader } from './plugins/plugin-manifest';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -381,13 +382,13 @@ theodore.kruczek at gmail dot com.
        * builds its whole side menu inside its own init(), so content contributed by a plugin
        * would race it. See registerSolarSystemContent().
        */
-      await registerSolarSystemContent(__IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined);
+      await registerSolarSystemContent(solarSystemPackLoader);
 
       /*
        * Same reasoning for satellite mesh packs: the ephemeris-import menus build their model
        * pickers inside their own init(), so the roster has to be complete first.
        */
-      await registerMeshPacks();
+      await registerMeshPacks(meshPackLoaders);
 
       // Selection is an app service, not a plugin feature: register it before any plugin can ask for a selection.
       SatSelection.getInstance().init();

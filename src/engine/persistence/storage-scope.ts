@@ -1,3 +1,4 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { StorageKey } from './storage-key';
 
 /**
@@ -217,8 +218,15 @@ const accountMergeHooks_ = new Map<StorageKey, AccountMergeFn>();
  * monotonic counters instead of letting a smaller count overwrite a larger one).
  * Pro plugins register domain-specific merges here at init.
  */
-export const registerAccountMergeHook = (key: StorageKey, merge: AccountMergeFn): void => {
+export const registerAccountMergeHook = (key: StorageKey, merge: AccountMergeFn): Disposable => {
   accountMergeHooks_.set(key, merge);
+
+  // Removes the hook while it is still the one registered for `key`.
+  return toDisposable(() => {
+    if (accountMergeHooks_.get(key) === merge) {
+      accountMergeHooks_.delete(key);
+    }
+  });
 };
 
 export const getAccountMergeHook = (key: StorageKey): AccountMergeFn | undefined => accountMergeHooks_.get(key);

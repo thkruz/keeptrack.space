@@ -12,8 +12,9 @@ import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
 import Module from 'module';
-import { FeatureProviders } from '../core/feature-providers';
+import { FeatureProviders, type FeatureProvidersSnapshot } from '../core/feature-providers';
 import { FocusTarget } from '../core/focus-target';
+import { KeyboardShortcutRegistry } from '../core/keyboard-shortcut-registry';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { bindShortcutTooltip, getPluginShortcutText } from '../core/shortcut-hints';
@@ -32,6 +33,7 @@ import { ContextMenuComponent } from './components/context-menu/context-menu-com
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
 import type { PluginApiMap, PluginId } from './plugin-api-map';
+import { PluginScope } from './plugin-scope';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
@@ -468,6 +470,117 @@ export abstract class KeepTrackPlugin {
     this.isMenuButtonActive = false;
   }
 
+  private scope__: PluginScope | null = null;
+  private isDestroyed_ = false;
+  private providersBeforeInit_: FeatureProvidersSnapshot | null = null;
+  private providersAfterInit_: FeatureProvidersSnapshot | null = null;
+
+  /**
+   * This plugin's disposal scope. Event subscriptions, DOM listeners, timers, intervals, animation frames and any
+   * other handle registered through it are released when the plugin is destroyed. Created on first use.
+   */
+  protected get scope_(): PluginScope {
+    this.scope__ ??= new PluginScope(this.id);
+
+    return this.scope__;
+  }
+
+  /** True after {@link destroy} ran. A destroyed plugin is out of the registry and cannot be initialized again. */
+  get isDestroyed(): boolean {
+    return this.isDestroyed_;
+  }
+
+  /**
+   * Teardown hook: release what the plugin created outside its {@link scope_} (GPU buffers, meshes, workers,
+   * charts, caches, globals it patched). Runs once, from {@link destroy}, before the scope is disposed, so the
+   * plugin's subscriptions are still live while it runs. Override it; do not override {@link destroy}.
+   */
+  protected onDestroy(): void {
+    // Nothing to release by default.
+  }
+
+  /**
+   * Destroys the plugin. The host calls this (`PluginRegistry.destroyPlugin(id)`); plugins do not call it on
+   * themselves. In order: closes its open menu, runs {@link onDestroy}, disposes {@link scope_}, drops every
+   * EventBus listener registered while the plugin's own code ran (init and its listeners), removes its bottom icon,
+   * utility icon, side menu, secondary menu and context-menu entries, unregisters its keyboard shortcuts, releases
+   * the feature-provider slots its init set, and removes it from the registry. Safe to call twice; a step that
+   * throws is reported and the remaining steps still run.
+   */
+  destroy(): void {
+    if (this.isDestroyed_) {
+      return;
+    }
+    this.isDestroyed_ = true;
+
+    const failures: unknown[] = [];
+    const attempt = (step: () => void): void => {
+      try {
+        step();
+      } catch (e) {
+        failures.push(e);
+      }
+    };
+
+    if (this.isMenuButtonActive) {
+      attempt(() => this.hideSideMenus());
+    }
+    attempt(() => this.onDestroy());
+    attempt(() => this.scope__?.dispose());
+    attempt(() => EventBus.getInstance().disposeOwner(this.id));
+    attempt(() => this.removeOwnUi_());
+    attempt(() => KeyboardShortcutRegistry.unregisterPlugin(this.id));
+    attempt(() => {
+      if (this.providersBeforeInit_ && this.providersAfterInit_) {
+        FeatureProviders.release(this.providersBeforeInit_, this.providersAfterInit_);
+      }
+    });
+    PluginRegistry.removePlugin(this);
+
+    for (const e of failures) {
+      errorManagerInstance.warn(`${this.id} teardown: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** Removes the DOM and menu bookkeeping the base class created for this plugin. */
+  private removeOwnUi_(): void {
+    this.bottomIconComponent_?.destroy();
+    this.contextMenuComponent_?.destroy();
+    this.helpComponent_?.destroy();
+    this.keyboardComponent_?.destroy();
+
+    const ids = [
+      this.bottomIconElementName,
+      `${this.id}-utility-icon`,
+      this.sideMenuElementName,
+      this.sideMenuElementName ? `${this.sideMenuElementName}-secondary` : '',
+      this.rmbL1ElementName,
+      this.rmbL2ElementName,
+    ];
+
+    for (const id of ids) {
+      if (id) {
+        getEl(id, true)?.remove();
+      }
+    }
+
+    for (const menuIds of Object.values(KeepTrackPlugin.registeredMenus) as string[][]) {
+      const index = menuIds.indexOf(this.bottomIconElementName);
+
+      if (index >= 0) {
+        menuIds.splice(index, 1);
+      }
+    }
+
+    if (this.rmbL1ElementName) {
+      const inputManager = ServiceLocator.getInputManager();
+
+      if (inputManager) {
+        inputManager.rmbMenuItems = inputManager.rmbMenuItems.filter((item) => item.elementIdL1 !== this.rmbL1ElementName);
+      }
+    }
+  }
+
   /**
    * Checks if all the dependencies of the plugin are loaded.
    * @returns {void}
@@ -515,6 +628,14 @@ export abstract class KeepTrackPlugin {
    * @returns void
    */
   init(): void {
+    // Stamp every EventBus registration made during init with this plugin's id, so destroy() can release them.
+    EventBus.getInstance().runAs(this.id ?? null, () => this.initAsOwner_());
+  }
+
+  private initAsOwner_(): void {
+    if (this.isDestroyed_) {
+      throw new Error(`${this.id} was destroyed; create a new instance instead.`);
+    }
     if (this.isInitialized_) {
       throw new Error(`${this.id} is already initialized.`);
     }
@@ -552,6 +673,8 @@ export abstract class KeepTrackPlugin {
       throw e;
     }
 
+    this.providersBeforeInit_ = providersBefore;
+    this.providersAfterInit_ = FeatureProviders.snapshot();
     this.isInitialized_ = true;
   }
 

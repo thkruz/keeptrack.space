@@ -24,6 +24,7 @@ import type { OemObject } from '@app/engine/objects/oem-object';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
@@ -140,16 +141,29 @@ export class Camera {
    */
   private static readonly modeDelegateFactories_ = new Map<CameraType, CameraModeDelegateFactory>();
 
-  static registerModeDelegateFactory(type: CameraType, factory: CameraModeDelegateFactory): void {
+  static registerModeDelegateFactory(type: CameraType, factory: CameraModeDelegateFactory): Disposable {
     Camera.modeDelegateFactories_.set(type, factory);
+
+    // Removes the factory while it is still the one registered for `type`; cameras already built keep their delegate.
+    return toDisposable(() => {
+      if (Camera.modeDelegateFactories_.get(type) === factory) {
+        Camera.modeDelegateFactories_.delete(type);
+      }
+    });
   }
 
   static unregisterModeDelegateFactory(type: CameraType): void {
     Camera.modeDelegateFactories_.delete(type);
   }
 
-  registerCameraModeDelegate(type: CameraType, delegate: ICameraModeDelegate): void {
+  registerCameraModeDelegate(type: CameraType, delegate: ICameraModeDelegate): Disposable {
     this.cameraModeDelegates_.set(type, delegate);
+
+    return toDisposable(() => {
+      if (this.cameraModeDelegates_.get(type) === delegate) {
+        this.cameraModeDelegates_.delete(type);
+      }
+    });
   }
 
   unregisterCameraModeDelegate(type: CameraType): void {

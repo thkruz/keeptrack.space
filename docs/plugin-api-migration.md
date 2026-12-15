@@ -15,6 +15,7 @@ what you have to change and in what order.
 5. Run `npm run plugin -- doctor <name>`. It lists each import that is still outside the facade and
    suggests the replacement.
 6. Run `npm run plugin -- test <name>`.
+7. Make the plugin removable (see "Teardown" below).
 
 ## Where to import from
 
@@ -168,6 +169,22 @@ export class MyPlugin extends KeepTrackPlugin {
 - Required dependencies load first. An optional dependency loads before yours when it is present.
 
 An id is the plugin's stable `id` string, which is not always its class name. Ids registered in v14 are: `SelectSatManager`, `SatInfoBox`, `SensorInfoPlugin`, `SensorFov`, `SensorSurvFence`, `SettingsMenuPlugin`, `ScenarioManagementPlugin`, `PlanetsMenuPlugin`, `SatConstellations`, `DebrisScreening`, `GraticuleToggle`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`, `WatchlistPlugin`, and in Pro `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin`, `UserAccountPlugin`. The set grows as built-in plugins move to this pattern. Search the `declare module` blocks (`git grep "interface PluginApiMap"`) on your target version.
+
+## Teardown
+
+v14 can destroy a plugin while the app runs (`plugin.destroy()`). Most plugins need no change: the host closes their
+menus, removes their UI, shortcuts and `EventBus` listeners, and drops them from the registry. Change these:
+
+| v13 | v14 |
+| --- | --- |
+| `EventBus.getInstance().on(event, cb)` registered after `init()` (for example in a click handler) | `this.scope_.on(event, cb)`, or keep the `Disposable` that `on` now returns and dispose it |
+| `window.addEventListener(...)`, `document.addEventListener(...)` | `this.scope_.listen(window, 'resize', cb)` |
+| `setInterval` / `setTimeout` / `requestAnimationFrame` that outlive one call | `this.scope_.setInterval(cb, ms)` (and the other two) |
+| A `destroy()`, `dispose()` or `cleanup()` method nothing called | `protected override onDestroy(): void { ... }` (workers, charts, meshes, overlays) |
+| `registerBodyProvider(...)`, `registerContextMenuGroup(...)` and other `register*` calls | `this.scope_.track(registerX(...))`; each now returns a `Disposable` |
+| `PluginRegistry.plugins`, `keepTrackApi.getPluginByName(name)` | `listPlugins()`, `getPlugin(id)` (`undefined` when absent) |
+
+Do not override `destroy()` itself; it is the host's entry point and runs `onDestroy()` for you.
 
 ## Example plugin
 

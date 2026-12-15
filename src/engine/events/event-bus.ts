@@ -4,6 +4,7 @@ import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { User } from '@supabase/supabase-js';
 import type { CameraType } from '../camera/camera-type';
+import { type Disposable, toDisposable } from '../core/disposable';
 import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
@@ -131,10 +132,23 @@ export interface EngineEventMap {
 export interface EventBusRegisterParams<T extends EventBusEvent> {
   event: T;
   cb: (...args: EngineEventMap[T]) => void;
+  /**
+   * Id of the plugin whose code made this registration, or null for host code. Set from the bus's current owner
+   * (see {@link EventBus.runAs}); the host destroys a plugin's listeners by this id.
+   */
+  owner?: string | null;
 }
 
 export class EventBus {
   private static instance_: EventBus;
+
+  /**
+   * Owner id stamped on new registrations. The host sets it while a plugin's own code runs: during the plugin's
+   * init (see {@link EventBus.runAs}) and while one of the plugin's listeners runs inside emit. Registrations made
+   * from timers, promises or other async callbacks are not attributed; plugins release those through their
+   * disposal scope.
+   */
+  private currentOwner_: string | null = null;
 
   static getInstance(): EventBus {
     if (!EventBus.instance_) {
@@ -163,6 +177,7 @@ export class EventBus {
     this.verifyEvent_(event);
 
     const listeners = <EventBusRegisterParams<T>[]>this.events[event];
+    const prevOwner = this.currentOwner_;
 
     // Hot path: this runs for every per-frame emit (update, updateLoop, endOfDraw, ...).
     // Branch on arity so the common 0/1-arg emits call the listener directly, avoiding the
@@ -174,6 +189,7 @@ export class EventBus {
     switch (args.length) {
       case 0:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             (listener.cb as (...a: unknown[]) => void)();
           } catch (e) {
@@ -183,6 +199,7 @@ export class EventBus {
         break;
       case 1:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             (listener.cb as (a: unknown) => void)(args[0]);
           } catch (e) {
@@ -192,6 +209,7 @@ export class EventBus {
         break;
       default:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             listener.cb(...args);
           } catch (e) {
@@ -199,6 +217,7 @@ export class EventBus {
           }
         }
     }
+    this.currentOwner_ = prevOwner;
   }
 
   /** Listener registrations that already reported a throw, so a per-frame failure logs once. */
@@ -225,7 +244,9 @@ export class EventBus {
     // the .map() before the remaining listeners are scheduled. Fail-fast still
     // applies: the first rejection rejects emitAsync, but every listener gets
     // a chance to run.
-    await Promise.all((<EventBusRegisterParams<T>[]>this.events[event]).map((cb: EventBusRegisterParams<T>) => Promise.resolve().then(() => cb.cb(...args))));
+    await Promise.all(
+      (<EventBusRegisterParams<T>[]>this.events[event]).map((cb: EventBusRegisterParams<T>) => Promise.resolve().then(() => this.runAs(cb.owner ?? null, () => cb.cb(...args))))
+    );
   }
 
   /**
@@ -235,14 +256,80 @@ export class EventBus {
    * @param params.cb - The callback function to register.
    * @throws An error if the event is invalid.
    */
-  on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
+  on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable {
     this.verifyEvent_(event);
 
-    // Add the callback
-    this.events[event].push({
+    const registration: EventBusRegisterParams<T> = {
       cb,
       event: <T>(<unknown>null),
-    });
+      owner: this.currentOwner_,
+    };
+
+    this.events[event].push(registration);
+
+    return toDisposable(() => this.removeRegistration_(event, registration));
+  }
+
+  /**
+   * Removes one registration object. Copy-on-write: an emit already iterating the old array finishes over it, so
+   * removing a listener mid-emit never skips the next one.
+   */
+  private removeRegistration_<T extends EventBusEvent>(event: T, registration: EventBusRegisterParams<T>): void {
+    const listeners = <EventBusRegisterParams<T>[]>this.events[event];
+
+    if (!listeners?.includes(registration)) {
+      return;
+    }
+    (this.events as unknown as Record<EventBusEvent, EventBusRegisterParams<T>[]>)[event] = listeners.filter((l) => l !== registration);
+  }
+
+  /**
+   * Runs `fn` with `owner` stamped on every event registration it makes synchronously, including registrations made
+   * later by those listeners while they run. The host wraps each plugin's init in this so the plugin's subscriptions
+   * can be counted and released when it is destroyed.
+   */
+  runAs<R>(owner: string | null, fn: () => R): R {
+    const prevOwner = this.currentOwner_;
+
+    this.currentOwner_ = owner;
+    try {
+      return fn();
+    } finally {
+      this.currentOwner_ = prevOwner;
+    }
+  }
+
+  /** Number of live registrations, for one owner id, or for every owner when `owner` is omitted. */
+  listenerCount(owner?: string | null): number {
+    let count = 0;
+
+    for (const listeners of Object.values(this.events) as EventBusRegisterParams<EventBusEvent>[][]) {
+      for (const listener of listeners ?? []) {
+        if (owner === undefined || (listener.owner ?? null) === owner) {
+          count++;
+        }
+      }
+    }
+
+    return count;
+  }
+
+  /** Removes every registration stamped with `owner`. Returns how many were removed. */
+  disposeOwner(owner: string): number {
+    let removed = 0;
+    const events = this.events as Record<EventBusEvent, EventBusRegisterParams<EventBusEvent>[]>;
+
+    for (const event of Object.keys(events) as EventBusEvent[]) {
+      const listeners = events[event] ?? [];
+      const kept = listeners.filter((l) => l.owner !== owner);
+
+      if (kept.length !== listeners.length) {
+        removed += listeners.length - kept.length;
+        events[event] = kept;
+      }
+    }
+
+    return removed;
   }
 
   /** If the callback does not exist, create it */
@@ -258,7 +345,7 @@ export class EventBus {
    * @param {string} params.cbName - The name of the callback function.
    * @param params.cb - The callback function to register.
    */
-  once<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
+  once<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable {
     this.verifyEvent_(event);
     let isFired = false;
     const wrapper = (...args: EngineEventMap[T]) => {
@@ -278,19 +365,28 @@ export class EventBus {
       cb(...args);
     };
 
-    this.events[event].push({
+    const registration: EventBusRegisterParams<T> = {
       cb: wrapper,
       event: <T>(<unknown>null),
+      owner: this.currentOwner_,
+    };
+
+    this.events[event].push(registration);
+
+    // Disposing before the event fires cancels it; after it fired this does nothing.
+    return toDisposable(() => {
+      isFired = true;
+      this.removeRegistration_(event, registration);
     });
   }
 
   unregister<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
-    for (let i = 0; i < this.events[event].length; i++) {
-      if (this.events[event][i].cb === cb) {
-        this.events[event].splice(i, 1);
+    const registration = (this.events[event] ?? []).find((l) => l.cb === cb);
 
-        return;
-      }
+    if (registration) {
+      this.removeRegistration_(event, registration);
+
+      return;
     }
     // If we got this far, it means we couldn't find the callback
     errorManagerInstance.log(`Callback for event ${event} was not found in unregister.`);

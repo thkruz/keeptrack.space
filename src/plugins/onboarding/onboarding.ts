@@ -803,6 +803,11 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     this.engine_.start();
   }
 
+  /** Plugin teardown (KeepTrackPlugin.destroy): stops a running tour engine. */
+  protected override onDestroy(): void {
+    this.teardownEngine_();
+  }
+
   private teardownEngine_(): void {
     this.engine_?.stop();
     this.engine_ = null;

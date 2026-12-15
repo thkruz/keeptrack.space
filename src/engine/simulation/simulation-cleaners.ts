@@ -1,3 +1,4 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 
 /**
@@ -29,8 +30,15 @@ const DEFAULT_ORDER = 50;
 export class SimulationCleaners {
   private static readonly cleaners_ = new Map<string, SimulationCleaner>();
 
-  static register(cleaner: SimulationCleaner): void {
+  static register(cleaner: SimulationCleaner): Disposable {
     SimulationCleaners.cleaners_.set(cleaner.id, cleaner);
+
+    // Removes the cleaner while it is still the one registered under its id.
+    return toDisposable(() => {
+      if (SimulationCleaners.cleaners_.get(cleaner.id) === cleaner) {
+        SimulationCleaners.cleaners_.delete(cleaner.id);
+      }
+    });
   }
 
   static unregister(id: string): void {

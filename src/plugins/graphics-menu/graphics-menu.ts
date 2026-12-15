@@ -7,6 +7,7 @@ import {
   EventBusEvent,
   GraphicsSettings,
   getEl,
+  getPlugin,
   html,
   type IHelpConfig,
   type ISettingControl,
@@ -25,7 +26,6 @@ import {
 } from '@keeptrack/plugin-api';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
 
 /**
@@ -427,7 +427,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Light or dim another plugin's icon when this menu changes the flag it mirrors. */
   private static syncToggleIcon_(pluginId: string, isOn: boolean): void {
-    const plugin = PluginRegistry.getPluginByName(pluginId);
+    const plugin = getPlugin(pluginId);
 
     if (!plugin) {
       return;

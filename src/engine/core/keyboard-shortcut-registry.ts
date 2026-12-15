@@ -231,6 +231,15 @@ export class KeyboardShortcutRegistry {
   /**
    * Clear all registered shortcuts and conflicts. Used in tests.
    */
+  /** Drops every shortcut, info shortcut and recorded conflict of one plugin (used when the host destroys it). */
+  static unregisterPlugin(pluginId: string): void {
+    const inst = KeyboardShortcutRegistry.instance_;
+
+    inst.registeredShortcuts_ = inst.registeredShortcuts_.filter((e) => e.pluginId !== pluginId);
+    inst.infoShortcuts_ = inst.infoShortcuts_.filter((e) => e.pluginId !== pluginId);
+    inst.conflicts_ = inst.conflicts_.filter((c) => c.existing.pluginId !== pluginId && c.incoming.pluginId !== pluginId);
+  }
+
   static clear(): void {
     KeyboardShortcutRegistry.instance_.registeredShortcuts_ = [];
     KeyboardShortcutRegistry.instance_.infoShortcuts_ = [];

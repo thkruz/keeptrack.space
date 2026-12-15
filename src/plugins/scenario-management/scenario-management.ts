@@ -19,9 +19,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getLoadedPlugins, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 
 export type { ScenarioData };
 
@@ -40,7 +39,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   override init(): void {
     super.init();
 
-    if (PluginRegistry.plugins.includes(this)) {
+    if (getLoadedPlugins().includes(this)) {
       ScenarioWindow.getInstance().attach({
         name: this.defaultScenarioName,
         description: this.defaultScenarioDescription,

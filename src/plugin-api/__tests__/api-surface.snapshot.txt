@@ -30,6 +30,8 @@ DISPLAY_SETTING_KEYS value
 DeepReadonly type
 DetailedSensor value
 DisplaySettings type
+Disposable type
+DisposableStore value
 DraggableBox value
 DraggableModal value
 EChartsData type
@@ -90,6 +92,7 @@ MenuMode value
 MissileParams type
 ModalConfirm value
 ModalInput value
+NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
@@ -103,7 +106,10 @@ PluginActionSubject type
 PluginApiMap type
 PluginConfiguration type
 PluginId type
+PluginInfo type
 PluginProjectedCameraType type
+PluginScope value
+PluginState type
 PluginStorage type
 RegisteredShortcut type
 RgbaColor type
@@ -204,7 +210,9 @@ getCameraViewSnapshot value
 getClass value
 getContainerRoot value
 getEl value
+getLoadedPlugins value
 getMaterialSelectItems value
+getPlugin value
 getPresetOpenGroups value
 getSatByNorad value
 getSelectedSat value
@@ -240,6 +248,7 @@ isUpdatableSettingKey value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
+listPlugins value
 lookAtLatLon value
 lookanglesRow type
 migrateLegacyBottomIconId value
@@ -305,6 +314,7 @@ stripUtf8Bom value
 syncMaterialSelect value
 syncSimulationClock value
 t7e value
+toDisposable value
 toast value
 trackEvent value
 triggerSubmit value

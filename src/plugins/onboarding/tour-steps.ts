@@ -1,5 +1,4 @@
-import { EventBus, EventBusEvent, FocusTarget, getEl, KeepTrackPlugin, keepTrackApi, SatSelection, settingsManager, trackEvent } from '@keeptrack/plugin-api';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
+import { EventBus, EventBusEvent, FocusTarget, getEl, getLoadedPlugins, KeepTrackPlugin, keepTrackApi, SatSelection, settingsManager, trackEvent } from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -32,7 +31,7 @@ export const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && 
 export const findPlugin = (pluginIds: string | string[]) => {
   const ids = Array.isArray(pluginIds) ? pluginIds : [pluginIds];
 
-  return PluginRegistry.plugins.find((plugin) => ids.includes(plugin.id));
+  return getLoadedPlugins().find((plugin) => ids.includes(plugin.id));
 };
 
 /** True when the plugin is loaded but behind the login gate for this user. */

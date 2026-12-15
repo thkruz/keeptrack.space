@@ -40,6 +40,7 @@
  *   </div>
  */
 
+import { type Disposable, NOOP_DISPOSABLE, toDisposable } from '@app/engine/core/disposable';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
 import { ContextMenuGroupId, RmbMenuContext } from '../../core/plugin-capabilities';
@@ -85,12 +86,13 @@ export const isContextMenuGroupMember = (item: ContextMenuGroupableItem): boolea
  * Adds the group's own top-level registration to the InputManager list once.
  * Its visibility is derived from its members in {@link applyContextMenuGroupVisibility}.
  */
-export function registerContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): void {
+export function registerContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): Disposable {
   if (items.some((item) => item.isGroup && item.group === groupId)) {
-    return;
+    // Another plugin already added the group header; it owns its removal.
+    return NOOP_DISPOSABLE;
   }
 
-  items.push({
+  const header: ContextMenuGroupableItem = {
     elementIdL1: contextMenuGroupL1Id(groupId),
     elementIdL2: contextMenuGroupL2Id(groupId),
     order: CONTEXT_MENU_GROUPS[groupId].order,
@@ -99,6 +101,22 @@ export function registerContextMenuGroup(items: ContextMenuGroupableItem[], grou
     isRmbOnSat: false,
     group: groupId,
     isGroup: true,
+  };
+
+  items.push(header);
+
+  // Removes the group header (and its DOM) once no member item of the group is left in `items`.
+  return toDisposable(() => {
+    if (items.some((item) => item.group === groupId && !item.isGroup)) {
+      return;
+    }
+    const index = items.indexOf(header);
+
+    if (index >= 0) {
+      items.splice(index, 1);
+    }
+    getEl(contextMenuGroupL1Id(groupId), true)?.remove();
+    getEl(contextMenuGroupL2Id(groupId), true)?.remove();
   });
 }
 

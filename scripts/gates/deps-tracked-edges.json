@@ -1,0 +1,166 @@
+{
+  "_note": "Known-failing plugin-to-app edges, tracked until the API gap in each removal field closes. Exact from/to pairs only, no wildcards. The deps gate fails any violation not listed here; --all notes entries that no longer occur so they get deleted.",
+  "edges": [
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/color-scheme-editor/color-scheme-editor.ts",
+      "to": "src/app/ui/layers-manager.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
+      "removal": "Facade layers API ships (plugin-api-gaps.md, layers)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/covariance/covariance.ts",
+      "to": "src/app/ui/layers-manager.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
+      "removal": "Facade layers API ships (plugin-api-gaps.md, layers)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts",
+      "to": "src/engine/utils/transforms.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/favorites-menu/favorites-menu.ts",
+      "to": "src/app/ui/plugin-drawer-helpers.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
+      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/initial-orbit/initial-orbit.ts",
+      "to": "src/app/ui/ui-manager.ts",
+      "reason": "Type-only use (UiManager parameters) written as a value import; the facade exports no UiManager type.",
+      "removal": "Facade exports a UiManager type (plugin-api-gaps.md, types)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/launchpad/launchpad-helpers.ts",
+      "to": "src/app/ui/plugin-drawer-helpers.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
+      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/launchpad/launchpad.ts",
+      "to": "src/app/ui/plugin-drawer-helpers.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
+      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/natural-events/natural-events.ts",
+      "to": "src/app/ui/search-manager.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
+      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/overflight/overflightWorker.ts",
+      "to": "src/engine/utils/transforms.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/sat-info-box-actions/sat-info-box-actions.ts",
+      "to": "src/app/ui/search-manager.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
+      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/seismic-activity/seismic-activity.ts",
+      "to": "src/app/ui/search-manager.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
+      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/site-access-search/siteAccessWorker.ts",
+      "to": "src/engine/utils/transforms.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
+      "to": "src/app/analysis/best-pass-calculator.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
+      "to": "src/engine/sensors/DetailedSensor.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/tip-and-cue/tipAndCueWorker.ts",
+      "to": "src/app/analysis/best-pass-calculator.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/tip-and-cue/tipAndCueWorker.ts",
+      "to": "src/engine/sensors/DetailedSensor.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/tip-and-cue/tipAndCueWorker.ts",
+      "to": "src/webworker/shared/pass-worker-helpers.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard). Also missed by the old rule list (src/webworker was not in it).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/toca-poca-plugin/toca-poca-core.ts",
+      "to": "src/engine/conjunction/conjunction-tca.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/transit-finder/transitFinderWorker.ts",
+      "to": "src/engine/utils/transforms.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins-pro/watchlist/watchlist.ts",
+      "to": "src/app/ui/search-query.ts",
+      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Needs registerSearchAliasSource.",
+      "removal": "Facade export of the search alias API ships once the app root is split (plugin-api-gaps.md, search)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins/catalog-management/catalog-management.ts",
+      "to": "src/app/data/catalog-exporter.ts",
+      "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
+      "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "to": "src/engine/conjunction/conjunction-tca.ts",
+      "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
+      "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
+    },
+    {
+      "rule": "plugins-use-plugin-api-only",
+      "from": "src/plugins/sat-constellations/sat-constellations.ts",
+      "to": "src/app/data/catalog-exporter.ts",
+      "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
+      "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
+    }
+  ]
+}

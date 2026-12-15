@@ -33,6 +33,7 @@ import {
   formatGpAge,
   GetSatType,
   getEl,
+  getPlugin,
   getStaleGpThresholdHours,
   gpAgeHours,
   gpEpochMs,
@@ -72,7 +73,7 @@ import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import './watchlist.css';
-import { PluginRegistry, ServiceLocator } from '@keeptrack/plugin-api/internal';
+import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /** Element id of the sat info box title name (owned by the sat-info-box plugin). */
 const SAT_INFO_TITLE_NAME_ID = 'sat-info-title-name';
@@ -740,7 +741,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     getEl('watchlist-report')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      PluginRegistry.getPluginByName<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
+      getPlugin<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
     });
 
     getEl('watchlist-clear')?.addEventListener('click', () => {

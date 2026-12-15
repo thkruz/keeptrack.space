@@ -9,6 +9,7 @@ import {
   SwcJsMinimizerRspackPlugin,
 } from '@rspack/core';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
 import { existsSync, readFileSync } from 'node:fs';
@@ -353,9 +354,10 @@ export class WebpackManager {
       ? false
       : {
         type: 'persistent',
-        // `version` namespaces the cache by mode so a dev build and a prod build
-        // never read each other's (differently minified) cached modules.
-        version: mode,
+        // `version` namespaces the cache by mode and build config, so a dev build and a prod
+        // build never share minified modules, and a profile that aliases a different asset
+        // (configs/<profile>/logo.png) never reuses another profile's resolved module.
+        version: `${mode}-${createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 16)}`,
         buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, '../package.json')],
         storage: {
           type: 'filesystem',

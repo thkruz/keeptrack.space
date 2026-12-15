@@ -1,6 +1,7 @@
 {
   "name": "keeptrack.space",
   "version": "13.17.0",
+  "private": true,
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",
   "author": "Theodore Kruczek",
@@ -23,16 +24,6 @@
     "url": "https://github.com/thkruz/keeptrack.space/issues",
     "email": "theodore.kruczek@gmail.com"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "main": "lib/index.js",
-  "module": "lib/index.js",
-  "types": "lib/index.d.ts",
-  "files": [
-    "lib",
-    "lib/workers"
-  ],
   "scripts": {
     "setenv": "tsx ./build/set-env.ts",
     "prebuild": "tsx ./build/get-submodules.ts && tsx ./scripts/plugin/index.ts sync --skip-locales && tsx ./build/generate-translation.ts",
@@ -61,7 +52,6 @@
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",
     "bundle-budget": "tsx ./scripts/bundle-budget/bundle-budget.ts",
     "check:load-budget": "node scripts/check-load-budget.mjs",
-    "build:lib": "tsgo -p tsconfig.library.json",
     "createtest": "tsx ./build/utils/create-test-file.ts",
     "pro": "tsx ./scripts/pro.ts",
     "missile:scenarios": "tsx --tsconfig scripts/missile-scenario/tsconfig.json scripts/missile-scenario/generate-scenarios.ts",
@@ -102,7 +92,6 @@
     "sonar": "pnpm run test:coverage && pnpm run sonar:scan",
     "test:watch": "vitest",
     "test:watchCoverage": "vitest --coverage",
-    "prepublishOnly": "pnpm run build:lib",
     "version": "tsx ./build/update-version-references.ts && git add README.md CITATION.cff",
     "release": "semantic-release",
     "release:dry": "semantic-release --dry-run --no-ci",

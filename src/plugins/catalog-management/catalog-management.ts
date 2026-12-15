@@ -42,6 +42,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,

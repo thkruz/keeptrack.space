@@ -20,6 +20,7 @@ import {
   settingsManager,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { drawPairLine, jumpToTca, ProximityOpsThreadManager, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -1143,7 +1144,7 @@ export class ProximityOps extends KeepTrackPlugin {
 
     if (!settingsManager.isOrbitCruncherInEcf && (primary?.perigee ?? 0) > 6000) {
       uiManagerInstance.toast(t7e('plugins.ProximityOps.geoOrbitsEcf'), ToastMsgType.normal);
-      settingsManager.isOrbitCruncherInEcf = true;
+      updateDisplaySettings({ isOrbitCruncherInEcf: true });
       this.optionalPlugin_('SettingsMenuPlugin')?.syncSettings();
     }
 

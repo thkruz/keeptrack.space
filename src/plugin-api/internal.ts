@@ -19,3 +19,4 @@
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
+export { setAccountApiKey, setDebugMobilePicking, setLoginGateBypass } from './internal-commands';

@@ -19,7 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, getLoadedPlugins, KeepTrackPlugin, keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getLoadedPlugins, getTime, jumpToTime, KeepTrackPlugin, keepTrackApi, setTimeRate, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 
 export type { ScenarioData };
@@ -78,14 +78,9 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
       }
 
       if (isOutsideBoundaries) {
-        const today = new Date();
-        const timeManagerInstance = keepTrackApi.getTimeManager();
-
-        timeManagerInstance.dynamicOffsetEpoch = Date.now();
-        timeManagerInstance.staticOffset = timeManagerInstance.simulationTimeObj.getTime() - today.getTime();
-        timeManagerInstance.changePropRate(0, false); // Pause without toast
-        timeManagerInstance.synchronize();
-        EventBus.getInstance().emit(EventBusEvent.staticOffsetChange, timeManagerInstance.staticOffset);
+        // Hold the clock where it stopped, then pause without a toast (jumpToTime emits staticOffsetChange).
+        jumpToTime(getTime().simulationTimeMs);
+        setTimeRate(0, { showToast: false });
       }
     });
   }

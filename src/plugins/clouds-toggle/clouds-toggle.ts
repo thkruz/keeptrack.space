@@ -8,8 +8,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SoundNames,
+  settingsManager,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import cloudPng from '@public/img/icons/cloud.png';
 
@@ -66,11 +68,11 @@ export class CloudsToggle extends KeepTrackPlugin {
   onBottomIconClick(): void {
     if (this.isMenuButtonActive) {
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-      settingsManager.isDrawCloudsMap = true;
+      updateDisplaySettings({ isDrawCloudsMap: true });
       this.setBottomIconToSelected();
     } else {
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-      settingsManager.isDrawCloudsMap = false;
+      updateDisplaySettings({ isDrawCloudsMap: false });
       this.setBottomIconToUnselected();
     }
   }

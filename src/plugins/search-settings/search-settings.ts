@@ -10,9 +10,11 @@ import {
   MenuMode,
   type SearchableFields,
   type SearchableTypes,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   ToastMsgType,
   t7e,
+  updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import searchGearPng from '@public/img/icons/search-gear.png';
@@ -237,13 +239,13 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
 
   private applyShowDecayed_() {
     this.applyShowToggle_('search-settings-showDecayed', SHOW_DECAYED_DEFAULT, (checked) => {
-      settingsManager.isShowDecayedInSearch = checked;
+      updateSearchSettings({ isShowDecayedInSearch: checked });
     });
   }
 
   private applyShowVimpel_() {
     this.applyShowToggle_('search-settings-showVimpel', SHOW_VIMPEL_DEFAULT, (checked) => {
-      settingsManager.isShowVimpelInSearch = checked;
+      updateSearchSettings({ isShowVimpelInSearch: checked });
     });
   }
 
@@ -265,7 +267,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
       return;
     }
 
-    settingsManager.searchLimit = value;
+    updateSearchSettings({ searchLimit: value });
     maxResultsEl.value = value.toString();
     this.rerunSearch_();
     this.persistSettings_();
@@ -283,7 +285,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
       return;
     }
 
-    settingsManager.minimumSearchCharacters = value;
+    updateSearchSettings({ minimumSearchCharacters: value });
     minCharsEl.value = value.toString();
     this.rerunSearch_();
     this.persistSettings_();
@@ -292,10 +294,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   private applyField_(key: keyof SearchableFields) {
     const fieldEl = <HTMLInputElement>getEl(`search-settings-field-${key}`);
 
-    settingsManager.searchableFields = {
-      ...settingsManager.searchableFields,
-      [key]: fieldEl?.checked ?? true,
-    };
+    updateSearchSettings({ searchableFields: { ...settingsManager.searchableFields, [key]: fieldEl?.checked ?? true } });
     this.rerunSearch_();
     this.persistSettings_();
   }
@@ -303,21 +302,18 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
   private applyType_(key: keyof SearchableTypes) {
     const typeEl = <HTMLInputElement>getEl(`search-settings-type-${key}`);
 
-    settingsManager.searchableTypes = {
-      ...settingsManager.searchableTypes,
-      [key]: typeEl?.checked ?? DEFAULT_SEARCHABLE_TYPES[key],
-    };
+    updateSearchSettings({ searchableTypes: { ...settingsManager.searchableTypes, [key]: typeEl?.checked ?? DEFAULT_SEARCHABLE_TYPES[key] } });
     this.rerunSearch_();
     this.persistSettings_();
   }
 
   private resetToDefaults_() {
-    settingsManager.searchLimit = SEARCH_LIMIT_DEFAULT;
-    settingsManager.minimumSearchCharacters = MIN_SEARCH_CHARS_DEFAULT;
-    settingsManager.isShowDecayedInSearch = SHOW_DECAYED_DEFAULT;
-    settingsManager.isShowVimpelInSearch = SHOW_VIMPEL_DEFAULT;
-    settingsManager.searchableFields = { ...DEFAULT_SEARCHABLE_FIELDS };
-    settingsManager.searchableTypes = { ...DEFAULT_SEARCHABLE_TYPES };
+    updateSearchSettings({ searchLimit: SEARCH_LIMIT_DEFAULT });
+    updateSearchSettings({ minimumSearchCharacters: MIN_SEARCH_CHARS_DEFAULT });
+    updateSearchSettings({ isShowDecayedInSearch: SHOW_DECAYED_DEFAULT });
+    updateSearchSettings({ isShowVimpelInSearch: SHOW_VIMPEL_DEFAULT });
+    updateSearchSettings({ searchableFields: { ...DEFAULT_SEARCHABLE_FIELDS } });
+    updateSearchSettings({ searchableTypes: { ...DEFAULT_SEARCHABLE_TYPES } });
 
     this.syncUi_();
     this.rerunSearch_();
@@ -343,7 +339,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     persistenceManagerInstance.saveItem(StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH, settingsManager.isShowVimpelInSearch.toString());
     persistenceManagerInstance.saveItem(StorageKey.SETTINGS_SEARCHABLE_FIELDS, serializeSearchableFields(settingsManager.searchableFields));
     persistenceManagerInstance.saveItem(StorageKey.SETTINGS_SEARCHABLE_TYPES, serializeSearchableTypes(settingsManager.searchableTypes));
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 
   private loadPersistedSettings_() {
@@ -355,7 +351,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
       const { value, valid } = parseMaxResults(searchLimitStr);
 
       if (valid) {
-        settingsManager.searchLimit = value;
+        updateSearchSettings({ searchLimit: value });
       }
     }
 
@@ -365,14 +361,16 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
       const { value, valid } = parseMinSearchChars(minCharsStr);
 
       if (valid) {
-        settingsManager.minimumSearchCharacters = value;
+        updateSearchSettings({ minimumSearchCharacters: value });
       }
     }
 
-    settingsManager.isShowDecayedInSearch = parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH), settingsManager.isShowDecayedInSearch);
-    settingsManager.isShowVimpelInSearch = parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH), settingsManager.isShowVimpelInSearch);
-    settingsManager.searchableFields = parseSearchableFields(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_FIELDS));
-    settingsManager.searchableTypes = parseSearchableTypes(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_TYPES));
+    updateSearchSettings({
+      isShowDecayedInSearch: parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH), settingsManager.isShowDecayedInSearch),
+    });
+    updateSearchSettings({ isShowVimpelInSearch: parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH), settingsManager.isShowVimpelInSearch) });
+    updateSearchSettings({ searchableFields: parseSearchableFields(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_FIELDS)) });
+    updateSearchSettings({ searchableTypes: parseSearchableTypes(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_TYPES)) });
   }
 
   private syncUi_() {

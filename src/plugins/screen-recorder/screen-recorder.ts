@@ -7,6 +7,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  settingsManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

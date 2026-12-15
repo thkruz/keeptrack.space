@@ -7,7 +7,8 @@ what you have to change and in what order.
 ## Checklist
 
 1. Move every import to `@keeptrack/plugin-api` or one of its subpaths (next section).
-2. Replace the removed APIs (table below).
+2. Replace the removed APIs (table below), and every write to settings, camera or time with its command
+   ("Settings, camera and time are read-only").
 3. Replace imports of other plugins with `dependencies_` and `requirePlugin_`.
 4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
    If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
@@ -96,6 +97,67 @@ identically. You can keep using them in v14; plan to move off them before v15. W
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
+## Settings, camera and time are read-only
+
+In 2.0 a plugin reads settings, the camera and the simulation clock through read-only views and changes them through
+command functions. The commands validate the value, emit the event other plugins listen for (`settingsUpdated`,
+`propRateChanged`) and keep the propagation worker in sync, which a direct write skipped.
+
+| Read | 1.x | 2.0 |
+| --- | --- | --- |
+| Settings | `settingsManager.x` (the global or the import) | `settingsManager.x` imported from `@keeptrack/plugin-api` (same syntax; also exported as `settings`) |
+| Camera | `keepTrackApi.getMainCamera().x` | unchanged, or `getCamera().x` (returns `CameraView`) |
+| Time | `keepTrackApi.getTimeManager().x` | unchanged, or `getTime().x` (returns `TimeView`) |
+
+Import `settingsManager` from `@keeptrack/plugin-api` even where the global still exists at runtime; the boundary gate
+fails on plugin code that uses the global. Nested values are read-only too (`settingsManager.colors.payload[0] = 1`
+does not compile); copy an array before handing it to code that wants a mutable one.
+
+Each old write and the command that replaces it (generated from the codemod rules with
+`npm run pro -- plugin-api-managers:codemod --table`):
+
+| 1.x write | 2.0 command |
+| --- | --- |
+| `settingsManager.<key> = v` for 56 keys (`enableHoverOrbits`, `enableHoverOverlay`, `isBlackEarth`, ...) | `updateDisplaySettings({ <key>: v })` |
+| `settingsManager.<key> = v` for 29 keys (`cloudEvolutionStrength`, `cloudLayer2d`, `cloudLayer2dShadingStrength`, ...) | `updateGraphicsSettings({ <key>: v })` |
+| `settingsManager.<key> = v` for 6 keys (`isShowDecayedInSearch`, `isShowVimpelInSearch`, `minimumSearchCharacters`, ...) | `updateSearchSettings({ <key>: v })` |
+| `settingsManager.<key> = v` for 20 keys (`cameraMovementSpeed`, `cameraMovementSpeedMin`, `centerBody`, ...) | `updateCameraSettings({ <key>: v })` |
+| `settingsManager.<key> = v` for 3 keys (`geolocation`, `geolocationUsed`, `gpsElevationMask`, ...) | `updateObserverSettings({ <key>: v })` |
+| `settingsManager.<key> = v` for 9 keys (`isAutoStart`, `isDemoModeOn`, `isDisableOnboarding`, ...) | `updateBehaviorSettings({ <key>: v })` |
+| `settingsManager.satShader.<minSize/maxSize/...> = v` | `updateObjectSizeSettings({ ... })` |
+| `settingsManager.isDisableLoginGate = v` | `setLoginGateBypass(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
+| `settingsManager.apiKey = v` | `setAccountApiKey(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
+| `settingsManager.debugMobilePicking = v` | `setDebugMobilePicking(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
+| `getMainCamera().changeZoom(...)` | `setCameraZoom(...)` |
+| `getMainCamera().lookAtLatLon(...)` | `lookAtLatLon(...)` |
+| `getMainCamera().autoRotate(...)` | `setCameraAutoRotate(...)` |
+| `getMainCamera().resetRotation(...)` | `resetCameraRotation(...)` |
+| `getMainCamera().setFieldOfView(...)` | `setCameraFieldOfView(...)` |
+| `getMainCamera().setCameraType(...)` | `setCameraMode(...)` |
+| `getMainCamera().restoreCameraType(...)` | `restoreCameraMode(...)` |
+| `getMainCamera().snapZoomToDistance(...)` | `zoomCameraToDistance(...)` |
+| `getMainCamera().camSnap(...)` | `setCameraOrientation(...)` |
+| `camera.state.camPitch/camYaw/... = v` (pitch, yaw, zoom pairs) | `setCameraOrientation({ pitch, yaw, zoom })` |
+| `timeManager.propRate = 0` | `pauseTime()` |
+| `timeManager.propRate = r` | `setTimeRate(r)` |
+| `timeManager.lastPropRate = r` | `setResumeRate(r)` |
+| `timeManager.staticOffset / dynamicOffsetEpoch = ...` | `jumpToTime(target)` (keeps play or pause) |
+
+A key chosen at runtime (a row in a settings table) uses `updateSetting(key, value)`; it accepts only the keys in
+`UpdatableSettingKey` (narrow a string with `isUpdatableSettingKey`). Everything else has a named command.
+
+The `SettingsManager`, `Camera` and `TimeManager` classes are no longer exported. Types that named them use the views:
+`TimeManager` becomes `TimeView`, `Camera` becomes `CameraView`, and shader code that took `SettingsManager` takes
+`DotsShaderSettings` from `@keeptrack/plugin-api/rendering`. `TimeManager.currentEpoch(date)` is
+`getTleEpochFields(date)`.
+
+### Camera modes and input sources
+
+A plugin that drew its own camera mode by writing camera state registers it instead:
+`registerCameraMode(definition)` (a `CameraModeDefinition` naming the `cameraType` and its frame callbacks) for a mode,
+`registerCameraInputSource(source)` for an input device (gamepad, VR, remote control) that drives the
+camera. Both return a `Disposable`; register them through `this.scope_.track(...)` so they go away with the plugin.
+
 ## keepTrackApi getters
 
 `keepTrackApi` itself is unchanged and stays in the facade. Its manager getters are the way to reach a
@@ -106,11 +168,11 @@ import { keepTrackApi } from '@keeptrack/plugin-api';
 
 const catalog = keepTrackApi.getCatalogManager();
 const sensors = keepTrackApi.getSensorManager();
-const time = keepTrackApi.getTimeManager();
+const time = keepTrackApi.getTimeManager(); // a read-only TimeView in 2.0
 ```
 
 Other getters include `getGroupsManager`, `getOrbitManager`, `getColorSchemeManager`, `getDotsManager`,
-`getLineManager`, `getMainCamera`, `getUiManager`, `getInputManager`, `getSoundManager` and `getScene`.
+`getLineManager`, `getMainCamera` (a read-only `CameraView` in 2.0), `getUiManager`, `getInputManager`, `getSoundManager` and `getScene`.
 Prefer a helper (`getSimTime`, `getSensor`, `selectSat`, `toast`) when one exists, because helpers keep
 working when the manager behind them is refactored. `ServiceLocator` and `PluginRegistry` are not exported from
 `@keeptrack/plugin-api` in 2.0.0; built-in code imports them from `@keeptrack/plugin-api/internal`, which community

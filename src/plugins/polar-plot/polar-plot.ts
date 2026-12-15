@@ -17,6 +17,7 @@ import {
   MenuMode,
   preloadBrandLogo,
   SoundNames,
+  settingsManager,
   showEl,
   ToastMsgType,
   t7e,

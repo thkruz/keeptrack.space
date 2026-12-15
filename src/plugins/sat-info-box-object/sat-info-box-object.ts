@@ -13,9 +13,11 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   openColorbox,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   showEl,
   t7e,
+  updateDisplaySettings,
   writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 
@@ -76,8 +78,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
           quality: { minLevel: 'medium' },
           get: () => settingsManager.isDrawFlagDecals,
           set: (next) => {
-            settingsManager.isDrawFlagDecals = next;
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ isDrawFlagDecals: next });
+            saveSettings();
           },
         },
         {
@@ -93,8 +95,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
             if (!Number.isFinite(next)) {
               return;
             }
-            settingsManager.flagDecalScale = Math.min(Math.max(next, SatInfoBoxObject.FLAG_SCALE_MIN_), SatInfoBoxObject.FLAG_SCALE_MAX_);
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ flagDecalScale: Math.min(Math.max(next, SatInfoBoxObject.FLAG_SCALE_MIN_), SatInfoBoxObject.FLAG_SCALE_MAX_) });
+            saveSettings();
           },
         },
       ],

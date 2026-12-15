@@ -189,10 +189,10 @@ describe('Calendar', () => {
     cal.setDate(new Date());
 
     cal.updatePropRate(999);
-    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(20);
+    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(20, true);
 
     cal.updatePropRate(-999);
-    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(-20);
+    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(-20, true);
   });
 
   it('adjustTime handles each unit and the day/hour/minute rollovers', () => {

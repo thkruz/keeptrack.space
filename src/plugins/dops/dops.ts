@@ -18,6 +18,7 @@ import {
   showLoading,
   ToastMsgType,
   t7e,
+  updateObserverSettings,
 } from '@keeptrack/plugin-api';
 import { DopMath, type ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, type GnssConstellation } from '@keeptrack/plugin-api/analysis';
 import { CatalogManager, type GroupsManager, GroupType } from '@keeptrack/plugin-api/catalog';
@@ -340,7 +341,7 @@ export class DopsPlugin extends KeepTrackPlugin {
     const el = this.getElevationMask_();
 
     if (typeof el === 'number') {
-      settingsManager.gpsElevationMask = el;
+      updateObserverSettings({ gpsElevationMask: el });
     }
     const gpsSats = DopsPlugin.getGpsSats(catalogManagerInstance, groupManagerInstance);
     const getOffsetTimeObj = (now: number) => timeManagerInstance.getOffsetTimeObj(now);

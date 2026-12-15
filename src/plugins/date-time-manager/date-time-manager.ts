@@ -10,10 +10,11 @@ import {
   keepTrackApi,
   setInnerHtml,
   settingsManager,
+  syncSimulationClock,
+  type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
 import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 
@@ -147,7 +148,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   }
 
   /** Rebuilds the clock text when it was cleared or the simulation time moved more than a second. */
-  private refreshClockText_(zone: string, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
+  private refreshClockText_(zone: string, timeManagerInstance: TimeView): void {
     if (!this.simulationTimeSerialized_ || Math.abs(this.lastTime - timeManagerInstance.simulationTimeObj.getTime()) > (1000 as Milliseconds)) {
       this.simulationTimeSerialized_ = timeManagerInstance.simulationTimeObj.toJSON();
       this.timeTextStr = this.timeTextStrEmpty_;
@@ -340,8 +341,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     // Refresh the sim time first: the copy below must be the clock the header shows, not the last drawn frame's.
-    timeManagerInstance.calculateSimulationTime();
-    timeManagerInstance.synchronize();
+    syncSimulationClock({ propagate: true });
     const simulationDateObj = new Date(timeManagerInstance.simulationTimeObj);
 
     this.updateDateTime(simulationDateObj);

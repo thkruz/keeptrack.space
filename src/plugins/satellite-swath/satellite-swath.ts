@@ -16,14 +16,16 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  SettingsManager,
   SoundNames,
+  saveSettings,
+  settingsManager,
   slideInRight,
   slideOutLeft,
   syncMaterialSelect,
   ToastMsgType,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -175,8 +177,8 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           quality: { minLevel: 'medium' },
           get: () => settingsManager.isDrawSwathFieldOfRegard,
           set: (next) => {
-            settingsManager.isDrawSwathFieldOfRegard = next;
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ isDrawSwathFieldOfRegard: next });
+            saveSettings();
             keepTrackApi.getScene()?.swathFactory?.refresh();
           },
         },
@@ -287,7 +289,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       return;
     }
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    settingsManager.isDrawSwath = true;
+    updateDisplaySettings({ isDrawSwath: true });
     this.loadSettingsFor_(sat);
     keepTrackApi.getScene().swathFactory.setTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
     this.openSettingsMenu();
@@ -300,7 +302,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   }
 
   private stopLayer_(): void {
-    settingsManager.isDrawSwath = false;
+    updateDisplaySettings({ isDrawSwath: false });
     keepTrackApi.getScene()?.swathFactory?.clear();
   }
 

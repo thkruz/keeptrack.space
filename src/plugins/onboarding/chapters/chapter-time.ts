@@ -1,4 +1,4 @@
-import { EventBusEvent, getEl, keepTrackApi } from '@keeptrack/plugin-api';
+import { EventBusEvent, getEl, jumpToNow, jumpToTime, keepTrackApi, setTimeRate } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import { advanceWhenMenuOpens, DO_IT_FOR_ME_HINT_MS, drawerItemTarget, isPluginUsable, isVisible, openDrawerAt, TASK_RESULT_DWELL_MS } from '../tour-steps';
@@ -38,7 +38,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => keepTrackApi.getTimeManager().changePropRate(10),
+        action: () => setTimeRate(10),
       },
     },
     {
@@ -55,7 +55,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => keepTrackApi.getTimeManager().changePropRate(0),
+        action: () => setTimeRate(0),
       },
     },
     {
@@ -74,7 +74,7 @@ export const timeChapter: ChapterDefinition = {
         action: () => {
           const timeManager = keepTrackApi.getTimeManager();
 
-          timeManager.changeStaticOffset(timeManager.staticOffset + 60 * 60 * 1000);
+          jumpToTime(Date.now() + timeManager.staticOffset + 60 * 60 * 1000);
         },
       },
     },
@@ -106,10 +106,8 @@ export const timeChapter: ChapterDefinition = {
       actionButton: {
         label: l('buttons.doItForMe'),
         action: () => {
-          const timeManager = keepTrackApi.getTimeManager();
-
-          timeManager.changeStaticOffset(0);
-          timeManager.changePropRate(1);
+          jumpToNow();
+          setTimeRate(1);
         },
       },
     },

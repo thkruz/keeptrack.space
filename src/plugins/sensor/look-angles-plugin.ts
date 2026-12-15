@@ -11,12 +11,13 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   saveXlsx,
   showLoading,
-  TimeManager,
+  type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
@@ -26,7 +27,6 @@ import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/
 import tableChartPng from '@public/img/icons/table-chart.png';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -39,12 +39,7 @@ type LookAngleData = TearrData & { sunlit?: boolean | null; opticalVisible?: boo
 const l = (key: string): string => t7e(`plugins.LookAnglesPlugin.${key}` as Parameters<typeof t7e>[0]);
 
 /** Seconds of look-angle search: to the OEM stop time, or the configured number of days. */
-export const lookSpanSeconds = (
-  sat: Satellite,
-  isOemSat: boolean,
-  timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>,
-  lengthOfLookAnglesDays: number
-): number =>
+export const lookSpanSeconds = (sat: Satellite, isOemSat: boolean, timeManagerInstance: TimeView, lengthOfLookAnglesDays: number): number =>
   isOemSat
     ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
     : lengthOfLookAnglesDays * 24 * 60 * 60;
@@ -560,7 +555,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     this.updateFraming_();
 
     // Populate the Side Menu
-    this.populateSideMenuTable_(looksArray, timeManagerInstance);
+    this.populateSideMenuTable_(looksArray);
     LookAnglesPlugin.setTitle_(sat, sensors[0], sensors.length > 1 ? sensors.length : 0);
     this.emitActionUsed_(sat, sensors);
 
@@ -714,7 +709,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     titleEl.textContent = sensorName ? l('table.title').replace('{object}', sat.name).replace('{sensor}', sensorName) : l('sections.results');
   }
 
-  private populateSideMenuTable_(lookAngleData: LookAngleData[], timeManagerInstance: TimeManager) {
+  private populateSideMenuTable_(lookAngleData: LookAngleData[]) {
     const tbl = <HTMLTableElement>getEl('looks'); // Identify the table to update
 
     tbl.innerHTML = ''; // Clear the table from old object data
@@ -761,7 +756,6 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
         tbl,
         tdT,
         entry,
-        timeManagerInstance,
         tdE,
         tdA,
         tdR,
@@ -794,7 +788,6 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tbl,
     tdT,
     entry,
-    timeManagerInstance,
     tdType,
     tdV,
     showOptical,
@@ -804,7 +797,6 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tbl: HTMLTableElement;
     tdT: HTMLTableCellElement;
     entry: LookAngleData;
-    timeManagerInstance: TimeManager;
     tdE: HTMLTableCellElement;
     tdA: HTMLTableCellElement;
     tdR: HTMLTableCellElement;
@@ -828,7 +820,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       tdT.appendChild(document.createTextNode(shownTime));
 
-      LookAnglesPlugin.bindRowClick_(tr, entry, timeManagerInstance);
+      LookAnglesPlugin.bindRowClick_(tr, entry);
 
       if (tdType) {
         tdType = tr.insertCell();
@@ -859,10 +851,10 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tr.insertCell().appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? 'Unknown'));
   }
 
-  private static bindRowClick_(tr: HTMLTableRowElement, entry: LookAngleData, timeManagerInstance: TimeManager): void {
+  private static bindRowClick_(tr: HTMLTableRowElement, entry: LookAngleData): void {
     // Create click listener
     tr.addEventListener('click', () => {
-      timeManagerInstance.changeSimulationTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
+      jumpToTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
     });
   }
 

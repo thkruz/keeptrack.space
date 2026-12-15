@@ -1,5 +1,5 @@
-import { errorManagerInstance, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection, settingsManager } from '@keeptrack/plugin-api';
-import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
+import { errorManagerInstance, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
+import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
 import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '../most-tracked-data';
@@ -187,8 +187,7 @@ describe('MostTracked fetching and rendering', () => {
     websiteInit(plugin);
     // The app indexes catalog numbers in canonical form (no leading zeros); the shared fixture still uses '00005'.
     keepTrackApi.getCatalogManager().sccIndex = { 5: 0 };
-    settingsManager.isEmbedMode = false;
-    settingsManager.offlineMode = false;
+    setTestSettings({ isEmbedMode: false, offlineMode: false });
     fetchMock = vi.fn().mockResolvedValue(okResponse(payload));
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -368,9 +367,7 @@ describe('MostTracked fetching and rendering', () => {
   it('re-enables the icon at retry expiry while offline under HIDE, so it works after reconnecting', async () => {
     vi.useFakeTimers();
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const originalBehavior = settingsManager.offlineIconBehavior;
-
-    settingsManager.offlineIconBehavior = OfflineIconBehavior.HIDE;
+    setTestSettings({ offlineIconBehavior: OfflineIconBehavior.HIDE });
     try {
       fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
       await internals(plugin).fetchData_();
@@ -379,7 +376,6 @@ describe('MostTracked fetching and rendering', () => {
       vi.advanceTimersByTime(MOST_TRACKED_RETRY_MS);
       expect(plugin.isIconDisabled).toBe(false);
     } finally {
-      settingsManager.offlineIconBehavior = originalBehavior;
       onLine.mockRestore();
       vi.useRealTimers();
     }
@@ -388,9 +384,7 @@ describe('MostTracked fetching and rendering', () => {
   it('leaves the icon disabled at retry expiry while offline under DISABLE (the base plugin re-enables it)', async () => {
     vi.useFakeTimers();
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const originalBehavior = settingsManager.offlineIconBehavior;
-
-    settingsManager.offlineIconBehavior = OfflineIconBehavior.DISABLE;
+    setTestSettings({ offlineIconBehavior: OfflineIconBehavior.DISABLE });
     try {
       fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
       await internals(plugin).fetchData_();
@@ -398,7 +392,6 @@ describe('MostTracked fetching and rendering', () => {
       vi.advanceTimersByTime(MOST_TRACKED_RETRY_MS);
       expect(plugin.isIconDisabled).toBe(true);
     } finally {
-      settingsManager.offlineIconBehavior = originalBehavior;
       onLine.mockRestore();
       vi.useRealTimers();
     }
@@ -456,7 +449,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not fetch in embed mode', async () => {
-    settingsManager.isEmbedMode = true;
+    setTestSettings({ isEmbedMode: true });
     await internals(plugin).fetchData_();
 
     expect(fetchMock).not.toHaveBeenCalled();

@@ -9,10 +9,12 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  SettingsManager,
   SoundNames,
+  saveSettings,
+  settingsManager,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import dayNightPng from '@public/img/icons/day-night.png';
 
@@ -53,7 +55,7 @@ export class NightToggle extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.earthLookApplied, () => {
       keepTrackApi.getSoundManager()?.play(settingsManager.isDrawNightAsDay ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
       this.syncIconToSetting();
-      SettingsManager.preserveSettings();
+      saveSettings();
     });
   }
 
@@ -103,16 +105,16 @@ export class NightToggle extends KeepTrackPlugin {
 
   on(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    settingsManager.isDrawNightAsDay = true;
+    updateDisplaySettings({ isDrawNightAsDay: true });
     this.syncIconToSetting();
     // Persist and announce the change (the Graphics Menu mirrors it on saveSettings).
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 
   off(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-    settingsManager.isDrawNightAsDay = false;
+    updateDisplaySettings({ isDrawNightAsDay: false });
     this.syncIconToSetting();
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 }

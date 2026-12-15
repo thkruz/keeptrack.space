@@ -45,7 +45,7 @@
     "check:plugin-api-boundary": "node scripts/check-plugin-api-boundary.mjs",
     "lint:pro": "tsx ./scripts/pro.ts lint",
     "format": "biome format --write ./src",
-    "typecheck": "tsgo --noEmit -p tsconfig.build.json",
+    "typecheck": "tsgo --noEmit -p tsconfig.build.json && tsgo --noEmit -p tsconfig.plugin-api.json && tsgo --noEmit -p tsconfig.examples.json",
     "typecheck:examples": "tsgo --noEmit -p tsconfig.examples.json",
     "typecheck:plugin-api": "tsgo --noEmit -p tsconfig.plugin-api.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.build.json",

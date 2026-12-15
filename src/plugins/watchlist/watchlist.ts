@@ -58,10 +58,12 @@ import {
   SatSelection,
   SoundNames,
   setStaleGpThresholdHours,
+  settingsManager,
   showEl,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
   writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
@@ -176,7 +178,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           set: (next) => {
             const parsed = parseInt(next, 10) as SatLabelMode;
 
-            settingsManager.satLabelMode = parsed;
+            updateDisplaySettings({ satLabelMode: parsed });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SAT_LABEL_MODE_V2, parsed.toString());
           },
         },
@@ -187,7 +189,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           helpText: t7e('plugins.WatchlistPlugin.settings.showSensorLabels.helpText'),
           get: () => settingsManager.isShowSensorLabels,
           set: (next: boolean) => {
-            settingsManager.isShowSensorLabels = next;
+            updateDisplaySettings({ isShowSensorLabels: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SHOW_SENSOR_LABELS, next.toString());
           },
         },
@@ -198,7 +200,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           helpText: t7e('plugins.WatchlistPlugin.settings.showObjectLabels.helpText'),
           get: () => settingsManager.isShowObjectLabels,
           set: (next: boolean) => {
-            settingsManager.isShowObjectLabels = next;
+            updateDisplaySettings({ isShowObjectLabels: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SHOW_OBJECT_LABELS, next.toString());
           },
         },
@@ -694,13 +696,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.syncLabelRadios_();
 
     getEl('watchlist-label-always')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.ALL;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.ALL });
     });
     getEl('watchlist-label-fov')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.FOV_ONLY;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.FOV_ONLY });
     });
     getEl('watchlist-label-off')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.OFF;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.OFF });
     });
   }
 

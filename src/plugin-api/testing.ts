@@ -16,6 +16,7 @@
 
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+import type { SettingsKey, SettingsView } from './settings';
 
 /** Test-environment setup. */
 export {
@@ -59,3 +60,12 @@ export type TestableBuiltInPluginId = keyof typeof BUILT_IN_TEST_PLUGINS;
  * depend on most; the set grows on request.
  */
 export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): (typeof BUILT_IN_TEST_PLUGINS)[K] => BUILT_IN_TEST_PLUGINS[id];
+
+/**
+ * Test-only: set app boot settings (for example `isEmbedMode`, `offlineMode`, `offlineIconBehavior`) on the test
+ * environment's settings, for keys a plugin cannot change at runtime. Call it after `setupStandardEnvironment()`, which
+ * resets settings. Not exported from any non-testing subpath.
+ */
+export const setTestSettings = (initial: { [K in SettingsKey]?: SettingsView[K] }): void => {
+  Object.assign((globalThis as unknown as { settingsManager: object }).settingsManager, initial);
+};

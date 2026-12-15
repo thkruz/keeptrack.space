@@ -1,5 +1,7 @@
 import {
+  beginCenterBodyTransition,
   CameraType,
+  clearCameraPan,
   EventBus,
   EventBusEvent,
   getEl,
@@ -16,8 +18,11 @@ import {
   MenuMode,
   SatSelection,
   SolarBody,
+  setCameraMode,
   settingsManager,
   t7e,
+  updateCameraSettings,
+  zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
 import { allPlanetMoons, CelestialBody, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
@@ -188,9 +193,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
           if (settingsManager.isDisablePlanets) {
             return;
           }
-          settingsManager.centerBody = SolarBody.Earth;
-          settingsManager.minZoomDistance = (WGS84_A + 50) as Kilometers;
-          settingsManager.maxZoomDistance = 1.2e6 as Kilometers; // 1.2 million km
+          updateCameraSettings({ centerBody: SolarBody.Earth });
+          updateCameraSettings({ minZoomDistance: (WGS84_A + 50) as Kilometers, maxZoomDistance: 1.2e6 as Kilometers }); // 1.2 million km
           // Same reason as in changePlanet: nothing else notices maxZoomDistance moved.
           this.refreshCatalogVisibility_();
           this.updateActiveBody_();
@@ -329,8 +333,6 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     }
 
     const catalogManager = keepTrackApi.getCatalogManager();
-    const camera = keepTrackApi.getMainCamera();
-
     keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
     SatSelection.getInstance().select(-1);
 
@@ -340,12 +342,12 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
      * one-frame jump otherwise: centerBody moves the world origin and the zoom limits change what
      * the (unchanged) zoom level means.
      */
-    camera.beginCenterBodyTransition();
+    beginCenterBodyTransition();
     // A pan offset from the old view would shove the new body off center.
-    camera.state.panCurrent = { x: 0, y: 0, z: 0 };
+    clearCameraPan();
 
-    settingsManager.centerBody = planetName;
-    camera.cameraType = CameraType.FIXED_TO_EARTH;
+    updateCameraSettings({ centerBody: planetName });
+    setCameraMode(CameraType.FIXED_TO_EARTH);
     keepTrackApi.getUiManager().hideSideMenus();
 
     if (view.useHighestQualityTexture) {
@@ -356,10 +358,9 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       this.drawOrbits_(planetName);
     }
 
-    settingsManager.minZoomDistance = view.minZoom;
-    settingsManager.maxZoomDistance = view.maxZoom;
+    updateCameraSettings({ minZoomDistance: view.minZoom, maxZoomDistance: view.maxZoom });
     // Frame the body itself. Must follow the zoom limits above - they define the curve.
-    camera.snapZoomToDistance(view.framingDistance);
+    zoomCameraToDistance(view.framingDistance);
     this.setAllPlanetsDotSize(view.dotSize);
     this.refreshCatalogVisibility_();
 
@@ -583,7 +584,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private drawOrbits_(planetName: SolarBody) {
     // NOTE: Don't use changePlanet() here to avoid infinite loop
-    settingsManager.centerBody = SolarBody.Sun; // Temporarily set to Sun to draw orbits relative to Sun
+    updateCameraSettings({ centerBody: SolarBody.Sun }); // Temporarily set to Sun to draw orbits relative to Sun
 
     const scene = keepTrackApi.getScene();
     const gl = keepTrackApi.getRenderer().gl;
@@ -607,7 +608,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     this.setAllPlanetsDotSize(1);
     this.updatePlanetMoonOrbits_(planetName);
 
-    settingsManager.centerBody = planetName; // Set back to selected planet
+    updateCameraSettings({ centerBody: planetName }); // Set back to selected planet
   }
 
   /**

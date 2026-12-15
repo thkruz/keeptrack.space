@@ -156,3 +156,37 @@ describe('ModelResolver variant packs', () => {
     });
   });
 });
+
+describe('ModelResolver pack disposal', () => {
+  it('a disposed variant pack takes its models, pool extensions and routes with it', () => {
+    const resolver = new ModelResolver();
+    const freeCube = resolvedAcross(resolver, { bus: 'Cubesat 1U' });
+    const registration = ModelResolver.registerVariantPack('dispose-variant-pack', {
+      models: ['dispose-cube'],
+      poolExtensions: { s1u: ['dispose-cube'] },
+      routes: { debrisShape: (shape) => (shape === 'dispose-shape' ? 'dispose-cube' : null) },
+    });
+
+    expect(ModelResolver.isRegisteredModel('dispose-cube')).toBe(true);
+    expect(resolvedAcross(resolver, { bus: 'Cubesat 1U' })).toContain('dispose-cube');
+
+    registration.dispose();
+    expect(ModelResolver.isRegisteredModel('dispose-cube')).toBe(false);
+    expect(resolvedAcross(resolver, { bus: 'Cubesat 1U' })).toEqual(freeCube);
+    // The id is free again
+    expect(ModelResolver.registerVariantPack('dispose-variant-pack', { models: [] })).not.toBe(registration);
+  });
+
+  it('a disposed model pack removes its name patterns, and a duplicate id gets a no-op disposable', () => {
+    const registration = ModelResolver.registerModelPack('dispose-model-pack', [{ match: /^DISPOSE SAT/u, model: 'dispose-model' }]);
+    const duplicate = ModelResolver.registerModelPack('dispose-model-pack', [{ match: /^OTHER/u, model: 'other-model' }]);
+
+    expect(new ModelResolver().resolve(makeSat({ name: 'DISPOSE SAT 1' }))).toBe('dispose-model');
+    duplicate.dispose();
+    expect(ModelResolver.isRegisteredModel('dispose-model')).toBe(true);
+
+    registration.dispose();
+    expect(ModelResolver.isRegisteredModel('dispose-model')).toBe(false);
+    expect(new ModelResolver().resolve(makeSat({ name: 'DISPOSE SAT 1' }))).not.toBe('dispose-model');
+  });
+});

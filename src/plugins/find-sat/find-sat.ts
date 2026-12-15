@@ -23,6 +23,7 @@ import {
   keepTrackApi,
   MenuMode,
   setMaterialSelectItems,
+  settingsManager,
   showLoading,
   syncMaterialSelect,
   ToastMsgType,

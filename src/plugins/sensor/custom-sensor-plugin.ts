@@ -7,6 +7,7 @@ import {
   getEl,
   getPlugin,
   hideEl,
+  holdCameraOrientation,
   html,
   type IContextMenuConfig,
   type IHelpConfig,
@@ -18,7 +19,9 @@ import {
   type RmbMenuContext,
   type SideMenuSettingsOptions,
   SoundNames,
+  setCameraZoom,
   setInnerHtml,
+  settingsManager,
   slideInRight,
   syncMaterialSelect,
   ToastMsgType,
@@ -535,25 +538,13 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     }
 
     const zoomTarget = state.zoomTarget;
-    const pan = {
-      camPitchTarget: state.camPitchTarget,
-      camYawTarget: state.camYawTarget,
-      earthCenteredPitch: state.earthCenteredPitch,
-      earthCenteredYaw: state.earthCenteredYaw,
-      isAutoPitchYawToTarget: state.isAutoPitchYawToTarget,
-    };
-
-    fn();
-
     if (isKeepPan) {
-      state.camPitchTarget = pan.camPitchTarget;
-      state.camYawTarget = pan.camYawTarget;
-      state.earthCenteredPitch = pan.earthCenteredPitch;
-      state.earthCenteredYaw = pan.earthCenteredYaw;
-      state.isAutoPitchYawToTarget = pan.isAutoPitchYawToTarget;
+      holdCameraOrientation(fn);
+    } else {
+      fn();
     }
     if (zoomTarget >= 0 && zoomTarget <= 1) {
-      camera.changeZoom(zoomTarget);
+      setCameraZoom(zoomTarget);
     }
   }
 

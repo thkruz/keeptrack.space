@@ -13,6 +13,7 @@ import {
   SatSelection,
   SoundNames,
   showLoading,
+  type TimeView,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -22,7 +23,6 @@ import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /**
  * Tier CSS class names returned by classifyTier_.
@@ -457,7 +457,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   }
 
   /** Rebuilds the overlay content from the current pass list (runs at most every 5 s unless the update is forced, which skips the gate; never on the idle path). */
-  private renderOverlay_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
+  private renderOverlay_(timeManagerInstance: TimeView): void {
     const propTime = timeManagerInstance.simulationTimeObj.getTime();
 
     // Bucket entries by tier, then rotate the departed tier in place

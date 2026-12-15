@@ -22,6 +22,10 @@ Only install plugins you trust.
 - A **minor** version adds to it, or changes something marked experimental.
 - A **patch** version fixes behaviour without changing the contract.
 
+`scripts/plugin/__tests__/public-api-contract.test.ts` compares every export name and kind of the public entry points
+with `src/plugin-api/__tests__/api-surface.snapshot.txt`; a changed snapshot in a pull request is a contract change and
+needs a version bump under these rules.
+
 ## 1. Stable public contract
 
 You can rely on these for every 2.x release.
@@ -34,7 +38,7 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
-| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `builtInPlugin(id)` for registering a built-in dependency |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 
 Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"
@@ -56,7 +60,9 @@ These members of `keepTrackApi` are stable:
 
 ### Manager operations you may rely on
 
-The getters return the app's own manager objects. Only the members in this table are part of the contract. Every
+The getters return the app's own manager objects, except `getMainCamera()` and `getTimeManager()`, which return the
+read-only views `CameraView` and `TimeView` (same objects as `getCamera()` and `getTime()`). Only the members in this
+table are part of the contract. Every
 other member of these objects is an implementation detail (see section 3). Where a helper exists in
 `@keeptrack/plugin-api` (`getSimTime`, `jumpToTime`, `getSensor`, `getSelectedSat`, `selectSat`, `getSatByNorad`,
 `toast`), prefer it.
@@ -65,17 +71,32 @@ other member of these objects is an implementation detail (see section 3). Where
 | --- | --- |
 | `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
 | `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
-| `getTimeManager()` | `simulationTimeObj` (read only), `selectedDate` (read only), `gmst` (read only), `propRate` (read only), `getOffsetTimeObj(offsetMs)`, `changeSimulationTime(date)`, `changePropRate(rate)` |
+| `getTimeManager()` / `getTime()` | every member of `TimeView`; all are read-only (`simulationTimeObj` is a copy). Change time with `jumpToTime`, `setTimeRate`, `pauseTime`, `resumeTime`, `setResumeRate` |
 | `getCatalogManager()` | `getObject(id)`, `getSat(id)`, `getSats()`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `objectCache` (read only) |
 | `getSensorManager()` | `currentSensors` (read only), `isSensorSelected()`, `getSensor(name)`, `getSensorList(name)`, `setSensor(sensor)` |
 | `getGroupsManager()` | `createGroup(...)`, `selectGroup(group)`, `clearSelect()` |
 | `getColorSchemeManager()` | `calculateColorBuffers(force?)` |
-| `getMainCamera()` | `cameraType` (read only), `autoRotate(enable?)`, `lookAtLatLon(...)` |
+| `getMainCamera()` / `getCamera()` | every member of `CameraView`; all are read-only. Change the camera with `setCameraMode`, `setCameraZoom`, `setCameraOrientation`, `lookAtLatLon`, `setCameraAutoRotate` and the other camera commands |
 
 The other getters (`getRenderer`, `getScene`, `getInputManager`, `getOrbitManager`, `getDotsManager`,
 `getLineManager`, `getHoverManager`, `getSatLabelManager`, `getMeshManager`, `getViewportManager`, `getSensorMath`)
 and the wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) exist, but nothing on the objects
 they return is stable. Treat them as experimental.
+
+### Settings, camera and time (2.0.0)
+
+- `settingsManager` (also exported as `settings`) is a read-only view (`SettingsView`): nested objects are read-only,
+  `Set`, `Map` and `Date` values are copies. Every change goes through a command: `updateDisplaySettings`,
+  `updateGraphicsSettings`, `updateSearchSettings`, `updateCameraSettings`, `updateObserverSettings`,
+  `updateBehaviorSettings`, `updateFilterSettings`, `updateObjectColors`, `updateObjectSizeSettings`. Each validates
+  the patch, throws `RangeError` on a bad value and emits `settingsUpdated`.
+- `updateSetting(key, value)` takes only the closed key list `UpdatableSettingKey` (check a string with `isUpdatableSettingKey`), for controls whose key is chosen
+  at runtime (a settings table, a toggle row). It routes to the group command that owns the key. Any other key throws.
+- The `SettingsManager`, `Camera` and `TimeManager` classes are not exported from any public subpath. `/rendering`
+  exports `ViewportManager.getInstance()` typed as `ViewportControl`; its panes do not carry a camera.
+- `npm run typecheck` checks this contract (`test/type-tests/plugin-api/read-only-managers.ts`). The boundary gate
+  (`node scripts/check-plugin-api-boundary.mjs`) rejects deep imports of the manager modules, and plugin code that
+  uses the `settingsManager` global instead of importing it from `@keeptrack/plugin-api`.
 
 ### Other plugins
 

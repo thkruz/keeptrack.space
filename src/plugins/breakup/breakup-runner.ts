@@ -28,7 +28,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { keepTrackApi } from '@keeptrack/plugin-api';
+import { keepTrackApi, settingsManager } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';

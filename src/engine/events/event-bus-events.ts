@@ -339,4 +339,19 @@ export enum EventBusEvent {
    * Parameters: (controlId: string) — the DOM id without the 'setting-' prefix
    */
   settingsChanged = 'settingsChanged',
+  /**
+   * Emitted when a plugin changed settings through a Plugin API settings command.
+   * Parameters: (group: string, keys: string[]) - the command group and the keys whose value changed
+   */
+  settingsUpdated = 'settingsUpdated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API becomes active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeActivated = 'cameraModeActivated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API stops being active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeDeactivated = 'cameraModeDeactivated',
 }

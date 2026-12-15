@@ -2,7 +2,7 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { DetailedSensor, keepTrackApi, type MissileParams, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { DetailedSensor, keepTrackApi, type MissileParams, settingsManager, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
 import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import { PluginRegistry } from '@keeptrack/plugin-api/internal';
@@ -302,7 +302,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   });
 
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
-  settingsManager.searchLimit = Math.max(settingsManager.searchLimit, settingsManager.maxMissiles);
+  updateSearchSettings({ searchLimit: Math.max(settingsManager.searchLimit, settingsManager.maxMissiles) });
   PluginRegistry.getPluginById('SettingsMenuPlugin')?.syncSettings();
 
   isMassRaidLoaded = true;

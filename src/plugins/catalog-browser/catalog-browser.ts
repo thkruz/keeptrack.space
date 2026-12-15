@@ -21,6 +21,7 @@ import {
   showAsyncIndicator,
   ToastMsgType,
   t7e,
+  updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
 import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
@@ -306,11 +307,11 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
         // labels, and object types match the initial-boot processing.
         await CatalogLoader.reloadVimpelCatalog(vimpelData);
       } else if (mode === 'CELESTRAK_ONLY') {
-        settingsManager.isEnableJscCatalog = false;
+        updateBehaviorSettings({ isEnableJscCatalog: false });
         try {
           await CatalogLoader.load();
         } finally {
-          settingsManager.isEnableJscCatalog = true;
+          updateBehaviorSettings({ isEnableJscCatalog: true });
         }
       } else {
         await CatalogLoader.load();

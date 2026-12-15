@@ -10,14 +10,17 @@ import {
   type IHelpConfig,
   type ISideMenuConfig,
   i18next,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
   saveCsv,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,
+  updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
@@ -434,7 +437,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       if (this.priorSearchLimit_ === null) {
         this.priorSearchLimit_ = settingsManager.searchLimit;
       }
-      settingsManager.searchLimit = this.debrisResults_.length;
+      updateSearchSettings({ searchLimit: this.debrisResults_.length });
     }
 
     const sccNums = this.debrisResults_.map((s) => s.sccNum).join(',');
@@ -445,7 +448,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   /** Restore the search limit the plugin bumped in {@link filterDebrisOnGlobe_}. */
   private restoreSearchLimit_(): void {
     if (this.priorSearchLimit_ !== null) {
-      settingsManager.searchLimit = this.priorSearchLimit_;
+      updateSearchSettings({ searchLimit: this.priorSearchLimit_ });
       this.priorSearchLimit_ = null;
     }
   }
@@ -550,8 +553,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     // display:block in this same tick, so measuring now gives a near-zero width
     // and echarts wraps the legend into a vertical stack (and that wrap sticks
     // even after a later resize). One frame later the card is laid out and the
-    // chart sizes against its real width.
-    requestAnimationFrame(() => {
+    // chart sizes against its real width. Through the plugin scope, so a destroy before that frame cancels it
+    // (otherwise the callback would build a chart and a resize listener after teardown).
+    this.scope_.requestAnimationFrame(() => {
       const dom = getEl('breakup-analysis-gabbard', true);
 
       if (!dom || this.selectedEventId_ === null) {
@@ -655,7 +659,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    keepTrackApi.getTimeManager().changeSimulationTime(targetMs);
+    jumpToTime(targetMs);
   }
 
   /** Select the parent object on the globe if it is present in the catalog. */

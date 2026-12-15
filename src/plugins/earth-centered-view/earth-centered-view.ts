@@ -10,6 +10,7 @@ import {
   keepTrackApi,
   SatSelection,
   SoundNames,
+  setCameraMode,
   t7e,
   UtilityGroup,
 } from '@keeptrack/plugin-api';
@@ -69,7 +70,7 @@ export class EarthCenteredView extends KeepTrackPlugin {
   bottomIconCallback = (): void => {
     SatSelection.getInstance().select(-1);
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    keepTrackApi.getMainCamera().cameraType = CameraType.FIXED_TO_EARTH;
+    setCameraMode(CameraType.FIXED_TO_EARTH);
     this.setBottomIconToSelected();
   };
 }

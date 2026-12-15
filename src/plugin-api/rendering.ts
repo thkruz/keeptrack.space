@@ -20,7 +20,7 @@ export {
   SatelliteModels,
 } from '@app/app/rendering/mesh/model-resolver';
 export { OrbitPreview } from '@app/app/rendering/orbit-preview';
-export { Camera, type CameraViewportRect, type ICameraModeDelegate } from '@app/engine/camera/camera';
+export { type CameraViewportRect } from '@app/engine/camera/camera';
 export { KEYBOARD_DRIVEN_CAMERA_TYPES } from '@app/engine/camera/camera-type';
 export { Scene } from '@app/engine/core/scene';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
@@ -29,7 +29,7 @@ export { addonColorSchemes } from '@app/engine/rendering/color-scheme-addons';
 export { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 export { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 export { DepthManager } from '@app/engine/rendering/depth-manager';
-export { type DotsShaderProviderConfig, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
+export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
 export { createBodyGlyphLookupGlsl, createDotStyleGlsl, DotStatus } from '@app/engine/rendering/dots-shaders-base';
 export { AnalyticMoon, type PlanetMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/asteroid';
@@ -93,7 +93,7 @@ export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export { WGS84_GLSL } from '@app/engine/rendering/shaders/wgs84-glsl';
 export { getTextureStatuses, type TextureStatus } from '@app/engine/rendering/texture-load-registry';
-export { ViewportLayout, ViewportManager } from '@app/engine/rendering/viewport-manager';
+export { ViewportLayout } from '@app/engine/rendering/viewport-manager';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
@@ -105,3 +105,4 @@ export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
  * `BufferGeometry.lookAt()`). `mat4` and `vec3` are both the function namespaces and the array types.
  */
 export { mat4, vec3 } from 'gl-matrix';
+export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

@@ -8,13 +8,14 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   readPositiveNumberInput,
   SatSelection,
   shake,
-  type TimeManager,
+  type TimeView,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -459,7 +460,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     this.drawEvents_ = {};
   }
 
-  private drawTimeAxis_(timeManager: TimeManager, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
+  private drawTimeAxis_(timeManager: TimeView, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
     // Draw time axis
     this.ctx_.strokeStyle = 'rgb(255, 255, 255)';
     this.ctx_.lineWidth = 5; // Increase line width to make it thicker
@@ -561,10 +562,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
       // If the mouse is over a pass change the sensor
       if (drawEvent(mouseX, mouseY)) {
-        const timeManagerInstance = keepTrackApi.getTimeManager();
-
-        timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
-        timeManagerInstance.calculateSimulationTime();
+        jumpToTime(new Date(passStart).getTime());
         SatSelection.getInstance().select(satellitePass.satellite.id);
       }
     });
@@ -703,8 +701,9 @@ export class SatelliteTimeline extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      settingsManager.mapWidth = settingsManager.mapHeight * 2;
-      timelineMenuDOM.style.width = `${settingsManager.mapWidth}px`;
+      // Match the portrait stereo map (height = window height - 100, width = twice that). The map used to publish its
+      // size through settingsManager.mapHeight; since Plugin API 2.0 it keeps it private, so derive it here.
+      timelineMenuDOM.style.width = `${Math.max(2, window.innerHeight - 100) * 2}px`;
 
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;

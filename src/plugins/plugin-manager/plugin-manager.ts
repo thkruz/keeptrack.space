@@ -27,6 +27,7 @@ import {
   MenuMode,
   normalizePluginSearch,
   pluginSearchAliases,
+  settingsManager,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';

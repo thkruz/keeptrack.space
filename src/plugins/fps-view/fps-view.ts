@@ -8,7 +8,9 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  restoreCameraMode,
   SoundNames,
+  setCameraMode,
   ToastMsgType,
   t7e,
   UtilityGroup,
@@ -95,13 +97,13 @@ export class FpsView extends KeepTrackPlugin {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     this.previousCameraType_ = camera.cameraType;
     // setCameraType resets the pose, so every entry starts from the default FPS position
-    camera.setCameraType(CameraType.FPS);
+    setCameraMode(CameraType.FPS);
     this.setBottomIconToSelected();
   }
 
   private exitFps_(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-    keepTrackApi.getMainCamera().restoreCameraType(this.previousCameraType_);
+    restoreCameraMode(this.previousCameraType_);
     this.setBottomIconToUnselected(false);
   }
 

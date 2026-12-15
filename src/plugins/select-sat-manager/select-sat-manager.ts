@@ -11,8 +11,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
+  settingsManager,
   TOP_SEARCH_RESULT_ID,
   t7e,
+  updateCameraSettings,
 } from '@keeptrack/plugin-api';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -42,7 +44,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
           helpText: t7e('plugins.SelectSatManager.settings.focusOnSatWhenSelected.helpText'),
           get: () => settingsManager.isFocusOnSatelliteWhenSelected,
           set: (next) => {
-            settingsManager.isFocusOnSatelliteWhenSelected = next;
+            updateCameraSettings({ isFocusOnSatelliteWhenSelected: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_FOCUS_ON_SAT_WHEN_SELECTED, next.toString());
           },
         },

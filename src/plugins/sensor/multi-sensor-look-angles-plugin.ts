@@ -11,6 +11,7 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -510,8 +511,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     MultiSensorLookAnglesPlugin.addHeaderRow_(tbl, showOptical);
     MultiSensorLookAnglesPlugin.updateOpticalNote_(showOptical);
 
-    const timeManagerInstance = keepTrackApi.getTimeManager();
-
     for (const entry of multiSiteArray) {
       const sensor = entry.objName ? sensorMap.get(entry.objName) : null;
 
@@ -521,7 +520,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
       const tr = MultiSensorLookAnglesPlugin.addPassRow_(tbl, entry, sensor, showOptical);
 
       tr.addEventListener('click', () => {
-        timeManagerInstance.changeSimulationTime(new Date(entry.time).getTime());
+        jumpToTime(new Date(entry.time).getTime());
         sensorManagerInstance.setSensor(sensor, sensor.sensorId);
       });
     }

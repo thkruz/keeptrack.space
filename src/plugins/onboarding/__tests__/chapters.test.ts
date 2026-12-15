@@ -80,7 +80,7 @@ describe('onboarding chapters', () => {
     addSecondarySensor: vi.fn(),
     isSensorSelected: vi.fn(() => false),
   };
-  const timeManager = { changePropRate: vi.fn(), changeStaticOffset: vi.fn(), staticOffset: 1000 };
+  const timeManager = { changePropRate: vi.fn(), changeStaticOffset: vi.fn(), changeSimulationTime: vi.fn(), staticOffset: 1000 };
   const catalog = { getSats: () => [{ id: 1, sccNum: '1' }], sccNum2Id: () => 7 };
 
   beforeEach(() => {
@@ -97,6 +97,7 @@ describe('onboarding chapters', () => {
     sensorManager.isSensorSelected.mockReturnValue(false);
     timeManager.changePropRate.mockClear();
     timeManager.changeStaticOffset.mockClear();
+    timeManager.changeSimulationTime.mockClear();
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue(sensorManager as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
@@ -262,14 +263,16 @@ describe('onboarding chapters', () => {
       expect(t2.advanceOn?.predicate?.(0)).toBe(true);
       expect(t2.advanceOn?.predicate?.(1)).toBe(false);
       t1.actionButton?.action();
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(10);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(10, true);
       t2.actionButton?.action();
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(0);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(0, true);
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
       stepById(steps, 't3-jump-to-moment').actionButton?.action();
-      expect(timeManager.changeStaticOffset).toHaveBeenLastCalledWith(1000 + 3_600_000);
+      // One hour past the current simulation time (wall clock plus the 1000 ms offset), through the jumpToTime command
+      expect(timeManager.changeSimulationTime).toHaveBeenLastCalledWith(1_700_000_000_000 + 1000 + 3_600_000);
       stepById(steps, 't6-back-to-now').actionButton?.action();
       expect(timeManager.changeStaticOffset).toHaveBeenLastCalledWith(0);
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(1);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(1, true);
     });
 
     it('t4 is available only while the slider is visible', () => {

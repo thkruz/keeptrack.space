@@ -1,4 +1,4 @@
-import { errorManagerInstance, html, keepTrackApi, setInnerHtml, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { errorManagerInstance, html, jumpToTime, keepTrackApi, setInnerHtml, setTimeRate, syncSimulationClock, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import './date-time-manager.css';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
@@ -783,14 +783,12 @@ export class Calendar {
   }
 
   updatePropRate(propRate: number): void {
-    const timeManagerInstance = keepTrackApi.getTimeManager();
-
     propRate = Math.max(this.propRateLimitMin, Math.min(propRate, this.propRateLimitMax));
     if (!userActionGate.allowTime({ rate: propRate })) {
       return;
     }
-    timeManagerInstance.calculateSimulationTime();
-    timeManagerInstance.changePropRate(propRate);
+    syncSimulationClock();
+    setTimeRate(propRate);
     this.propagationRate = propRate;
     this.updateTimeInput();
     this.updateSliderPosition('ui_tpicker_proprate_slider', propRate, this.propRateLimitMax - this.propRateLimitMin, this.propRateLimitMin);
@@ -902,14 +900,12 @@ export class Calendar {
   }
 
   datetimeInputFormChange() {
-    const timeManagerInstance = keepTrackApi.getTimeManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (!userActionGate.allowTime({ timeMs: this.simulationDate.getTime() })) {
       return;
     }
-    timeManagerInstance.changeSimulationTime(this.simulationDate.getTime());
-    timeManagerInstance.lastBoxUpdateTime = timeManagerInstance.realTime;
+    jumpToTime(this.simulationDate.getTime());
 
     colorSchemeManagerInstance.calculateColorBuffers(true);
 

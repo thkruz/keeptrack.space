@@ -13,6 +13,7 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -1057,8 +1058,9 @@ export class SensorTimeline extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      settingsManager.mapWidth = settingsManager.mapHeight * 2;
-      timelineMenuDOM.style.width = `${settingsManager.mapWidth}px`;
+      // Match the portrait stereo map (height = window height - 100, width = twice that). The map used to publish its
+      // size through settingsManager.mapHeight; since Plugin API 2.0 it keeps it private, so derive it here.
+      timelineMenuDOM.style.width = `${Math.max(2, window.innerHeight - 100) * 2}px`;
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;
       this.canvas_.height = window.innerHeight - 100;
@@ -1172,11 +1174,9 @@ export class SensorTimeline extends KeepTrackPlugin {
 
         // If the mouse is over a pass change the sensor
         if (drawEvent(mouseX, mouseY)) {
-          const timeManagerInstance = keepTrackApi.getTimeManager();
           // Jump the clock first: setSensor re-emits selectSatData for the selected satellite, which redraws this
           // timeline from the new time. No deselect/reselect: deselecting closed this menu (it needs a satellite).
-          timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
-          timeManagerInstance.calculateSimulationTime();
+          jumpToTime(new Date(passStart).getTime());
           keepTrackApi.getSensorManager().setSensor(sensorPass.sensor);
         }
       });

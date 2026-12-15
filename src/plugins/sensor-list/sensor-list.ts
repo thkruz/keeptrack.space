@@ -20,9 +20,11 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  lookAtLatLon,
   MenuMode,
   type RmbMenuContext,
   SoundNames,
+  settingsManager,
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -149,7 +151,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
           if (keepTrackApi.getSensorManager().currentSensors.length > 0 && keepTrackApi.getMainCamera().cameraType === CameraType.FIXED_TO_EARTH) {
             const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
-            keepTrackApi.getMainCamera().lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+            lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO);
             keepTrackApi.getSoundManager()?.play(SoundNames.WHOOSH);
           }
         },
@@ -191,9 +193,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
   private static lookAtCurrentSensorIfNoSelection_(sm: ReturnType<typeof ServiceLocator.getSensorManager>): void {
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi
-          .getMainCamera()
-          .lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+        lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO);
       } catch {
         // Multi-sensor groups may fail
       }
@@ -358,16 +358,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       if (sensorManagerInstance.currentSensors.length === 0) {
         throw new Error('No sensors found');
       }
-      const timeManagerInstance = keepTrackApi.getTimeManager();
-
-      keepTrackApi
-        .getMainCamera()
-        .lookAtLatLon(
-          sensorManagerInstance.currentSensors[0].lat,
-          sensorManagerInstance.currentSensors[0].lon,
-          sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO,
-          timeManagerInstance.selectedDate
-        );
+      lookAtLatLon(sensorManagerInstance.currentSensors[0].lat, sensorManagerInstance.currentSensors[0].lon, sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO);
     });
 
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, () => {
@@ -410,14 +401,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     // Deselect any satellites
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi
-          .getMainCamera()
-          .lookAtLatLon(
-            sensorManagerInstance.currentSensors[0].lat,
-            sensorManagerInstance.currentSensors[0].lon,
-            sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO,
-            keepTrackApi.getTimeManager().selectedDate
-          );
+        lookAtLatLon(sensorManagerInstance.currentSensors[0].lat, sensorManagerInstance.currentSensors[0].lon, sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO);
       } catch (e) {
         // TODO: More intentional conditional statement
         errorManagerInstance.warn(t7e('plugins.SensorListPlugin.errorMsgs.cameraMoveFailed' as Parameters<typeof t7e>[0]).replace('{error}', String(e)));
@@ -566,7 +550,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi.getMainCamera().lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+        lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO);
       } catch {
         // Camera not ready; the sensor is still current
       }

@@ -6,8 +6,12 @@ import {
   type ICommandPaletteCapable,
   type ICommandPaletteCommand,
   type IKeyboardShortcut,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
+  setTimeRate,
+  settingsManager,
+  type TimeView,
   TOP_NAV_WRAPPER_ID,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
@@ -21,7 +25,6 @@ import playPng from '@public/img/icons/play.png';
 import resumePng from '@public/img/icons/resume.png';
 import rewindPng from '@public/img/icons/rewind.png';
 import './vcr.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 // #nav-wrapper is its own stacking context, so the Pro access timeline (z 10001) paints over anything inside it.
 // While open the container lives directly under <body> (z-index in vcr.css), and goes back to the bar on close.
@@ -132,7 +135,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
         keywords: [...keywords, 'now'],
         callback: () => {
           if (this.verifyTimeControl() && userActionGate.allowTime({ timeMs: Date.now() })) {
-            keepTrackApi.getTimeManager().changeSimulationTime(Date.now());
+            jumpToTime(Date.now());
           }
         },
       },
@@ -248,7 +251,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
     if (!userActionGate.allowTime({ rate: nextRate })) {
       return;
     }
-    timeManager.changePropRate(nextRate);
+    setTimeRate(nextRate);
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
 
     this.updatePausePlayBtn_();
@@ -261,18 +264,16 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = keepTrackApi.getTimeManager();
-
     if (!userActionGate.allowTime({ rate: this.isRewinding ? 1 : -this.forwardRewindSpeed })) {
       return;
     }
     if (this.isRewinding) {
       this.stopRewind_();
-      timeManager.changePropRate(1);
+      setTimeRate(1);
       this.rewindBtn_?.classList.remove('bmenu-item-selected');
     } else {
       this.isRewinding = true;
-      timeManager.changePropRate(-this.forwardRewindSpeed);
+      setTimeRate(-this.forwardRewindSpeed);
       this.rewindBtn_?.classList.add('bmenu-item-selected');
     }
 
@@ -286,18 +287,16 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
 
-    const timeManager = keepTrackApi.getTimeManager();
-
     if (!userActionGate.allowTime({ rate: this.isFastForwarding ? 1 : this.forwardRewindSpeed })) {
       return;
     }
     if (this.isFastForwarding) {
       this.stopFastForward_();
-      timeManager.changePropRate(1);
+      setTimeRate(1);
       this.fastForwardBtn_?.classList.remove('bmenu-item-selected');
     } else {
       this.isFastForwarding = true;
-      timeManager.changePropRate(this.forwardRewindSpeed);
+      setTimeRate(this.forwardRewindSpeed);
       this.fastForwardBtn_?.classList.add('bmenu-item-selected');
     }
 
@@ -306,7 +305,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
     EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
   }
 
-  private isAtScenarioEnd_(timeManager: ReturnType<typeof ServiceLocator.getTimeManager>): boolean {
+  private isAtScenarioEnd_(timeManager: TimeView): boolean {
     const scenarioEndTime = this.scenario_?.endTime?.getTime();
 
     if (typeof scenarioEndTime !== 'number') {
@@ -348,7 +347,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
     }
   }
 
-  private updateButtonForPaused_(timeManager: ReturnType<typeof ServiceLocator.getTimeManager>): void {
+  private updateButtonForPaused_(timeManager: TimeView): void {
     this.isPlaying = false;
     this.playPauseBtn_!.innerHTML = html`<img class="top-menu-icons__blue-img" src="${playPng}">`;
 

@@ -5,6 +5,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { settingsManager } from '@app/settings/settings';
+import { withCameraCommandMocks } from '@test/environment/plugin-api-command-mocks';
 import { setupDefaultHtml } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -42,7 +43,7 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
     hideSideMenus = vi.fn();
     recolor = vi.fn();
     useBest = vi.fn();
-    const camera = { beginCenterBodyTransition: begin, state: { panCurrent: { x: 5, y: 5, z: 5 } }, snapZoomToDistance: snap, cameraType: 0 };
+    const camera = withCameraCommandMocks({ beginCenterBodyTransition: begin, state: { panCurrent: { x: 5, y: 5, z: 5 } }, snapZoomToDistance: snap, cameraType: 0 });
 
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
       getBodyById: () => ({ zoomFloorRadiusKm: 3390, useHighestQualityTexture: useBest }),

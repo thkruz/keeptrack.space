@@ -451,20 +451,10 @@ export class TimeManager {
   }
 
   getUTCDateFromDayOfYear(year: number, dayOfYear: number): Date {
-    const isLeapYear = this.isLeapYear(this.createUTCDate(year, 0, 1));
-    const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    let month = 0;
+    const date = new Date(0);
 
-    while (dayOfYear > daysInMonth[month]) {
-      dayOfYear -= daysInMonth[month];
-      month++;
-    }
-
-    return this.createUTCDate(year, month, dayOfYear);
-  }
-
-  private createUTCDate(year: number, month?: number, day?: number, hours?: number, minutes?: number, seconds?: number): Date {
-    const date = new Date(Date.UTC(year, month ?? 0, day ?? 1, hours ?? 0, minutes ?? 0, seconds ?? 0));
+    // January's day offset spans the whole year. Date.UTC would remap years 0-99 to 1900-1999.
+    date.setUTCFullYear(year, 0, dayOfYear);
 
     return date;
   }

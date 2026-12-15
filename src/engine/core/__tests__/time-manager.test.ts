@@ -110,6 +110,12 @@ describe('TimeManager pure date math', () => {
     expect(tm.getUTCDayOfYear(new Date(ms))).toBe(expected);
   });
 
+  it.each(['0000-02-29', '0050-03-01', '0099-12-31', '0100-03-01', '2000-12-31', '2100-03-01'])('round trips UTC day of year for %s', (iso) => {
+    const date = new Date(`${iso}T00:00:00Z`);
+
+    expect(tm.getUTCDateFromDayOfYear(date.getUTCFullYear(), tm.getUTCDayOfYear(date))).toEqual(date);
+  });
+
   it('getUTCDateFromDayOfYear inverts getUTCDayOfYear (leap year)', () => {
     const date = tm.getUTCDateFromDayOfYear(2020, 60);
 

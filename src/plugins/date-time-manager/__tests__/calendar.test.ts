@@ -39,6 +39,16 @@ describe('Calendar', () => {
     expect(document.querySelector('.ui-datepicker-calendar')).not.toBeNull();
   });
 
+  it('renders the literal year 0000 with its leap day and weekday alignment', () => {
+    cal.setDate(new Date('0000-02-29T12:00:00Z'));
+
+    const days = document.querySelectorAll<HTMLTableCellElement>('td[data-handler="selectDay"]');
+
+    expect(days).toHaveLength(29);
+    expect(days[0].cellIndex).toBe(2); // Tuesday
+    expect(days[28].querySelector('.ui-datepicker-jday')?.textContent).toBe('060');
+  });
+
   it('toggles, shows and hides the datepicker', () => {
     cal.setDate(new Date());
 

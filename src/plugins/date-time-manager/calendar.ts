@@ -361,8 +361,14 @@ export class Calendar {
   }
 
   private renderCalendarDays(): string {
-    const firstDay = new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), 1)).getUTCDay();
-    const daysInMonth = new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth() + 1, 0)).getUTCDate();
+    // Work from the displayed date to preserve literal years 0000-0099.
+    const cursor = new Date(this.calendarDate);
+
+    cursor.setUTCDate(1);
+    const firstDay = cursor.getUTCDay();
+
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1, 0);
+    const daysInMonth = cursor.getUTCDate();
     const today = new Date();
     let dayHtml = '';
     let dayCount = 1;
@@ -400,7 +406,10 @@ export class Calendar {
       classes = `${classes} ui-datepicker-current-day`.trim();
     }
 
-    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
+    const cellDate = new Date(this.calendarDate);
+
+    cellDate.setUTCDate(dayCount);
+    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(cellDate);
 
     const dayCountPadded = dayCount.toString().padStart(2, '0');
     const jdayPadded = jday.toString().padStart(3, '0');

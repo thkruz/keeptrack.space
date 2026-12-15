@@ -1,7 +1,8 @@
 /** Shared CLI plumbing for gate entry points. */
 import { gitExecutable } from './process-tools';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { REPO_ROOT } from './functions';
 import { resolveBase } from './changed';
 import { exitCode, formatTable, writeResult, type GateResult } from './report';
@@ -48,7 +49,15 @@ export function parseGateArgs(argv: string[]): GateOptions {
 
 /** True when the module is the process entry point. */
 export function isMain(metaUrl: string): boolean {
-  return !!process.argv[1] && metaUrl === pathToFileURL(process.argv[1]).href;
+  if (!process.argv[1]) {
+    return false;
+  }
+  // Compare real paths: node resolves the main module through junctions/symlinks (C:/code -> D:/code), argv[1] keeps the spelling it was given.
+  try {
+    return realpathSync(process.argv[1]).replaceAll('\\', '/') === realpathSync(fileURLToPath(metaUrl)).replaceAll('\\', '/');
+  } catch {
+    return false;
+  }
 }
 
 /** Print, write .metrics/<gate>.json, return the exit code. */

@@ -34,6 +34,7 @@ import {
   type EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { OfflineIconBehavior, SearchableFields, SearchableTypes } from '@app/settings/core-settings';
 import { settingsManager as appSettings_, SettingsManager } from '@app/settings/settings';
@@ -513,17 +514,25 @@ const integerIn =
   (min: number, max: number): Validator =>
   (v) =>
     Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? null : `must be an integer from ${min} to ${max}`;
+const integerAtLeast =
+  (min: number): Validator =>
+  (v) =>
+    Number.isInteger(v) && (v as number) >= min ? null : `must be an integer of at least ${min}`;
 
-/** Extra rules beyond "same type as the current value". Bounds mirror the controls that set these keys. */
+/**
+ * Extra rules beyond "same type as the current value". A bound must admit every value first-party code writes:
+ * the controls, the presets (darkClouds and startalk set searchLimit 100000), URL parameters (`ecf=0` turns ECF
+ * orbits off) and plugins that widen a limit to fit their results (breakups, missile raids).
+ */
 const RULES: Partial<Record<SettingsKey, Validator>> = {
   satLabelMode: enumOf(Object.values(SatLabelMode)),
   theme: enumOf(UI_THEME_IDS),
   centerBody: enumOf(Object.values(SolarBody)),
   isDrawAtmosphere: enumOf(Object.values(AtmosphereSettings).filter((v) => typeof v === 'number')),
   graphicsQuality: enumOf(['low', 'medium', 'high', 'ultra']),
-  searchLimit: integerIn(1, 10000),
+  searchLimit: integerAtLeast(1),
   minimumSearchCharacters: integerIn(1, 10),
-  numberOfEcfOrbitsToDraw: integerIn(1, 10),
+  numberOfEcfOrbitsToDraw: integerIn(0, 10),
   minZoomDistance: (v, next) =>
     positive(v, next) ?? ((v as number) < ((next.maxZoomDistance as number | undefined) ?? Number.POSITIVE_INFINITY) ? null : 'must be below maxZoomDistance'),
   maxZoomDistance: (v, next) => positive(v, next) ?? ((v as number) > ((next.minZoomDistance as number | undefined) ?? 0) ? null : 'must be above minZoomDistance'),
@@ -532,9 +541,24 @@ const RULES: Partial<Record<SettingsKey, Validator>> = {
 // The module instance plugins imported before 2.0 (in the app it is also the global; test environments replace the global).
 const live_ = (): Record<string, unknown> => appSettings_ as unknown as Record<string, unknown>;
 
-function typeError_(value: unknown, current: unknown): string | null {
+/**
+ * Keys whose type in {@link SettingsView} includes `null` (null is their default and means "not set"): a write may
+ * set them back to null. Kept in step with the view by a unit test.
+ */
+export const NULLABLE_SETTING_KEYS: readonly SettingsKey[] = [
+  'catalogReferenceTime',
+  'classificationStr',
+  'hiResHeight',
+  'hiResWidth',
+  'hqAtmosphere',
+  'hqCloudAmount',
+  'hqClouds',
+  'isDisableSelectSat',
+];
+
+function typeError_(key: string, value: unknown, current: unknown): string | null {
   if (value === null || value === undefined) {
-    return current === null ? null : 'must not be null';
+    return current === null || (value === null && (NULLABLE_SETTING_KEYS as readonly string[]).includes(key)) ? null : 'must not be null';
   }
   if (current === null || current === undefined) {
     return null;
@@ -563,7 +587,7 @@ function applyPatch_(group: SettingsGroup, allowed: readonly string[], patch: ob
       errors.push(`${key} is not a ${group} setting`);
       continue;
     }
-    const problem = typeError_(value, target[key]) ?? RULES[key as SettingsKey]?.(value, next) ?? null;
+    const problem = typeError_(key, value, target[key]) ?? RULES[key as SettingsKey]?.(value, next) ?? null;
 
     if (problem) {
       errors.push(`${key} ${problem} (got ${JSON.stringify(value)})`);
@@ -671,6 +695,31 @@ export function updateObjectColors(patch: { colors?: Readonly<Record<string, Rgb
   }
 
   return [...changed, ...applyPatch_('colors', ['selectedColor', 'selectedColorFallback'], top)];
+}
+
+/**
+ * Apply stored or external settings one entry at a time through a validating command (`updateDisplaySettings`,
+ * `updateFilterSettings`, ...). An entry the command rejects is skipped with one warning naming `source`, and the
+ * remaining entries still apply. For restore paths (persisted settings, saved scenarios, share links, imported files),
+ * where one bad or outdated stored value must not abort the rest. `undefined` entries are skipped silently (nothing
+ * stored). Returns the keys that were skipped because the command rejected them.
+ */
+export function applySettingsEach<P extends object>(update: (patch: P) => unknown, patch: Readonly<P>, source: string): string[] {
+  const skipped: string[] = [];
+
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) {
+      continue;
+    }
+    try {
+      update({ [key]: value } as P);
+    } catch (error) {
+      skipped.push(key);
+      errorManagerInstance.warn(`${source}: skipped ${key}: ${(error as Error).message}`);
+    }
+  }
+
+  return skipped;
 }
 
 /** Turn object-type filters on or off (`filter` keys). Unknown filter keys throw. */

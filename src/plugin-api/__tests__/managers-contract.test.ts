@@ -218,7 +218,7 @@ describe('Plugin API 2.0 manager contracts', () => {
       // @ts-expect-error searchLimit is a search setting, not a display setting
       expect(() => updateDisplaySettings({ isDrawMilkyWay: true, searchLimit: 3 })).toThrow(/not a display setting/u);
       expect(settingsManager.isDrawMilkyWay).toBe(false);
-      expect(() => updateSearchSettings({ searchLimit: 0 })).toThrow(/integer from 1/u);
+      expect(() => updateSearchSettings({ searchLimit: 0 })).toThrow(/integer of at least 1/u);
       // @ts-expect-error wrong value type
       expect(() => updateDisplaySettings({ isDrawMilkyWay: 'yes' })).toThrow(/boolean/u);
       expect(() => updateDisplaySettings({ satLabelMode: 99 as SatLabelMode })).toThrow(/one of/u);

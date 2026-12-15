@@ -1058,7 +1058,9 @@ export class SensorTimeline extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      timelineMenuDOM.style.width = `${settingsManager.mapHeight * 2}px`;
+      // Match the portrait stereo map (height = window height - 100, width = twice that). The map used to publish its
+      // size through settingsManager.mapHeight; since Plugin API 2.0 it keeps it private, so derive it here.
+      timelineMenuDOM.style.width = `${Math.max(2, window.innerHeight - 100) * 2}px`;
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;
       this.canvas_.height = window.innerHeight - 100;

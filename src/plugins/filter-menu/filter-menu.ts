@@ -1,4 +1,5 @@
 import {
+  applySettingsEach,
   EventBus,
   EventBusEvent,
   getEl,
@@ -417,9 +418,14 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   private loadSettings_(): void {
     const persistence = PersistenceManager.getInstance();
 
+    const stored: Record<string, boolean | undefined> = {};
+
+    // A key with nothing stored (first visit, or a filter added since the last save) keeps its default; one bad
+    // entry is skipped with a warning and the rest still load.
     for (const [key, storageKey] of Object.entries(FILTER_STORAGE_MAP)) {
-      updateFilterSettings({ [key]: persistence.checkIfEnabled(storageKey, settingsManager.filter[key]) });
+      stored[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
     }
+    applySettingsEach(updateFilterSettings, stored, 'FilterMenu loadSettings');
   }
 
   /**

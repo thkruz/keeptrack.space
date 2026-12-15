@@ -94,6 +94,7 @@ ModalConfirm value
 ModalInput value
 NOOP_DISPOSABLE value
 NO_FOCUS_ID value
+NULLABLE_SETTING_KEYS value
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
 ObjectSizeSettings type
@@ -161,6 +162,7 @@ appendCsvBrandFooter value
 appendTextBrandFooter value
 applyOverride value
 applyPersistedSetting value
+applySettingsEach value
 brandHtmlDocument value
 brandImageDataUrl value
 brandJsonMeta value

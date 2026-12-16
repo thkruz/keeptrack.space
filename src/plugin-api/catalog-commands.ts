@@ -17,6 +17,7 @@
 import type { CatalogManager, StaticSetEntry } from '@app/app/data/catalog-manager';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 /** Thrown by a Plugin API command whose host service is not there yet (catalog not loaded, no renderer). */
@@ -43,6 +44,12 @@ const checkId_ = (fn: string, id: number): void => {
   }
 };
 
+const checkFinite_ = (fn: string, name: string, values: ArrayLike<number>, length: number): void => {
+  if (values?.length !== length || !Array.from(values).every(Number.isFinite)) {
+    throw new RangeError(`${fn}: ${name} must be ${length} finite numbers`);
+  }
+};
+
 const hasTle_ = (obj: BaseObject): obj is Satellite => obj instanceof Satellite && typeof obj.tle1 === 'string' && typeof obj.tle2 === 'string' && obj.tle1.length === 69;
 
 /** Write an object's current ECI position into the dots buffer (non-satellite objects that propagate themselves). */
@@ -62,10 +69,13 @@ const seedOwnPosition_ = (id: number, obj: BaseObject): void => {
  * Write one object's ECI position (km) into the dots buffer, so the dot shows there before the position cruncher's
  * next cycle (a missile or interceptor that propagates itself, an exposure frame that pins satellites to a frame time).
  * Returns false when the dots buffer does not exist yet or `id` is past its end. Throws `RangeError` for an id that is not
- * a non-negative integer.
+ * a non-negative integer and `TypeError` for a position that is not three finite numbers.
  */
 export function setDotPosition(id: number, position: { readonly x: number; readonly y: number; readonly z: number }): boolean {
   checkId_('setDotPosition', id);
+  if (!position || ![position.x, position.y, position.z].every(Number.isFinite)) {
+    throw new TypeError('setDotPosition: position must have finite x, y and z (km)');
+  }
   const positionData = ServiceLocator.getDotsManager()?.positionData;
 
   if (!positionData || id * 3 + 2 >= positionData.length) {
@@ -80,13 +90,41 @@ export function setDotPosition(id: number, position: { readonly x: number; reado
 
 /**
  * Set the sensor frame the dot shader uses for sensor-relative views: the sensor's ECEF position (km, 3 numbers) and
- * the ECEF-to-ENU rotation (9 numbers, column order as the shader expects). Call it when the sensor changes.
+ * the ECEF-to-ENU rotation (9 numbers, column order as the shader expects). Call it when the sensor changes. Throws
+ * `RangeError` for a frame of the wrong length or with a non-finite value; nothing is written then.
  */
 export function setDotSensorFrame(sensorEcef: ArrayLike<number>, ecefToEnu: ArrayLike<number>): void {
+  checkFinite_('setDotSensorFrame', 'sensorEcef', sensorEcef, 3);
+  checkFinite_('setDotSensorFrame', 'ecefToEnu', ecefToEnu, 9);
   const dots = ServiceLocator.getDotsManager();
 
   dots.sensorEcef.set(sensorEcef);
   dots.ecefToEnu.set(ecefToEnu);
+}
+
+/**
+ * Make `primary` the current sensor and set the secondary sensors in one step (the secondaries are in place before the
+ * sensor change event, so listeners and the persisted sensor store see the full set). Throws `TypeError` when a value is
+ * not a sensor and `RangeError` when `primary` is also listed as a secondary or a secondary repeats; nothing changes
+ * then. Throws {@link PluginApiUnavailableError} before the sensor manager exists.
+ */
+export function replaceActiveSensors(primary: DetailedSensor, secondaries: readonly DetailedSensor[]): void {
+  if (!(primary instanceof DetailedSensor)) {
+    throw new TypeError('replaceActiveSensors: primary must be a DetailedSensor');
+  }
+  if (!Array.isArray(secondaries) || !secondaries.every((s) => s instanceof DetailedSensor)) {
+    throw new TypeError('replaceActiveSensors: secondaries must be an array of DetailedSensor');
+  }
+  if (secondaries.includes(primary) || new Set(secondaries).size !== secondaries.length) {
+    throw new RangeError('replaceActiveSensors: a sensor is listed twice');
+  }
+  const sm = ServiceLocator.getSensorManager();
+
+  if (!sm) {
+    throw new PluginApiUnavailableError('replaceActiveSensors: the sensor manager is not ready yet; call it from init() hooks or later.');
+  }
+  sm.secondarySensors = [...secondaries];
+  sm.addSecondarySensor(primary, true);
 }
 
 /** A free analyst slot: its catalog index and the catalog number reserved for it. */

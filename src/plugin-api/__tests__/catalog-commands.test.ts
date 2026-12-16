@@ -1,7 +1,8 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { defaultSat } from '@test/environment/apiMocks';
+import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { vi } from 'vitest';
 import {
   addAnalystObject,
@@ -9,6 +10,7 @@ import {
   getNextAnalystSlot,
   notifyCatalogChanged,
   PluginApiUnavailableError,
+  replaceActiveSensors,
   replaceCatalogObject,
   replaceStaticObjects,
   seedCatalogPositions,
@@ -120,6 +122,51 @@ describe('catalog commands', () => {
 
     expect(Array.from(dots.sensorEcef)).toEqual([1, 2, 3]);
     expect(Array.from(dots.ecefToEnu)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  });
+
+  it('setDotPosition rejects a position that is not three finite numbers', () => {
+    const dots = ServiceLocator.getDotsManager();
+
+    dots.positionData = new Float32Array(6);
+    expect(() => setDotPosition(0, { x: Number.NaN, y: 0, z: 0 })).toThrow(TypeError);
+    expect(() => setDotPosition(0, { x: 0, y: Infinity, z: 0 })).toThrow(TypeError);
+    expect(() => setDotPosition(0, null as never)).toThrow(TypeError);
+    expect(Array.from(dots.positionData)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it('setDotSensorFrame rejects a frame of the wrong size or with non-finite values, writing nothing', () => {
+    const dots = ServiceLocator.getDotsManager();
+
+    dots.sensorEcef = new Float32Array(3);
+    dots.ecefToEnu = new Float32Array(9);
+
+    expect(() => setDotSensorFrame([1, 2], [1, 0, 0, 0, 1, 0, 0, 0, 1])).toThrow(RangeError);
+    expect(() => setDotSensorFrame([1, 2, 3], [1, 0, 0])).toThrow(RangeError);
+    expect(() => setDotSensorFrame([1, 2, Number.NaN], [1, 0, 0, 0, 1, 0, 0, 0, 1])).toThrow(RangeError);
+    expect(Array.from(dots.sensorEcef)).toEqual([0, 0, 0]);
+  });
+
+  it('replaceActiveSensors makes one sensor primary and sets the secondaries in one step', () => {
+    const sm = ServiceLocator.getSensorManager();
+    const primary = new DetailedSensor({ ...defaultSensor, objName: 'P-SITE' });
+    const second = new DetailedSensor({ ...defaultSensor, objName: 'S-SITE' });
+    const setSensor = vi.spyOn(sm, 'addSecondarySensor');
+
+    replaceActiveSensors(primary, [second]);
+
+    expect(sm.secondarySensors).toEqual([second]);
+    expect(setSensor).toHaveBeenCalledWith(primary, true);
+  });
+
+  it('replaceActiveSensors validates its input and changes nothing on a bad call', () => {
+    const sm = ServiceLocator.getSensorManager();
+    const primary = new DetailedSensor({ ...defaultSensor, objName: 'P-SITE' });
+    const before = sm.secondarySensors;
+
+    expect(() => replaceActiveSensors({} as never, [])).toThrow(TypeError);
+    expect(() => replaceActiveSensors(primary, [{} as never])).toThrow(TypeError);
+    expect(() => replaceActiveSensors(primary, [primary])).toThrow(RangeError);
+    expect(sm.secondarySensors).toBe(before);
   });
 
   it('the Disposable leaves a slot alone that someone else filled since', () => {

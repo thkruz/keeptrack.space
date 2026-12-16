@@ -62,7 +62,6 @@ const iconDisabled_ = (plugin: BottomIconPlugin_): void => {
 };
 
 export class SensorManager {
-  lastMultiSiteArray: TearrData[] = [];
   private resetTimeoutId_: ReturnType<typeof setTimeout> | null = null;
 
   // TODO: There is a better way to handle this.
@@ -121,21 +120,6 @@ export class SensorManager {
     return null;
   }
 
-  /** Set by the custom sensor plugin while its menu is open. */
-  setCustomSensorMenuOpen(isOpen: boolean): void {
-    this.isCustomSensorMenuOpen = isOpen;
-  }
-
-  /** The multi-site look angles plugin stores the rows it last computed so other plugins can read them. */
-  setLastMultiSiteArray(rows: TearrData[]): void {
-    this.lastMultiSiteArray = rows;
-  }
-
-  /** Replace the secondary sensor list (before `addSecondarySensor`, so the cruncher update already includes them). */
-  setSecondarySensors(sensors: DetailedSensor[]): void {
-    this.secondarySensors = sensors;
-  }
-
   addSecondarySensor(sensor: DetailedSensor, isReplaceSensor = false): void {
     const primarySensor = this.currentSensors[0];
 
@@ -169,7 +153,6 @@ export class SensorManager {
   /** Sensors that are currently selected/active */
   currentSensors: DetailedSensor[] = [];
   // UI Stuff
-  isCustomSensorMenuOpen = false;
   isLookanglesMenuOpen = false;
   /**
    * List of secondary sensors
@@ -189,13 +172,6 @@ export class SensorManager {
 
   constructor() {
     this.currentSensors = [];
-
-    // Multi-site look-angles results are keyed to satellite ids from the previous catalog.
-    // After a swap, the cached TearrData entries reference ids that may no longer exist or
-    // now point to different satellites. Drop the cache so exports and re-display rebuild.
-    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
-      this.lastMultiSiteArray = [];
-    });
   }
 
   static drawFov(sensor: DetailedSensor) {

@@ -314,6 +314,7 @@ releaseHeldKeys value
 releasePersistedValue value
 releaseSearchGroupHighlight value
 reloadPersistedSetting value
+replaceActiveSensors value
 replaceCatalogObject value
 replaceStaticObjects value
 requestIdleWrite value

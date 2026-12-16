@@ -258,7 +258,6 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   }
 
   onContextMenuAction(targetId: string): void {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
     const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const mouseInputInstance = keepTrackApi.getInputManager().mouse;
@@ -268,7 +267,6 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         keepTrackApi.getUiManager().hideSideMenus();
         slideInRight(getEl('custom-sensor-menu'), 300);
         this.setBottomIconToSelected();
-        sensorManagerInstance.setCustomSensorMenuOpen(true);
         if (!(<HTMLInputElement>getEl('cs-telescope')).checked) {
           getEl('cs-telescope')?.click();
         }
@@ -294,7 +292,6 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
           keepTrackApi.getUiManager().hideSideMenus();
           slideInRight(getEl('custom-sensor-menu'), 300);
           this.setBottomIconToSelected();
-          sensorManagerInstance.setCustomSensorMenuOpen(true);
           if ((<HTMLInputElement>getEl('cs-telescope')).checked) {
             getEl('cs-telescope')!.click();
           }

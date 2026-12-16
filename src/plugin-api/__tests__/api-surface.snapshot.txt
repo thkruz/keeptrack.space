@@ -222,6 +222,7 @@ getCamera value
 getCameraViewSnapshot value
 getClass value
 getContainerRoot value
+getCurrentTearr value
 getEl value
 getLoadedPlugins value
 getMaterialSelectItems value
@@ -317,6 +318,7 @@ setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
 setColorThemeEntry value
+setCurrentTearr value
 setGroupColoring value
 setInnerHtml value
 setMaterialSelectItems value

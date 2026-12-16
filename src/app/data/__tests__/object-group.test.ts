@@ -1,6 +1,6 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { GroupType, getCountryGroupValues, isInCountryGroup, ObjectGroup } from '@app/app/data/object-group';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Satellite, SpaceObjectType, TleLine1 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { vi } from 'vitest';

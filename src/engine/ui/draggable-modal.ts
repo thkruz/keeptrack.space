@@ -1,10 +1,10 @@
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import Draggabilly from 'draggabilly';
 import { ServiceLocator } from '../core/service-locator';
 import { html } from '../utils/development/formatter';
 import { showEl } from '../utils/get-el';
+import { withDraggabilly } from './draggabilly-loader';
 import { DraggableBox } from './draggable-box';
 
 export abstract class DraggableModal extends DraggableBox {
@@ -23,13 +23,7 @@ export abstract class DraggableModal extends DraggableBox {
       return;
     }
     if (event.key === 'Tab') {
-      const focusable = this.focusableElements_();
-      const index = focusable.indexOf(document.activeElement as HTMLElement);
-      const next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length;
-
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      (focusable[next] ?? getEl(this.boxId))?.focus();
+      this.cycleFocus_(event);
 
       return;
     }
@@ -61,6 +55,16 @@ export abstract class DraggableModal extends DraggableBox {
       this.getInitialFocusElement_()?.focus();
     }
   };
+
+  private cycleFocus_(event: KeyboardEvent): void {
+    const focusable = this.focusableElements_();
+    const index = focusable.indexOf(document.activeElement as HTMLElement);
+    const next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    (focusable[next] ?? getEl(this.boxId))?.focus();
+  }
 
   /** Default: keep the modal fully inside the viewport after a window resize. */
   protected onViewportResize_(): void {
@@ -134,6 +138,11 @@ export abstract class DraggableModal extends DraggableBox {
     if (palette && palette.style.display !== 'none') {
       return false;
     }
+
+    return this.isTopmostModal_();
+  }
+
+  private isTopmostModal_(): boolean {
     const visible = Array.from(document.querySelectorAll<HTMLElement>('.draggable-modal-overlay')).filter((element) => element.style.display !== 'none');
 
     visible.sort(
@@ -162,15 +171,11 @@ export abstract class DraggableModal extends DraggableBox {
     }
   }
 
-  override open(cb?: () => void) {
-    if (!this.boxEl || this.boxEl.style.display === 'none') {
-      this.returnFocus_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
-    if (!this.boxEl) {
-      // Should it be KeepTrack.getInstance().containerRoot instead of document.body?
-      document.body.insertAdjacentHTML(
-        'beforeend',
-        html`
+  private insertModalMarkup_(): void {
+    // Should it be KeepTrack.getInstance().containerRoot instead of document.body?
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      html`
         <div id="${this.boxId}-container" class="draggable-modal-overlay" style="display:none;">
           <div id="${this.boxId}" class="draggable-box" role="dialog" aria-modal="true" aria-labelledby="${this.boxId}-title" tabindex="-1" style="pointer-events:auto;">
             <div class="draggable-box__title-bar">
@@ -185,7 +190,34 @@ export abstract class DraggableModal extends DraggableBox {
           </div>
         </div>
       `
-      );
+    );
+  }
+
+  private positionModal_(): void {
+    const modalContent = getEl(`${this.boxId}`)!;
+
+    if (this.width) {
+      modalContent.style.width = this.width;
+    }
+    modalContent.style.top = `${(window.innerHeight - modalContent.offsetHeight) / 2}px`;
+    modalContent.style.left = `${(window.innerWidth - modalContent.offsetWidth) / 2}px`;
+  }
+
+  private attachModalListeners_(): void {
+    ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
+    window.addEventListener('keydown', this.onKeyDown_, true);
+    window.addEventListener('keyup', this.onKeyUp_, true);
+    window.addEventListener('focusin', this.onFocusIn_, true);
+    window.addEventListener('resize', this.onResize_);
+    window.addEventListener('blur', this.onBlur_);
+  }
+
+  override open(cb?: () => void) {
+    if (!this.boxEl || this.boxEl.style.display === 'none') {
+      this.returnFocus_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    if (!this.boxEl) {
+      this.insertModalMarkup_();
       this.boxEl = getEl(`${this.boxId}-container`) as HTMLElement;
       this.initDraggabilly_();
       this.onOpen();
@@ -194,22 +226,11 @@ export abstract class DraggableModal extends DraggableBox {
     if (this.boxEl) {
       showEl(this.boxEl);
       this.raiseAboveOtherModals_();
-      const modalContent = getEl(`${this.boxId}`)!;
-
-      if (this.width) {
-        modalContent.style.width = this.width;
-      }
-      modalContent.style.top = `${(window.innerHeight - modalContent.offsetHeight) / 2}px`;
-      modalContent.style.left = `${(window.innerWidth - modalContent.offsetWidth) / 2}px`;
+      this.positionModal_();
       if (cb) {
         cb();
       }
-      ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
-      window.addEventListener('keydown', this.onKeyDown_, true);
-      window.addEventListener('keyup', this.onKeyUp_, true);
-      window.addEventListener('focusin', this.onFocusIn_, true);
-      window.addEventListener('resize', this.onResize_);
-      window.addEventListener('blur', this.onBlur_);
+      this.attachModalListeners_();
       this.getInitialFocusElement_()?.focus();
     } else {
       errorManagerInstance.log(`Failed to open modal: ${this.boxId}`);
@@ -264,8 +285,15 @@ export abstract class DraggableModal extends DraggableBox {
     const boxContent = getEl(`${this.boxId}`);
 
     if (boxContent && !this.draggie) {
-      this.draggie = new Draggabilly(boxContent, {
-        containment: getEl(`${this.boxId}-container`)!,
+      withDraggabilly((Ctor) => {
+        // Bind the element that is current now: the modal may have been rebuilt while the loader ran.
+        const current = getEl(`${this.boxId}`);
+
+        if (!this.draggie && current?.isConnected) {
+          this.draggie = new Ctor(current, {
+            containment: getEl(`${this.boxId}-container`)!,
+          });
+        }
       });
 
       boxContent.addEventListener('mousedown', (e: MouseEvent) => {

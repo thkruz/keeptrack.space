@@ -1,4 +1,5 @@
 import { apiFetch } from './api-fetch';
+import { resolveUrl as urlOf } from './request-url';
 
 /**
  * Error thrown by {@link fetchJson} when a response is reachable but is not JSON.
@@ -26,17 +27,6 @@ export class JsonFetchError extends Error {
 const HTML_LEADING_ANGLE_BRACKET = /^\s*</u;
 
 const snippetOf = (text: string): string => text.slice(0, 80).replace(/\s+/gu, ' ').trim();
-
-const urlOf = (input: RequestInfo | URL): string => {
-  if (typeof input === 'string') {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-
-  return input.url;
-};
 
 /**
  * Fetch a URL and parse it as JSON, failing *loudly and actionably* when the

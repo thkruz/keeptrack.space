@@ -72,7 +72,7 @@ const SCENES: SceneDef[] = [
       await lookAt(page, 0, 0, 0.5);
     },
   },
-  { name: 'earth-day', maxDiffPercent: START, setup: async (page) => lookAt(page, 20, -7, 0.45) },
+  { name: 'earth-day', scatteringAtmosphere: true, maxDiffPercent: START, setup: async (page) => lookAt(page, 20, -7, 0.45) },
   { name: 'earth-night', date: SCENE_NIGHT_DATE, maxDiffPercent: START, setup: async (page) => lookAt(page, 20, -7, 0.45) },
   {
     name: 'earth-clouds-on',
@@ -132,7 +132,7 @@ const SCENES: SceneDef[] = [
   camera('sat-lvlh', CAMERA.FIXED_TO_SAT_LVLH),
   camera('sat-first-person', CAMERA.SATELLITE_FIRST_PERSON),
   camera('planetarium', CAMERA.PLANETARIUM),
-  camera('astronomy', CAMERA.ASTRONOMY),
+  { ...camera('astronomy', CAMERA.ASTRONOMY), scatteringAtmosphere: true },
   // FPS view never gave two matching shots in 15 s; measured 0.069 percent between runs, so the limit is twice that.
   camera('fps', CAMERA.FPS, 0.15),
   toggle('black-earth', 'blackEarth', true),

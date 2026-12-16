@@ -1,8 +1,8 @@
 /* biome-ignore-all lint/complexity/useLiteralKeys: Tests drive the private hover renderer directly. */
 import { OemSatellite, ParsedOem } from '@app/app/objects/oem-satellite';
 import { HoverManager } from '@app/app/ui/hover-manager';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, Vector3D } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 

@@ -1,3 +1,4 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
@@ -18,6 +19,7 @@ import {
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsManager } from '@app/settings/settings';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -153,7 +155,7 @@ describe('SatelliteSwath behaviour', () => {
     PersistenceManager.getInstance().removeItem(StorageKey.SATELLITE_SWATH_SETTINGS);
     plugin = new SatelliteSwath();
     websiteInit(plugin);
-    PluginRegistry.getPlugin(SelectSatManager)!.getSelectedSat = () => defaultSat as never;
+    mockSelection({ getSelectedSat: () => defaultSat as never });
     settingsManager.isDrawSwath = false;
   });
 

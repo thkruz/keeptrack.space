@@ -61,6 +61,8 @@ function hashLattice(ix: number, iy: number, iz: number, seed: number): number {
   return (h & 0xffff) / 0x8000 - 1;
 }
 
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
 /** Trilinear value noise over a 3D lattice. Smooth enough at these amplitudes. */
 function valueNoise3d(x: number, y: number, z: number, seed: number): number {
   const ix = Math.floor(x);
@@ -73,8 +75,6 @@ function valueNoise3d(x: number, y: number, z: number, seed: number): number {
   const sx = fx * fx * (3 - 2 * fx);
   const sy = fy * fy * (3 - 2 * fy);
   const sz = fz * fz * (3 - 2 * fz);
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
   const c00 = lerp(hashLattice(ix, iy, iz, seed), hashLattice(ix + 1, iy, iz, seed), sx);
   const c10 = lerp(hashLattice(ix, iy + 1, iz, seed), hashLattice(ix + 1, iy + 1, iz, seed), sx);
   const c01 = lerp(hashLattice(ix, iy, iz + 1, seed), hashLattice(ix + 1, iy, iz + 1, seed), sx);
@@ -84,8 +84,7 @@ function valueNoise3d(x: number, y: number, z: number, seed: number): number {
 }
 
 /** Four-octave fractal noise sampled on the unit direction, so it wraps seamlessly. */
-function fractalNoise(direction: readonly [number, number, number], frequency: number, seed: number): number {
-  const [nx, ny, nz] = direction;
+function fractalNoise(nx: number, ny: number, nz: number, frequency: number, seed: number): number {
   let amplitude = 1;
   let freq = frequency;
   let sum = 0;
@@ -123,37 +122,60 @@ function craterProfile(t: number, crater: CraterSpec): number {
   return crater.rimHeightKm * Math.exp(-(((t - 1) / 0.22) ** 2));
 }
 
-/** Radius of the shape along a unit direction, km. */
-export function shapeRadius(shape: IrregularBodyShape, nx: number, ny: number, nz: number): number {
+interface PreparedCrater {
+  crater: CraterSpec;
+  cx: number;
+  cy: number;
+  cz: number;
+  angularRadius: number;
+}
+
+/** Crater centre vectors, computed once per surface instead of once per sampled direction. */
+function prepareCraters(shape: IrregularBodyShape): PreparedCrater[] {
+  return shape.craters.map((crater) => {
+    const lat = crater.latDeg * DEG2RAD;
+    const lon = crater.lonDeg * DEG2RAD;
+
+    return {
+      crater,
+      cx: Math.cos(lat) * Math.cos(lon),
+      cy: Math.cos(lat) * Math.sin(lon),
+      cz: Math.sin(lat),
+      angularRadius: crater.angularRadiusDeg * DEG2RAD,
+    };
+  });
+}
+
+function radiusWithCraters(shape: IrregularBodyShape, craters: PreparedCrater[], nx: number, ny: number, nz: number): number {
   const [ax, ay, az] = shape.semiAxesKm;
   // Triaxial ellipsoid radius along this direction.
   let radius = 1 / Math.hypot(nx / ax, ny / ay, nz / az);
 
-  for (const crater of shape.craters) {
-    const lat = crater.latDeg * DEG2RAD;
-    const lon = crater.lonDeg * DEG2RAD;
-    const cx = Math.cos(lat) * Math.cos(lon);
-    const cy = Math.cos(lat) * Math.sin(lon);
-    const cz = Math.sin(lat);
+  for (const { crater, cx, cy, cz, angularRadius } of craters) {
     const cosPsi = Math.min(1, Math.max(-1, nx * cx + ny * cy + nz * cz));
     const psi = Math.acos(cosPsi);
-    const t = psi / (crater.angularRadiusDeg * DEG2RAD);
+    const t = psi / angularRadius;
 
     radius += craterProfile(t, crater);
   }
 
-  radius += shape.roughnessKm * fractalNoise([nx, ny, nz], shape.roughnessFrequency, shape.seed);
+  radius += shape.roughnessKm * fractalNoise(nx, ny, nz, shape.roughnessFrequency, shape.seed);
 
   return radius;
 }
 
+/** Radius of the shape along a unit direction, km. */
+export function shapeRadius(shape: IrregularBodyShape, nx: number, ny: number, nz: number): number {
+  return radiusWithCraters(shape, prepareCraters(shape), nx, ny, nz);
+}
+
 /** Surface point for a lat/lon on the shape. */
-function surfacePoint(shape: IrregularBodyShape, theta: number, phi: number): [number, number, number] {
+function surfacePoint(shape: IrregularBodyShape, craters: PreparedCrater[], theta: number, phi: number): [number, number, number] {
   const cosTheta = Math.cos(theta);
   const nx = cosTheta * Math.cos(phi);
   const ny = cosTheta * Math.sin(phi);
   const nz = Math.sin(theta);
-  const radius = shapeRadius(shape, nx, ny, nz);
+  const radius = radiusWithCraters(shape, craters, nx, ny, nz);
 
   return [nx * radius, ny * radius, nz * radius];
 }
@@ -169,6 +191,7 @@ export function buildIrregularSurface(shape: IrregularBodyShape, widthSegments: 
   const combined: number[] = [];
   const indices: number[] = [];
   const positions = new Float32Array((widthSegments + 1) * (heightSegments + 1) * 3);
+  const craters = prepareCraters(shape);
   let maxRadiusKm = 0;
   let vertexIdx = 0;
 
@@ -182,14 +205,14 @@ export function buildIrregularSurface(shape: IrregularBodyShape, widthSegments: 
 
     for (let widthSegment = 0; widthSegment <= widthSegments; widthSegment++) {
       const phi = ((Math.PI * 2) / widthSegments) * widthSegment;
-      const point = surfacePoint(shape, theta, phi);
+      const point = surfacePoint(shape, craters, theta, phi);
 
       // Tangents along +phi and +theta, clamped away from the poles where d/dphi vanishes.
       const thetaSafe = Math.min(Math.PI / 2 - dTheta, Math.max(-Math.PI / 2 + dTheta, theta));
-      const east = surfacePoint(shape, thetaSafe, phi + dPhi);
-      const west = surfacePoint(shape, thetaSafe, phi - dPhi);
-      const north = surfacePoint(shape, thetaSafe + dTheta, phi);
-      const south = surfacePoint(shape, thetaSafe - dTheta, phi);
+      const east = surfacePoint(shape, craters, thetaSafe, phi + dPhi);
+      const west = surfacePoint(shape, craters, thetaSafe, phi - dPhi);
+      const north = surfacePoint(shape, craters, thetaSafe + dTheta, phi);
+      const south = surfacePoint(shape, craters, thetaSafe - dTheta, phi);
       const tEast: [number, number, number] = [east[0] - west[0], east[1] - west[1], east[2] - west[2]];
       const tNorth: [number, number, number] = [north[0] - south[0], north[1] - south[1], north[2] - south[2]];
       let normal: [number, number, number] = [

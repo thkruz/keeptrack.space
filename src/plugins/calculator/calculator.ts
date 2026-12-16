@@ -1,21 +1,24 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { appendTextBrandFooter } from '@app/engine/utils/branding';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from '@ootk/src/main';
+import {
+  appendTextBrandFooter,
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getEl,
+  html,
+  type IHelpConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { StorageKey } from '@keeptrack/plugin-api/storage';
 import calculatorPng from '@public/img/icons/calculator.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Degrees, EpochUTC, J2000, Kilometers, KilometersPerSecond, RaeVec3, Satellite, TEME, Vector3D } from 'ootk';
 import {
   CARTESIAN_FRAMES,
   ConversionContext,
@@ -82,6 +85,7 @@ const coordFrameLabel = (frame: CoordFrame): string => {
 export class Calculator extends KeepTrackPlugin {
   readonly id = 'Calculator';
   protected dependencies_ = [];
+  protected optionalDependencies_ = [];
   bottomIconImg = calculatorPng;
   bottomIconElementName = 'menu-calculator';
 
@@ -210,6 +214,12 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private setupEventListeners_(): void {
+    this.bindSelectListeners_();
+    this.bindActionListeners_();
+    this.bindOutputCopyListener_();
+  }
+
+  private bindSelectListeners_(): void {
     getEl('calc-input-frame')?.addEventListener('change', () => {
       this.currentInputFrame_ = (getEl('calc-input-frame') as HTMLSelectElement).value as CoordFrame;
       this.lastOutputs_ = null;
@@ -228,6 +238,10 @@ export class Calculator extends KeepTrackPlugin {
       this.persistSettings_();
     });
 
+    this.bindVelocityToggleListener_();
+  }
+
+  private bindVelocityToggleListener_(): void {
     getEl('calc-show-velocity')?.addEventListener('change', () => {
       this.showVelocity_ = (getEl('calc-show-velocity') as HTMLInputElement).checked;
       const velFields = getEl('calc-velocity-fields', true);
@@ -236,7 +250,9 @@ export class Calculator extends KeepTrackPlugin {
         velFields.style.display = this.showVelocity_ ? 'block' : 'none';
       }
     });
+  }
 
+  private bindActionListeners_(): void {
     getEl('calc-convert-btn')?.addEventListener('click', (e) => {
       e.preventDefault();
       this.convert_();
@@ -253,7 +269,9 @@ export class Calculator extends KeepTrackPlugin {
     getEl('calc-load-sat-btn')?.addEventListener('click', () => {
       this.loadSelectedSatellite_();
     });
+  }
 
+  private bindOutputCopyListener_(): void {
     // Click any output value to copy it.
     getEl('calc-output-sections')?.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest('.calc-output-value') as HTMLElement | null;
@@ -424,7 +442,7 @@ export class Calculator extends KeepTrackPlugin {
     const sensorInput = getEl('calc-in-sensor', true) as HTMLInputElement | null;
 
     if (sensorInput) {
-      const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
 
       sensorInput.value = sensor?.name ?? l('msgs.noSensorSelected');
     }
@@ -541,8 +559,8 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private buildContext_(epoch: EpochUTC): ConversionContext {
-    const timeManager = ServiceLocator.getTimeManager();
-    const rawSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const timeManager = keepTrackApi.getTimeManager();
+    const rawSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     return {
       epoch,
@@ -556,7 +574,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private convert_(): void {
     try {
-      const timeManager = ServiceLocator.getTimeManager();
+      const timeManager = keepTrackApi.getTimeManager();
       const epoch = EpochUTC.fromDateTime(timeManager.simulationTimeObj);
       const values = this.readInputs_(this.currentInputFrame_);
       const validationError = validateFrameInput(this.currentInputFrame_, values);
@@ -649,7 +667,7 @@ export class Calculator extends KeepTrackPlugin {
     }
 
     this.lastRae_ = { rng: rae.range, az: rae.az, el: rae.el } as RaeVec3<Kilometers, Degrees>;
-    this.sensorUsedInCalculation_ = this.buildContext_(EpochUTC.fromDateTime(ServiceLocator.getTimeManager().simulationTimeObj)).sensor ?? null;
+    this.sensorUsedInCalculation_ = this.buildContext_(EpochUTC.fromDateTime(keepTrackApi.getTimeManager().simulationTimeObj)).sensor ?? null;
 
     set('rae-sensor', rae.sensorName);
     set('rae-r', fmt(rae.range));
@@ -746,7 +764,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private copyText_(text: string): void {
     navigator.clipboard?.writeText(text).then(
-      () => ServiceLocator.getUiManager().toast(l('msgs.copied'), ToastMsgType.normal),
+      () => keepTrackApi.getUiManager().toast(l('msgs.copied'), ToastMsgType.normal),
       () => errorManagerInstance.warn(l('errorMsgs.copyFailed'))
     );
   }
@@ -760,21 +778,19 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    ServiceLocator.getLineManager().createSensorToRae(this.sensorUsedInCalculation_, this.lastRae_);
+    keepTrackApi.getLineManager().createSensorToRae(this.sensorUsedInCalculation_, this.lastRae_);
   }
 
   // ── Load Selected Satellite ──
 
   private loadSelectedSatellite_(): void {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-    if (!selectSatManager || selectSatManager.selectedSat === -1) {
+    if (FocusTarget.getInstance().primaryId === -1) {
       errorManagerInstance.warn(l('errorMsgs.noSatelliteSelected'));
 
       return;
     }
 
-    const sat = ServiceLocator.getCatalogManager().getObject(selectSatManager.selectedSat);
+    const sat = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat || !sat.isSatellite()) {
       errorManagerInstance.warn(l('errorMsgs.notASatellite'));
@@ -782,7 +798,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const pv = (sat as Satellite).eci(timeManager.simulationTimeObj);
 
     if (!pv) {
@@ -876,20 +892,26 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private restoreSettings_(): void {
-    let settings: CalculatorSettings | null = null;
-
-    try {
-      const raw = localStorage.getItem(StorageKey.CALCULATOR_SETTINGS);
-
-      settings = raw ? (JSON.parse(raw) as CalculatorSettings) : null;
-    } catch {
-      settings = null;
-    }
+    const settings = this.readStoredSettings_();
 
     if (!settings || !Object.values(CoordFrame).includes(settings.inputFrame)) {
       return;
     }
 
+    this.applyRestoredSettings_(settings);
+  }
+
+  private readStoredSettings_(): CalculatorSettings | null {
+    try {
+      const raw = localStorage.getItem(StorageKey.CALCULATOR_SETTINGS);
+
+      return raw ? (JSON.parse(raw) as CalculatorSettings) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private applyRestoredSettings_(settings: CalculatorSettings): void {
     this.currentInputFrame_ = settings.inputFrame;
     this.outputFormat_ = settings.outputFormat;
     this.showVelocity_ = settings.showVelocity ?? false;

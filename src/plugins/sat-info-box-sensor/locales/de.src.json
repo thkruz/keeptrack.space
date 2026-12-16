@@ -7,7 +7,7 @@
         "azimuth": "Azimut",
         "elevation": "Elevation",
         "ra": "RA (topo, J2000)",
-        "dec": "Dec (topo, J2000)",
+        "dec": "Dek (topozentrisch, J2000)",
         "beamWidth": "Strahlbreite",
         "maxTmxTime": "Max. Tmx-Zeit",
         "sun": "Sonne",

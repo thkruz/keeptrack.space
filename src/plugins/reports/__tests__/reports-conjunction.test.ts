@@ -1,12 +1,13 @@
 import { validateConjunctionAnalysisState } from '@app/engine/conjunction/analysis-state';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
 import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { ScreeningRunInput } from '@app/plugins/reports/screening-diff';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -54,7 +55,7 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
   ];
 
   const select = (primaryObj: unknown, secondaryObj: Satellite | null = null): void => {
-    p().selectSatManager_ = { primarySatObj: primaryObj, secondarySatObj: secondaryObj };
+    mockSelection({ primarySatObj: primaryObj, secondarySatObj: secondaryObj });
     p().updateReportAvailability_();
   };
 

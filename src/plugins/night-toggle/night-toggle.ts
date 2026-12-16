@@ -1,12 +1,19 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IconPlacement, IKeyboardShortcut, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
+import {
+  EventBus,
+  EventBusEvent,
+  FeatureProviders,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SettingsManager,
+  SoundNames,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
 import dayNightPng from '@public/img/icons/day-night.png';
 
 export class NightToggle extends KeepTrackPlugin {
@@ -32,9 +39,21 @@ export class NightToggle extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
+    // Earth URL presets (?earth=engineer and others) light the icon once the app is ready.
+    FeatureProviders.setNightToggle({
+      showSelected: () => this.setBottomIconToSelected(),
+    });
+
     // The setting is persisted, so night mode may already be on at launch: light the icon to match.
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.syncIconToSetting();
+    });
+
+    // Earth presets write the setting directly: follow it, play the matching sound and persist like on()/off().
+    EventBus.getInstance().on(EventBusEvent.earthLookApplied, () => {
+      keepTrackApi.getSoundManager()?.play(settingsManager.isDrawNightAsDay ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+      this.syncIconToSetting();
+      SettingsManager.preserveSettings();
     });
   }
 
@@ -83,7 +102,7 @@ export class NightToggle extends KeepTrackPlugin {
   }
 
   on(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     settingsManager.isDrawNightAsDay = true;
     this.syncIconToSetting();
     // Persist and announce the change (the Graphics Menu mirrors it on saveSettings).
@@ -91,7 +110,7 @@ export class NightToggle extends KeepTrackPlugin {
   }
 
   off(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     settingsManager.isDrawNightAsDay = false;
     this.syncIconToSetting();
     SettingsManager.preserveSettings();

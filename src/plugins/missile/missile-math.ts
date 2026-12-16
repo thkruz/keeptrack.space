@@ -4,11 +4,12 @@
 /* eslint-disable complexity */
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
-import { t7e } from '@app/locales/keys';
-import { Degrees, Kilometers, Meters, SpaceObjectType } from '@ootk/src/main';
+
+import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
+import type { MissileObject } from '@keeptrack/plugin-api/catalog';
+import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
+import { greatCircleCoordinates } from './missile-geometry';
 import { missileManager } from './missile-manager';
 
 /** Running integration variables mutated across the missile flight phases. */
@@ -163,85 +164,7 @@ export class Missile {
     TargetLatitude: number,
     TargetLongitude: number
   ): [number[], number[], number, number, number[], number] {
-    const r = RADIUS_OF_EARTH * 1000; // (m)
-    const Phi1 = (CurrentLatitude * Math.PI) / 180; // (Rad)
-    const Lambda1 = (CurrentLongitude * Math.PI) / 180; // (Rad)
-    const Phi2 = (TargetLatitude * Math.PI) / 180; // (Rad)
-    const Lambda2 = (TargetLongitude * Math.PI) / 180; // (Rad)
-    let Lambda12;
-
-    if (Lambda2 - Lambda1 >= -180 && Lambda2 - Lambda1 <= 180) {
-      Lambda12 = Lambda2 - Lambda1;
-    } // (Rad)
-    if (Lambda2 - Lambda1 > 180) {
-      Lambda12 = Lambda2 - Lambda1 - 2 * Math.PI;
-    } // (Rad)
-    if (Lambda2 - Lambda1 < -180) {
-      Lambda12 = Lambda2 - Lambda1 + 2 * Math.PI;
-    } // (Rad)
-
-    const Alpha1 = Math.atan2(Math.sin(Lambda12), Math.cos(Phi1) * Math.tan(Phi2) - Math.sin(Phi1) * Math.cos(Lambda12)); // (Rad)
-    const DeltaTheta12 = Math.acos(Math.sin(Phi1) * Math.sin(Phi2) + Math.cos(Phi1) * Math.cos(Phi2) * Math.cos(Lambda12)); // (Rad)
-    const ArcLength = DeltaTheta12 * r; // (m)
-    const Alphao = Math.asin(Math.sin(Alpha1) * Math.cos(Phi1)); // (Rad)
-    const DeltaSigma01 = Math.atan2(Math.tan(Phi1), Math.cos(Alpha1)); // (Rad)
-    const DeltaSigma02 = DeltaSigma01 + DeltaTheta12; // (Rad)
-    const Lambda01 = Math.atan2(Math.sin(Alphao) * Math.sin(DeltaSigma01), Math.cos(DeltaSigma01)); // (Rad)
-    const Lambdao = Lambda1 - Lambda01; // (Rad)
-    const EstLatList: number[] = [];
-    const LatList1: number[] = [];
-    const LatList2: number[] = [];
-    const LatList3: number[] = [];
-    const EstLongList: number[] = [];
-    const LongList1: number[] = [];
-    const LongList2: number[] = [];
-    const LongList3: number[] = [];
-    const EstDistanceList: number[] = [];
-    let GoalDistance;
-
-    for (let i = 0; i <= 2400; i++) {
-      const Sigma = DeltaSigma01 + (i * (DeltaSigma02 - DeltaSigma01)) / 2000; // (Rad)
-      const Phi = (Math.asin(Math.cos(Alphao) * Math.sin(Sigma)) * 180) / Math.PI; // (Degrees)
-      const Lambda = ((Lambdao + Math.atan2(Math.sin(Alphao) * Math.sin(Sigma), Math.cos(Sigma))) * 180) / Math.PI; // (Degrees)
-
-      if (i === 2000) {
-        GoalDistance = (Sigma - DeltaSigma01) * r;
-      }
-      EstDistanceList.push(((Sigma - DeltaSigma01) * r) / 1000);
-      if (Lambda >= -180 && Lambda <= 180) {
-        LongList1.push(Lambda); // (Degrees)
-        LatList1.push(Phi); // (Degrees)
-      } else if (Lambda < -180) {
-        LongList3.push(Lambda + 360); // (Degrees)
-        LatList3.push(Phi); // (Degrees)
-      } else if (Lambda > 180) {
-        LongList2.push(Lambda - 360); // (Degrees)
-        LatList2.push(Phi); // (Degrees)
-      } else {
-        // Do nothing
-      }
-    }
-
-    for (const lat of LatList1) {
-      EstLatList.push(lat);
-    }
-    for (const lat of LatList2) {
-      EstLatList.push(lat);
-    }
-    for (const lat of LatList3) {
-      EstLatList.push(lat);
-    }
-    for (const lon of LongList1) {
-      EstLongList.push(lon);
-    }
-    for (const lon of LongList2) {
-      EstLongList.push(lon);
-    }
-    for (const lon of LongList3) {
-      EstLongList.push(lon);
-    }
-
-    return [EstLatList, EstLongList, (Alpha1 * 180) / Math.PI, ArcLength, EstDistanceList, GoalDistance];
+    return greatCircleCoordinates(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude, RADIUS_OF_EARTH * 1000, 180, undefined);
   }
 
   /**
@@ -583,6 +506,11 @@ export class Missile {
   private static calcTemperature_(inAlt: Meters): Kilometers {
     const alt = <Kilometers>(inAlt / 1000);
 
+    return Missile.calcTemperatureLow_(alt) ?? Missile.calcTemperatureHigh_(alt);
+  }
+
+  /** Temperature below 52.5 km, or undefined at or above it (and for NaN). */
+  private static calcTemperatureLow_(alt: Kilometers): Kilometers | undefined {
     if (alt < 12.5) {
       return <Kilometers>(276.642857143 - 5.02285714286 * alt);
     }
@@ -595,6 +523,11 @@ export class Missile {
     if (alt < 52.5) {
       return <Kilometers>270.0;
     }
+
+    return undefined;
+  }
+
+  private static calcTemperatureHigh_(alt: Kilometers): Kilometers {
     if (alt < 80) {
       return <Kilometers>(435.344405594 - 3.13916083916 * alt);
     }
@@ -835,32 +768,26 @@ export class Missile {
    * checks exactly) and returns `false`.
    */
   private static validateCreateInputs_(CurrentLatitude: number, CurrentLongitude: number, TargetLatitude: number, TargetLongitude: number, NumberWarheads: number): boolean {
-    if (CurrentLatitude > 90 || CurrentLatitude < -90) {
+    if (isOutOfRange_(CurrentLatitude, 90)) {
       return false;
     }
-    if (CurrentLongitude > 180 || CurrentLongitude < -180) {
+    if (isOutOfRange_(CurrentLongitude, 180)) {
       return false;
     }
-    if (TargetLatitude > 90 || TargetLatitude < -90) {
+    if (isOutOfRange_(TargetLatitude, 90)) {
       missileManager.lastMissileErrorType = ToastMsgType.critical;
       missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.targetLatRange');
 
       return false;
     }
-    if (TargetLongitude > 180 || TargetLongitude < -180) {
+    if (isOutOfRange_(TargetLongitude, 180)) {
       missileManager.lastMissileErrorType = ToastMsgType.critical;
       missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.targetLonRange');
 
       return false;
     }
-    if (NumberWarheads > 12) {
-      return false;
-    }
-    if (NumberWarheads % 1 > 0) {
-      return false;
-    }
 
-    return true;
+    return !(NumberWarheads > 12 || NumberWarheads % 1 > 0);
   }
 
   /**
@@ -902,36 +829,48 @@ export class Missile {
       const nextBeyond = useStrictUpper ? EstDistanceList[i + 1] > distanceKm : !(EstDistanceList[i + 1] <= distanceKm);
 
       if (EstDistanceList[i] <= distanceKm && nextBeyond) {
-        const lat0 = EstLatList[i];
-        const lon0 = EstLongList[i];
-        const d0 = EstDistanceList[i];
-        const d1 = EstDistanceList[i + 1];
-        const lat1 = EstLatList[i + 1];
-        const lon1 = EstLongList[i + 1];
-
-        // No usable next sample (end of path): emit the current point unrounded.
-        if (typeof lat1 !== 'number' || typeof d1 !== 'number' || d1 <= d0) {
-          LatList.push(lat0);
-          LongList.push(lon0);
-          break;
-        }
-
-        const frac = Math.max(0, Math.min((distanceKm - d0) / (d1 - d0), 1));
-
-        // Blend longitude along the shorter arc so an antimeridian step interpolates cleanly.
-        let lonStep = lon1 - lon0;
-
-        if (lonStep > 180) {
-          lonStep -= 360;
-        } else if (lonStep < -180) {
-          lonStep += 360;
-        }
-
-        LatList.push(lat0 + (lat1 - lat0) * frac);
-        LongList.push(lon0 + lonStep * frac);
+        Missile.emitPathSample_(EstDistanceList, EstLatList, EstLongList, LatList, LongList, i, distanceKm);
         break;
       }
     }
+  }
+
+  private static emitPathSample_(
+    EstDistanceList: number[],
+    EstLatList: number[],
+    EstLongList: number[],
+    LatList: number[],
+    LongList: number[],
+    i: number,
+    distanceKm: number
+  ): void {
+    const lat0 = EstLatList[i];
+    const lon0 = EstLongList[i];
+    const d0 = EstDistanceList[i];
+    const d1 = EstDistanceList[i + 1];
+    const lat1 = EstLatList[i + 1];
+    const lon1 = EstLongList[i + 1];
+
+    // No usable next sample (end of path): emit the current point unrounded.
+    if (typeof lat1 !== 'number' || typeof d1 !== 'number' || d1 <= d0) {
+      LatList.push(lat0);
+      LongList.push(lon0);
+      return;
+    }
+
+    const frac = Math.max(0, Math.min((distanceKm - d0) / (d1 - d0), 1));
+
+    // Blend longitude along the shorter arc so an antimeridian step interpolates cleanly.
+    let lonStep = lon1 - lon0;
+
+    if (lonStep > 180) {
+      lonStep -= 360;
+    } else if (lonStep < -180) {
+      lonStep += 360;
+    }
+
+    LatList.push(lat0 + (lat1 - lat0) * frac);
+    LongList.push(lon0 + lonStep * frac);
   }
 
   /**
@@ -1117,7 +1056,7 @@ export class Missile {
     country: string;
     minAltitude: number;
   }) {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const missileObj = catalogManagerInstance.getMissile(MissileObjectNum);
 
     if (!missileObj) {
@@ -1125,8 +1064,8 @@ export class Missile {
     }
 
     // Dimensions of the rocket
-    Length = Length || 17; // (m)
-    Diameter = Diameter || 3.1; // (m)
+    Length = orFallback_(Length, 17); // (m)
+    Diameter = orFallback_(Diameter, 3.1); // (m)
 
     // Validate inputs
     if (!Missile.validateCreateInputs_(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude, NumberWarheads)) {
@@ -1143,17 +1082,7 @@ export class Missile {
 
     const [EstLatList, EstLongList, , ArcLength, EstDistanceList, GoalDistance] = Missile.calcCoordinates_(CurrentLatitude, CurrentLongitude, TargetLatitude, TargetLongitude);
 
-    if (ArcLength < 320000) {
-      missileManager.lastMissileErrorType = ToastMsgType.critical;
-      missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.minDistance');
-
-      return null;
-    }
-
-    if (ArcLength > MaxMissileRange * 1000) {
-      missileManager.lastMissileErrorType = ToastMsgType.critical;
-      missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.maxDistance').replace('{km}', MaxMissileRange.toString());
-
+    if (Missile.reportDistanceError_(ArcLength, MaxMissileRange)) {
       return null;
     }
 
@@ -1282,6 +1211,51 @@ export class Missile {
       return null;
     }
 
+    Missile.fillMissileObject_(missileObj, { AltitudeList, LatList, LongList, MissileObjectNum, MaxAltitude, CurrentTime, country, MissileDesc });
+
+    return missileObj; // Successful Launch
+  }
+
+  private static reportDistanceError_(ArcLength: number, MaxMissileRange: number): boolean {
+    if (ArcLength < 320000) {
+      missileManager.lastMissileErrorType = ToastMsgType.critical;
+      missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.minDistance');
+
+      return true;
+    }
+
+    if (ArcLength > MaxMissileRange * 1000) {
+      missileManager.lastMissileErrorType = ToastMsgType.critical;
+      missileManager.lastMissileError = t7e('plugins.MissileSimulatorPlugin.errorMsgs.maxDistance').replace('{km}', MaxMissileRange.toString());
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private static fillMissileObject_(
+    missileObj: MissileObject,
+    {
+      AltitudeList,
+      LatList,
+      LongList,
+      MissileObjectNum,
+      MaxAltitude,
+      CurrentTime,
+      country,
+      MissileDesc,
+    }: {
+      AltitudeList: number[];
+      LatList: number[];
+      LongList: number[];
+      MissileObjectNum: string | number;
+      MaxAltitude: number;
+      CurrentTime: number | Date;
+      country: string;
+      MissileDesc: string;
+    }
+  ): void {
     missileObj.altList = AltitudeList as Kilometers[];
     missileObj.latList = LatList as Degrees[];
     missileObj.lonList = LongList as Degrees[];
@@ -1302,7 +1276,13 @@ export class Missile {
     if (MissileDesc) {
       missileObj.desc = MissileDesc;
     }
-
-    return missileObj; // Successful Launch
   }
+}
+
+function isOutOfRange_(value: number, limit: number): boolean {
+  return value > limit || value < -limit;
+}
+
+function orFallback_(value: number, fallback: number): number {
+  return value || fallback;
 }

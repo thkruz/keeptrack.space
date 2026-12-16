@@ -146,9 +146,7 @@ export class KtocNoticesInfoBoxSection {
     // A full page may be capped, so never state it as the exact total.
     const count = notices.length >= INFO_BOX_FETCH_LIMIT ? `${INFO_BOX_FETCH_LIMIT}+` : String(notices.length);
 
-    if (title) {
-      title.textContent = l('infoBox.titleWithCount').replace('{count}', count);
-    }
+    KtocNoticesInfoBoxSection.setTitle_(title, count);
 
     list.innerHTML = '';
 
@@ -161,6 +159,18 @@ export class KtocNoticesInfoBoxSection {
       }
     }
 
+    KtocNoticesInfoBoxSection.showAllLink_(count);
+
+    section.style.display = '';
+  }
+
+  private static setTitle_(title: HTMLElement | null, count: string): void {
+    if (title) {
+      title.textContent = l('infoBox.titleWithCount').replace('{count}', count);
+    }
+  }
+
+  private static showAllLink_(count: string): void {
     const showAll = getEl(KTOC_INFO_BOX_IDS.SHOW_ALL, true);
 
     if (showAll) {
@@ -171,8 +181,6 @@ export class KtocNoticesInfoBoxSection {
         label.textContent = l('infoBox.showAll').replace('{count}', count);
       }
     }
-
-    section.style.display = '';
   }
 
   private static createRow_(notice: KtocNotice): HTMLElement {

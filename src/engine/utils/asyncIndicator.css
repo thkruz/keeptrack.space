@@ -34,7 +34,7 @@
   content: '';
   width: 22px;
   height: 22px;
-  border: 3px solid rgba(255, 255, 255, 0.18);
+  border: 3px solid color-mix(in srgb, var(--kt-text-strong) 18%, transparent);
   border-top-color: var(--color-primary, #ba160c);
   border-radius: 50%;
   animation: async-indicator-spin 0.85s linear infinite;

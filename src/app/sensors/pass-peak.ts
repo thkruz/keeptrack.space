@@ -13,20 +13,10 @@ export const PEAK_COARSE_STEP_MS = 10000;
 
 type ElevationAt = (epochMs: number) => number | null;
 
-/**
- * Refines a peak known to lie within `halfSpanMs` of `centerMs`: ternary search of the elevation curve, then the
- * whole seconds around the narrowed bracket are compared. `minMs` and `maxMs` bound the search (the pass edges).
- * @returns The whole-second epoch (ms) of the highest elevation and that elevation, or null when no sample resolves.
- */
-export const refinePeakMs = (
-  elAt: ElevationAt,
-  centerMs: number,
-  halfSpanMs: number,
-  minMs = Number.NEGATIVE_INFINITY,
-  maxMs = Number.POSITIVE_INFINITY
-): { ms: number; el: number } | null => {
-  let lo = Math.max(minMs, centerMs - halfSpanMs);
-  let hi = Math.min(maxMs, centerMs + halfSpanMs);
+/** Ternary search of the elevation curve until the bracket is one second wide or less. */
+const narrowPeakBracket_ = (elAt: ElevationAt, loIn: number, hiIn: number): [number, number] => {
+  let lo = loIn;
+  let hi = hiIn;
 
   while (hi - lo > 1000) {
     const m1 = lo + (hi - lo) / 3;
@@ -38,6 +28,12 @@ export const refinePeakMs = (
       hi = m2;
     }
   }
+
+  return [lo, hi];
+};
+
+/** Compares the whole seconds around the bracket (clamped to the pass edges); a tie goes to the earlier second. */
+const scanWholeSeconds_ = (elAt: ElevationAt, lo: number, hi: number, minMs: number, maxMs: number): { ms: number; el: number } | null => {
   let best: { ms: number; el: number } | null = null;
 
   for (let ms = Math.floor(lo / 1000) * 1000; ms <= Math.ceil(hi / 1000) * 1000; ms += 1000) {
@@ -52,6 +48,23 @@ export const refinePeakMs = (
   }
 
   return best;
+};
+
+/**
+ * Refines a peak known to lie within `halfSpanMs` of `centerMs`: ternary search of the elevation curve, then the
+ * whole seconds around the narrowed bracket are compared. `minMs` and `maxMs` bound the search (the pass edges).
+ * @returns The whole-second epoch (ms) of the highest elevation and that elevation, or null when no sample resolves.
+ */
+export const refinePeakMs = (
+  elAt: ElevationAt,
+  centerMs: number,
+  halfSpanMs: number,
+  minMs = Number.NEGATIVE_INFINITY,
+  maxMs = Number.POSITIVE_INFINITY
+): { ms: number; el: number } | null => {
+  const [lo, hi] = narrowPeakBracket_(elAt, Math.max(minMs, centerMs - halfSpanMs), Math.min(maxMs, centerMs + halfSpanMs));
+
+  return scanWholeSeconds_(elAt, lo, hi, minMs, maxMs);
 };
 
 /**

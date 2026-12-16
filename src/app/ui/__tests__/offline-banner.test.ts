@@ -1,7 +1,7 @@
 import { CATALOG_STALE_AFTER_MS, formatCatalogAge, OfflineBanner } from '@app/app/ui/offline-banner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@app/locales/keys', () => ({
+vi.mock('@app/engine/locales/keys', () => ({
   t7e: (key: string, opts?: { age?: string }) => (opts?.age ? `${key}:${opts.age}` : key),
 }));
 

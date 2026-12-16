@@ -50,16 +50,16 @@
   }
 
   body .side-menu-title-right {
-    gap: 4px;
-    margin-right: 8px;
+    gap: 0;
+    margin-right: 4px;
   }
 
   body .side-menu-title-right .icon-btn {
-    flex: 0 0 32px;
-    width: 32px;
+    flex: 0 0 44px;
+    width: 44px;
     min-width: 0;
-    height: 32px;
-    padding: 6px;
+    height: 44px;
+    padding: 12px;
     line-height: normal;
     box-sizing: border-box;
   }
@@ -132,14 +132,14 @@
   }
 
   body #datetime-text {
-    font-size: clamp(10px, 3vw, 13px);
+    font-size: clamp(13px, 3.8vw, 16px);
     white-space: nowrap;
     padding: 0 !important;
     border-left: 0 !important;
   }
 
   body #datetime-status {
-    font-size: 0.6rem;
+    font-size: max(12px, 0.6rem);
   }
 
   body #datetime-zone {
@@ -160,7 +160,7 @@
 
   body #datetime-zone {
     width: 48px;
-    font-size: 0.6rem;
+    font-size: max(12px, 0.6rem);
     padding: 0 2px;
   }
 }
@@ -209,7 +209,7 @@
   body #datetime #datetime-zone:focus-visible {
     outline: 3px solid var(--kt-accent-light, #e01a0e);
     outline-offset: -4px;
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
   }
 
   /* Utility pill (#464): collapsed square and expanded icons are 44 px; the pill is 48 px with 1 px padding and
@@ -219,6 +219,8 @@
      covered the last row above the 48 px strip. */
   body #drawer-utility-footer {
     bottom: env(safe-area-inset-bottom, 0px);
+    /* A full-width menu leaves no canvas to centre on; stay centred on the screen. */
+    left: 50%;
     max-width: 48px;
     min-width: 48px;
     min-height: 48px;
@@ -326,6 +328,8 @@
 
   body.drawer-mode #search-holder input[type='search'] {
     margin: 0;
+    border: 0 !important;
+    background-color: transparent;
   }
 
   /* #404: centre the zone text vertically in its 44 px box so it lines up with the clock and LIVE label. */

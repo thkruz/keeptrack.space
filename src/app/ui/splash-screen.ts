@@ -1,10 +1,10 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import logoPng from '@public/img/logo.png';
 import { wallpapers } from '@wallpapers';
 import { getEl, hideEl, showEl } from '../../engine/utils/get-el';

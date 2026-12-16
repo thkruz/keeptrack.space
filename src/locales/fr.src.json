@@ -4,7 +4,7 @@
     "unknown": "Inconnu",
     "close": "Fermer",
     "dock": "Ancrer",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Aide pour ce menu",
     "download": "Télécharger",
     "downloadNamed": "Télécharger {name}",
     "loading": "Chargement…"
@@ -114,7 +114,7 @@
       "satProcessFailed": "Impossible de traiter le satellite : {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satellite(s) avec un sccNum étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
+      "extendedIdsInTle": "{count} satellite(s) avec un ID NORAD étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
       "noTleData": "Aucune donnée TLE à exporter"
     },
     "CatalogManager": {
@@ -341,7 +341,7 @@
     "noResultsSensors": "Aucun résultat. Les capteurs ne sont pas recherchables dans cette vue.",
     "noResultsSensorsHidden": "Aucun résultat. Les capteurs au sol sont masqués par le menu Filtre ou les Paramètres de recherche.",
     "decayed": "Désintégré",
-    "partialMatch": "Partial match",
+    "partialMatch": "Correspondance partielle",
     "moduleOf": "{module} fait partie de {host}",
     "dockedTo": "amarré à {host}",
     "typeStar": "Étoile",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Vous êtes hors ligne. Fonctionnent toujours : le catalogue chargé et la propagation orbitale. Indisponibles jusqu'à la reconnexion : actualisation du catalogue, synchronisation du compte et connexion.",
+    "catalogAge": "Données du catalogue enregistrées {{age}}.",
+    "catalogStale": "Données du catalogue enregistrées {{age}} ; elles peuvent être obsolètes."
   }
 }

@@ -4,7 +4,7 @@
     "unknown": "Neznámý",
     "close": "Zavřít",
     "dock": "Ukotvit",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Nápověda k této nabídce",
     "download": "Stáhnout",
     "downloadNamed": "Stáhnout {name}",
     "loading": "Načítání…"
@@ -114,7 +114,7 @@
       "satProcessFailed": "Nepodařilo se zpracovat družici: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným sccNum (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
+      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným NORAD ID (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
       "noTleData": "Žádná data TLE k exportu"
     },
     "CatalogManager": {
@@ -341,7 +341,7 @@
     "noResultsSensors": "Nic nenalezeno. Senzory se v tomto zobrazení nevyhledávají.",
     "noResultsSensorsHidden": "Nic nenalezeno. Pozemní senzory jsou skryty v nabídce Filtr nebo v Nastavení vyhledávání.",
     "decayed": "Zaniklý",
-    "partialMatch": "Partial match",
+    "partialMatch": "Částečná shoda",
     "moduleOf": "{module} je součástí objektu {host}",
     "dockedTo": "připojeno k objektu {host}",
     "typeStar": "Hvězda",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Jste offline. Stále fungují: načtený katalog a propagace drah. Nedostupné do opětovného připojení: obnovení katalogu, synchronizace účtu a přihlášení.",
+    "catalogAge": "Data katalogu uložena {{age}}.",
+    "catalogStale": "Data katalogu uložena {{age}}; mohou být zastaralá."
   }
 }

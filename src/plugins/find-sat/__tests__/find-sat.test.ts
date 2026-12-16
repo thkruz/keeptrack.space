@@ -3,10 +3,11 @@ import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { getMaterialSelectItems, isMaterialSelectArrayBacked } from '@app/engine/ui/material-select';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
 import { FindSatPlugin, SearchSatParams } from '@app/plugins/find-sat/find-sat';
 import { buildFindSatExportRows } from '@app/plugins/find-sat/find-sat-export';
 import { Kilometers, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
@@ -187,7 +188,7 @@ describe('FindSatPlugin_class', () => {
       (decayedIds.includes(id) ? { x: 0, y: 0, z: 0 } : { x: 7000, y: 0, z: 0 }) as ReturnType<typeof dotsManager.getCurrentPosition>;
   };
 
-  const getSelectValues = (selectId: string): string[] => Array.from((getEl(selectId) as HTMLSelectElement).options).map((option) => option.value);
+  const getSelectValues = (selectId: string): string[] => getMaterialSelectItems(getEl(selectId) as HTMLSelectElement).map((option) => option.value);
 
   const defaultSearchParams = (): SearchSatParams =>
     ({
@@ -258,6 +259,43 @@ describe('FindSatPlugin_class', () => {
 
     expect(getSelectValues('fbl-bus')).toEqual(initialBusOptions);
     expect(getSelectValues('fbl-payload')).toEqual(initialPayloadOptions);
+  });
+
+  it('keeps bus, payload and shape options as data and round-trips a chosen bus and payload through the search', async () => {
+    const plugin = initPluginWithCatalog([createFindSat(5, 'Starlink', 'Imaging-1'), createFindSat(6, 'Dragon', 'Weather-1'), createFindSat(7, 'Starlink', 'Weather-2')]);
+    const bus = getEl('fbl-bus') as HTMLSelectElement;
+    const payload = getEl('fbl-payload') as HTMLSelectElement;
+
+    // Only the selected option is an element; the rest are data.
+    expect(isMaterialSelectArrayBacked(bus)).toBe(true);
+    expect(isMaterialSelectArrayBacked(payload)).toBe(true);
+    expect(isMaterialSelectArrayBacked(getEl('fbl-shape') as HTMLSelectElement)).toBe(true);
+    expect(bus.options).toHaveLength(1);
+    expect(getSelectValues('fbl-bus')).toEqual(['All', 'Dragon', 'Starlink']);
+
+    // Narrow the payload list by typing, then pick from what is left.
+    const payloadFilter = getEl('fbl-payload-filter') as HTMLInputElement;
+
+    payloadFilter.value = 'wea';
+    payloadFilter.dispatchEvent(new Event('input'));
+    expect(getSelectValues('fbl-payload')).toEqual(['All', 'Weather']);
+
+    const onChange = vi.fn();
+
+    bus.addEventListener('change', onChange);
+    bus.value = 'Starlink';
+    bus.dispatchEvent(new Event('change'));
+    payload.value = 'Weather';
+    expect(bus.value).toBe('Starlink');
+    expect(bus.selectedOptions[0].text).toBe('Starlink');
+    expect(payload.value).toBe('Weather');
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    const searchSpy = vi.spyOn(plugin as unknown as { searchSats_: (p: SearchSatParams) => Satellite[] }, 'searchSats_');
+
+    await plugin['findByLooksSubmit_']();
+    expect(searchSpy).toHaveBeenCalledWith(expect.objectContaining({ bus: 'Starlink', payload: 'Weather', shape: 'All' }));
+    expect((searchSpy.mock.results[0].value as Satellite[]).map((sat) => sat.id)).toEqual([7]);
   });
 
   it('should keep exact bus and payload search behavior', () => {

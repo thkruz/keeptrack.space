@@ -2,6 +2,7 @@ import { MenuMode } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { migrateLegacyBottomIconId } from '@app/engine/plugins/bottom-icon-id';
 import { IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
@@ -9,7 +10,6 @@ import { TopMenuPlugin } from '@app/engine/plugins/top-menu-plugin';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
 
@@ -30,6 +30,8 @@ export interface DrawerItemData {
   isLoginRequired?: boolean;
   order: number;
   shortcutHint?: string;
+  /** Plugin whose shortcut `shortcutHint` shows; lets a rebind refresh the badge in place. */
+  shortcutPluginId?: string;
   /** Kept out of the Recent group (see KeepTrackPlugin.isExcludedFromDrawerRecent). */
   isExcludedFromRecent?: boolean;
 }
@@ -131,24 +133,13 @@ export function syncDrawerItemReason(el: HTMLElement, isDisabled: boolean): void
   const text = isDisabled ? drawerDisabledReasonText(drawerItemPluginId(el)) : '';
 
   if (!reasonEl && text) {
-    reasonEl = document.createElement('span');
-    reasonEl.className = 'drawer-item-reason';
-    const idSource = drawerItemPluginId(el) ?? el.dataset.topMenuId ?? `r${++reasonIdSeq_}`;
-
-    reasonEl.id = `drawer-reason-${sanitizeDrawerIdToken(idSource) || `r${++reasonIdSeq_}`}${el.hasAttribute('data-recent-plugin-id') ? '-recent' : ''}`;
-    el.appendChild(reasonEl);
+    reasonEl = createDrawerReasonEl_(el);
   }
   if (reasonEl) {
     reasonEl.textContent = text;
   }
 
-  // The reason line hides in rail mode, so the tooltip carries it there.
-  const baseLabel = el.dataset.drawerLabel ?? el.getAttribute('kt-tooltip') ?? '';
-
-  if (baseLabel) {
-    el.dataset.drawerLabel = baseLabel;
-    el.setAttribute('kt-tooltip', text ? `${baseLabel}: ${text}` : baseLabel);
-  }
+  syncDrawerReasonTooltip_(el, text);
 
   el.setAttribute('aria-disabled', String(isDisabled));
 
@@ -160,7 +151,34 @@ export function syncDrawerItemReason(el: HTMLElement, isDisabled: boolean): void
     hintEl.hidden = !isSignedOutGatedRow(el);
   }
 
-  if (isDisabled && text && reasonEl) {
+  syncDrawerDescribedBy_(el, isDisabled && !!text && !!reasonEl, reasonEl, hintEl);
+}
+
+/** Creates the "why disabled" line and appends it to the row. */
+function createDrawerReasonEl_(el: HTMLElement): HTMLElement {
+  const reasonEl = document.createElement('span');
+
+  reasonEl.className = 'drawer-item-reason';
+  const idSource = drawerItemPluginId(el) ?? el.dataset.topMenuId ?? `r${++reasonIdSeq_}`;
+
+  reasonEl.id = `drawer-reason-${sanitizeDrawerIdToken(idSource) || `r${++reasonIdSeq_}`}${el.hasAttribute('data-recent-plugin-id') ? '-recent' : ''}`;
+  el.appendChild(reasonEl);
+
+  return reasonEl;
+}
+
+/** The reason line hides in rail mode, so the tooltip carries it there. */
+function syncDrawerReasonTooltip_(el: HTMLElement, text: string): void {
+  const baseLabel = el.dataset.drawerLabel ?? el.getAttribute('kt-tooltip') ?? '';
+
+  if (baseLabel) {
+    el.dataset.drawerLabel = baseLabel;
+    el.setAttribute('kt-tooltip', text ? `${baseLabel}: ${text}` : baseLabel);
+  }
+}
+
+function syncDrawerDescribedBy_(el: HTMLElement, pointsAtReason: boolean, reasonEl: HTMLElement | null, hintEl: HTMLElement | null): void {
+  if (pointsAtReason && reasonEl) {
     el.setAttribute('aria-describedby', reasonEl.id);
   } else {
     // Locked (Pro) rows keep pointing at their "Free account unlocks this" line.
@@ -235,17 +253,7 @@ export function getShortcutHint(pluginId: string): string | undefined {
   return undefined;
 }
 
-/**
- * Collect every menu item that should appear in the plugin drawer, grouped by
- * MenuMode (scrollable content) and utility category (pinned footer). This is the
- * single source of truth shared by the {@link PluginDrawer} and the Launchpad grid
- * so the two never drift apart.
- */
-export function collectDrawerItems(): CollectedDrawerItems {
-  const plugins = PluginRegistry.plugins;
-  const menuGroups: Record<string, DrawerGroup> = {};
-  const utilityGroups: Record<string, DrawerGroup> = {};
-
+function initDrawerGroups_(menuGroups: Record<string, DrawerGroup>, utilityGroups: Record<string, DrawerGroup>): void {
   // Initialize MenuMode groups (scrollable content)
   for (const [mode, key] of Object.entries(MODE_LABEL_KEYS)) {
     menuGroups[`mode-${mode}`] = { label: t7e(key), items: [] };
@@ -262,6 +270,145 @@ export function collectDrawerItems(): CollectedDrawerItems {
 
   // About group for TopMenuPlugin instances (e.g., GithubLink)
   menuGroups.about = { label: t7e('pluginDrawer.groupAbout' as DrawerKey_), items: [] };
+}
+
+function collectTopMenuPlugin_(plugin: TopMenuPlugin, menuGroups: Record<string, DrawerGroup>): void {
+  const btnEl = getEl(`${plugin.id}-btn`, true);
+  const imgEl = btnEl?.querySelector('img') as HTMLImageElement | null;
+  const tooltip = btnEl?.getAttribute('kt-tooltip') || plugin.id;
+
+  if (imgEl) {
+    menuGroups.about.items.push({
+      id: plugin.id,
+      label: tooltip,
+      imgSrc: imgEl.src || imgEl.getAttribute('delayedsrc') || '',
+      isTopMenu: true,
+      order: 0,
+    });
+  }
+}
+
+function utilityGroupKeyFor_(plugin: KeepTrackPlugin): string {
+  if (plugin.utilityGroup === UtilityGroup.CAMERA_MODE) {
+    return 'utility-camera';
+  } else if (plugin.utilityGroup === UtilityGroup.SETTINGS_TOGGLE) {
+    return 'utility-settings';
+  }
+
+  return 'utility-layers';
+}
+
+function collectBottomIconPlugin_(plugin: KeepTrackPlugin, menuGroups: Record<string, DrawerGroup>, utilityGroups: Record<string, DrawerGroup>): void {
+  // Handle bottom icon plugins
+  if (!plugin.bottomIconElementName || !plugin.bottomIconImg || plugin.isBottomIconHidden) {
+    return;
+  }
+
+  const order = plugin.bottomIconOrder ?? KeepTrackPlugin.MAX_BOTTOM_ICON_ORDER;
+
+  // Resolve the image source — it may be a webpack module or a string
+  const imgSrc = resolveImgSrc(plugin);
+
+  // Put in utility group if applicable
+  if (plugin.iconPlacement === IconPlacement.UTILITY_ONLY || plugin.iconPlacement === IconPlacement.BOTH) {
+    pushUtilityItem_(plugin, utilityGroups, imgSrc, order);
+  }
+
+  // Put in first matching MenuMode group (only if not in the utility footer).
+  // A plugin can override its group via drawerGroupKey (e.g. 'about').
+  if (plugin.iconPlacement === IconPlacement.BOTTOM_ONLY) {
+    pushMenuItem_(plugin, menuGroups, imgSrc, order);
+  }
+}
+
+function pushUtilityItem_(plugin: KeepTrackPlugin, utilityGroups: Record<string, DrawerGroup>, imgSrc: string, order: number): void {
+  const utilityKey = utilityGroupKeyFor_(plugin);
+
+  utilityGroups[utilityKey].items.push({
+    id: plugin.bottomIconElementName,
+    pluginId: plugin.id,
+    label: plugin.bottomIconLabel,
+    imgSrc,
+    isTopMenu: false,
+    // Use the live disabled state, not the load-time default: a sensor/satellite
+    // selection (e.g. restored from persistence or account sync) can flip this
+    // before the footer renders. Rendering from isIconDisabledOnLoad here would
+    // desync the DOM from the plugin's guarded setBottomIconToEnabled(), leaving
+    // the icon permanently grayed and unclickable.
+    isDisabled: plugin.isIconDisabled,
+    isLoginRequired: plugin.isLoginRequired,
+    order,
+  });
+}
+
+function pushMenuItem_(plugin: KeepTrackPlugin, menuGroups: Record<string, DrawerGroup>, imgSrc: string, order: number): void {
+  const primaryMode = plugin.menuMode.find((m) => m !== MenuMode.ALL) ?? MenuMode.CATALOG;
+  const groupKey = plugin.drawerGroupKey && menuGroups[plugin.drawerGroupKey] ? plugin.drawerGroupKey : `mode-${primaryMode}`;
+
+  menuGroups[groupKey]?.items.push({
+    id: plugin.bottomIconElementName,
+    label: plugin.bottomIconLabel,
+    imgSrc,
+    isTopMenu: false,
+    isDisabled: plugin.isIconDisabled,
+    isLoginRequired: plugin.isLoginRequired,
+    order,
+    shortcutHint: getShortcutHint(plugin.id),
+    shortcutPluginId: plugin.id,
+    isExcludedFromRecent: plugin.isExcludedFromDrawerRecent,
+  });
+}
+
+function collectTopMenuNavItems_(utilityGroups: Record<string, DrawerGroup>): void {
+  const topMenu = PluginRegistry.getPlugin(TopMenu);
+
+  if (!topMenu) {
+    return;
+  }
+
+  for (const navItem of topMenu.navItems) {
+    const item = navItemToDrawerItem_(navItem);
+
+    if (UTILITY_NAV_ITEM_IDS.has(navItem.id)) {
+      utilityGroups['utility-settings'].items.push(item);
+    }
+  }
+}
+
+function navItemImgSrc_(btnEl: HTMLElement | null, navItem: TopMenu['navItems'][number]): string {
+  const imgEl = btnEl?.querySelector('img') as HTMLImageElement | null;
+
+  return imgEl?.src || imgEl?.getAttribute('delayedsrc') || String(navItem.icon);
+}
+
+function navItemToDrawerItem_(navItem: TopMenu['navItems'][number]): DrawerItemData {
+  const btnEl = getEl(navItem.id, true);
+  const imgSrc = navItemImgSrc_(btnEl, navItem);
+  const tooltip = btnEl?.getAttribute('kt-tooltip') || navItem.tooltip || navItem.id;
+  const isDisabled = btnEl?.classList.contains('bmenu-item-disabled') ?? false;
+
+  return {
+    id: navItem.id,
+    label: tooltip,
+    imgSrc,
+    isTopMenu: true,
+    isDisabled,
+    order: navItem.order,
+  };
+}
+
+/**
+ * Collect every menu item that should appear in the plugin drawer, grouped by
+ * MenuMode (scrollable content) and utility category (pinned footer). This is the
+ * single source of truth shared by the {@link PluginDrawer} and the Launchpad grid
+ * so the two never drift apart.
+ */
+export function collectDrawerItems(): CollectedDrawerItems {
+  const plugins = PluginRegistry.plugins;
+  const menuGroups: Record<string, DrawerGroup> = {};
+  const utilityGroups: Record<string, DrawerGroup> = {};
+
+  initDrawerGroups_(menuGroups, utilityGroups);
 
   for (const plugin of plugins) {
     // CompanionLinkPlugin is surfaced as an inline icon next to the status footer, not a drawer entry.
@@ -271,111 +418,50 @@ export function collectDrawerItems(): CollectedDrawerItems {
 
     // Handle TopMenuPlugins — put in About group
     if (plugin instanceof TopMenuPlugin) {
-      const btnEl = getEl(`${plugin.id}-btn`, true);
-      const imgEl = btnEl?.querySelector('img') as HTMLImageElement | null;
-      const tooltip = btnEl?.getAttribute('kt-tooltip') || plugin.id;
-
-      if (imgEl) {
-        menuGroups.about.items.push({
-          id: plugin.id,
-          label: tooltip,
-          imgSrc: imgEl.src || imgEl.getAttribute('delayedsrc') || '',
-          isTopMenu: true,
-          order: 0,
-        });
-      }
+      collectTopMenuPlugin_(plugin, menuGroups);
       continue;
     }
 
-    // Handle bottom icon plugins
-    if (!plugin.bottomIconElementName || !plugin.bottomIconImg || plugin.isBottomIconHidden) {
-      continue;
-    }
-
-    const order = plugin.bottomIconOrder ?? KeepTrackPlugin.MAX_BOTTOM_ICON_ORDER;
-
-    // Resolve the image source — it may be a webpack module or a string
-    const imgSrc = resolveImgSrc(plugin);
-
-    // Put in utility group if applicable
-    if (plugin.iconPlacement === IconPlacement.UTILITY_ONLY || plugin.iconPlacement === IconPlacement.BOTH) {
-      let utilityKey: string;
-
-      if (plugin.utilityGroup === UtilityGroup.CAMERA_MODE) {
-        utilityKey = 'utility-camera';
-      } else if (plugin.utilityGroup === UtilityGroup.SETTINGS_TOGGLE) {
-        utilityKey = 'utility-settings';
-      } else {
-        utilityKey = 'utility-layers';
-      }
-
-      utilityGroups[utilityKey].items.push({
-        id: plugin.bottomIconElementName,
-        pluginId: plugin.id,
-        label: plugin.bottomIconLabel,
-        imgSrc,
-        isTopMenu: false,
-        // Use the live disabled state, not the load-time default: a sensor/satellite
-        // selection (e.g. restored from persistence or account sync) can flip this
-        // before the footer renders. Rendering from isIconDisabledOnLoad here would
-        // desync the DOM from the plugin's guarded setBottomIconToEnabled(), leaving
-        // the icon permanently grayed and unclickable.
-        isDisabled: plugin.isIconDisabled,
-        isLoginRequired: plugin.isLoginRequired,
-        order,
-      });
-    }
-
-    // Put in first matching MenuMode group (only if not in the utility footer).
-    // A plugin can override its group via drawerGroupKey (e.g. 'about').
-    if (plugin.iconPlacement === IconPlacement.BOTTOM_ONLY) {
-      const primaryMode = plugin.menuMode.find((m) => m !== MenuMode.ALL) ?? MenuMode.CATALOG;
-      const groupKey = plugin.drawerGroupKey && menuGroups[plugin.drawerGroupKey] ? plugin.drawerGroupKey : `mode-${primaryMode}`;
-
-      menuGroups[groupKey]?.items.push({
-        id: plugin.bottomIconElementName,
-        label: plugin.bottomIconLabel,
-        imgSrc,
-        isTopMenu: false,
-        isDisabled: plugin.isIconDisabled,
-        isLoginRequired: plugin.isLoginRequired,
-        order,
-        shortcutHint: getShortcutHint(plugin.id),
-        isExcludedFromRecent: plugin.isExcludedFromDrawerRecent,
-      });
-    }
+    collectBottomIconPlugin_(plugin, menuGroups, utilityGroups);
   }
 
   // Add TopMenu navItems (sound, layers, tutorial, etc.) to appropriate groups
-  const topMenu = PluginRegistry.getPlugin(TopMenu);
-
-  if (topMenu) {
-    for (const navItem of topMenu.navItems) {
-      const btnEl = getEl(navItem.id, true);
-      const imgEl = btnEl?.querySelector('img') as HTMLImageElement | null;
-      const imgSrc = imgEl?.src || imgEl?.getAttribute('delayedsrc') || String(navItem.icon);
-      const tooltip = btnEl?.getAttribute('kt-tooltip') || navItem.tooltip || navItem.id;
-      const isDisabled = btnEl?.classList.contains('bmenu-item-disabled') ?? false;
-
-      const item: DrawerItemData = {
-        id: navItem.id,
-        label: tooltip,
-        imgSrc,
-        isTopMenu: true,
-        isDisabled,
-        order: navItem.order,
-      };
-
-      if (UTILITY_NAV_ITEM_IDS.has(navItem.id)) {
-        utilityGroups['utility-settings'].items.push(item);
-      }
-    }
-  }
+  collectTopMenuNavItems_(utilityGroups);
 
   return { menuGroups, utilityGroups };
 }
 
 // ---- Utility Footer Rendering ----
+
+function utilityIconFlags_(item: DrawerItemData): { disabledClass: string; proAttr: string; proClass: string } {
+  return {
+    disabledClass: item.isDisabled ? ' bmenu-item-disabled' : '',
+    proAttr: item.isLoginRequired ? ' data-pro-gated' : '',
+    proClass: item.isLoginRequired && !settingsManager.isDisableLoginGate ? ' bmenu-item-pro' : '',
+  };
+}
+
+function utilityIconTipAndAria_(item: DrawerItemData): { tip: string; ariaAttr: string } {
+  const reason = item.isDisabled && !item.isTopMenu ? drawerDisabledReasonText(item.id) : '';
+  const tip = reason ? `${item.label}: ${reason}` : item.label;
+  const ariaAttr = item.isDisabled ? ` aria-disabled="true" aria-label="${tip}"` : '';
+
+  return { tip, ariaAttr };
+}
+
+function renderUtilityIconHtml_(item: DrawerItemData): string {
+  let html = '';
+  const { disabledClass, proAttr, proClass } = utilityIconFlags_(item);
+  const dataAttr = item.isTopMenu ? `data-top-menu-id="${item.id}"` : `data-plugin-id="${item.id}"`;
+  const idAttr = item.pluginId ? ` id="${item.pluginId}-utility-icon"` : '';
+  const { tip, ariaAttr } = utilityIconTipAndAria_(item);
+
+  html += `<div class="drawer-utility-icon${disabledClass}${proClass}"${idAttr} ${dataAttr}${proAttr}${ariaAttr} data-drawer-label="${item.label}" kt-tooltip="${tip}">`;
+  html += `<img src="${item.imgSrc}" alt="${item.label}" />`;
+  html += '</div>';
+
+  return html;
+}
 
 /** Render the utility footer icons grouped by category. */
 export function renderUtilityFooter(groups: Record<string, DrawerGroup>): void {
@@ -399,19 +485,7 @@ export function renderUtilityFooter(groups: Record<string, DrawerGroup>): void {
     html += '<div class="drawer-utility-icons">';
 
     for (const item of group.items) {
-      const disabledClass = item.isDisabled ? ' bmenu-item-disabled' : '';
-      const proAttr = item.isLoginRequired ? ' data-pro-gated' : '';
-      const proClass = item.isLoginRequired && !settingsManager.isDisableLoginGate ? ' bmenu-item-pro' : '';
-      const dataAttr = item.isTopMenu ? `data-top-menu-id="${item.id}"` : `data-plugin-id="${item.id}"`;
-      const idAttr = item.pluginId ? ` id="${item.pluginId}-utility-icon"` : '';
-
-      const reason = item.isDisabled && !item.isTopMenu ? drawerDisabledReasonText(item.id) : '';
-      const tip = reason ? `${item.label}: ${reason}` : item.label;
-      const ariaAttr = item.isDisabled ? ` aria-disabled="true" aria-label="${tip}"` : '';
-
-      html += `<div class="drawer-utility-icon${disabledClass}${proClass}"${idAttr} ${dataAttr}${proAttr}${ariaAttr} data-drawer-label="${item.label}" kt-tooltip="${tip}">`;
-      html += `<img src="${item.imgSrc}" alt="${item.label}" />`;
-      html += '</div>';
+      html += renderUtilityIconHtml_(item);
     }
 
     html += '</div>';
@@ -906,6 +980,17 @@ export interface FooterPlacement {
   bottom: number;
 }
 
+function footerPillLeft_(menuRight: number, infoBox: FooterPlacementInput['infoBox'], centre: number, regionLeft: number, regionRight: number): number {
+  const half = FOOTER_PILL_SIZE / 2;
+  let left = centre;
+
+  if (menuRight + half + FOOTER_PILL_GAP > centre || (infoBox && centre + half + FOOTER_PILL_GAP > infoBox.left)) {
+    left = (regionLeft + regionRight) / 2;
+  }
+
+  return left;
+}
+
 /**
  * Pick where the floating utility pill sits (#513, #519). It stays at the viewport centre unless a
  * side menu covers it; then it is centred in the gap between the menu and the info box. When that
@@ -920,11 +1005,7 @@ export const computeFooterPlacement = ({ viewportWidth, viewportHeight, menuRigh
   const centre = viewportWidth / 2;
   const defaultBottom = FOOTER_PILL_BOTTOM;
 
-  let left = centre;
-
-  if (menuRight + half + FOOTER_PILL_GAP > centre || (infoBox && centre + half + FOOTER_PILL_GAP > infoBox.left)) {
-    left = (regionLeft + regionRight) / 2;
-  }
+  const left = footerPillLeft_(menuRight, infoBox, centre, regionLeft, regionRight);
 
   // Keep the pill off the info box vertically when it cannot clear it horizontally.
   const overlapsInfo = infoBox !== null && left + half + FOOTER_PILL_GAP > infoBox.left && left - half - FOOTER_PILL_GAP < infoBox.right;

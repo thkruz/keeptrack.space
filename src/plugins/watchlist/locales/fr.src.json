@@ -28,7 +28,8 @@
         "actionsHeader": "Actions",
         "displayHeader": "Affichage",
         "labelsHeader": "Étiquettes",
-        "reportList": "Rapport sur la liste de suivi"
+        "reportList": "Rapport sur la liste de suivi",
+        "addSelectedCmd": "Ajouter le satellite sélectionné à la liste de suivi"
       },
       "msgs": {
         "watchlistLoaded": "Liste de suivi chargée avec {count} satellites"

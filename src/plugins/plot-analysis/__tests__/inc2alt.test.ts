@@ -1,11 +1,14 @@
 /* eslint-disable dot-notation */
+
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Inc2AltPlots } from '@app/plugins/plot-analysis/inc2alt';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import * as echarts from 'echarts';
 import { vi } from 'vitest';
 
 describe('Inc2AltPlots_class', () => {
@@ -257,6 +260,173 @@ describe('Inc2AltPlots_class', () => {
 
       expect(bounds.xAxis).toEqual({ min: 0, max: 10 });
       expect(bounds.yAxis).toEqual({ min: 98, max: 100 });
+    });
+  });
+
+  describe('createPlot', () => {
+    type Row = [number, number, number, string, number, number, number, string];
+    const row: Row = [53.05, 550.4, 95.6, 'STARLINK-1', 44713, 120.55, 0.00012, 'US'];
+    const groups = [
+      { name: 'Starlink', value: [row] },
+      { name: 'Other', value: [] },
+    ];
+
+    const makePlugin = (active = true) => {
+      const plugin = new Inc2AltPlots();
+      const selectSat = vi.fn();
+
+      mockSelection({ selectSat });
+      plugin['isMenuButtonActive'] = active;
+
+      return { plugin, selectSat };
+    };
+
+    const lastOption = (plugin: Inc2AltPlots) => (plugin.chart!.setOption as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0];
+
+    it('does nothing when the menu is closed', () => {
+      const { plugin } = makePlugin(false);
+      const initSpy = vi.mocked(echarts.init);
+
+      initSpy.mockClear();
+      plugin.createPlot(groups as never, document.createElement('div'));
+
+      expect(initSpy).not.toHaveBeenCalled();
+      expect(plugin.chart).toBeNull();
+    });
+
+    it('creates a chart, replaces the option and wires resize', () => {
+      const { plugin } = makePlugin();
+      const dom = document.createElement('div');
+
+      plugin.createPlot(groups as never, dom);
+
+      expect(echarts.init).toHaveBeenCalledWith(dom);
+      const chart = plugin.chart as unknown as { setOption: ReturnType<typeof vi.fn>; resize: ReturnType<typeof vi.fn> };
+
+      expect(chart.setOption.mock.calls.at(-1)![1]).toBe(true);
+
+      window.dispatchEvent(new Event('resize'));
+      expect(chart.resize).toHaveBeenCalled();
+    });
+
+    it('disposes the old chart and replaces the resize handler', () => {
+      const { plugin } = makePlugin();
+      const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+      plugin.createPlot(groups as never, document.createElement('div'));
+      const firstChart = plugin.chart;
+      const firstHandler = plugin['resizeHandler_'];
+
+      plugin.createPlot(groups as never, document.createElement('div'));
+
+      expect(echarts.dispose).toHaveBeenCalledWith(firstChart);
+      expect(removeSpy).toHaveBeenCalledWith('resize', firstHandler);
+      expect(plugin['resizeHandler_']).not.toBe(firstHandler);
+    });
+
+    it('selects the clicked satellite only when the datum has an id', () => {
+      const { plugin, selectSat } = makePlugin();
+
+      plugin.createPlot(groups as never, document.createElement('div'));
+      const onMock = (plugin.chart!.on as ReturnType<typeof vi.fn>).mock;
+      const [eventName, handler] = onMock.calls.at(-1)!;
+
+      expect(eventName).toBe('click');
+      handler({ data: { id: 44713 } });
+      expect(selectSat).toHaveBeenCalledWith(44713);
+
+      selectSat.mockClear();
+      handler({ data: {} });
+      handler({ data: undefined });
+      expect(selectSat).not.toHaveBeenCalled();
+    });
+
+    it('maps each group to a scatter series with reordered values', () => {
+      const { plugin } = makePlugin();
+
+      plugin.createPlot(groups as never, document.createElement('div'));
+      const { series } = lastOption(plugin);
+
+      expect(series).toHaveLength(2);
+      expect(series[0].type).toBe('scatter');
+      expect(series[0].name).toBe('Starlink');
+      expect(series[0].data).toEqual([{ name: 'STARLINK-1', id: 44713, value: [550.4, 53.05, 95.6], raan: 120.55, ecc: 0.00012, country: 'US', constellation: 'Starlink' }]);
+      expect(series[1].data).toEqual([]);
+    });
+
+    it('does not pin axis bounds when there are points', () => {
+      const { plugin } = makePlugin();
+
+      plugin.createPlot(groups as never, document.createElement('div'));
+      const option = lastOption(plugin);
+
+      expect(option.xAxis.min).toBeUndefined();
+      expect(option.yAxis.max).toBeUndefined();
+    });
+
+    it('pins axis bounds to the filter ranges when every group is empty', () => {
+      const { plugin } = makePlugin();
+
+      plugin.createPlot([{ name: 'Starlink', value: [] }, { name: 'Other' }] as never, document.createElement('div'));
+      const option = lastOption(plugin);
+      const expected = Inc2AltPlots.emptyAxisBounds_(plugin['currentFilters_']);
+
+      expect(option.xAxis.min).toBe(expected.xAxis.min);
+      expect(option.xAxis.max).toBe(expected.xAxis.max);
+      expect(option.yAxis.min).toBe(expected.yAxis.min);
+      expect(option.yAxis.max).toBe(expected.yAxis.max);
+    });
+
+    describe('tooltip formatter', () => {
+      const getFormatter = () => {
+        const { plugin } = makePlugin();
+
+        plugin.createPlot(groups as never, document.createElement('div'));
+
+        return lastOption(plugin).tooltip.formatter as (p: unknown) => string;
+      };
+      const datum = {
+        name: 'STARLINK-1',
+        value: [550.4, 53.05, 95.6],
+        constellation: 'Starlink',
+        country: 'US',
+        raan: 120.55,
+        ecc: 0.00012,
+      };
+
+      it('returns an empty string without a value', () => {
+        const formatter = getFormatter();
+
+        expect(formatter({ data: undefined, color: '#fff' })).toBe('');
+        expect(formatter({ data: { name: 'x' }, color: '#fff' })).toBe('');
+      });
+
+      it('renders all fields with their precision', () => {
+        const out = getFormatter()({ data: datum, color: '#123456' });
+
+        expect(out).toContain('#123456');
+        expect(out).toContain('STARLINK-1');
+        expect(out).toContain('Starlink');
+        expect(out).toContain('US');
+        expect(out).toContain('550 km');
+        expect(out).toContain('53.05');
+        expect(out).toContain('95.6 min');
+        expect(out).toContain('120.5');
+        expect(out).toContain('0.00012');
+      });
+
+      it('falls back for Other, missing country, RAAN and eccentricity, and escapes names', () => {
+        const out = getFormatter()({
+          data: { ...datum, name: '<i>x</i>', constellation: 'Other', country: '', raan: undefined, ecc: undefined },
+          color: '#000',
+        });
+
+        expect(out).not.toContain('<i>x</i>');
+        expect(out).not.toContain('>Other<');
+        expect(out).toContain('N/A');
+        expect(out.match(/N\/A/gu)).toHaveLength(2);
+        expect(out).not.toContain('>US<');
+      });
     });
   });
 });

@@ -19,8 +19,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig, IHelpImage, IHelpSection, IHelpShortcut } from '../../core/plugin-capabilities';
 
 /**
@@ -101,6 +102,12 @@ export const resolveHelpShortcuts = (config: IHelpConfig, pluginId?: string): IH
   return resolved;
 };
 
+/** True when the config only defines a legacy `body` (no structured content at all). */
+const isLegacyHelpConfig_ = (config: IHelpConfig, shortcutList: unknown[]): boolean => !config.sections && !config.tips && !config.shortcuts && shortcutList.length === 0;
+
+/** Tips HTML, or an empty string when there are no tips. */
+const buildOptionalTipsHtml_ = (tips: IHelpConfig['tips']): string => (tips && tips.length > 0 ? buildTipsHtml_(tips) : '');
+
 /**
  * Build the HTML for a help dialog from a structured help config.
  *
@@ -112,12 +119,12 @@ export const resolveHelpShortcuts = (config: IHelpConfig, pluginId?: string): IH
 export const buildHelpHtml = (config: IHelpConfig, pluginId?: string): string => {
   const shortcutList = resolveHelpShortcuts(config, pluginId);
 
-  if (!config.sections && !config.tips && !config.shortcuts && shortcutList.length === 0) {
+  if (isLegacyHelpConfig_(config, shortcutList)) {
     return config.body ?? '';
   }
 
   const sections = (config.sections ?? []).map(buildSectionHtml_).join('');
-  const tips = config.tips && config.tips.length > 0 ? buildTipsHtml_(config.tips) : '';
+  const tips = buildOptionalTipsHtml_(config.tips);
   const shortcuts = shortcutList.length > 0 ? buildShortcutsHtml_(shortcutList) : '';
 
   return `<div class="help-rich">${sections}${tips}${shortcuts}</div>`;

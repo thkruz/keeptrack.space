@@ -9,12 +9,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { formatCustomSensorLocation, isCustomSensor } from '@app/app/sensors/custom-sensor-identity';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { customSensorParamsFromRecord } from './custom-sensor-persistence';
+import { DetailedSensor, keepTrackApi } from '@keeptrack/plugin-api';
+import { customSensorParamsFromRecord, formatCustomSensorLocation, getSavedSite, getSavedSites, isCustomSensor, SavedSite } from '@keeptrack/plugin-api/catalog';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
-import { getSavedSite, getSavedSites, SavedSite } from './custom-site-registry';
 
 export type SavedSiteState = 'current' | 'active' | 'saved';
 
@@ -29,14 +26,14 @@ export interface SavedSiteRow {
 
 /** The active sensor (primary or secondary) built from saved site `id`, or null. */
 export function findActiveSiteSensor(id: string): DetailedSensor | null {
-  const sm = ServiceLocator.getSensorManager();
+  const sm = keepTrackApi.getSensorManager();
 
   return [...sm.currentSensors, ...sm.secondarySensors].find((s) => s.objName === id && isCustomSensor(s)) ?? null;
 }
 
 /** State of saved site `id` right now. */
 export function getSavedSiteState(id: string): SavedSiteState {
-  const sm = ServiceLocator.getSensorManager();
+  const sm = keepTrackApi.getSensorManager();
 
   if (sm.currentSensors[0]?.objName === id) {
     return 'current';
@@ -70,7 +67,7 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
   if (!site) {
     return null;
   }
-  const sm = ServiceLocator.getSensorManager();
+  const sm = keepTrackApi.getSensorManager();
 
   if (sm.currentSensors[0]?.objName === id) {
     return sm.currentSensors[0];
@@ -108,7 +105,7 @@ export function activateSavedSite(id: string): DetailedSensor | null {
   }
   const sensor = buildSensor(site);
 
-  ServiceLocator.getSensorManager().addSecondarySensor(sensor);
+  keepTrackApi.getSensorManager().addSecondarySensor(sensor);
   persistActiveSites();
 
   return sensor;
@@ -121,7 +118,7 @@ export function deactivateSavedSite(id: string): boolean {
   if (!sensor) {
     return false;
   }
-  ServiceLocator.getSensorManager().removeSensor(sensor);
+  keepTrackApi.getSensorManager().removeSensor(sensor);
   persistActiveSites();
 
   return true;

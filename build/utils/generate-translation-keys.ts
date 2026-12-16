@@ -137,6 +137,7 @@ export function t7e(key: TranslationKey, options?: Record<string, any>): string 
 `;
 
     // Write the TypeScript file
+    fs.mkdirSync(path.dirname(outputTsPath), { recursive: true });
     fs.writeFileSync(outputTsPath, tsContent);
     logWithStyle(`Generated Keys file at ${outputTsPath}`, ConsoleStyles.DEBUG);
 

@@ -5,7 +5,7 @@
       "title": "Menú de Desintegración",
       "sideMenuTitle": "Simulador de Desintegración",
       "labels": {
-        "satelliteScc": "SCC# del satélite",
+        "satelliteScc": "ID NORAD del satélite",
         "initialSatelliteNumber": "Número Inicial de Satélite",
         "pieces": "Piezas",
         "sourceSection": "Origen",
@@ -99,6 +99,10 @@
         "derivedSigma": "σ por eje = {sigma} m/s (igual en todos los sistemas)",
         "capRejects": "El límite vuelve a extraer el {percent}% de los fragmentos",
         "capTooLow": "El límite está muy por debajo de la dispersión: muchos fragmentos quedarán exactamente en el límite."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "No se encontró el satélite padre de la desintegración {sccNum}",
+        "restored": "Parámetros de desintegración restaurados. Vuelva a ejecutar la desintegración para regenerar los desechos."
       }
     }
   }

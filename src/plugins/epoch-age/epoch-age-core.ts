@@ -6,7 +6,7 @@
  * confidence: that name belongs to the covariance-based estimate.
  */
 
-import { type TrustLevel, trustLevel } from '../time-slider/slider-bands-core';
+import { type TrustLevel, trustLevel } from '@keeptrack/plugin-api/analysis';
 
 export type EpochAgeLevel = TrustLevel;
 

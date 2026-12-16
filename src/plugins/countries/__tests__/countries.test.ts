@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
+
 import { buildCountryCodeGroups } from '@app/app/data/catalogs/countries';
 import { GroupsManager } from '@app/app/data/groups-manager';
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { StringExtractor } from '@app/app/ui/string-extractor';
 import { Container } from '@app/engine/core/container';
 import { MenuMode, Singletons } from '@app/engine/core/interfaces';
@@ -138,6 +140,20 @@ describe('CountriesMenu', () => {
       expect(html).not.toContain('ANALSAT');
     });
 
+    it('escapes a country name from the catalog instead of injecting markup', () => {
+      const payload = '<img src=x onerror=alert(1)>';
+
+      vi.spyOn(CountriesMenu.prototype as any, 'buildCountryRows_').mockReturnValue([{ country: payload, codes: ['ZZ'], dataGroup: 'ZZ', satCount: 1 }]);
+
+      const plugin = new CountriesMenu();
+      const host = document.createElement('div');
+
+      host.innerHTML = plugin['generateCountryList_']();
+
+      expect(host.querySelector('img')).toBeNull();
+      expect(host.querySelector('.country-name')?.textContent).toBe(payload);
+    });
+
     it('shows one Luxembourg row holding every Luxembourg code, with the chip equal to the group size', () => {
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
@@ -239,7 +255,7 @@ describe('CountriesMenu', () => {
       const groupManagerInstance = ServiceLocator.getGroupsManager();
 
       PluginRegistry.addPlugin(new SelectSatManager());
-      PluginRegistry.getPlugin(SelectSatManager)!.selectSat = vi.fn();
+      SatSelection.getInstance().select = vi.fn();
       groupManagerInstance.groupList.Argentina = {
         ids: [0, 1],
         updateIsInGroup: vi.fn(),
@@ -253,7 +269,7 @@ describe('CountriesMenu', () => {
       const plugin = new CountriesMenu();
 
       plugin['groupSelected_']('F');
-      expect(PluginRegistry.getPlugin(SelectSatManager)!.selectSat).toHaveBeenCalledWith(-1);
+      expect(SatSelection.getInstance().select).toHaveBeenCalledWith(-1);
     });
 
     it('should handle undefined group name', () => {

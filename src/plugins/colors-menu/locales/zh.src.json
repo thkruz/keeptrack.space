@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "未找到配色方案：{name}"
+      },
+      "statusBar": {
+        "name": "配色方案",
+        "tooltip": "当前配色方案。点击更改。"
       }
     }
   }

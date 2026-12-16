@@ -4,7 +4,7 @@
     "unknown": "Nieznany",
     "close": "Zamknij",
     "dock": "Zadokuj",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Pomoc dla tego menu",
     "download": "Pobierz",
     "downloadNamed": "Pobierz {name}",
     "loading": "Wczytywanie…"
@@ -114,7 +114,7 @@
       "satProcessFailed": "Nie udało się przetworzyć satelity: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym sccNum (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
+      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym NORAD ID (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
       "noTleData": "Brak danych TLE do eksportu"
     },
     "CatalogManager": {
@@ -341,7 +341,7 @@
     "noResultsSensors": "Brak wyników. W tym widoku nie można wyszukiwać sensorów.",
     "noResultsSensorsHidden": "Brak wyników. Czujniki naziemne są ukryte w menu Filtr lub w Ustawieniach wyszukiwania.",
     "decayed": "Spłonął",
-    "partialMatch": "Partial match",
+    "partialMatch": "Częściowe dopasowanie",
     "moduleOf": "{module} jest częścią {host}",
     "dockedTo": "zadokowany do {host}",
     "typeStar": "Gwiazda",
@@ -428,8 +428,8 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Jesteś offline. Nadal działają: wczytany katalog i propagacja orbit. Niedostępne do czasu ponownego połączenia: odświeżanie katalogu, synchronizacja konta i logowanie.",
+    "catalogAge": "Dane katalogu zapisano {{age}}.",
+    "catalogStale": "Dane katalogu zapisano {{age}}; mogą być nieaktualne."
   }
 }

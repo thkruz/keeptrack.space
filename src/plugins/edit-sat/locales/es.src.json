@@ -27,7 +27,7 @@
         "apogeeKm": "Apogeo (km)",
         "perigeeKm": "Perigeo (km)",
         "periodMin": "Período (min)",
-        "scc": "SCC# del Satélite",
+        "scc": "ID NORAD del Satélite",
         "country": "País",
         "epochYear": "Año de Época",
         "epochDay": "Día de Época",

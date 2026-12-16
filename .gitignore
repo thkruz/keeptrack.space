@@ -104,6 +104,7 @@ scripts/sgp4-benchmark/*.xtle
 
 # Build Folder
 dist
+.cloud-tiles
 /lib
 
 # nyc Output
@@ -164,8 +165,9 @@ cypress.config.ts
 /playwright/.cache/
 
 # Generated Locale Files
-src/locales/keys.ts
 src/locales/*.json
+src/engine/locales/keys.ts
+src/engine/locales/cross-locale.json
 
 # Generated Version File (version is injected at build time via DefinePlugin)
 src/settings/version.js
@@ -302,3 +304,11 @@ src/plugins-pro/data/optical/
 # Codex bridge (local agent config)
 .codex/
 AGENTS.md
+
+# quality gates baseline output (local only)
+.metrics/
+
+# Stryker mutation testing
+/reports/mutation/
+.stryker-tmp*/
+.smoke-dist-*/

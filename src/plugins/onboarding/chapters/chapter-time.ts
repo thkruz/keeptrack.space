@@ -1,6 +1,4 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { getEl } from '@app/engine/utils/get-el';
+import { EventBusEvent, getEl, keepTrackApi } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import { advanceWhenMenuOpens, DO_IT_FOR_ME_HINT_MS, drawerItemTarget, isPluginUsable, isVisible, openDrawerAt, TASK_RESULT_DWELL_MS } from '../tour-steps';
@@ -40,7 +38,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => ServiceLocator.getTimeManager().changePropRate(10),
+        action: () => keepTrackApi.getTimeManager().changePropRate(10),
       },
     },
     {
@@ -57,7 +55,7 @@ export const timeChapter: ChapterDefinition = {
       },
       actionButton: {
         label: l('buttons.doItForMe'),
-        action: () => ServiceLocator.getTimeManager().changePropRate(0),
+        action: () => keepTrackApi.getTimeManager().changePropRate(0),
       },
     },
     {
@@ -74,7 +72,7 @@ export const timeChapter: ChapterDefinition = {
       actionButton: {
         label: l('buttons.doItForMe'),
         action: () => {
-          const timeManager = ServiceLocator.getTimeManager();
+          const timeManager = keepTrackApi.getTimeManager();
 
           timeManager.changeStaticOffset(timeManager.staticOffset + 60 * 60 * 1000);
         },
@@ -108,7 +106,7 @@ export const timeChapter: ChapterDefinition = {
       actionButton: {
         label: l('buttons.doItForMe'),
         action: () => {
-          const timeManager = ServiceLocator.getTimeManager();
+          const timeManager = keepTrackApi.getTimeManager();
 
           timeManager.changeStaticOffset(0);
           timeManager.changePropRate(1);

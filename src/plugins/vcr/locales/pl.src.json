@@ -6,6 +6,8 @@
     "clickToResume": "Kliknij, aby wznowić",
     "endOfScenario": "Nie można odtwarzać: Czas symulacji osiągnął koniec scenariusza.",
     "clickToRewind": "Kliknij, aby przewinąć do tyłu",
-    "clickToFastForward": "Kliknij, aby przewinąć do przodu"
+    "clickToFastForward": "Kliknij, aby przewinąć do przodu",
+    "cmdFastForward": "Przewiń czas do przodu",
+    "cmdRewind": "Przewiń czas do tyłu"
   }
 }

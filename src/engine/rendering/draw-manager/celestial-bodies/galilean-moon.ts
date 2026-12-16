@@ -19,10 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { Seconds } from '@ootk/src/main';
 import { JupiterMoons, JupiterMoonsInfo, KM_PER_AU } from 'astronomy-engine';
-import { settingsManager } from '../../../../settings/settings';
 import { PlanetMoon } from './planet-moon';
 
 /** Which of the four `JupiterMoonsInfo` state vectors a body reads. */

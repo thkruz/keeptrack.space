@@ -1,5 +1,5 @@
+import { saveSites } from '@app/app/sensors/custom-site-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { saveSites } from '@app/plugins/sensor/custom-site-registry';
 import { findActiveSiteSensor, getSavedSiteRows, getSavedSiteState, makeSavedSiteCurrent } from '@app/plugins/sensor/saved-site-activation';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

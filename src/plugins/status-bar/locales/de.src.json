@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "Statusleiste",
+      "commandPalette": {
+        "hide": "Statusleiste ausblenden",
+        "show": "Statusleiste einblenden"
+      },
+      "menu": {
+        "hideBar": "Statusleiste ausblenden"
+      },
+      "items": {
+        "cursor": {
+          "name": "Cursorposition",
+          "tooltip": "Breiten- und Längengrad unter dem Cursor. Zum Kopieren klicken.",
+          "copied": "{coords} kopiert"
+        },
+        "objects": {
+          "name": "Objektanzahl",
+          "tooltip": "Aktive Objekte im geladenen Katalog",
+          "text": "{count} Objekte"
+        },
+        "fps": {
+          "name": "Bildrate",
+          "tooltip": "Gezeichnete Bilder pro Sekunde",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

@@ -85,7 +85,7 @@
 
   #time-machine-menu {
     padding-left: 35px;
-    color: white;
+    color: var(--kt-text-strong);
     background: var(--color-dark-background);
     top: 50px;
     right: 0px;

@@ -47,6 +47,12 @@ export abstract class UiValidation {
      * Note: Depending on which plugins on enabled, some or all of
      * the following event listeners may be added.
      */
+    UiValidation.bindEditSatNumericInputs_();
+    UiValidation.bindEditSatOrbitFields_();
+    UiValidation.bindManualSensorFields_();
+  }
+
+  private static bindEditSatNumericInputs_() {
     getEl('editSat', true)
       ?.querySelectorAll('input')
       .forEach((el: HTMLInputElement) => {
@@ -55,6 +61,9 @@ export abstract class UiValidation {
         }
         el.addEventListener('keydown', UiValidation.validateNumOnly_);
       });
+  }
+
+  private static bindEditSatOrbitFields_() {
     getEl(`${EditSat.elementPrefix}-ecen`, true)?.addEventListener('keydown', UiValidation.allowPeriod_);
     getEl(`${EditSat.elementPrefix}-day`, true)?.addEventListener('keyup', UiValidation.esDay366_);
     getEl(`${EditSat.elementPrefix}-inc`, true)?.addEventListener('keyup', UiValidation.esInc180_);
@@ -62,6 +71,9 @@ export abstract class UiValidation {
     getEl(`${EditSat.elementPrefix}-meanmo`, true)?.addEventListener('keyup', UiValidation.esMeanmo18_);
     getEl(`${EditSat.elementPrefix}-argPe`, true)?.addEventListener('keyup', UiValidation.esArgPe360_);
     getEl(`${EditSat.elementPrefix}-meana`, true)?.addEventListener('keyup', UiValidation.esMeana360_);
+  }
+
+  private static bindManualSensorFields_() {
     getEl('ms-lat', true)?.addEventListener('keyup', UiValidation.msLat90_);
     getEl('ms-lon', true)?.addEventListener('keyup', UiValidation.msLon180_);
   }

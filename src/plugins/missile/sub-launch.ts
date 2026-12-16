@@ -164,6 +164,34 @@ const shuffled = <T>(items: readonly T[], rng: () => number): T[] => {
  * the generator baked, so RV labels stay correct.
  */
 export const planSubmarineBoats = (entries: readonly SubLaunchEntry[], rng: () => number = Math.random): Map<number, { launchLat: number; launchLon: number }> => {
+  const byClass = groupByClass_(entries);
+  const result = new Map<number, { launchLat: number; launchLon: number }>();
+
+  for (const [cls, group] of byClass) {
+    const fleet = SUBMARINE_FLEETS[cls] ?? DEFAULT_FLEET;
+    const useRegions = selectPatrolRegions_(group, fleet, rng);
+
+    // Deploy the whole fleet (up to one boat per missile) so the hulls spread out.
+    const boatCount = Math.max(1, Math.min(fleet.fleetSize, group.length));
+    const boats = Array.from({ length: boatCount }, (_unused, i) => randomPointInRegion(useRegions[i % useRegions.length], rng));
+    const load = new Array<number>(boatCount).fill(0);
+
+    for (const entry of group) {
+      // Spread each boat's fire: among the hulls that can range this target, pick the
+      // least-loaded one (falling back to the single nearest hull if none is in range).
+      // Load-balancing is what actually surfaces the whole fleet - a pure "nearest boat"
+      // rule collapses onto one hull whenever the targets cluster.
+      const chosen = chooseBoat_(boats, load, entry, fleet.rangeKm);
+
+      load[chosen]++;
+      result.set(entry.index, { launchLat: boats[chosen].lat, launchLon: boats[chosen].lon });
+    }
+  }
+
+  return result;
+};
+
+const groupByClass_ = (entries: readonly SubLaunchEntry[]): Map<string, SubLaunchEntry[]> => {
   const byClass = new Map<string, SubLaunchEntry[]>();
 
   for (const entry of entries) {
@@ -177,47 +205,35 @@ export const planSubmarineBoats = (entries: readonly SubLaunchEntry[], rng: () =
     }
   }
 
-  const result = new Map<number, { launchLat: number; launchLon: number }>();
+  return byClass;
+};
 
-  for (const [cls, group] of byClass) {
-    const fleet = SUBMARINE_FLEETS[cls] ?? DEFAULT_FLEET;
-    const basinRegions = OCEAN_PATROL_REGIONS.filter((r) => fleet.oceans.includes(r.ocean));
-    const regions = basinRegions.length > 0 ? basinRegions : OCEAN_PATROL_REGIONS.slice();
-    // Prefer patrol boxes within missile range of at least one target the group is striking.
-    const inRange = regions.filter((r) => group.some((e) => greatCircleKm(regionCenterLat(r), regionCenterLon(r), e.targetLat, e.targetLon) <= fleet.rangeKm));
-    const useRegions = shuffled(inRange.length > 0 ? inRange : regions, rng);
+const selectPatrolRegions_ = (group: readonly SubLaunchEntry[], fleet: { oceans: readonly string[]; rangeKm: number }, rng: () => number): OceanRegion[] => {
+  const basinRegions = OCEAN_PATROL_REGIONS.filter((r) => fleet.oceans.includes(r.ocean));
+  const regions = basinRegions.length > 0 ? basinRegions : OCEAN_PATROL_REGIONS.slice();
+  // Prefer patrol boxes within missile range of at least one target the group is striking.
+  const inRange = regions.filter((r) => group.some((e) => greatCircleKm(regionCenterLat(r), regionCenterLon(r), e.targetLat, e.targetLon) <= fleet.rangeKm));
 
-    // Deploy the whole fleet (up to one boat per missile) so the hulls spread out.
-    const boatCount = Math.max(1, Math.min(fleet.fleetSize, group.length));
-    const boats = Array.from({ length: boatCount }, (_unused, i) => randomPointInRegion(useRegions[i % useRegions.length], rng));
-    const load = new Array<number>(boatCount).fill(0);
+  return shuffled(inRange.length > 0 ? inRange : regions, rng);
+};
 
-    for (const entry of group) {
-      // Spread each boat's fire: among the hulls that can range this target, pick the
-      // least-loaded one (falling back to the single nearest hull if none is in range).
-      // Load-balancing is what actually surfaces the whole fleet - a pure "nearest boat"
-      // rule collapses onto one hull whenever the targets cluster.
-      let chosen = -1;
+const chooseBoat_ = (boats: readonly { lat: number; lon: number }[], load: readonly number[], entry: SubLaunchEntry, rangeKm: number): number => {
+  let chosen = -1;
 
-      for (let b = 0; b < boatCount; b++) {
-        if (greatCircleKm(boats[b].lat, boats[b].lon, entry.targetLat, entry.targetLon) > fleet.rangeKm) {
-          continue;
-        }
-        if (chosen === -1 || load[b] < load[chosen]) {
-          chosen = b;
-        }
-      }
-
-      if (chosen === -1) {
-        chosen = nearestBoat(boats, entry.targetLat, entry.targetLon);
-      }
-
-      load[chosen]++;
-      result.set(entry.index, { launchLat: boats[chosen].lat, launchLon: boats[chosen].lon });
+  for (let b = 0; b < boats.length; b++) {
+    if (greatCircleKm(boats[b].lat, boats[b].lon, entry.targetLat, entry.targetLon) > rangeKm) {
+      continue;
+    }
+    if (chosen === -1 || load[b] < load[chosen]) {
+      chosen = b;
     }
   }
 
-  return result;
+  if (chosen === -1) {
+    chosen = nearestBoat(boats, entry.targetLat, entry.targetLon);
+  }
+
+  return chosen;
 };
 
 /** Index of the boat closest (great-circle) to a target lat/lon. */

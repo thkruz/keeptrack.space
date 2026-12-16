@@ -1,0 +1,31 @@
+{
+  "plugins": {
+    "StatusBar": {
+      "ariaLabel": "Stavový řádek",
+      "commandPalette": {
+        "hide": "Skrýt stavový řádek",
+        "show": "Zobrazit stavový řádek"
+      },
+      "menu": {
+        "hideBar": "Skrýt stavový řádek"
+      },
+      "items": {
+        "cursor": {
+          "name": "Poloha kurzoru",
+          "tooltip": "Zeměpisná šířka a délka pod kurzorem. Kliknutím zkopírujete.",
+          "copied": "Zkopírováno {coords}"
+        },
+        "objects": {
+          "name": "Počet objektů",
+          "tooltip": "Aktivní objekty v načteném katalogu",
+          "text": "{count} objektů"
+        },
+        "fps": {
+          "name": "Snímková frekvence",
+          "tooltip": "Vykreslené snímky za sekundu",
+          "text": "{fps} fps"
+        }
+      }
+    }
+  }
+}

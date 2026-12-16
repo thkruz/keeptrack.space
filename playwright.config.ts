@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { viewportUse } from './test/e2e/viewports';
 
 // Use SwiftShader software GL in CI (no GPU available); real GPU locally for headed mode
@@ -9,6 +10,12 @@ const chromiumArgs = process.env.CI
 // Port of the server under test. A runner that builds its own dist/ sets KEEPTRACK_DEV_PORT so it never
 // touches the shared dev server on 5544 (build/dev-server.ts reads the same variable).
 const PORT = Number(process.env.KEEPTRACK_DEV_PORT ?? 5544);
+const smokeBuild = Boolean(process.env.KEEPTRACK_SMOKE_DIR);
+const localBrowser = smokeBuild && process.platform === 'win32' ? [
+  'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].find(existsSync) : undefined;
 
 export default defineConfig({
   testDir: './src',
@@ -22,7 +29,8 @@ export default defineConfig({
   fullyParallel: !process.env.CI,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : 6,
+  // 4 locally: at 6 the per-menu baseline limit was hit under load (35 s per menu against 15 s at 4 workers).
+  workers: process.env.CI ? 1 : 4,
   reporter: process.env.CI ? 'github' : 'html',
   timeout: 60_000,
   expect: {
@@ -30,6 +38,8 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Keep production API requests visible to the shared fixture's local-only guard.
+    serviceWorkers: 'block',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
@@ -41,6 +51,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         launchOptions: {
           args: chromiumArgs,
+          executablePath: localBrowser,
         },
       },
     },
@@ -78,7 +89,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run start:ci',
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !smokeBuild,
     timeout: 30_000,
   },
 });

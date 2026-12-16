@@ -41,27 +41,32 @@ describe('MissileSimulation degenerate-output guards', () => {
   // Local-only: sweeping the numerical solver over many arcs is too CPU-intensive for the
   // shared CI runners (it times out there). It still runs in a normal local `npm test`, so
   // it guards against regressions before a push without re-running on the CI pipeline.
-  itLocalOnly('never returns a success carrying a NaN coordinate or mismatched list lengths', () => {
-    // Sweep a range of short/medium regional arcs with the oversized ICBM motor - exactly
-    // the combinations that used to bake NaN tails. Whatever the outcome, a `success` must
-    // be internally consistent (no NaN, equal-length lists).
-    for (let arcDeg = 3; arcDeg <= 25; arcDeg += 2) {
-      const res = new MissileSimulation(baseSpec({ launchLatitude: 0, launchLongitude: 0, targetLatitude: 0, targetLongitude: arcDeg, minAltitudeKm: 300 })).run();
+  itLocalOnly(
+    'never returns a success carrying a NaN coordinate or mismatched list lengths',
+    () => {
+      // Sweep a range of short/medium regional arcs with the oversized ICBM motor - exactly
+      // the combinations that used to bake NaN tails. Whatever the outcome, a `success` must
+      // be internally consistent (no NaN, equal-length lists).
+      for (let arcDeg = 3; arcDeg <= 25; arcDeg += 2) {
+        const res = new MissileSimulation(baseSpec({ launchLatitude: 0, launchLongitude: 0, targetLatitude: 0, targetLongitude: arcDeg, minAltitudeKm: 300 })).run();
 
-      if (res.kind === 'success') {
-        const t = res.trajectory;
+        if (res.kind === 'success') {
+          const t = res.trajectory;
 
-        expect(t.latList.length).toBe(t.altList.length);
-        expect(t.lonList.length).toBe(t.altList.length);
-        expect(t.latList.every((v) => Number.isFinite(v))).toBe(true);
-        expect(t.lonList.every((v) => Number.isFinite(v))).toBe(true);
-      } else {
-        // The alternative to a clean success is an explicit, typed rejection - never a
-        // silent bad track. Any of error / tooClose / lowApogee is acceptable here.
-        expect(['error', 'tooClose', 'lowApogee']).toContain(res.kind);
+          expect(t.latList.length).toBe(t.altList.length);
+          expect(t.lonList.length).toBe(t.altList.length);
+          expect(t.latList.every((v) => Number.isFinite(v))).toBe(true);
+          expect(t.lonList.every((v) => Number.isFinite(v))).toBe(true);
+        } else {
+          // The alternative to a clean success is an explicit, typed rejection - never a
+          // silent bad track. Any of error / tooClose / lowApogee is acceptable here.
+          expect(['error', 'tooClose', 'lowApogee']).toContain(res.kind);
+        }
       }
-    }
-  });
+      // Runs many full simulations: about 4 s alone, so the 5 s default times out under full-suite load.
+    },
+    30_000
+  );
 
   it('rejects a short-range shot fired with an oversized motor instead of overshooting', () => {
     // ~440 km arc with the full ICBM motor: the vehicle carries far too much energy for the

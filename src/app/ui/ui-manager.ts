@@ -29,11 +29,12 @@ import { ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EngineEventMap, EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
+import { KtToast } from '@app/engine/ui/kt-toast';
+import { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { TranslationKey, t7e } from '@app/locales/keys';
-import { Dropdown, Toast } from '@materializecss/materialize';
 import { BaseObject, MILLISECONDS_PER_SECOND, Milliseconds } from '@ootk/src/main';
 import cancelPng from '@public/img/icons/cancel.png';
 import checkCirclePng from '@public/img/icons/check-circle.png';
@@ -145,22 +146,16 @@ export class UiManager {
   }
 
   /**
-   * Tracks toasts that have already been dismissed so a single toast is never
-   * dismissed twice. Materialize's `Toast.dismiss()` is not idempotent: each call
-   * schedules a teardown timer, and a second teardown runs `_removeContainer()`
-   * against an already-null `_container`, throwing "Cannot read properties of null
-   * (reading 'remove')". See issue #1394.
+   * Tracks toasts that have already been dismissed so a single toast is never dismissed twice (#1394, #1425).
+   * KtToast.dismiss() is idempotent itself; this also keeps the active list in step for every caller.
    */
-  private readonly dismissedToasts_ = new WeakSet<Toast>();
+  private readonly dismissedToasts_ = new WeakSet<KtToast>();
 
   /**
-   * Replaces the toast's own `dismiss()` with a once-only version. Guarding only
-   * KeepTrack's callers is not enough: a swipe or mouse drag makes Materialize call
-   * `toast.dismiss()` itself from `Toast._onDragEnd`, and KeepTrack's auto-dismiss timer
-   * then queued a second teardown (#1425). Wrapping the instance routes every caller,
-   * the library included, through `dismissedToasts_`.
+   * Replaces the toast's `dismiss()` with a once-only version that also drops it from the active list, so every
+   * caller (click, timer, swipe, action button) goes through `dismissedToasts_`.
    */
-  private guardDismiss_(toast: Toast) {
+  private guardDismiss_(toast: KtToast) {
     const libraryDismiss = toast.dismiss.bind(toast);
 
     toast.dismiss = () => {
@@ -169,11 +164,7 @@ export class UiManager {
         return;
       }
       this.dismissedToasts_.add(toast);
-      /*
-       * Materialize fades the toast out by transitioning `margin` and `opacity` inline, and margin cannot be
-       * composited (every dismissal was a main-thread animation). This class makes materialize-local.css
-       * override those inline styles with a transform + opacity transition of the same length and look.
-       */
+      // The exit animates transform + opacity (see .toast.kt-toast-dismissing in materialize-local.css).
       toast.el?.classList.add('kt-toast-dismissing');
       try {
         libraryDismiss();
@@ -198,8 +189,7 @@ export class UiManager {
 
   /**
    * Ensure the toast template exists. Injected from code (not index.html) so every
-   * entry point (main, embed, celestrak) gets it. Toast clones this per toast via
-   * the v2 toastId option.
+   * entry point (main, embed, celestrak) gets it. KtToast clones this per toast.
    */
   private static ensureToastTemplate_(): void {
     if (document.getElementById(UiManager.TOAST_TEMPLATE_ID)) {
@@ -256,7 +246,7 @@ export class UiManager {
    * operable with Enter/Space; the click must not bubble to the toast's own
    * click-to-dismiss handler, and the callback runs at most once.
    */
-  private static attachToastAction_(toastEl: HTMLElement, toastMsg: Toast, action: ToastAction): void {
+  private static attachToastAction_(toastEl: HTMLElement, toastMsg: KtToast, action: ToastAction): void {
     const button = document.createElement('button');
     let isDone = false;
 
@@ -280,54 +270,25 @@ export class UiManager {
     toastEl.insertBefore(button, toastEl.querySelector('.kt-toast-progress'));
   }
 
-  private makeToast_(toastText: string, type: ToastMsgType, isLong = false, action?: ToastAction) {
-    if (settingsManager.isDisableToasts) {
-      return null;
-    }
-
-    type = type || ToastMsgType.standby;
-
-    // Icon source is based on type
-    let iconSrc: string;
-
+  private static toastIconSrc_(type: ToastMsgType): string {
     switch (type) {
       case ToastMsgType.standby:
-        iconSrc = infoPng;
-        break;
+        return infoPng;
       case ToastMsgType.caution:
-        iconSrc = warningPng;
-        break;
+        return warningPng;
       case ToastMsgType.serious:
-        iconSrc = warningPng;
-        break;
+        return warningPng;
       case ToastMsgType.critical:
-        iconSrc = cancelPng;
-        break;
+        return cancelPng;
       case ToastMsgType.error:
-        iconSrc = cancelPng;
-        break;
+        return cancelPng;
       case ToastMsgType.normal:
       default:
-        iconSrc = checkCirclePng;
-        break;
+        return checkCirclePng;
     }
+  }
 
-    /*
-     * Clone the toast structure from the template (v2 toastId option). `text` must
-     * stay empty — Toast renders it via innerText, which would wipe the children.
-     */
-    UiManager.ensureToastTemplate_();
-    /*
-     * displayLength: Infinity disables Materialize's own 20 ms auto-dismiss interval. The
-     * library's dismiss() is not idempotent, and its timer never consulted dismissedToasts_,
-     * so a tap on a toast that was already fading tore the container down twice (#1425,
-     * #1433). KeepTrack owns the auto-dismiss below; guardDismiss_ makes every dismiss once-only.
-     */
-    const toastMsg = new Toast({ text: '', toastId: UiManager.TOAST_TEMPLATE_ID, displayLength: Infinity });
-
-    this.guardDismiss_(toastMsg);
-    const toastEl = toastMsg.el;
-
+  private static fillToastContent_(toastEl: HTMLElement, iconSrc: string, toastText: string): void {
     const icon = toastEl.querySelector<HTMLImageElement>('.kt-toast-icon');
 
     if (icon) {
@@ -339,6 +300,41 @@ export class UiManager {
     if (message) {
       message.textContent = toastText;
     }
+  }
+
+  /** Sets the accent colour for the toast type and plays its sound. */
+  private static applyToastAccent_(toastEl: HTMLElement, type: ToastMsgType): void {
+    const accents: Partial<Record<ToastMsgType, string>> = {
+      [ToastMsgType.standby]: '#2dccff',
+      [ToastMsgType.caution]: '#fce83a',
+      [ToastMsgType.serious]: '#ffb302',
+      [ToastMsgType.critical]: '#ff3838',
+      [ToastMsgType.error]: '#ff3838',
+    };
+
+    toastEl.style.setProperty('--kt-toast-accent', accents[type] ?? '#56f000');
+    ServiceLocator.getSoundManager()?.play(type === ToastMsgType.error ? SoundNames.ERROR : SoundNames.WARNING);
+  }
+
+  private makeToast_(toastText: string, type: ToastMsgType, isLong = false, action?: ToastAction) {
+    if (settingsManager.isDisableToasts) {
+      return null;
+    }
+
+    type = type || ToastMsgType.standby;
+
+    // Icon source is based on type
+    const iconSrc = UiManager.toastIconSrc_(type);
+
+    // KtToast clones the toast structure from the template.
+    UiManager.ensureToastTemplate_();
+    // KeepTrack owns the auto-dismiss timer below; guardDismiss_ makes every dismiss once-only (#1425, #1433).
+    const toastMsg = new KtToast({ templateId: UiManager.TOAST_TEMPLATE_ID });
+
+    this.guardDismiss_(toastMsg);
+    const toastEl = toastMsg.el;
+
+    UiManager.fillToastContent_(toastEl, iconSrc, toastText);
 
     // Add an on click event to dismiss the toast
     toastEl.addEventListener('click', () => {
@@ -369,33 +365,7 @@ export class UiManager {
       toastMsg.dismiss();
     }, toastMsg.timeRemaining);
 
-    switch (type) {
-      case ToastMsgType.standby:
-        toastEl.style.setProperty('--kt-toast-accent', '#2dccff');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.caution:
-        toastEl.style.setProperty('--kt-toast-accent', '#fce83a');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.serious:
-        toastEl.style.setProperty('--kt-toast-accent', '#ffb302');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.critical:
-        toastEl.style.setProperty('--kt-toast-accent', '#ff3838');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-      case ToastMsgType.error:
-        toastEl.style.setProperty('--kt-toast-accent', '#ff3838');
-        ServiceLocator.getSoundManager()?.play(SoundNames.ERROR);
-        break;
-      case ToastMsgType.normal:
-      default:
-        toastEl.style.setProperty('--kt-toast-accent', '#56f000');
-        ServiceLocator.getSoundManager()?.play(SoundNames.WARNING);
-        break;
-    }
+    UiManager.applyToastAccent_(toastEl, type);
 
     return toastMsg;
   }
@@ -488,9 +458,6 @@ export class UiManager {
 
     UiManager.initBottomMenuResizing_();
 
-    // Initialize Navigation and Select Menus
-    const elems = document.querySelectorAll('.dropdown-button');
-
     new KeyboardComponent('UiManager', [
       {
         key: 'F2',
@@ -500,7 +467,6 @@ export class UiManager {
       },
     ]).init();
 
-    Dropdown.init(elems);
     this.isInitialized_ = true;
   }
 
@@ -670,6 +636,7 @@ export class UiManager {
       if (this.recentToastAt_.size > 50) {
         this.recentToastAt_.clear();
       }
+      NotificationHistoryStore.record(toastText, type);
       const toastMsg = this.makeToast_(toastText, type, isLong, action);
 
       if (toastMsg) {
@@ -681,11 +648,11 @@ export class UiManager {
     }
   }
 
-  private activeToastList_ = [] as Toast[];
+  private activeToastList_ = [] as KtToast[];
   /** #483: "Select a satellite/sensor first!" toasts by text, so they clear once the prerequisite is met. */
-  private readonly prerequisiteToasts_ = new Map<string, Toast[]>();
+  private readonly prerequisiteToasts_ = new Map<string, KtToast[]>();
 
-  private trackPrerequisiteToast_(toastText: string, toast: Toast): void {
+  private trackPrerequisiteToast_(toastText: string, toast: KtToast): void {
     if (toastText !== t7e('errorMsgs.SelectSatelliteFirst') && toastText !== t7e('errorMsgs.SelectSensorFirst')) {
       return;
     }

@@ -1,5 +1,5 @@
-import { DetailedSensor, DetailedSensorParams } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor, DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { Degrees, Kilometers, SpaceObjectType } from '@ootk/src/main';

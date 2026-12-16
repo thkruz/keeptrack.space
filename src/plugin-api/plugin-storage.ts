@@ -58,6 +58,51 @@ const writeBlob_ = (blob: PluginStorageBlob): void => {
   persistence.saveItem(StorageKey.PLUGIN_STORAGE, JSON.stringify(blob));
 };
 
+const removeStoredItem_ = (configKey: string, key: string): void => {
+  const blob = readBlob_();
+  const bucket = blob[configKey];
+
+  if (!bucket || !(key in bucket)) {
+    return;
+  }
+
+  delete bucket[key];
+  if (Object.keys(bucket).length === 0) {
+    delete blob[configKey];
+  }
+  writeBlob_(blob);
+};
+
+const setStoredItem_ = (configKey: string, key: string, value: string): void => {
+  const blob = readBlob_();
+
+  blob[configKey] = { ...blob[configKey], [key]: String(value) };
+  writeBlob_(blob);
+};
+
+const parseJson_ = <T>(raw: string | null, fallback: T): T => {
+  if (raw === null) {
+    return fallback;
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+};
+
+const clearStoredNamespace_ = (configKey: string): void => {
+  const blob = readBlob_();
+
+  if (!blob[configKey]) {
+    return;
+  }
+
+  delete blob[configKey];
+  writeBlob_(blob);
+};
+
 /**
  * Create a storage handle namespaced to one plugin.
  *
@@ -84,20 +129,7 @@ export function createPluginStorage(configKey: string): PluginStorage {
 
   const getItem = (key: string): string | null => readBlob_()[configKey]?.[key] ?? null;
 
-  const removeItem = (key: string): void => {
-    const blob = readBlob_();
-    const bucket = blob[configKey];
-
-    if (!bucket || !(key in bucket)) {
-      return;
-    }
-
-    delete bucket[key];
-    if (Object.keys(bucket).length === 0) {
-      delete blob[configKey];
-    }
-    writeBlob_(blob);
-  };
+  const removeItem = (key: string): void => removeStoredItem_(configKey, key);
 
   const setItem = (key: string, value: string | null | undefined): void => {
     if (value === null || value === undefined) {
@@ -106,10 +138,7 @@ export function createPluginStorage(configKey: string): PluginStorage {
       return;
     }
 
-    const blob = readBlob_();
-
-    blob[configKey] = { ...blob[configKey], [key]: String(value) };
-    writeBlob_(blob);
+    setStoredItem_(configKey, key, value);
   };
 
   return {
@@ -118,17 +147,7 @@ export function createPluginStorage(configKey: string): PluginStorage {
     setItem,
     removeItem,
     getJson<T>(key: string, fallback: T): T {
-      const raw = getItem(key);
-
-      if (raw === null) {
-        return fallback;
-      }
-
-      try {
-        return JSON.parse(raw) as T;
-      } catch {
-        return fallback;
-      }
+      return parseJson_(getItem(key), fallback);
     },
     setJson(key: string, value: unknown): void {
       setItem(key, JSON.stringify(value));
@@ -137,14 +156,7 @@ export function createPluginStorage(configKey: string): PluginStorage {
       return Object.keys(readBlob_()[configKey] ?? {});
     },
     clear(): void {
-      const blob = readBlob_();
-
-      if (!blob[configKey]) {
-        return;
-      }
-
-      delete blob[configKey];
-      writeBlob_(blob);
+      clearStoredNamespace_(configKey);
     },
   };
 }

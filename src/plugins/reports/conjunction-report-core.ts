@@ -32,10 +32,13 @@ import {
   type AnalysisKind,
   type AnalysisObjectRole,
   type AnalysisObjectSummary,
+  analystParentSccNum,
   type BurnSummary,
   CONJUNCTION_ANALYSIS_SCHEMA_VERSION,
   type ConjunctionAnalysisState,
   type ConjunctionEncounter,
+  findApproachMinima,
+  isPlaceholderIntlDes,
   type ManeuverOption,
   type MeanElements,
   type MissionImpact,
@@ -45,12 +48,10 @@ import {
   RIC_CONVENTION,
   type RicVector,
   type ScreeningDiff,
-} from '@app/engine/conjunction/analysis-state';
-import { findApproachMinima } from '@app/engine/conjunction/conjunction-tca';
-import { analystParentSccNum } from '@app/engine/conjunction/uncertainty-source';
+  screeningSigmasKm,
+} from '@keeptrack/plugin-api/analysis';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from '@ootk/src/main';
-import { isPlaceholderIntlDes } from '../sat-info-box/placeholder-intl-des';
-import { screeningSigmasKm } from '../sat-info-box-orbital/screening-sigmas';
 import { doc, docEn, fillDoc } from './report-i18n';
 import { formatReportTime, ReportData, ReportTable, ReportText, tleEpochFromLine1 } from './reports-core';
 import { formatPc, riskLevelFromPc } from './screening-diff';
@@ -205,6 +206,10 @@ const meanElementDeltas = (pre: MeanElements, post: MeanElements): ManeuverOptio
   return out;
 };
 
+const cosparIdOf = (sat: Satellite): string | null => (sat.intlDes && !isPlaceholderIntlDes(sat) ? sat.intlDes : null);
+
+const gpAgeHoursOf = (env: AnalysisEnv, sourceEpoch: Date | null): number | null => (sourceEpoch ? (env.analysisEpoch.getTime() - sourceEpoch.getTime()) / MS_PER_HOUR : null);
+
 /**
  * Object summary block (name, ids, TLE epoch, GP age, Pc sigmas, mean elements).
  *
@@ -223,9 +228,9 @@ export const buildObjectSummary = (sat: Satellite, role: AnalysisObjectRole, env
     role,
     name: sat.name,
     noradId: sat.sccNum || null,
-    cosparId: sat.intlDes && !isPlaceholderIntlDes(sat) ? sat.intlDes : null,
+    cosparId: cosparIdOf(sat),
     tleEpochIso: epoch ? epoch.toISOString() : null,
-    gpAgeHours: sourceEpoch ? (env.analysisEpoch.getTime() - sourceEpoch.getTime()) / MS_PER_HOUR : null,
+    gpAgeHours: gpAgeHoursOf(env, sourceEpoch),
     ricSigmasKm: ricSigmas(source),
     meanElements: meanElementsOf(sat),
     isAnalystObject: parent !== null,
@@ -271,6 +276,73 @@ const separationKm = (primary: Satellite, secondary: Satellite, date: Date): num
   return Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z);
 };
 
+/** Mutable result of the narrow-window Pc refinement; fields stay as scanned when the assessment throws part way. */
+interface EncounterRefinement {
+  tcaMs: number;
+  missKm: number;
+  ricKm: RicVector | null;
+  ricVelocityKmS: RicVector | null;
+  pc: number | null;
+}
+
+/**
+ * Re-runs the ootk assessment in a narrow window around the scanned TCA and writes its TCA, miss, RIC and Pc
+ * into `refined`; when the assessment throws, falls back to the scan's own geometry and the Pc stays null.
+ */
+const refineEncounter = (
+  primary: Satellite,
+  secondary: Satellite,
+  env: AnalysisEnv,
+  covs: [ReturnType<typeof screeningCovariance>, ReturnType<typeof screeningCovariance>],
+  refined: EncounterRefinement
+): void => {
+  const [primaryCov, secondaryCov] = covs;
+
+  try {
+    const assessment = new ConjunctionAssessment(
+      {
+        tle: primary.toTle(),
+        name: primary.sccNum,
+        radius: env.primaryHardBodyRadiusKm as Kilometers,
+        covariance: primaryCov ?? undefined,
+      },
+      {
+        tle: secondary.toTle(),
+        name: secondary.sccNum,
+        radius: env.secondaryHardBodyRadiusKm as Kilometers,
+        covariance: secondaryCov ?? undefined,
+      }
+    );
+    const event = assessment.assess({
+      startTime: EpochUTC.fromDateTime(new Date(refined.tcaMs - PC_REFINE_HALF_WIDTH_SEC * 1000)),
+      endTime: EpochUTC.fromDateTime(new Date(refined.tcaMs + PC_REFINE_HALF_WIDTH_SEC * 1000)),
+      searchStepSize: 5 as Seconds,
+      tcaTolerance: 0.001 as Seconds,
+    });
+
+    refined.tcaMs = event.tca.toDateTime().getTime();
+    refined.missKm = event.missDistance;
+    refined.ricKm = { radial: event.radialDistance, intrack: event.intrackDistance, crosstrack: event.crosstrackDistance };
+    refined.ricVelocityKmS = ricOf(event.relativeState.velocity);
+    refined.pc = finiteOrNull(event.probabilityOfCollision);
+  } catch {
+    // Fall back to the scan's own geometry; the Pc stays null.
+    applyScanGeometry(primary, secondary, refined);
+  }
+};
+
+const finiteOrNull = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/** Writes the scan geometry at the scanned TCA into `refined`, when the relative state can be computed. */
+const applyScanGeometry = (primary: Satellite, secondary: Satellite, refined: EncounterRefinement): void => {
+  const rel = relativeAt(primary, secondary, new Date(refined.tcaMs));
+
+  if (rel) {
+    refined.ricKm = ricOf(rel.position);
+    refined.ricVelocityKmS = ricOf(rel.velocity);
+  }
+};
+
 /**
  * Finds the closest approach between two objects within plus/minus `halfWidthSec`
  * of the analysis epoch, then re-runs the ootk assessment in a narrow window
@@ -297,51 +369,14 @@ export const findEncounter = (
   }
 
   const best = minima.reduce((a, b) => (b.missKm < a.missKm ? b : a));
-  let tcaMs = startMs + best.tcaMs;
-  let missKm = best.missKm;
-  let ricKm: RicVector | null = null;
-  let ricVelocityKmS: RicVector | null = null;
-  let pc: number | null = null;
+  const refined: EncounterRefinement = { tcaMs: startMs + best.tcaMs, missKm: best.missKm, ricKm: null, ricVelocityKmS: null, pc: null };
 
   const primaryCov = screeningCovariance(primaryCovarianceSource, env.covarianceConfidenceLevel);
   const secondaryCov = screeningCovariance(secondaryCovarianceSource, env.covarianceConfidenceLevel);
 
-  try {
-    const assessment = new ConjunctionAssessment(
-      {
-        tle: primary.toTle(),
-        name: primary.sccNum,
-        radius: env.primaryHardBodyRadiusKm as Kilometers,
-        covariance: primaryCov ?? undefined,
-      },
-      {
-        tle: secondary.toTle(),
-        name: secondary.sccNum,
-        radius: env.secondaryHardBodyRadiusKm as Kilometers,
-        covariance: secondaryCov ?? undefined,
-      }
-    );
-    const event = assessment.assess({
-      startTime: EpochUTC.fromDateTime(new Date(tcaMs - PC_REFINE_HALF_WIDTH_SEC * 1000)),
-      endTime: EpochUTC.fromDateTime(new Date(tcaMs + PC_REFINE_HALF_WIDTH_SEC * 1000)),
-      searchStepSize: 5 as Seconds,
-      tcaTolerance: 0.001 as Seconds,
-    });
+  refineEncounter(primary, secondary, env, [primaryCov, secondaryCov], refined);
 
-    tcaMs = event.tca.toDateTime().getTime();
-    missKm = event.missDistance;
-    ricKm = { radial: event.radialDistance, intrack: event.intrackDistance, crosstrack: event.crosstrackDistance };
-    ricVelocityKmS = ricOf(event.relativeState.velocity);
-    pc = typeof event.probabilityOfCollision === 'number' && Number.isFinite(event.probabilityOfCollision) ? event.probabilityOfCollision : null;
-  } catch {
-    // Fall back to the scan's own geometry; the Pc stays null.
-    const rel = relativeAt(primary, secondary, new Date(tcaMs));
-
-    if (rel) {
-      ricKm = ricOf(rel.position);
-      ricVelocityKmS = ricOf(rel.velocity);
-    }
-  }
+  const { tcaMs, missKm, ricKm, ricVelocityKmS, pc } = refined;
 
   if (!ricKm) {
     return null;
@@ -556,13 +591,16 @@ export interface ConjunctionReportInput {
   uncertaintyParents?: { primary?: Satellite | null; secondary?: Satellite | null };
 }
 
+const findConjunctionEncounter = (input: ConjunctionReportInput, primaryCovSource: Satellite, secondaryCovSource: Satellite): ConjunctionEncounter | null =>
+  findEncounter(input.primary, input.secondary, input.env, input.halfWidthSec ?? CONJUNCTION_DEFAULT_HALF_WIDTH_SEC, primaryCovSource, secondaryCovSource);
+
 /** Builds the analysis state for a primary/secondary pair. */
 export const buildConjunctionState = (input: ConjunctionReportInput): ConjunctionAnalysisState => {
   const { primary, secondary, env } = input;
   const primaryParent = input.uncertaintyParents?.primary ?? null;
   const secondaryParent = input.uncertaintyParents?.secondary ?? null;
   const state = baseState('conjunction', env, input.missionImpact);
-  const encounter = findEncounter(primary, secondary, env, input.halfWidthSec ?? CONJUNCTION_DEFAULT_HALF_WIDTH_SEC, primaryParent ?? primary, secondaryParent ?? secondary);
+  const encounter = findConjunctionEncounter(input, primaryParent ?? primary, secondaryParent ?? secondary);
 
   state.objects = [buildObjectSummary(primary, 'primary', env, primaryParent), buildObjectSummary(secondary, 'secondary', env, secondaryParent)];
   state.encounter = encounter;
@@ -640,6 +678,42 @@ export interface ManeuverReportInput {
   uncertaintyRoot?: Satellite | null;
 }
 
+/** The single maneuver option of a parent/analyst pair: burns, mean elements before and after, encounters and screening diff. */
+const buildManeuverOption = (
+  input: ManeuverReportInput,
+  parentSummary: AnalysisObjectSummary,
+  analystSummary: AnalysisObjectSummary,
+  encounters: { preEncounter: ConjunctionEncounter | null; postEncounter: ConjunctionEncounter | null }
+): ManeuverOption => {
+  const { parent, analyst } = input;
+  const post = analystSummary.meanElements;
+  const pre = preMeanElementsAt(parentSummary.meanElements, post);
+  const burns = input.burns;
+
+  return {
+    id: analyst.sccNum || analyst.name,
+    label: analyst.name,
+    parentNoradId: parent.sccNum || null,
+    analystNoradId: analyst.sccNum || null,
+    burns,
+    burnParametersAvailable: burns !== null,
+    totalDeltaVMs: burns ? burns.reduce((sum, b) => sum + b.magnitudeMs, 0) : null,
+    preMeanElements: pre,
+    postMeanElements: post,
+    meanElementDeltas: pre && post ? meanElementDeltas(pre, post) : null,
+    preEncounter: encounters.preEncounter,
+    postEncounter: encounters.postEncounter,
+    screeningDiff: input.screeningDiff,
+    screeningDiffUnavailableReason: screeningDiffReasonOf(input),
+  };
+};
+
+/** Compare at one epoch: the parent's elements are carried forward to the clone's epoch. */
+const preMeanElementsAt = (parentElements: AnalysisObjectSummary['meanElements'], post: AnalysisObjectSummary['meanElements']): AnalysisObjectSummary['meanElements'] =>
+  parentElements && post?.epochIso ? advanceMeanElements(parentElements, post.epochIso) : parentElements;
+
+const screeningDiffReasonOf = (input: ManeuverReportInput): string | null => (input.screeningDiff ? null : (input.screeningDiffUnavailableReason ?? doc('notes.noScreeningRuns')));
+
 /** Builds the analysis state for a parent/analyst pair. */
 export const buildManeuverState = (input: ManeuverReportInput): ConjunctionAnalysisState => {
   const { parent, analyst, env } = input;
@@ -663,29 +737,7 @@ export const buildManeuverState = (input: ManeuverReportInput): ConjunctionAnaly
     state.encounter = postEncounter;
   }
 
-  const post = analystSummary.meanElements;
-  // Compare at one epoch: the parent's elements are carried forward to the clone's epoch.
-  const pre = parentSummary.meanElements && post?.epochIso ? advanceMeanElements(parentSummary.meanElements, post.epochIso) : parentSummary.meanElements;
-  const burns = input.burns;
-
-  state.maneuverOptions = [
-    {
-      id: analyst.sccNum || analyst.name,
-      label: analyst.name,
-      parentNoradId: parent.sccNum || null,
-      analystNoradId: analyst.sccNum || null,
-      burns,
-      burnParametersAvailable: burns !== null,
-      totalDeltaVMs: burns ? burns.reduce((sum, b) => sum + b.magnitudeMs, 0) : null,
-      preMeanElements: pre,
-      postMeanElements: post,
-      meanElementDeltas: pre && post ? meanElementDeltas(pre, post) : null,
-      preEncounter,
-      postEncounter,
-      screeningDiff: input.screeningDiff,
-      screeningDiffUnavailableReason: input.screeningDiff ? null : (input.screeningDiffUnavailableReason ?? doc('notes.noScreeningRuns')),
-    },
-  ];
+  state.maneuverOptions = [buildManeuverOption(input, parentSummary, analystSummary, { preEncounter, postEncounter })];
 
   /*
    * One option, one diff: mirror it at the top level so a JSON reader that
@@ -769,26 +821,63 @@ const encounterCompareTable = (pre: ConjunctionEncounter | null, post: Conjuncti
   };
 };
 
+type ReportSection = ReportData['sections'][number];
+
+/** The burns table with its total delta-V, or the "parameters unavailable" notice. */
+const burnsSection = (option: ManeuverOption | undefined): ReportSection =>
+  option?.burns && option.burns.length > 0
+    ? { title: fillDoc(doc('sections.burnsTotal'), { dv: option.totalDeltaVMs?.toFixed(4) ?? '' }), table: burnsTable(option.burns) }
+    : { title: doc('sections.burns'), table: { headers: [doc('burns.parameters')], rows: [[doc('burns.unavailable')]] } };
+
+/** Pre/post close approach to the secondary, or null when the option has no encounter. */
+const closeApproachSection = (state: ConjunctionAnalysisState, option: ManeuverOption | undefined): ReportSection | null => {
+  if (!option || !(option.preEncounter || option.postEncounter)) {
+    return null;
+  }
+  const secondary = state.objects.find((o) => o.role === 'secondary');
+
+  return {
+    title: fillDoc(doc('sections.closeApproachTo'), { name: secondary?.name ?? doc('roles.secondary'), id: secondary?.noradId ?? '' }),
+    table: encounterCompareTable(option.preEncounter, option.postEncounter),
+  };
+};
+
 /** Renders a maneuver analysis state as report data. */
 export const maneuverReportFromState = (state: ConjunctionAnalysisState): ReportData => {
   const option = state.maneuverOptions[0];
+
+  return {
+    filename: maneuverFilename(state),
+    header: headerWithNotes(doc('titles.maneuver'), state),
+    sections: maneuverSections(state, option),
+    tableTitle: doc('sections.diffManeuver'),
+    table: screeningDiffTable(option?.screeningDiff ?? null),
+    emptyMessage: option?.screeningDiffUnavailableReason ?? doc('empty.noScreeningEvents'),
+    json: state,
+  };
+};
+
+const maneuverFilename = (state: ConjunctionAnalysisState): string => {
+  const parent = state.objects.find((o) => o.role === 'parent');
+  const analyst = state.objects.find((o) => o.role === 'analyst');
+
+  return `maneuver-${parent?.noradId ?? 'parent'}-${analyst?.noradId ?? 'analyst'}`;
+};
+
+/** The metadata header followed by the analysis notes, when there are any. */
+const headerWithNotes = (title: string, state: ConjunctionAnalysisState): string => headerBlock(title, state) + (state.notes.length > 0 ? `${state.notes.join('\n')}\n\n` : '');
+
+const maneuverSections = (state: ConjunctionAnalysisState, option: ManeuverOption | undefined): ReportData['sections'] => {
   const sections: ReportData['sections'] = [{ title: doc('sections.objects'), table: objectsTable(state.objects) }];
 
-  if (option?.burns && option.burns.length > 0) {
-    sections.push({ title: fillDoc(doc('sections.burnsTotal'), { dv: option.totalDeltaVMs?.toFixed(4) ?? '' }), table: burnsTable(option.burns) });
-  } else {
-    sections.push({ title: doc('sections.burns'), table: { headers: [doc('burns.parameters')], rows: [[doc('burns.unavailable')]] } });
-  }
+  sections.push(burnsSection(option));
   if (option) {
     sections.push({ title: doc('sections.meanElements'), table: meanElementsTable(option) });
   }
-  if (option && (option.preEncounter || option.postEncounter)) {
-    const secondary = state.objects.find((o) => o.role === 'secondary');
+  const closeApproach = closeApproachSection(state, option);
 
-    sections.push({
-      title: fillDoc(doc('sections.closeApproachTo'), { name: secondary?.name ?? doc('roles.secondary'), id: secondary?.noradId ?? '' }),
-      table: encounterCompareTable(option.preEncounter, option.postEncounter),
-    });
+  if (closeApproach) {
+    sections.push(closeApproach);
   }
   if (option?.screeningDiff) {
     sections.push({ title: doc('sections.diffSummary'), table: { headers: [doc('common.item'), doc('common.value')], rows: diffSummaryRows(option.screeningDiff) } });
@@ -799,18 +888,7 @@ export const maneuverReportFromState = (state: ConjunctionAnalysisState): Report
     sections.push({ title: fillDoc(doc('sections.sensorPasses'), { sensor: state.missionImpact.sensorName ?? '' }), table: passes });
   }
 
-  const parent = state.objects.find((o) => o.role === 'parent');
-  const analyst = state.objects.find((o) => o.role === 'analyst');
-
-  return {
-    filename: `maneuver-${parent?.noradId ?? 'parent'}-${analyst?.noradId ?? 'analyst'}`,
-    header: headerBlock(doc('titles.maneuver'), state) + (state.notes.length > 0 ? `${state.notes.join('\n')}\n\n` : ''),
-    sections,
-    tableTitle: doc('sections.diffManeuver'),
-    table: screeningDiffTable(option?.screeningDiff ?? null),
-    emptyMessage: option?.screeningDiffUnavailableReason ?? doc('empty.noScreeningEvents'),
-    json: state,
-  };
+  return sections;
 };
 
 /** Maneuver Report: state plus report data in one call. */
@@ -832,22 +910,33 @@ export interface ScreeningCompareInput {
   uncertaintyParents?: { pre?: Satellite | null; post?: Satellite | null };
 }
 
+/** The uncertainty parent of the post object: a clone takes its root parent's uncertainty (see buildObjectSummary). */
+const postUncertaintyParent = (input: ScreeningCompareInput, pre: Satellite | null, post: Satellite): Satellite | null => {
+  const fallbackParent = pre && analystParentSccNum(post) === pre.sccNum ? pre : null;
+
+  return input.uncertaintyParents ? (input.uncertaintyParents.post ?? null) : fallbackParent;
+};
+
+/** An object screened in a compared run: an analyst clone or a plain primary. */
+const screenedSummary = (obj: Satellite, env: AnalysisEnv, uncertaintyParent: Satellite | null): AnalysisObjectSummary =>
+  buildObjectSummary(obj, analystParentSccNum(obj) ? 'analyst' : 'primary', env, uncertaintyParent);
+
+const screenedPairOf = (input: ScreeningCompareInput): { pre: Satellite | null; post: Satellite | null } => ({
+  pre: input.objects?.pre ?? null,
+  post: input.objects?.post ?? null,
+});
+
 export const buildScreeningCompareState = (input: ScreeningCompareInput): ConjunctionAnalysisState => {
   const state = baseState('screening-compare', input.env, undefined);
 
   state.screeningDiff = input.diff;
-  const pre = input.objects?.pre ?? null;
-  const post = input.objects?.post ?? null;
+  const { pre, post } = screenedPairOf(input);
 
   if (pre) {
-    state.objects.push(buildObjectSummary(pre, analystParentSccNum(pre) ? 'analyst' : 'primary', input.env, input.uncertaintyParents?.pre ?? null));
+    state.objects.push(screenedSummary(pre, input.env, input.uncertaintyParents?.pre ?? null));
   }
   if (post && post !== pre) {
-    // A clone takes its root parent's uncertainty (see buildObjectSummary).
-    const fallbackParent = pre && analystParentSccNum(post) === pre.sccNum ? pre : null;
-    const uncertaintyParent = input.uncertaintyParents ? (input.uncertaintyParents.post ?? null) : fallbackParent;
-
-    state.objects.push(buildObjectSummary(post, analystParentSccNum(post) ? 'analyst' : 'primary', input.env, uncertaintyParent));
+    state.objects.push(screenedSummary(post, input.env, postUncertaintyParent(input, pre, post)));
   }
   if (input.diff.isWindowMismatch) {
     state.notes.push(doc('notes.windowMismatchCompare'));
@@ -869,7 +958,7 @@ export const screeningCompareReportFromState = (state: ConjunctionAnalysisState)
 
   return {
     filename: `screening-compare-${diff?.preRun.primaryId ?? 'pre'}-${diff?.postRun.primaryId ?? 'post'}`,
-    header: headerBlock(doc('titles.screeningCompare'), state) + (state.notes.length > 0 ? `${state.notes.join('\n')}\n\n` : ''),
+    header: headerWithNotes(doc('titles.screeningCompare'), state),
     sections,
     tableTitle: doc('sections.diffCompare'),
     table: screeningDiffTable(diff),

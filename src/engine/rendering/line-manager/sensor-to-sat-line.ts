@@ -1,20 +1,19 @@
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { EciArr3 } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { eci2rae, Satellite } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
 import { Line, LineColors, LineDescription } from './line';
 
 export class SensorToSatLine extends Line {
-  sat: Satellite | OemSatellite;
+  sat: Satellite | OemObject;
   sensor: DetailedSensor;
   private isDrawFovOnly_ = false;
   private isDrawSelectedOnly_ = false;
 
-  constructor(sensor: DetailedSensor, sat: Satellite | OemSatellite, color?: vec4) {
+  constructor(sensor: DetailedSensor, sat: Satellite | OemObject, color?: vec4) {
     super();
     this.sat = sat;
     this.sensor = sensor;
@@ -56,7 +55,7 @@ export class SensorToSatLine extends Line {
     if (this.isDrawFovOnly_) {
       let isInFov = false;
 
-      if (this.sat instanceof OemSatellite) {
+      if (isOemObject(this.sat)) {
         const rae = eci2rae(ServiceLocator.getTimeManager().simulationTimeObj, this.sat.position, this.sensor);
 
         isInFov = this.sensor.isRaeInFov(rae.az, rae.el, rae.rng);
@@ -71,7 +70,7 @@ export class SensorToSatLine extends Line {
     }
 
     if (this.isDrawSelectedOnly_) {
-      if (this.sat.id !== PluginRegistry.getPlugin(SelectSatManager)?.selectedSat) {
+      if (this.sat.id !== FocusTarget.getInstance().primaryId) {
         this.isDraw_ = false;
         this.isGarbage = true;
       }

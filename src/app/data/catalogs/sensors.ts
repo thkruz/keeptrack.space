@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor, RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { CommLink, Degrees, Kilometers, Milliseconds, SpaceObjectType, ZoomValue } from '@ootk/src/main';
 import { dsnSensors } from './sensors/dsn';
 import { estrackSensors } from './sensors/estrack';

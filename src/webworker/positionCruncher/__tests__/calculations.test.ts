@@ -5,6 +5,14 @@ const RAD2DEG = 180 / Math.PI;
 
 describe('positionCruncher calculations', () => {
   describe('propTime', () => {
+    beforeEach(() => {
+      vi.useFakeTimers().setSystemTime(Date.UTC(2022, 0, 2));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('returns the dynamic epoch when staticOffset and propRate are 0', () => {
       const epoch = Date.UTC(2022, 0, 1, 0, 0, 0);
 

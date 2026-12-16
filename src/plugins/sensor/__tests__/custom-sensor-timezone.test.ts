@@ -1,5 +1,5 @@
-import { buildCustomSensorParams, customSensorFormFromSensor, validateCustomSensor } from '@app/plugins/sensor/custom-sensor-core';
-import { customSensorParamsFromRecord, toCustomSensorRecord } from '@app/plugins/sensor/custom-sensor-persistence';
+import { buildCustomSensorParams, customSensorFormFromSensor, validateCustomSensor } from '@app/app/sensors/custom-sensor-core';
+import { customSensorParamsFromRecord, toCustomSensorRecord } from '@app/app/sensors/custom-sensor-persistence';
 
 const base = {
   uiName: 'Site',

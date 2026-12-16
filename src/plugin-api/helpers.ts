@@ -4,17 +4,18 @@
  * re-implements app behaviour, so a plugin calling a helper gets exactly what
  * a built-in plugin calling the manager directly gets.
  */
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { type ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { type TranslationKey, t7e } from '@app/engine/locales/keys';
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { type TranslationKey, t7e } from '@app/locales/keys';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import type { BaseObject, Satellite } from '@ootk/src/main';
 
@@ -29,7 +30,7 @@ import type { BaseObject, Satellite } from '@ootk/src/main';
  * selection plugin is not loaded.
  */
 export function getSelectedSat(): BaseObject | null {
-  const selected = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+  const selected = SatSelection.getInstance().primarySatObj;
 
   if (!selected || selected.id === -1) {
     return null;
@@ -45,7 +46,7 @@ export function getSelectedSat(): BaseObject | null {
  * @param id - Catalog index of the object.
  */
 export function selectSat(id: number): void {
-  PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+  SatSelection.getInstance().select(id);
 }
 
 /**
@@ -105,6 +106,14 @@ export function isCurrentSelection(obj?: BaseObject): boolean {
   return SatInfoBox.isCurrentSelection(obj);
 }
 
+/**
+ * Display name for a catalog source id, as the satellite info box shows it.
+ * Empty or `unknown` sources give the localized "not recorded" text.
+ */
+export function formatCatalogSourceName(source: string): string {
+  return SatInfoBox.formatSourceName(source);
+}
+
 // ---------------------------------------------------------------------------
 // Time
 // ---------------------------------------------------------------------------
@@ -157,7 +166,15 @@ export function getSensor(): DetailedSensor | null {
  * @param action - Optional action button (e.g. "Undo").
  */
 export function toast(message: string, type: ToastMsgType = ToastMsgType.normal, isLong = false, action?: ToastAction): void {
-  keepTrackApi.toast(message, type, isLong, action);
+  const uiManager = ServiceLocator.getUiManager();
+
+  if (!uiManager) {
+    errorManagerInstance.warn(message);
+
+    return;
+  }
+
+  uiManager.toast(message, type, isLong, action);
 }
 
 // ---------------------------------------------------------------------------

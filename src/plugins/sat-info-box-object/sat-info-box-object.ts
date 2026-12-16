@@ -1,38 +1,53 @@
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  getEl,
+  hideEl,
+  html,
+  type ISettingsContribution,
+  type ISettingsMultiContributor,
+  isCurrentSelection,
+  KeepTrackPlugin,
+  keepTrackApi,
+  openColorbox,
+  SettingsManager,
+  showEl,
+  t7e,
+  writeHtmlIfChanged,
+} from '@keeptrack/plugin-api';
+
 /* eslint-disable max-lines */
 
-import { buildCatalogRcsStats, estimateRcsWithSource } from '@app/app/analysis/rcs-estimator';
-import { SatMath } from '@app/app/analysis/sat-math';
-import { estimateStdMagWithSource, StdMagWithSource } from '@app/app/analysis/std-mag-estimator';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { type FlagSource, resolveFlagKey } from '@app/app/data/catalogs/flag-resolver';
-import { SensorMath } from '@app/app/sensors/sensor-math';
-import { StringExtractor } from '@app/app/ui/string-extractor';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import type { ISettingsContribution, ISettingsMultiContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { buildCatalogRcsStats, estimateRcsWithSource, estimateStdMagWithSource, SensorMath, type StdMagWithSource } from '@keeptrack/plugin-api/analysis';
+import { type FlagSource, MissileObject, resolveFlagKey, StringExtractor } from '@keeptrack/plugin-api/catalog';
+import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'ootk';
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
+
+/** RCS (m^2) to dBsm; NaN for non-positive input (ootk throws). */
+const rcsToDbsm_ = (rcs: number): number => (rcs > 0 ? pow2db(rcs) : Number.NaN);
 
 /** Sorts right after the title header (order 0) and before the Actions section and every other section. */
 const SUMMARY_ORDER_ = 0.5;
 
+const PAYLOAD_STATUS_KEYS = {
+  [PayloadStatus.OPERATIONAL]: 'SatInfoBoxObject.Status.operational',
+  [PayloadStatus.NONOPERATIONAL]: 'SatInfoBoxObject.Status.nonOperational',
+  [PayloadStatus.PARTIALLY_OPERATIONAL]: 'SatInfoBoxObject.Status.partiallyOperational',
+  [PayloadStatus.EXTENDED_MISSION]: 'SatInfoBoxObject.Status.extendedMission',
+  [PayloadStatus.BACKUP_STANDBY]: 'SatInfoBoxObject.Status.backupStandby',
+  [PayloadStatus.SPARE]: 'SatInfoBoxObject.Status.spare',
+  [PayloadStatus.UNKNOWN]: 'SatInfoBoxObject.Status.unknown',
+} as const;
+
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
   readonly id = 'SatInfoBoxObject';
-  dependencies_: string[] = [SatInfoBox.name];
+  dependencies_: string[] = ['SatInfoBox'];
+  optionalDependencies_ = [];
 
   private objectDataRevision_ = 0;
   private readonly isObjectDataSectionCollapsed_ = false;
@@ -90,9 +105,9 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     super.addHtml();
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxInit, () => {
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createObjectSection_(), order: 7 });
-      PluginRegistry.getPlugin(SatInfoBox)!.addElement({ html: this.createSecondarySection(), order: 9 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createSummaryLine_(), order: SUMMARY_ORDER_ });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createObjectSection_(), order: 7 });
+      this.requirePlugin_('SatInfoBox').addElement({ html: this.createSecondarySection(), order: 9 });
     });
   }
 
@@ -101,13 +116,13 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     EventBus.getInstance().on(EventBusEvent.satInfoBoxAddListeners, this.satInfoBoxAddListeners_.bind(this));
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj?: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.scheduleObjectData_(obj);
       }
     });
     EventBus.getInstance().on(EventBusEvent.setSecondarySat, this.updateSecondaryVisibility_.bind(this));
     EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj: BaseObject) => {
-      if (SatInfoBox.isCurrentSelection(obj)) {
+      if (isCurrentSelection(obj)) {
         this.refreshApparentMag_(obj);
       }
     });
@@ -132,7 +147,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private satInfoBoxAddListeners_() {
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox)!;
+    const satInfoBoxPlugin = this.requirePlugin_('SatInfoBox');
 
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.OBJECT}`), { value: this.isObjectDataSectionCollapsed_ });
     satInfoBoxPlugin.addListenerToCollapseElement(getEl(`${SECTIONS.SECONDARY}`), { value: this.isSecondaryDataSectionCollapsed_ });
@@ -297,7 +312,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   }
 
   private updateSecondaryVisibility_(): void {
-    if (PluginRegistry.getPlugin(SelectSatManager)!.secondarySat !== -1) {
+    if (FocusTarget.getInstance().secondaryId !== -1) {
       showEl('secondary-sat-info');
       showEl('sec-angle-link');
     } else {
@@ -316,7 +331,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (revision !== this.objectDataRevision_ || !SatInfoBox.isCurrentSelection(obj)) {
+        if (revision !== this.objectDataRevision_ || !isCurrentSelection(obj)) {
           return;
         }
         this.updateObjectData_(obj);
@@ -350,6 +365,13 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     const sat = satMisl as Satellite;
 
+    this.updateMagnitudesAndConfiguration_(sat);
+
+    // RCS belongs to this selection snapshot; an idle callback may outlive it.
+    this.updateRcsData_(sat);
+  }
+
+  private updateMagnitudesAndConfiguration_(sat: Satellite): void {
     if (settingsManager.plugins.SatInfoBoxObject?.isShowStdMag !== false) {
       this.updateStdMag_(sat);
     }
@@ -359,15 +381,16 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     if (settingsManager.plugins.SatInfoBoxObject?.isShowConfiguration !== false) {
-      const satConfigurationElement = getEl(EL.CONFIGURATION);
-
-      if (satConfigurationElement) {
-        satConfigurationElement.innerHTML = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
-      }
+      this.updateConfiguration_(sat);
     }
+  }
 
-    // RCS belongs to this selection snapshot; an idle callback may outlive it.
-    this.updateRcsData_(sat);
+  private updateConfiguration_(sat: Satellite): void {
+    const satConfigurationElement = getEl(EL.CONFIGURATION);
+
+    if (satConfigurationElement) {
+      satConfigurationElement.textContent = sat?.configuration && sat?.configuration !== '' ? sat?.configuration : t7e('SatInfoBoxObject.unknown');
+    }
   }
 
   private updateStdMag_(sat: Satellite) {
@@ -404,7 +427,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
 
     if (!sensorManager.isSensorSelected()) {
       appMagRow.style.display = 'none';
@@ -434,8 +457,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     try {
-      const timeManager = ServiceLocator.getTimeManager();
-      const sun = ServiceLocator.getScene().sun;
+      const timeManager = keepTrackApi.getTimeManager();
+      const sun = keepTrackApi.getScene().sun;
       const reading = SensorMath.getVisMagReading(sat, sensor, timeManager.simulationTimeObj, sun, intrinsicOverride);
 
       writeHtmlIfChanged(
@@ -506,38 +529,46 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
   }
 
-  private updateLaunchSiteCorrelationTable_(obj: BaseObject) {
-    let siteArr: string[] = [];
+  private resolveLaunchSite_(obj: BaseObject): { site: string; launchPad: string; wikiUrl: string | null } {
     const site = {
       site: t7e('SatInfoBoxObject.unknown'),
       launchPad: t7e('SatInfoBoxObject.unknown'),
       wikiUrl: null as string | null,
     };
-    let missileOrigin: string;
 
     if (obj.isMissile()) {
-      const misl = obj as MissileObject;
-
-      siteArr = misl.desc?.split('(') ?? [];
-      missileOrigin = siteArr[0]?.slice(0, -1)?.trim() || t7e('SatInfoBoxObject.unknown');
-
-      site.site = missileOrigin;
-      site.launchPad = t7e('SatInfoBoxObject.unknown');
+      this.fillMissileSite_(site, obj as MissileObject);
     } else {
-      const sat = obj as Satellite;
-
-      // Enhanced Catalog uses full names
-      if (sat.launchSite?.length > 6) {
-        site.site = sat.launchSite;
-      } else {
-        const launchData = StringExtractor.extractLaunchSite(sat.launchSite);
-
-        site.site = launchData.site;
-        site.wikiUrl = launchData.wikiUrl;
-      }
-
-      site.launchPad = sat.launchPad;
+      this.fillSatelliteSite_(site, obj as Satellite);
     }
+
+    return site;
+  }
+
+  private fillMissileSite_(site: { site: string; launchPad: string }, misl: MissileObject): void {
+    const siteArr = misl.desc?.split('(') ?? [];
+    const missileOrigin = siteArr[0]?.slice(0, -1)?.trim() || t7e('SatInfoBoxObject.unknown');
+
+    site.site = missileOrigin;
+    site.launchPad = t7e('SatInfoBoxObject.unknown');
+  }
+
+  private fillSatelliteSite_(site: { site: string; launchPad: string; wikiUrl: string | null }, sat: Satellite): void {
+    // Enhanced Catalog uses full names
+    if (sat.launchSite?.length > 6) {
+      site.site = sat.launchSite;
+    } else {
+      const launchData = StringExtractor.extractLaunchSite(sat.launchSite);
+
+      site.site = launchData.site;
+      site.wikiUrl = launchData.wikiUrl;
+    }
+
+    site.launchPad = sat.launchPad;
+  }
+
+  private updateLaunchSiteCorrelationTable_(obj: BaseObject) {
+    const site = this.resolveLaunchSite_(obj);
 
     const launchSiteElement = getEl(EL.LAUNCH_SITE);
     const launchPadElement = getEl(EL.LAUNCH_PAD);
@@ -548,17 +579,17 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    launchPadElement.innerHTML = site.launchPad;
+    launchPadElement.innerHTML = escapeHtml(site.launchPad);
 
     if (site.wikiUrl) {
-      launchSiteElement.innerHTML = `<a class="iframe" href="${site.wikiUrl}">${site.site}</a>`;
+      launchSiteElement.innerHTML = `<a class="iframe" href="${escapeHtml(site.wikiUrl)}">${escapeHtml(site.site)}</a>`;
       launchSiteElement.classList.add('pointable');
       launchSiteElement.addEventListener('click', (e) => {
         e.preventDefault();
         openColorbox((<HTMLAnchorElement>launchSiteElement.firstChild).href);
       });
     } else {
-      launchSiteElement.innerHTML = site.site;
+      launchSiteElement.innerHTML = escapeHtml(site.site);
       launchSiteElement.classList.remove('pointable');
     }
   }
@@ -573,11 +604,11 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     if (obj.country?.length > 4) {
-      satCountryElement.innerHTML = obj.country;
+      satCountryElement.innerHTML = escapeHtml(obj.country);
     } else {
       const country = StringExtractor.extractCountry(obj.country);
 
-      satCountryElement.innerHTML = country;
+      satCountryElement.innerHTML = escapeHtml(country);
     }
   }
   /** The flag the 3D model shows: catalog override, then country, else unknown. */
@@ -662,36 +693,14 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
 
     const sat = obj as Satellite;
 
-    switch (sat.status) {
-      case PayloadStatus.OPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.operational');
-        break;
-      case PayloadStatus.NONOPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.nonOperational');
-        break;
-      case PayloadStatus.PARTIALLY_OPERATIONAL:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.partiallyOperational');
-        break;
-      case PayloadStatus.EXTENDED_MISSION:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.extendedMission');
-        break;
-      case PayloadStatus.BACKUP_STANDBY:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.backupStandby');
-        break;
-      case PayloadStatus.SPARE:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.spare');
-        break;
-      case PayloadStatus.UNKNOWN:
-      default:
-        satStatusElement.innerHTML = t7e('SatInfoBoxObject.Status.unknown');
-    }
+    satStatusElement.innerHTML = t7e(PAYLOAD_STATUS_KEYS[sat.status] ?? 'SatInfoBoxObject.Status.unknown');
   }
 
   /** Catalog RCS means, rebuilt only when the catalog is reloaded; a full-catalog pass per selection cost ~5 ms. */
   private rcsStatsCache_: { objectCache: unknown; count: number; stats: ReturnType<typeof buildCatalogRcsStats> } | null = null;
 
   private getRcsStats_() {
-    const catalog = ServiceLocator.getCatalogManager();
+    const catalog = keepTrackApi.getCatalogManager();
     const cache = this.rcsStatsCache_;
 
     if (cache && cache.objectCache === catalog.objectCache && cache.count === catalog.numSatellites) {
@@ -718,7 +727,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     if (settingsManager.plugins.SatInfoBoxObject?.isEstimateRcs === false) {
       if (typeof sat.rcs === 'number' && !isNaN(sat.rcs)) {
         satRcsEl.innerHTML = `${sat.rcs} m<sup>2</sup>`;
-        satRcsEl.setAttribute('kt-tooltip', `${SatMath.pow2db(sat.rcs).toFixed(2)} dBsm`);
+        satRcsEl.setAttribute('kt-tooltip', `${rcsToDbsm_(sat.rcs).toFixed(2)} dBsm`);
       } else {
         satRcsEl.innerHTML = t7e('Common.unknown');
         satRcsEl.setAttribute('kt-tooltip', t7e('Common.unknown'));
@@ -741,7 +750,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     }
 
     const formatted = `${result.rcs.toFixed(4)} m<sup>2</sup>`;
-    const dbsm = `${SatMath.pow2db(result.rcs).toFixed(2)} dBsm`;
+    const dbsm = `${rcsToDbsm_(result.rcs).toFixed(2)} dBsm`;
 
     if (result.source === 'catalog') {
       satRcsEl.innerHTML = formatted;

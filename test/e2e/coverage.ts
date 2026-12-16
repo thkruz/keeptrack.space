@@ -3,16 +3,30 @@
  * extended `test` whose `page` fixture collects Chromium V8 coverage when E2E_COVERAGE=1.
  *
  * Specs import { test, expect } from here instead of '@playwright/test' so coverage can be
- * gathered without per-spec changes. When E2E_COVERAGE is unset this is a transparent
- * pass-through with zero overhead, so normal runs are unaffected.
+ * gathered without per-spec changes. Every context also blocks unmocked production
+ * API calls, independently of E2E_COVERAGE.
  */
 import { test as base, expect } from '@playwright/test';
 import { CoverageReport } from 'monocart-coverage-reports';
 import { coverageOptions } from './coverage-options';
+import { installDefaultApiMocks } from './default-api-mocks';
+import { installProductionApiGuard } from './production-api-guard';
 
 const isCoverageEnabled = process.env.E2E_COVERAGE === '1';
 
 export const test = base.extend({
+  context: async ({ context }, use) => {
+    const assertNoLiveApi = await installProductionApiGuard(context);
+
+    // After the guard: later context routes run first, so boot-time endpoints are answered locally.
+    await installDefaultApiMocks(context);
+
+    try {
+      await use(context);
+    } finally {
+      assertNoLiveApi();
+    }
+  },
   page: async ({ page, browserName }, use) => {
     // V8 coverage is Chromium-only; skip silently elsewhere.
     const collect = isCoverageEnabled && browserName === 'chromium';

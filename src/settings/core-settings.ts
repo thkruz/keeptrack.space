@@ -22,17 +22,10 @@ import { Degrees, Milliseconds } from '@app/engine/ootk/src/main';
 import type { FilterPluginSettings } from '@app/plugins/filter-menu/filter-menu';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { ClassificationString } from '../app/ui/classification';
+import { OfflineIconBehavior } from '../engine/core/leaf-types';
 import { defaultPlugins } from './default-plugins';
 
-/**
- * Controls how plugin icons behave when internet is unavailable.
- */
-export enum OfflineIconBehavior {
-  /** Grey out the icon; not clickable */
-  DISABLE = 'disable',
-  /** Completely hide the icon from the bottom menu */
-  HIDE = 'hide',
-}
+export { OfflineIconBehavior };
 
 /**
  * Which object fields a name/text search is allowed to match against.

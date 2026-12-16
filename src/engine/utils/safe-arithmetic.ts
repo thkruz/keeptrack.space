@@ -57,6 +57,27 @@ const NUMBER_START_PATTERN = /\d|\./u;
 /** Any character that can appear inside a number literal, including exponents. */
 const NUMBER_BODY_PATTERN = /[\d.eE+-]/u;
 
+/** Reads a number literal starting at `start`; returns its text and the index after it. */
+const readNumberLiteral_ = (expression: string, start: number): { text: string; end: number } => {
+  let num = '';
+  let i = start;
+
+  while (i < expression.length && NUMBER_BODY_PATTERN.test(expression[i])) {
+    // Only consume +/- when they are part of an exponent (e.g. 1e-3).
+    const c = expression[i];
+
+    if ((c === '+' || c === '-') && !(num.endsWith('e') || num.endsWith('E'))) {
+      break;
+    }
+    num += c;
+    i++;
+  }
+
+  return { text: num, end: i };
+};
+
+const OPERATOR_CHARS_ = new Set(['+', '-', '*', '/', '%', '^']);
+
 /** Splits `expression` into tokens, or returns null on any unsupported character. */
 const tokenize_ = (expression: string): Token[] | null => {
   const tokens: Token[] = [];
@@ -71,21 +92,10 @@ const tokenize_ = (expression: string): Token[] | null => {
     }
 
     if (NUMBER_START_PATTERN.test(ch)) {
-      let num = '';
+      const literal = readNumberLiteral_(expression, i);
+      const parsed = Number(literal.text);
 
-      while (i < expression.length && NUMBER_BODY_PATTERN.test(expression[i])) {
-        // Only consume +/- when they are part of an exponent (e.g. 1e-3).
-        const c = expression[i];
-
-        if ((c === '+' || c === '-') && !(num.endsWith('e') || num.endsWith('E'))) {
-          break;
-        }
-        num += c;
-        i++;
-      }
-
-      const parsed = Number(num);
-
+      i = literal.end;
       if (!Number.isFinite(parsed)) {
         return null;
       }
@@ -93,7 +103,7 @@ const tokenize_ = (expression: string): Token[] | null => {
       continue;
     }
 
-    if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '%' || ch === '^') {
+    if (OPERATOR_CHARS_.has(ch)) {
       tokens.push({ type: 'op', value: ch });
       i++;
       continue;

@@ -19,8 +19,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-
 export class ColorPick {
   element: HTMLElement;
   options: {

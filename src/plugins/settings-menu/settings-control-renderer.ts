@@ -19,18 +19,18 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import {
-  ISettingButtonControl,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingSelectControl,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
+  EventBus,
+  EventBusEvent,
+  type ISettingButtonControl,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingSelectControl,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  keepTrackApi,
+  SoundNames,
+} from '@keeptrack/plugin-api';
 
 /**
  * Builds the stable DOM id used for a plugin-contributed control.
@@ -71,11 +71,28 @@ const renderToggle_ = (c: ISettingToggleControl, domId: string): string => `
           </label>
         </div>`;
 
+/** Slider readout: as many decimals as the step has (0.05 gives 0.95). */
+const formatSliderValue_ = (value: number, step: number | undefined): string => {
+  const decimals = typeof step === 'number' && step > 0 && step < 1 ? Math.min(4, Math.ceil(-Math.log10(step) - 1e-9)) : 0;
+
+  return value.toFixed(decimals);
+};
+
 const renderNumber_ = (c: ISettingNumberControl, domId: string): string => {
   const minAttr = typeof c.min === 'number' ? ` min="${c.min}"` : '';
   const maxAttr = typeof c.max === 'number' ? ` max="${c.max}"` : '';
   const stepAttr = typeof c.step === 'number' ? ` step="${c.step}"` : '';
   const unitSuffix = c.unit ? ` (${escapeText_(c.unit)})` : '';
+
+  if (c.slider && typeof c.min === 'number' && typeof c.max === 'number') {
+    return `
+        <div class="input-field col s12 kt-setting-slider"${tooltipAttrs_(c.helpText)}>
+          <label for="${domId}" class="active">${escapeText_(c.label)}${unitSuffix}: <span id="${domId}-value">${escapeText_(formatSliderValue_(c.get(), c.step))}</span></label>
+          <p class="range-field">
+            <input id="${domId}" type="range" value="${escapeAttr_(String(c.get()))}"${minAttr}${maxAttr}${stepAttr}${disabledAttr_(c)} />
+          </p>
+        </div>`;
+  }
 
   return `
         <div class="input-field col s12"${tooltipAttrs_(c.helpText)}>
@@ -173,13 +190,31 @@ const attachToggleListeners_ = (c: ISettingToggleControl, el: HTMLInputElement):
   el.addEventListener('change', () => {
     const next = el.checked;
 
-    ServiceLocator.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     c.set(next);
     emitSettingChanged_(el);
   });
 };
 
 const attachNumberListeners_ = (c: ISettingNumberControl, el: HTMLInputElement): void => {
+  if (el.type === 'range') {
+    // Live while dragging; the settled value is announced once on 'change'.
+    const readout = document.getElementById(`${el.id}-value`);
+
+    el.addEventListener('input', () => {
+      const parsed = parseFloat(el.value);
+
+      if (!Number.isNaN(parsed)) {
+        c.set(parsed);
+        if (readout) {
+          readout.textContent = formatSliderValue_(c.get(), c.step);
+        }
+      }
+    });
+    el.addEventListener('change', () => emitSettingChanged_(el));
+
+    return;
+  }
   el.addEventListener('change', () => {
     const parsed = parseFloat(el.value);
 
@@ -195,7 +230,7 @@ const attachNumberListeners_ = (c: ISettingNumberControl, el: HTMLInputElement):
 
 const attachSelectListeners_ = (c: ISettingSelectControl, el: HTMLSelectElement): void => {
   el.addEventListener('change', () => {
-    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     c.set(el.value);
     emitSettingChanged_(el);
   });
@@ -203,7 +238,7 @@ const attachSelectListeners_ = (c: ISettingSelectControl, el: HTMLSelectElement)
 
 const attachButtonListeners_ = (c: ISettingButtonControl, el: HTMLButtonElement): void => {
   el.addEventListener('click', () => {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     c.onClick();
     emitSettingChanged_(el);
   });

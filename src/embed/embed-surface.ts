@@ -61,6 +61,35 @@ function checkLatLon(p: unknown, what: string): asserts p is EmbedLatLon {
   }
 }
 
+function checkMinEl(minElDeg: number): void {
+  if (!finite(minElDeg) || minElDeg < -90 || minElDeg > 90) {
+    throw new EmbedError('INVALID_ARGUMENT', 'minElDeg must be -90..90');
+  }
+}
+
+function validateMarker(o: EmbedMarkerOverlay): void {
+  checkLatLon(o.position, 'Marker position');
+  if (o.shape !== undefined && !['dot', 'diamond', 'ring', 'cross'].includes(o.shape)) {
+    throw new EmbedError('INVALID_ARGUMENT', 'marker shape must be dot, diamond, ring or cross');
+  }
+}
+
+function validateEllipse(o: EmbedEllipseOverlay): void {
+  checkLatLon(o.center, 'Ellipse center');
+  if (!finite(o.semiMajorKm) || !finite(o.semiMinorKm) || o.semiMajorKm <= 0 || o.semiMinorKm <= 0 || !finite(o.bearingDeg)) {
+    throw new EmbedError('INVALID_ARGUMENT', 'ellipse needs positive semiMajorKm and semiMinorKm and a finite bearingDeg');
+  }
+}
+
+function validatePolyline(o: EmbedPolylineOverlay): void {
+  if (!Array.isArray(o.points) || o.points.length < 2) {
+    throw new EmbedError('INVALID_ARGUMENT', 'polyline needs at least two points');
+  }
+  for (const p of o.points) {
+    checkLatLon(p, 'Polyline point');
+  }
+}
+
 /**
  * Footprint, circle, marker, ellipse and polyline overlays, drawn as Earth-fixed surface lines.
  * `fill: true` on footprint, circle and ellipse adds a translucent fill under the outline (engine fan of rings).
@@ -137,58 +166,54 @@ export class EmbedSurfaceOverlays {
 
     switch (o.type) {
       case 'footprint':
-        rec.objectId = this.catalog_.resolveRef(o.object);
-        if (rec.objectId === null) {
-          throw new EmbedError('OBJECT_NOT_FOUND', 'Footprint object not found');
-        }
-        if (!finite(o.minElDeg) || o.minElDeg < -90 || o.minElDeg > 90) {
-          throw new EmbedError('INVALID_ARGUMENT', 'minElDeg must be -90..90');
-        }
+        this.validateFootprint_(rec, o);
         break;
-      case 'circle': {
-        if ('sensor' in o.center) {
-          if (!this.sensors_.has(o.center.sensor)) {
-            throw new EmbedError('SENSOR_NOT_FOUND', `No host sensor '${String(o.center.sensor)}'`);
-          }
-          rec.sensorId = o.center.sensor;
-        } else {
-          checkLatLon(o.center, 'Circle center');
-        }
-        if ('accessOf' in o.radius) {
-          rec.objectId = this.catalog_.resolveRef(o.radius.accessOf);
-          if (rec.objectId === null) {
-            throw new EmbedError('OBJECT_NOT_FOUND', 'Circle accessOf object not found');
-          }
-          if (!finite(o.radius.minElDeg) || o.radius.minElDeg < -90 || o.radius.minElDeg > 90) {
-            throw new EmbedError('INVALID_ARGUMENT', 'minElDeg must be -90..90');
-          }
-        } else if (!finite(o.radius?.deg) || o.radius.deg <= 0 || o.radius.deg >= 180) {
-          throw new EmbedError('INVALID_ARGUMENT', 'radius.deg must be between 0 and 180');
-        }
+      case 'circle':
+        this.validateCircle_(rec, o);
         break;
-      }
       case 'marker':
-        checkLatLon(o.position, 'Marker position');
-        if (o.shape !== undefined && !['dot', 'diamond', 'ring', 'cross'].includes(o.shape)) {
-          throw new EmbedError('INVALID_ARGUMENT', 'marker shape must be dot, diamond, ring or cross');
-        }
+        validateMarker(o);
         break;
       case 'ellipse':
-        checkLatLon(o.center, 'Ellipse center');
-        if (!finite(o.semiMajorKm) || !finite(o.semiMinorKm) || o.semiMajorKm <= 0 || o.semiMinorKm <= 0 || !finite(o.bearingDeg)) {
-          throw new EmbedError('INVALID_ARGUMENT', 'ellipse needs positive semiMajorKm and semiMinorKm and a finite bearingDeg');
-        }
+        validateEllipse(o);
         break;
       case 'polyline':
-        if (!Array.isArray(o.points) || o.points.length < 2) {
-          throw new EmbedError('INVALID_ARGUMENT', 'polyline needs at least two points');
-        }
-        for (const p of o.points) {
-          checkLatLon(p, 'Polyline point');
-        }
+        validatePolyline(o);
         break;
       default:
         break;
+    }
+  }
+
+  private validateFootprint_(rec: SurfaceRecord, o: EmbedFootprintOverlay): void {
+    rec.objectId = this.catalog_.resolveRef(o.object);
+    if (rec.objectId === null) {
+      throw new EmbedError('OBJECT_NOT_FOUND', 'Footprint object not found');
+    }
+    checkMinEl(o.minElDeg);
+  }
+
+  private validateCircle_(rec: SurfaceRecord, o: EmbedCircleOverlay): void {
+    if ('sensor' in o.center) {
+      if (!this.sensors_.has(o.center.sensor)) {
+        throw new EmbedError('SENSOR_NOT_FOUND', `No host sensor '${String(o.center.sensor)}'`);
+      }
+      rec.sensorId = o.center.sensor;
+    } else {
+      checkLatLon(o.center, 'Circle center');
+    }
+    this.validateCircleRadius_(rec, o);
+  }
+
+  private validateCircleRadius_(rec: SurfaceRecord, o: EmbedCircleOverlay): void {
+    if ('accessOf' in o.radius) {
+      rec.objectId = this.catalog_.resolveRef(o.radius.accessOf);
+      if (rec.objectId === null) {
+        throw new EmbedError('OBJECT_NOT_FOUND', 'Circle accessOf object not found');
+      }
+      checkMinEl(o.radius.minElDeg);
+    } else if (!finite(o.radius?.deg) || o.radius.deg <= 0 || o.radius.deg >= 180) {
+      throw new EmbedError('INVALID_ARGUMENT', 'radius.deg must be between 0 and 180');
     }
   }
 
@@ -236,27 +261,8 @@ export class EmbedSurfaceOverlays {
     switch (o.type) {
       case 'footprint':
         return this.accessRing_(rec.objectId as number, o.minElDeg);
-      case 'circle': {
-        let center: EmbedLatLon;
-
-        if ('sensor' in o.center) {
-          const def = this.sensors_.getDef(o.center.sensor);
-
-          if (!def) {
-            return null;
-          }
-          center = { lat: def.lat, lon: def.lon };
-        } else {
-          center = o.center;
-        }
-        if ('accessOf' in o.radius) {
-          const pos = this.engine_.getPosition(rec.objectId as number, this.engine_.getTimeMs());
-
-          return pos ? [circleRing(center, accessAngleDeg(pos.lla.altKm, o.radius.minElDeg))] : null;
-        }
-
-        return [circleRing(center, o.radius.deg)];
-      }
+      case 'circle':
+        return this.circleStrips_(rec, o);
       case 'marker':
         return markerStrips(o.position, o.shape ?? 'dot');
       case 'ellipse':
@@ -266,6 +272,28 @@ export class EmbedSurfaceOverlays {
       default:
         return null;
     }
+  }
+
+  private circleStrips_(rec: SurfaceRecord, o: EmbedCircleOverlay): EmbedLatLon[][] | null {
+    let center: EmbedLatLon;
+
+    if ('sensor' in o.center) {
+      const def = this.sensors_.getDef(o.center.sensor);
+
+      if (!def) {
+        return null;
+      }
+      center = { lat: def.lat, lon: def.lon };
+    } else {
+      center = o.center;
+    }
+    if ('accessOf' in o.radius) {
+      const pos = this.engine_.getPosition(rec.objectId as number, this.engine_.getTimeMs());
+
+      return pos ? [circleRing(center, accessAngleDeg(pos.lla.altKm, o.radius.minElDeg))] : null;
+    }
+
+    return [circleRing(center, o.radius.deg)];
   }
 
   private accessRing_(objectId: number, minElDeg: number): EmbedLatLon[][] | null {
@@ -299,25 +327,34 @@ export class EmbedSurfaceOverlays {
       if (rec.objectId === null) {
         continue;
       }
-      const sigChanged = this.objectSig_(rec) !== rec.sig;
-      const timeMoved = Math.abs(simMs - rec.drawnSimMs) >= SURFACE_REDRAW_SIM_MS;
-
-      if (!sigChanged && !timeMoved) {
+      if (!this.needsRedraw_(rec, simMs, wall, force)) {
         continue;
       }
-      if (!sigChanged && !force && wall - rec.drawnWall < SURFACE_MIN_REDRAW_MS) {
-        continue;
-      }
-      const geo = this.geometry_(rec);
-      const spec: EngineSurfaceSpec = { strips: geo?.strips ?? [], color: rec.color, dashed: rec.dashed, fillCenter: geo?.fillCenter };
-
-      if (rec.line && this.engine_.isLineAlive(rec.line)) {
-        this.engine_.updateSurfaceLine(rec.line, spec);
-      } else {
-        rec.line = this.engine_.addSurfaceLine(spec);
-      }
-      this.markDrawn_(rec);
+      this.redraw_(rec);
     }
+  }
+
+  private needsRedraw_(rec: SurfaceRecord, simMs: number, wall: number, force: boolean): boolean {
+    const sigChanged = this.objectSig_(rec) !== rec.sig;
+    const timeMoved = Math.abs(simMs - rec.drawnSimMs) >= SURFACE_REDRAW_SIM_MS;
+
+    if (!sigChanged && !timeMoved) {
+      return false;
+    }
+
+    return !(!sigChanged && !force && wall - rec.drawnWall < SURFACE_MIN_REDRAW_MS);
+  }
+
+  private redraw_(rec: SurfaceRecord): void {
+    const geo = this.geometry_(rec);
+    const spec: EngineSurfaceSpec = { strips: geo?.strips ?? [], color: rec.color, dashed: rec.dashed, fillCenter: geo?.fillCenter };
+
+    if (rec.line && this.engine_.isLineAlive(rec.line)) {
+      this.engine_.updateSurfaceLine(rec.line, spec);
+    } else {
+      rec.line = this.engine_.addSurfaceLine(spec);
+    }
+    this.markDrawn_(rec);
   }
 
   remove(id: string): boolean {

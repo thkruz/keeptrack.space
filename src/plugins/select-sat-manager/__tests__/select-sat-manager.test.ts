@@ -1,15 +1,19 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { SatSelection } from '@app/app/ui/sat-selection';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { hasSettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
-import { Kilometers, Satellite, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
+import { Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from '@ootk/src/main';
 import { vi } from 'vitest';
 import { defaultSat, defaultSensor } from '../../../../test/environment/apiMocks';
 import { setupStandardEnvironment } from '../../../../test/environment/standard-env';
@@ -24,6 +28,25 @@ describe('SelectSatManager_dots', () => {
   });
 
   standardPluginSuite(SelectSatManager, 'SelectSatManager');
+
+  it('emits focusChanged once per selection, after primarySatObj is set, with no primary==secondary state', () => {
+    const sat = new Satellite(defaultSat);
+
+    sat.position = { x: 10000, y: 10000, z: 10000 } as any;
+    ServiceLocator.getCatalogManager().objectCache = [sat];
+    ServiceLocator.getColorSchemeManager().colorData = new Array(100).fill(0) as unknown as Float32Array<ArrayBuffer>;
+    ServiceLocator.getDotsManager().sizeData = new Array(100).fill(0) as unknown as Int8Array;
+    ServiceLocator.getDotsManager().positionData = new Array(100).fill(0) as unknown as Float32Array;
+    selectSatManager.setSecondarySat(0, true);
+    const seen: [number, number, number | undefined][] = [];
+
+    EventBus.getInstance().on(EventBusEvent.focusChanged, (p: number, s: number) => {
+      seen.push([p, s, selectSatManager.primarySatObj?.id]);
+    });
+    selectSatManager.selectSat(0);
+
+    expect(seen).toEqual([[0, -1, 0]]);
+  });
 
   it('should be able to select a satellite', () => {
     const sat = new Satellite(defaultSat);
@@ -61,12 +84,12 @@ describe('SelectSatManager_dots', () => {
     ServiceLocator.getCatalogManager().getObject = vi.fn((id: number) => (id === 10 ? staleSat : currentSat)) as any;
 
     // Simulate a stale id left over from a larger catalog that has since been reloaded.
-    (selectSatManager as any).lastSelectedSat_ = 10;
+    (SatSelection.getInstance() as any).lastSelectedSat_ = 10;
 
     const gl = ServiceLocator.getRenderer().gl;
     const bufferSubDataSpy = vi.spyOn(gl, 'bufferSubData');
 
-    expect(() => (selectSatManager as any).updateDotSizeAndColor_(0)).not.toThrow();
+    expect(() => (SatSelection.getInstance() as any).updateDotSizeAndColor_(0)).not.toThrow();
 
     // No color-buffer write should target the stale (out-of-range) object's byte offset.
     const colorByteLength = colorData.length * Float32Array.BYTES_PER_ELEMENT;
@@ -112,7 +135,7 @@ describe('SelectSatManager_class', () => {
     selectSatManager.selectSat(1);
     expect(selectSatManager.selectedSat).toBe(1);
 
-    (selectSatManager as any).selectSatReset_();
+    (SatSelection.getInstance() as any).selectSatReset_();
     expect(selectSatManager.selectedSat).toBe(-1);
   });
 
@@ -158,7 +181,7 @@ describe('SelectSatManager_class', () => {
     // The camera refocus happens inside selectSat's full selection path, which the old
     // id-only setSelectedSat_ shortcut skipped. Assert the new primary is routed through
     // selectSat (the previous secondary), not just assigned.
-    const selectSatSpy = vi.spyOn(selectSatManager, 'selectSat');
+    const selectSatSpy = vi.spyOn(SatSelection.getInstance(), 'select');
 
     selectSatManager.switchPrimarySecondary();
 
@@ -190,7 +213,7 @@ describe('SelectSatManager_class', () => {
   });
 
   it('should update dot size and color when a satellite is selected', () => {
-    const updateDotSizeAndColorSpy = vi.spyOn(selectSatManager as any, 'updateDotSizeAndColor_');
+    const updateDotSizeAndColorSpy = vi.spyOn(SatSelection.getInstance() as any, 'updateDotSizeAndColor_');
 
     ServiceLocator.getCatalogManager().objectCache = [new Satellite({ ...defaultSat, ...{ id: 0, type: SpaceObjectType.PAYLOAD } })];
     ServiceLocator.getCatalogManager().objectCache.forEach((sat) => {
@@ -471,6 +494,7 @@ describe('SelectSatManager_planetViewCleanup', () => {
     selectSatManager = new SelectSatManager();
     planetsMenu = new PlanetsMenuPlugin();
     PluginRegistry.addPlugin(planetsMenu);
+    (planetsMenu as unknown as { listenForSelection_: () => void }).listenForSelection_();
     vi.spyOn(planetsMenu, 'setAllPlanetsDotSize').mockImplementation(() => undefined);
 
     ServiceLocator.getCatalogManager().objectCache = [new Satellite(defaultSat)];
@@ -528,5 +552,117 @@ describe('SelectSatManager_planetViewCleanup', () => {
     selectSatManager.selectSat(0);
 
     expect(clearSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('SelectSatManager zoom floor', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const floor = (isMissile: boolean) => (SatSelection as any).zoomFloorFor_(isMissile) as number;
+
+  it('satellite floor is 50 km above the equatorial radius', () => {
+    expect(floor(false)).toBeCloseTo(6428.137, 3);
+  });
+
+  it('missile floor is the equatorial radius, never inside the ellipsoid', () => {
+    expect(floor(true)).toBe(WGS84_A);
+    expect(floor(true)).toBeGreaterThanOrEqual(WGS84_A);
+  });
+});
+
+describe('SelectSatManager selectSatChange_', () => {
+  let manager: SelectSatManager;
+  let sound: { play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
+  const change = (obj: unknown) => (SatSelection.getInstance() as any).selectSatChange_(obj);
+
+  beforeEach(() => {
+    setupStandardEnvironment([TopMenu]);
+    manager = new SelectSatManager();
+    sound = { play: vi.fn(), stop: vi.fn() };
+    vi.spyOn(ServiceLocator, 'getSoundManager').mockReturnValue(sound as never);
+    vi.spyOn(SatSelection as any, 'updateCruncher_').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection.getInstance() as any, 'updateDotSizeAndColor_').mockImplementation(() => undefined);
+    vi.spyOn(SatSelection.getInstance() as any, 'setSelectedSat_').mockImplementation(() => undefined);
+    settingsManager.centerBody = SolarBody.Earth;
+    settingsManager.minZoomDistance = 1 as Kilometers;
+  });
+
+  afterEach(() => {
+    settingsManager.centerBody = SolarBody.Earth;
+    vi.restoreAllMocks();
+  });
+
+  it('plays the whoosh and the station chatter for NORAD 25544', () => {
+    change({ id: 3, sccNum: '25544', isMissile: () => false });
+
+    expect(sound.play).toHaveBeenCalledWith('whoosh');
+    expect(sound.play).toHaveBeenCalledWith('chatter');
+    expect(sound.stop).not.toHaveBeenCalled();
+  });
+
+  it('stops the chatter for any other object and forwards the id', () => {
+    change({ id: 3, sccNum: '25545', isMissile: () => false });
+
+    expect(sound.play).toHaveBeenCalledTimes(1);
+    expect(sound.stop).toHaveBeenCalledWith('chatter');
+    expect((SatSelection as any).updateCruncher_).toHaveBeenCalledWith(3);
+    expect((SatSelection.getInstance() as any).updateDotSizeAndColor_).toHaveBeenCalledWith(3);
+    expect((SatSelection.getInstance() as any).setSelectedSat_).toHaveBeenCalledWith(3);
+  });
+
+  it('uses -1 for a null object', () => {
+    change(null);
+
+    expect((SatSelection.getInstance() as any).setSelectedSat_).toHaveBeenCalledWith(-1);
+    expect(sound.stop).toHaveBeenCalledWith('chatter');
+  });
+
+  it('clears the selected orbit and restores the satellite zoom floor when deselecting', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    (SatSelection.getInstance() as any).lastSelectedSat_ = 5;
+    settingsManager.centerBody = SolarBody.Jupiter;
+    change(null);
+
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+    // The deselect branch leaves the centre body alone.
+    expect(settingsManager.centerBody).toBe(SolarBody.Jupiter);
+  });
+
+  it('centres on Earth with the satellite zoom floor for a satellite', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    change({ id: 3, sccNum: '1', isMissile: () => false });
+
+    expect(settingsManager.centerBody).toBe(SolarBody.Earth);
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+    expect(clearSpy).not.toHaveBeenCalled();
+  });
+
+  it('drops the zoom floor to the equatorial radius for a missile', () => {
+    change({ id: 3, isMissile: () => true });
+
+    expect(settingsManager.minZoomDistance).toBe(WGS84_A);
+  });
+
+  it('treats a deselect with nothing previously selected like a fresh Earth-centred pick', () => {
+    const clearSpy = vi.spyOn(ServiceLocator.getOrbitManager(), 'clearSelectOrbit').mockImplementation(() => undefined);
+
+    (SatSelection.getInstance() as any).lastSelectedSat_ = -1;
+    change(null);
+
+    expect(clearSpy).not.toHaveBeenCalled();
+    expect(settingsManager.minZoomDistance).toBeCloseTo(6428.137, 3);
+  });
+
+  it('leaves the centre body and zoom floor alone for an OEM satellite', () => {
+    const oem = Object.create(OemSatellite.prototype) as OemSatellite;
+
+    Object.assign(oem, { id: 7 });
+    settingsManager.centerBody = SolarBody.Moon;
+    change(oem);
+
+    expect(settingsManager.centerBody).toBe(SolarBody.Moon);
+    expect(settingsManager.minZoomDistance).toBe(1);
   });
 });

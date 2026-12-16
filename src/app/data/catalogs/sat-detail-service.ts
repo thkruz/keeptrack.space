@@ -40,6 +40,20 @@ const API_TO_SAT_FIELD: Record<string, string> = {
   ALT_NAME: 'altName',
 };
 
+/** Handle wrapped API responses (array or { data: ... }). */
+export const unwrapApiDetail = (data: unknown): unknown => {
+  if (Array.isArray(data)) {
+    return data[0];
+  }
+  const inner = (data as { data?: unknown } | null | undefined)?.data;
+
+  if (inner && typeof inner === 'object') {
+    return inner;
+  }
+
+  return data;
+};
+
 class SatDetailDataService {
   private readonly fetchedSccs_ = new Set<string>();
   private readonly inflight_ = new Set<string>();
@@ -72,14 +86,7 @@ class SatDetailDataService {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      let data = await response.json();
-
-      // Handle wrapped responses (array or { data: ... })
-      if (Array.isArray(data)) {
-        data = data[0];
-      } else if (data?.data && typeof data.data === 'object') {
-        data = data.data;
-      }
+      const data = unwrapApiDetail(await response.json());
 
       if (!data || typeof data !== 'object') {
         errorManagerInstance.debug(`Unexpected response format for SCC ${sat.sccNum}`);
@@ -87,18 +94,7 @@ class SatDetailDataService {
         return;
       }
 
-      // Merge detail fields onto the satellite object
-      let merged = 0;
-      const satRecord = sat as unknown as Record<string, unknown>;
-
-      for (const [apiKey, satField] of Object.entries(API_TO_SAT_FIELD)) {
-        const value = data[apiKey];
-
-        if (value !== undefined && value !== null && value !== '') {
-          satRecord[satField] = value;
-          merged++;
-        }
-      }
+      const merged = SatDetailDataService.mergeDetail_(sat, data as Record<string, unknown>);
 
       errorManagerInstance.debug(`Merged ${merged} detail fields for SCC ${sat.sccNum}`);
 
@@ -111,6 +107,23 @@ class SatDetailDataService {
     } finally {
       this.inflight_.delete(sat.sccNum);
     }
+  }
+
+  /** Copies each mapped API field that has a value onto the satellite; returns how many were copied. */
+  private static mergeDetail_(sat: Satellite, data: Record<string, unknown>): number {
+    let merged = 0;
+    const satRecord = sat as unknown as Record<string, unknown>;
+
+    for (const [apiKey, satField] of Object.entries(API_TO_SAT_FIELD)) {
+      const value = data[apiKey];
+
+      if (value !== undefined && value !== null && value !== '') {
+        satRecord[satField] = value;
+        merged++;
+      }
+    }
+
+    return merged;
   }
 }
 

@@ -1,0 +1,23 @@
+{
+  "plugins": {
+    "ShortcutEditor": {
+      "title": "Skróty klawiszowe",
+      "searchPlaceholder": "Szukaj według nazwy, klawisza lub wtyczki",
+      "resetAll": "Zresetuj wszystkie",
+      "reset": "Przywróć domyślny",
+      "pressKey": "Naciśnij nową kombinację klawiszy lub Esc, aby anulować",
+      "capturing": "Naciśnij klawisz...",
+      "conflict": "{{combo}} jest już używany przez „{{owner}}”. Wybierz inny klawisz.",
+      "noResults": "Brak skrótów pasujących do wyszukiwania.",
+      "count": "{{shown}} z {{total}} skrótów",
+      "fixedTooltip": "Wbudowany w aplikację; tego klawisza nie można zmienić",
+      "changedTooltip": "Zmieniono z {{default}}. Kliknij, aby przypisać ponownie",
+      "rebindTooltip": "Kliknij, a potem naciśnij nowy klawisz",
+      "commandPalette": {
+        "open": "Skróty klawiszowe: otwórz edytor"
+      },
+      "bottomIconLabel": "Skróty klawiszowe",
+      "shortcutDescription": "Otwórz skróty klawiszowe"
+    }
+  }
+}

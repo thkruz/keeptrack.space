@@ -1,5 +1,5 @@
-import { Tabs } from '@materializecss/materialize';
 import { html } from '../utils/development/formatter';
+import { KtTabs } from './kt-tabs';
 
 /**
  * Definition for a single tab in a side menu tab bar.
@@ -14,7 +14,7 @@ export interface SideMenuTabDef {
 }
 
 /**
- * Build the Materialize tabs HTML structure for use in side menus.
+ * Build the tabs HTML structure for use in side menus.
  *
  * Returns a `<ul class="tabs">` element followed by content `<div>` panels.
  * The first tab is marked as active by default.
@@ -56,7 +56,7 @@ export function buildSideMenuTabsHtml(tabsId: string, tabs: SideMenuTabDef[]): s
 }
 
 /**
- * Initialize Materialize tabs on a given element.
+ * Initialize tabs on a given element.
  * Call this in `uiManagerFinal_()` after the DOM is ready.
  *
  * @param tabsId - The DOM id of the `<ul class="tabs">` element
@@ -76,49 +76,33 @@ function updateIndicatorIfNeeded(tabsEl: Element, width: number): void {
     return;
   }
   lastIndicatorWidth.set(tabsEl, width);
-  Tabs.getInstance(tabsEl as HTMLElement)?.updateTabIndicator();
+  KtTabs.getInstance(tabsEl as HTMLElement)?.updateTabIndicator();
 }
 
 export function initSideMenuTabs(tabsId: string): void {
   const tabsEl = document.querySelector(`#${tabsId}`);
 
   if (tabsEl) {
-    Tabs.init(tabsEl as HTMLElement);
+    KtTabs.init(tabsEl as HTMLElement);
 
     /*
-     * Materialize positions the active-tab indicator with absolute pixel
+     * The tab bar positions the active-tab indicator with absolute pixel
      * offsets, so a drag-resize of the side menu stretches it. Recompute the
      * indicator whenever the tab bar's size changes.
      */
     if (typeof ResizeObserver !== 'undefined') {
-      // Observer callbacks run after layout, so the measurements Materialize takes here are not forced.
+      // Observer callbacks run after layout, so the measurements the indicator takes here are not forced.
       const resizeObserver = new ResizeObserver((entries) => {
         updateIndicatorIfNeeded(tabsEl, entries[entries.length - 1]?.contentRect.width ?? tabsEl.getBoundingClientRect().width);
       });
 
       resizeObserver.observe(tabsEl);
     }
-
-    /*
-     * Materialize v2 bug: Tabs._handleTabClick walks parentElement until it finds
-     * a `.tab` li and dereferences `tab.classList` without a null check, so a click
-     * on the tab bar's whitespace (outside any li) throws. Swallow those clicks in
-     * the capture phase on the parent before they reach the Tabs listener.
-     */
-    tabsEl.parentElement?.addEventListener(
-      'click',
-      (e) => {
-        if (e.target instanceof Element && e.target.closest('ul.tabs') && !e.target.closest('li.tab')) {
-          e.stopPropagation();
-        }
-      },
-      true
-    );
   }
 }
 
 /**
- * Update the Materialize tabs indicator position.
+ * Update the tabs indicator position.
  * Must be called after the side menu becomes visible (e.g. in `onBottomIconClick()`),
  * deferred two frames so layout has completed and no forced layout occurs.
  *
@@ -129,7 +113,7 @@ export function updateSideMenuTabIndicator(tabsId: string): void {
     return;
   }
   pendingIndicatorUpdates.add(tabsId);
-  // Two frames: Materialize reads tab widths, which forces a layout if it runs in the same task as the menu
+  // Two frames: the indicator update reads tab widths, which forces a layout if it runs in the same task as the menu
   // being shown. By the second frame the menu has been laid out, so the reads are free. The resize observer
   // may already have updated the indicator for this width, in which case this is a no-op.
   requestAnimationFrame(() => {
@@ -145,7 +129,7 @@ export function updateSideMenuTabIndicator(tabsId: string): void {
 }
 
 /**
- * Programmatically switch to a specific tab using the Materialize Tabs API.
+ * Programmatically switch to a specific tab using the KtTabs API.
  *
  * @param tabsId - The DOM id of the `<ul class="tabs">` element
  * @param tabPanelId - The DOM id of the tab panel to activate (e.g. 'createSat-advanced-tab')
@@ -157,7 +141,7 @@ export function selectSideMenuTab(tabsId: string, tabPanelId: string): void {
     return;
   }
 
-  const tabsInstance = Tabs.getInstance(tabsEl as HTMLElement);
+  const tabsInstance = KtTabs.getInstance(tabsEl as HTMLElement);
 
   if (tabsInstance) {
     tabsInstance.select(tabPanelId);

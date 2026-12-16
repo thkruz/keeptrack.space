@@ -7,21 +7,31 @@
  * applied on the NEXT boot by SettingsManager.loadPersistedPluginToggles_(). The
  * "Reload" banner appears whenever the pending state differs from the running one.
  */
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { normalizePluginSearch, pluginSearchAliases } from '@app/engine/utils/plugin-search';
-import { t7e } from '@app/locales/keys';
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { pluginManifest } from '@app/plugins/plugin-manifest';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
+import {
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  i18next,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  normalizePluginSearch,
+  pluginSearchAliases,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import extensionPng from '@public/img/icons/extension.png';
-import i18next from 'i18next';
 import './plugin-manager.css';
 
 type T7eKey = Parameters<typeof t7e>[0];
@@ -312,16 +322,28 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
   }
 
   protected uiManagerFinal_(): void {
-    // Snapshot the running state so we know when a toggle diverges from it.
+    this.snapshotBootState_();
+
+    const menu = getEl('plugin-manager-menu');
+
+    this.bindToggleListeners_(menu);
+    this.bindTabAndCopyListeners_(menu);
+
+    // Initialize the banner (0 pending → hidden, and resolves the {count} label).
+    this.updateReloadBanner_();
+  }
+
+  /** Snapshot the running state so we know when a toggle diverges from it. */
+  private snapshotBootState_(): void {
     for (const r of this.builtinRows_) {
       this.bootState_.set(r.configKey, this.isEnabled_(r.configKey));
     }
     for (const key of Object.keys(externalPluginMeta)) {
       this.bootState_.set(key, this.isEnabled_(key));
     }
+  }
 
-    const menu = getEl('plugin-manager-menu');
-
+  private bindToggleListeners_(menu: HTMLElement | null): void {
     menu?.querySelectorAll<HTMLInputElement>('input[data-config-key]').forEach((input) => {
       input.addEventListener('change', () => this.onToggle_(input.dataset.configKey ?? '', input.checked));
     });
@@ -329,7 +351,9 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     getEl(PluginManagerPlugin.RELOAD_BTN_ID)?.addEventListener('click', () => location.reload());
     getEl(PluginManagerPlugin.INSTALL_COPY_ID)?.addEventListener('click', () => this.copyInstallCommand_());
     getEl(PluginManagerPlugin.SEARCH_ID)?.addEventListener('input', (e) => this.filterRows_((e.target as HTMLInputElement).value));
+  }
 
+  private bindTabAndCopyListeners_(menu: HTMLElement | null): void {
     menu?.querySelectorAll<HTMLElement>('[data-pm-tab]').forEach((tab) => {
       tab.addEventListener('click', (e) => {
         e.preventDefault();
@@ -340,9 +364,6 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     menu?.querySelectorAll<HTMLElement>('.pm-copy-btn').forEach((btn) => {
       btn.addEventListener('click', () => this.copyCommand_(btn.dataset.copy ?? ''));
     });
-
-    // Initialize the banner (0 pending → hidden, and resolves the {count} label).
-    this.updateReloadBanner_();
   }
 
   private switchTab_(tab: string): void {
@@ -458,7 +479,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
 
   /** Synchronous DOM + toast update from an install result (no awaits here). */
   private static applyInstallResult_(btn: HTMLButtonElement, result: { ok: boolean; message?: string }): void {
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     if (result.ok) {
       uiManager.toast(l('browse.installed'), ToastMsgType.normal);
@@ -487,7 +508,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)
@@ -561,7 +582,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
     const input = getEl(PluginManagerPlugin.INSTALL_INPUT_ID) as HTMLInputElement | null;
     const url = (input?.value || '<git-url>').trim();
     const command = `npm run plugin -- add ${url}`;
-    const uiManager = ServiceLocator.getUiManager();
+    const uiManager = keepTrackApi.getUiManager();
 
     navigator.clipboard
       .writeText(command)

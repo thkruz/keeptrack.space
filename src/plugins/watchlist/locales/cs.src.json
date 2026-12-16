@@ -28,7 +28,8 @@
         "actionsHeader": "Akce",
         "displayHeader": "Zobrazení",
         "labelsHeader": "Popisky",
-        "reportList": "Zpráva o seznamu sledování"
+        "reportList": "Zpráva o seznamu sledování",
+        "addSelectedCmd": "Přidat vybranou družici do seznamu sledování"
       },
       "msgs": {
         "watchlistLoaded": "Seznam sledovaných načten s {count} satelity"

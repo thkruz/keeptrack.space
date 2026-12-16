@@ -63,4 +63,37 @@ describe('CatalogManager orbital-density math', () => {
       expect(total).toBe(0);
     });
   });
+
+  describe('buildOrbitPlaneDensityMatrix_', () => {
+    const active = (id: number, inclination: number, apogee: number, perigee: number, isActive = true): Satellite =>
+      ({ id, sccNum: String(id), apogee, perigee, inclination, active: isActive }) as unknown as Satellite;
+
+    it('counts active satellites in 2-degree inclination by 25 km altitude cells and tracks the max', () => {
+      const sats = [active(1, 51.6, 420, 400), active(2, 51.9, 430, 410), active(3, 98.2, 700, 700)];
+
+      cm.buildOrbitPlaneDensityMatrix_(sats);
+      // Mean altitudes 410 and 420 both floor to the 400 km cell; inclinations 51.6 and 51.9 floor to 50
+      expect(cm.orbitalPlaneDensity[50][400]).toBe(2);
+      expect(cm.orbitalPlaneDensity[98][700]).toBe(1);
+      expect(cm.orbitalPlaneDensity[0][75]).toBe(0);
+      expect(cm.orbitalPlaneDensityMax).toBe(2);
+    });
+
+    it('skips inactive satellites and zeroes the velocity of the counted ones', () => {
+      const live = active(1, 10, 500, 500);
+      const dead = active(2, 10, 500, 500, false);
+
+      cm.buildOrbitPlaneDensityMatrix_([live, dead]);
+      expect(cm.orbitalPlaneDensity[10][500]).toBe(1);
+      expect(live.velocity).toEqual({ x: 0, y: 0, z: 0 });
+      expect(dead.velocity).toBeUndefined();
+    });
+
+    it('resets the matrix and max on every rebuild', () => {
+      cm.buildOrbitPlaneDensityMatrix_([active(1, 10, 500, 500)]);
+      cm.buildOrbitPlaneDensityMatrix_([]);
+      expect(cm.orbitalPlaneDensity[10][500]).toBe(0);
+      expect(cm.orbitalPlaneDensityMax).toBe(0);
+    });
+  });
 });

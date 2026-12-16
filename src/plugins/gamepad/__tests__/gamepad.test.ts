@@ -1,3 +1,4 @@
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GamepadPlugin } from '@app/plugins/gamepad/gamepad';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -92,6 +93,7 @@ describe('GamepadPlugin input handling', () => {
       buttons: Array.from({ length: 17 }, () => ({ pressed: true, touched: true, value: 1 })) as never,
     });
 
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ hoveringSat: -1 } as never);
     expect(() => p().updateButtons_()).not.toThrow();
     expect(p().buttonsPressedHistory.length).toBeGreaterThan(0);
 

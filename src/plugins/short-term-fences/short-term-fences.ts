@@ -1,23 +1,28 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from '@ootk/src/main';
+import {
+  type ClickDragOptions,
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  type IHelpConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  type SideMenuSettingsOptions,
+  SoundNames,
+  showEl,
+  slideInRight,
+  slideOutLeft,
+  t7e,
+} from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import wifiFindPng from '@public/img/icons/wifi-find.png';
-import { ClickDragOptions, KeepTrackPlugin, SideMenuSettingsOptions } from '../../engine/plugins/base-plugin';
-import { SatInfoBox } from '../sat-info-box/sat-info-box';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from 'ootk';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
 import './short-term-fences.css';
@@ -27,15 +32,9 @@ const l = (key: string): string => t7e(`plugins.ShortTermFences.${key}` as Param
 
 export class ShortTermFences extends KeepTrackPlugin {
   readonly id = 'ShortTermFences';
-  dependencies_: string[] = [SatInfoBox.name, SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_: string[] = ['SatInfoBox'];
   /** Monotonic counter so each fence gets a stable, unique STF-N name. */
   private stfCounter_ = 0;
-
-  constructor() {
-    super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
-  }
 
   bottomIconImg = wifiFindPng;
   isRequireSensorSelected = true;
@@ -180,7 +179,7 @@ export class ShortTermFences extends KeepTrackPlugin {
 
       // Guard on element presence (not a once-only boolean) so the link is
       // re-created if the sat-info-box DOM is rebuilt under it.
-      if (PluginRegistry.getPlugin(SatInfoBox) && !getEl('stf-on-object-link', true)) {
+      if (!getEl('stf-on-object-link', true)) {
         getEl('actions-section')?.insertAdjacentHTML(
           'beforeend',
           html`
@@ -199,74 +198,89 @@ export class ShortTermFences extends KeepTrackPlugin {
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-      getEl(`${this.sideMenuElementName}-secondary`, true)?.classList.add('kt-ui-v13');
-
-      getEl('stf-menu-form')?.addEventListener('submit', (e: Event) => {
-        e.preventDefault();
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        this.onSubmit_();
-      });
-      getEl('stf-remove-last')?.addEventListener('click', () => {
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        ServiceLocator.getSensorManager().removeStf();
-        this.refreshActiveFences_();
-      });
-      getEl('stf-clear-all')?.addEventListener('click', () => {
-        ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-        ServiceLocator.getSensorManager().clearStf();
-        this.refreshActiveFences_();
-      });
-
-      // Per-row remove inside the Active Fences list (one delegated listener
-      // against the stable container; rows are rebuilt on every change).
-      getEl('stf-active-list', true)?.addEventListener('click', (e: Event) => {
-        const removeBtn = (e.target as HTMLElement)?.closest('.remove-fence') as HTMLElement | null;
-
-        if (!removeBtn) {
-          return;
-        }
-        const sensorManager = ServiceLocator.getSensorManager();
-        const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
-
-        if (fence) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-          sensorManager.removeStf(fence);
-          this.refreshActiveFences_();
-        }
-      });
-
-      // Recompute the km extents whenever any input the formula depends on
-      // changes (not just the extent fields), and clamp over-wide extents.
-      for (const id of ['stf-az', 'stf-el', 'stf-rng', 'stf-azExt', 'stf-elExt']) {
-        getEl(id)?.addEventListener('change', () => this.updateExtentKmFields_());
-        getEl(id)?.addEventListener('blur', () => this.updateExtentKmFields_());
-      }
-
-      // Render the (likely empty-state) list once so the panel is never blank.
-      this.refreshActiveFences_();
+      this.bindMenuListeners_();
     });
 
     EventBus.getInstance().on(EventBusEvent.resetSensor, this.closeAndDisable_.bind(this));
 
     EventBus.getInstance().on(EventBusEvent.setSensor, (sensor, id): void => {
-      if (sensor === null && id === null) {
-        const wasOpen = this.isMenuButtonActive;
-
-        this.closeAndDisable_();
-        if (wasOpen) {
-          slideOutLeft(getEl(this.sideMenuElementName), 300);
-        }
-      } else {
-        this.setBottomIconToEnabled();
-      }
+      this.onSetSensor_(sensor, id);
     });
+  }
+
+  private bindMenuListeners_(): void {
+    getEl(`${this.sideMenuElementName}-secondary`, true)?.classList.add('kt-ui-v13');
+
+    this.bindButtonListeners_();
+
+    // Per-row remove inside the Active Fences list (one delegated listener
+    // against the stable container; rows are rebuilt on every change).
+    getEl('stf-active-list', true)?.addEventListener('click', (e: Event) => this.onActiveListClick_(e));
+
+    // Recompute the km extents whenever any input the formula depends on
+    // changes (not just the extent fields), and clamp over-wide extents.
+    for (const id of ['stf-az', 'stf-el', 'stf-rng', 'stf-azExt', 'stf-elExt']) {
+      getEl(id)?.addEventListener('change', () => this.updateExtentKmFields_());
+      getEl(id)?.addEventListener('blur', () => this.updateExtentKmFields_());
+    }
+
+    // Render the (likely empty-state) list once so the panel is never blank.
+    this.refreshActiveFences_();
+  }
+
+  private bindButtonListeners_(): void {
+    getEl('stf-menu-form')?.addEventListener('submit', (e: Event) => {
+      e.preventDefault();
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      this.onSubmit_();
+    });
+    getEl('stf-remove-last')?.addEventListener('click', () => {
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSensorManager().removeStf();
+      this.refreshActiveFences_();
+    });
+    getEl('stf-clear-all')?.addEventListener('click', () => {
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      keepTrackApi.getSensorManager().clearStf();
+      this.refreshActiveFences_();
+    });
+  }
+
+  /** Delegated click on the Active Fences list: removes the fence whose row button was hit. */
+  private onActiveListClick_(e: Event): void {
+    const removeBtn = (e.target as HTMLElement)?.closest('.remove-fence') as HTMLElement | null;
+
+    if (!removeBtn) {
+      return;
+    }
+    const sensorManager = keepTrackApi.getSensorManager();
+    const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
+
+    if (fence) {
+      keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
+      sensorManager.removeStf(fence);
+      this.refreshActiveFences_();
+    }
+  }
+
+  private onSetSensor_(sensor: unknown, id: unknown): void {
+    if (sensor === null && id === null) {
+      const wasOpen = this.isMenuButtonActive;
+
+      this.closeAndDisable_();
+      if (wasOpen) {
+        slideOutLeft(getEl(this.sideMenuElementName), 300);
+      }
+    } else {
+      this.setBottomIconToEnabled();
+    }
   }
 
   private closeAndDisable_(): void {
     // Only close the side menus when the fence panel is the one open: clearing the
     // sensor (e.g. an account sync restoring it) must not shut an unrelated menu.
     if (this.isMenuButtonActive) {
-      ServiceLocator.getUiManager().hideSideMenus();
+      keepTrackApi.getUiManager().hideSideMenus();
     }
     this.isMenuButtonActive = false;
     this.setBottomIconToUnselected();
@@ -280,7 +294,7 @@ export class ShortTermFences extends KeepTrackPlugin {
    * an over-wide value is corrected even if the user never blurs the field.
    */
   private updateExtentKmFields_(): void {
-    const curSensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const curSensor = keepTrackApi.getSensorManager().currentSensors[0];
 
     if (!curSensor) {
       return;
@@ -308,7 +322,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       elExtEl.value = elExt.toFixed(1);
     }
 
-    const epoch = EpochUTC.fromDateTime(ServiceLocator.getTimeManager().simulationTimeObj);
+    const epoch = EpochUTC.fromDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
     const siteJ2000 = curSensor.toGeodetic().toITRF(epoch).toJ2000();
 
     if (Number.isFinite(azExt)) {
@@ -335,7 +349,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const fences = ServiceLocator.getSensorManager().stfSensors;
+    const fences = keepTrackApi.getSensorManager().stfSensors;
     const fl = (key: string): string => l(`fenceList.${key}`);
 
     // Write synchronously (not via the rIC-deferred setInnerHtml) so the list
@@ -348,7 +362,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const sensorManager = ServiceLocator.getSensorManager();
+    const sensorManager = keepTrackApi.getSensorManager();
     const validation = validateStfForm({
       az: (<HTMLInputElement>getEl('stf-az')).value,
       azExt: (<HTMLInputElement>getEl('stf-azExt')).value,
@@ -399,7 +413,7 @@ export class ShortTermFences extends KeepTrackPlugin {
   }
 
   private stfOnObjectLinkClick_() {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = keepTrackApi.getSensorManager();
 
     if (!this.verifySensorSelected()) {
       return;
@@ -408,22 +422,16 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const now = ServiceLocator.getTimeManager().simulationTimeObj;
+    const now = keepTrackApi.getTimeManager().simulationTimeObj;
 
-    if (!this.selectSatManager_) {
-      errorManagerInstance.warn(l('errorMsgs.noSelectSatManager'));
-
-      return;
-    }
-
-    const rae = eci2rae(now, this.selectSatManager_.primarySatObj.position, sensorManagerInstance.currentSensors[0]);
+    const rae = eci2rae(now, SatSelection.getInstance().primarySatObj.position, sensorManagerInstance.currentSensors[0]);
 
     (<HTMLInputElement>getEl('stf-az')).value = rae.az.toFixed(1);
     (<HTMLInputElement>getEl('stf-el')).value = rae.el.toFixed(1);
     (<HTMLInputElement>getEl('stf-rng')).value = rae.rng.toFixed(1);
     this.updateExtentKmFields_();
 
-    ServiceLocator.getUiManager().hideSideMenus();
+    keepTrackApi.getUiManager().hideSideMenus();
     slideInRight(getEl('stf-menu'), 300);
     this.isMenuButtonActive = true;
     this.setBottomIconToSelected();

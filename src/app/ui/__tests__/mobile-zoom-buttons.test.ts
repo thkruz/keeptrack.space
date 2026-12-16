@@ -1,7 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MobileZoomButtons } from '../mobile-zoom-buttons';
 
-vi.mock('@app/locales/keys', () => ({ t7e: (k: string) => k }));
+vi.mock('@app/engine/locales/keys', () => ({ t7e: (k: string) => k }));
 vi.mock('../mobile-zoom-buttons.css', () => ({}));
 
 describe('MobileZoomButtons', () => {

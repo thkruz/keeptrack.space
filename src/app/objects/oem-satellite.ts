@@ -3,6 +3,8 @@ import { rgbaArray, SolarBody, ToastMsgType } from '@app/engine/core/interfaces'
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { OEM_OBJECT_BRAND, type OemObject } from '@app/engine/objects/oem-object';
 import type { ClassicalElements } from '@app/engine/ootk/src/coordinate/ClassicalElements';
 import type { ITRF } from '@app/engine/ootk/src/coordinate/ITRF';
 import { Tle } from '@app/engine/ootk/src/coordinate/Tle';
@@ -11,7 +13,6 @@ import { StateInterpolator } from '@app/engine/ootk/src/interpolator/StateInterp
 import { LineColors } from '@app/engine/rendering/line-manager/line';
 import { OrbitPathLine } from '@app/engine/rendering/line-manager/orbit-path';
 import { dateFormat } from '@app/engine/utils/dateFormat';
-import { t7e } from '@app/locales/keys';
 import {
   calcGmst,
   Degrees,
@@ -32,9 +33,9 @@ import {
   TemeVec3,
 } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
-import { SatMath } from '../analysis/sat-math';
+import { SatMath } from '../../engine/math/sat-math';
+import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { SatelliteModels } from '../rendering/mesh/model-resolver';
-import { DetailedSensor } from '../sensors/DetailedSensor';
 import { TearrData, TearrType } from '../sensors/sensor-math';
 
 export interface OemHeader {
@@ -84,7 +85,103 @@ export interface ParsedOem {
   dataBlocks: OemDataBlock[];
 }
 
-export class OemSatellite extends SpaceObject {
+/** The last state vector of the last data block, or a thrown error when the OEM has none. */
+function getLastStateVector_(oem: ParsedOem) {
+  const lastDataBlock = oem.dataBlocks[oem.dataBlocks.length - 1];
+
+  if (!lastDataBlock) {
+    throw new Error('No data blocks found in OEM file.');
+  }
+
+  if (lastDataBlock.ephemeris.length === 0) {
+    throw new Error('No state vectors found in the last data block of the OEM file.');
+  }
+
+  const lastStateVector = lastDataBlock.ephemeris[lastDataBlock.ephemeris.length - 1];
+
+  if (!lastStateVector) {
+    throw new Error('No state vectors found in the last data block of the OEM file.');
+  }
+
+  return lastStateVector;
+}
+
+/** Map the OEM CENTER_NAME to the body the ephemeris is relative to (Earth when unknown). */
+function centerBodyFromName_(centerName: string | undefined): SolarBody {
+  switch (centerName) {
+    case 'MARS BARYCENTER':
+      return SolarBody.Mars;
+    case 'SUN':
+    case 'SOLAR SYSTEM BARYCENTER':
+      return SolarBody.Sun;
+    case 'EARTH':
+    default:
+      return SolarBody.Earth;
+  }
+}
+
+/**
+ * OEM/STK metadata describes polynomial degree; ootk's constructor takes
+ * a sample count. Degree n needs n+1 samples, capped by available data.
+ */
+function interpolationSampleCount_(degree: unknown): number {
+  return typeof degree === 'number' && Number.isInteger(degree) && degree >= 0 ? degree + 1 : 10;
+}
+
+type UserDefinedStringField =
+  | 'country'
+  | 'launchSite'
+  | 'launchPad'
+  | 'launchVehicle'
+  | 'configuration'
+  | 'mission'
+  | 'purpose'
+  | 'owner'
+  | 'manufacturer'
+  | 'bus'
+  | 'launchMass'
+  | 'dryMass'
+  | 'lifetime'
+  | 'power'
+  | 'payload'
+  | 'equipment'
+  | 'motor'
+  | 'length'
+  | 'diameter'
+  | 'span'
+  | 'shape';
+
+/** Object field and the USER_DEFINED_ key it is read from, in assignment order. */
+const USER_DEFINED_STRING_FIELDS_: ReadonlyArray<readonly [UserDefinedStringField, string]> = [
+  ['country', 'COUNTRY'],
+  ['launchSite', 'LAUNCH_SITE'],
+  ['launchPad', 'LAUNCH_PAD'],
+  ['launchVehicle', 'LAUNCH_VEHICLE'],
+  ['configuration', 'CONFIGURATION'],
+  ['mission', 'MISSION'],
+  ['purpose', 'PURPOSE'],
+  ['owner', 'USER'],
+  ['manufacturer', 'CONTRACTOR'],
+  ['bus', 'BUS'],
+  ['launchMass', 'LAUNCH_MASS'],
+  ['dryMass', 'DRY_MASS'],
+  ['lifetime', 'LIFETIME'],
+  ['power', 'POWER'],
+  ['payload', 'PAYLOAD'],
+  ['equipment', 'EQUIPMENT'],
+  ['motor', 'MOTOR'],
+  ['length', 'LENGTH'],
+  ['diameter', 'DIAMETER'],
+  ['span', 'SPAN'],
+  ['shape', 'SHAPE'],
+];
+
+export class OemSatellite extends SpaceObject implements OemObject {
+  /** Engine brand (see engine/objects/oem-object.ts). On the prototype so subclasses and Object.create'd copies carry it like instanceof. */
+  get [OEM_OBJECT_BRAND](): true {
+    return true;
+  }
+
   private static hasShownOutOfRangeWarning_ = false;
 
   header: OemHeader;
@@ -217,21 +314,7 @@ export class OemSatellite extends SpaceObject {
   }
 
   constructor(oem: ParsedOem) {
-    const lastDataBlock = oem.dataBlocks[oem.dataBlocks.length - 1];
-
-    if (!lastDataBlock) {
-      throw new Error('No data blocks found in OEM file.');
-    }
-
-    if (lastDataBlock.ephemeris.length === 0) {
-      throw new Error('No state vectors found in the last data block of the OEM file.');
-    }
-
-    const lastStateVector = lastDataBlock.ephemeris[lastDataBlock.ephemeris.length - 1];
-
-    if (!lastStateVector) {
-      throw new Error('No state vectors found in the last data block of the OEM file.');
-    }
+    const lastStateVector = getLastStateVector_(oem);
 
     super({
       id: 0,
@@ -242,32 +325,32 @@ export class OemSatellite extends SpaceObject {
       active: true,
     });
 
-    switch (oem.dataBlocks[0].metadata.CENTER_NAME) {
-      case 'MARS BARYCENTER':
-        this.centerBody = SolarBody.Mars;
-        break;
-      case 'SUN':
-      case 'SOLAR SYSTEM BARYCENTER':
-        this.centerBody = SolarBody.Sun;
-        break;
-      case 'EARTH':
-      default:
-        this.centerBody = SolarBody.Earth;
-        break;
-    }
+    this.centerBody = centerBodyFromName_(oem.dataBlocks[0].metadata.CENTER_NAME);
 
     this.OemDataBlocks = oem.dataBlocks;
     const ephemeris = this.OemDataBlocks.flatMap((block) => block.ephemeris);
     const degree = this.OemDataBlocks[0].metadata.INTERPOLATION_DEGREE;
-    // OEM/STK metadata describes polynomial degree; ootk's constructor takes
-    // a sample count. Degree n needs n+1 samples, capped by available data.
-    const sampleCount = typeof degree === 'number' && Number.isInteger(degree) && degree >= 0 ? degree + 1 : 10;
+    const sampleCount = interpolationSampleCount_(degree);
 
     this.lagrangeInterpolator = LagrangeInterpolator.fromEphemeris(ephemeris, Math.min(ephemeris.length, sampleCount));
     this.source = 'OEM File';
     this.header = oem.header;
 
-    // Extract NORAD_ID from COMMENT lines if present (search all data blocks)
+    this.assignNoradIdFromComments_(oem);
+
+    this.intlDes = oem.dataBlocks[0]?.metadata.OBJECT_ID ?? '';
+
+    // Extract USER_DEFINED_ metadata (CCSDS 502.0-B-3 Section 7.5.1)
+    this.applyUserDefinedMetadata_(oem.dataBlocks[0]?.metadata.USER_DEFINED);
+
+    EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
+      this.removeFullOrbitPath();
+      this.removeOrbitHistory();
+    });
+  }
+
+  /** Extract NORAD_ID from COMMENT lines if present (search all data blocks). */
+  private assignNoradIdFromComments_(oem: ParsedOem): void {
     const allComments = [...(oem.header.COMMENT ?? []), ...oem.dataBlocks.flatMap((block) => block.metadata.COMMENT ?? [])];
 
     for (const comment of allComments) {
@@ -281,16 +364,6 @@ export class OemSatellite extends SpaceObject {
         break;
       }
     }
-
-    this.intlDes = oem.dataBlocks[0]?.metadata.OBJECT_ID ?? '';
-
-    // Extract USER_DEFINED_ metadata (CCSDS 502.0-B-3 Section 7.5.1)
-    this.applyUserDefinedMetadata_(oem.dataBlocks[0]?.metadata.USER_DEFINED);
-
-    EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
-      this.removeFullOrbitPath();
-      this.removeOrbitHistory();
-    });
   }
 
   /**
@@ -346,27 +419,9 @@ export class OemSatellite extends SpaceObject {
       return;
     }
 
-    this.country = ud.COUNTRY ?? '';
-    this.launchSite = ud.LAUNCH_SITE ?? '';
-    this.launchPad = ud.LAUNCH_PAD ?? '';
-    this.launchVehicle = ud.LAUNCH_VEHICLE ?? '';
-    this.configuration = ud.CONFIGURATION ?? '';
-    this.mission = ud.MISSION ?? '';
-    this.purpose = ud.PURPOSE ?? '';
-    this.owner = ud.USER ?? '';
-    this.manufacturer = ud.CONTRACTOR ?? '';
-    this.bus = ud.BUS ?? '';
-    this.launchMass = ud.LAUNCH_MASS ?? '';
-    this.dryMass = ud.DRY_MASS ?? '';
-    this.lifetime = ud.LIFETIME ?? '';
-    this.power = ud.POWER ?? '';
-    this.payload = ud.PAYLOAD ?? '';
-    this.equipment = ud.EQUIPMENT ?? '';
-    this.motor = ud.MOTOR ?? '';
-    this.length = ud.LENGTH ?? '';
-    this.diameter = ud.DIAMETER ?? '';
-    this.span = ud.SPAN ?? '';
-    this.shape = ud.SHAPE ?? '';
+    for (const [field, key] of USER_DEFINED_STRING_FIELDS_) {
+      this[field] = ud[key] ?? '';
+    }
 
     if (ud.OBJECT_TYPE) {
       const typeMap: Record<string, SpaceObjectType> = {
@@ -446,63 +501,7 @@ export class OemSatellite extends SpaceObject {
 
     if (aer.az && aer.el && aer.rng && isInFOV) {
       if (isRiseSetOnly) {
-        const now1 = new Date();
-
-        now1.setTime(Number(now) - 1000);
-        const aerPrevious = this.getRae(now1, sensor);
-        const isInFOVPrevious = aerPrevious ? SatMath.checkIsInView(sensor, aerPrevious) : false;
-        let isRise = false;
-
-        if (!isInFOVPrevious) {
-          isRise = true;
-        }
-
-        now1.setTime(Number(now) + 1000);
-        const aerNext = this.getRae(now1, sensor);
-        const isInFOVNext = aerNext ? SatMath.checkIsInView(sensor, aerNext) : false;
-
-        if (!isMaxElFound && aerNext?.el && aerNext.el < aer.el) {
-          return {
-            time: dateFormat(now, 'isoDateTime', true),
-            rng: aer.rng,
-            az: aer.az,
-            el: aer.el,
-            type: isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL,
-            inView: isInFOV,
-            objName: sensor.objName,
-          };
-        } else if (isRise) {
-          return {
-            time: dateFormat(now, 'isoDateTime', true),
-            rng: aer.rng,
-            az: aer.az,
-            el: aer.el,
-            type: TearrType.RISE,
-            inView: isInFOV,
-            objName: sensor.objName,
-          };
-        }
-
-        if (!isInFOVNext) {
-          return {
-            time: dateFormat(now, 'isoDateTime', true),
-            rng: aer.rng,
-            az: aer.az,
-            el: aer.el,
-            type: !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET,
-            inView: isInFOV,
-            objName: sensor.objName,
-          };
-        }
-
-        return {
-          time: '',
-          rng: null,
-          az: null,
-          el: null,
-          inView: isInFOV,
-          objName: sensor.objName,
-        };
+        return this.getRiseSetTearData_(now, sensor, aer, isInFOV, isMaxElFound);
       }
 
       return {
@@ -525,40 +524,80 @@ export class OemSatellite extends SpaceObject {
     };
   }
 
+  /**
+   * The rise, max elevation or set row for a moment the satellite is in view, or an empty row
+   * when the moment is none of those.
+   */
+  private getRiseSetTearData_(now: Date, sensor: DetailedSensor, aer: RaeVec3<Kilometers, Degrees>, isInFOV: boolean, isMaxElFound: boolean): TearrData {
+    const now1 = new Date();
+
+    now1.setTime(Number(now) - 1000);
+    const aerPrevious = this.getRae(now1, sensor);
+    const isInFOVPrevious = aerPrevious ? SatMath.checkIsInView(sensor, aerPrevious) : false;
+    let isRise = false;
+
+    if (!isInFOVPrevious) {
+      isRise = true;
+    }
+
+    now1.setTime(Number(now) + 1000);
+    const aerNext = this.getRae(now1, sensor);
+    const isInFOVNext = aerNext ? SatMath.checkIsInView(sensor, aerNext) : false;
+    const type = OemSatellite.getRiseSetType_(aer, aerNext, isRise, isInFOVNext, isMaxElFound);
+
+    if (type === null) {
+      return {
+        time: '',
+        rng: null,
+        az: null,
+        el: null,
+        inView: isInFOV,
+        objName: sensor.objName,
+      };
+    }
+
+    return {
+      time: dateFormat(now, 'isoDateTime', true),
+      rng: aer.rng,
+      az: aer.az,
+      el: aer.el,
+      type,
+      inView: isInFOV,
+      objName: sensor.objName,
+    };
+  }
+
+  /** Classify an in-view moment as rise, max elevation, set or a combination; null when it is none. */
+  private static getRiseSetType_(
+    aer: RaeVec3<Kilometers, Degrees>,
+    aerNext: RaeVec3<Kilometers, Degrees> | null,
+    isRise: boolean,
+    isInFOVNext: boolean,
+    isMaxElFound: boolean
+  ): TearrType | null {
+    if (!isMaxElFound && aerNext?.el && aerNext.el < aer.el) {
+      return isRise ? TearrType.RISE_AND_MAX_EL : TearrType.MAX_EL;
+    } else if (isRise) {
+      return TearrType.RISE;
+    }
+
+    if (!isInFOVNext) {
+      return !isMaxElFound ? TearrType.MAX_EL_AND_SET : TearrType.SET;
+    }
+
+    return null;
+  }
+
   updatePosAndVel(simTime: Seconds): [number, number, number, number, number, number] | null {
     if (!this?.OemDataBlocks || this.OemDataBlocks.length === 0) {
       return null;
     }
 
     // Detect ECF mode toggle and regenerate orbit visualizations
-    const currentEcfMode = settingsManager.isOrbitCruncherInEcf;
-
-    if (currentEcfMode !== this.lastEcfMode_) {
-      this.lastEcfMode_ = currentEcfMode;
-      const hadFullPath = !!this.orbitFullPathLine;
-
-      this.removeFullOrbitPath();
-      this.removeOrbitHistory();
-      this.pointsForOrbitPath = null;
-      if (hadFullPath) {
-        this.drawFullOrbitPath();
-      }
-      if (this.isDrawOrbitHistory) {
-        this.drawOrbitHistory();
-      }
-    }
+    this.syncEcfMode_();
 
     if (this.isDrawOrbitHistory) {
-      const stateChanged = this.stateVectorIdx_ !== this.lastHistoryStateVectorIdx_ || this.dataBlockIdx_ !== this.lastHistoryDataBlockIdx_;
-
-      if (stateChanged) {
-        this.lastHistoryStateVectorIdx_ = this.stateVectorIdx_;
-        this.lastHistoryDataBlockIdx_ = this.dataBlockIdx_;
-        this.drawOrbitHistory();
-      } else {
-        // Always update the trailing endpoint so the history line tracks the satellite smoothly
-        this.updateHistoryEndpoint_();
-      }
+      this.refreshOrbitHistory_();
     }
 
     // Update indices for orbit history drawing and segment caching
@@ -574,21 +613,7 @@ export class OemSatellite extends SpaceObject {
 
     const teme = interpolated.toTEME();
 
-    let offsetOrigin = { position: { x: 0, y: 0, z: 0 } };
-
-    if (this.isInertialMoonFrame && this.centerBody === SolarBody.Moon) {
-      offsetOrigin = ServiceLocator.getScene().moons.Moon.getTeme(ServiceLocator.getTimeManager().simulationTimeObj);
-    } else if (this.centerBody === SolarBody.Mars) {
-      const eci = ServiceLocator.getScene().planets.Mars.position;
-
-      offsetOrigin = {
-        position: {
-          x: eci[0],
-          y: eci[1],
-          z: eci[2],
-        },
-      };
-    }
+    const offsetOrigin = this.getOffsetOrigin_(this.isInertialMoonFrame && this.centerBody === SolarBody.Moon);
 
     const posAndVel = [
       teme.position.x + offsetOrigin.position.x,
@@ -604,12 +629,85 @@ export class OemSatellite extends SpaceObject {
     return posAndVel;
   }
 
+  /** Regenerate the orbit lines when the ECF setting differs from the last frame. */
+  private syncEcfMode_(): void {
+    const currentEcfMode = settingsManager.isOrbitCruncherInEcf;
+
+    if (currentEcfMode !== this.lastEcfMode_) {
+      this.lastEcfMode_ = currentEcfMode;
+      this.regenerateOrbitVisualizations_();
+    }
+  }
+
+  /** Redraw the history line when the state vector changed, otherwise just move its endpoint. */
+  private refreshOrbitHistory_(): void {
+    const stateChanged = this.stateVectorIdx_ !== this.lastHistoryStateVectorIdx_ || this.dataBlockIdx_ !== this.lastHistoryDataBlockIdx_;
+
+    if (stateChanged) {
+      this.lastHistoryStateVectorIdx_ = this.stateVectorIdx_;
+      this.lastHistoryDataBlockIdx_ = this.dataBlockIdx_;
+      this.drawOrbitHistory();
+    } else {
+      // Always update the trailing endpoint so the history line tracks the satellite smoothly
+      this.updateHistoryEndpoint_();
+    }
+  }
+
+  /** Rebuild the full orbit path and history lines after the ECF mode toggled. */
+  private regenerateOrbitVisualizations_(): void {
+    const hadFullPath = !!this.orbitFullPathLine;
+
+    this.removeFullOrbitPath();
+    this.removeOrbitHistory();
+    this.pointsForOrbitPath = null;
+    if (hadFullPath) {
+      this.drawFullOrbitPath();
+    }
+    if (this.isDrawOrbitHistory) {
+      this.drawOrbitHistory();
+    }
+  }
+
+  /**
+   * Origin the ephemeris is offset by: the Moon when requested, Mars for Mars-centered
+   * ephemerides, otherwise zero.
+   */
+  private getOffsetOrigin_(isMoonOffset: boolean): { position: { x: number; y: number; z: number } } {
+    let offsetOrigin = { position: { x: 0, y: 0, z: 0 } };
+
+    if (isMoonOffset) {
+      offsetOrigin = ServiceLocator.getScene().moons.Moon.getTeme(ServiceLocator.getTimeManager().simulationTimeObj);
+    } else if (this.centerBody === SolarBody.Mars) {
+      const eci = ServiceLocator.getScene().planets.Mars.position;
+
+      offsetOrigin = {
+        position: {
+          x: eci[0],
+          y: eci[1],
+          z: eci[2],
+        },
+      };
+    }
+
+    return offsetOrigin;
+  }
+
   private findStateVectorTime_(simTime: number): void {
     // Start from last known position (cache optimization)
     const startBlock = this.dataBlockIdx ?? 0;
     const startVector = this.stateVectorIdx ?? 0;
 
     // First check if we're still in the same vector range (common case for sequential access)
+    if (this.isInCachedVectorRange_(simTime, startBlock, startVector)) {
+      // Still in same position, no search needed
+      return;
+    }
+
+    this.searchStateVector_(simTime, startBlock, startVector);
+  }
+
+  /** True when simTime still falls inside the cached state vector's interval. */
+  private isInCachedVectorRange_(simTime: number, startBlock: number, startVector: number): boolean {
     if (startBlock < this.OemDataBlocks.length) {
       const vectors = this.OemDataBlocks[startBlock].ephemeris;
 
@@ -617,13 +715,15 @@ export class OemSatellite extends SpaceObject {
         const currentTime = vectors[startVector].epoch.posix;
         const nextTime = vectors[startVector + 1]?.epoch.posix ?? Infinity;
 
-        if (currentTime <= simTime && nextTime > simTime) {
-          // Still in same position, no search needed
-          return;
-        }
+        return currentTime <= simTime && nextTime > simTime;
       }
     }
 
+    return false;
+  }
+
+  /** Locate the data block and state vector that bracket simTime and cache their indices. */
+  private searchStateVector_(simTime: number, startBlock: number, startVector: number): void {
     // Determine search direction and range based on whether time moved forward or backward
     let searchStart = 0;
     let searchEnd = this.OemDataBlocks.length;
@@ -645,53 +745,84 @@ export class OemSatellite extends SpaceObject {
 
     // Search through the determined range
     for (let i = searchStart; i < searchEnd; i++) {
-      const vectors = this.OemDataBlocks[i].ephemeris;
-
-      // Skip this block if simTime is before it starts
-      if (simTime < vectors[0].epoch.posix) {
-        continue;
-      }
-
-      // Skip this block if simTime is after it ends (unless it's the last block)
-      if (i < this.OemDataBlocks.length - 1 && simTime >= vectors[vectors.length - 1].epoch.posix) {
-        continue;
-      }
-
-      // Binary search within this block
-      let left = 0;
-      let right = vectors.length - 1;
-
-      // Optimize starting position for forward time progression in same block
-      if (i === startBlock && simTime >= vectors[startVector]?.epoch.posix) {
-        left = startVector;
-      }
-
-      while (left <= right) {
-        const mid = Math.floor((left + right) / 2);
-        const currentTime = vectors[mid].epoch.posix;
-        const nextTime = vectors[mid + 1]?.epoch.posix ?? Infinity;
-
-        if (currentTime <= simTime && nextTime > simTime) {
-          // Found the correct interval
-          this.dataBlockIdx = i;
-          this.stateVectorIdx = mid;
-
-          return;
-        } else if (currentTime > simTime) {
-          right = mid - 1;
-        } else {
-          left = mid + 1;
-        }
-      }
-
-      // Handle last vector in last block
-      if (i === this.OemDataBlocks.length - 1 && simTime >= vectors[vectors.length - 1].epoch.posix) {
-        this.dataBlockIdx = i;
-        this.stateVectorIdx = vectors.length - 1;
-
+      if (this.searchBlockForStateVector_(i, simTime, startBlock, startVector)) {
         return;
       }
     }
+  }
+
+  /** True when simTime is before block i starts, or after it ends (the last block is never skipped for the latter). */
+  private isBlockSkipped_(i: number, simTime: number): boolean {
+    const vectors = this.OemDataBlocks[i].ephemeris;
+
+    // Skip this block if simTime is before it starts
+    if (simTime < vectors[0].epoch.posix) {
+      return true;
+    }
+
+    // Skip this block if simTime is after it ends (unless it's the last block)
+    return i < this.OemDataBlocks.length - 1 && simTime >= vectors[vectors.length - 1].epoch.posix;
+  }
+
+  /** Search one block for the interval holding simTime. Returns true when the indices were set. */
+  private searchBlockForStateVector_(i: number, simTime: number, startBlock: number, startVector: number): boolean {
+    const vectors = this.OemDataBlocks[i].ephemeris;
+
+    if (this.isBlockSkipped_(i, simTime)) {
+      return false;
+    }
+
+    const left = OemSatellite.searchStartIndex_(vectors, simTime, i === startBlock, startVector);
+    const found = OemSatellite.binarySearchInterval_(vectors, simTime, left);
+
+    if (found !== -1) {
+      // Found the correct interval
+      this.dataBlockIdx = i;
+      this.stateVectorIdx = found;
+
+      return true;
+    }
+
+    return this.pinToLastVector_(i, simTime, vectors);
+  }
+
+  /** Handle last vector in last block: pin the indices there once simTime is at or past its epoch. */
+  private pinToLastVector_(i: number, simTime: number, vectors: OemDataBlock['ephemeris']): boolean {
+    if (i === this.OemDataBlocks.length - 1 && simTime >= vectors[vectors.length - 1].epoch.posix) {
+      this.dataBlockIdx = i;
+      this.stateVectorIdx = vectors.length - 1;
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /** Optimize starting position for forward time progression in the cached block. */
+  private static searchStartIndex_(vectors: OemDataBlock['ephemeris'], simTime: number, isCachedBlock: boolean, startVector: number): number {
+    return isCachedBlock && simTime >= vectors[startVector]?.epoch.posix ? startVector : 0;
+  }
+
+  /** Binary search for the index whose interval [epoch, next epoch) holds simTime, or -1. */
+  private static binarySearchInterval_(vectors: OemDataBlock['ephemeris'], simTime: number, start: number): number {
+    let left = start;
+    let right = vectors.length - 1;
+
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      const currentTime = vectors[mid].epoch.posix;
+      const nextTime = vectors[mid + 1]?.epoch.posix ?? Infinity;
+
+      if (currentTime <= simTime && nextTime > simTime) {
+        return mid;
+      } else if (currentTime > simTime) {
+        right = mid - 1;
+      } else {
+        left = mid + 1;
+      }
+    }
+
+    return -1;
   }
 
   getOrbitPath(): Float32Array {
@@ -776,45 +907,8 @@ export class OemSatellite extends SpaceObject {
     return spanCount;
   }
 
-  private getSegmentsFromCache_() {
-    if (!this.orbitFullPathCache_) {
-      throw new Error('Orbit full path cache is not available.');
-    }
-
-    let offsetOrigin = { position: { x: 0, y: 0, z: 0 } };
-
-    if (this.isInertialMoonFrame) {
-      offsetOrigin = ServiceLocator.getScene().moons.Moon.getTeme(ServiceLocator.getTimeManager().simulationTimeObj);
-    } else if (this.centerBody === SolarBody.Mars) {
-      const eci = ServiceLocator.getScene().planets.Mars.position;
-
-      offsetOrigin = {
-        position: {
-          x: eci[0],
-          y: eci[1],
-          z: eci[2],
-        },
-      };
-    }
-
-    // Match orbit cruncher: output ECEF when ECF mode is on (Earth only)
-    const isEcf = settingsManager.isOrbitCruncherInEcf && this.centerBody === SolarBody.Earth;
-
-    const currentIndex = this.computeGlobalIndex_();
-    const totalPoints = Math.floor(this.orbitFullPathCache_.length / 4);
-
-    // Compute the span of data points to display (one orbital period or remaining data).
-    const spanCount = this.computeOrbitSpan_(currentIndex, totalPoints);
-
-    // Clamp span to available data so we never index past the end.
-    const lastValidIndex = Math.min(currentIndex + spanCount, totalPoints - 1);
-    const actualSpan = lastValidIndex - currentIndex;
-
-    // +1 for the interpolated current position as the first point
-    const outputCount = actualSpan + 1;
-    const pointsOut = new Float32Array(outputCount * 4);
-
-    // First point is always the current interpolated position
+  /** The interpolated current position, relative to the offset origin off Earth and in ECEF when requested. */
+  private getCurrentPositionAnchor_(offsetOrigin: { position: { x: number; y: number; z: number } }, isEcf: boolean): [number, number, number] {
     let px: number = this.position.x;
     let py: number = this.position.y;
     let pz: number = this.position.z;
@@ -834,6 +928,72 @@ export class OemSatellite extends SpaceObject {
       pz = ecef.z;
     }
 
+    return [px, py, pz];
+  }
+
+  /** One raw ephemeris point of the orbit path, corrected for a moving Moon origin and in ECEF when requested. */
+  private getOffsetPathPoint_(idx: number, offsetOrigin: { position: { x: number; y: number; z: number } }, isEcf: boolean): { x: number; y: number; z: number } {
+    let deltaOffsetPos = { x: 0, y: 0, z: 0 };
+
+    if (this.isInertialMoonFrame) {
+      if (!this.moonPositionCache_[idx]) {
+        this.moonPositionCache_[idx] = ServiceLocator.getScene().moons.Moon.getTeme(new Date(this.epochCache_![idx]));
+      }
+
+      const newOffsetPos = this.moonPositionCache_[idx];
+
+      deltaOffsetPos = {
+        x: newOffsetPos.position.x - offsetOrigin.position.x,
+        y: newOffsetPos.position.y - offsetOrigin.position.y,
+        z: newOffsetPos.position.z - offsetOrigin.position.z,
+      };
+    }
+
+    let x = this.orbitFullPathCache_![idx * 4] - deltaOffsetPos.x;
+    let y = this.orbitFullPathCache_![idx * 4 + 1] - deltaOffsetPos.y;
+    let z = this.orbitFullPathCache_![idx * 4 + 2] - deltaOffsetPos.z;
+
+    // Convert TEME→ECEF if in ECF mode (matching orbit cruncher approach)
+    if (isEcf) {
+      const epochMs = this.epochCache_![idx];
+      const { gmst } = calcGmst(new Date(epochMs));
+      const ecef = eci2ecef({ x, y, z } as TemeVec3, gmst);
+
+      x = ecef.x;
+      y = ecef.y;
+      z = ecef.z;
+    }
+
+    return { x, y, z };
+  }
+
+  private getSegmentsFromCache_() {
+    if (!this.orbitFullPathCache_) {
+      throw new Error('Orbit full path cache is not available.');
+    }
+
+    const offsetOrigin = this.getOffsetOrigin_(this.isInertialMoonFrame);
+
+    // Match orbit cruncher: output ECEF when ECF mode is on (Earth only)
+    const isEcf = settingsManager.isOrbitCruncherInEcf && this.centerBody === SolarBody.Earth;
+
+    const currentIndex = this.computeGlobalIndex_();
+    const totalPoints = Math.floor(this.orbitFullPathCache_.length / 4);
+
+    // Compute the span of data points to display (one orbital period or remaining data).
+    const spanCount = this.computeOrbitSpan_(currentIndex, totalPoints);
+
+    // Clamp span to available data so we never index past the end.
+    const lastValidIndex = Math.min(currentIndex + spanCount, totalPoints - 1);
+    const actualSpan = lastValidIndex - currentIndex;
+
+    // +1 for the interpolated current position as the first point
+    const outputCount = actualSpan + 1;
+    const pointsOut = new Float32Array(outputCount * 4);
+
+    // First point is always the current interpolated position
+    const [px, py, pz] = this.getCurrentPositionAnchor_(offsetOrigin, isEcf);
+
     // The interpolated current position doubles as the float64 anchor: every
     // vertex is stored relative to it (float64 subtraction BEFORE the float32
     // write) so full orbital magnitudes never hit float32 - see
@@ -850,36 +1010,7 @@ export class OemSatellite extends SpaceObject {
       const idx = currentIndex + i;
 
       if (idx < totalPoints) {
-        let deltaOffsetPos = { x: 0, y: 0, z: 0 };
-
-        if (this.isInertialMoonFrame) {
-          if (!this.moonPositionCache_[idx]) {
-            this.moonPositionCache_[idx] = ServiceLocator.getScene().moons.Moon.getTeme(new Date(this.epochCache_![idx]));
-          }
-
-          const newOffsetPos = this.moonPositionCache_[idx];
-
-          deltaOffsetPos = {
-            x: newOffsetPos.position.x - offsetOrigin.position.x,
-            y: newOffsetPos.position.y - offsetOrigin.position.y,
-            z: newOffsetPos.position.z - offsetOrigin.position.z,
-          };
-        }
-
-        let x = this.orbitFullPathCache_[idx * 4] - deltaOffsetPos.x;
-        let y = this.orbitFullPathCache_[idx * 4 + 1] - deltaOffsetPos.y;
-        let z = this.orbitFullPathCache_[idx * 4 + 2] - deltaOffsetPos.z;
-
-        // Convert TEME→ECEF if in ECF mode (matching orbit cruncher approach)
-        if (isEcf) {
-          const epochMs = this.epochCache_![idx];
-          const { gmst } = calcGmst(new Date(epochMs));
-          const ecef = eci2ecef({ x, y, z } as TemeVec3, gmst);
-
-          x = ecef.x;
-          y = ecef.y;
-          z = ecef.z;
-        }
+        const { x, y, z } = this.getOffsetPathPoint_(idx, offsetOrigin, isEcf);
 
         pointsOut[i * 4] = x - px;
         pointsOut[i * 4 + 1] = y - py;
@@ -912,6 +1043,19 @@ export class OemSatellite extends SpaceObject {
     }
 
     const isEcf = settingsManager.isOrbitCruncherInEcf && this.centerBody === SolarBody.Earth;
+    let writeIdx = this.fillHistoryBuffer_(cache, dataPointCount, isEcf);
+
+    // Append the interpolated current position as an extra trailing point
+    this.writeCurrentPositionToBuffer_(writeIdx, isEcf);
+    writeIdx += 4;
+
+    this.historyPointCount_ = totalPoints;
+
+    this.updateOrCreateHistoryLine_(totalPoints, writeIdx);
+  }
+
+  /** Copy the cached path points into the history buffer (ECEF when requested). Returns the next write offset. */
+  private fillHistoryBuffer_(cache: Float32Array, dataPointCount: number, isEcf: boolean): number {
     let writeIdx = 0;
 
     for (let i = 0; i < dataPointCount; i++) {
@@ -929,28 +1073,27 @@ export class OemSatellite extends SpaceObject {
         z = ecef.z;
       }
 
-      this.historyBuffer_[writeIdx] = x;
-      this.historyBuffer_[writeIdx + 1] = y;
-      this.historyBuffer_[writeIdx + 2] = z;
-      this.historyBuffer_[writeIdx + 3] = 1.0;
+      this.historyBuffer_![writeIdx] = x;
+      this.historyBuffer_![writeIdx + 1] = y;
+      this.historyBuffer_![writeIdx + 2] = z;
+      this.historyBuffer_![writeIdx + 3] = 1.0;
       writeIdx += 4;
     }
 
-    // Append the interpolated current position as an extra trailing point
-    this.writeCurrentPositionToBuffer_(writeIdx, isEcf);
-    writeIdx += 4;
+    return writeIdx;
+  }
 
-    this.historyPointCount_ = totalPoints;
-
+  /** Push the history buffer to the existing history line, or create the line on first use. */
+  private updateOrCreateHistoryLine_(totalPoints: number, writeIdx: number): void {
     if (this.orbitHistoryLine) {
-      this.orbitHistoryLine.updateData(this.historyBuffer_.subarray(0, writeIdx), totalPoints);
+      this.orbitHistoryLine.updateData(this.historyBuffer_!.subarray(0, writeIdx), totalPoints);
     } else {
       const tempPoints: [number, number, number][] = [];
 
       for (let i = 0; i < totalPoints; i++) {
         const idx = i * 4;
 
-        tempPoints.push([this.historyBuffer_[idx], this.historyBuffer_[idx + 1], this.historyBuffer_[idx + 2]]);
+        tempPoints.push([this.historyBuffer_![idx], this.historyBuffer_![idx + 1], this.historyBuffer_![idx + 2]]);
       }
       this.orbitHistoryLine = ServiceLocator.getLineManager().createOrbitPath(tempPoints, this.orbitColor ?? LineColors.GREEN, SolarBody.Earth);
     }

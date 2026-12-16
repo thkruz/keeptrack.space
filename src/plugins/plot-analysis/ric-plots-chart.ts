@@ -77,6 +77,47 @@ const TITLE_LAYOUT = [
   { left: '57%', top: '49%' },
 ];
 
+/** One tooltip line per series value; series without a numeric value at the cursor are skipped. */
+const buildTooltipRow = (p: unknown, labels: RicChartLabels): string => {
+  const point = p as { color?: string; seriesName?: string; value?: number[] };
+  const val = point.value?.[1];
+
+  if (typeof val !== 'number') {
+    return '';
+  }
+
+  return `
+              <div style="display: flex; align-items: center; margin-top: 2px;">
+                <div style="width: 10px; height: 10px; background-color: ${point.color};
+                  border-radius: 50%; margin-right: 5px;"></div>
+                <span>${point.seriesName}: <b>${val.toFixed(2)} ${labels.unitKm}</b></span>
+              </div>`;
+};
+
+/** Relative speed line for the hovered sample, empty when the sample carries no finite speed. */
+const buildRelSpeedRow = (sample: RicPoint | undefined, labels: RicChartLabels): string =>
+  labels.relSpeed && typeof sample?.relSpeed === 'number' && Number.isFinite(sample.relSpeed)
+    ? `<div style="margin-top: 4px;">${labels.relSpeed}: <b>${sample.relSpeed.toFixed(3)} ${labels.unitKmS ?? 'km/s'}</b></div>`
+    : '';
+
+const buildRicTooltipFormatter =
+  (points: RicPoint[], labels: RicChartLabels) =>
+  (params: unknown): string => {
+    const arr = Array.isArray(params) ? params : [params];
+    const first = arr[0] as { axisValue?: number; dataIndex?: number };
+    const time = typeof first?.axisValue === 'number' ? first.axisValue.toFixed(1) : '';
+    const sample = typeof first?.dataIndex === 'number' ? points[first.dataIndex] : undefined;
+    const relSpeedRow = buildRelSpeedRow(sample, labels);
+    const rows = arr.map((p) => buildTooltipRow(p, labels)).join('');
+
+    return `
+          <div style="text-align: left;">
+            <div><b>${time} ${labels.unitMin}</b></div>
+            ${rows}
+            ${relSpeedRow}
+          </div>`;
+  };
+
 /** Builds the echarts option for the 2D RIC plots. */
 export const buildRicChartOption = (points: RicPoint[], labels: RicChartLabels): echarts.EChartsOption => {
   const isEmpty = points.length === 0;
@@ -110,40 +151,7 @@ export const buildRicChartOption = (points: RicPoint[], labels: RicChartLabels):
     },
     tooltip: {
       trigger: 'axis',
-      formatter: (params) => {
-        const arr = Array.isArray(params) ? params : [params];
-        const first = arr[0] as { axisValue?: number; dataIndex?: number };
-        const time = typeof first?.axisValue === 'number' ? first.axisValue.toFixed(1) : '';
-        const sample = typeof first?.dataIndex === 'number' ? points[first.dataIndex] : undefined;
-        const relSpeedRow =
-          labels.relSpeed && typeof sample?.relSpeed === 'number' && Number.isFinite(sample.relSpeed)
-            ? `<div style="margin-top: 4px;">${labels.relSpeed}: <b>${sample.relSpeed.toFixed(3)} ${labels.unitKmS ?? 'km/s'}</b></div>`
-            : '';
-        const rows = arr
-          .map((p) => {
-            const point = p as { color?: string; seriesName?: string; value?: number[] };
-            const val = point.value?.[1];
-
-            if (typeof val !== 'number') {
-              return '';
-            }
-
-            return `
-              <div style="display: flex; align-items: center; margin-top: 2px;">
-                <div style="width: 10px; height: 10px; background-color: ${point.color};
-                  border-radius: 50%; margin-right: 5px;"></div>
-                <span>${point.seriesName}: <b>${val.toFixed(2)} ${labels.unitKm}</b></span>
-              </div>`;
-          })
-          .join('');
-
-        return `
-          <div style="text-align: left;">
-            <div><b>${time} ${labels.unitMin}</b></div>
-            ${rows}
-            ${relSpeedRow}
-          </div>`;
-      },
+      formatter: buildRicTooltipFormatter(points, labels),
     },
     grid: GRID_LAYOUT,
     xAxis: PANELS.map((_, idx) => ({

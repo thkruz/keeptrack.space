@@ -33,7 +33,7 @@
 
 #calculator-menu .calc-velocity-row label {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--kt-text-strong) 50%, transparent);
 }
 
 #calculator-menu .calc-velocity-row [type='checkbox'] + span:not(.lever) {
@@ -48,7 +48,7 @@
   margin-top: 8px;
   font-size: 11px;
   font-family: 'Consolas', 'Courier New', monospace;
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--kt-text-strong) 55%, transparent);
   word-break: break-all;
 }
 
@@ -62,7 +62,7 @@
 
 #calculator-menu .calc-output-label {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--kt-text-strong) 50%, transparent);
   text-align: right;
   padding-right: 8px;
 }
@@ -70,7 +70,7 @@
 #calculator-menu .calc-output-value {
   font-size: 12px;
   font-family: 'Consolas', 'Courier New', monospace;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-primary, #fff);
   word-break: break-all;
   cursor: pointer;
   user-select: all;

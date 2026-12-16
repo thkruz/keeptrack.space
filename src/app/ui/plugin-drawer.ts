@@ -2,13 +2,14 @@ import { SoundNames } from '@app/engine/audio/sounds';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SHORTCUT_HINT_ATTR, tooltipWithShortcut } from '@app/engine/core/shortcut-hints';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isKeyboardFocusableTarget } from '@app/engine/input/input-manager/keyboard-native-target';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
 import appsPng from '@public/img/icons/apps.png';
@@ -51,6 +52,10 @@ import {
   updatePhoneLinkState,
 } from './plugin-drawer-helpers';
 import './plugin-drawer.css';
+import { escapeHtml } from '@app/engine/utils/escape-html';
+
+/** Rect of the visible satellite info box, in viewport px. */
+type FooterInfoBox = { left: number; top: number; right: number };
 
 export class PluginDrawer {
   private isOpen_ = false;
@@ -79,6 +84,8 @@ export class PluginDrawer {
    * click only "expanded the drawer". With the delay, an aimed click activates the icon it was
    * aimed at, and resting on the rail still expands it to show labels.
    */
+  /** Body class mirroring the drawer rail-mode class, so CSS does not need a root-level :has(). */
+  static readonly RAIL_BODY_CLASS = 'kt-drawer-rail';
   private static readonly RAIL_HOVER_INTENT_MS = 150;
   /** A press older than this is not used to resolve a click. */
   private static readonly PRESS_MEMORY_MS = 1000;
@@ -228,7 +235,7 @@ export class PluginDrawer {
       logoEl.href = 'https://keeptrack.space';
       logoEl.target = '_blank';
       logoEl.rel = 'noopener noreferrer';
-      logoEl.innerHTML = `<img src="${settingsManager.navBarLogoUrl}" alt="KeepTrack" />`;
+      logoEl.innerHTML = `<img src="${escapeHtml(settingsManager.navBarLogoUrl)}" alt="KeepTrack" />`;
     }
 
     const navWrapper = getEl('nav-wrapper', true);
@@ -423,6 +430,18 @@ export class PluginDrawer {
   }
 
   private wireEventListeners_(): void {
+    this.wireDrawerContentListeners_();
+    this.wireUtilityFooterListeners_();
+    this.wireSearchTrigger_();
+    this.wireAppLauncher_();
+    this.wirePhoneLink_();
+    this.wireRailToggle_();
+    this.wireRailHoverExpansion_();
+    this.wireDrawerButtons_();
+    this.wireKeyboardShortcuts_();
+  }
+
+  private wireDrawerContentListeners_(): void {
     const drawerContent = getEl('drawer-content', true);
 
     if (drawerContent) {
@@ -435,59 +454,7 @@ export class PluginDrawer {
       });
 
       drawerContent.addEventListener('click', (evt: Event) => {
-        const itemEl = (evt.target as HTMLElement).closest<HTMLElement>('.drawer-item') ?? this.consumePressedItem_();
-
-        this.pressedItem_ = null;
-
-        if (!itemEl) {
-          return;
-        }
-
-        const pluginId = drawerItemPluginId(itemEl);
-        const topMenuId = itemEl.dataset.topMenuId;
-
-        // Signed out: a gated row stays clickable and names the feature in a sign-in prompt.
-        if (isSignedOutGatedRow(itemEl)) {
-          this.showSignInPromptFor_(itemEl);
-
-          return;
-        }
-
-        // A disabled item should explain itself rather than silently ignore the
-        // click. Shake it for feedback. A plugin with a reason for its disabled
-        // state (getDisabledReason, e.g. "add satellites to the watchlist") toasts
-        // it here; otherwise forward the click so the plugin's onBottomIconClick
-        // can explain. The base handler's isIconDisabled guard keeps the side
-        // menu from opening; the drawer stays open so the hint is visible.
-        if (itemEl.classList.contains('disabled')) {
-          shake(itemEl);
-          if (pluginId && !explainDisabledPluginReason(pluginId)) {
-            EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
-          }
-
-          return;
-        }
-
-        if (pluginId) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-          this.trackRecentPlugin_(pluginId);
-          // Collapse rail-hover so the side menu underneath is visible
-          this.drawerEl_?.classList.remove('rail-hover');
-          // Close drawer first so the side menu can animate cleanly
-          this.close();
-          // Small delay to let the drawer close before emitting the event
-          setTimeout(() => {
-            EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
-          }, 100);
-        } else if (topMenuId) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-          const btnEl = getEl(`${topMenuId}-btn`, true);
-
-          btnEl?.click();
-          // Collapse rail-hover so the side menu underneath is visible
-          this.drawerEl_?.classList.remove('rail-hover');
-          this.close();
-        }
+        this.onDrawerContentClick_(evt);
       });
 
       // Keyboard activation (Enter/Space) for drawer items
@@ -504,54 +471,75 @@ export class PluginDrawer {
         itemEl.click();
       });
     }
+  }
 
+  private onDrawerContentClick_(evt: Event): void {
+    const itemEl = (evt.target as HTMLElement).closest<HTMLElement>('.drawer-item') ?? this.consumePressedItem_();
+
+    this.pressedItem_ = null;
+
+    if (!itemEl) {
+      return;
+    }
+
+    const pluginId = drawerItemPluginId(itemEl);
+    const topMenuId = itemEl.dataset.topMenuId;
+
+    // Signed out: a gated row stays clickable and names the feature in a sign-in prompt.
+    if (isSignedOutGatedRow(itemEl)) {
+      this.showSignInPromptFor_(itemEl);
+
+      return;
+    }
+
+    // A disabled item should explain itself rather than silently ignore the
+    // click. Shake it for feedback. A plugin with a reason for its disabled
+    // state (getDisabledReason, e.g. "add satellites to the watchlist") toasts
+    // it here; otherwise forward the click so the plugin's onBottomIconClick
+    // can explain. The base handler's isIconDisabled guard keeps the side
+    // menu from opening; the drawer stays open so the hint is visible.
+    if (itemEl.classList.contains('disabled')) {
+      shake(itemEl);
+      if (pluginId && !explainDisabledPluginReason(pluginId)) {
+        EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
+      }
+
+      return;
+    }
+
+    this.activateDrawerItem_(pluginId, topMenuId);
+  }
+
+  private activateDrawerItem_(pluginId: string | undefined, topMenuId: string | undefined): void {
+    if (pluginId) {
+      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      this.trackRecentPlugin_(pluginId);
+      // Collapse rail-hover so the side menu underneath is visible
+      this.drawerEl_?.classList.remove('rail-hover');
+      // Close drawer first so the side menu can animate cleanly
+      this.close();
+      // Small delay to let the drawer close before emitting the event
+      setTimeout(() => {
+        EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
+      }, 100);
+    } else if (topMenuId) {
+      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      const btnEl = getEl(`${topMenuId}-btn`, true);
+
+      btnEl?.click();
+      // Collapse rail-hover so the side menu underneath is visible
+      this.drawerEl_?.classList.remove('rail-hover');
+      this.close();
+    }
+  }
+
+  private wireUtilityFooterListeners_(): void {
     // Utility footer click handler
     const utilityFooter = getEl('drawer-utility-footer', true);
 
     if (utilityFooter) {
       utilityFooter.addEventListener('click', (evt: Event) => {
-        // On mobile, first tap expands the footer; subsequent taps act on icons
-        if (this.isMobileMode_ && !utilityFooter.classList.contains('expanded')) {
-          utilityFooter.classList.add('expanded');
-
-          return;
-        }
-
-        const iconEl = (evt.target as HTMLElement).closest('.drawer-utility-icon') as HTMLElement | null;
-
-        if (!iconEl || iconEl.classList.contains('disabled')) {
-          return;
-        }
-
-        if (isSignedOutGatedRow(iconEl)) {
-          this.showSignInPromptFor_(iconEl);
-
-          return;
-        }
-
-        // A disabled icon stays clickable so it can explain itself ("Select a
-        // satellite first!") without running the action.
-        if (iconEl.classList.contains('bmenu-item-disabled')) {
-          explainDisabledUtilityIcon(iconEl);
-
-          return;
-        }
-
-        const pluginId = iconEl.dataset.pluginId;
-        const topMenuId = iconEl.dataset.topMenuId;
-
-        if (pluginId) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-          EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
-        } else if (topMenuId) {
-          ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
-          const btnEl = getEl(topMenuId, true);
-
-          btnEl?.click();
-          // The nav-button observer mirrors the real state; this keeps it
-          // synchronous for handlers that change the nav button immediately.
-          this.syncUtilityFooterState_();
-        }
+        this.onUtilityFooterClick_(evt, utilityFooter);
       });
 
       // On mobile, collapse utility footer when tapping outside it.
@@ -567,7 +555,67 @@ export class PluginDrawer {
         document.addEventListener('click', collapseIfOutside);
       }
     }
+  }
 
+  private onUtilityFooterClick_(evt: Event, utilityFooter: HTMLElement): void {
+    // On mobile, first tap expands the footer; subsequent taps act on icons
+    if (this.isMobileMode_ && !utilityFooter.classList.contains('expanded')) {
+      utilityFooter.classList.add('expanded');
+
+      return;
+    }
+
+    const iconEl = (evt.target as HTMLElement).closest('.drawer-utility-icon') as HTMLElement | null;
+
+    if (!iconEl || iconEl.classList.contains('disabled')) {
+      return;
+    }
+
+    if (this.isUtilityIconBlocked_(iconEl)) {
+      return;
+    }
+
+    this.runUtilityIconAction_(iconEl);
+  }
+
+  /** @returns true when the click was consumed by the sign-in prompt or the disabled explanation */
+  private isUtilityIconBlocked_(iconEl: HTMLElement): boolean {
+    if (isSignedOutGatedRow(iconEl)) {
+      this.showSignInPromptFor_(iconEl);
+
+      return true;
+    }
+
+    // A disabled icon stays clickable so it can explain itself ("Select a
+    // satellite first!") without running the action.
+    if (iconEl.classList.contains('bmenu-item-disabled')) {
+      explainDisabledUtilityIcon(iconEl);
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private runUtilityIconAction_(iconEl: HTMLElement): void {
+    const pluginId = iconEl.dataset.pluginId;
+    const topMenuId = iconEl.dataset.topMenuId;
+
+    if (pluginId) {
+      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, pluginId);
+    } else if (topMenuId) {
+      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      const btnEl = getEl(topMenuId, true);
+
+      btnEl?.click();
+      // The nav-button observer mirrors the real state; this keeps it
+      // synchronous for handlers that change the nav button immediately.
+      this.syncUtilityFooterState_();
+    }
+  }
+
+  private wireSearchTrigger_(): void {
     // Search trigger — opens command palette
     const searchTrigger = getEl('drawer-search-trigger', true);
 
@@ -582,7 +630,9 @@ export class PluginDrawer {
         }
       });
     }
+  }
 
+  private wireAppLauncher_(): void {
     // App launcher trigger — opens the Launchpad grid
     const appLauncher = getEl('drawer-app-launcher', true);
 
@@ -598,7 +648,9 @@ export class PluginDrawer {
         }
       });
     }
+  }
 
+  private wirePhoneLink_(): void {
     // Phone Link trigger — opens the CompanionLinkPlugin side menu
     const phoneLink = getEl('drawer-phone-link', true);
 
@@ -624,7 +676,9 @@ export class PluginDrawer {
         }
       });
     }
+  }
 
+  private wireRailToggle_(): void {
     // Rail toggle button
     const railToggle = getEl('drawer-rail-toggle', true);
 
@@ -634,22 +688,15 @@ export class PluginDrawer {
         this.toggleRailMode();
       });
     }
+  }
 
+  private wireRailHoverExpansion_(): void {
     // Rail hover expansion — entire drawer triggers expand except the toggle button
     if (!this.isMobileMode_ && this.drawerEl_) {
       const drawer = this.drawerEl_;
 
       drawer.addEventListener('mouseenter', () => {
-        if (!drawer.classList.contains('rail-mode') || drawer.classList.contains('rail-hover')) {
-          return;
-        }
-        this.cancelRailHoverTimer_();
-        this.railHoverTimer_ = window.setTimeout(() => {
-          this.railHoverTimer_ = -1;
-          if (drawer.classList.contains('rail-mode')) {
-            drawer.classList.add('rail-hover');
-          }
-        }, PluginDrawer.RAIL_HOVER_INTENT_MS);
+        this.onRailMouseEnter_(drawer);
       });
       // Any press inside the rail (drawer items, the account row, the status footer) cancels a
       // pending hover-expansion so the row under the cursor cannot reflow before mouseup.
@@ -673,7 +720,22 @@ export class PluginDrawer {
         });
       }
     }
+  }
 
+  private onRailMouseEnter_(drawer: HTMLElement): void {
+    if (!drawer.classList.contains('rail-mode') || drawer.classList.contains('rail-hover')) {
+      return;
+    }
+    this.cancelRailHoverTimer_();
+    this.railHoverTimer_ = window.setTimeout(() => {
+      this.railHoverTimer_ = -1;
+      if (drawer.classList.contains('rail-mode')) {
+        drawer.classList.add('rail-hover');
+      }
+    }, PluginDrawer.RAIL_HOVER_INTENT_MS);
+  }
+
+  private wireDrawerButtons_(): void {
     // Hamburger button
     this.hamburgerEl_?.addEventListener('click', () => {
       ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
@@ -689,7 +751,9 @@ export class PluginDrawer {
     this.overlayEl_?.addEventListener('click', () => {
       this.close();
     });
+  }
 
+  private wireKeyboardShortcuts_(): void {
     // Documented only: Tab is handled below on the raw event so it can
     // preventDefault before the browser moves focus.
     KeyboardShortcutRegistry.registerInfo('PluginDrawer', [
@@ -698,38 +762,40 @@ export class PluginDrawer {
 
     // Escape key closes drawer, Tab key toggles drawer
     window.addEventListener('keydown', (evt: KeyboardEvent) => {
-      if (evt.key === 'Escape' && this.isOpen_) {
-        this.close();
-      }
-
-      if (evt.key === 'Tab') {
-        if (!this.hasItems_) {
-          return;
-        }
-
-        // The drawer shortcut is plain forward Tab on the scene. Controls keep
-        // browser focus traversal, and another keyboard scope retains ownership.
-        if (
-          evt.defaultPrevented ||
-          evt.shiftKey ||
-          evt.ctrlKey ||
-          evt.altKey ||
-          evt.metaKey ||
-          isKeyboardFocusableTarget(evt.target) ||
-          isKeyboardFocusableTarget(document.activeElement)
-        ) {
-          return;
-        }
-
-        evt.preventDefault();
-        this.toggle();
-
-        // #453: Tab from the scene still opens the drawer (#202), but focus now moves into it so the next Tab keeps going.
-        if (this.isOpen_) {
-          this.focusFirstItem_();
-        }
-      }
+      this.onWindowKeydown_(evt);
     });
+  }
+
+  private onWindowKeydown_(evt: KeyboardEvent): void {
+    if (evt.key === 'Escape' && this.isOpen_) {
+      this.close();
+    }
+
+    if (evt.key === 'Tab') {
+      if (!this.hasItems_) {
+        return;
+      }
+
+      // The drawer shortcut is plain forward Tab on the scene. Controls keep
+      // browser focus traversal, and another keyboard scope retains ownership.
+      if (PluginDrawer.isTabToggleBlocked_(evt)) {
+        return;
+      }
+
+      evt.preventDefault();
+      this.toggle();
+
+      // #453: Tab from the scene still opens the drawer (#202), but focus now moves into it so the next Tab keeps going.
+      if (this.isOpen_) {
+        this.focusFirstItem_();
+      }
+    }
+  }
+
+  private static isTabToggleBlocked_(evt: KeyboardEvent): boolean {
+    return (
+      evt.defaultPrevented || evt.shiftKey || evt.ctrlKey || evt.altKey || evt.metaKey || isKeyboardFocusableTarget(evt.target) || isKeyboardFocusableTarget(document.activeElement)
+    );
   }
 
   /** Move keyboard focus to the first enabled drawer row (after a keyboard open from the scene). */
@@ -810,7 +876,7 @@ export class PluginDrawer {
     let lastLeft = '';
     let lastBottom = '';
     let pendingObserver: IntersectionObserver | null = null;
-    const apply = (menuRight: number, infoBox: { left: number; top: number; right: number } | null) => {
+    const apply = (menuRight: number, infoBox: FooterInfoBox | null) => {
       const placement = computeFooterPlacement({ viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, menuRight, infoBox });
       const left = `${placement.left}px`;
       const bottom = `${placement.bottom}px`;
@@ -839,39 +905,13 @@ export class PluginDrawer {
         if (pendingObserver === observer) {
           pendingObserver = null;
         }
-        let menuRight = 0;
-        let infoBox: { left: number; top: number; right: number } | null = null;
+        const { menuRight, infoBox } = PluginDrawer.footerRectsFromEntries_(entries, infoEl);
 
-        for (const entry of entries) {
-          const rect = entry.boundingClientRect;
-
-          if (rect.width <= 0 || rect.height <= 0) {
-            continue;
-          }
-          if (entry.target === infoEl) {
-            if (window.innerWidth >= 640) {
-              infoBox = { left: rect.left, top: rect.top, right: rect.right };
-            }
-          } else {
-            menuRight = Math.max(menuRight, rect.right);
-          }
-        }
         apply(menuRight, infoBox);
       });
 
-      let observed = 0;
+      const observed = PluginDrawer.observeFooterTargets_(observer, infoEl);
 
-      document.querySelectorAll<HTMLElement>('.side-menu-parent').forEach((menu) => {
-        // Inline styles are plain attribute reads; a closed menu is skipped without asking for its rect.
-        if (menu.style.display !== 'none' && menu.style.visibility !== 'hidden') {
-          observer.observe(menu);
-          observed++;
-        }
-      });
-      if (infoEl && infoEl.style.display !== 'none') {
-        observer.observe(infoEl);
-        observed++;
-      }
       if (observed === 0) {
         // Nothing to measure, and an observer with no targets never calls back.
         observer.disconnect();
@@ -889,31 +929,9 @@ export class PluginDrawer {
         return;
       }
       // No IntersectionObserver (old browsers, jsdom): read the rects directly.
-      let menuRight = 0;
+      const menuRight = PluginDrawer.readMenuRightDirect_();
+      const infoBox = PluginDrawer.readInfoBoxDirect_();
 
-      document.querySelectorAll<HTMLElement>('.side-menu-parent').forEach((menu) => {
-        const style = getComputedStyle(menu);
-
-        if (style.display === 'none' || style.visibility === 'hidden') {
-          return;
-        }
-        const rect = menu.getBoundingClientRect();
-
-        if (rect.width > 0 && rect.height > 0) {
-          menuRight = Math.max(menuRight, rect.right);
-        }
-      });
-
-      const infoEl = document.getElementById('sat-infobox');
-      let infoBox: { left: number; top: number; right: number } | null = null;
-
-      if (infoEl && window.innerWidth >= 640 && getComputedStyle(infoEl).display !== 'none') {
-        const r = infoEl.getBoundingClientRect();
-
-        if (r.width > 0 && r.height > 0) {
-          infoBox = { left: r.left, top: r.top, right: r.right };
-        }
-      }
       apply(menuRight, infoBox);
     };
     const schedule = () => {
@@ -928,6 +946,90 @@ export class PluginDrawer {
         });
       }
     };
+
+    PluginDrawer.watchSideMenuChanges_(schedule);
+    window.addEventListener('resize', schedule);
+    schedule();
+  }
+
+  /** Right edge of the right-most visible side menu, from the IntersectionObserver entries (info box rect included). */
+  private static footerRectsFromEntries_(entries: IntersectionObserverEntry[], infoEl: HTMLElement | null): { menuRight: number; infoBox: FooterInfoBox | null } {
+    let menuRight = 0;
+    let infoBox: FooterInfoBox | null = null;
+
+    for (const entry of entries) {
+      const rect = entry.boundingClientRect;
+
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      if (entry.target === infoEl) {
+        if (window.innerWidth >= 640) {
+          infoBox = { left: rect.left, top: rect.top, right: rect.right };
+        }
+      } else {
+        menuRight = Math.max(menuRight, rect.right);
+      }
+    }
+
+    return { menuRight, infoBox };
+  }
+
+  /** Observes every visible side menu and the info box; returns how many targets were observed. */
+  private static observeFooterTargets_(observer: IntersectionObserver, infoEl: HTMLElement | null): number {
+    let observed = 0;
+
+    document.querySelectorAll<HTMLElement>('.side-menu-parent').forEach((menu) => {
+      // Inline styles are plain attribute reads; a closed menu is skipped without asking for its rect.
+      if (menu.style.display !== 'none' && menu.style.visibility !== 'hidden') {
+        observer.observe(menu);
+        observed++;
+      }
+    });
+    if (infoEl && infoEl.style.display !== 'none') {
+      observer.observe(infoEl);
+      observed++;
+    }
+
+    return observed;
+  }
+
+  private static readMenuRightDirect_(): number {
+    let menuRight = 0;
+
+    document.querySelectorAll<HTMLElement>('.side-menu-parent').forEach((menu) => {
+      const style = getComputedStyle(menu);
+
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return;
+      }
+      const rect = menu.getBoundingClientRect();
+
+      if (rect.width > 0 && rect.height > 0) {
+        menuRight = Math.max(menuRight, rect.right);
+      }
+    });
+
+    return menuRight;
+  }
+
+  private static readInfoBoxDirect_(): FooterInfoBox | null {
+    const infoEl = document.getElementById('sat-infobox');
+    let infoBox: FooterInfoBox | null = null;
+
+    if (infoEl && window.innerWidth >= 640 && getComputedStyle(infoEl).display !== 'none') {
+      const r = infoEl.getBoundingClientRect();
+
+      if (r.width > 0 && r.height > 0) {
+        infoBox = { left: r.left, top: r.top, right: r.right };
+      }
+    }
+
+    return infoBox;
+  }
+
+  /** Re-measures (via `schedule`) whenever a side menu or the info box changes class, style, size or finishes a transition. */
+  private static watchSideMenuChanges_(schedule: () => void): void {
     // Skip attribute writes that did not change the value (selection hide/show can re-apply the same class/style).
     const observer = new MutationObserver((mutations) => {
       if (mutations.some((m) => m.attributeName && (m.target as HTMLElement).getAttribute(m.attributeName) !== m.oldValue)) {
@@ -947,8 +1049,6 @@ export class PluginDrawer {
         new ResizeObserver(schedule).observe(infoEl);
       }
     }
-    window.addEventListener('resize', schedule);
-    schedule();
   }
 
   /**
@@ -1113,35 +1213,54 @@ export class PluginDrawer {
     html += '<div class="drawer-group-items">';
 
     for (const item of group.items) {
-      /*
-       * Recent rows repeat a plugin that already has a row in its own group. They carry
-       * data-recent-plugin-id so `.drawer-item[data-plugin-id="x"]` stays one element per plugin.
-       */
-      const pluginAttr = key === 'recent' ? 'data-recent-plugin-id' : 'data-plugin-id';
-      const dataAttr = item.isTopMenu ? `data-top-menu-id="${item.id}"` : `${pluginAttr}="${item.id}"`;
-      const disabledClass = item.isDisabled ? ' disabled' : '';
-      const proAttr = item.isLoginRequired ? ' data-pro-gated' : '';
-      const proClass = item.isLoginRequired && !settingsManager.isDisableLoginGate ? ' bmenu-item-pro' : '';
-      const loginRequiredText = t7e('errorMsgs.LoginRequired' as TranslationKey);
-      const tabIdx = item.isDisabled ? '' : ' tabindex="0"';
-      const shortcutBadge = item.shortcutHint ? `<span class="drawer-item-shortcut">${item.shortcutHint}</span>` : '';
-
-      const hintId = `drawer-hint-${sanitizeDrawerIdToken(`${key}-${item.id}`)}`;
-      const hintAttr = proClass ? ` aria-describedby="${hintId}"` : '';
-
-      html += `<div class="drawer-item${disabledClass}${proClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${item.label}">`;
-      html += `<img class="drawer-item-icon" src="${item.imgSrc}" alt="${item.label}" />`;
-      html += `<span class="drawer-item-label">${item.label}</span>`;
-      html += '<span class="drawer-item-badge"></span>';
-      html += proClass
-        ? `<span class="drawer-item-lock" aria-label="${loginRequiredText}" title="${loginRequiredText}"><img class="drawer-item-lock-icon" src="${lockPng}" alt="" /></span>`
-        : '';
-      html += proClass ? `<span class="drawer-item-account-hint" id="${hintId}">${t7e('pluginDrawer.reasonFreeAccount' as TranslationKey)}</span>` : '';
-      html += shortcutBadge;
-      html += '</div>';
+      html += PluginDrawer.renderItemHtml_(key, item);
     }
 
     html += '</div>';
+    html += '</div>';
+
+    return html;
+  }
+
+  private static itemFlagParts_(item: DrawerItemData): { disabledClass: string; proAttr: string; proClass: string; tabIdx: string } {
+    const disabledClass = item.isDisabled ? ' disabled' : '';
+    const proAttr = item.isLoginRequired ? ' data-pro-gated' : '';
+    const proClass = item.isLoginRequired && !settingsManager.isDisableLoginGate ? ' bmenu-item-pro' : '';
+    const tabIdx = item.isDisabled ? '' : ' tabindex="0"';
+
+    return { disabledClass, proAttr, proClass, tabIdx };
+  }
+
+  private static renderItemHtml_(key: string, item: DrawerItemData): string {
+    /*
+     * Recent rows repeat a plugin that already has a row in its own group. They carry
+     * data-recent-plugin-id so `.drawer-item[data-plugin-id="x"]` stays one element per plugin.
+     */
+    const pluginAttr = key === 'recent' ? 'data-recent-plugin-id' : 'data-plugin-id';
+    const dataAttr = item.isTopMenu ? `data-top-menu-id="${item.id}"` : `${pluginAttr}="${item.id}"`;
+    const { disabledClass, proAttr, proClass, tabIdx } = PluginDrawer.itemFlagParts_(item);
+    const loginRequiredText = t7e('errorMsgs.LoginRequired' as TranslationKey);
+    const shortcutBadge = item.shortcutHint
+      ? `<span class="drawer-item-shortcut"${item.shortcutPluginId ? ` ${SHORTCUT_HINT_ATTR}="${item.shortcutPluginId}"` : ''}>${item.shortcutHint}</span>`
+      : '';
+
+    // Lets favorites-menu.css right-align the star without a :has() rule (it re-ran on every DOM insertion).
+    const shortcutClass = item.shortcutHint ? ' drawer-item--has-shortcut' : '';
+
+    const tooltip = item.shortcutPluginId ? tooltipWithShortcut(item.label, item.shortcutPluginId) : item.label;
+    const tooltipAttrs = item.shortcutPluginId ? ` data-shortcut-tooltip-plugin="${item.shortcutPluginId}" data-shortcut-tooltip-base="${item.label}"` : '';
+    const hintId = `drawer-hint-${sanitizeDrawerIdToken(`${key}-${item.id}`)}`;
+    const hintAttr = proClass ? ` aria-describedby="${hintId}"` : '';
+
+    let html = `<div class="drawer-item${disabledClass}${proClass}${shortcutClass}" ${dataAttr}${proAttr}${tabIdx}${hintAttr} role="button" kt-tooltip="${tooltip}"${tooltipAttrs}>`;
+    html += `<img class="drawer-item-icon" src="${item.imgSrc}" alt="${item.label}" />`;
+    html += `<span class="drawer-item-label">${item.label}</span>`;
+    html += '<span class="drawer-item-badge"></span>';
+    html += proClass
+      ? `<span class="drawer-item-lock" aria-label="${loginRequiredText}" title="${loginRequiredText}"><img class="drawer-item-lock-icon" src="${lockPng}" alt="" /></span>`
+      : '';
+    html += proClass ? `<span class="drawer-item-account-hint" id="${hintId}">${t7e('pluginDrawer.reasonFreeAccount' as TranslationKey)}</span>` : '';
+    html += shortcutBadge;
     html += '</div>';
 
     return html;
@@ -1306,6 +1425,9 @@ export class PluginDrawer {
     hideDrawerTooltips();
     this.drawerEl_?.classList.remove('rail-hover');
     this.drawerEl_?.classList.add('rail-mode');
+    if (this.drawerEl_) {
+      document.body.classList.add(PluginDrawer.RAIL_BODY_CLASS);
+    }
     document.documentElement.style.setProperty('--drawer-offset', '60px');
     this.updateRailToggleIcon_(true);
   }
@@ -1313,6 +1435,7 @@ export class PluginDrawer {
   private exitRailMode_(): void {
     this.cancelRailHoverTimer_();
     this.drawerEl_?.classList.remove('rail-hover', 'rail-mode');
+    document.body.classList.remove(PluginDrawer.RAIL_BODY_CLASS);
     document.documentElement.style.setProperty('--drawer-offset', '0px');
     this.updateRailToggleIcon_(false);
   }

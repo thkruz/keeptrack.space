@@ -31,5 +31,5 @@ select:focus {
 select option:checked,
 select option:hover {
   background-color: var(--color-primary);
-  color: #fff;
+  color: var(--kt-on-accent, #fff);
 }

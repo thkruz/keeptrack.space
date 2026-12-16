@@ -90,3 +90,87 @@ describe('fovPredictionWorker', () => {
     expect(() => dispatch({ typ: IN.CANCEL })).not.toThrow();
   });
 });
+
+describe('fovPredictionWorker FOV detection and priority sweep', () => {
+  const T0 = Date.UTC(2008, 8, 20, 12, 0, 0);
+  const allSky = {
+    objName: 'ALLSKY',
+    lat: 10,
+    lon: 20,
+    alt: 0,
+    type: 'Phased Array Radar',
+    minAz: 0,
+    maxAz: 360,
+    minEl: -90,
+    maxEl: 90,
+    minRng: 0,
+    maxRng: 1e7,
+  };
+  const tinyFov = { ...allSky, objName: 'TINY', minEl: 89, maxEl: 90, minRng: 0, maxRng: 1 };
+
+  beforeEach(() => {
+    posted = [];
+    globalThis.postMessage = vi.fn((payload: { typ?: number }) => {
+      posted.push(payload);
+    }) as unknown as typeof globalThis.postMessage;
+  });
+
+  const init = async (extra: Record<string, unknown>) => {
+    await loadWorker();
+    posted = [];
+    dispatch({
+      typ: IN.INIT,
+      catalogJson: JSON.stringify([{ tle1: TLE1, tle2: TLE2, active: true }, { tle1: TLE1, tle2: TLE2, active: true }, { active: true }]),
+      simTimeMs: T0,
+      maxLookaheadMin: 10,
+      sweepStepMin: 5,
+      ...extra,
+    });
+  };
+
+  it('finds an entry at minute 0 for a sensor whose FOV covers the sky and reports a window-end exit', async () => {
+    await init({ sensors: [allSky] });
+    await vi.runAllTimersAsync();
+
+    const complete = posted.find((p) => p.typ === OUT.FULL_SWEEP_COMPLETE)!;
+
+    expect(Array.from(complete.minutesToEntry!.slice(0, 2))).toEqual([0, 0]);
+    expect(complete.minutesToEntry![2]).toBe(Infinity);
+  });
+
+  it('reports no entry when no sensor FOV contains the satellite', async () => {
+    await init({ sensors: [tinyFov, null] });
+    await vi.runAllTimersAsync();
+
+    const complete = posted.find((p) => p.typ === OUT.FULL_SWEEP_COMPLETE)!;
+
+    expect(Array.from(complete.minutesToEntry!)).toEqual([Infinity, Infinity, Infinity]);
+  });
+
+  it('posts a PRIORITY_SWEEP_COMPLETE with fine-swept watchlist entries, ignoring out-of-range indices', async () => {
+    await init({ sensors: [allSky], priorityIndices: [1, -1, 99] });
+    await vi.runAllTimersAsync();
+
+    const priority = posted.find((p) => p.typ === OUT.PRIORITY_SWEEP_COMPLETE)!;
+
+    expect(priority).toBeDefined();
+    expect(priority.minutesToEntry![1]).toBe(0);
+    expect(priority.minutesToEntry![0]).toBe(Infinity);
+    expect(posted.findIndex((p) => p.typ === OUT.PRIORITY_SWEEP_COMPLETE)).toBeLessThan(posted.findIndex((p) => p.typ === OUT.FULL_SWEEP_COMPLETE));
+  });
+
+  it('skips the priority sweep message when there are no priority indices', async () => {
+    await init({ sensors: [allSky] });
+    await vi.runAllTimersAsync();
+
+    expect(posted.some((p) => p.typ === OUT.PRIORITY_SWEEP_COMPLETE)).toBe(false);
+  });
+
+  it('stops without a priority message when cancelled before the sweep body runs', async () => {
+    await init({ sensors: [allSky], priorityIndices: [0] });
+    dispatch({ typ: IN.CANCEL });
+    await vi.runAllTimersAsync();
+
+    expect(posted.some((p) => p.typ === OUT.FULL_SWEEP_COMPLETE)).toBe(false);
+  });
+});

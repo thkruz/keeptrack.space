@@ -18,34 +18,28 @@ export const DEFAULT_SORT_KEY: RpoSortKey = 'date';
 /** Default sort direction for the default column (earliest approach first). */
 export const DEFAULT_SORT_ASC = true;
 
+type SortValue = number | string | null;
+
+/** Per-column value accessors; one entry per RpoSortKey. */
+const SORT_VALUE_GETTERS = new Map<RpoSortKey, (event: ProximityOpsEvent) => SortValue>([
+  ['target', (event) => event.sat1SccNum],
+  ['targetName', (event) => event.sat1Name ?? ''],
+  ['chaser', (event) => event.sat2SccNum],
+  ['chaserName', (event) => event.sat2Name ?? ''],
+  ['dist', (event) => event.dist],
+  ['radial', (event) => event.ric.position.x],
+  ['intrack', (event) => event.ric.position.y],
+  ['crosstrack', (event) => event.ric.position.z],
+  ['vel', (event) => event.vel],
+  ['pc', (event) => event.pc],
+  ['date', (event) => event.date.getTime()],
+]);
+
 /** The comparable value for a column; null when the column has no value for the row. */
 function sortValue_(event: ProximityOpsEvent, key: RpoSortKey): number | string | null {
-  switch (key) {
-    case 'target':
-      return event.sat1SccNum;
-    case 'targetName':
-      return event.sat1Name ?? '';
-    case 'chaser':
-      return event.sat2SccNum;
-    case 'chaserName':
-      return event.sat2Name ?? '';
-    case 'dist':
-      return event.dist;
-    case 'radial':
-      return event.ric.position.x;
-    case 'intrack':
-      return event.ric.position.y;
-    case 'crosstrack':
-      return event.ric.position.z;
-    case 'vel':
-      return event.vel;
-    case 'pc':
-      return event.pc;
-    case 'date':
-      return event.date.getTime();
-    default:
-      return null;
-  }
+  const getter = SORT_VALUE_GETTERS.get(key);
+
+  return getter ? getter(event) : null;
 }
 
 /** Numeric representation of a value, or null when it is not purely numeric. */

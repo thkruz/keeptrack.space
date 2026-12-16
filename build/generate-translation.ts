@@ -13,7 +13,7 @@ reporter.phase(
 /*
  * Usage
  * Assuming your JSON is in "../locales/en/translation.json"
- * and you want to output to "./src/locales/keys.ts"
+ * and you want to output to "./src/engine/locales/keys.ts" (src/locales/keys.ts is a tracked re-export shim)
  */
 let __dirname = path.dirname(new URL(import.meta.url).pathname).replace(/^\/+/u, '');
 
@@ -24,7 +24,7 @@ if (!(/^[a-zA-Z]:/u).test(__dirname)) {
 
 reporter.phase(
   'Cross-locale table',
-  () => generateCrossLocaleFile(`${__dirname}/../src/locales`),
+  () => generateCrossLocaleFile(`${__dirname}/../src/locales`, `${__dirname}/../src/engine/locales`),
   (result) => `${result.languages} languages, ${result.legacyIds} legacy icon ids`,
 );
 
@@ -32,6 +32,6 @@ reporter.phase(
   'Generate translation keys',
   () => generateKeysFile(
     `${__dirname}/../src/*`,
-    `${__dirname}/../src/locales/keys.ts`,
+    `${__dirname}/../src/engine/locales/keys.ts`,
   ),
 );

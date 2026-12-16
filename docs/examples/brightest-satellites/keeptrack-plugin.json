@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "name": "keeptrack-plugin-brightest-satellites",
+  "version": "0.1.0",
+  "description": "Menu button that lists the 5 brightest sunlit satellites right now.",
+  "author": "",
+  "repository": "",
+  "engine": ">=14.0.0 <15.0.0",
+  "pluginApi": "^2.0.0",
+  "plugins": [
+    {
+      "configKey": "BrightestSatellites",
+      "className": "BrightestSatellites",
+      "entry": "src/plugin.ts",
+      "defaultConfig": { "enabled": true, "order": 500 },
+      "dependencies": []
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 /* eslint-disable dot-notation */
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ConeMeshFactory } from '@app/engine/rendering/draw-manager/cone-mesh-factory';
@@ -9,6 +11,8 @@ import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
+
+const setPrimary = (obj: unknown) => vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockImplementation((() => obj) as never);
 
 const mkCone = (id: number, name: string, targetObj?: { id: number; name: string }) => ({
   id,
@@ -41,7 +45,7 @@ describe('SatelliteFov cone management', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
   let factory: ReturnType<typeof installFactory>;
-  let sm: SelectSatManager;
+  let sm: SatSelection;
 
   beforeEach(() => {
     PluginRegistry.unregisterAllPlugins();
@@ -49,8 +53,8 @@ describe('SatelliteFov cone management', () => {
     plugin = new SatelliteFov();
     websiteInit(plugin);
     factory = installFactory();
-    sm = PluginRegistry.getPlugin(SelectSatManager)!;
-    sm.getSelectedSat = () => defaultSat as never;
+    sm = SatSelection.getInstance();
+    setPrimary(defaultSat);
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -93,7 +97,7 @@ describe('SatelliteFov cone management', () => {
     });
 
     it('does nothing when no satellite is selected', () => {
-      sm.getSelectedSat = () => null as never;
+      setPrimary(null);
 
       p().toggleFovCone_();
 
@@ -156,7 +160,7 @@ describe('SatelliteFov cone management', () => {
     it('toasts when no source satellite is selected', () => {
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined as never);
 
-      sm.getSelectedSat = () => null as never;
+      setPrimary(null);
       p().handleCreateSatToSat_();
 
       expect(toast).toHaveBeenCalled();
@@ -307,6 +311,64 @@ describe('SatelliteFov cone management', () => {
 
       expect(getEl('sat-fov-s2s-active-cones')!.innerHTML).toContain('ISS');
       expect(getEl('sat-fov-s2s-active-cones')!.innerHTML).toContain('HST');
+    });
+
+    describe('renderSatToSatConeRow_', () => {
+      const render = (mesh: ReturnType<typeof mkCone>) => {
+        const host = document.createElement('div');
+
+        host.innerHTML = p().constructor.renderSatToSatConeRow_(mesh);
+
+        return host;
+      };
+
+      it('writes the source and target ids and an arrow label', () => {
+        const host = render(mkCone(3, 'ISS', { id: 9, name: 'HST' }));
+        const cone = host.querySelector('.active-s2s-cone-sensor') as HTMLElement;
+        const remove = host.querySelector('.remove-s2s-sensor') as HTMLElement;
+
+        expect(cone.dataset.id).toBe('3');
+        expect(cone.dataset.targetId).toBe('9');
+        expect(remove.dataset.id).toBe('3');
+        expect(remove.dataset.targetId).toBe('9');
+        expect(cone.textContent!.replace(/\s+/gu, ' ').trim()).toBe('ISS → HST');
+      });
+
+      it('highlights the row of the selected satellite only', () => {
+        const selected = render(mkCone(defaultSat.id, 'SEL', { id: 9, name: 'HST' }));
+        const other = render(mkCone(defaultSat.id + 1, 'OTH', { id: 9, name: 'HST' }));
+
+        expect(selected.querySelector('span')!.getAttribute('style')).toContain('--color-dark-text-accent');
+        expect(other.querySelector('span')!.getAttribute('style')).toBeNull();
+      });
+
+      it('has no highlight when nothing is selected', () => {
+        setPrimary(null);
+
+        expect(
+          render(mkCone(defaultSat.id, 'SEL', { id: 9, name: 'HST' }))
+            .querySelector('span')!
+            .getAttribute('style')
+        ).toBeNull();
+      });
+
+      it('uses -1 and the unknown label when the target is missing', () => {
+        const host = render(mkCone(3, 'ISS'));
+        const cone = host.querySelector('.active-s2s-cone-sensor') as HTMLElement;
+
+        expect(cone.dataset.targetId).toBe('-1');
+        expect(host.querySelector('.remove-s2s-sensor')!.getAttribute('data-target-id')).toBe('-1');
+        expect(cone.textContent).toContain('ISS →');
+        expect(cone.textContent).not.toContain('undefined');
+      });
+
+      it('escapes both names', () => {
+        const host = render(mkCone(3, '<i>a</i>', { id: 9, name: '<u>b</u>' }));
+
+        expect(host.querySelector('i')).toBeNull();
+        expect(host.querySelector('u')).toBeNull();
+        expect(host.querySelector('.active-s2s-cone-sensor')!.textContent).toContain('<i>a</i> → <u>b</u>');
+      });
     });
   });
 

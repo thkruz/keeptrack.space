@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
@@ -46,7 +47,7 @@ describe('@keeptrack/plugin-api', () => {
 
   describe('selection helpers', () => {
     it('getSelectedSat is null when nothing is selected and returns the primary object otherwise', () => {
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager)!;
+      const selectSatManager = SatSelection.getInstance();
 
       expect(getSelectedSat()).toBeNull();
 
@@ -55,7 +56,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('selectSat and selectSatByNorad delegate to SelectSatManager.selectSat', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
       const id = ServiceLocator.getCatalogManager().sccNum2Id(5);
 
       selectSat(3);
@@ -66,7 +67,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('returns null/false for a NORAD number that is not loaded', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat');
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select');
 
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(null);
       expect(findObjectIdByNorad(99999)).toBeNull();
@@ -137,6 +138,26 @@ describe('@keeptrack/plugin-api', () => {
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
     expect(satInfoBox.addListenerToCollapseElement).toHaveBeenCalledTimes(1);
     expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('addSatInfoBoxSection accepts static html, skips collapse wiring without an id, and tolerates a missing info box', () => {
+    const satInfoBox = { addElement: vi.fn(), addListenerToCollapseElement: vi.fn() } as unknown as SatInfoBox;
+    let present = true;
+
+    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SatInfoBox && present ? satInfoBox : null)) as typeof PluginRegistry.getPlugin);
+    const onReady = vi.fn();
+
+    addSatInfoBoxSection({ html: '<p>static</p>', order: 3, onReady });
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(satInfoBox.addElement).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    expect(satInfoBox.addListenerToCollapseElement).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    present = false;
+    (satInfoBox.addElement as ReturnType<typeof vi.fn>).mockClear();
+    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(satInfoBox.addElement).not.toHaveBeenCalled();
   });
 
   it('pluginT7e prefixes keys with plugins.<configKey>', () => {

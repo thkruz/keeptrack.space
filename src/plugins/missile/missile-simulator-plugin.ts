@@ -1,15 +1,24 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { hideLoading, showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideLoading,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  type MaterialSelectItem,
+  MenuMode,
+  setMaterialSelectItems,
+  showLoading,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import rocketPng from '@public/img/icons/rocket.png';
 import { registerBuiltInSimulationCleaners } from '../simulation-cleaners/builtin-cleaners';
 import { confirmAndClearAllSimulations } from '../simulation-cleaners/clear-all-simulations';
@@ -139,32 +148,20 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     return out;
   }
 
-  /** Build the grouped target `<option>` markup from the arsenal registry (custom impact is ungrouped). */
-  private static buildTargetOptionsHtml_(): string {
-    let out = '';
-    let currentGroup = '';
+  /**
+   * The target list as data (custom impact first, ungrouped): the select holds only the chosen `<option>` (#652:
+   * the list has over 300 targets).
+   */
+  private static buildTargetItems_(): MaterialSelectItem[] {
+    return TARGET_OPTIONS.map((target) => {
+      const item: MaterialSelectItem = { value: target.id.toString(), label: target.label ?? l(`targets.${target.labelKey}`) };
 
-    for (const target of TARGET_OPTIONS) {
-      const group = target.groupKey ?? '';
-
-      if (group !== currentGroup) {
-        if (currentGroup) {
-          out += '</optgroup>';
-        }
-        currentGroup = group;
-        if (group) {
-          out += `<optgroup label="${l(`groups.${group}`)}">`;
-        }
+      if (target.groupKey) {
+        item.group = l(`groups.${target.groupKey}`);
       }
-      const label = target.label ?? l(`targets.${target.labelKey}`);
 
-      out += `<option value="${target.id}">${label}</option>`;
-    }
-    if (currentGroup) {
-      out += '</optgroup>';
-    }
-
-    return out;
+      return item;
+    });
   }
 
   private buildSideMenuHtml_(): string {
@@ -218,7 +215,6 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
                 <div class="kt-field-row">
                   <div class="input-field col s12">
                     <select id="ms-target">
-                      ${MissileSimulatorPlugin.buildTargetOptionsHtml_()}
                     </select>
                     <label>${l('labels.targetLocation')}</label>
                   </div>
@@ -314,7 +310,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
   }
 
   private searchForRvs_ = (): void => {
-    ServiceLocator.getUiManager().doSearch('RV_');
+    keepTrackApi.getUiManager().doSearch('RV_');
   };
 
   private clearMissiles_ = (): void => {
@@ -325,8 +321,8 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
   // eslint-disable-next-line max-statements
   private missileSubmit_(): void {
     showLoading(() => {
-      const timeManagerInstance = ServiceLocator.getTimeManager();
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      const timeManagerInstance = keepTrackApi.getTimeManager();
+      const uiManagerInstance = keepTrackApi.getUiManager();
 
       const type = parseFloat((<HTMLInputElement>getEl('ms-type')).value);
       const launchTime = timeManagerInstance.selectedDate.getTime();
@@ -402,7 +398,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
         });
       } else {
         // Single warhead: next free slot in the 500-missile reservation at the catalog tail.
-        const slot = ServiceLocator.getCatalogManager().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
+        const slot = keepTrackApi.getCatalogManager().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
 
         missileManager.createMissile(
           launch.lat,
@@ -426,7 +422,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
       // The new missile was just activated in objectCache; nudge the (worker-mode) color worker
       // so it recolors the slot from transparent before the group overlay renders. Without this
       // the orbit overlay skips the missile on alpha and it only appears on hover.
-      ServiceLocator.getColorSchemeManager().notifyObjectsChanged();
+      keepTrackApi.getColorSchemeManager().notifyObjectsChanged();
       uiManagerInstance.doSearch('RV_');
       this.updateStatus_();
       hideLoading();
@@ -435,7 +431,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
 
   /** Resolve the impact point from the target select, validating custom coordinates. Returns null on invalid input. */
   private resolveTarget_(): { lat: number; lon: number } | null {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const targetId = parseFloat((<HTMLInputElement>getEl('ms-target')).value);
 
     if (targetId === CUSTOM_TARGET_ID) {
@@ -465,7 +461,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
       return { lat: attackerLat(site), lon: attackerLon(site) };
     }
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const lat = parseFloat((<HTMLInputElement>getEl('ms-lat-lau')).value);
     const lon = parseFloat((<HTMLInputElement>getEl('ms-lon-lau')).value);
 
@@ -489,7 +485,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     const warheads = raw.trim() === '' ? DEFAULT_WARHEADS : parseInt(raw, 10);
 
     if (isNaN(warheads) || warheads < 1 || warheads > 12) {
-      ServiceLocator.getUiManager().toast(l('errorMsgs.invalidWarheads'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(l('errorMsgs.invalidWarheads'), ToastMsgType.critical);
 
       return null;
     }
@@ -509,6 +505,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
 
     const scenario = getSessionDefaultScenario();
 
+    setMaterialSelectItems(getEl('ms-target') as HTMLSelectElement, MissileSimulatorPlugin.buildTargetItems_());
     (getEl('ms-attacker') as HTMLSelectElement).value = scenario.attackerId.toString();
     (getEl('ms-target') as HTMLSelectElement).value = scenario.targetId.toString();
 
@@ -531,7 +528,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
     let visibleCount = 0;
 
     for (const missile of missileManager.missileArray) {
@@ -549,7 +546,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     if (visibleCount !== this.lastVisibleRvCount_) {
       this.lastVisibleRvCount_ = visibleCount;
 
-      const searchManager = ServiceLocator.getUiManager().searchManager;
+      const searchManager = keepTrackApi.getUiManager().searchManager;
 
       if (searchManager?.getCurrentSearch().toUpperCase() === 'RV_') {
         searchManager.doSearch('RV_');

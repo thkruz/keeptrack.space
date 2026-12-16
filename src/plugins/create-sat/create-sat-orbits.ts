@@ -4,6 +4,7 @@
  * of DOM access so the math can be unit-tested and reused by the OSS and Pro
  * flows (presets, clone, OMM import).
  */
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Earth, Kilometers, RepeatGroundTrack, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 
 /** Formatted Advanced-tab element strings (already padded for the TLE form). */
@@ -127,6 +128,20 @@ export function dateToEpochFields(date: Date): { year: string; day: string } {
   };
 }
 
+function isoZoneSuffix_(zone: string | undefined): string {
+  const z = zone ? zone.toUpperCase() : 'Z';
+
+  return z === 'Z' || z.includes(':') ? z : `${z.slice(0, 3)}:${z.slice(3)}`;
+}
+
+function isValidCalendarDate_(date: Date, dateText: string): boolean {
+  const [y, mo, d] = dateText.split('-').map(Number);
+  const wall = new Date(Date.UTC(y, mo - 1, d));
+
+  // Date rolls 30 Feb over to 2 Mar instead of failing, so check the calendar date as typed.
+  return !(Number.isNaN(date.getTime()) || wall.getUTCMonth() !== mo - 1 || wall.getUTCDate() !== d);
+}
+
 /**
  * Parse an ISO date-time (UTC) into the TLE epoch fields. A string without a zone designator is read as UTC; a
  * date-only string is rejected so a typo cannot silently become midnight. Returns null when it is not a valid ISO date-time.
@@ -138,16 +153,11 @@ export function isoToEpochFields(text: string): { year: string; day: string } | 
   if (!m?.groups) {
     return null;
   }
-  const zone = m.groups.zone ? m.groups.zone.toUpperCase() : 'Z';
   const time = m.groups.time.length === 5 ? `${m.groups.time}:00` : m.groups.time;
-  const zoneIso = zone === 'Z' || zone.includes(':') ? zone : `${zone.slice(0, 3)}:${zone.slice(3)}`;
+  const zoneIso = isoZoneSuffix_(m.groups.zone);
   const date = new Date(`${m.groups.date}T${time}${zoneIso}`);
 
-  const [y, mo, d] = m.groups.date.split('-').map(Number);
-  const wall = new Date(Date.UTC(y, mo - 1, d));
-
-  // Date rolls 30 Feb over to 2 Mar instead of failing, so check the calendar date as typed.
-  if (Number.isNaN(date.getTime()) || wall.getUTCMonth() !== mo - 1 || wall.getUTCDate() !== d) {
+  if (!isValidCalendarDate_(date, m.groups.date)) {
     return null;
   }
 

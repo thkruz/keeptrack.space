@@ -1,15 +1,13 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { hasBottomIcon, hasHelp, hasSideMenu } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance, LogLevel } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '@app/plugins/most-tracked/most-tracked';
-import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '@app/plugins/most-tracked/most-tracked-data';
-import { OfflineIconBehavior } from '@app/settings/core-settings';
-import { settingsManager } from '@app/settings/settings';
-import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { errorManagerInstance, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection, settingsManager } from '@keeptrack/plugin-api';
+import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
+import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
+import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '../most-tracked-data';
+
+/** Replaces row selection with a spy, so a test can check which catalog index a click selects. */
+const mockSelection = ({ selectSat }: { selectSat: (id: number) => void }): void => {
+  vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(((...args: [number]) => selectSat(...args)) as never);
+};
 
 // The standard test catalog holds a single object, NORAD 00005 at index 0.
 const KNOWN_NORAD = '00005';
@@ -49,9 +47,8 @@ describe('MostTracked_capabilities', () => {
   });
 
   it('has a bottom icon, a side menu and help', () => {
-    expect(hasBottomIcon(plugin)).toBe(true);
-    expect(hasSideMenu(plugin)).toBe(true);
-    expect(hasHelp(plugin)).toBe(true);
+    expect(plugin.getBottomIconConfig().elementName).toBe('most-tracked-bottom-icon');
+    expect(plugin.getHelpConfig().title).toBeTruthy();
     expect(plugin.getSideMenuConfig().elementName).toBe('most-tracked-menu');
   });
 
@@ -189,7 +186,7 @@ describe('MostTracked fetching and rendering', () => {
     plugin = new MostTracked();
     websiteInit(plugin);
     // The app indexes catalog numbers in canonical form (no leading zeros); the shared fixture still uses '00005'.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0 };
+    keepTrackApi.getCatalogManager().sccIndex = { 5: 0 };
     settingsManager.isEmbedMode = false;
     settingsManager.offlineMode = false;
     fetchMock = vi.fn().mockResolvedValue(okResponse(payload));
@@ -224,13 +221,13 @@ describe('MostTracked fetching and rendering', () => {
 
   it('names attached station modules instead of showing a second host row (#459)', async () => {
     // 49044 (Nauka) is merged into the ISS (25544); map the ISS to the test object.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
+    keepTrackApi.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
     fetchMock.mockResolvedValue(okResponse({ top: [{ rank: 1, norad_cat_id: '49044', count: 4, users: 2 }], trending: [] }));
     const selectSat = vi.fn();
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const row = getEl('most-tracked-top-list')?.querySelector<HTMLButtonElement>('button.most-tracked-row');
 
@@ -254,7 +251,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('writes catalog text with textContent, never as HTML', async () => {
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = keepTrackApi.getCatalogManager();
     const original = catalogManager.getObject.bind(catalogManager);
 
     vi.spyOn(catalogManager, 'getObject').mockImplementation((id) => {
@@ -277,7 +274,7 @@ describe('MostTracked fetching and rendering', () => {
     await internals(plugin).fetchData_();
     // Mock after rendering so the tooltip lookup during render gets the real registry.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
 
@@ -332,7 +329,7 @@ describe('MostTracked fetching and rendering', () => {
 
   it('makes the menu unavailable without a toast on 503, then recovers', async () => {
     vi.useFakeTimers();
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
 
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({ error: 'Usage data unavailable' }) });
     await internals(plugin).fetchData_();
@@ -352,7 +349,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not toast a failure even with LOG output on (the localhost default)', async () => {
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     errorManagerInstance.setLogLevel(LogLevel.LOG);
@@ -413,7 +410,7 @@ describe('MostTracked fetching and rendering', () => {
 
     await internals(plugin).fetchData_();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as any);
+    mockSelection({ selectSat });
 
     const rows = getEl('most-tracked-top-list')?.querySelectorAll<HTMLButtonElement>('button.most-tracked-row') ?? [];
     const count = rows[0].querySelector<HTMLElement>('.most-tracked-count');

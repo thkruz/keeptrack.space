@@ -1,15 +1,7 @@
 /* eslint-disable no-console */
 /* eslint-disable class-methods-use-this */
-import { CameraType } from '@app/engine/camera/camera-type';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
-import { Radians } from '@ootk/src/main';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { CameraType, EventBus, EventBusEvent, errorManagerInstance, keepTrackApi, SatSelection, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { Radians } from 'ootk';
 
 export class GamepadPlugin {
   readonly id = 'GamepadPlugin';
@@ -29,13 +21,13 @@ export class GamepadPlugin {
       }
     });
     window.addEventListener('gamepaddisconnected', () => {
-      ServiceLocator.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.critical);
+      keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.critical);
       this.currentController = null;
     });
   }
 
   initializeGamepad(gamepad: Gamepad): void {
-    ServiceLocator.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
+    keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
 
     // Only initialize once
     if (!this.currentController) {
@@ -171,7 +163,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('A');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(ServiceLocator.getHoverManager().hoveringSat);
+    SatSelection.getInstance().select(keepTrackApi.getHoverManager().hoveringSat);
   }
 
   private btnB_() {
@@ -179,8 +171,8 @@ export class GamepadPlugin {
       return;
     }
     console.log('B');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
-    ServiceLocator.getMainCamera().state.zoomTarget = 0.8;
+    SatSelection.getInstance().select(-1);
+    keepTrackApi.getMainCamera().state.zoomTarget = 0.8;
   }
 
   private btnX_() {
@@ -188,7 +180,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('X');
-    ServiceLocator.getMainCamera().autoRotate();
+    keepTrackApi.getMainCamera().autoRotate();
   }
 
   private btnY_() {
@@ -211,7 +203,7 @@ export class GamepadPlugin {
     }
     console.log('Left Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectPrevSat();
+    SatSelection.getInstance().selectPrev();
   }
 
   private btnRightBumper_() {
@@ -220,7 +212,7 @@ export class GamepadPlugin {
     }
     console.log('Right Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectNextSat();
+    SatSelection.getInstance().selectNext();
   }
 
   private btnHome_() {
@@ -228,9 +220,9 @@ export class GamepadPlugin {
       return;
     }
     console.log('Home');
-    ServiceLocator.getMainCamera().state.isPanReset = true;
-    ServiceLocator.getMainCamera().state.isLocalRotateReset = true;
-    ServiceLocator.getMainCamera().state.ftsRotateReset = true;
+    keepTrackApi.getMainCamera().state.isPanReset = true;
+    keepTrackApi.getMainCamera().state.isLocalRotateReset = true;
+    keepTrackApi.getMainCamera().state.ftsRotateReset = true;
   }
 
   private btnXbox() {
@@ -253,28 +245,28 @@ export class GamepadPlugin {
     console.log('D-Pad Up');
     settingsManager.isAutoRotateD = false;
     settingsManager.isAutoRotateU = !settingsManager.isAutoRotateU;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    keepTrackApi.getMainCamera().autoRotate(true);
   }
 
   private btnDpadDown_() {
     console.log('D-Pad Down');
     settingsManager.isAutoRotateU = false;
     settingsManager.isAutoRotateD = !settingsManager.isAutoRotateD;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    keepTrackApi.getMainCamera().autoRotate(true);
   }
 
   private btnDpadLeft_() {
     console.log('D-Pad Left');
     settingsManager.isAutoRotateR = false;
     settingsManager.isAutoRotateL = !settingsManager.isAutoRotateL;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    keepTrackApi.getMainCamera().autoRotate(true);
   }
 
   private btnDpadRight_() {
     console.log('Right');
     settingsManager.isAutoRotateL = false;
     settingsManager.isAutoRotateR = !settingsManager.isAutoRotateR;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    keepTrackApi.getMainCamera().autoRotate(true);
   }
 
   private updateZoom_(): void {
@@ -288,24 +280,24 @@ export class GamepadPlugin {
     if (zoomOut === 0 && zoomIn === 0) {
       return;
     } // Not Zooming
-    const renderer = ServiceLocator.getRenderer();
+    const renderer = keepTrackApi.getRenderer();
 
-    let zoomTarget = ServiceLocator.getMainCamera().zoomLevel();
+    let zoomTarget = keepTrackApi.getMainCamera().zoomLevel();
 
-    switch (ServiceLocator.getMainCamera().cameraType) {
+    switch (keepTrackApi.getMainCamera().cameraType) {
       case CameraType.FIXED_TO_EARTH:
       case CameraType.FIXED_TO_SAT_LVLH:
       case CameraType.FIXED_TO_SAT_ECI:
         zoomTarget += (zoomOut / 500) * renderer.dt;
         zoomTarget -= (zoomIn / 500) * renderer.dt;
-        ServiceLocator.getMainCamera().state.zoomTarget = zoomTarget;
-        ServiceLocator.getMainCamera().state.camZoomSnappedOnSat = false;
-        ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+        keepTrackApi.getMainCamera().state.zoomTarget = zoomTarget;
+        keepTrackApi.getMainCamera().state.camZoomSnappedOnSat = false;
+        keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
 
-        if (zoomTarget < ServiceLocator.getMainCamera().zoomLevel()) {
-          ServiceLocator.getMainCamera().state.isZoomIn = true;
+        if (zoomTarget < keepTrackApi.getMainCamera().zoomLevel()) {
+          keepTrackApi.getMainCamera().state.isZoomIn = true;
         } else {
-          ServiceLocator.getMainCamera().state.isZoomIn = false;
+          keepTrackApi.getMainCamera().state.isZoomIn = false;
         }
         break;
       case CameraType.FPS:
@@ -313,10 +305,10 @@ export class GamepadPlugin {
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
         if (zoomOut !== 0) {
-          ServiceLocator.getMainCamera().state.fpsVertSpeed += (zoomOut * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.fpsVertSpeed += (zoomOut * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
         }
         if (zoomIn !== 0) {
-          ServiceLocator.getMainCamera().state.fpsVertSpeed -= (zoomIn * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.fpsVertSpeed -= (zoomIn * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
         }
         break;
       default:
@@ -334,29 +326,29 @@ export class GamepadPlugin {
     const y = this.currentController.axes[1];
 
     if (x > this.deadzone || x < -this.deadzone || y > this.deadzone || y < -this.deadzone) {
-      ServiceLocator.getMainCamera().autoRotate(false);
-      const drawManagerInstance = ServiceLocator.getRenderer();
+      keepTrackApi.getMainCamera().autoRotate(false);
+      const drawManagerInstance = keepTrackApi.getRenderer();
 
       settingsManager.lastGamepadMovement = Date.now();
 
-      switch (ServiceLocator.getMainCamera().cameraType) {
+      switch (keepTrackApi.getMainCamera().cameraType) {
         case CameraType.FIXED_TO_EARTH:
         case CameraType.FIXED_TO_SAT_LVLH:
         case CameraType.FIXED_TO_SAT_ECI:
-          ServiceLocator.getMainCamera().state.camAngleSnappedOnSat = false;
-          ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
-          ServiceLocator.getMainCamera().state.camPitchSpeed -= (y ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
-          ServiceLocator.getMainCamera().state.camYawSpeed += (x ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.camAngleSnappedOnSat = false;
+          keepTrackApi.getMainCamera().state.isAutoPitchYawToTarget = false;
+          keepTrackApi.getMainCamera().state.camPitchSpeed -= (y ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.camYawSpeed += (x ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
           break;
         case CameraType.FPS:
         case CameraType.SATELLITE_FIRST_PERSON:
         case CameraType.PLANETARIUM:
         case CameraType.ASTRONOMY:
           if (y > this.deadzone || y < -this.deadzone) {
-            ServiceLocator.getMainCamera().state.fpsForwardSpeed = -(y ** 3) * drawManagerInstance.dt;
+            keepTrackApi.getMainCamera().state.fpsForwardSpeed = -(y ** 3) * drawManagerInstance.dt;
           }
           if (x > this.deadzone || x < -this.deadzone) {
-            ServiceLocator.getMainCamera().state.fpsSideSpeed = x ** 3 * drawManagerInstance.dt;
+            keepTrackApi.getMainCamera().state.fpsSideSpeed = x ** 3 * drawManagerInstance.dt;
           }
           break;
         default:
@@ -373,25 +365,25 @@ export class GamepadPlugin {
 
     const x = this.currentController.axes[2];
     const y = this.currentController.axes[3];
-    const drawManagerInstance = ServiceLocator.getRenderer();
+    const drawManagerInstance = keepTrackApi.getRenderer();
 
-    ServiceLocator.getMainCamera().state.isLocalRotateOverride = false;
+    keepTrackApi.getMainCamera().state.isLocalRotateOverride = false;
     if (y > this.deadzone || y < -this.deadzone || x > this.deadzone || x < -this.deadzone) {
-      ServiceLocator.getMainCamera().autoRotate(false);
-      switch (ServiceLocator.getMainCamera().cameraType) {
+      keepTrackApi.getMainCamera().autoRotate(false);
+      switch (keepTrackApi.getMainCamera().cameraType) {
         case CameraType.FIXED_TO_EARTH:
         case CameraType.FIXED_TO_SAT_LVLH:
         case CameraType.FIXED_TO_SAT_ECI:
-          ServiceLocator.getMainCamera().state.isLocalRotateOverride = true;
-          ServiceLocator.getMainCamera().state.localRotateDif.pitch = <Radians>(-y * 200);
-          ServiceLocator.getMainCamera().state.localRotateDif.yaw = <Radians>(-x * 200);
+          keepTrackApi.getMainCamera().state.isLocalRotateOverride = true;
+          keepTrackApi.getMainCamera().state.localRotateDif.pitch = <Radians>(-y * 200);
+          keepTrackApi.getMainCamera().state.localRotateDif.yaw = <Radians>(-x * 200);
           break;
         case CameraType.FPS:
         case CameraType.SATELLITE_FIRST_PERSON:
         case CameraType.PLANETARIUM:
         case CameraType.ASTRONOMY:
-          ServiceLocator.getMainCamera().state.camPitchSpeed += (y / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
-          ServiceLocator.getMainCamera().state.camYawSpeed -= (x / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.camPitchSpeed += (y / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          keepTrackApi.getMainCamera().state.camYawSpeed -= (x / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
           break;
         default:
           // Do nothing

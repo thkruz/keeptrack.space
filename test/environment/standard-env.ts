@@ -9,6 +9,8 @@ import { SearchManager } from '@app/app/ui/search-manager';
 import { UiManager } from '@app/app/ui/ui-manager';
 import { SoundManager } from '@app/engine/audio/sound-manager';
 import { Camera } from '@app/engine/camera/camera';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -22,7 +24,7 @@ import { ConeMeshFactory } from '@app/engine/rendering/draw-manager/cone-mesh-fa
 import { SensorFovMeshFactory } from '@app/engine/rendering/draw-manager/sensor-fov-mesh-factory';
 import { LineManager } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
-import { keepTrackApi } from '@app/keepTrackApi';
+import { setAnalyticsSink } from '@app/engine/utils/analytics';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SettingsManager } from '@app/settings/settings';
 import { mat4 } from 'gl-matrix';
@@ -47,10 +49,10 @@ export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlu
     decode = vi.fn(() => Promise.resolve(new Uint8ClampedArray([0, 0, 0, 0])));
   } as unknown as typeof Image;
   KeepTrack.getInstance().containerRoot = null as unknown as HTMLDivElement;
-  keepTrackApi.analytics = {
-    track: vi.fn(),
-  };
+  setAnalyticsSink(null);
   EventBus.getInstance().unregisterAllEvents();
+  FocusTarget.getInstance().reset();
+  SatSelection.reset();
   PluginRegistry.unregisterAllPlugins();
   // eslint-disable-next-line dot-notation
   KeepTrack['setContainerElement']();

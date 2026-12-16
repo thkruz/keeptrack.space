@@ -1,8 +1,10 @@
 import { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
-import { Planet } from '@app/app/objects/planet';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { Planet } from '@app/engine/objects/planet';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -73,8 +75,8 @@ describe('OemSlotAllocator', () => {
       ServiceLocator.getCatalogManager().numSatellites = 5;
       const satId = 6;
 
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue({ id: satId } as never);
-      const selectSpy = vi.spyOn(SelectSatManager.prototype, 'selectSat').mockImplementation(() => undefined as never);
+      mockSelection({ getSelectedSat: () => ({ id: satId }) });
+      const selectSpy = vi.spyOn(SatSelection.prototype, 'select').mockImplementation(() => undefined as never);
 
       OemSlotAllocator.free(makeOemSat(satId) as never);
 
@@ -84,8 +86,8 @@ describe('OemSlotAllocator', () => {
     it('leaves the selection alone when a different satellite is selected', () => {
       ServiceLocator.getCatalogManager().numSatellites = 5;
 
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue({ id: 999 } as never);
-      const selectSpy = vi.spyOn(SelectSatManager.prototype, 'selectSat').mockImplementation(() => undefined as never);
+      mockSelection({ getSelectedSat: () => ({ id: 999 }) });
+      const selectSpy = vi.spyOn(SatSelection.prototype, 'select').mockImplementation(() => undefined as never);
 
       OemSlotAllocator.free(makeOemSat(6) as never);
 

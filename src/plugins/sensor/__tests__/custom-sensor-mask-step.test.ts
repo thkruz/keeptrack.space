@@ -1,6 +1,6 @@
 import { maskMinElevation } from '@ootk/src/main';
 import { describe, expect, it } from 'vitest';
-import { buildCustomSensorParams, formatMask, isStepBinMask, parseMask } from '../custom-sensor-core';
+import { buildCustomSensorParams, formatMask, isStepBinMask, parseMask } from '../../../app/sensors/custom-sensor-core';
 
 const baseValues = {
   uiName: 'S',

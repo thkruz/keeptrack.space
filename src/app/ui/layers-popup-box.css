@@ -10,7 +10,7 @@
 
 #layers-popup-box .layers-popup-box__close:hover,
 #layers-popup-box .layers-popup-box__close:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
   outline: none;
 }
 

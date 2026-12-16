@@ -9,8 +9,8 @@
   text-align: left;
   font-size: 14px;
   color: var(--kt-text-primary, #f5f5f5);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-dark-border, rgba(255, 255, 255, 0.25));
+  background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  border: 1px solid var(--color-dark-border, color-mix(in srgb, var(--kt-text-strong) 25%, transparent));
   border-radius: 4px;
   cursor: pointer;
   overflow: hidden;
@@ -63,7 +63,7 @@
   width: min(360px, 100vw);
   background: var(--color-dark-background, #121212);
   color: var(--kt-text-primary, #f5f5f5);
-  border-left: 1px solid var(--color-dark-border, rgba(255, 255, 255, 0.25));
+  border-left: 1px solid var(--color-dark-border, color-mix(in srgb, var(--kt-text-strong) 25%, transparent));
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.5);
 }
 
@@ -91,8 +91,8 @@
   margin: 0 14px 8px;
   padding: 8px 10px;
   color: inherit;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-dark-border, rgba(255, 255, 255, 0.25));
+  background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  border: 1px solid var(--color-dark-border, color-mix(in srgb, var(--kt-text-strong) 25%, transparent));
   border-radius: 4px;
 }
 
@@ -107,7 +107,7 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  color: var(--color-dark-text-muted, rgba(255, 255, 255, 0.7));
+  color: var(--color-dark-text-muted, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 .kt-picker-item {
@@ -127,7 +127,7 @@
 
 .kt-picker-item:not(.kt-picker-item-selected):hover,
 .kt-picker-item:not(.kt-picker-item-selected):focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 /* #329: a selected row must keep its selected colour under hover, focus and press. Higher specificity than any
@@ -181,5 +181,5 @@
 .kt-picker-empty {
   padding: 16px 0;
   font-style: italic;
-  color: var(--color-dark-text-muted, rgba(255, 255, 255, 0.5));
+  color: var(--color-dark-text-muted, color-mix(in srgb, var(--kt-text-strong) 50%, transparent));
 }

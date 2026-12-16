@@ -57,11 +57,11 @@ describe('plugin API search', () => {
   it('highlightSearchGroup holds the group until released', () => {
     const searchManager = ServiceLocator.getUiManager().searchManager;
 
-    vi.spyOn(searchManager, 'doSearch').mockImplementation(() => undefined);
+    const doSearch = vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
     const recolor = vi.spyOn(ServiceLocator.getColorSchemeManager(), 'calculateColorBuffers').mockImplementation(() => undefined);
 
     expect(highlightSearchGroup('00005')).toBe(true);
-    expect(searchManager.doSearch).toHaveBeenCalledWith('00005', true);
+    expect(doSearch).toHaveBeenCalledWith('00005', true);
     expect(searchManager.isGroupHighlightHeld).toBe(true);
     expect(searchManager.isResultsOpen).toBe(true);
     expect(recolor).toHaveBeenCalledWith(true);

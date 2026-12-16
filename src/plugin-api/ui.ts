@@ -136,7 +136,7 @@ export interface ColorSchemeLegend {
   readonly flags: readonly string[];
 }
 
-/** Add a colour scheme's legend to the layers menu. Dispose the handle (or register it with `scope_`) to remove it. */
+/** Add a colour scheme's legend to the layers menu. Dispose the handle (or track it with `scope_.track`) to remove it. */
 export function registerColorSchemeLegend(legend: ColorSchemeLegend): Disposable {
   return toDisposable(LayersManager.registerLegend(legend.schemeId, legend.html, legend.flags));
 }

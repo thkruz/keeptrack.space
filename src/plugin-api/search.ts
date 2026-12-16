@@ -81,12 +81,13 @@ export function clearSearch(): boolean {
  * is called (a watchlist keeps its list lit this way). Returns false when the search UI is not available.
  */
 export function highlightSearchGroup(query: string): boolean {
-  const searchManager = searchManager_();
+  const uiManager = ServiceLocator.getUiManager();
+  const searchManager = uiManager?.searchManager;
 
   if (!searchManager) {
     return false;
   }
-  searchManager.doSearch(query, true);
+  uiManager.doSearch(query, true);
   searchManager.isGroupHighlightHeld = true;
   // A search without the results list leaves the list marked closed, and the colour scheme would drop the group.
   searchManager.isResultsOpen = true;
@@ -107,8 +108,8 @@ export function releaseSearchGroupHighlight(): void {
 /**
  * Add user-assigned aliases (object id to alias text) that the text search matches and the results list shows.
  * Sources stack: adding one never replaces another; when two give an alias for the same id the later one wins.
- * The source is called on each search, so it can return live data. Dispose the handle (or register it with the
- * plugin's `scope_`) to remove it. Works before the search UI exists.
+ * The source is called on each search, so it can return live data. Dispose the handle (or track it with the
+ * plugin's `scope_.track`) to remove it. Works before the search UI exists.
  */
 export function addSearchAliasSource(source: SearchAliasSource): Disposable {
   return addAliasSource_(source);

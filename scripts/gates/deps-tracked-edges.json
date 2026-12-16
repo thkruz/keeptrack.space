@@ -45,13 +45,6 @@
     },
     {
       "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/watchlist/watchlist.ts",
-      "to": "src/app/ui/search-query.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Needs registerSearchAliasSource.",
-      "removal": "Facade export of the search alias API ships once the app root is split (plugin-api-gaps.md, search)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
       "from": "src/plugins/catalog-management/catalog-management.ts",
       "to": "src/app/data/catalog-exporter.ts",
       "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",

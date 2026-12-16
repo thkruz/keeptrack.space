@@ -23,7 +23,7 @@ export function getLanguage(): string {
 
 /**
  * Call `listener` with the new language tag each time the UI language changes, whoever changed it. Returns a handle
- * that stops the calls; register it with the plugin's `scope_` so it is released on teardown.
+ * that stops the calls; track it with the plugin's `scope_.track` so it is released on teardown.
  */
 export function onLanguageChange(listener: (language: string) => void): Disposable {
   const handler = (language: string) => listener(language);

@@ -162,6 +162,8 @@
   scroll-snap-type: y proximity;
 }
 
+/* The title bar is a snap point too, so a box that opens at scrollTop 0 is not pulled down to the first section header */
+#sat-infobox #sat-info-header,
 #sat-infobox .sat-info-section-header {
   scroll-snap-align: start;
 }

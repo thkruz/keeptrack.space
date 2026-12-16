@@ -446,7 +446,7 @@ export type {
 /**
  * The i18next instance (`i18next.t`, `i18next.language`).
  *
- * @deprecated Use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
+ * Not for new code: use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
  */
 export { default as i18next } from 'i18next';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */

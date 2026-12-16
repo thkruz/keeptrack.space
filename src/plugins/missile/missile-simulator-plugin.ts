@@ -38,6 +38,7 @@ import {
   targetLon,
 } from './missile-arsenal';
 import { missileManager } from './missile-manager';
+import { captureMissiles, restoreMissiles, type SavedMissile } from './missile-scenario';
 import './missile-simulator.css';
 
 /** Shorthand for this plugin's locale keys. */
@@ -88,6 +89,16 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
       image: rocketPng,
       menuMode: [MenuMode.CREATE, MenuMode.ALL],
     };
+  }
+
+  /** Public API (read-only): the active missiles as plain records, for a saved scenario. */
+  captureMissiles(): SavedMissile[] {
+    return captureMissiles();
+  }
+
+  /** Public API (command): replace the missiles with saved ones; returns the names that found no free slot. */
+  restoreMissiles(saved: readonly SavedMissile[]): string[] {
+    return restoreMissiles(saved);
   }
 
   getSideMenuConfig(): ISideMenuConfig {
@@ -591,4 +602,10 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     getEl('ms-lau-holder-lat')!.style.display = this.isSub_ ? '' : 'none';
     getEl('ms-lau-holder-lon')!.style.display = this.isSub_ ? '' : 'none';
   };
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    MissileSimulatorPlugin: MissileSimulatorPlugin;
+  }
 }

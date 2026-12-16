@@ -14,8 +14,9 @@
  * @packageDocumentation
  */
 
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
+import { builtInTestPluginIds, findBuiltInTestPluginClass } from '@test/environment/built-in-test-plugins';
 import type { SettingsKey, SettingsView } from './settings';
 
 /** Test-environment setup. */
@@ -45,21 +46,33 @@ export {
   websiteInit,
 } from '@test/generic-tests';
 
-const BUILT_IN_TEST_PLUGINS = {
-  SelectSatManager,
-  WatchlistPlugin,
-} as const;
-
-/** Ids of the built-in plugins a plugin's tests can register with {@link builtInPlugin}. */
-export type TestableBuiltInPluginId = keyof typeof BUILT_IN_TEST_PLUGINS;
+/**
+ * Ids of the built-in plugins a plugin's tests can register with {@link builtInPlugin}. The set grows on request.
+ */
+export type TestableBuiltInPluginId = 'SelectSatManager' | 'WatchlistPlugin';
 
 /**
- * The class of a built-in plugin, for registering a dependency in a test without importing the host's internals:
- * `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`, then
- * `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))` to reach the registered instance. Covers the built-in plugins community plugins
- * depend on most; the set grows on request.
+ * The class {@link builtInPlugin} returns for `K`. Instances are typed through `PluginApiMap`, which each built-in
+ * plugin augments with its own id, so this entry never names a plugin class. Falls back to `KeepTrackPlugin` when the
+ * plugin's `PluginApiMap` entry is not part of the program.
  */
-export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): (typeof BUILT_IN_TEST_PLUGINS)[K] => BUILT_IN_TEST_PLUGINS[id];
+export type BuiltInPluginClass<K extends TestableBuiltInPluginId> = new () => K extends PluginId ? PluginApiMap[K] : KeepTrackPlugin;
+
+/**
+ * The class of a built-in plugin, looked up by plugin id, for registering a dependency in a test without importing
+ * the host's internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered instance
+ * by id with `getPlugin('WatchlistPlugin')` from `@keeptrack/plugin-api`, which returns `undefined` when the plugin
+ * was left out of the list. Throws a `RangeError` for an id outside {@link TestableBuiltInPluginId}.
+ */
+export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): BuiltInPluginClass<K> => {
+  const pluginClass = findBuiltInTestPluginClass(id);
+
+  if (!pluginClass) {
+    throw new RangeError(`builtInPlugin: no built-in test plugin '${String(id)}' (available: ${builtInTestPluginIds().join(', ')})`);
+  }
+
+  return pluginClass as unknown as BuiltInPluginClass<K>;
+};
 
 /**
  * Test-only: set app boot settings (for example `isEmbedMode`, `offlineMode`, `offlineIconBehavior`) on the test

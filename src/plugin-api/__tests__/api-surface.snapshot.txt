@@ -717,6 +717,7 @@ StorageKey value
 registerAccountMergeHook value
 
 # @keeptrack/plugin-api/testing
+BuiltInPluginClass type
 TestableBuiltInPluginId type
 builtInPlugin value
 setTestSettings value

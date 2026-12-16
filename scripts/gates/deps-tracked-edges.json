@@ -45,20 +45,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/plugin-api/testing.ts",
-      "to": "src/plugins/select-sat-manager/select-sat-manager.ts",
-      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
-      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/plugin-api/testing.ts",
-      "to": "src/plugins/watchlist/watchlist.ts",
-      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
-      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/settings/settings.ts",
       "to": "src/plugins/plugin-manifest.ts",
       "reason": "The settings manager reads the always-enabled list from the plugin manifest, which pulls every plugin into the settings module graph.",

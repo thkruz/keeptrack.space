@@ -244,6 +244,10 @@ export class MyPlugin extends KeepTrackPlugin {
   `builtInPlugin(id)` from `@keeptrack/plugin-api/testing`, for example
   `setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')])`; leave an optional one
   out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
+- Reach a registered built-in plugin in a test by id: `getPlugin('WatchlistPlugin')` from `@keeptrack/plugin-api`
+  (`undefined` when it was left out). In 2.0 pre-releases `builtInPlugin(id)` was typed as the plugin class itself and
+  tests wrote `keepTrackApi.getPlugin(builtInPlugin(id))`. It now returns `BuiltInPluginClass<K>`, whose instances are
+  typed through `PluginApiMap`, and throws a `RangeError` for an id outside `TestableBuiltInPluginId`.
 - To try the absent case in the app, turn the built-in plugin off with a settings override, either
   `core: { plugins: { WatchlistPlugin: { enabled: false } } }` in `settings/settingsOverride.js` (the file's comments
   show the format) or, from v14.0.0, the URL parameter

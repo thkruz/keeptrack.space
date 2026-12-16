@@ -68,6 +68,65 @@ function isCatalogRequest(url, request) {
   return false;
 }
 
+/**
+ * Request kind for code and style resources, or '' for everything else. Judged by file extension
+ * first (module scripts, wasm fetched through fetch() have no useful `destination`), then by the
+ * request destination for extensionless worker or script URLs.
+ */
+function codeKind(url, request) {
+  const path = url.pathname.toLowerCase();
+
+  if (/\.(?:m?js|cjs)$/u.test(path)) {
+    return 'script';
+  }
+  if (/\.css$/u.test(path)) {
+    return 'style';
+  }
+  if (/\.wasm$/u.test(path)) {
+    return 'wasm';
+  }
+  const dest = request && request.destination;
+
+  if (dest === 'script' || dest === 'worker' || dest === 'sharedworker') {
+    return 'script';
+  }
+  if (dest === 'style') {
+    return 'style';
+  }
+
+  return '';
+}
+
+/**
+ * True when a response may stand in for a script, style sheet or wasm module: it must be `ok`
+ * (not partial) and carry the content type of that kind. A host that answers an unknown path
+ * with index.html and status 200 fails this, so the HTML is never stored under the asset URL.
+ * Requests that are not code (kind '') always pass.
+ */
+function isValidAssetResponse(kind, response) {
+  if (!kind) {
+    return true;
+  }
+  if (!response.ok || response.status === 206) {
+    return false;
+  }
+  const type = (response.headers.get('Content-Type') || '').toLowerCase();
+
+  if (kind === 'script') {
+    return /(?:java|ecma)script/u.test(type);
+  }
+  if (kind === 'style') {
+    return /^text\/css/u.test(type);
+  }
+
+  return /^application\/wasm/u.test(type);
+}
+
+/** Stand-in for a code URL the host answered with the wrong thing: a real 404, never HTML. */
+function missingAssetResponse() {
+  return new Response('', { status: 404, statusText: 'Not Found' });
+}
+
 /** A response is storable when it is complete and not marked private or uncacheable. */
 function isStorableCatalogResponse(response) {
   if (!response.ok || response.status === 206) {
@@ -253,15 +312,21 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Script, style and wasm URLs are only ever answered with, or stored as, a response of that kind.
+  const kind = codeKind(url, e.request);
+
   // --- Static assets (textures, meshes, images, fonts, audio): cache-first ---
   if (isStaticAsset(url)) {
     e.respondWith(
       caches.match(e.request).then((cached) => {
-        if (cached) {
+        if (cached && isValidAssetResponse(kind, cached)) {
           return cached;
         }
 
         return fetch(e.request).then((response) => {
+          if (!isValidAssetResponse(kind, response)) {
+            return missingAssetResponse();
+          }
           if (response.ok && response.status !== 206) {
             const clone = response.clone();
 
@@ -278,9 +343,14 @@ self.addEventListener('fetch', (e) => {
 
   // --- Everything else (JS, CSS, workers, data): stale-while-revalidate ---
   e.respondWith(
-    caches.match(e.request).then((cached) => {
+    caches.match(e.request).then((found) => {
+      // A copy of the wrong kind (HTML stored under a script URL by an older worker) is a miss.
+      const cached = found && isValidAssetResponse(kind, found) ? found : undefined;
       const fresh = fetch(e.request)
         .then((response) => {
+          if (!isValidAssetResponse(kind, response)) {
+            return cached || missingAssetResponse();
+          }
           if (response.ok && response.status !== 206) {
             const clone = response.clone();
 
@@ -324,5 +394,5 @@ function isStaticAsset(url) {
 
 // Test hook: lets unit tests load this file in a plain module context (no effect in a worker).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { isCatalogRequest, isStorableCatalogResponse, stampResponse, CACHED_AT_HEADER };
+  module.exports = { codeKind, isValidAssetResponse, isCatalogRequest, isStorableCatalogResponse, stampResponse, CACHED_AT_HEADER };
 }

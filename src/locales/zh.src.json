@@ -430,5 +430,9 @@
     "message": "您已离线。仍可使用：已加载的目录和轨道传播。重新连接前不可用：目录刷新、账户同步和登录。",
     "catalogAge": "目录数据保存于{{age}}。",
     "catalogStale": "目录数据保存于{{age}}；可能已过时。"
+  },
+  "staleVersion": {
+    "message": "KeepTrack 已更新，应用的一部分无法加载。请刷新页面以获取新版本。",
+    "reload": "刷新"
   }
 }

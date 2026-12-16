@@ -614,6 +614,18 @@ export class SensorManager {
     return Object.values(sensors);
   }
 
+  /** Stored shape: `[sensor, sensorId]` where sensor is null, a collection name or `{ objName }`, and sensorId is null or an integer. */
+  private static isStoredSensor_(value: unknown): value is [unknown, unknown] {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 2) {
+      return false;
+    }
+    const [sensor, sensorId] = value as [unknown, unknown];
+    const isSensorOk = sensor === null || typeof sensor === 'string' || (typeof sensor === 'object' && typeof (sensor as { objName?: unknown }).objName === 'string');
+    const isIdOk = sensorId === undefined || sensorId === null || Number.isInteger(sensorId);
+
+    return isSensorOk && isIdOk;
+  }
+
   /**
    * Load JSON either by input or through PersistenceManager
    */
@@ -623,23 +635,42 @@ export class SensorManager {
     if (!json) {
       return;
     }
-    const currentSensor = JSON.parse(json);
+    let currentSensor: unknown;
 
-    if (currentSensor !== null) {
-      try {
-        // If there is a sensorId set use that
-        if (typeof currentSensor[0] === 'undefined' || currentSensor[0] === null) {
-          this.setSensor(null, currentSensor[1]);
-          // If the sensor is a string, load that collection of sensors
-        } else if (typeof currentSensor[0].objName === 'undefined') {
-          this.setSensor(currentSensor[0], currentSensor[1]);
-        } else {
-          // Seems to be a single sensor without a sensorId, load that
-          this.setSensor(sensors[currentSensor[0].objName], currentSensor[1]);
-        }
-      } catch {
-        PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
+    try {
+      currentSensor = JSON.parse(json);
+    } catch {
+      currentSensor = undefined;
+    }
+
+    if (currentSensor === null) {
+      return;
+    }
+
+    if (!SensorManager.isStoredSensor_(currentSensor)) {
+      // Wrong type (hand-edited, other app version, damaged): start with no sensor and drop it
+      // rather than pass it on, which would write it back as a made-up selection.
+      PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
+
+      return;
+    }
+
+    const [stored, storedId] = currentSensor as [string | { objName: string } | null, number | null | undefined];
+    const sensorId = storedId ?? null;
+
+    try {
+      if (stored === null) {
+        // Only a sensorId is stored: use that
+        this.setSensor(null, sensorId);
+      } else if (typeof stored === 'string') {
+        // A string names a collection of sensors
+        this.setSensor(stored, sensorId);
+      } else {
+        // A single sensor, looked up by name in the catalog
+        this.setSensor(sensors[stored.objName], sensorId);
       }
+    } catch {
+      PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
     }
   }
 

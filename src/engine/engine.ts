@@ -18,6 +18,7 @@ import { errorManagerInstance, isOpaqueWindowError } from './utils/errorManager'
 import { CpuStage, FrameProfiler } from './utils/frame-profiler';
 import { isThisNode } from './utils/isThisNode';
 import { recordCameraWorkerSend } from './utils/rotation-recorder';
+import { installStaleChunkHandler } from './utils/stale-chunk-handler';
 
 export interface Application {
   isReady: boolean;
@@ -85,6 +86,9 @@ export class Engine {
   }
 
   private addErrorTrap_() {
+    // A lazy chunk that no longer exists (tab opened before a deploy): prompt for a reload instead of failing silently.
+    installStaleChunkHandler();
+
     window.addEventListener('error', (e: ErrorEvent) => {
       if (!settingsManager.isGlobalErrorTrapOn) {
         return;

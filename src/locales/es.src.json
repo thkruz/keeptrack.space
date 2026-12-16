@@ -430,5 +430,9 @@
     "message": "Estás sin conexión. Siguen funcionando: el catálogo cargado y la propagación orbital. No disponibles hasta que te vuelvas a conectar: actualización del catálogo, sincronización de la cuenta e inicio de sesión.",
     "catalogAge": "Datos del catálogo guardados {{age}}.",
     "catalogStale": "Datos del catálogo guardados {{age}}; pueden estar desactualizados."
+  },
+  "staleVersion": {
+    "message": "KeepTrack se ha actualizado y una parte de la aplicación no se pudo cargar. Recarga la página para obtener la nueva versión.",
+    "reload": "Recargar"
   }
 }

@@ -430,5 +430,9 @@
     "message": "Vous êtes hors ligne. Fonctionnent toujours : le catalogue chargé et la propagation orbitale. Indisponibles jusqu'à la reconnexion : actualisation du catalogue, synchronisation du compte et connexion.",
     "catalogAge": "Données du catalogue enregistrées {{age}}.",
     "catalogStale": "Données du catalogue enregistrées {{age}} ; elles peuvent être obsolètes."
+  },
+  "staleVersion": {
+    "message": "KeepTrack a été mis à jour et une partie de l'application n'a pas pu se charger. Rechargez la page pour obtenir la nouvelle version.",
+    "reload": "Recharger"
   }
 }

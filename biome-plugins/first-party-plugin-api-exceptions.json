@@ -293,11 +293,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
-      "pattern": "^(?:@app/plugins/sensor/saved-site-activation)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/coverage-analysis/coverage-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -341,11 +336,6 @@
       "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-types.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
-      "pattern": "^(?:@app/plugins/earth-presets/earth-presets)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
@@ -423,11 +413,6 @@
       "reason": "Symbol is not exported by the ootk barrel (ootk is a separate submodule); deep import kept"
     },
     {
-      "file": "src/plugins-pro/observability-planner/not-in-view-reasons.ts",
-      "pattern": "^(?:@app/plugins/sat-info-box-sensor/sat-info-box-sensor)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/observation-reader/iod-orbit.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -496,11 +481,6 @@
       "file": "src/plugins-pro/plot-analysis/encounter-data.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/plot-analysis/ric-plots-pro.ts",
-      "pattern": "^(?:@app/plugins/debris-screening/debris-screening)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/polar-view/polar-math.ts",
@@ -621,11 +601,6 @@
       "file": "src/plugins-pro/toca-poca-plugin/toca-poca-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/user-account/account-session.ts",
-      "pattern": "^(?:@app/plugins/sensor/custom-sensor-plugin)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/variant-meshes/variant-meshes.ts",

@@ -166,6 +166,26 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
   }
 
   /** Translated display label for a preset. */
+  /** Every earth style preset as id and localized label (the Pro graphics menu reads this through `getPlugin`). */
+  listPresets(): { readonly id: EarthPresetId; readonly label: string }[] {
+    return EarthPresetsPlugin.PRESETS.map((preset) => ({ id: preset.id, label: EarthPresetsPlugin.presetLabel(preset) }));
+  }
+
+  /** The preset in effect, or null for "Custom". */
+  getAppliedPresetId(): EarthPresetId | null {
+    return EarthPresetsPlugin.lastAppliedPresetId;
+  }
+
+  /** Apply a preset by id. Returns false for an unknown id and applies nothing. */
+  applyPreset(presetId: EarthPresetId): boolean {
+    if (!EarthPresetsPlugin.PRESETS.some((preset) => preset.id === presetId)) {
+      return false;
+    }
+    EarthPresetsPlugin.applyPreset(presetId);
+
+    return true;
+  }
+
   static presetLabel(preset: EarthPresetDef): string {
     return EarthPresetsPlugin.t_(`rmbMenu.${preset.labelKey}`);
   }
@@ -253,5 +273,11 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
       },
     }));
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    EarthPresetsPlugin: EarthPresetsPlugin;
   }
 }

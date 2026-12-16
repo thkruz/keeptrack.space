@@ -55,6 +55,7 @@ import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
+import { getSavedSiteRows, makeSavedSiteCurrent, type SavedSiteRow } from './saved-site-activation';
 import './custom-sensor.css';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
@@ -444,6 +445,21 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
    * would delete the freshly synced custom store (and push that deletion back to the account).
    * Saves stay off until the deferred {@link restoreCustomSensors} has rebuilt the sensors.
    */
+  /** The saved custom sites, as rows for pickers (the Pro command palette reads this through `getPlugin`). */
+  listSavedSites(): SavedSiteRow[] {
+    return getSavedSiteRows();
+  }
+
+  /** Make saved site `id` the current sensor; returns null for an unknown id. */
+  makeSavedSiteCurrent(id: string): ReturnType<typeof makeSavedSiteCurrent> {
+    return makeSavedSiteCurrent(id);
+  }
+
+  /** Instance form of {@link CustomSensorPlugin.holdSavesForRemoteRestore} for callers that reach this plugin by id. */
+  holdSavesForRemote(changedKeys: readonly StorageKey[]): void {
+    CustomSensorPlugin.holdSavesForRemoteRestore(changedKeys);
+  }
+
   static holdSavesForRemoteRestore(changedKeys: readonly StorageKey[]): void {
     if (changedKeys.includes(StorageKey.CUSTOM_SENSORS) || changedKeys.includes(StorageKey.CURRENT_SENSOR)) {
       CustomSensorPlugin.isStoreRestored_ = false;
@@ -897,5 +913,11 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         }
       }
     });
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    CustomSensorPlugin: CustomSensorPlugin;
   }
 }

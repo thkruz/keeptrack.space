@@ -3,6 +3,7 @@
 import {
   currentKeepTrack,
   DetailedSensor,
+  type Disposable,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -23,6 +24,7 @@ import {
   type TimeView,
   ToastMsgType,
   t7e,
+  toDisposable,
   writeHtmlIfChanged,
   writeTitleIfChanged,
 } from '@keeptrack/plugin-api';
@@ -140,6 +142,25 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     if (!SatInfoBoxSensor.reasonProviders_.includes(provider)) {
       SatInfoBoxSensor.reasonProviders_.push(provider);
     }
+  }
+
+  /**
+   * Add a provider of Not in View reasons (other plugins call this through `getPlugin('SatInfoBoxSensor')`). Track the
+   * returned Disposable in the caller's scope; disposing it removes the provider. Throws TypeError for a non-function.
+   */
+  addReasonProvider(provider: FovReasonProvider): Disposable {
+    if (typeof provider !== 'function') {
+      throw new TypeError('addReasonProvider: provider must be a function');
+    }
+    SatInfoBoxSensor.registerReasonProvider(provider);
+
+    return toDisposable(() => {
+      const i = SatInfoBoxSensor.reasonProviders_.indexOf(provider);
+
+      if (i >= 0) {
+        SatInfoBoxSensor.reasonProviders_.splice(i, 1);
+      }
+    });
   }
 
   addHtml(): void {
@@ -1024,5 +1045,11 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
 
     return l('values.unknown');
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    SatInfoBoxSensor: SatInfoBoxSensor;
   }
 }

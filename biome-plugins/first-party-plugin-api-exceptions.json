@@ -303,11 +303,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
-      "pattern": "^(?:../high-quality-graphics/hq-graphics|../high-quality-graphics/hq-surface-shader|../high-quality-graphics/install-hq-graphics|../high-quality-graphics/standard-graphics-lock)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-calculations.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -326,11 +321,6 @@
       "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-types.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
-      "pattern": "^(?:../cloud-layer-2d/cloud-layer-2d-hook|../cloud-volume/cloud-volume-hook)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/imaging-opportunities/imaging-core.ts",
@@ -573,11 +563,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
-      "pattern": "^(?:../high-quality-graphics/install-hq-graphics)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -686,7 +671,7 @@
         "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
       },
       {
-        "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
         "symbols": [
           "getEarthSurface",
           "getMainGlContext",

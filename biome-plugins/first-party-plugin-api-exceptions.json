@@ -608,11 +608,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/watchlist/watchlist.ts",
-      "pattern": "^(?:../../plugins/sat-info-box/sat-info-box-html)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/debris-screening-pro/set-screening/set-prefilter.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"

@@ -136,6 +136,11 @@ export class SatInfoBox extends KeepTrackPlugin {
     ];
   }
 
+  /** DOM ids of the title row and the name element, for plugins that add rows beside them (read through `getPlugin('SatInfoBox')`). */
+  getTitleElementIds(): { readonly title: string; readonly name: string } {
+    return { title: EL.TITLE, name: EL.NAME };
+  }
+
   addHtml(): void {
     super.addHtml();
 

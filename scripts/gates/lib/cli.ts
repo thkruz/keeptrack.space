@@ -72,7 +72,7 @@ export function isMain(metaUrl: string): boolean {
 export function finish(result: GateResult, out?: string): number {
   const file = out ? writeResult(result, out) : writeResult(result);
 
-  console.log(formatTable(result));
+  console.log(formatTable(result, 20, file));
   console.log(`wrote ${file}`);
 
   return exitCode(result);

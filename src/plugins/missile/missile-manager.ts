@@ -338,7 +338,8 @@ export const clearMissiles = () => {
     missileObj.name = '';
     missileObj.startTime = 0;
 
-    replaceCatalogObject(x, missileObj, { sync: false });
+    // getObject returned the object already in slot x and it was reset in place above, so no write-back
+    // is needed (and placeholder slots carry id 0, which replaceCatalogObject rightly rejects).
     // Set the velocity to 0 if it doesn't exist
     const cachedMissile = catalogManagerInstance.objectCache[x] as unknown as { velocity?: TemeVec3<KilometersPerSecond>; totalVelocity?: number };
 

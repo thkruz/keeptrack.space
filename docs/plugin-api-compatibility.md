@@ -32,6 +32,8 @@ needs a version bump under these rules.
 
 - Host code (app, engine, web workers, the facade) never imports a plugin implementation; see the composition rules in
   [plugin-api.md](plugin-api.md#composition-rules-decided-2026-12-16). The gate fails on a new edge.
+- `@keeptrack/plugin-api/worker` is a stable, additive subpath for code that runs in a Web Worker. It exports pure
+  functions, classes and types only; a test pins its import graph (no DOM, ServiceLocator or plugin class).
 - Catalog changes, colour schemes, main-view capture, held-key release and the current language become public read-only
   views and command functions. Earth shader, cloud and graphics timing hooks stay first-party commands in
   `@keeptrack/plugin-api/internal`.

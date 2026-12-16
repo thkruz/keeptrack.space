@@ -16,6 +16,7 @@ export const FACADE_ENTRIES = {
   '@keeptrack/plugin-api/rendering': 'src/plugin-api/rendering.ts',
   '@keeptrack/plugin-api/storage': 'src/plugin-api/storage.ts',
   '@keeptrack/plugin-api/testing': 'src/plugin-api/testing.ts',
+  '@keeptrack/plugin-api/worker': 'src/plugin-api/worker.ts',
 } as const;
 
 export type FacadeSpecifier = keyof typeof FACADE_ENTRIES;

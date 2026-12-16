@@ -220,6 +220,7 @@
   "src/webworker/__tests__/positionCruncher.test.ts",
   "src/webworker/positionCruncher/__tests__/calculations.test.ts",
   "src/webworker/positionCruncher/__tests__/satCache.test.ts",
+  "src/plugin-api/__tests__/worker-subpath.test.ts",
   "src/webworker/shared/__tests__/pass-worker-helpers.test.ts",
   "test/format-tle.test.ts",
   "test/locales/locale-consistency.test.ts",

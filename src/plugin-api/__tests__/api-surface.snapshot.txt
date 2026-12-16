@@ -693,3 +693,19 @@ standardPluginMenuButtonTests value
 standardPluginSmokeSuite value
 standardPluginSuite value
 websiteInit value
+
+# @keeptrack/plugin-api/worker
+ApproachMinimum type
+BestPassDeps type
+BestPassOptions type
+BestPassResult type
+DEFAULT_MAX_RESULTS value
+DetailedSensor value
+DistanceFn type
+TcaResult type
+findApproachMinima value
+findPassesForSat value
+findTca value
+jday value
+workerCheckIsInViewMasked value
+workerGetRae value

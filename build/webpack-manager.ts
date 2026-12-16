@@ -241,6 +241,7 @@ export class WebpackManager {
           '@keeptrack/plugin-api/internal$': `${dirName}/../src/plugin-api/internal.ts`,
           '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
+          '@keeptrack/plugin-api/worker$': `${dirName}/../src/plugin-api/worker.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.

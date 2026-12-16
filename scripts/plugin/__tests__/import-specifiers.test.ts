@@ -15,6 +15,7 @@ const ALLOWED = [
   '@keeptrack/plugin-api/rendering',
   '@keeptrack/plugin-api/storage',
   '@keeptrack/plugin-api/testing',
+  '@keeptrack/plugin-api/worker',
   'ootk',
   'vitest',
 ];

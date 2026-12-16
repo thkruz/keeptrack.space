@@ -21,12 +21,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 /** Plugins the test cannot exercise, each with the concrete reason. Keep sorted by config key. */
 const NOT_COVERED: Record<string, string> = {
   'pro:Telemetry': 'Telemetry is not a KeepTrackPlugin: it has no destroy() method to call.',
-  'oss:ScenarioManagementMenu': 'init() needs the scenario-management-form-name element, which only the full app shell (index.html) provides.',
-  'pro:UserAccountPlugin': 'init() needs the drawer-user-account element, which only the full app shell provides.',
-  'pro:ObservationReaderPlugin': 'Bottom icon label comes from the Pro locale bundle, which the unit environment does not load, so init() throws.',
-  'pro:Planetarium': 'Bottom icon label comes from the Pro locale bundle, which the unit environment does not load, so init() throws.',
-  'pro:Astronomy': 'Bottom icon label comes from the Pro locale bundle, which the unit environment does not load, so init() throws.',
-  'pro:ManeuverPlugin': 'Bottom icon label comes from the Pro locale bundle, which the unit environment does not load, so init() throws.',
 };
 
 interface Entry {
@@ -334,6 +328,15 @@ const runLifecycle = (Plugin: new () => KeepTrackPlugin): KeepTrackPlugin => {
   return plugin;
 };
 
+/** Elements the app shell (index.html and the plugin drawer) provides and a few plugins require at init; they outlive every plugin. */
+const ensureAppShell = (): void => {
+  for (const id of ['scenario-management-form-name', 'scenario-management-form-description', 'drawer-user-account']) {
+    if (!document.getElementById(id)) {
+      document.body.insertAdjacentHTML('beforeend', `<div id="${id}"></div>`);
+    }
+  }
+};
+
 const classes = new Map<string, new () => KeepTrackPlugin>(); // plugin id -> class
 
 const ensureLoaded = async (entry: Entry): Promise<new () => KeepTrackPlugin> => {
@@ -418,6 +421,7 @@ describe('plugin destroy returns every acquired resource (all manifest plugins)'
       vi.clearAllTimers();
       liveTimerIds = new Map();
       initDependencies(Plugin);
+      ensureAppShell();
 
       for (let round = 0; round < 2; round++) {
         const before = snapshot();

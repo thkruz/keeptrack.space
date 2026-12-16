@@ -14,7 +14,6 @@
  * Stability: stable from Plugin API 2.0.
  */
 
-import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import type { CatalogManager, StaticSetEntry } from '@app/app/data/catalog-manager';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -252,6 +251,8 @@ export function replaceStaticObjects(remove: ((entry: Readonly<StaticObjectEntry
 export type CatalogExportFormat = 'tle-csv' | 'tle-txt' | 'tce' | 'fov-csv';
 
 /** Options for {@link exportCatalog}. */
+const EXPORT_FORMATS_: ReadonlySet<string> = new Set<CatalogExportFormat>(['tle-csv', 'tle-txt', 'tce', 'fov-csv']);
+
 export interface CatalogExportOptions {
   /** `tle-txt` only: 2 (TLE lines) or 3 (name line first). Default 2. */
   readonly linesPerObject?: 2 | 3;
@@ -261,29 +262,35 @@ export interface CatalogExportOptions {
 
 /**
  * Download `objects` as a file in `format` (the browser's save dialog). `fov-csv` lists the objects in the current
- * sensor's field of view; the others write the objects' element sets.
+ * sensor's field of view; the others write the objects' element sets. Input errors throw synchronously; the
+ * exporter module loads on first use, so the returned promise settles once the file has been handed to the browser.
  */
-export function exportCatalog(format: CatalogExportFormat, objects: readonly BaseObject[], options: CatalogExportOptions = {}): void {
+export function exportCatalog(format: CatalogExportFormat, objects: readonly BaseObject[], options: CatalogExportOptions = {}): Promise<void> {
+  if (!EXPORT_FORMATS_.has(format)) {
+    throw new RangeError(`exportCatalog: unknown format ${String(format)}`);
+  }
   if (!Array.isArray(objects)) {
     throw new TypeError('exportCatalog: objects must be an array');
   }
   const list = objects as BaseObject[];
   const isDeleteAnalysts = !(options.includeAnalysts ?? false);
 
-  switch (format) {
-    case 'tle-csv':
-      CatalogExporter.exportTle2Csv(list, isDeleteAnalysts);
-      break;
-    case 'tle-txt':
-      CatalogExporter.exportTle2Txt(list, options.linesPerObject ?? 2, isDeleteAnalysts);
-      break;
-    case 'tce':
-      CatalogExporter.exportTce(list, isDeleteAnalysts);
-      break;
-    case 'fov-csv':
-      CatalogExporter.exportSatInFov2Csv(list);
-      break;
-    default:
-      throw new RangeError(`exportCatalog: unknown format ${String(format)}`);
-  }
+  return import('@app/app/data/catalog-exporter').then(({ CatalogExporter }) => {
+    switch (format) {
+      case 'tle-csv':
+        CatalogExporter.exportTle2Csv(list, isDeleteAnalysts);
+        break;
+      case 'tle-txt':
+        CatalogExporter.exportTle2Txt(list, options.linesPerObject ?? 2, isDeleteAnalysts);
+        break;
+      case 'tce':
+        CatalogExporter.exportTce(list, isDeleteAnalysts);
+        break;
+      case 'fov-csv':
+        CatalogExporter.exportSatInFov2Csv(list);
+        break;
+      default:
+        break;
+    }
+  });
 }

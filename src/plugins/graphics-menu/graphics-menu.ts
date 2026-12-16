@@ -7,7 +7,6 @@ import {
   EventBusEvent,
   GraphicsSettings,
   getEl,
-  getPlugin,
   html,
   type IHelpConfig,
   type ISettingControl,
@@ -85,7 +84,8 @@ interface BoolToggleOpts {
 export class GraphicsMenuPlugin extends KeepTrackPlugin {
   readonly id: string = 'GraphicsMenuPlugin';
   dependencies_: string[] = [];
-  optionalDependencies_ = ['SettingsMenuPlugin'];
+  /** Settings menu, plus the toggle plugins whose bottom icons mirror the Night, Graticule and Political Map switches. */
+  optionalDependencies_ = ['SettingsMenuPlugin', NIGHT_TOGGLE_ID, GRATICULE_TOGGLE_ID, POLITICAL_MAP_TOGGLE_ID];
 
   menuMode: MenuMode[] = [MenuMode.SETTINGS, MenuMode.ALL];
 
@@ -249,10 +249,10 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       this.boolToggle_('blackEarth', 'isBlackEarth', { apply: () => this.requestEarthInit_() }),
       this.boolToggle_('grayscaleEarth', 'isEarthGrayScale'),
       this.boolToggle_('ambientLighting', 'isEarthAmbientLighting', { quality: { minLevel: 'low' } }),
-      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
-      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
+      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => this.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
+      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => this.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
       this.boolToggle_('politicalMap', 'isDrawPoliticalMap', {
-        apply: () => GraphicsMenuPlugin.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
+        apply: () => this.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
       }),
     ];
   }
@@ -432,8 +432,8 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
   }
 
   /** Light or dim another plugin's icon when this menu changes the flag it mirrors. */
-  private static syncToggleIcon_(pluginId: string, isOn: boolean): void {
-    const plugin = getPlugin(pluginId);
+  private syncToggleIcon_(pluginId: typeof NIGHT_TOGGLE_ID | typeof GRATICULE_TOGGLE_ID | typeof POLITICAL_MAP_TOGGLE_ID, isOn: boolean): void {
+    const plugin = this.optionalPlugin_(pluginId);
 
     if (!plugin) {
       return;

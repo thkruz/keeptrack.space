@@ -139,3 +139,9 @@ export class PoliticalMapToggle extends KeepTrackPlugin {
     }
   }
 }
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    PoliticalMapToggle: PoliticalMapToggle;
+  }
+}

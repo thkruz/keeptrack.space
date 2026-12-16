@@ -118,3 +118,9 @@ export class NightToggle extends KeepTrackPlugin {
     saveSettings();
   }
 }
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    NightToggle: NightToggle;
+  }
+}

@@ -93,3 +93,9 @@ declare module '@keeptrack/plugin-api' {
     GraticuleToggle: GraticuleToggle;
   }
 }
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    GraticuleToggle: GraticuleToggle;
+  }
+}

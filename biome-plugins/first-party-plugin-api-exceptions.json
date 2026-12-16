@@ -714,18 +714,13 @@
     },
     {
       "file": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
-      "pattern": "^(?:@app/app/analysis/best-pass-calculator|@app/engine/sensors/DetailedSensor|@ootk/src/main)$",
-      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
-    },
-    {
-      "file": "src/plugins-pro/tip-and-cue/tipAndCueWorker.ts",
-      "pattern": "^(?:@app/app/analysis/best-pass-calculator|@app/engine/sensors/DetailedSensor|@app/webworker/shared/pass-worker-helpers)$",
-      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
       "file": "src/plugins-pro/toca-poca-plugin/toca-poca-core.ts",
-      "pattern": "^(?:@app/engine/conjunction/conjunction-tca|@ootk/src/main)$",
-      "reason": "Runs inside (or is imported by) a Web Worker: the facade would pull DOM modules into the worker bundle (worker-reach guard); keeps its direct imports"
+      "pattern": "^(?:@ootk/src/main)$",
+      "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
       "file": "src/plugins-pro/user-account/account-session.ts",
@@ -786,26 +781,6 @@
       "file": "src/plugins-pro/shared/transit-finder/transit-finder-search.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts",
-      "pattern": "^@app/engine/utils/transforms$",
-      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
-    },
-    {
-      "file": "src/plugins-pro/overflight/overflightWorker.ts",
-      "pattern": "^@app/engine/utils/transforms$",
-      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
-    },
-    {
-      "file": "src/plugins-pro/site-access-search/siteAccessWorker.ts",
-      "pattern": "^@app/engine/utils/transforms$",
-      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
-    },
-    {
-      "file": "src/plugins-pro/transit-finder/transitFinderWorker.ts",
-      "pattern": "^@app/engine/utils/transforms$",
-      "reason": "Web Worker entry: the facade would pull DOM modules into the worker bundle (worker-reach guard test); keeps its direct import"
     }
   ],
   "ossPairs": {

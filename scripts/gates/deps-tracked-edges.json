@@ -73,24 +73,10 @@
     },
     {
       "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins/catalog-management/catalog-management.ts",
-      "to": "src/app/data/catalog-exporter.ts",
-      "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
-      "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
       "from": "src/plugins/proximity-ops/proximity-ops-core.ts",
       "to": "src/engine/conjunction/conjunction-tca.ts",
       "reason": "Runs in or is bundled into a Web Worker; every facade subpath is a barrel that pulls DOM modules into the worker bundle (worker-reach guard).",
       "removal": "A DOM-free, side-effect-free worker subpath of @keeptrack/plugin-api (plugin-api-gaps.md, workers) ships and this import moves to it."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins/sat-constellations/sat-constellations.ts",
-      "to": "src/app/data/catalog-exporter.ts",
-      "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
-      "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
     },
     {
       "rule": "host-never-imports-plugins",

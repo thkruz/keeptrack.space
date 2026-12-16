@@ -278,16 +278,6 @@
       "reason": "The plugin manager lists the manifest; exporting it from the facade would make the facade depend on every plugin"
     },
     {
-      "file": "src/plugins/catalog-management/catalog-management.ts",
-      "pattern": "^@app/app/data/catalog-exporter$",
-      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
-    },
-    {
-      "file": "src/plugins/sat-constellations/sat-constellations.ts",
-      "pattern": "^@app/app/data/catalog-exporter$",
-      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
-    },
-    {
       "file": "src/plugins-pro/access-timeline/access-timeline-calculator.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"

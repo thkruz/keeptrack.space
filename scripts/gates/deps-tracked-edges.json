@@ -1,26 +1,4 @@
 {
   "_note": "Known-failing plugin-to-app edges, tracked until the API gap in each removal field closes. Exact from/to pairs only, no wildcards. The deps gate fails any violation not listed here; --all notes entries that no longer occur so they get deleted.",
-  "edges": [
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/color-scheme-editor/color-scheme-editor.ts",
-      "to": "src/app/ui/layers-manager.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
-      "removal": "Facade layers API ships (plugin-api-gaps.md, layers)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/covariance/covariance.ts",
-      "to": "src/app/ui/layers-manager.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
-      "removal": "Facade layers API ships (plugin-api-gaps.md, layers)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/initial-orbit/initial-orbit.ts",
-      "to": "src/app/ui/ui-manager.ts",
-      "reason": "Type-only use (UiManager parameters) written as a value import; the facade exports no UiManager type.",
-      "removal": "Facade exports a UiManager type (plugin-api-gaps.md, types)."
-    }
-  ]
+  "edges": []
 }

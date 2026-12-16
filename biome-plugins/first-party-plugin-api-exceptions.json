@@ -308,11 +308,6 @@
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
-      "file": "src/plugins-pro/color-scheme-editor/color-scheme-editor.ts",
-      "pattern": "^(?:@app/app/ui/layers-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
       "pattern": "^(?:@app/plugins/sensor/saved-site-activation)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
@@ -321,11 +316,6 @@
       "file": "src/plugins-pro/companion-link/companion-link.ts",
       "pattern": "^(?:../user-account/supabase-client)$",
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/covariance/covariance.ts",
-      "pattern": "^(?:@app/app/ui/layers-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
       "file": "src/plugins-pro/coverage-analysis/coverage-core.ts",
@@ -396,11 +386,6 @@
       "file": "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts",
       "pattern": "^(?:@app/plugins/satellite-swath/satellite-swath-core)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/initial-orbit/initial-orbit.ts",
-      "pattern": "^(?:@app/app/ui/ui-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
       "file": "src/plugins-pro/launchpad/launchpad.ts",

@@ -28,6 +28,7 @@ import {
   updateGraphicsSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
+import { reinitEarth } from '@keeptrack/plugin-api/internal';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
@@ -387,7 +388,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */
   protected requestEarthInit_(): void {
-    keepTrackApi.getScene()?.earth?.init();
+    reinitEarth();
   }
 
   // ---------------------------------------------------------------------------

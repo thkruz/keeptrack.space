@@ -12,6 +12,8 @@
  *   `keepTrackApi` getters from `@keeptrack/plugin-api`.
  * - `keepTrackApi` / `KeepTrackApi`: the full service entry point, including the administrative
  *   members (`getPluginByName`, `getPluginList`, `unregisterAllPlugins`) that the public facade omits.
+ * - First-party commands: account and debug settings, and the graphics hooks (earth atmosphere and surface, cloud
+ *   layer, scenery target, graphics re-init and frame timing, swath) the built-in graphics plugins install.
  * - Host slots (`attach...Host`): the built-in plugin that provides a piece of app UI registers itself here, so
  *   app and facade code call it without importing the plugin class. Each returns a `Disposable`.
  *
@@ -25,4 +27,29 @@ export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
-export { setAccountApiKey, setDebugMobilePicking, setLoginGateBypass } from './internal-commands';
+/** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
+export {
+  clearSwath,
+  type EarthAtmosphereProgram,
+  type EarthSurfaceHandle,
+  type EarthTextureKind,
+  getEarthSurface,
+  getMainGlContext,
+  getSwathTargetId,
+  isEarthReady,
+  isEarthTextureLoaded,
+  isMilkyWayTextureLoaded,
+  isSceneryTargetUsable,
+  refreshSwath,
+  reinitEarth,
+  reinitSkybox,
+  resetFrameTimeHistory,
+  setAccountApiKey,
+  setDebugMobilePicking,
+  setEarthAtmosphere,
+  setEarthCloudLayerHook,
+  setLoginGateBypass,
+  setSceneryTargetHook,
+  setSwathParams,
+  setSwathTarget,
+} from './internal-commands';

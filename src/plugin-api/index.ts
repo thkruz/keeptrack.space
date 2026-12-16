@@ -264,12 +264,8 @@ export {
   /** Move the active-tab indicator of a tab bar (call after changing the active tab from code). */
   updateSideMenuTabIndicator,
 } from '@app/engine/ui/side-menu-tabs';
-/** Product analytics. */
-export {
-  setAnalyticsSink,
-  /** Record a product-analytics event; a no-op when telemetry is not initialized. */
-  trackEvent,
-} from '@app/engine/utils/analytics';
+/** Product analytics: record an event; a no-op when telemetry is not initialized. Installing the sink is first-party only (`/internal`). */
+export { trackEvent } from '@app/engine/utils/analytics';
 /** Small busy indicator for async work. */
 export { hideAsyncIndicator, showAsyncIndicator } from '@app/engine/utils/asyncIndicator';
 /** Brand marks for exports (CSV rows, JSON meta, report headers, chart images). */

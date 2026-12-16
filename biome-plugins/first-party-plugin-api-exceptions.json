@@ -352,6 +352,13 @@
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "symbols": [
+          "setAnalyticsSink"
+        ],
+        "reason": "First-party telemetry installs the one product-analytics sink; the sink sees every plugin's events, so it is not public."
+      },
+      {
         "file": "src/plugins-pro/tip-and-cue/tip-and-cue-thread-manager.ts",
         "symbols": [
           "WebWorkerThreadManager"

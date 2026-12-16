@@ -384,7 +384,6 @@ selectSideMenuTab value
 sendNewMissile value
 sendSatEdit value
 sendSunlightViewToggle value
-setAnalyticsSink value
 setCameraAutoRotate value
 setCameraFieldOfView value
 setCameraFollowDistance value
@@ -669,6 +668,7 @@ unwrapApiDetail value
 validateCustomSensor value
 
 # @keeptrack/plugin-api/internal
+AnalyticsSink type
 AzRangeHeatmapThreadManager value
 BestPassThreadManager value
 CatalogManager value
@@ -708,6 +708,7 @@ reinitEarth value
 reinitSkybox value
 resetFrameTimeHistory value
 setAccountApiKey value
+setAnalyticsSink value
 setDebugMobilePicking value
 setDebugPickingOverlay value
 setEarthAtmosphere value

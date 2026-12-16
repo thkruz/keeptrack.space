@@ -49,6 +49,11 @@ export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 export { InputManager } from '@app/engine/input/input-manager';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
+/**
+ * Install (or clear with null) the one product-analytics sink. First-party telemetry only: the sink sees every
+ * plugin's events, and a second caller would replace the first.
+ */
+export { type AnalyticsSink, setAnalyticsSink } from '@app/engine/utils/analytics';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';

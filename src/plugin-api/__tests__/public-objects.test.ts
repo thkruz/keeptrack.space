@@ -185,3 +185,9 @@ describe('public EventBus', () => {
     expect(HostEventBus.getInstance().listenerCount()).toBe(before);
   });
 });
+
+describe('first-party-only exports stay off the public entry', () => {
+  it.each(['currentKeepTrack', 'setAnalyticsSink', 'HostEventBus'])('%s is not exported from @keeptrack/plugin-api', (name) => {
+    expect(name in publicApi).toBe(false);
+  });
+});

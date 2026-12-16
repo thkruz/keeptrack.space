@@ -860,6 +860,13 @@
           "setAccountApiKey"
         ],
         "reason": "First-party command: stores the account API key, owned by the user account feature."
+      },
+      {
+        "file": "src/plugins/sat-info-box/sat-info-box.ts",
+        "symbols": [
+          "attachSatInfoBoxHost"
+        ],
+        "reason": "First-party host slot: the info box plugin provides the selected-object box that app search and the facade section helper call."
       }
     ],
     "migrationDebt": [

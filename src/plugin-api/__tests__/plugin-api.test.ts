@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import {
   addSatInfoBoxSection,
@@ -82,11 +82,11 @@ describe('@keeptrack/plugin-api', () => {
       expect(spy).toHaveBeenCalledWith(5);
     });
 
-    it('isCurrentSelection matches SatInfoBox.isCurrentSelection', () => {
+    it('isCurrentSelection is false for an unselected object and true when nothing is selected', () => {
       const obj = ServiceLocator.getCatalogManager().getObject(0)!;
 
-      expect(isCurrentSelection(obj)).toBe(SatInfoBox.isCurrentSelection(obj));
-      expect(isCurrentSelection()).toBe(SatInfoBox.isCurrentSelection());
+      expect(isCurrentSelection(obj)).toBe(false);
+      expect(isCurrentSelection()).toBe(true);
     });
   });
 
@@ -123,9 +123,8 @@ describe('@keeptrack/plugin-api', () => {
   });
 
   it('addSatInfoBoxSection registers the section and runs onReady after the info box listeners', () => {
-    const satInfoBox = { addElement: vi.fn(), addListenerToCollapseElement: vi.fn() } as unknown as SatInfoBox;
-
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SatInfoBox ? satInfoBox : null)) as typeof PluginRegistry.getPlugin);
+    const host = { addSection: vi.fn(), wireCollapsibleSection: vi.fn(), repositionForSearchResults: vi.fn() };
+    const handle = attachSatInfoBoxHost(host);
     const onReady = vi.fn();
     const htmlFn = vi.fn(() => '<div id="my-section"></div>');
 
@@ -133,31 +132,30 @@ describe('@keeptrack/plugin-api', () => {
     expect(htmlFn).not.toHaveBeenCalled();
 
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
-    expect(satInfoBox.addElement).toHaveBeenCalledWith({ html: '<div id="my-section"></div>', order: 7 });
+    expect(host.addSection).toHaveBeenCalledWith({ html: '<div id="my-section"></div>', order: 7 });
 
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
-    expect(satInfoBox.addListenerToCollapseElement).toHaveBeenCalledTimes(1);
+    expect(host.wireCollapsibleSection).toHaveBeenCalledTimes(1);
     expect(onReady).toHaveBeenCalledTimes(1);
+    handle.dispose();
   });
 
   it('addSatInfoBoxSection accepts static html, skips collapse wiring without an id, and tolerates a missing info box', () => {
-    const satInfoBox = { addElement: vi.fn(), addListenerToCollapseElement: vi.fn() } as unknown as SatInfoBox;
-    let present = true;
-
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SatInfoBox && present ? satInfoBox : null)) as typeof PluginRegistry.getPlugin);
+    const host = { addSection: vi.fn(), wireCollapsibleSection: vi.fn(), repositionForSearchResults: vi.fn() };
+    const handle = attachSatInfoBoxHost(host);
     const onReady = vi.fn();
 
     addSatInfoBoxSection({ html: '<p>static</p>', order: 3, onReady });
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
-    expect(satInfoBox.addElement).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
+    expect(host.addSection).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
-    expect(satInfoBox.addListenerToCollapseElement).not.toHaveBeenCalled();
+    expect(host.wireCollapsibleSection).not.toHaveBeenCalled();
     expect(onReady).toHaveBeenCalledTimes(1);
 
-    present = false;
-    (satInfoBox.addElement as ReturnType<typeof vi.fn>).mockClear();
+    handle.dispose();
+    host.addSection.mockClear();
     EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
-    expect(satInfoBox.addElement).not.toHaveBeenCalled();
+    expect(host.addSection).not.toHaveBeenCalled();
   });
 
   it('pluginT7e prefixes keys with plugins.<configKey>', () => {

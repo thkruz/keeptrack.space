@@ -12,10 +12,14 @@
  *   `keepTrackApi` getters from `@keeptrack/plugin-api`.
  * - `keepTrackApi` / `KeepTrackApi`: the full service entry point, including the administrative
  *   members (`getPluginByName`, `getPluginList`, `unregisterAllPlugins`) that the public facade omits.
+ * - Host slots (`attach...Host`): the built-in plugin that provides a piece of app UI registers itself here, so
+ *   app and facade code call it without importing the plugin class. Each returns a `Disposable`.
  *
  * @packageDocumentation
  */
 
+/** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
+export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';

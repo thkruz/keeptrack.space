@@ -1,5 +1,6 @@
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { getSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
@@ -11,7 +12,6 @@ import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType, Star, ZoomValue } from '@ootk/src/main';
 import searchPng from '@public/img/icons/search.png';
@@ -957,12 +957,7 @@ export class SearchManager {
 
   /** Keeps the info box positioned, slides the list in once, and folds the phone drawer away. */
   private showResultsList_() {
-    const satInfoboxDom = getEl('sat-infobox', true);
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox);
-
-    if (satInfoBoxPlugin && satInfoboxDom) {
-      satInfoBoxPlugin.initPosition(satInfoboxDom, false);
-    }
+    getSatInfoBoxHost()?.repositionForSearchResults();
 
     if (!settingsManager.isEmbedMode && !this.isResultsOpen) {
       const searchResultsEl = getEl('search-results', true);

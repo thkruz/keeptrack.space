@@ -5,10 +5,12 @@
  * a built-in plugin calling the manager directly gets.
  */
 
+import { catalogSourceDisplayName } from '@app/app/data/catalog-source-names';
+import { getSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { Tooltips } from '@app/app/ui/tooltips';
+import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { type ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -16,7 +18,6 @@ import { type TranslationKey, t7e } from '@app/engine/locales/keys';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import type { BaseObject, Satellite } from '@ootk/src/main';
 
 // ---------------------------------------------------------------------------
@@ -103,7 +104,10 @@ export function selectSatByNorad(norad: number | string): boolean {
  * @param obj - The object from an event payload.
  */
 export function isCurrentSelection(obj?: BaseObject): boolean {
-  return SatInfoBox.isCurrentSelection(obj);
+  const primaryId = FocusTarget.getInstance().primaryId;
+
+  // Ids decide; the object identity check drops a stale selectSatData for an object the selection has since replaced.
+  return obj ? primaryId === obj.id && SatSelection.getInstance().primarySatObj === obj : primaryId === NO_FOCUS_ID;
 }
 
 /**
@@ -111,7 +115,7 @@ export function isCurrentSelection(obj?: BaseObject): boolean {
  * Empty or `unknown` sources give the localized "not recorded" text.
  */
 export function formatCatalogSourceName(source: string): string {
-  return SatInfoBox.formatSourceName(source);
+  return catalogSourceDisplayName(source);
 }
 
 // ---------------------------------------------------------------------------
@@ -228,11 +232,11 @@ export function addSatInfoBoxSection(options: SatInfoBoxSectionOptions): void {
   eventBus.on(EventBusEvent.satInfoBoxInit, () => {
     const sectionHtml = typeof options.html === 'function' ? options.html() : options.html;
 
-    PluginRegistry.getPlugin(SatInfoBox)?.addElement({ html: sectionHtml, order: options.order });
+    getSatInfoBoxHost()?.addSection({ html: sectionHtml, order: options.order });
   });
   eventBus.on(EventBusEvent.satInfoBoxAddListeners, () => {
     if (options.collapsibleSectionId) {
-      PluginRegistry.getPlugin(SatInfoBox)?.addListenerToCollapseElement(getEl(options.collapsibleSectionId, true));
+      getSatInfoBoxHost()?.wireCollapsibleSection(getEl(options.collapsibleSectionId, true));
     }
     options.onReady?.();
   });

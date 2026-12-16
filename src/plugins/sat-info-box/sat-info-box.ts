@@ -7,12 +7,14 @@ import {
   errorManagerInstance,
   escapeHtml,
   FocusTarget,
+  formatCatalogSourceName,
   getContainerRoot,
   getEl,
   hideEl,
   html,
   type IKeyboardShortcut,
   INFO_CIRCLE_CLASS,
+  isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
   NO_FOCUS_ID,
@@ -29,6 +31,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { attachSatInfoBoxHost } from '@keeptrack/plugin-api/internal';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
@@ -136,6 +139,15 @@ export class SatInfoBox extends KeepTrackPlugin {
   addHtml(): void {
     super.addHtml();
 
+    // App and facade code reach this box through the host slot, never through the class.
+    this.scope_.track(
+      attachSatInfoBoxHost({
+        addSection: (section) => this.addElement(section),
+        wireCollapsibleSection: (section) => this.addListenerToCollapseElement(section),
+        repositionForSearchResults: () => this.initPosition(getEl(SatInfoBox.containerId_, true), false),
+      })
+    );
+
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
   }
 
@@ -173,10 +185,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   static isCurrentSelection(obj?: BaseObject): boolean {
-    const primaryId = FocusTarget.getInstance().primaryId;
-
-    // Ids decide; the object identity check drops a stale selectSatData for an object the selection has since replaced.
-    return obj ? primaryId === obj.id && SatSelection.getInstance().primarySatObj === obj : primaryId === NO_FOCUS_ID;
+    return isCurrentSelection(obj);
   }
 
   addElement(element: { html: string | null; order: number }): void {
@@ -774,25 +783,8 @@ export class SatInfoBox extends KeepTrackPlugin {
     this.updateConfidenceDom_(sat);
   }
 
-  private static readonly SOURCE_DISPLAY_NAMES_: Record<string, string> = {
-    [CatalogSource.USSF]: 'USSF',
-    [CatalogSource.CELESTRAK]: 'CelesTrak',
-    [CatalogSource.CELESTRAK_SUP]: 'CelesTrak Supplemental',
-    [CatalogSource.UNIV_OF_MICH]: 'University of Michigan',
-    [CatalogSource.CALPOLY]: 'Cal Poly',
-    [CatalogSource.NUSPACE]: 'NuSpace',
-    [CatalogSource.VIMPEL]: 'Vimpel',
-    [CatalogSource.SATNOGS]: 'SatNOGS',
-    [CatalogSource.TLE_TXT]: 'TLE.txt',
-    [CatalogSource.EXTRA_JSON]: 'extra.json',
-  };
-
   static formatSourceName(source: string): string {
-    if (!source || source.trim().toLowerCase() === 'unknown') {
-      return t7e('satInfoBox.Source.notRecorded' as Parameters<typeof t7e>[0]);
-    }
-
-    return SatInfoBox.SOURCE_DISPLAY_NAMES_[source] ?? source;
+    return formatCatalogSourceName(source);
   }
 
   private updateConfidenceDom_(sat: Satellite) {

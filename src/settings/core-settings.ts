@@ -23,7 +23,7 @@ import { Degrees, Milliseconds } from '@app/engine/ootk/src/main';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { ClassificationString } from '../app/ui/classification';
 import { OfflineIconBehavior } from '../engine/core/leaf-types';
-import { defaultPlugins } from './default-plugins';
+import { getDefaultPluginConfig } from './plugin-settings-registry';
 
 export { OfflineIconBehavior };
 
@@ -65,7 +65,8 @@ export class CoreSettings {
   /**
    * This controls which of the built-in plugins are loaded
    */
-  plugins: KeepTrackPluginsConfiguration = defaultPlugins;
+  /** Plugin config by config key. Defaults come from the plugin manifest, registered by the composition root. */
+  plugins: KeepTrackPluginsConfiguration = getDefaultPluginConfig();
 
   filter: FilterPluginSettings = {};
 

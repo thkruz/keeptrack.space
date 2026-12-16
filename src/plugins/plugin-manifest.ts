@@ -1122,3 +1122,6 @@ export const pluginManifest: PluginDescriptor[] = [
   // Empty upstream; populated by `npm run plugin -- sync` from installed clones.
   ...externalPluginManifest,
 ];
+
+/** Config keys of the always-enabled infrastructure plugins, in manifest order (registered into settings at startup). */
+export const alwaysEnabledConfigKeys = (): string[] => pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey);

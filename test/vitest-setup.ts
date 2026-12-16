@@ -1,8 +1,14 @@
 import 'webgl-mock';
 
 import { bindEngineSettings, type EngineSettings } from '@app/engine/core/engine-settings';
+import { alwaysEnabledConfigKeys } from '@app/plugins/plugin-manifest';
+import { defaultPlugins } from '@app/settings/default-plugins';
+import { registerPluginSettings } from '@app/settings/plugin-settings-registry';
 import { settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
+
+// The test composition root: register the plugin defaults the way src/keeptrack.ts does before settings init.
+registerPluginSettings({ defaults: defaultPlugins, alwaysEnabled: alwaysEnabledConfigKeys() });
 
 // This allows consistent testing in the CI environment
 // eslint-disable-next-line no-process-env

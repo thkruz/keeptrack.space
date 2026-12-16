@@ -42,13 +42,6 @@
       "to": "src/app/data/catalog-exporter.ts",
       "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
       "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/settings/settings.ts",
-      "to": "src/plugins/plugin-manifest.ts",
-      "reason": "The settings manager reads the always-enabled list from the plugin manifest, which pulls every plugin into the settings module graph.",
-      "removal": "The composition root passes the always-enabled plugin list to the settings manager. Due before Plugin API 2.0 ships."
     }
   ]
 }

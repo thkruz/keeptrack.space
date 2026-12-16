@@ -21,7 +21,7 @@ const flush = async () => {
   }
 };
 
-vi.mock('file-saver', () => ({ __esModule: true, default: vi.fn(), saveAs: vi.fn() }));
+// file-saver is mocked once in test/vitest-setup.ts (the engine binds it at setup time).
 
 describe('CatalogManagementPlugin behavior', () => {
   let plugin: CatalogManagementPlugin;

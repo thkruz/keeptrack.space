@@ -180,6 +180,22 @@ vi.mock('echarts', () => {
 
 vi.mock('echarts-gl', () => ({}));
 
+/*
+ * file-saver is mocked here, once, for every test file. The standard-env import below
+ * loads the app graph (keeptrack -> keepTrackApi -> engine saveVariable) before any test
+ * file runs, so engine and facade modules bind file-saver at setup time; a test file's own
+ * vi.mock('file-saver') only reaches modules imported after it. One shared mock means a
+ * test that imports `saveAs` from 'file-saver' asserts on the instance the engine calls.
+ */
+vi.mock('file-saver', () => {
+  // Same shape as the real UMD module: the default export is saveAs and carries itself as `.saveAs`.
+  const saveAs = Object.assign(vi.fn(), {} as { saveAs?: unknown });
+
+  saveAs.saveAs = saveAs;
+
+  return { __esModule: true, default: saveAs, saveAs };
+});
+
 // Mock xlsx to prevent tests from writing real files to disk (e.g. channel-info.xlsx)
 vi.mock('@e965/xlsx', () => {
   const writeFile = vi.fn();

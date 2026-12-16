@@ -41,6 +41,7 @@ import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import type { BaseObject, Degrees, GreenwichMeanSiderealTime, Kilometers, Satellite, SatelliteRecord } from '@ootk/src/main';
 import { PluginApiUnavailableError } from './catalog-commands';
+import { requireFinite } from './validate';
 
 const need_ = <T>(fn: string, service: T | null | undefined, name: string): T => {
   if (!service) {
@@ -420,6 +421,8 @@ export function getInput(): InputView {
 
 /** Project a canvas point onto the Earth (ECI km, empty when the ray misses). Replaces `InputManager.getEarthScreenPoint`. */
 export function getEarthScreenPoint(x: number, y: number): Kilometers[] {
+  requireFinite('getEarthScreenPoint', 'x', x);
+  requireFinite('getEarthScreenPoint', 'y', y);
   return InputManager.getEarthScreenPoint(x, y);
 }
 

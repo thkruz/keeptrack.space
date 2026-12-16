@@ -19,6 +19,17 @@ import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import type { BaseObject, Satellite } from '@ootk/src/main';
+import { PluginApiUnavailableError } from './catalog-commands';
+import { requireFinite, requireInteger, requireNorad, requireValidDate } from './validate';
+
+/** The service, or a PluginApiUnavailableError naming the command when the app has not created it yet. */
+const service_ = <T>(fn: string, service: T | null | undefined): T => {
+  if (service === null || typeof service === 'undefined') {
+    throw new PluginApiUnavailableError(`${fn}: the app is not ready yet; call it from init() hooks or later.`);
+  }
+
+  return service;
+};
 
 // ---------------------------------------------------------------------------
 // Selection
@@ -47,6 +58,7 @@ export function getSelectedSat(): BaseObject | null {
  * @param id - Catalog index of the object.
  */
 export function selectSat(id: number): void {
+  requireInteger('selectSat', 'id', id, -1);
   SatSelection.getInstance().select(id);
 }
 
@@ -58,7 +70,8 @@ export function selectSat(id: number): void {
  * @returns The catalog index, or `null` when no loaded object has that number.
  */
 export function findObjectIdByNorad(norad: number | string): number | null {
-  const catalogManager = ServiceLocator.getCatalogManager();
+  requireNorad('findObjectIdByNorad', norad);
+  const catalogManager = service_('findObjectIdByNorad', ServiceLocator.getCatalogManager());
   const id = catalogManager.sccNum2Id(norad);
 
   if (id === null || !catalogManager.getObject(id)) {
@@ -75,7 +88,9 @@ export function findObjectIdByNorad(norad: number | string): number | null {
  * @returns The satellite, or `null` when it is not loaded or is not a satellite.
  */
 export function getSatByNorad(norad: number | string): Satellite | null {
-  return ServiceLocator.getCatalogManager().sccNum2Sat(norad);
+  requireNorad('getSatByNorad', norad);
+
+  return service_('getSatByNorad', ServiceLocator.getCatalogManager()).sccNum2Sat(norad);
 }
 
 /**
@@ -129,7 +144,7 @@ export function formatCatalogSourceName(source: string): string {
  * @returns A copy of the simulation clock's Date; mutating it does not move the clock.
  */
 export function getSimTime(): Date {
-  return new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime());
+  return new Date(service_('getSimTime', ServiceLocator.getTimeManager()).simulationTimeObj.getTime());
 }
 
 /**
@@ -139,9 +154,9 @@ export function getSimTime(): Date {
  * @param time - Target time as a Date or epoch milliseconds.
  */
 export function jumpToTime(time: Date | number): void {
-  const targetMs = typeof time === 'number' ? time : time.getTime();
+  const targetMs = time instanceof Date ? requireValidDate('jumpToTime', 'time', time).getTime() : requireFinite('jumpToTime', 'time', time);
 
-  ServiceLocator.getTimeManager().changeSimulationTime(targetMs);
+  service_('jumpToTime', ServiceLocator.getTimeManager()).changeSimulationTime(targetMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +169,7 @@ export function jumpToTime(time: Date | number): void {
  * @returns The sensor, or `null` when no sensor is selected.
  */
 export function getSensor(): DetailedSensor | null {
-  return ServiceLocator.getSensorManager().getSensor();
+  return service_('getSensor', ServiceLocator.getSensorManager()).getSensor();
 }
 
 // ---------------------------------------------------------------------------

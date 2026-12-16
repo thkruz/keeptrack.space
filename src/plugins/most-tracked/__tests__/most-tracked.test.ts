@@ -250,16 +250,20 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('writes catalog text with textContent, never as HTML', async () => {
-    const catalogManager = getCatalog();
-    const original = catalogManager.getObject.bind(catalogManager);
+    // The public CatalogView is frozen, so rename the catalog objects for the render and restore them after.
+    const renamed = getCatalog().objectCache.filter((obj) => obj !== null && typeof obj === 'object' && 'name' in obj) as { name: string }[];
+    const names = renamed.map((obj) => obj.name);
 
-    vi.spyOn(catalogManager, 'getObject').mockImplementation((id) => {
-      const obj = original(id);
-
-      return obj ? ({ ...obj, name: '<img src=x onerror=alert(1)>' } as typeof obj) : obj;
+    renamed.forEach((obj) => {
+      obj.name = '<img src=x onerror=alert(1)>';
     });
-
-    await internals(plugin).fetchData_();
+    try {
+      await internals(plugin).fetchData_();
+    } finally {
+      renamed.forEach((obj, i) => {
+        obj.name = names[i];
+      });
+    }
 
     const list = getEl('most-tracked-top-list');
 

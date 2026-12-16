@@ -19,6 +19,8 @@ import type { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
 import type { ReadonlyMat4, ReadonlyVec3, vec3 } from 'gl-matrix';
+import { PluginApiUnavailableError } from './catalog-commands';
+import { requireFinite, requireInRange, requireValidDate } from './validate';
 
 /** Read-only camera motion state (the `state` member of the main camera). */
 export interface CameraStateView {
@@ -91,7 +93,7 @@ const manager_ = (): Camera => {
   const camera = ServiceLocator.getMainCamera();
 
   if (!camera) {
-    throw new Error('The camera is not available yet: call camera functions from init() hooks or later.');
+    throw new PluginApiUnavailableError('The camera is not available yet: call camera functions from init() hooks or later.');
   }
 
   return camera;
@@ -207,16 +209,20 @@ export function restoreCameraMode(type: CameraType): void {
 
 /** Ease the zoom to `zoom` (0 closest, 1 farthest). Throws on a value outside 0 to 1. */
 export function setCameraZoom(zoom: number): void {
+  requireInRange('setCameraZoom', 'zoom', zoom, 0, 1);
   manager_().changeZoom(zoom);
 }
 
 /** Ease the zoom to the level that puts the camera `distance` km from the centre body (ignored outside the limits). */
 export function zoomCameraToDistance(distance: Kilometers): void {
+  requireFinite('zoomCameraToDistance', 'distance', distance);
   manager_().snapZoomToDistance(distance);
 }
 
 /** Turn the camera to a pitch and yaw (radians) and ease there; the yaw is normalised. */
 export function setCameraOrientation(pitch: Radians, yaw: Radians): void {
+  requireFinite('setCameraOrientation', 'pitch', pitch);
+  requireFinite('setCameraOrientation', 'yaw', yaw);
   manager_().camSnap(pitch, yaw);
 }
 
@@ -226,6 +232,14 @@ export function setCameraOrientation(pitch: Radians, yaw: Radians): void {
  * time.
  */
 export function lookAtLatLon(lat: Degrees, lon: Degrees, zoom?: number, date?: Date): void {
+  requireInRange('lookAtLatLon', 'lat', lat, -90, 90);
+  requireFinite('lookAtLatLon', 'lon', lon);
+  if (typeof zoom !== 'undefined') {
+    requireInRange('lookAtLatLon', 'zoom', zoom, 0, 1);
+  }
+  if (typeof date !== 'undefined') {
+    requireValidDate('lookAtLatLon', 'date', date);
+  }
   manager_().lookAtLatLon(lat, lon, zoom, date);
 }
 
@@ -236,6 +250,9 @@ export function stopCameraAutoPan(): void {
 
 /** Turn auto-rotation on or off; with no argument, toggle it (enabling a default direction when none is set). */
 export function setCameraAutoRotate(isOn?: boolean): void {
+  if (typeof isOn !== 'undefined' && typeof isOn !== 'boolean') {
+    throw new TypeError('setCameraAutoRotate: isOn must be a boolean or omitted');
+  }
   manager_().autoRotate(isOn);
 }
 
@@ -246,6 +263,10 @@ export function resetCameraRotation(): void {
 
 /** Set the vertical field of view, radians. */
 export function setCameraFieldOfView(fov: Radians): void {
+  requireFinite('setCameraFieldOfView', 'fov', fov);
+  if (fov <= 0 || fov >= Math.PI) {
+    throw new RangeError(`setCameraFieldOfView: fov must be between 0 and pi radians, exclusive (got ${fov})`);
+  }
   manager_().setFieldOfView(fov);
 }
 
@@ -263,6 +284,12 @@ export function getCameraViewSnapshot(): CameraViewSnapshot {
 
 /** Restore a view saved with {@link getCameraViewSnapshot}: mode, then orientation and zoom (validated as above). */
 export function restoreCameraView(snapshot: CameraViewSnapshot): void {
+  if (typeof snapshot !== 'object' || snapshot === null) {
+    throw new TypeError('restoreCameraView: snapshot must come from getCameraViewSnapshot()');
+  }
+  requireFinite('restoreCameraView', 'snapshot.camPitchTarget', snapshot.camPitchTarget);
+  requireFinite('restoreCameraView', 'snapshot.camYawTarget', snapshot.camYawTarget);
+  requireInRange('restoreCameraView', 'snapshot.zoomTarget', snapshot.zoomTarget, 0, 1);
   const camera = manager_();
 
   if (camera.cameraType !== snapshot.cameraType) {

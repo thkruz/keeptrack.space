@@ -12,6 +12,7 @@ import { type SearchResult, SearchResultType } from '@app/app/ui/search-manager'
 import { addSearchAliasSource as addAliasSource_, type SearchAliasSource } from '@app/app/ui/search-query';
 import type { Disposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { requireIdList, requireString } from './validate';
 
 export type { SearchAliasSource } from '@app/app/ui/search-query';
 
@@ -28,6 +29,7 @@ const searchManager_ = () => ServiceLocator.getUiManager()?.searchManager ?? nul
  * (objects outside the public catalog). Unknown ids are skipped; returns '' when none is known or no catalog is loaded.
  */
 export function searchStringForIds(ids: readonly number[]): string {
+  requireIdList('searchStringForIds', 'ids', ids);
   const catalog = ServiceLocator.getCatalogManager();
 
   if (!catalog) {
@@ -44,6 +46,7 @@ export function searchStringForIds(ids: readonly number[]): string {
 
 /** Run a search as if the user typed `query` in the search box. Returns false when the search UI is not available. */
 export function runSearch(query: string, options: RunSearchOptions = {}): boolean {
+  requireString('runSearch', 'query', query);
   const uiManager = ServiceLocator.getUiManager();
 
   if (!uiManager) {
@@ -63,6 +66,7 @@ export function runSearch(query: string, options: RunSearchOptions = {}): boolea
  * when none of the ids is known or the search UI is not available.
  */
 export function searchForIds(ids: readonly number[], options: RunSearchOptions = {}): boolean {
+  requireIdList('searchForIds', 'ids', ids);
   if (!ServiceLocator.getUiManager()) {
     return false;
   }
@@ -90,6 +94,7 @@ export function clearSearch(): boolean {
  * is called (a watchlist keeps its list lit this way). Returns false when the search UI is not available.
  */
 export function highlightSearchGroup(query: string): boolean {
+  requireString('highlightSearchGroup', 'query', query);
   const uiManager = ServiceLocator.getUiManager();
   const searchManager = uiManager?.searchManager;
 
@@ -130,6 +135,7 @@ export function addSearchAliasSource(source: SearchAliasSource): Disposable {
  * when the search UI or the catalog is not available.
  */
 export function showSearchResults(ids: readonly number[]): boolean {
+  requireIdList('showSearchResults', 'ids', ids);
   const searchManager = ServiceLocator.getUiManager()?.searchManager;
   const catalog = ServiceLocator.getCatalogManager();
 

@@ -430,5 +430,9 @@
     "message": "Jste offline. Stále fungují: načtený katalog a propagace drah. Nedostupné do opětovného připojení: obnovení katalogu, synchronizace účtu a přihlášení.",
     "catalogAge": "Data katalogu uložena {{age}}.",
     "catalogStale": "Data katalogu uložena {{age}}; mohou být zastaralá."
+  },
+  "staleVersion": {
+    "message": "KeepTrack byl aktualizován a část aplikace se nepodařilo načíst. Obnovte stránku a získáte novou verzi.",
+    "reload": "Obnovit"
   }
 }

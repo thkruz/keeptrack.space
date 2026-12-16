@@ -430,5 +430,9 @@
     "message": "Jesteś offline. Nadal działają: wczytany katalog i propagacja orbit. Niedostępne do czasu ponownego połączenia: odświeżanie katalogu, synchronizacja konta i logowanie.",
     "catalogAge": "Dane katalogu zapisano {{age}}.",
     "catalogStale": "Dane katalogu zapisano {{age}}; mogą być nieaktualne."
+  },
+  "staleVersion": {
+    "message": "KeepTrack został zaktualizowany i część aplikacji nie mogła się załadować. Odśwież stronę, aby pobrać nową wersję.",
+    "reload": "Odśwież"
   }
 }

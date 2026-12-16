@@ -430,5 +430,9 @@
     "message": "Sei offline. Funzionano ancora: il catalogo caricato e la propagazione orbitale. Non disponibili finché non ti riconnetti: aggiornamento del catalogo, sincronizzazione dell'account e accesso.",
     "catalogAge": "Dati del catalogo salvati {{age}}.",
     "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati."
+  },
+  "staleVersion": {
+    "message": "KeepTrack è stato aggiornato e una parte dell'app non si è caricata. Ricarica la pagina per ottenere la nuova versione.",
+    "reload": "Ricarica"
   }
 }

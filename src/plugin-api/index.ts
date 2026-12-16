@@ -500,6 +500,8 @@ export * from './camera';
 /** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */
 export * from './camera-commands';
 export * from './camera-modes';
+/** Plugin API 2.0 search-box commands (v14). */
+export * from './search';
 export * from './settings';
 /** The read-only settings view under its 1.x name: `settingsManager.isDrawOrbits` reads as before. Same object as {@link settings}. */
 export { settings as settingsManager } from './settings';

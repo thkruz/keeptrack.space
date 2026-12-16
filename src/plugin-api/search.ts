@@ -1,0 +1,111 @@
+/**
+ * Search box commands (Plugin API 2.0, v14). Stable.
+ *
+ * Plugins that show a set of objects (an event's affected satellites, a watchlist, nearby objects) run them through
+ * the same search box the user types in, so the results list, the group highlight and the colour scheme follow.
+ *
+ * Availability: every command returns `false` (and does nothing) when the search UI is not there: before the UI
+ * manager is created, in a headless or test host without it, or when no catalog is loaded. None of them throws.
+ */
+
+import { addSearchAliasSource as addAliasSource_, type SearchAliasSource } from '@app/app/ui/search-query';
+import type { Disposable } from '@app/engine/core/disposable';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+
+export type { SearchAliasSource } from '@app/app/ui/search-query';
+
+/** Options for {@link runSearch} and {@link searchForIds}. */
+export interface RunSearchOptions {
+  /** Open the results list (default true). False runs the search for its group highlight only. */
+  readonly showResults?: boolean;
+}
+
+const searchManager_ = () => ServiceLocator.getUiManager()?.searchManager ?? null;
+
+/**
+ * The search-box string for these catalog ids: each object's catalog number, or its name when it has none
+ * (objects outside the public catalog). Unknown ids are skipped; returns '' when none is known or no catalog is loaded.
+ */
+export function searchStringForIds(ids: readonly number[]): string {
+  const catalog = ServiceLocator.getCatalogManager();
+
+  if (!catalog) {
+    return '';
+  }
+
+  return ids
+    .map((id) => catalog.objectCache[id] as { sccNum?: string; name?: string } | undefined)
+    .filter((obj): obj is { sccNum?: string; name?: string } => !!obj)
+    .map((obj) => (obj.sccNum && obj.sccNum.length > 0 ? obj.sccNum : (obj.name ?? '')))
+    .filter((term) => term.length > 0)
+    .join(',');
+}
+
+/** Run a search as if the user typed `query` in the search box. Returns false when the search UI is not available. */
+export function runSearch(query: string, options: RunSearchOptions = {}): boolean {
+  const searchManager = searchManager_();
+
+  if (!searchManager) {
+    return false;
+  }
+  searchManager.doSearch(query, options.showResults === false);
+
+  return true;
+}
+
+/**
+ * Search for these catalog ids ({@link searchStringForIds} then {@link runSearch}). Returns false, without searching,
+ * when none of the ids is known or the search UI is not available.
+ */
+export function searchForIds(ids: readonly number[], options: RunSearchOptions = {}): boolean {
+  if (!searchManager_()) {
+    return false;
+  }
+  const query = searchStringForIds(ids);
+
+  return query.length > 0 && runSearch(query, options);
+}
+
+/** Clear the search (an empty search). Returns false when the search UI is not available. */
+export function clearSearch(): boolean {
+  return runSearch('');
+}
+
+/**
+ * Highlight the objects `query` finds as a held group without opening the results list, and recolour. The group
+ * stays highlighted while the search box is empty until another search runs or {@link releaseSearchGroupHighlight}
+ * is called (a watchlist keeps its list lit this way). Returns false when the search UI is not available.
+ */
+export function highlightSearchGroup(query: string): boolean {
+  const searchManager = searchManager_();
+
+  if (!searchManager) {
+    return false;
+  }
+  searchManager.doSearch(query, true);
+  searchManager.isGroupHighlightHeld = true;
+  // A search without the results list leaves the list marked closed, and the colour scheme would drop the group.
+  searchManager.isResultsOpen = true;
+  ServiceLocator.getColorSchemeManager()?.calculateColorBuffers(true);
+
+  return true;
+}
+
+/** Stop holding the group highlighted by {@link highlightSearchGroup}. Does not change the search text. No-op without the search UI. */
+export function releaseSearchGroupHighlight(): void {
+  const searchManager = searchManager_();
+
+  if (searchManager) {
+    searchManager.isGroupHighlightHeld = false;
+  }
+}
+
+/**
+ * Add user-assigned aliases (object id to alias text) that the text search matches and the results list shows.
+ * Sources stack: adding one never replaces another; when two give an alias for the same id the later one wins.
+ * The source is called on each search, so it can return live data. Dispose the handle (or register it with the
+ * plugin's `scope_`) to remove it. Works before the search UI exists.
+ */
+export function addSearchAliasSource(source: SearchAliasSource): Disposable {
+  return addAliasSource_(source);
+}

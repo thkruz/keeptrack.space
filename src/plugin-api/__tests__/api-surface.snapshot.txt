@@ -115,6 +115,7 @@ PluginStorage type
 RegisteredShortcut type
 RgbaColor type
 RmbMenuContext type
+RunSearchOptions type
 SEARCH_SETTING_KEYS value
 SUPPORTED_LOCALES value
 SatInfoBoxSectionOptions type
@@ -122,6 +123,7 @@ SatLabelMode value
 SatPassTimes type
 SatSelection value
 Satellite type
+SearchAliasSource type
 SearchSettings type
 SearchableFields type
 SearchableTypes type
@@ -155,6 +157,7 @@ UrlManager value
 UtilityGroup value
 activateCameraMode value
 addSatInfoBoxSection value
+addSearchAliasSource value
 adviceManagerInstance value
 appendCsvBrandFooter value
 appendTextBrandFooter value
@@ -167,6 +170,7 @@ brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
 clearCameraPan value
+clearSearch value
 clickAndDragWidth value
 closeColorbox value
 compressToGzip value
@@ -234,6 +238,7 @@ hasStatusBarItems value
 hideAsyncIndicator value
 hideEl value
 hideLoading value
+highlightSearchGroup value
 holdCameraOrientation value
 holdPersistedValue value
 html value
@@ -267,6 +272,7 @@ registerCameraInputSource value
 registerCameraMode value
 releaseCameraSpeedModifiers value
 releasePersistedValue value
+releaseSearchGroupHighlight value
 reloadPersistedSetting value
 requestIdleWrite value
 resetCameraRotation value
@@ -276,12 +282,15 @@ restoreCameraView value
 restorePluginSettings value
 resumeTime value
 rgbaArray type
+runSearch value
 saveCameraState value
 saveCsv value
 saveSettings value
 saveTable value
 saveVariable value
 saveXlsx value
+searchForIds value
+searchStringForIds value
 selectSat value
 selectSatByNorad value
 selectSideMenuTab value

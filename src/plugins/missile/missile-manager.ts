@@ -27,7 +27,6 @@ import {
   KilometersPerSecond,
   llaRad2eci,
   MILLISECONDS_TO_DAYS,
-  RAD2DEG,
   Radians,
   Sgp4,
   SpaceObjectType,
@@ -898,8 +897,8 @@ const fillMissileLookAngles_ = (tearr: MissileTearr, missile: MissileObject, t: 
     tearr.alt = gpos.alt;
     tearr.lon = gpos.lon;
     tearr.lat = gpos.lat;
-    tearr.az = (lookAngles.az * RAD2DEG) as Degrees;
-    tearr.el = (lookAngles.el * RAD2DEG) as Degrees;
+    tearr.az = lookAngles.az;
+    tearr.el = lookAngles.el;
     tearr.rng = lookAngles.rng;
   } catch {
     tearr.alt = 0 as Kilometers;

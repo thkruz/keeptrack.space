@@ -45,6 +45,7 @@ import { GroupsManager } from './app/data/groups-manager';
 import { OrbitManager } from './app/rendering/orbit-manager';
 import { SensorMath } from './app/sensors/sensor-math';
 import { SensorManager } from './app/sensors/sensorManager';
+import { getAppThreads } from './app/threads/app-threads';
 import { BottomMenu } from './app/ui/bottom-menu';
 import { CameraControlWidget } from './app/ui/camera-control-widget';
 import { HoverManager } from './app/ui/hover-manager';
@@ -92,7 +93,10 @@ export class KeepTrack {
   }
 
   isReady: boolean = false;
-  threads: WebWorkerThreadManager[] = [];
+  /** Thread managers the boot gate waits on; the list lives in the app threads registry. */
+  get threads(): WebWorkerThreadManager[] {
+    return getAppThreads();
+  }
 
   private constructor() {
     // Singleton

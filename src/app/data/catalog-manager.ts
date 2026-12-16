@@ -30,13 +30,13 @@ import { controlSites } from '@app/app/data/catalogs/control-sites';
 import { launchSiteObjects, launchSites } from '@app/app/data/catalogs/launch-sites';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { stars } from '@app/app/data/catalogs/stars';
+import { getAppThreads } from '@app/app/threads/app-threads';
 import { GetSatType, MissileParams } from '@app/engine/core/interfaces';
 import type { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { KeepTrack } from '@app/keeptrack';
 import {
   BaseObject,
   CatalogSource,
@@ -529,7 +529,7 @@ export class CatalogManager {
       return;
     }
     if (!satCruncherOveride) {
-      const threadManager = new SatCruncherThreadManager(KeepTrack.getInstance().threads);
+      const threadManager = new SatCruncherThreadManager(getAppThreads());
 
       SplashScreen.loadStr(SplashScreen.msg.elsets);
       threadManager.init();
@@ -541,7 +541,7 @@ export class CatalogManager {
       this.satCruncherThread = threadManager;
     } else {
       // Test/override path: wrap the raw Worker in a minimal thread manager
-      const threadManager = new SatCruncherThreadManager(KeepTrack.getInstance().threads);
+      const threadManager = new SatCruncherThreadManager(getAppThreads());
 
       threadManager.init(satCruncherOveride);
       this.satCruncherThread = threadManager;

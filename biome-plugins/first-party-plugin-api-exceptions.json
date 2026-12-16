@@ -329,11 +329,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts",
-      "pattern": "^(?:@app/plugins/satellite-swath/satellite-swath-core)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/light-curve/light-curve-math.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"

@@ -234,6 +234,21 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
    * Apply a preset to the current satellite: fills the form, persists it and rebuilds the
    * ribbon once.
    */
+  /**
+   * Public API (read-only): the imaging limits saved for one satellite, or null when none are
+   * saved. `fovDeg` is resolved for `meanAltKm` (width mode converts to a field of view).
+   */
+  getSavedImagingLimits(sccNum: string, meanAltKm: number): { maxOffNadirDeg: number; fovDeg: number; minSunElevDeg: number } | null {
+    // Read the persisted settings, so a value saved since this plugin cached its store is seen.
+    const saved = SwathSettingsStore.parse(PersistenceManager.getInstance().getItem(StorageKey.SATELLITE_SWATH_SETTINGS)).get(sccNum);
+
+    if (!saved) {
+      return null;
+    }
+
+    return { maxOffNadirDeg: saved.maxOffNadirDeg, fovDeg: resolveFovDeg(saved, meanAltKm), minSunElevDeg: saved.minSunElevDeg };
+  }
+
   selectPreset(presetId: SwathPresetId): void {
     this.updateSettings({ ...applyPreset(this.settings_, presetId) });
   }
@@ -572,5 +587,11 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           .replace('{km}', width >= 100 ? width.toFixed(0) : width.toFixed(1))
           .replace('{fov}', resolveFovDeg(this.settings_, alt).toFixed(2))
       : l('labels.nadirReadoutUnknown');
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    SatelliteSwath: SatelliteSwath;
   }
 }

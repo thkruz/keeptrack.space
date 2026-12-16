@@ -70,6 +70,14 @@ export function searchForIds(ids: readonly number[], options: RunSearchOptions =
   return query.length > 0 && runSearch(query, options);
 }
 
+/**
+ * Catalog ids of the current search results, as a new array the caller may keep. Empty when there are no results or
+ * the search UI is not available.
+ */
+export function getSearchResultIds(): number[] {
+  return [...(ServiceLocator.getUiManager()?.searchManager?.getLastResultGroup()?.ids ?? [])];
+}
+
 /** Clear the search (an empty search). Returns false when the search UI is not available. */
 export function clearSearch(): boolean {
   return runSearch('');

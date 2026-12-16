@@ -231,6 +231,7 @@ getPlugin value
 getPresetOpenGroups value
 getRecentDrawerItems value
 getSatByNorad value
+getSearchResultIds value
 getSelectedSat value
 getSensor value
 getSimTime value

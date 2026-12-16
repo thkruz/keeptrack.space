@@ -2,7 +2,16 @@ import { getSearchAlias } from '@app/app/ui/search-query';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { addSearchAliasSource, clearSearch, highlightSearchGroup, releaseSearchGroupHighlight, runSearch, searchForIds, searchStringForIds } from '@app/plugin-api/search';
+import {
+  addSearchAliasSource,
+  clearSearch,
+  getSearchResultIds,
+  highlightSearchGroup,
+  releaseSearchGroupHighlight,
+  runSearch,
+  searchForIds,
+  searchStringForIds,
+} from '@app/plugin-api/search';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -82,5 +91,23 @@ describe('plugin API search', () => {
     expect(getSearchAlias(1)).toBe('first');
     first.dispose();
     expect(getSearchAlias(1)).toBeUndefined();
+  });
+
+  it('getSearchResultIds returns a copy of the last result ids, or an empty list without results or a search UI', () => {
+    const searchManager = ServiceLocator.getUiManager().searchManager;
+
+    vi.spyOn(searchManager, 'getLastResultGroup').mockReturnValue(null);
+    expect(getSearchResultIds()).toEqual([]);
+
+    const ids = [3, 7];
+
+    vi.spyOn(searchManager, 'getLastResultGroup').mockReturnValue({ ids } as never);
+    const result = getSearchResultIds();
+
+    expect(result).toEqual([3, 7]);
+    expect(result).not.toBe(ids);
+
+    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue(undefined as never);
+    expect(getSearchResultIds()).toEqual([]);
   });
 });

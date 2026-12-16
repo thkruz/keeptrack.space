@@ -148,6 +148,11 @@ body.kt-status-bar-on {
     bottom: var(--kt-status-bar-h);
   }
 
+  /* The info box is docked to the bottom edge; without this its last rows (e.g. the KTOC Notices card) sit under the bar. */
+  body.kt-status-bar-on #sat-infobox {
+    bottom: calc(var(--bottom-menu-height, 0px) + var(--kt-status-bar-h));
+  }
+
   body.kt-status-bar-on #copyright-notice {
     bottom: calc(12px + var(--kt-status-bar-h));
   }

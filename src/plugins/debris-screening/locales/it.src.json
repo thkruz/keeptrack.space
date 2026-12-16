@@ -5,6 +5,7 @@
       "title": "Screening detriti",
       "resultsTitle": "Risultati dello screening",
       "resultsCount": "{count} congiunzioni trovate",
+      "resultsCount_one": "{count} congiunzione trovata",
       "notScreened": "Non ancora analizzato",
       "exportCsv": "Esporta CSV",
       "riskLevels": {

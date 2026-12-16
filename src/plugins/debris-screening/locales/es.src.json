@@ -5,6 +5,7 @@
       "title": "Detección de Escombros",
       "resultsTitle": "Resultados del Análisis",
       "resultsCount": "{count} conjunciones encontradas",
+      "resultsCount_one": "{count} conjunción encontrada",
       "notScreened": "Aún no analizado",
       "exportCsv": "Exportar CSV",
       "riskLevels": {

@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
@@ -399,7 +400,15 @@ export class InputManager {
     // What did we click on
     const ptThru = InputManager.unProject(x, y, camera);
 
-    return <Kilometers[]>(<unknown>InputManager.intersectEarthEllipsoid(rayOrigin, ptThru));
+    /*
+     * The camera matrices live in the world-shifted frame (satellite-centred modes bake -satPos into the
+     * eye, so the origin is ~0 km from the satellite). The ellipsoid is Earth-centred, so undo the shift.
+     */
+    const shift = Scene.getInstance().worldShift;
+    const originEc = [rayOrigin[0] - shift[0], rayOrigin[1] - shift[1], rayOrigin[2] - shift[2]];
+    const ptEc = [ptThru[0] - shift[0], ptThru[1] - shift[1], ptThru[2] - shift[2]];
+
+    return <Kilometers[]>(<unknown>InputManager.intersectEarthEllipsoid(originEc, ptEc));
   }
 
   /**

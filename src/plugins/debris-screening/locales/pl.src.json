@@ -5,6 +5,7 @@
       "title": "Przegląd odłamków",
       "resultsTitle": "Wyniki przeglądu",
       "resultsCount": "Znaleziono {count} zbliżeń",
+      "resultsCount_one": "Znaleziono {count} zbliżenie",
       "notScreened": "Jeszcze nie sprawdzono",
       "exportCsv": "Eksportuj CSV",
       "riskLevels": {

@@ -1,6 +1,7 @@
 # @keeptrack/plugin-api
 AnalystObjectInit type
 AnalystSlot type
+ApplyColorSchemeOptions type
 BEHAVIOR_SETTING_KEYS value
 BRAND_NAME value
 BRAND_URL value
@@ -166,6 +167,7 @@ addSatInfoBoxSection value
 adviceManagerInstance value
 appendCsvBrandFooter value
 appendTextBrandFooter value
+applyColorScheme value
 applyOverride value
 applySettingsEach value
 beginCenterBodyTransition value
@@ -244,6 +246,7 @@ hasStatusBarItems value
 hideAsyncIndicator value
 hideEl value
 hideLoading value
+hideTransparentObjects value
 holdCameraOrientation value
 holdPersistedValue value
 html value
@@ -273,9 +276,11 @@ pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
 readPositiveNumberInput value
+refreshColors value
 refreshMaterialSelect value
 registerCameraInputSource value
 registerCameraMode value
+registerColorScheme value
 releaseCameraSpeedModifiers value
 releasePersistedValue value
 reloadPersistedSetting value
@@ -308,8 +313,11 @@ setCameraMode value
 setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
+setColorThemeEntry value
+setGroupColoring value
 setInnerHtml value
 setMaterialSelectItems value
+setObjectTypeFlag value
 setResumeRate value
 setStaleGpThresholdHours value
 setTimeRate value

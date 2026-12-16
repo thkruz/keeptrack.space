@@ -1,4 +1,5 @@
 import {
+  applyColorScheme,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -246,8 +247,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
 
       if (colorSchemeInstance.id === colorName) {
         colorSchemeInstance.onSelected();
-        colorSchemeManagerInstance.isUseGroupColorScheme = keepTrackApi.getGroupsManager().selectedGroup !== null;
-        colorSchemeManagerInstance.setColorScheme(colorSchemeInstance, true);
+        applyColorScheme(colorSchemeInstance, { useGroup: keepTrackApi.getGroupsManager().selectedGroup !== null });
         keepTrackApi.getUiManager().hideSideMenus();
         // Briefing step: a color scheme was applied (no catalog subject, matched by order and time)
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'ColorMenu');

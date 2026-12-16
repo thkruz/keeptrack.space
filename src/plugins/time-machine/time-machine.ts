@@ -2,12 +2,14 @@ import {
   errorManagerInstance,
   FeatureProviders,
   getEl,
+  hideTransparentObjects,
   type ICommandPaletteCommand,
   type ISettingsContribution,
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  setGroupColoring,
   settingsManager,
   ToastMsgType,
   t7e,
@@ -97,8 +99,8 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
-    keepTrackApi.getOrbitManager().tempTransColor = [...settingsManager.colors.transparent] as [number, number, number, number];
-    updateObjectColors({ colors: { transparent: [0, 0, 0, 0] } });
+    // Saves the transparent colour (restored on stop from the orbit manager) and clears it while the history plays.
+    hideTransparentObjects();
     for (let yy = 0; yy <= 200; yy++) {
       let year = 57 + yy;
 
@@ -130,7 +132,6 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
       return;
     }
     const groupManagerInstance = keepTrackApi.getGroupsManager();
-    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     // Kill all old async calls if run count updates
     if (runCount !== this.historyOfSatellitesRunCount) {
@@ -144,8 +145,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
     groupManagerInstance.selectGroup(yearGroup);
     yearGroup.updateOrbits();
-    colorSchemeManagerInstance.isUseGroupColorScheme = true;
-    colorSchemeManagerInstance.calculateColorBuffers();
+    setGroupColoring(true);
 
     this.toastYear_(year);
 

@@ -2,9 +2,9 @@
 import { KeepTrack } from '@app/keeptrack';
 import { Inc2LonPlots } from '@app/plugins/plot-analysis/inc2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 describe('Inc2LonPlots_class', () => {

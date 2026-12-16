@@ -3,9 +3,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { applySunSyncInclination, cloneSelectedSatellite, writeAdvancedFields } from '@app/plugins/create-sat/create-sat-actions';
 import { advancedFieldMessage } from '@app/plugins/create-sat/create-sat-validation';
 import { walkerErrorMessage } from '@app/plugins/create-sat/create-sat-walker';
-import { SpaceObjectType } from '@ootk/src/main';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const P = 'createSat';

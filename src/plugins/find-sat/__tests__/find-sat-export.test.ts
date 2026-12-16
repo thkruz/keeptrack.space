@@ -1,7 +1,7 @@
 import { buildFindSatExportRows } from '@app/plugins/find-sat/find-sat-export';
-import { PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 const makeSat = (id: number, type: SpaceObjectType, status?: PayloadStatus): Satellite => {
   const sat = defaultSat.clone();

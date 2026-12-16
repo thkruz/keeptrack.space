@@ -7,7 +7,7 @@ import {
   toCustomSensorRecord,
 } from '@app/app/sensors/custom-sensor-persistence';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { SpaceObjectType, ZoomValue } from '@ootk/src/main';
+import { SpaceObjectType, ZoomValue } from 'ootk';
 
 const FORM: CustomSensorFormValues = {
   uiName: 'CU Boulder UHF',

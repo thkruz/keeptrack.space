@@ -12,11 +12,11 @@ import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-man
 import { LookAnglesPlugin } from '@app/plugins/sensor/look-angles-plugin';
 import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-look-angles-plugin';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
-import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers } from 'ootk';
 import { vi } from 'vitest';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

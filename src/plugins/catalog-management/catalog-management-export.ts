@@ -25,7 +25,7 @@
  */
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Satellite } from '@ootk/src/main';
+import { Satellite } from 'ootk';
 
 /** Default ephemeris span (hours) used when the input is blank or invalid. */
 export const DEFAULT_EPHEM_SPAN_HOURS = 24;

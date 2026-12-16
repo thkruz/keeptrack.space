@@ -6,10 +6,10 @@ import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SatelliteTimeline } from '@app/plugins/timeline-satellite/satellite-timeline';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
-import { Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Kilometers } from 'ootk';
 import { vi } from 'vitest';
 
 const mockCtx = () =>

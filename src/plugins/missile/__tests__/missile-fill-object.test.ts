@@ -1,6 +1,6 @@
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Missile } from '@app/plugins/missile/missile-math';
-import { SpaceObjectType } from '@ootk/src/main';
+import { SpaceObjectType } from 'ootk';
 
 // fillMissileObject_ is a private static - reach it through a cast.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

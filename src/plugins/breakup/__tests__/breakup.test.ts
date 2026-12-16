@@ -6,12 +6,12 @@ import { SatSelection } from '@app/app/ui/sat-selection';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
-import { Kilometers, Satellite, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment, standardSelectSat } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Kilometers, Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 // A highly eccentric (Molniya-like) orbit - the regime the old algorithm refused.

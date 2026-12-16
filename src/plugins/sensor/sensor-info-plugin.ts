@@ -16,9 +16,9 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { SpaceObjectType } from '@ootk/src/main';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { SpaceObjectType } from 'ootk';
 import './sensor-info.css';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);

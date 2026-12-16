@@ -3,9 +3,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { BreakupAnalysis } from '@app/plugins/breakup-analysis/breakup-analysis';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const fakeSat = (over: Record<string, unknown> = {}) => ({

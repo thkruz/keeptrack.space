@@ -9,7 +9,7 @@
 
 import { type ApplySatelliteTleResult, applySatelliteTle, errorManagerInstance, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Earth, FormatTle, rv2tle, Satellite, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
+import { Earth, FormatTle, rv2tle, Satellite, Tle, TleLine1, TleLine2, ZoomValue } from 'ootk';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
 export type ApplyTleResult = ApplySatelliteTleResult;

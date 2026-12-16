@@ -3,9 +3,9 @@ import * as isThisNodeMod from '@app/engine/utils/isThisNode';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxObject } from '@app/plugins/sat-info-box-object/sat-info-box-object';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 describe('SatInfoBoxObject gates y2', () => {

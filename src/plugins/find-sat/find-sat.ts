@@ -31,9 +31,9 @@ import {
   type UiService,
 } from '@keeptrack/plugin-api';
 import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from 'ootk';
 import './find-sat.css';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {

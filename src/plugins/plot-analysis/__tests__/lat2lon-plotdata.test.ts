@@ -5,9 +5,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { Lat2LonPlots } from '@app/plugins/plot-analysis/lat2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import * as echarts from 'echarts';
+import { Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const mkSat = (over: Record<string, unknown> = {}) => ({

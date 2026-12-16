@@ -32,12 +32,12 @@ import {
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { attachSatInfoBoxHost } from '@keeptrack/plugin-api/internal';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
 import type Draggabilly from 'draggabilly';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { watchPhoneHelpIcons } from './phone-help-icons';
 import { CONTAINER_ID, EL, SECTIONS } from './sat-info-box-html';
 import './sat-info-box.css';

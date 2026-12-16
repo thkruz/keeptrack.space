@@ -1,7 +1,7 @@
 import { findPassesForSat } from '@app/app/analysis/best-pass-calculator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { workerCheckIsInView, workerGetRae } from '@app/webworker/shared/pass-worker-helpers';
-import { Degrees, Kilometers, Sgp4, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Kilometers, Sgp4, SpaceObjectType } from 'ootk';
 
 /*
  * R02-S01 (persona QA, evaluator-checks.md): TRAIN-GEO is above 10 degrees at RIDGE and COAST for the whole

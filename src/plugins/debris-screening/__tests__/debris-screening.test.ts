@@ -7,10 +7,10 @@ import { getEl } from '@app/engine/utils/get-el';
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
-import { CatalogScreener, EpochUTC, Satellite, ScreeningResult } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { CatalogScreener, EpochUTC, Satellite, ScreeningResult } from 'ootk';
 import { vi } from 'vitest';
 
 describe('DebrisScreening_class', () => {

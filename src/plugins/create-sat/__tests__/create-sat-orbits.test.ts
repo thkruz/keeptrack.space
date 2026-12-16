@@ -9,7 +9,7 @@ import {
   sunSyncInclinationDeg,
   tleToElementFields,
 } from '@app/plugins/create-sat/create-sat-orbits';
-import { TleLine1, TleLine2 } from '@ootk/src/main';
+import { TleLine1, TleLine2 } from 'ootk';
 
 describe('create-sat-orbits', () => {
   it('computePresetElements(geo) yields a ~1 rev/day equatorial circular orbit', () => {

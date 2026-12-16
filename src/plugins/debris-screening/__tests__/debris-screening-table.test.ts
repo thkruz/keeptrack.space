@@ -7,10 +7,10 @@ import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening'
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
 import type { DsResultRow } from '@app/webworker/debris-screening-messages';
-import { Satellite } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 const RIC_CONVENTION =

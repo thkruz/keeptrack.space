@@ -1,4 +1,4 @@
-import { CatalogSource } from '@ootk/src/main';
+import { CatalogSource } from 'ootk';
 import { vi } from 'vitest';
 
 // const-enum values (erased at compile time)

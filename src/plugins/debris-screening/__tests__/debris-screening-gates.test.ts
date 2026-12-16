@@ -2,8 +2,8 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import type { Satellite } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import type { Satellite } from 'ootk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Priv = {

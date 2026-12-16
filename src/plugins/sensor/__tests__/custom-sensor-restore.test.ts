@@ -11,9 +11,9 @@ import { CustomSensorPlugin } from '@app/plugins/sensor/custom-sensor-plugin';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
-import { ZoomValue } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { ZoomValue } from 'ootk';
 import { vi } from 'vitest';
 
 const FORM = {

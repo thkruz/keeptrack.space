@@ -5,10 +5,10 @@ import { CreateSat } from '@app/plugins/create-sat/create-sat';
 import { dateToEpochFields } from '@app/plugins/create-sat/create-sat-orbits';
 import { fieldErrorFromException } from '@app/plugins/create-sat/create-sat-validation';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Kilometers, ParseError, Satellite } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Kilometers, ParseError, Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 const MU = 398600.4418;

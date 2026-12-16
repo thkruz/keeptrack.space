@@ -7,8 +7,8 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScenarioManagementPlugin } from '@app/plugins/scenario-management/scenario-management';
 import { TimeSlider } from '@app/plugins/time-slider/time-slider';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 vi.mock('@app/app/analysis/slider-bands-core', async (importOriginal) => {

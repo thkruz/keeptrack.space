@@ -12,9 +12,9 @@ import {
   TipMsg,
 } from '@app/plugins/reentries/reentries';
 import { settingsManager } from '@app/settings/settings';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const tip: TipMsg = {

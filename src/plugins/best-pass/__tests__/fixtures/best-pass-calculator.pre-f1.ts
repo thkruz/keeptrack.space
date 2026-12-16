@@ -35,7 +35,7 @@
 
 import { lookanglesRow } from '@app/engine/core/interfaces';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { Degrees, eci2rae, Kilometers, MINUTES_PER_DAY, SatelliteRecord, TAU } from '@ootk/src/main';
+import { Degrees, eci2rae, Kilometers, MINUTES_PER_DAY, SatelliteRecord, TAU } from 'ootk';
 
 /** Default per-satellite cap on how many passes are collected before truncating. */
 export const DEFAULT_MAX_RESULTS = 5000;

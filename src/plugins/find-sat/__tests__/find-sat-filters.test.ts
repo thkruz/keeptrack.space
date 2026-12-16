@@ -13,7 +13,7 @@ import {
   getOperationalStatus,
   LookAngleResolver,
 } from '@app/plugins/find-sat/find-sat-filters';
-import { Degrees, Hours, Kilometers, Minutes, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Hours, Kilometers, Minutes, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 /** Minimal satellite-like stub for the pure predicate tests. */
 const sat = (props: Partial<Satellite> & { id: number }): Satellite =>

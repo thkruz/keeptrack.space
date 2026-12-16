@@ -1,7 +1,7 @@
 import { BestPassDeps, findPassesForSat, PassRae } from '@app/app/analysis/best-pass-calculator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { SatelliteRecord } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { SatelliteRecord } from 'ootk';
 import { findPassesForSat as findPassesLegacy } from './fixtures/best-pass-calculator.pre-f1';
 
 /**

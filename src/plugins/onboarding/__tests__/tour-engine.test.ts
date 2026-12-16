@@ -3,8 +3,8 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { AdviceManager } from '@app/engine/utils/adviceManager';
 import { TourEngine, type TourStep } from '@app/plugins/onboarding/tour-engine';
-import { BaseObject } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { BaseObject } from 'ootk';
 import { vi } from 'vitest';
 
 const TEXTS = {

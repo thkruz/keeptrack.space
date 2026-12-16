@@ -2,8 +2,8 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Inc2AltPlots } from '@app/plugins/plot-analysis/inc2alt';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { CatalogSource, PayloadStatus, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { CatalogSource, PayloadStatus, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const mkSat = (over: Record<string, unknown> = {}) => ({

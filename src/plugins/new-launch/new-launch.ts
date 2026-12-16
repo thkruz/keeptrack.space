@@ -33,6 +33,7 @@ import {
 import type { PositionCruncherOutgoingMsg } from '@keeptrack/plugin-api/analysis';
 import { SatMath, waitForCruncher } from '@keeptrack/plugin-api/analysis';
 import { LaunchSite, launchSites } from '@keeptrack/plugin-api/catalog';
+import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import {
   BaseObject,
   calcGmst,
@@ -55,8 +56,7 @@ import {
   TleLine1,
   TleLine2,
   // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-} from '@ootk/src/main';
-import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
+} from 'ootk';
 import './new-launch.css';
 
 type T7eKey = Parameters<typeof t7e>[0];

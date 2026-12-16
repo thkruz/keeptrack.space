@@ -2,9 +2,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DetailedSensor, DetailedSensorParams } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
-import { Degrees, Kilometers, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 describe('SensorInfoPlugin_class', () => {

@@ -1,8 +1,8 @@
 import type { ElevationMaskFn } from '@keeptrack/plugin-api/analysis';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import type { ElevationMask } from '@ootk/src/main';
+import type { ElevationMask } from 'ootk';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Degrees } from '@ootk/src/main';
+import { Degrees } from 'ootk';
 
 export interface TerrainMaskProfile {
   id: string;

@@ -6,10 +6,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Time2LonPlots } from '@app/plugins/plot-analysis/time2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import * as echarts from 'echarts';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const NOW = Date.UTC(2026, 4, 31);

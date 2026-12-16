@@ -10,7 +10,7 @@
  */
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Degrees } from '@ootk/src/main';
+import { Degrees } from 'ootk';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;

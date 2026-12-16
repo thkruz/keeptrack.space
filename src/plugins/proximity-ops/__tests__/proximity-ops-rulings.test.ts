@@ -13,11 +13,11 @@ import { ProximityOps, ProximityOpsEvent, SINGLE_SEARCH_CHUNK_SIZE } from '@app/
 import { CO_LOCATED_MAX_KM, findClosestApproach, isCoLocated, partitionCoLocated, windowEdgeOf } from '@app/plugins/proximity-ops/proximity-ops-core';
 import { rpoDateCell } from '@app/plugins/proximity-ops/proximity-ops-table';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { CatalogSource } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { CatalogSource } from 'ootk';
 import { vi } from 'vitest';
 
 /** t7e for keys added in this change (the key union is regenerated later by generate-t7e). */

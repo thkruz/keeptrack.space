@@ -10,10 +10,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import en from '@app/plugins/reentries/locales/en.src.json';
 import { isRealNorad, normalizeTipLon, parseTipUtc, Reentries, TipMsg } from '@app/plugins/reentries/reentries';
 import { settingsManager } from '@app/settings/settings';
-import { CatalogSource, Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { CatalogSource, Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 // Mock TIP data

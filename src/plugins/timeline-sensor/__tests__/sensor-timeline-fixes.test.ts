@@ -7,10 +7,10 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
-import { Kilometers, Sun } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Kilometers, Sun } from 'ootk';
 import { vi } from 'vitest';
 
 /** 12:00 UTC: 05:00 MST at Socorro and 02:00 HST at Maui, both before sunrise. */

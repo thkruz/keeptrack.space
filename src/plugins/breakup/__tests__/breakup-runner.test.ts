@@ -3,8 +3,8 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BreakupVariationParams, selectAnalystSlots } from '@app/plugins/breakup/breakup-core';
 import { runBreakup } from '@app/plugins/breakup/breakup-runner';
 import { settingsManager } from '@app/settings/settings';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const TLE1 = '1 25544U 98067A   21275.61828767  .00000808  00000-0  26368-4 0  9993' as TleLine1;

@@ -468,11 +468,6 @@
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
-      "file": "src/plugins-pro/natural-events/natural-events.ts",
-      "pattern": "^(?:@app/app/ui/search-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/neighborhood-history/neighborhood-history-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -598,11 +593,6 @@
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
-      "file": "src/plugins-pro/sat-info-box-actions/sat-info-box-actions.ts",
-      "pattern": "^(?:@app/app/ui/search-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/sat-info-box-doppler/doppler-pass-table.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -666,11 +656,6 @@
       "file": "src/plugins-pro/scenario-management-pro/scenario-serializer.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/seismic-activity/seismic-activity.ts",
-      "pattern": "^(?:@app/app/ui/search-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
       "file": "src/plugins-pro/shared/launch-export.ts",

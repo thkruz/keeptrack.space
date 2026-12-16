@@ -43,12 +43,16 @@ export function searchStringForIds(ids: readonly number[]): string {
 
 /** Run a search as if the user typed `query` in the search box. Returns false when the search UI is not available. */
 export function runSearch(query: string, options: RunSearchOptions = {}): boolean {
-  const searchManager = searchManager_();
+  const uiManager = ServiceLocator.getUiManager();
 
-  if (!searchManager) {
+  if (!uiManager) {
     return false;
   }
-  searchManager.doSearch(query, options.showResults === false);
+  if (options.showResults === false) {
+    uiManager.doSearch(query, true);
+  } else {
+    uiManager.doSearch(query);
+  }
 
   return true;
 }
@@ -58,7 +62,7 @@ export function runSearch(query: string, options: RunSearchOptions = {}): boolea
  * when none of the ids is known or the search UI is not available.
  */
 export function searchForIds(ids: readonly number[], options: RunSearchOptions = {}): boolean {
-  if (!searchManager_()) {
+  if (!ServiceLocator.getUiManager()) {
     return false;
   }
   const query = searchStringForIds(ids);

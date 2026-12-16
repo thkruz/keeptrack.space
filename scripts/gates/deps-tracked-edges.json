@@ -45,27 +45,6 @@
     },
     {
       "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/natural-events/natural-events.ts",
-      "to": "src/app/ui/search-manager.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
-      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/sat-info-box-actions/sat-info-box-actions.ts",
-      "to": "src/app/ui/search-manager.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
-      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/seismic-activity/seismic-activity.ts",
-      "to": "src/app/ui/search-manager.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Only SearchManager.doArraySearch-style calls are used.",
-      "removal": "Facade search method (doArraySearch equivalent) ships (plugin-api-gaps.md, search)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
       "from": "src/plugins-pro/watchlist/watchlist.ts",
       "to": "src/app/ui/search-query.ts",
       "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet. Needs registerSearchAliasSource.",

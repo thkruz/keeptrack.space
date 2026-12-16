@@ -19,10 +19,10 @@ describe('plugin API search', () => {
   });
 
   it('runSearch hands the query to the search box and reports it ran', () => {
-    const doSearch = vi.spyOn(ServiceLocator.getUiManager().searchManager, 'doSearch').mockImplementation(() => undefined);
+    const doSearch = vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
 
     expect(runSearch('25544')).toBe(true);
-    expect(doSearch).toHaveBeenCalledWith('25544', false);
+    expect(doSearch).toHaveBeenCalledWith('25544');
     expect(runSearch('25544', { showResults: false })).toBe(true);
     expect(doSearch).toHaveBeenLastCalledWith('25544', true);
   });
@@ -38,19 +38,20 @@ describe('plugin API search', () => {
   });
 
   it('searchForIds searches the resolved string and does nothing for no known ids', () => {
-    const doSearch = vi.spyOn(ServiceLocator.getUiManager().searchManager, 'doSearch').mockImplementation(() => undefined);
+    const doSearch = vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
 
+    doSearch.mockClear();
     expect(searchForIds([0])).toBe(true);
-    expect(doSearch).toHaveBeenCalledWith('5', false);
+    expect(doSearch).toHaveBeenCalledWith('5');
     expect(searchForIds([9999])).toBe(false);
     expect(doSearch).toHaveBeenCalledTimes(1);
   });
 
   it('clearSearch runs an empty search', () => {
-    const doSearch = vi.spyOn(ServiceLocator.getUiManager().searchManager, 'doSearch').mockImplementation(() => undefined);
+    const doSearch = vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
 
     expect(clearSearch()).toBe(true);
-    expect(doSearch).toHaveBeenCalledWith('', false);
+    expect(doSearch).toHaveBeenCalledWith('');
   });
 
   it('highlightSearchGroup holds the group until released', () => {

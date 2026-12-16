@@ -5,6 +5,7 @@
       "title": "Debris Screening",
       "resultsTitle": "Screening Results",
       "resultsCount": "{count} conjunctions found",
+      "resultsCount_one": "{count} conjunction found",
       "notScreened": "Not screened yet",
       "exportCsv": "Export CSV",
       "sections": {

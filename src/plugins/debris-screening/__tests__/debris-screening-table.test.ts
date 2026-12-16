@@ -177,7 +177,7 @@ describe('DebrisScreening results table', () => {
     // Hidden by default; the count reflects what is shown.
     expect(bodyRows()).toHaveLength(1);
     expect(cells(bodyRows()[0])[0]).toBe('38479');
-    expect(getEl('ds-results-count')!.textContent).toBe('1 conjunctions found');
+    expect(getEl('ds-results-count')!.textContent).toBe('1 conjunction found');
     expect(getEl('ds-parent-toggle')!.style.display).toBe('');
     expect(getEl('ds-show-parent-label')!.textContent).toBe('Show parent row (1)');
 

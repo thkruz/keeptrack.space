@@ -1001,7 +1001,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     tbody.appendChild(fragment);
 
     if (countEl) {
-      countEl.textContent = countText ?? l('resultsCount').replace('{count}', visibleRows.length.toString());
+      countEl.textContent = countText ?? t7e('plugins.DebrisScreening.resultsCount', { count: visibleRows.length }).replace('{count}', visibleRows.length.toString());
     }
 
     this.updateParentToggle_(parentRowCount);

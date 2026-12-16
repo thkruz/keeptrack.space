@@ -6,7 +6,6 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
 import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main';
@@ -386,7 +385,8 @@ export class OrbitManager {
         description: t7e('keyboard.descriptions.toggleOrbits' as TranslationKey),
         callback: () => {
           this.toggleOrbitLines_();
-          SettingsMenuPlugin.syncOnLoad();
+          // The settings menu, when loaded, re-renders its toggles from settingsManager.
+          EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
           SettingsManager.preserveSettings();
         },
       },
@@ -398,7 +398,8 @@ export class OrbitManager {
             return;
           }
           this.toggleEciToEcf_();
-          SettingsMenuPlugin.syncOnLoad();
+          // The settings menu, when loaded, re-renders its toggles from settingsManager.
+          EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
           SettingsManager.preserveSettings();
         },
       },

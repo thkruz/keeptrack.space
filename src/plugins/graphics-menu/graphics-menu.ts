@@ -85,6 +85,7 @@ interface BoolToggleOpts {
 export class GraphicsMenuPlugin extends KeepTrackPlugin {
   readonly id: string = 'GraphicsMenuPlugin';
   dependencies_: string[] = [];
+  optionalDependencies_ = ['SettingsMenuPlugin'];
 
   menuMode: MenuMode[] = [MenuMode.SETTINGS, MenuMode.ALL];
 

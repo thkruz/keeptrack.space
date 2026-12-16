@@ -50,7 +50,7 @@ import './sensor-list.css';
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'SensorListPlugin';
   dependencies_: string[] = ['DateTimeManager'];
-  optionalDependencies_ = ['SatInfoBox'];
+  optionalDependencies_ = ['SatInfoBox', 'CustomSensorPlugin'];
   private readonly sensorGroups_: SensorGroup[] = sensorGroups;
 
   bottomIconCallback: () => void = () => {

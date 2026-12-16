@@ -299,12 +299,7 @@
     },
     {
       "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts",
-      "pattern": "^(?:../plot-analysis/branded-export|../sat-info-box-actions/sat-info-box-actions-html)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/breakup-analysis-pro/breakup-brief-export.ts",
-      "pattern": "^(?:../plot-analysis/branded-export)$",
+      "pattern": "^(?:../sat-info-box-actions/sat-info-box-actions-html)$",
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {

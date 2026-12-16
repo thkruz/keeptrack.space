@@ -126,7 +126,7 @@ export type FovReasonProvider = (ctx: FovReasonContext) => FovReasonLine[];
 export class SatInfoBoxSensor extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxSensor';
   dependencies_: string[] = ['SatInfoBox'];
-  optionalDependencies_ = [];
+  optionalDependencies_ = ['MissileSimulatorPlugin'];
 
   // Starting values of the collapsable sections
   private readonly isSensorSectionCollapsed_ = true;

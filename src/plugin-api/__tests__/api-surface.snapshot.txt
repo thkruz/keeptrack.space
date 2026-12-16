@@ -452,6 +452,7 @@ analystParentSccNum value
 bandsToGradient value
 buildCatalogRcsStats value
 buildGeoRegionIndex value
+computeTearr value
 covarianceSourceOf value
 covarianceTleFields value
 drawPairLine value
@@ -546,6 +547,7 @@ describeZoneShort value
 displayZoneColumns value
 displayZoneHeaders value
 fetchJson value
+fetchSensorGroups value
 formatCustomSensorLocation value
 formatInTimeZone value
 getCountryDisplayName value
@@ -588,6 +590,9 @@ unwrapApiDetail value
 validateCustomSensor value
 
 # @keeptrack/plugin-api/internal
+EarthAtmosphereProgram type
+EarthSurfaceHandle type
+EarthTextureKind type
 KeepTrackApi value
 PluginRegistry value
 SatInfoBoxHost type
@@ -595,11 +600,28 @@ ServiceLocator value
 TopMenuNavItem type
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
+clearSwath value
+getEarthSurface value
+getMainGlContext value
+getSwathTargetId value
 getTopMenuNavItems value
+isEarthReady value
+isEarthTextureLoaded value
+isMilkyWayTextureLoaded value
+isSceneryTargetUsable value
 keepTrackApi value
+refreshSwath value
+reinitEarth value
+reinitSkybox value
+resetFrameTimeHistory value
 setAccountApiKey value
 setDebugMobilePicking value
+setEarthAtmosphere value
+setEarthCloudLayerHook value
 setLoginGateBypass value
+setSceneryTargetHook value
+setSwathParams value
+setSwathTarget value
 
 # @keeptrack/plugin-api/rendering
 AnalyticMoon value

@@ -414,21 +414,6 @@ export class CatalogManager {
   }
 
   /**
-   * @deprecated - Stars are not currently working. Removed in v15
-   *
-   * Converts a star name to its corresponding ID within a given range.
-   * @param starName - The name of the star.
-   * @param starIndex1 - The starting index of the range.
-   * @param starIndex2 - The ending index of the range.
-   * @returns The ID of the star if found within the range, otherwise null.
-   */
-  starName2Id(starName: string, starIndex1: number, starIndex2: number): number | null {
-    const i = this.objectCache.slice(starIndex1, starIndex2).findIndex((object) => object?.type === SpaceObjectType.STAR && object?.name === starName);
-
-    return i === -1 ? null : i + starIndex1;
-  }
-
-  /**
    * Retrieves a satellite object from the catalog.
    *
    * Optional GetSatType parameter can be used speed up the function by retrieving only the required data.

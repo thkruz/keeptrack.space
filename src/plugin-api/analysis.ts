@@ -102,3 +102,4 @@ export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 export { type DsResultRow } from '@app/webworker/debris-screening-messages';
 /** Eclipse cylinder radius. */
 export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
+export { computeTearr } from './tearr';

@@ -60,8 +60,8 @@ describe('removed APIs (migration guide table)', () => {
   const refs = removedRefs();
 
   it('reads every row of the table', () => {
-    expect(refs.length).toBe(15);
-    expect(new Set(refs.map((r) => r.container))).toEqual(new Set(['KeepTrackApi', 'KeepTrackPlugin', 'SettingsManager', 'WebGLRenderer', 'BufferGeometry', 'SatMath', 'StringPad']));
+    expect(refs.length).toBe(16);
+    expect(new Set(refs.map((r) => r.container))).toEqual(new Set(['KeepTrackApi', 'KeepTrackPlugin', 'SettingsManager', 'WebGLRenderer', 'BufferGeometry', 'SatMath', 'StringPad', 'CatalogManager']));
   });
 
   it.each(removedRefs().map((r) => [r.doc, r] as const))('%s is gone', (_doc, ref) => {
@@ -92,7 +92,6 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     ['SensorMath', 'getTearr'],
     ['SatMath', 'getAngleBetweenSatellitesAndSun'],
     ['DetailedSensor', 'checkFovBoundsLegacy_'],
-    ['CatalogManager', 'starName2Id'],
     ['SerializedBreakup', 'incVariation'],
     ['SerializedBreakup', 'rascVariation', true],
     ['SerializedBreakup', 'meanmoVariation', true],
@@ -121,13 +120,13 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     expect(isDeprecated(symbol)).toBe(true);
   });
 
-  it('has exactly twelve @deprecated tags in the app sources, and the guide names each one', async () => {
+  it('has exactly eleven @deprecated tags in the app sources, and the guide names each one', async () => {
     const { ownSourceFiles } = await import('../lib/api-surface');
     const tags = ownSourceFiles()
       .filter((f) => !/[\\/](?:plugins-pro|__tests__)[\\/]|\.test\.ts$/u.test(f.fileName))
       .flatMap((f) => [...f.getFullText().matchAll(/@deprecated/gu)].map(() => f.fileName));
 
-    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(12);
+    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(11);
 
     const kept = section('### Still present in v14, planned for removal in v15');
 
@@ -135,6 +134,6 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
       expect(kept, `the guide does not name ${member}`).toContain(member);
     }
     expect(kept).toContain('sensorGroups');
-    expect(kept).toMatch(/Twelve deprecated APIs/u);
+    expect(kept).toMatch(/Eleven deprecated APIs/u);
   });
 });

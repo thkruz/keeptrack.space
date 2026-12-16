@@ -82,6 +82,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getSunDirection(jd)` | `Sun.eci(date)` from `ootk` (takes a `Date`, returns a J2000 `Vector3D` in km) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
+| `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
@@ -91,17 +92,16 @@ worker keeps the worker, its messages and its thread manager in its folder, exte
 
 ### Still present in v14, planned for removal in v15
 
-Twelve deprecated APIs stay in v14 because code still calls them and the replacement does not behave
+Eleven deprecated APIs stay in v14 because code still calls them and the replacement does not behave
 identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
-- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
-- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
-- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## Settings, camera and time are read-only

@@ -46,13 +46,12 @@ import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
-import { LookAnglesPlugin } from '../../plugins/sensor/look-angles-plugin';
-import { SensorInfoPlugin } from '../../plugins/sensor/sensor-info-plugin';
-import { SensorFov } from '../../plugins/sensor-fov/sensor-fov';
-import { SensorSurvFence } from '../../plugins/sensor-surv/sensor-surv-fence';
 import { sensorGroups } from '../data/catalogs/sensor-groups';
 
 type BottomIconPlugin_ = { setBottomIconToUnselected: () => void; setBottomIconToDisabled: () => void } | null | undefined;
+
+/** Plugin ids whose bottom icons need a selected sensor. */
+const SENSOR_DEPENDENT_PLUGIN_IDS_ = ['SensorInfoPlugin', 'SensorFov', 'SensorSurvFence', 'LookAnglesPlugin', 'Planetarium', 'Astronomy'] as const;
 
 const iconUnselected_ = (plugin: BottomIconPlugin_): void => {
   plugin?.setBottomIconToUnselected();
@@ -339,25 +338,18 @@ export class SensorManager {
     EventBus.getInstance().emit(EventBusEvent.resetSensor);
   }
 
+  /**
+   * Unselects and disables the bottom icons of the plugins that need a sensor. Found by plugin id so this app code
+   * names no plugin class; absent plugins are skipped. Sensor FOV and Sensor Fence also switch their layers off on
+   * the resetSensor event that resetSensorSelected emits.
+   */
   private resetSensorPlugins_(): void {
-    PluginRegistry.getPlugin(SensorFov)?.disableFovView();
-    PluginRegistry.getPlugin(SensorSurvFence)?.disableSurvView();
-    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
-    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconDisabled_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
-    iconDisabled_(PluginRegistry.getPlugin(SensorFov));
-    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconDisabled_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconDisabled_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconUnselected_(PluginRegistry.getPluginByName('Planetarium'));
-    iconDisabled_(PluginRegistry.getPluginByName('Planetarium'));
-    iconUnselected_(PluginRegistry.getPluginByName('Astronomy'));
-    iconDisabled_(PluginRegistry.getPluginByName('Astronomy'));
+    for (const id of SENSOR_DEPENDENT_PLUGIN_IDS_) {
+      const plugin = PluginRegistry.getPluginByName(id);
+
+      iconUnselected_(plugin);
+      iconDisabled_(plugin);
+    }
   }
 
   setCurrentSensor(sensor: DetailedSensor[] | null): void {
@@ -575,7 +567,7 @@ export class SensorManager {
   static updateSensorUiStyling(sensors: DetailedSensor[] | null) {
     try {
       if (sensors?.[0]?.objName) {
-        PluginRegistry.getPlugin(SensorInfoPlugin)?.setBottomIconToUnselected();
+        PluginRegistry.getPluginByName('SensorInfoPlugin')?.setBottomIconToUnselected();
         /*
          * Sensor FOV / Sensor Fence stay on across a switch to another sensor: the user asked for
          * the layer. If the new sensor cannot be drawn, SensorFovMeshFactory.drawAll toasts and

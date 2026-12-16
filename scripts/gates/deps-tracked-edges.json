@@ -164,34 +164,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/app/sensors/sensorManager.ts",
-      "to": "src/plugins/sensor/look-angles-plugin.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/app/sensors/sensorManager.ts",
-      "to": "src/plugins/sensor/sensor-info-plugin.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/app/sensors/sensorManager.ts",
-      "to": "src/plugins/sensor-fov/sensor-fov.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/app/sensors/sensorManager.ts",
-      "to": "src/plugins/sensor-surv/sensor-surv-fence.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/app/threads/proximity-ops-thread-manager.ts",
       "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
       "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",

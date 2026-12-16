@@ -20,6 +20,8 @@
 
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
+/** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
+export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';

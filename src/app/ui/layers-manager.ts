@@ -1,4 +1,3 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -8,12 +7,12 @@ import type { ColorSchemeManager } from '@app/engine/rendering/color-scheme-mana
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getClass } from '@app/engine/utils/get-class';
-import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import layersPng from '@public/img/icons/layers.png';
 import { getEl, hideEl, showEl } from '../../engine/utils/get-el';
 import { rgbCss } from '../../engine/utils/rgbCss';
 import { astronomyDiv, deepDiv, nearDiv, planetariumDiv } from './layers-manager/layers-divs';
 import { LayersPopupBox } from './layers-popup-box';
+import { addTopMenuNavItem } from './top-menu-nav';
 
 export class LayersManager {
   private static layersClassList = [
@@ -113,8 +112,8 @@ export class LayersManager {
   private setupTopMenu_() {
     const eventBus = EventBus.getInstance();
 
-    // This needs to happen immediately so the sound button is in the menu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    // Registered before the top menu draws its nav list (uiManagerInit); shown only when a top menu is loaded.
+    addTopMenuNavItem({
       id: 'layers-menu-btn',
       order: 2,
       classInner: 'top-menu-icons__blue-img',

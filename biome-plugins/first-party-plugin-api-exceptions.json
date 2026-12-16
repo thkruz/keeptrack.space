@@ -867,6 +867,15 @@
           "attachSatInfoBoxHost"
         ],
         "reason": "First-party host slot: the info box plugin provides the selected-object box that app search and the facade section helper call."
+      },
+      {
+        "file": "src/plugins/top-menu/top-menu.ts",
+        "symbols": [
+          "attachTopMenuNavHost",
+          "getTopMenuNavItems",
+          "TopMenuNavItem"
+        ],
+        "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
       }
     ],
     "migrationDebt": [

@@ -11,6 +11,7 @@ import {
   TOP_SEARCH_RESULT_ID,
   t7e,
 } from '@keeptrack/plugin-api';
+import { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@keeptrack/plugin-api/internal';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 
 export class TopMenu extends KeepTrackPlugin {
@@ -21,14 +22,8 @@ export class TopMenu extends KeepTrackPlugin {
   static readonly TOP_RIGHT_ID = TOP_RIGHT_NAV_ID;
   static readonly NAV_WRAPPER_ID = TOP_NAV_WRAPPER_ID;
 
-  navItems: {
-    id: string;
-    order: number;
-    icon: string;
-    class?: string;
-    classInner?: string;
-    tooltip: string;
-  }[] = [
+  /** This plugin's own buttons (fullscreen, plus what dependent plugins such as sound add). App buttons come from the nav registry. */
+  navItems: TopMenuNavItem[] = [
     {
       id: 'fullscreen-btn',
       order: 4,
@@ -40,6 +35,8 @@ export class TopMenu extends KeepTrackPlugin {
 
   addHtml() {
     super.addHtml();
+    // App features (layers, search) and the plugin drawer reach the nav list through this host, not this class.
+    this.scope_.track(attachTopMenuNavHost(() => this.navItems));
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       getEl('keeptrack-header')?.insertAdjacentHTML(
         'beforeend',
@@ -47,8 +44,7 @@ export class TopMenu extends KeepTrackPlugin {
             <nav>
               <div id="${TopMenu.NAV_WRAPPER_ID}" class="nav-wrapper" style="display: flex; justify-content: flex-end;">
           <ul id="nav-top-right" class="right">
-            ${this.navItems // NOSONAR
-              .sort((a, b) => a.order - b.order)
+            ${getTopMenuNavItems() // NOSONAR
               .map(
                 (item) => `
                   <li>

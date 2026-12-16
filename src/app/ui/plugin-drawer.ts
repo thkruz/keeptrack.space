@@ -7,10 +7,10 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isKeyboardFocusableTarget } from '@app/engine/input/input-manager/keyboard-native-target';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
+import { TOP_RIGHT_NAV_ID } from '@app/engine/plugins/top-menu-plugin';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
-import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
 import appsPng from '@public/img/icons/apps.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
@@ -1058,7 +1058,7 @@ export class PluginDrawer {
    * every nav button so the footer always shows the real state.
    */
   private observeTopMenuState_(): void {
-    const navEl = getEl(TopMenu.TOP_RIGHT_ID, true);
+    const navEl = getEl(TOP_RIGHT_NAV_ID, true);
 
     if (!navEl) {
       return;

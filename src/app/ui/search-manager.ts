@@ -11,6 +11,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { TOP_SEARCH_RESULT_ID } from '@app/engine/plugins/top-menu-plugin';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType, Star, ZoomValue } from '@ootk/src/main';
@@ -23,10 +24,10 @@ import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';
 import { getEl } from '../../engine/utils/get-el';
 import { slideInDown, slideOutUp } from '../../engine/utils/slide';
-import { TopMenu } from '../../plugins/top-menu/top-menu';
 import { CatalogManager } from '../data/catalog-manager';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
 import { getSearchAlias, isNeverDecayed, runNumOnlySearch, runRegularSearch } from './search-query';
+import { addTopMenuNavItem } from './top-menu-nav';
 
 export interface SearchResult {
   id: number; // Catalog Index
@@ -136,7 +137,7 @@ export class SearchManager {
     const uiWrapper = getEl('ui-wrapper');
     const searchResults = document.createElement('div');
 
-    searchResults.id = TopMenu.SEARCH_RESULT_ID;
+    searchResults.id = TOP_SEARCH_RESULT_ID;
     uiWrapper!.prepend(searchResults);
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.addListeners_.bind(this));
@@ -205,8 +206,8 @@ export class SearchManager {
   }
 
   private setupTopMenu_() {
-    // This needs to happen immediately so the sound button is in the menu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    // Registered before the top menu draws its nav list (uiManagerInit); shown only when a top menu is loaded.
+    addTopMenuNavItem({
       id: 'search-btn',
       order: 5,
       class: 'top-menu-icons__blue-img',

@@ -1,4 +1,5 @@
 import { collectDrawerItems, renderUtilityFooter } from '@app/app/ui/plugin-drawer-helpers';
+import { attachTopMenuNavHost } from '@app/app/ui/top-menu-nav';
 import { MenuMode } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
@@ -107,15 +108,13 @@ describe('collectDrawerItems helpers (j2)', () => {
   });
 
   it('maps top menu nav items and keeps only the utility ones', () => {
-    const topMenu = Object.create(TopMenu.prototype) as Any;
-
-    topMenu.id = 'TopMenu';
-    topMenu.navItems = [
+    const handle = attachTopMenuNavHost(() => [
       { id: 'sound-btn', icon: 'sound.png', tooltip: 'Sound', order: 3 },
-      { id: 'layers-menu-btn', icon: 'layers.png', order: 4 },
-      { id: 'other-btn', icon: 'other.png', order: 5 },
-    ];
-    addRaw(topMenu);
+      { id: 'layers-menu-btn', icon: 'layers.png', order: 4 } as Any,
+      { id: 'other-btn', icon: 'other.png', order: 5 } as Any,
+    ]);
+
+    onTestFinished(() => handle.dispose());
     document.body.innerHTML = '<div id="sound-btn" class="bmenu-item-disabled" kt-tooltip="Rendered"><img src="http://localhost/s.png"></div>';
     const { utilityGroups } = collectDrawerItems();
     const items = utilityGroups['utility-settings'].items;

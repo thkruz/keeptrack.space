@@ -679,6 +679,7 @@ EarthSurfaceHandle type
 EarthTextureKind type
 FovPredictionThreadManager value
 GroupsManager value
+HostEventBus value
 InputManager value
 KeepTrackApi value
 PluginRegistry value

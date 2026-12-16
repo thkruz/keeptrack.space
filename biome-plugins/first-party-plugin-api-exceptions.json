@@ -254,6 +254,13 @@
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
+        "file": "src/plugins-pro/find-sat/saved-search-store.ts",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
+      },
+      {
         "file": "src/plugins-pro/fov-fade/fov-fade.ts",
         "symbols": [
           "FovPredictionThreadManager",
@@ -303,11 +310,25 @@
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
+        "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
+      },
+      {
         "file": "src/plugins-pro/overflight/overflight-thread-manager.ts",
         "symbols": [
           "WebWorkerThreadManager"
         ],
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
       },
       {
         "file": "src/plugins-pro/qa-state/qa-state.ts",
@@ -403,6 +424,13 @@
           "setSwathTarget"
         ],
         "reason": "First-party graphics hook: the swath plugin drives the engine swath layer (target, parameters, refresh, clear)."
+      },
+      {
+        "file": "src/plugins/screenshot/screenshot.ts",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",

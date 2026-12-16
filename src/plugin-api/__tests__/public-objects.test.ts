@@ -1,3 +1,4 @@
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { keepTrackApi as appKeepTrackApi } from '@app/keepTrackApi';
 import * as publicApi from '@keeptrack/plugin-api';
 import * as analysisApi from '@keeptrack/plugin-api/analysis';
@@ -148,5 +149,39 @@ describe('objects exported from the public entry and supported subpaths', () => 
         }
       }
     }
+  });
+});
+
+describe('public EventBus', () => {
+  const PLUGIN_MEMBERS = ['emit', 'emitAsync', 'on', 'once', 'unregister'];
+  const HOST_MEMBERS = ['unregisterAllEvents', 'disposeOwner', 'runAs', 'init', 'events', 'methods', 'listenerCount'];
+
+  it('is a frozen entry point whose instance carries only subscribe, unsubscribe and emit', () => {
+    const bus = publicApi.EventBus.getInstance();
+
+    expect(Object.isFrozen(publicApi.EventBus)).toBe(true);
+    expect(Object.isFrozen(bus)).toBe(true);
+    expect(Object.getPrototypeOf(bus)).toBeNull();
+    expect(Object.keys(bus).sort()).toEqual(PLUGIN_MEMBERS);
+    for (const name of HOST_MEMBERS) {
+      expect((bus as unknown as Record<string, unknown>)[name]).toBeUndefined();
+      expect(name in HostEventBus.getInstance()).toBe(true);
+    }
+    expect(bus).not.toBe(HostEventBus.getInstance());
+  });
+
+  it('subscribes, emits and unsubscribes on the app bus', () => {
+    const bus = publicApi.EventBus.getInstance();
+    const cb = vi.fn();
+    const before = HostEventBus.getInstance().listenerCount();
+    const handle = bus.on(publicApi.EventBusEvent.endOfDraw, cb);
+
+    expect(HostEventBus.getInstance().listenerCount()).toBe(before + 1);
+    HostEventBus.getInstance().emit(publicApi.EventBusEvent.endOfDraw, 0 as never);
+    expect(cb).toHaveBeenCalledTimes(1);
+    handle.dispose();
+    bus.emit(publicApi.EventBusEvent.endOfDraw, 0 as never);
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(HostEventBus.getInstance().listenerCount()).toBe(before);
   });
 });

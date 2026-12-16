@@ -41,6 +41,11 @@ export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
+/**
+ * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
+ * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
+ */
+export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 export { InputManager } from '@app/engine/input/input-manager';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { adviceManagerInstance } from '@app/engine/utils/adviceManager';

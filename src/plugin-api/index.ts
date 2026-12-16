@@ -109,13 +109,8 @@ export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
-/** The app-wide event bus. */
-export {
-  /** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
-  type EngineEventMap,
-  /** The event bus singleton: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. */
-  EventBus,
-} from '@app/engine/events/event-bus';
+/** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
+export type { EngineEventMap } from '@app/engine/events/event-bus';
 export type { PluginActionSubject } from '@app/engine/events/event-bus-events';
 /** Event names. */
 export {
@@ -483,7 +478,7 @@ export { PLUGIN_API_VERSION } from './version';
  */
 /** Raw manager getters: first-party only (`@keeptrack/plugin-api/internal`); plugins use `getCatalog()`, `getSensors()`, `getGroups()` and `getInput()`. */
 export type RawManagerGetter = 'getCatalogManager' | 'getSensorManager' | 'getGroupsManager' | 'getInputManager';
-/** Event-bus internals: first-party only. Plugins subscribe with `on` / `once` and ask hook events through `EventBus.getInstance().methods`. */
+/** Event-bus internals: first-party only (`HostEventBus` from `@keeptrack/plugin-api/internal`). Plugins subscribe with `EventBus.getInstance().on` / `.once`. */
 type EventBusInternalMember = 'events' | 'methods';
 export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember> & {
   /** The main camera, read-only. Same object as {@link getCamera}. */
@@ -569,6 +564,8 @@ export * from './capture';
 export * from './catalog-commands';
 /** Plugin API 2.0 colour scheme commands: switch, register (with a Disposable), theme entries, layer flags. */
 export * from './color-scheme-commands';
+/** The event bus as plugins see it: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. Host operations are first-party only. */
+export { EventBus } from './event-bus';
 /** Plugin API 2.0 current-language view and switch (v14). */
 export * from './language';
 /** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */

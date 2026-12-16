@@ -514,3 +514,5 @@ export { settings as settingsManager } from './settings';
 export * from './settings-commands';
 export * from './time';
 export * from './time-commands';
+/** Plugin API 2.0 drawer, held-key, legend and UI service views and commands (v14). */
+export * from './ui';

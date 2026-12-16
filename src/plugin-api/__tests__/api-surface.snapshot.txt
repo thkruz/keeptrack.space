@@ -26,7 +26,9 @@ ClassificationString type
 ClickDragOptions type
 ColorInformation type
 ColorPick value
+ColorSchemeLegend type
 DISPLAY_SETTING_KEYS value
+DRAWER_PLUGIN_ITEM_SELECTOR value
 DeepReadonly type
 DetailedSensor value
 DisplaySettings type
@@ -34,6 +36,9 @@ Disposable type
 DisposableStore value
 DraggableBox value
 DraggableModal value
+DrawerGroupView type
+DrawerItemView type
+DrawerItemsView type
 EChartsData type
 EngineEventMap type
 EngineProjectedCameraType type
@@ -112,6 +117,7 @@ PluginProjectedCameraType type
 PluginScope value
 PluginState type
 PluginStorage type
+RecentDrawerItem type
 RegisteredShortcut type
 RgbaColor type
 RmbMenuContext type
@@ -150,6 +156,7 @@ Tooltips value
 TopMenuPlugin value
 TranslationKey type
 UI_THEME_IDS value
+UiService type
 UiThemeId type
 UpdatableSettingKey type
 UpdatableSettings type
@@ -173,6 +180,7 @@ clearCameraPan value
 clearSearch value
 clickAndDragWidth value
 closeColorbox value
+closeDrawer value
 compressToGzip value
 computeSideTooltipPlacement value
 copyTsvToClipboard value
@@ -213,12 +221,15 @@ getCamera value
 getCameraViewSnapshot value
 getClass value
 getContainerRoot value
+getDrawerItemPluginId value
+getDrawerItems value
 getEl value
 getLanguage value
 getLoadedPlugins value
 getMaterialSelectItems value
 getPlugin value
 getPresetOpenGroups value
+getRecentDrawerItems value
 getSatByNorad value
 getSelectedSat value
 getSensor value
@@ -262,6 +273,7 @@ migrateLegacyBottomIconId value
 normalizePluginSearch value
 onLanguageChange value
 openColorbox value
+openDrawer value
 overrideFromEvent value
 pauseTime value
 plainValueText value
@@ -269,10 +281,15 @@ pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
 readPositiveNumberInput value
+recordRecentDrawerItem value
+refreshColorSchemeLegend value
+refreshDrawerItemState value
 refreshMaterialSelect value
 registerCameraInputSource value
 registerCameraMode value
+registerColorSchemeLegend value
 releaseCameraSpeedModifiers value
+releaseHeldKeys value
 releasePersistedValue value
 releaseSearchGroupHighlight value
 reloadPersistedSetting value
@@ -305,6 +322,7 @@ setCameraMode value
 setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
+setDrawerDefaultOpenGroups value
 setInnerHtml value
 setLanguage value
 setMaterialSelectItems value

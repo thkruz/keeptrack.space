@@ -217,7 +217,6 @@ createBrandedCsvBlob value
 createGroup value
 createPluginStorage value
 createTooltip value
-currentKeepTrack value
 dateFormat value
 deactivateCameraMode value
 decompressFromGzip value
@@ -303,6 +302,8 @@ i18next value
 infoCircleHtml value
 initMaterialSelects value
 initSideMenuTabs value
+isAppInitialized value
+isAppReady value
 isCurrentSelection value
 isGpStale value
 isProContentAllowed value
@@ -685,6 +686,7 @@ adviceManagerInstance value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 clearSwath value
+currentKeepTrack value
 getEarthSurface value
 getMainGlContext value
 getSwathTargetId value

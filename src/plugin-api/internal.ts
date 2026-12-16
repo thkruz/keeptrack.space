@@ -45,6 +45,8 @@ export { InputManager } from '@app/engine/input/input-manager';
 export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
+/** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
+export { currentKeepTrack } from '@app/keeptrack-instance';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
   clearSwath,

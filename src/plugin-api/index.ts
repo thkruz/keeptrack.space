@@ -423,8 +423,6 @@ export { extractTarEntry } from '@app/engine/utils/tar';
 export { triggerSubmit } from '@app/engine/utils/trigger-submit';
 /** Truncate text. */
 export { truncateString } from '@app/engine/utils/truncate-string';
-/** Boot state without loading the application (`currentKeepTrack?.isInitialized`). */
-export { currentKeepTrack } from '@app/keeptrack-instance';
 export { SUPPORTED_LOCALES } from '@app/locales/locales';
 /** Plugin configuration shapes (`settingsManager.plugins`). */
 export type { KeepTrackPluginsConfiguration, PluginConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
@@ -479,33 +477,87 @@ export { getLoadedPlugins, getPlugin, listPlugins, type PluginInfo, type PluginS
 export { PLUGIN_API_VERSION } from './version';
 
 /**
- * The service entry point: toast, event-bus shortcuts, plugin lookup (`getPlugin`, `checkIfLoaded`), and getters
- * for the app's managers (`getCatalogManager()`, `getTimeManager()`, `getSensorManager()`, ...). Prefer the narrow
- * helpers in this module when one fits; managers are larger and change more often, and only the manager members
- * listed in docs/plugin-api-compatibility.md are part of the contract.
- *
- * Delegates to the app's own `keepTrackApi`, without the registry administration members (`getPluginByName`,
- * `getPluginList`, `unregisterAllPlugins`), and with `getMainCamera()` / `getTimeManager()` returning the read-only
- * views of {@link getCamera} and {@link getTime} instead of the manager objects.
- */
-export const keepTrackApi: KeepTrackApi = Object.create(appKeepTrackApi, {
-  getMainCamera: { value: getCamera, configurable: true, enumerable: true, writable: true },
-  getTimeManager: { value: getTime, configurable: true, enumerable: true, writable: true },
-}) as KeepTrackApi;
-
-/**
  * Type of `keepTrackApi`: its public members only (the full type is first-party only, `@keeptrack/plugin-api/internal`).
  * `getMainCamera()` and `getTimeManager()` return the read-only {@link CameraView} and {@link TimeView}; change the
  * camera and the clock with the command functions (`setCameraMode`, `jumpToTime`, ...).
  */
 /** Raw manager getters: first-party only (`@keeptrack/plugin-api/internal`); plugins use `getCatalog()`, `getSensors()`, `getGroups()` and `getInput()`. */
 export type RawManagerGetter = 'getCatalogManager' | 'getSensorManager' | 'getGroupsManager' | 'getInputManager';
-export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter> & {
+/** Event-bus internals: first-party only. Plugins subscribe with `on` / `once` and ask hook events through `EventBus.getInstance().methods`. */
+type EventBusInternalMember = 'events' | 'methods';
+export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember> & {
   /** The main camera, read-only. Same object as {@link getCamera}. */
   readonly getMainCamera: () => CameraView;
   /** The simulation clock, read-only. Same object as {@link getTime}. */
   readonly getTimeManager: () => TimeView;
 };
+
+/**
+ * Every member of the public `keepTrackApi`. The object has exactly these own properties, a `null` prototype and is
+ * frozen, so what the type shows is all that exists at runtime: the app object, its raw manager getters and the
+ * registry administration members are not reachable through it.
+ */
+const KEEPTRACK_API_MEMBERS = [
+  'checkIfLoaded',
+  'copyTsvToClipboard',
+  'emit',
+  'emitAsync',
+  'getColorSchemeManager',
+  'getDotsManager',
+  'getHoverManager',
+  'getLineManager',
+  'getMainCamera',
+  'getMeshManager',
+  'getOrbitManager',
+  'getPlugin',
+  'getRenderer',
+  'getSatLabelManager',
+  'getScene',
+  'getSensorMath',
+  'getSoundManager',
+  'getTimeManager',
+  'getUiManager',
+  'getViewportManager',
+  'isWasmPropagatorActive',
+  'loadSgp4Wasm',
+  'loadSgp4XpWasm',
+  'on',
+  'once',
+  'saveCsv',
+  'saveVariable',
+  'saveXlsx',
+  'toast',
+  'unregister',
+] as const satisfies readonly (keyof KeepTrackApi)[];
+/** Compile-time check that the list covers the type: a member added to `KeepTrackApi` must be added above. */
+const MEMBERS_COVER_TYPE_: [Exclude<keyof KeepTrackApi, (typeof KEEPTRACK_API_MEMBERS)[number]>] extends [never] ? true : never = true;
+
+const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
+  const app = appKeepTrackApi as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const api = Object.create(null) as Record<string, unknown>;
+
+  for (const name of KEEPTRACK_API_MEMBERS) {
+    // Delegates on each call, so a test spy or a later re-assignment on the app object is honoured.
+    api[name] = (...args: unknown[]) => app[name](...args);
+  }
+  api.getMainCamera = getCamera;
+  api.getTimeManager = getTime;
+
+  return Object.freeze(api) as unknown as KeepTrackApi;
+};
+
+/**
+ * The service entry point: toast, event-bus shortcuts (`on`, `once`, `emit`, `unregister`), plugin lookup
+ * (`getPlugin`, `checkIfLoaded`), file export and the remaining manager getters. Prefer the narrow helpers and views
+ * in this module when one fits (`getCatalog()`, `getSensors()`, `getSimTime()`, `toast()`): only the manager members
+ * listed in docs/plugin-api-compatibility.md are part of the contract.
+ *
+ * A frozen object with a `null` prototype that holds exactly the members of {@link KeepTrackApi}; `getMainCamera()` and
+ * `getTimeManager()` return the read-only views of {@link getCamera} and {@link getTime}.
+ */
+export const keepTrackApi: KeepTrackApi = MEMBERS_COVER_TYPE_ && buildPublicKeepTrackApi_();
+/** Plugin API 2.0 boot state (`isAppInitialized()`, `isAppReady()`); replaces `currentKeepTrack`. */
+export * from './app-state';
 /** Plugin API 2.0 read-only views and command functions for settings, camera and simulation time (v14 decision 2). */
 export * from './camera';
 /** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */

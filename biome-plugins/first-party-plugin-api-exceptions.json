@@ -310,6 +310,13 @@
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
+        "file": "src/plugins-pro/qa-state/qa-state.ts",
+        "symbols": [
+          "currentKeepTrack"
+        ],
+        "reason": "First-party QA tooling: types window.keepTrack (the whole app) for the __ktQaState snapshot. Not a plugin contract; the public entry offers isAppInitialized() / isAppReady() instead (Plugin API 2.0, currentKeepTrack left the public entry)."
+      },
+      {
         "file": "src/plugins-pro/satellite-interceptor/interceptor-thread-manager.ts",
         "symbols": [
           "WebWorkerThreadManager"

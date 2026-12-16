@@ -1,7 +1,6 @@
 /* eslint-disable max-lines */
 
 import {
-  currentKeepTrack,
   DetailedSensor,
   type Disposable,
   EventBus,
@@ -15,6 +14,7 @@ import {
   hideEl,
   html,
   infoCircleHtml,
+  isAppInitialized,
   isCurrentSelection,
   KeepTrackPlugin,
   keepTrackApi,
@@ -405,7 +405,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 
   private static isSelectBoxUpdatable_(obj: BaseObject): boolean {
-    if (!currentKeepTrack?.isInitialized) {
+    if (!isAppInitialized()) {
       return false;
     }
 

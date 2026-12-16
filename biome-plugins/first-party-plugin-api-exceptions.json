@@ -550,7 +550,7 @@
     }
   ],
   "ossPairs": {
-    "reason": "OSS pair: one plugin builds on another plugin module that is not public API. Each pair must also be a declared plugin dependency; the list only shrinks.",
+    "reason": "Permanent rule (decided 2026-12-16): two OSS plugins that are halves of one feature may import each other's helper modules (a settings renderer, a validator, a manager singleton), never the other plugin's class, and only as an exact pair listed here. No implicit sibling rule and no globs. Any other OSS-to-OSS import is a violation or must be a declared plugin dependency. Each pair names the helper module in `why`.",
     "pairs": {
       "graphics-menu": [
         "settings-menu"
@@ -570,6 +570,14 @@
       "simulation-cleaners": [
         "missile"
       ]
+    },
+    "why": {
+      "graphics-menu -> settings-menu": "graphics-menu renders its toggles with settings-menu's settings-contributions and settings-control-renderer modules, the same renderer the Settings menu uses.",
+      "edit-sat -> create-sat": "edit-sat reuses create-sat's wireInlineValidation so both satellite forms validate the same way.",
+      "sensor-list -> sensor": "sensor-list drives the saved-site rows through sensor's saved-site-activation module, the one place that activates a saved site.",
+      "sat-info-box-sensor -> missile": "sat-info-box-sensor reads missile's missileManager singleton to show launch data.",
+      "missile -> simulation-cleaners": "missile registers its built-in cleaners and the confirm-and-clear command from simulation-cleaners.",
+      "simulation-cleaners -> missile": "simulation-cleaners' built-in cleaner clears missileManager, so the pair is mutual."
     }
   },
   "internalImports": {
@@ -667,5 +675,16 @@
       }
     ],
     "migrationDebt": []
+  },
+  "disposalExceptions": {
+    "reason": "Acquisitions the disposal audit (src/plugins-pro/scripts/plugin-api-audit) must not count as leaks because they are meant to outlive destroy(). Each entry is named, reasoned and tied to one plugin directory; the audit lists it under disposal.accepted.",
+    "entries": [
+      {
+        "name": "telemetry-pagehide-beacon",
+        "dir": "src/plugins-pro/telemetry",
+        "resource": "document/window listeners",
+        "reason": "The session-end beacon listens for pagehide on window and has to fire when the page closes, including after Telemetry.destroy(). Everything else Telemetry holds (event-bus subscriptions, consent, pageshow and canvas listeners, debounce timers, the analytics sink) is released by destroy()."
+      }
+    ]
   }
 }

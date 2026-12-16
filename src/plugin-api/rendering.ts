@@ -105,4 +105,5 @@ export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
  * `BufferGeometry.lookAt()`). `mat4` and `vec3` are both the function namespaces and the array types.
  */
 export { mat4, vec3 } from 'gl-matrix';
+export type { DotsService, OrbitService } from './service-types';
 export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

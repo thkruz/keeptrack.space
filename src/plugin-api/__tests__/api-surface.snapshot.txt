@@ -640,6 +640,7 @@ ConeMesh value
 CustomMesh value
 DepthManager value
 DotStatus value
+DotsService type
 DotsShaderProviderConfig type
 DotsShaderSettings type
 Earth value
@@ -678,6 +679,7 @@ NIGHT_AS_DAY_GLSL value
 NIGHT_AS_DAY_SUN_COSINE value
 NamedSpacecraftPattern type
 OrbitPreview value
+OrbitService type
 PAINTED_CLOUDS_GLSL value
 PLANET_SYSTEM_MOONS value
 PlanetColors value

@@ -6,8 +6,8 @@
  * from rendering out-of-order results. Mirrors the overflight thread manager.
  */
 
-import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
-import type { Time2LonSatLine } from '@app/plugins/plot-analysis/time2lon-core';
+import { WebWorkerThreadManager } from '@keeptrack/plugin-api/rendering';
+import type { Time2LonSatLine } from './time2lon-core';
 import {
   type T2lMsgStart,
   type T2lOutChunk,
@@ -17,7 +17,7 @@ import {
   T2lWorkerMsgType,
   type T2lWorkerOutMsg,
   T2lWorkerOutMsgType,
-} from '@app/webworker/time2lon-messages';
+} from './time2lon-messages';
 
 export interface Time2LonCallbacks {
   onChunk: (line: Time2LonSatLine | null) => void;

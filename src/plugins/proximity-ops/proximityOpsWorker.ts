@@ -9,10 +9,10 @@
  * uses. The single-satellite mode yields between neighbors the same way.
  */
 
-import { Satellite } from '@ootk/src/main';
-import { dataToSat, findRpoPairs, findSatsAvAGeo, findSatsAvALeo, ProximityOpsEvent, ProxSatData, RpoSearchParams } from '../plugins/proximity-ops/proximity-ops-core';
+import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from '@keeptrack/plugin-api/worker';
+import { Satellite } from 'ootk';
+import { dataToSat, findRpoPairs, findSatsAvAGeo, findSatsAvALeo, ProximityOpsEvent, ProxSatData, RpoSearchParams } from './proximity-ops-core';
 import { type RpoMsgStart, type RpoWorkerInMsg, RpoWorkerMsgType, RpoWorkerOutMsgType } from './proximity-ops-messages';
-import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
 
 let cancelledRunId = -1;
 

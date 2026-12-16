@@ -396,7 +396,6 @@ PassRae type
 PassWindow type
 PcInputs type
 PositionCruncherOutgoingMsg type
-ProximityOpsThreadManager value
 RADIUS_OF_EARTH value
 RIC_CONVENTION value
 ReferenceFrame value
@@ -419,10 +418,8 @@ StdMagWithSource type
 StringifiedNumber type
 SunEciFn type
 SunStatus value
-T2lSatData type
 TearrData type
 TearrType value
-Time2LonThreadManager value
 TrustLevel type
 WGS84_A_KM value
 WGS84_B_KM value
@@ -568,7 +565,12 @@ validateCustomSensor value
 # @keeptrack/plugin-api/internal
 KeepTrackApi value
 PluginRegistry value
+SatInfoBoxHost type
 ServiceLocator value
+TopMenuNavItem type
+attachSatInfoBoxHost value
+attachTopMenuNavHost value
+getTopMenuNavItems value
 keepTrackApi value
 setAccountApiKey value
 setDebugMobilePicking value
@@ -706,6 +708,8 @@ TcaResult type
 findApproachMinima value
 findPassesForSat value
 findTca value
+handleSgp4WasmBackendMsg value
+isSgp4WasmBackendMsg value
 jday value
 workerCheckIsInViewMasked value
 workerGetRae value

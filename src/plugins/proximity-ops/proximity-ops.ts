@@ -22,7 +22,7 @@ import {
   t7e,
   updateDisplaySettings,
 } from '@keeptrack/plugin-api';
-import { drawPairLine, jumpToTca, ProximityOpsThreadManager, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { drawPairLine, jumpToTca, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
@@ -46,6 +46,7 @@ import {
 } from './proximity-ops-core';
 import { DEFAULT_SORT_ASC, DEFAULT_SORT_KEY, RpoSortKey, sortEvents } from './proximity-ops-sort';
 import { ProximityOpsTableLabels, renderProximityOpsTable } from './proximity-ops-table';
+import { ProximityOpsThreadManager } from './proximity-ops-thread-manager';
 import './proximity-ops.css';
 
 // Re-export so existing importers of the event shape keep working after the

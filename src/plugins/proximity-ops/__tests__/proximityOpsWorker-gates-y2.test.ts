@@ -54,7 +54,7 @@ describe('proximityOpsWorker surveyLeo_ gates y2', () => {
     globalThis.postMessage = vi.fn((payload: Posted) => {
       posted.push(payload);
     }) as unknown as typeof globalThis.postMessage;
-    await import('@app/webworker/proximityOpsWorker');
+    await import('@app/plugins/proximity-ops/proximityOpsWorker');
     posted = [];
   });
 

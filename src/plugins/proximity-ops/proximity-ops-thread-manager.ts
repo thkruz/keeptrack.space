@@ -7,8 +7,8 @@
  * run's late messages are discarded.
  */
 
-import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
-import type { ProximityOpsEvent, ProxSatData, RpoSearchMode, RpoSearchParams } from '@app/plugins/proximity-ops/proximity-ops-core';
+import { WebWorkerThreadManager } from '@keeptrack/plugin-api/rendering';
+import type { ProximityOpsEvent, ProxSatData, RpoSearchMode, RpoSearchParams } from './proximity-ops-core';
 import {
   type RpoMsgStart,
   type RpoOutComplete,
@@ -17,7 +17,7 @@ import {
   RpoWorkerMsgType,
   type RpoWorkerOutMsg,
   RpoWorkerOutMsgType,
-} from '@app/webworker/proximity-ops-messages';
+} from './proximity-ops-messages';
 
 export interface ProximityOpsCallbacks {
   onProgress: (done: number, total: number) => void;

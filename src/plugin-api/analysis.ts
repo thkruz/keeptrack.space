@@ -44,10 +44,6 @@ export { BestPassThreadManager } from '@app/app/threads/best-pass-thread-manager
 export { CloseObjectsThreadManager, type CoSearchParams } from '@app/app/threads/close-objects-thread-manager';
 export { DebrisScreeningThreadManager } from '@app/app/threads/debris-screening-thread-manager';
 export { FovPredictionThreadManager } from '@app/app/threads/fov-prediction-thread-manager';
-/** Proximity ops thread manager. */
-export { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
-/** Time-to-longitude thread manager. */
-export { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
 export {
   type AnalysisKind,
   type AnalysisObjectRole,
@@ -106,5 +102,3 @@ export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 export { type DsResultRow } from '@app/webworker/debris-screening-messages';
 /** Eclipse cylinder radius. */
 export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-/** Time-to-longitude worker data. */
-export { type T2lSatData } from '@app/webworker/time2lon-messages';

@@ -7,7 +7,7 @@
  * the UI never freezes and the submit button can double as Cancel.
  */
 
-import type { ProximityOpsEvent, ProxSatData, RpoSearchMode, RpoSearchParams } from '../plugins/proximity-ops/proximity-ops-core';
+import type { ProximityOpsEvent, ProxSatData, RpoSearchMode, RpoSearchParams } from './proximity-ops-core';
 
 // ─── Inbound message types (main -> worker) ─────────────────────────────────
 

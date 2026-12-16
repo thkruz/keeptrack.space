@@ -21,9 +21,11 @@ const ALLOWED_MODULES = new Set([
   'src/engine/rendering/shaders/wgs84-glsl.ts',
   'src/engine/sensors/DetailedSensor.ts',
   'src/engine/sensors/catalog-site-time-zones.ts',
+  'src/engine/threads/sgp4-wasm-backend-messages.ts',
   'src/engine/utils/constants.ts',
   'src/engine/utils/transforms.ts',
   'src/webworker/shared/pass-worker-helpers.ts',
+  'src/webworker/shared/sgp4-wasm-backend-handler.ts',
 ]);
 
 /** Tokens that mean DOM access or an app singleton. Matched on code with comments and strings blanked. */
@@ -156,7 +158,18 @@ describe('@keeptrack/plugin-api/worker', () => {
   it('imports in a node environment and exports the worker-side helpers', async () => {
     const api = await import('@keeptrack/plugin-api/worker');
 
-    for (const name of ['jday', 'DetailedSensor', 'DEFAULT_MAX_RESULTS', 'findPassesForSat', 'workerGetRae', 'workerCheckIsInViewMasked', 'findTca', 'findApproachMinima']) {
+    for (const name of [
+      'jday',
+      'DetailedSensor',
+      'DEFAULT_MAX_RESULTS',
+      'findPassesForSat',
+      'workerGetRae',
+      'workerCheckIsInViewMasked',
+      'findTca',
+      'findApproachMinima',
+      'isSgp4WasmBackendMsg',
+      'handleSgp4WasmBackendMsg',
+    ]) {
       expect(api, name).toHaveProperty(name);
     }
     expect(api.jday(2024, 1, 1, 0, 0, 0)).toBeCloseTo(2460310.5, 5);

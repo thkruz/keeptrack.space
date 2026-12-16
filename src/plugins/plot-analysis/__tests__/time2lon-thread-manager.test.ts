@@ -1,4 +1,4 @@
-import { Time2LonCallbacks, Time2LonParams, Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
+import { Time2LonCallbacks, Time2LonParams, Time2LonThreadManager } from '@app/plugins/plot-analysis/time2lon-thread-manager';
 import { vi } from 'vitest';
 
 const OUT = { CHUNK: 0, PROGRESS: 1, COMPLETE: 2, ERROR: 3 } as const;

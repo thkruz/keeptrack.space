@@ -16,7 +16,7 @@ import {
   SatSelection,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMathApi, type T2lSatData, Time2LonThreadManager } from '@keeptrack/plugin-api/analysis';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';
@@ -24,6 +24,8 @@ import { Satellite, SpaceObjectType } from 'ootk';
 import { PlotWatermark } from './plot-download';
 import { buildChartOption, Time2LonChartLabels } from './time2lon-chart';
 import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSatelliteAllowed, Time2LonFilters, Time2LonSatLine, widenFiltersForSelection } from './time2lon-core';
+import type { T2lSatData } from './time2lon-messages';
+import { Time2LonThreadManager } from './time2lon-thread-manager';
 import './time2lon.css';
 
 type T7eKey = Parameters<typeof t7e>[0];

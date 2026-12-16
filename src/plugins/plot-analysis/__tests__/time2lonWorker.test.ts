@@ -20,7 +20,7 @@ const satData = (satId: number, overrides: Record<string, unknown> = {}) => ({
 let posted: { typ?: number; runId?: number; line?: unknown; processed?: number; total?: number }[] = [];
 
 const loadWorker = async () => {
-  await import('@app/webworker/time2lonWorker');
+  await import('@app/plugins/plot-analysis/time2lonWorker');
 };
 
 const dispatch = (data: Record<string, unknown>) => {

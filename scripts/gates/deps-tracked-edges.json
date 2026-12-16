@@ -164,20 +164,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/app/threads/proximity-ops-thread-manager.ts",
-      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/app/threads/time2lon-thread-manager.ts",
-      "to": "src/plugins/plot-analysis/time2lon-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/plugin-api/testing.ts",
       "to": "src/plugins/select-sat-manager/select-sat-manager.ts",
       "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
@@ -203,34 +189,6 @@
       "to": "src/plugins/plugin-manifest.ts",
       "reason": "The settings manager reads the always-enabled list from the plugin manifest, which pulls every plugin into the settings module graph.",
       "removal": "The composition root passes the always-enabled plugin list to the settings manager. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/webworker/proximity-ops-messages.ts",
-      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/webworker/proximityOpsWorker.ts",
-      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/webworker/time2lon-messages.ts",
-      "to": "src/plugins/plot-analysis/time2lon-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/webworker/time2lonWorker.ts",
-      "to": "src/plugins/plot-analysis/time2lon-core.ts",
-      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
-      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
     }
   ]
 }

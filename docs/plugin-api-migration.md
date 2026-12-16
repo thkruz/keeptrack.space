@@ -82,6 +82,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getSunDirection(jd)` | `Sun.eci(date)` from `ootk` (takes a `Date`, returns a J2000 `Vector3D` in km) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
+| `ProximityOpsThreadManager`, `Time2LonThreadManager` and `T2lSatData` from `@keeptrack/plugin-api/analysis` | Nothing. They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own worker keeps its worker, messages and thread manager in its folder, extends `WebWorkerThreadManager` from `@keeptrack/plugin-api/rendering`, and imports worker helpers (including the SGP4 backend handshake `isSgp4WasmBackendMsg` and `handleSgp4WasmBackendMsg`) from `@keeptrack/plugin-api/worker` |
 
 ### Still present in v14, planned for removal in v15
 

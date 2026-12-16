@@ -273,11 +273,6 @@
       "reason": "Reached from the node/bun test lists (test/node-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins/proximity-ops/proximity-ops-core.ts",
-      "pattern": "^@app/engine/conjunction/conjunction-tca$",
-      "reason": "Worker keep list: proximityOpsWorker bundles this file, and importing the facade grew worker bundles (Q4)"
-    },
-    {
       "file": "src/plugins/plugin-manager/plugin-manager.ts",
       "pattern": "^@app/plugins/plugin-manifest(?:[.]external[.]generated)?$",
       "reason": "The plugin manager lists the manifest; exporting it from the facade would make the facade depend on every plugin"

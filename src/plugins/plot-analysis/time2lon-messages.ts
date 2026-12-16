@@ -8,7 +8,7 @@
  * pattern, including the runId used to discard stale/cancelled runs.
  */
 
-import type { Time2LonSatLine } from '../plugins/plot-analysis/time2lon-core';
+import type { Time2LonSatLine } from './time2lon-core';
 
 // ─── Inbound Message Types ──────────────────────────────────────────────────
 

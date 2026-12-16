@@ -22,3 +22,9 @@ export { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 export { jday } from '@app/engine/utils/transforms';
 /** Worker-side look angle and masked field-of-regard test (mirror `SatMath.getRae` and `SatMath.checkIsInView`). */
 export { workerCheckIsInViewMasked, workerGetRae } from '@app/webworker/shared/pass-worker-helpers';
+/**
+ * Astro Standards SGP4 backend handshake. A worker that propagates with `Sgp4` passes each incoming message to
+ * `isSgp4WasmBackendMsg(data)` first and, when true, hands it to `handleSgp4WasmBackendMsg(data)` and stops; the host
+ * thread sends it only when a wasm propagator backend is configured.
+ */
+export { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from '@app/webworker/shared/sgp4-wasm-backend-handler';

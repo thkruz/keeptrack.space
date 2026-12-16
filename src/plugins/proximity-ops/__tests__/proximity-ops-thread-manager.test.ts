@@ -1,6 +1,6 @@
-import { RpoWorkerMsgType, RpoWorkerOutMsgType } from '@app/webworker/proximity-ops-messages';
+import { RpoWorkerMsgType, RpoWorkerOutMsgType } from '@app/plugins/proximity-ops/proximity-ops-messages';
+import { ProximityOpsCallbacks, ProximityOpsThreadManager, ProximityOpsThreadParams } from '@app/plugins/proximity-ops/proximity-ops-thread-manager';
 import { describe, expect, it, vi } from 'vitest';
-import { ProximityOpsCallbacks, ProximityOpsThreadManager, ProximityOpsThreadParams } from '../proximity-ops-thread-manager';
 
 const makeWorkerStub = () =>
   ({

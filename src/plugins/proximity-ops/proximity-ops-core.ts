@@ -19,7 +19,7 @@
  */
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { findTca } from '@app/engine/conjunction/conjunction-tca';
+import { findTca } from '@keeptrack/plugin-api/worker';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { CatalogSource, ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, RIC, Satellite, Seconds, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
 

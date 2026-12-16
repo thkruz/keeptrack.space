@@ -43,7 +43,7 @@ interface Posted {
 let posted: Posted[] = [];
 
 const loadWorker = async () => {
-  await import('@app/webworker/proximityOpsWorker');
+  await import('@app/plugins/proximity-ops/proximityOpsWorker');
 };
 
 const dispatch = (data: Record<string, unknown>) => {

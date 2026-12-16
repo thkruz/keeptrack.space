@@ -17,31 +17,10 @@
     },
     {
       "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/favorites-menu/favorites-menu.ts",
-      "to": "src/app/ui/plugin-drawer-helpers.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
-      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
       "from": "src/plugins-pro/initial-orbit/initial-orbit.ts",
       "to": "src/app/ui/ui-manager.ts",
       "reason": "Type-only use (UiManager parameters) written as a value import; the facade exports no UiManager type.",
       "removal": "Facade exports a UiManager type (plugin-api-gaps.md, types)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/launchpad/launchpad-helpers.ts",
-      "to": "src/app/ui/plugin-drawer-helpers.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
-      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
-    },
-    {
-      "rule": "plugins-use-plugin-api-only",
-      "from": "src/plugins-pro/launchpad/launchpad.ts",
-      "to": "src/app/ui/plugin-drawer-helpers.ts",
-      "reason": "Re-exporting this module from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle); no facade export yet.",
-      "removal": "Facade export of the drawer helpers ships once the app root is split (plugin-api-gaps.md, drawer)."
     },
     {
       "rule": "plugins-use-plugin-api-only",

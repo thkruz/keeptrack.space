@@ -388,11 +388,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/favorites-menu/favorites-menu.ts",
-      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
       "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
       "pattern": "^(?:@app/plugins/earth-presets/earth-presets)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
@@ -415,16 +410,6 @@
     {
       "file": "src/plugins-pro/initial-orbit/initial-orbit.ts",
       "pattern": "^(?:@app/app/ui/ui-manager)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
-      "file": "src/plugins-pro/launchpad/launchpad-helpers.ts",
-      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
-      "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
-    },
-    {
-      "file": "src/plugins-pro/launchpad/launchpad.ts",
-      "pattern": "^(?:@app/app/ui/plugin-drawer-helpers)$",
       "reason": "Re-exporting this from the facade makes the facade load keeptrack.ts and the plugin manager (module cycle: top-menu extends KeepTrackPlugin before it is defined); import stays direct until the app root is split"
     },
     {
@@ -861,13 +846,6 @@
         "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
         "symbols": [
           "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/favorites-menu/favorites-menu.ts",
-        "symbols": [
-          "PluginRegistry"
         ],
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },

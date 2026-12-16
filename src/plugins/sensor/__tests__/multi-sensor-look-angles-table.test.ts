@@ -145,7 +145,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
 
       p().getlookanglesMultiSite_(defaultSat);
 
-      const result = ServiceLocator.getSensorManager().lastMultiSiteArray;
+      const result = p().lastMultiSiteArray;
 
       expect(result.length).toBeGreaterThan(0);
       expect(result.every((r: TearrData) => r.objName === 'SENSOR-A')).toBe(true);
@@ -155,7 +155,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
     it('warns and leaves the table and results untouched when the satellite has no satrec', () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
       const populate = vi.spyOn(p(), 'populateMultiSiteTable_');
-      const before = ServiceLocator.getSensorManager().lastMultiSiteArray;
+      const before = p().lastMultiSiteArray;
       const sat = Object.create(Object.getPrototypeOf(defaultSat));
 
       Object.assign(sat, defaultSat, { satrec: null });
@@ -164,7 +164,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
 
       expect(warn).toHaveBeenCalledTimes(1);
       expect(populate).not.toHaveBeenCalled();
-      expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toBe(before);
+      expect(p().lastMultiSiteArray).toBe(before);
     });
 
     it('skips sensors whose maximum range is below the satellite perigee', () => {
@@ -177,7 +177,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
       p().getlookanglesMultiSite_(defaultSat, [short]);
 
       expect(propagate).not.toHaveBeenCalled();
-      expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toEqual([]);
+      expect(p().lastMultiSiteArray).toEqual([]);
       expect(rows()[rows().length - 1].querySelector('td')!.colSpan).toBe(7);
     });
   });

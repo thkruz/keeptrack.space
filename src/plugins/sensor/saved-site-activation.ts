@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { DetailedSensor, keepTrackApi } from '@keeptrack/plugin-api';
+import { DetailedSensor, keepTrackApi, replaceActiveSensors } from '@keeptrack/plugin-api';
 import { customSensorParamsFromRecord, formatCustomSensorLocation, getSavedSite, getSavedSites, isCustomSensor, SavedSite } from '@keeptrack/plugin-api/catalog';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
 
@@ -80,9 +80,8 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
   if (oldPrimary && isCustomSensor(oldPrimary) && !keptSecondaries.includes(oldPrimary)) {
     keptSecondaries.unshift(oldPrimary);
   }
-  // Set before setSensor so its cruncher update and the persisted store already include them
-  sm.secondarySensors = keptSecondaries;
-  sm.addSecondarySensor(sensor, true);
+  // One command, so the sensor change event, its cruncher update and the persisted store already include the secondaries
+  replaceActiveSensors(sensor, keptSecondaries);
 
   return sensor;
 }

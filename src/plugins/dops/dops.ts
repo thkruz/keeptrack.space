@@ -362,10 +362,8 @@ export class DopsPlugin extends KeepTrackPlugin {
     // Keep the historical group name for GPS so existing groups are reused
     const groupName = constellation === 'gps' ? 'GPSGroup' : `GnssGroup_${constellation}`;
 
-    if (!groupManagerInstance.groupList[groupName]) {
-      groupManagerInstance.groupList[groupName] = groupManagerInstance.createGroup(GroupType.NAME_REGEX, GNSS_CONSTELLATION_PATTERNS[constellation], groupName);
-    }
-    const gnssSats = groupManagerInstance.groupList[groupName];
+    // createGroup caches a named group and returns the cached one on a repeat call
+    const gnssSats = groupManagerInstance.createGroup(GroupType.NAME_REGEX, GNSS_CONSTELLATION_PATTERNS[constellation], groupName);
     const gnssSatObjects = [] as Satellite[];
 
     gnssSats.ids.forEach((id: number) => {

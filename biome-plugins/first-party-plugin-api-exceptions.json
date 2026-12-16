@@ -275,7 +275,8 @@
     {
       "file": "src/plugins/plugin-manager/plugin-manager.ts",
       "pattern": "^@app/plugins/plugin-manifest(?:[.]external[.]generated)?$",
-      "reason": "The plugin manager lists the manifest; exporting it from the facade would make the facade depend on every plugin"
+      "reason": "Composition root (permanent, not debt): plugin-manifest is the host registry that lists every plugin; the Plugin Manager UI reads that list to show and toggle plugins. Same rule as the Host registry exemptPaths.",
+      "category": "composition-root"
     },
     {
       "file": "src/plugins-pro/access-timeline/access-timeline-calculator.ts",
@@ -283,39 +284,9 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/astronomy/astronomy.ts",
-      "pattern": "^(?:../ground-view/ground-view-plugin)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts",
-      "pattern": "^(?:../user-account/modal-login)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts",
-      "pattern": "^(?:../plot-analysis/branded-export|../sat-info-box-actions/sat-info-box-actions-html)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/breakup-analysis-pro/breakup-brief-export.ts",
-      "pattern": "^(?:../plot-analysis/branded-export)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
-      "pattern": "^(?:@app/plugins/sensor/saved-site-activation)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/companion-link/companion-link.ts",
-      "pattern": "^(?:../user-account/supabase-client)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/coverage-analysis/coverage-core.ts",
@@ -331,21 +302,6 @@
       "file": "src/plugins-pro/coverage-analysis/coverage-sun.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/create-sat/create-sat.ts",
-      "pattern": "^(?:../stk-file-handler/stk-file-handler)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
-      "pattern": "^(?:../maneuver/burn-history)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
-      "pattern": "^(?:../high-quality-graphics/hq-graphics|../high-quality-graphics/hq-surface-shader|../high-quality-graphics/install-hq-graphics|../high-quality-graphics/standard-graphics-lock)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-calculations.ts",
@@ -368,16 +324,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
-      "pattern": "^(?:@app/plugins/earth-presets/earth-presets)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
-      "pattern": "^(?:../cloud-layer-2d/cloud-layer-2d-hook|../cloud-volume/cloud-volume-hook)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/imaging-opportunities/imaging-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -385,16 +331,6 @@
     {
       "file": "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts",
       "pattern": "^(?:@app/plugins/satellite-swath/satellite-swath-core)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/launchpad/launchpad.ts",
-      "pattern": "^(?:@plugins-pro/favorites-menu/favorites-menu)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/layouts/layouts.ts",
-      "pattern": "^(?:@app/plugins/onboarding/onboarding-state|@app/plugins/status-bar/status-bar|@app/plugins/theme-switcher/theme-switcher)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
@@ -416,16 +352,6 @@
       "file": "src/plugins-pro/maneuver/maneuver-math.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/maneuver/maneuver.ts",
-      "pattern": "^(?:@app/plugins/simulation-cleaners/analyst-slots)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/maneuver/maneuver.ts",
-      "pattern": "^(?:../initial-orbit/om-manager)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/neighborhood-history/neighborhood-history-core.ts",
@@ -456,11 +382,6 @@
       "file": "src/plugins-pro/new-launch/launch-trajectory-helper.ts",
       "pattern": "^(?:@ootk/src/orbit-design/LaunchTrajectoryGenerator)$",
       "reason": "Symbol is not exported by the ootk barrel (ootk is a separate submodule); deep import kept"
-    },
-    {
-      "file": "src/plugins-pro/observability-planner/not-in-view-reasons.ts",
-      "pattern": "^(?:@app/plugins/sat-info-box-sensor/sat-info-box-sensor)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/observation-reader/iod-orbit.ts",
@@ -518,11 +439,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/planetarium/planetarium.ts",
-      "pattern": "^(?:../ground-view/ground-view-plugin)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/plot-analysis/encounter-charts.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -531,11 +447,6 @@
       "file": "src/plugins-pro/plot-analysis/encounter-data.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/plot-analysis/ric-plots-pro.ts",
-      "pattern": "^(?:@app/plugins/debris-screening/debris-screening)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/polar-view/polar-math.ts",
@@ -548,19 +459,9 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/reports-pro/reports-pro.ts",
-      "pattern": "^(?:../breakup-analysis-pro/breakup-brief-export)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/sat-info-box-doppler/doppler-pass-table.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/sat-info-box-sponsor/sat-info-box-sponsor.ts",
-      "pattern": "^(?:../user-account/modal-login)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/satellite-interceptor/interceptor-data.ts",
@@ -653,11 +554,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
-      "pattern": "^(?:../high-quality-graphics/install-hq-graphics)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/tip-and-cue/tip-and-cue-prefilter.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -666,11 +562,6 @@
       "file": "src/plugins-pro/toca-poca-plugin/toca-poca-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/user-account/account-session.ts",
-      "pattern": "^(?:@app/plugins/sensor/custom-sensor-plugin)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/variant-meshes/variant-meshes.ts",
@@ -683,19 +574,9 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/watchlist/watchlist.ts",
-      "pattern": "^(?:../../plugins/sat-info-box/sat-info-box-html)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/debris-screening-pro/set-screening/set-prefilter.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-controller.ts",
-      "pattern": "^(?:../../find-sat/saved-search-store)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/debris-screening-pro/set-screening/set-sources.ts",
@@ -742,8 +623,7 @@
         "simulation-cleaners"
       ],
       "simulation-cleaners": [
-        "missile",
-        "breakup"
+        "missile"
       ]
     }
   },
@@ -753,9 +633,10 @@
       {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
         "symbols": [
-          "setDebugMobilePicking"
+          "setDebugMobilePicking",
+          "setDebugPickingOverlay"
         ],
-        "reason": "First-party command: debug-only mobile picking toggle, owned by the debug feature."
+        "reason": "First-party command: debug-only mobile picking and picking-overlay toggles, owned by the debug feature."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
@@ -780,7 +661,7 @@
         "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
       },
       {
-        "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
         "symbols": [
           "getEarthSurface",
           "getMainGlContext",
@@ -840,77 +721,6 @@
         "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
       }
     ],
-    "migrationDebt": [
-      {
-        "file": "src/plugins-pro/access-timeline/access-timeline.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/offline-bundle/offline-bundle-io.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/satellite-fov/satellite-fov.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/sat-info-box-sensor/sat-info-box-sensor.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/sensor-list/sensor-list.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/video-director/video-director.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      }
-    ]
+    "migrationDebt": []
   }
 }

@@ -35,6 +35,7 @@ import {
   onSavedSitesChanged,
   removeSavedSite,
   type SensorGroup,
+  type SensorManager,
   sensorGroups,
   sensors,
 } from '@keeptrack/plugin-api/catalog';
@@ -43,14 +44,13 @@ import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
 import './sensor-list.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 // TODO: Add a search bar and filter for sensors
 
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'SensorListPlugin';
   dependencies_: string[] = ['DateTimeManager'];
-  optionalDependencies_ = ['SatInfoBox'];
+  optionalDependencies_ = ['SatInfoBox', 'CustomSensorPlugin'];
   private readonly sensorGroups_: SensorGroup[] = sensorGroups;
 
   bottomIconCallback: () => void = () => {
@@ -190,7 +190,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
   }
 
-  private static lookAtCurrentSensorIfNoSelection_(sm: ReturnType<typeof ServiceLocator.getSensorManager>): void {
+  private static lookAtCurrentSensorIfNoSelection_(sm: SensorManager): void {
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
         lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO);

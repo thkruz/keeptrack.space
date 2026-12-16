@@ -28,7 +28,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { keepTrackApi, replaceCatalogObject, settingsManager } from '@keeptrack/plugin-api';
+import { keepTrackApi, releaseAnalystSlots, replaceCatalogObject, settingsManager } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';
@@ -309,17 +309,5 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
  * @param pieceIds - Analyst catalog ids created by a prior {@link runBreakup}.
  */
 export function clearBreakupPieces(pieceIds: number[]): void {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  for (const id of pieceIds) {
-    const obj = catalogManagerInstance.objectCache[id];
-
-    if (!(obj instanceof Satellite)) {
-      continue;
-    }
-
-    // Deactivate the slot and revert it to the reserved analyst PAYLOAD type.
-    const reset = new Satellite({ ...obj, id, active: false, type: SpaceObjectType.PAYLOAD });
-
-    replaceCatalogObject(id, reset, { active: false });
-  }
+  releaseAnalystSlots(pieceIds);
 }

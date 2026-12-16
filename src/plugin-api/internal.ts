@@ -46,6 +46,7 @@ export {
   resetFrameTimeHistory,
   setAccountApiKey,
   setDebugMobilePicking,
+  setDebugPickingOverlay,
   setEarthAtmosphere,
   setEarthCloudLayerHook,
   setLoginGateBypass,

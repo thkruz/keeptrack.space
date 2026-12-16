@@ -10,6 +10,7 @@ import {
   type MissileParams,
   replaceCatalogObject,
   setCurrentTearr,
+  setDotPosition,
   settingsManager,
   ToastMsgType,
   t7e,
@@ -522,13 +523,10 @@ const writeMissileToSlot_ = (
 
   // Seed the initial position on the main thread so the missile reads as active immediately,
   // rather than "decayed" (position {0,0,0}) until the async position-cruncher's first cycle.
-  const dotsManagerInstance = keepTrackApi.getDotsManager();
   const pv = missileObj.eci();
 
-  if (pv && dotsManagerInstance.positionData) {
-    dotsManagerInstance.positionData[slot * 3] = pv.position.x;
-    dotsManagerInstance.positionData[slot * 3 + 1] = pv.position.y;
-    dotsManagerInstance.positionData[slot * 3 + 2] = pv.position.z;
+  if (pv) {
+    setDotPosition(slot, pv.position);
   }
 
   return missileObj;

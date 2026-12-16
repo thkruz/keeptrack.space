@@ -3,6 +3,7 @@
 import {
   currentKeepTrack,
   DetailedSensor,
+  type Disposable,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -23,12 +24,13 @@ import {
   type TimeView,
   ToastMsgType,
   t7e,
+  toDisposable,
   writeHtmlIfChanged,
   writeTitleIfChanged,
 } from '@keeptrack/plugin-api';
 import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, RfSensor, type SensorManager } from '@keeptrack/plugin-api/catalog';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
+import type { Scene } from '@keeptrack/plugin-api/rendering';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import { missileManager } from '../missile/missile-manager';
 
@@ -126,7 +128,7 @@ export type FovReasonProvider = (ctx: FovReasonContext) => FovReasonLine[];
 export class SatInfoBoxSensor extends KeepTrackPlugin {
   readonly id = 'SatInfoBoxSensor';
   dependencies_: string[] = ['SatInfoBox'];
-  optionalDependencies_ = [];
+  optionalDependencies_ = ['MissileSimulatorPlugin'];
 
   // Starting values of the collapsable sections
   private readonly isSensorSectionCollapsed_ = true;
@@ -140,6 +142,25 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     if (!SatInfoBoxSensor.reasonProviders_.includes(provider)) {
       SatInfoBoxSensor.reasonProviders_.push(provider);
     }
+  }
+
+  /**
+   * Add a provider of Not in View reasons (other plugins call this through `getPlugin('SatInfoBoxSensor')`). Track the
+   * returned Disposable in the caller's scope; disposing it removes the provider. Throws TypeError for a non-function.
+   */
+  addReasonProvider(provider: FovReasonProvider): Disposable {
+    if (typeof provider !== 'function') {
+      throw new TypeError('addReasonProvider: provider must be a function');
+    }
+    SatInfoBoxSensor.registerReasonProvider(provider);
+
+    return toDisposable(() => {
+      const i = SatInfoBoxSensor.reasonProviders_.indexOf(provider);
+
+      if (i >= 0) {
+        SatInfoBoxSensor.reasonProviders_.splice(i, 1);
+      }
+    });
   }
 
   addHtml(): void {
@@ -990,13 +1011,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
   }
 
-  private static writeVisMag_(
-    vmagEl: HTMLElement,
-    obj: BaseObject,
-    sensorManagerInstance: SensorManager,
-    timeManagerInstance: TimeView,
-    sun: ReturnType<typeof ServiceLocator.getScene>['sun']
-  ): void {
+  private static writeVisMag_(vmagEl: HTMLElement, obj: BaseObject, sensorManagerInstance: SensorManager, timeManagerInstance: TimeView, sun: Scene['sun']): void {
     if (obj.isMissile() || obj instanceof OemSatellite) {
       writeHtmlIfChanged(vmagEl, l('values.notApplicable'));
 
@@ -1030,5 +1045,11 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
 
     return l('values.unknown');
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    SatInfoBoxSensor: SatInfoBoxSensor;
   }
 }

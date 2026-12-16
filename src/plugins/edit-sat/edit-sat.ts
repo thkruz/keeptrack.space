@@ -47,6 +47,7 @@ const ELEMENT_FIELDS = ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per'
 export class EditSat extends KeepTrackPlugin {
   readonly id = 'EditSat';
   dependencies_ = [];
+  optionalDependencies_ = ['CreateSat'];
 
   /** Live "ghost orbit" preview drawn while the user edits the element set. */
   private readonly orbitPreview_ = new OrbitPreview();

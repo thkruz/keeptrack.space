@@ -64,6 +64,8 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   drawerGroupKey = 'about';
 
   private state_: OnboardingState = createDefaultOnboardingState();
+  /** True once `state_` holds the stored state (addJs, or the first setPersona call). */
+  private isStateLoaded_ = false;
   private engine_: TourEngine | null = null;
   private card_: GetStartedCard | null = null;
   private missions_: ChecklistMission[] = [];
@@ -160,6 +162,29 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     };
   }
 
+  /** The persona the user picked in the welcome step, or null. Read by other plugins (Pro layouts). */
+  getPersona(): OnboardingPersona | null {
+    return (this.isStateLoaded_ ? this.state_ : loadOnboardingState()).persona;
+  }
+
+  /**
+   * Store `persona` (or null to clear it), as the welcome step does. Returns false for a value that is not a known
+   * persona and changes nothing then (a saved layout from an older version may carry one).
+   */
+  setPersona(persona: OnboardingPersona | null): boolean {
+    if (persona !== null && !PERSONAS.includes(persona)) {
+      return false;
+    }
+    if (!this.isStateLoaded_) {
+      this.state_ = loadOnboardingState();
+      this.isStateLoaded_ = true;
+    }
+    this.state_.persona = persona;
+    this.saveState_();
+
+    return true;
+  }
+
   // =========================================================================
   // Lifecycle
   // =========================================================================
@@ -168,6 +193,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     super.addJs();
 
     this.state_ = loadOnboardingState();
+    this.isStateLoaded_ = true;
     this.missions_ = buildMissions(() => this.startPowerTour(true));
     this.card_ = new GetStartedCard({
       getMissions: () => sortMissionsForPersona(this.missions_, this.state_.persona),
@@ -1047,5 +1073,11 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
   private track_(event: string, params?: Record<string, unknown>): void {
     trackEvent(event, params);
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    OnboardingPlugin: OnboardingPlugin;
   }
 }

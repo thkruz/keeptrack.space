@@ -104,9 +104,11 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   downloadIconSrc = fileExcelPng;
   /** Writes the export file; an instance field so tests can inject a spy without a module mock. */
   exportXlsx_: (rows: Record<string, unknown>[], fileName: string) => void = saveXlsx;
+  /** Rows of the last multi-site run, for the export button. Owned by this plugin, cleared when the catalog reloads. */
+  lastMultiSiteArray: TearrData[] = [];
 
   downloadIconCb = () => {
-    const lastArray = keepTrackApi.getSensorManager().lastMultiSiteArray;
+    const lastArray = this.lastMultiSiteArray;
 
     if (lastArray.length === 0) {
       keepTrackApi.getSoundManager()?.play(SoundNames.ERROR);
@@ -203,6 +205,10 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+    // The rows hold satellite ids from the previous catalog; after a swap they may point at other objects.
+    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
+      this.lastMultiSiteArray = [];
+    });
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
       const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
@@ -441,7 +447,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
 
     multiSiteArray.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-    sensorManagerInstance.lastMultiSiteArray = multiSiteArray;
+    this.lastMultiSiteArray = multiSiteArray;
 
     // eslint-disable-next-line no-unused-expressions
     if (isResetToDefault) {

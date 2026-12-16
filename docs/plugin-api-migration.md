@@ -135,6 +135,7 @@ Each old write and the command that replaces it (generated from the codemod rule
 | `settingsManager.isDisableLoginGate = v` | `setLoginGateBypass(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
 | `settingsManager.apiKey = v` | `setAccountApiKey(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
 | `settingsManager.debugMobilePicking = v` | `setDebugMobilePicking(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
+| `getDotsManager().debugShowPicking = v` | `setDebugPickingOverlay(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
 | `getMainCamera().changeZoom(...)` | `setCameraZoom(...)` |
 | `getMainCamera().lookAtLatLon(...)` | `lookAtLatLon(...)` |
 | `getMainCamera().autoRotate(...)` | `setCameraAutoRotate(...)` |

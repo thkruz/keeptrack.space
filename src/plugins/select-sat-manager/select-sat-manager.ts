@@ -160,7 +160,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 
     // Refresh the cached viewport width off the render loop so checkIfSelectSatVisible
     // never has to read window.innerWidth (a forced-reflow trigger) each frame.
-    window.addEventListener('resize', () => {
+    this.scope_.listen(window, 'resize', () => {
       this.viewportWidth_ = window.innerWidth;
     });
   }

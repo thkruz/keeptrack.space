@@ -5,6 +5,8 @@ import { Satellite, Sun } from 'ootk';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['time-slider-container', 'time-slider-container-slider', 'time-slider-bands'];
+
   readonly id = 'TimeSlider';
   dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
   optionalDependencies_ = [];

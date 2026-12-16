@@ -7,10 +7,16 @@ export { computeSideTooltipPlacement, type SideTooltipRects };
  * the forwarding methods remain for plugins that still look this one up.
  */
 export class TooltipsPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['tooltip'];
+
   readonly id = 'TooltipsPlugin';
   dependencies_ = [];
 
   menuMode: MenuMode[] = [];
+
+  protected override onDestroy(): void {
+    Tooltips.reset();
+  }
 
   addHtml(): void {
     super.addHtml();

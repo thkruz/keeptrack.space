@@ -761,7 +761,7 @@ export class Reentries extends KeepTrackPlugin {
      * longitude. Flying on the same frame as changeStaticOffset would aim the
      * camera at a stale corridor position.
      */
-    requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
       lookAtLatLon(lat, lon, 0, decayEpoch);
     });
   }
@@ -1144,11 +1144,14 @@ export class Reentries extends KeepTrackPlugin {
     }
 
     this.fitMenuToViewport_();
-    window.addEventListener('resize', () => this.fitMenuToViewport_());
+    this.scope_.listen(window, 'resize', () => this.fitMenuToViewport_());
 
     // The menu is draggable, so fold on its measured width rather than a viewport media query.
     if (menuEl && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.updateColumnFold_()).observe(menuEl);
+      const foldObserver = new ResizeObserver(() => this.updateColumnFold_());
+
+      foldObserver.observe(menuEl);
+      this.scope_.track(() => foldObserver.disconnect());
     }
   }
 

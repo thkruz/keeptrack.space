@@ -286,3 +286,24 @@ describe('registry read access', () => {
     expect(listPlugins()).toHaveLength(0);
   });
 });
+
+describe('ownedElementIds_', () => {
+  it('destroy() removes the listed elements and leaves other elements alone', () => {
+    class OwnerPlugin extends KeepTrackPlugin {
+      readonly id = 'OwnedElementPlugin';
+      protected override readonly ownedElementIds_ = ['owned-a', 'owned-b'];
+    }
+
+    document.body.insertAdjacentHTML('beforeend', '<div id="owned-a"><span id="owned-child"></span></div><div id="owned-b"></div><div id="not-owned"></div>');
+    const plugin = new OwnerPlugin();
+
+    plugin.init();
+    plugin.destroy();
+
+    expect(document.getElementById('owned-a')).toBeNull();
+    expect(document.getElementById('owned-child')).toBeNull();
+    expect(document.getElementById('owned-b')).toBeNull();
+    expect(document.getElementById('not-owned')).not.toBeNull();
+    document.getElementById('not-owned')?.remove();
+  });
+});

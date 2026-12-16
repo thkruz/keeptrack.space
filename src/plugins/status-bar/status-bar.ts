@@ -111,6 +111,8 @@ class StatusBarItemHandle_ implements IStatusBarItemHandle {
  * menu or the command palette; both choices are saved. Phones do not show the bar (CSS).
  */
 export class StatusBar extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['status-bar'];
+
   readonly id = 'StatusBar';
   dependencies_: string[] = [];
 
@@ -125,6 +127,13 @@ export class StatusBar extends KeepTrackPlugin {
   private isVisible_ = true;
   private hiddenItemIds_ = new Set<string>();
   private updateTimer_: ReturnType<typeof setInterval> | null = null;
+
+  protected override onDestroy(): void {
+    if (this.updateTimer_ !== null) {
+      clearInterval(this.updateTimer_);
+      this.updateTimer_ = null;
+    }
+  }
   private framesThisSecond_ = 0;
   private lastFpsSampleMs_ = 0;
   private fps_ = 0;
@@ -440,7 +449,8 @@ export class StatusBar extends KeepTrackPlugin {
     if (!canvas) {
       return;
     }
-    canvas.addEventListener(
+    this.scope_.listen(
+      canvas,
       'pointermove',
       () => {
         if (!this.isVisible_ || this.isPhone_()) {
@@ -457,7 +467,7 @@ export class StatusBar extends KeepTrackPlugin {
       },
       { passive: true }
     );
-    canvas.addEventListener('pointerleave', () => {
+    this.scope_.listen(canvas, 'pointerleave', () => {
       this.cursorText_ = '';
       item.setText('');
     });

@@ -76,6 +76,8 @@ declare module '@app/engine/core/interfaces' {
 export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['top-menu-filter-li', 'top-menu-filter-btn', 'top-menu-filter-btn-icon'];
+
   readonly id = 'FilterMenuPlugin';
   dependencies_ = ['TopMenu'];
 

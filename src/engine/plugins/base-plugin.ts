@@ -470,6 +470,13 @@ export abstract class KeepTrackPlugin {
     this.isMenuButtonActive = false;
   }
 
+  /**
+   * Ids of DOM elements this plugin inserts outside its own menus (top-bar buttons, overlays, panels, popovers).
+   * {@link destroy} removes each one, and the listeners attached to it go with it. Subclasses override the field:
+   * `protected override readonly ownedElementIds_ = ['my-overlay'];`. An id whose element does not exist is skipped.
+   */
+  protected readonly ownedElementIds_: readonly string[] = [];
+
   private scope__: PluginScope | null = null;
   private isDestroyed_ = false;
   private providersBeforeInit_: FeatureProvidersSnapshot | null = null;
@@ -556,8 +563,8 @@ export abstract class KeepTrackPlugin {
       this.sideMenuElementName ? `${this.sideMenuElementName}-secondary` : '',
       this.rmbL1ElementName,
       this.rmbL2ElementName,
+      ...this.ownedElementIds_,
     ];
-
     for (const id of ids) {
       if (id) {
         getEl(id, true)?.remove();

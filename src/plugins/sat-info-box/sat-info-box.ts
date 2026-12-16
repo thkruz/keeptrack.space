@@ -109,6 +109,19 @@ export const buildSecondaryText = (obj: BaseObject | null | undefined, heading: 
 };
 
 export class SatInfoBox extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = [
+    'sat-info-header',
+    'sat-info-title',
+    'sat-info-title-name',
+    'sat-infobox-fi',
+    'sat-infobox',
+    'sat-identifier-data',
+    'sat-identifier-data-collapse',
+    'sat-intl-des',
+    'sat-objnum',
+    'sat-alt-name',
+  ];
+
   readonly id = 'SatInfoBox';
   dependencies_: string[] = [];
 
@@ -119,6 +132,11 @@ export class SatInfoBox extends KeepTrackPlugin {
   /** Info box height from the last ResizeObserver callback (layout is clean there); null until the observer has reported. */
   private static observedBoxHeight_: number | null = null;
   private static boxResizeObserver_: ResizeObserver | null = null;
+
+  protected override onDestroy(): void {
+    SatInfoBox.boxResizeObserver_?.disconnect();
+    SatInfoBox.boxResizeObserver_ = null;
+  }
   private readonly infoBoxElements_: {
     html: string | null;
     order: number;
@@ -408,7 +426,8 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     // Capture phase, so it runs before Draggabilly's own pointerdown handler: a fresh press means any
     // recorded press is stale.
-    satInfobox.addEventListener(
+    this.scope_.listen(
+      satInfobox,
       'pointerdown',
       () => {
         if (this.draggie_) {
@@ -418,8 +437,8 @@ export class SatInfoBox extends KeepTrackPlugin {
       true
     );
 
-    satInfobox.addEventListener('mousedown', (e: MouseEvent) => {
-      if (e.button === 2) {
+    this.scope_.listen(satInfobox, 'mousedown', (e) => {
+      if ((e as MouseEvent).button === 2) {
         this.initPosition(satInfobox);
         getEl('search-results')!.style.maxHeight = '';
         getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
@@ -530,7 +549,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     const box = getEl(CONTAINER_ID, true);
 
     if (box) {
-      watchPhoneHelpIcons(box);
+      this.scope_.track(watchPhoneHelpIcons(box));
     }
   }
 

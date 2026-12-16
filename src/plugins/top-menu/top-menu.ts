@@ -15,6 +15,26 @@ import { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 
 export class TopMenu extends KeepTrackPlugin {
+  protected override onDestroy(): void {
+    // The <nav> wrapper has no id, so ownedElementIds_ cannot reach it.
+    const nav = document.getElementById(TopMenu.NAV_WRAPPER_ID)?.parentElement;
+
+    if (nav?.tagName === 'NAV') {
+      nav.remove();
+    }
+  }
+
+  protected override readonly ownedElementIds_ = [
+    'nav-wrapper',
+    'nav-top-right',
+    'fullscreen-icon',
+    'help-outer-container',
+    'help-screen',
+    'help-inner-container',
+    'help-header',
+    'help-text',
+  ];
+
   readonly id = 'TopMenu';
   dependencies_ = [];
   static readonly SEARCH_RESULT_ID = TOP_SEARCH_RESULT_ID;

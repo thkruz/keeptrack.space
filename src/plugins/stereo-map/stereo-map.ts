@@ -331,15 +331,19 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private bindResizeListeners_(): void {
-    window.addEventListener('resize', () => {
+    this.scope_.listen(window, 'resize', () => {
       if (!settingsManager.disableUI) {
         this.resize2DMap_();
       }
     });
 
-    getEl('fullscreen-btn', true)?.addEventListener('click', () => {
-      this.resize2DMap_();
-    });
+    const fullscreenBtn = getEl('fullscreen-btn', true);
+
+    if (fullscreenBtn) {
+      this.scope_.listen(fullscreenBtn, 'click', () => {
+        this.resize2DMap_();
+      });
+    }
   }
 
   private bindMapMenuListeners_(): void {

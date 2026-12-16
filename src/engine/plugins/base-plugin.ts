@@ -1996,6 +1996,20 @@ export abstract class KeepTrackPlugin {
     return true;
   }
 
+  /**
+   * Login gate check for entry points that bypass the bottom icon (keyboard shortcut redirects, palette commands of another plugin).
+   * Returns true when the plugin may be used; otherwise warns, shakes the icon and opens the login modal, as a click on the icon does.
+   */
+  enforceLoginGate(): boolean {
+    if (this.isLoginRequired && !this.isLoginGateValid_()) {
+      this.rejectLoginGate_();
+
+      return false;
+    }
+
+    return true;
+  }
+
   private rejectLoginGate_(): void {
     errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
     this.shakeBottomIcon();

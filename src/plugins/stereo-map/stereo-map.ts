@@ -241,8 +241,8 @@ export class StereoMap extends KeepTrackPlugin {
    * way of opening this map (M key, command palette) is handed to the flat map instead. Looked up by id
    * because the Pro plugin is not importable from the OSS tree.
    */
-  protected getFlatMapView_(): { bottomIconCallback: () => void } | null {
-    return getPlugin<KeepTrackPlugin & { bottomIconCallback: () => void }>('FlatMapView') ?? null;
+  protected getFlatMapView_(): { bottomIconCallback: () => void; enforceLoginGate: () => boolean } | null {
+    return getPlugin<KeepTrackPlugin & { bottomIconCallback: () => void; enforceLoginGate: () => boolean }>('FlatMapView') ?? null;
   }
 
   /** Redirects to the Pro flat map when present (toggling it again returns to 3D); otherwise opens this map. */
@@ -250,6 +250,10 @@ export class StereoMap extends KeepTrackPlugin {
     const flatMap = this.getFlatMapView_();
 
     if (flatMap) {
+      // M and the palette skip the flat map's bottom icon, so apply its login gate here (the icon and the '2' key already do).
+      if (!flatMap.enforceLoginGate()) {
+        return;
+      }
       flatMap.bottomIconCallback();
 
       return;

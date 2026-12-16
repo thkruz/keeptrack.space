@@ -11,7 +11,7 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as never;
 
 describe('StereoMap redirects to the Pro flat map (#220)', () => {
   let plugin: StereoMap;
-  const flatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn() };
+  const flatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn(), enforceLoginGate: vi.fn(() => true) };
 
   beforeEach(() => {
     flatMap.bottomIconCallback.mockClear();
@@ -55,5 +55,44 @@ describe('StereoMap redirects to the Pro flat map (#220)', () => {
 
     expect(flatMap.bottomIconCallback).not.toHaveBeenCalled();
     expect(emit.mock.calls.some((c) => c[0] === EventBusEvent.bottomMenuClick)).toBe(true);
+  });
+});
+
+describe('StereoMap redirect keeps the flat map login gate', () => {
+  let plugin: StereoMap;
+
+  beforeEach(() => {
+    setupStandardEnvironment([SelectSatManager]);
+    plugin = new StereoMap();
+    websiteInit(plugin);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('M and the palette command do not open a gated flat map for a signed-out user', () => {
+    const gatedFlatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn(), enforceLoginGate: vi.fn(() => false) };
+
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(gatedFlatMap as never);
+
+    plugin.getKeyboardShortcuts()[0].callback();
+    plugin
+      .getCommandPaletteCommands()
+      .find((c) => c.id === 'StereoMap.toggle')
+      ?.callback();
+
+    expect(gatedFlatMap.enforceLoginGate).toHaveBeenCalledTimes(2);
+    expect(gatedFlatMap.bottomIconCallback).not.toHaveBeenCalled();
+  });
+
+  it('opens the flat map once the gate allows it', () => {
+    const openFlatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn(), enforceLoginGate: vi.fn(() => true) };
+
+    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(openFlatMap as never);
+
+    plugin.bottomMenuClicked();
+
+    expect(openFlatMap.bottomIconCallback).toHaveBeenCalledTimes(1);
   });
 });

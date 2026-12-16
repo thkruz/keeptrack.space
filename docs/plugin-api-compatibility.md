@@ -114,6 +114,21 @@ they return is stable. Treat them as experimental.
   (`node scripts/check-plugin-api-boundary.mjs`) rejects deep imports of the manager modules, and plugin code that
   uses the `settingsManager` global instead of importing it from `@keeptrack/plugin-api`.
 
+### Search, drawer and language commands (2.0.0, stable)
+
+- Search: `runSearch(query, { showResults? })`, `searchForIds(ids)`, `searchStringForIds(ids)`, `clearSearch()`,
+  `highlightSearchGroup(query)` and `releaseSearchGroupHighlight()`, `getSearchResultIds()`, and
+  `addSearchAliasSource(source)` (returns a `Disposable`). Commands return `false` and do nothing when the search UI
+  is not up yet; they never throw. `searchStringForIds` returns `''` without a loaded catalog.
+- Drawer: `getDrawerItems()`, `getRecentDrawerItems()`, `recordRecentDrawerItem(id)`, `getDrawerItemPluginId(el)`,
+  `refreshDrawerItemState(el)`, `DRAWER_PLUGIN_ITEM_SELECTOR`, and `openDrawer()`, `closeDrawer()`,
+  `setDrawerDefaultOpenGroups(keys)` (each returns `false` without the drawer).
+- Input and legends: `releaseHeldKeys()` (no-op without a keyboard), `registerColorSchemeLegend(legend)` (returns a
+  `Disposable`) and `refreshColorSchemeLegend()`. `UiService` types a toast-only UI dependency.
+- Language: `getLanguage()` (never empty), `onLanguageChange(listener)` (returns a `Disposable`) and
+  `setLanguage(code)`, which rejects with `RangeError` for a code outside `SUPPORTED_LOCALES` and emits
+  `languageChanged`. The `i18next` export is deprecated and leaves the public entry before 2.0.0 ships.
+
 ### Other plugins
 
 - Plugin ids are stable strings, independent of class names. Declare them in `dependencies_` or

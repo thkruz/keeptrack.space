@@ -187,6 +187,22 @@ plugins may not import. The registry members `getPluginByName`, `getPluginList` 
 from the public `keepTrackApi` for the same reason. Which manager members you can rely on is listed in
 [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
+### Search, drawer, held keys and language
+
+| Before | After |
+| --- | --- |
+| `SearchManager.doArraySearch(catalog, ids)` then `uiManager.doSearch(str)` | `searchForIds(ids)` or `runSearch(searchStringForIds(ids))` |
+| `uiManager.doSearch(str, true)` | `runSearch(str, { showResults: false })` |
+| `doSearch` plus `isGroupHighlightHeld` / `isResultsOpen` | `highlightSearchGroup(str)`, `releaseSearchGroupHighlight()` |
+| `searchManager.getLastResultGroup()?.ids` | `getSearchResultIds()` |
+| `registerSearchAliasSource(fn)` | `addSearchAliasSource(fn)`, disposed on teardown |
+| `keyboard.keyStates.clear()` | `releaseHeldKeys()` |
+| `uiManager.pluginDrawer.open()` / `close()` / `setDefaultOpenGroups(keys)` | `openDrawer()`, `closeDrawer()`, `setDrawerDefaultOpenGroups(keys)` |
+| `@app/app/ui/plugin-drawer-helpers` | `getDrawerItems`, `getRecentDrawerItems`, `recordRecentDrawerItem`, `getDrawerItemPluginId`, `refreshDrawerItemState` |
+| `LayersManager` legend edits | `registerColorSchemeLegend(legend)`, `refreshColorSchemeLegend()` |
+| `i18next.language`, `i18next.changeLanguage(code)` | `getLanguage()`, `setLanguage(code)`, `onLanguageChange(fn)` |
+| `i18next.t(key)` | `t7e(key)` or `pluginT7e(key)` |
+
 ## Using another plugin
 
 Do not import another plugin's class to look it up. Declare the dependency by id

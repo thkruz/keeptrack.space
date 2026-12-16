@@ -172,6 +172,14 @@ has a top-level `import` or `export`; see the migration guide, "Using another pl
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
 
+### Search, drawer and language
+
+Search, the plugin drawer, held keys, colour-scheme legends and the UI language have commands of their own
+(`runSearch`, `searchForIds`, `getDrawerItems`, `openDrawer`, `releaseHeldKeys`, `registerColorSchemeLegend`,
+`getLanguage`, `setLanguage`, `onLanguageChange`). Their availability rules are in
+[plugin-api-compatibility.md](plugin-api-compatibility.md); the old calls they replace are in
+[plugin-api-migration.md](plugin-api-migration.md).
+
 ## Settings, camera and time
 
 Plugins read these three through read-only views and change them through commands (plugin API 2.0.0):

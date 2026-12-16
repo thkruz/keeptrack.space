@@ -9,6 +9,7 @@ import {
   GetSatType,
   GroupedPicker,
   getEl,
+  getNextAnalystSlot,
   getTleEpochFields,
   hideLoading,
   html,
@@ -20,8 +21,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  replaceCatalogObject,
   SatSelection,
   SoundNames,
+  seedCatalogPositions,
   showLoadingSticky,
   stopCameraAutoPan,
   ToastMsgType,
@@ -544,12 +547,11 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
     }
     this.isDoingCalculations_ = true;
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const uiManagerInstance = keepTrackApi.getUiManager();
 
     showLoadingSticky();
 
-    const nominalSat = catalogManagerInstance.getNextAvailableAnalystSat();
+    const nominalSat = getNextAnalystSlot();
 
     if (!nominalSat) {
       uiManagerInstance.toast(t7e('plugins.NewLaunch.errorMsgs.noMoreNominalSatellites' as T7eKey), ToastMsgType.critical);
@@ -734,7 +736,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
 
       if (id) {
         orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
-        catalogManagerInstance.seedDotPosition(id);
+        seedCatalogPositions([id]);
       }
     } else {
       uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
@@ -1023,10 +1025,8 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
 
     newSat.active = true;
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-
     // Add to catalog
-    catalogManagerInstance.objectCache[id] = newSat;
+    replaceCatalogObject(id, newSat, { sync: false });
 
     // Update orbit buffer
     try {

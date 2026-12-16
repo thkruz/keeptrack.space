@@ -590,3 +590,9 @@ export class StatusBar extends KeepTrackPlugin {
     this.menuEl_ = null;
   }
 }
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    StatusBar: StatusBar;
+  }
+}

@@ -288,29 +288,14 @@
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
-      "file": "src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts",
-      "pattern": "^(?:../user-account/modal-login)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts",
-      "pattern": "^(?:../sat-info-box-actions/sat-info-box-actions-html)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
       "pattern": "^(?:@app/plugins/sensor/saved-site-activation)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/companion-link/companion-link.ts",
-      "pattern": "^(?:../user-account/supabase-client)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/coverage-analysis/coverage-core.ts",
@@ -326,11 +311,6 @@
       "file": "src/plugins-pro/coverage-analysis/coverage-sun.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/create-sat/create-sat.ts",
-      "pattern": "^(?:../stk-file-handler/stk-file-handler)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
@@ -380,16 +360,6 @@
     {
       "file": "src/plugins-pro/imaging-opportunities/imaging-opportunities.ts",
       "pattern": "^(?:@app/plugins/satellite-swath/satellite-swath-core)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/launchpad/launchpad.ts",
-      "pattern": "^(?:@plugins-pro/favorites-menu/favorites-menu)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/layouts/layouts.ts",
-      "pattern": "^(?:@app/plugins/onboarding/onboarding-state|@app/plugins/status-bar/status-bar|@app/plugins/theme-switcher/theme-switcher)$",
       "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
     },
     {
@@ -543,19 +513,9 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/reports-pro/reports-pro.ts",
-      "pattern": "^(?:../breakup-analysis-pro/breakup-brief-export)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/sat-info-box-doppler/doppler-pass-table.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/sat-info-box-sponsor/sat-info-box-sponsor.ts",
-      "pattern": "^(?:../user-account/modal-login)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/satellite-interceptor/interceptor-data.ts",

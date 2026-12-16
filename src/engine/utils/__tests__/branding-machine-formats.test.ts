@@ -2,7 +2,7 @@ import { BRAND_COMMENT, brandJsonMeta, withBrandComment } from '@app/engine/util
 import { formatStkEphemeris } from '@app/plugins/catalog-management/catalog-management-export';
 import { createWatermarkedStream } from '@app/plugins/screen-recorder/recording-watermark';
 import { parseFilterConfig, serializeFilterConfig } from '@app/plugins-pro/find-sat/filter-types';
-import { parseEphemeris } from '@app/plugins-pro/stk-file-handler/stk-ephemeris-parser';
+import { parseEphemeris } from '@app/plugins-pro/shared/stk/stk-ephemeris-parser';
 import { parseSymbologyConfig, serializeSymbologyConfig } from '@app/plugins-pro/symbology/symbology-config-io';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Vector3D } from '@ootk/src/main';
 import { OdmExporter } from '@ootk/src/parsers/OdmExporter';

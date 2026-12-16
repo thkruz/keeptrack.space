@@ -24,7 +24,7 @@ describe('replacements for deprecated APIs on the public subpaths', () => {
     await expect(fetchSensorGroups()).resolves.toBe(catalog.sensorGroups);
   });
 
-  it('CatalogManager no longer has the public starName2Id method', () => {
-    expect('starName2Id' in catalog.CatalogManager.prototype).toBe(false);
+  it('CatalogManager is no longer on the public catalog subpath', () => {
+    expect('CatalogManager' in catalog).toBe(false);
   });
 });

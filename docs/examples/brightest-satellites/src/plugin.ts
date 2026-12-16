@@ -15,7 +15,7 @@ import {
   getEl,
   getSimTime,
   html,
-  keepTrackApi,
+  getCatalog,
   selectSat,
   settingsManager,
   updateDisplaySettings,
@@ -74,8 +74,8 @@ export class BrightestSatellites extends KeepTrackPlugin {
     const sunEci = Sun.eci(now);
     const rows: BrightRow[] = [];
 
-    // The catalog getter is part of keepTrackApi; no catalog import is needed for a read.
-    for (const obj of keepTrackApi.getCatalogManager().objectCache) {
+    // getCatalog() is a read-only catalog view; no catalog import is needed for a read.
+    for (const obj of getCatalog().objectCache) {
       if (!(obj instanceof Satellite) || obj.vmag === null || obj.vmag === undefined) {
         continue;
       }

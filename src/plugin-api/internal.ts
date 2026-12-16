@@ -20,12 +20,30 @@
  * @packageDocumentation
  */
 
+/**
+ * Raw manager classes and instances. Moved off the public entry before 2.0: a plugin reads through `getCatalog()`,
+ * `getSensors()`, `getGroups()`, `getInput()` and changes state with the command functions
+ * (docs/plugin-api-migration.md). First-party code lists each use as an exact pair in
+ * biome-plugins/first-party-plugin-api-exceptions.json.
+ */
+export { CatalogManager } from '@app/app/data/catalog-manager';
+export { GroupsManager } from '@app/app/data/groups-manager';
+export { UrlManager } from '@app/app/input/url-manager';
+export { SensorManager } from '@app/app/sensors/sensorManager';
+export { AzRangeHeatmapThreadManager } from '@app/app/threads/az-range-heatmap-thread-manager';
+export { BestPassThreadManager } from '@app/app/threads/best-pass-thread-manager';
+export { CloseObjectsThreadManager } from '@app/app/threads/close-objects-thread-manager';
+export { DebrisScreeningThreadManager } from '@app/app/threads/debris-screening-thread-manager';
+export { FovPredictionThreadManager } from '@app/app/threads/fov-prediction-thread-manager';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 export { ServiceLocator } from '@app/engine/core/service-locator';
+export { InputManager } from '@app/engine/input/input-manager';
+export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
+export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {

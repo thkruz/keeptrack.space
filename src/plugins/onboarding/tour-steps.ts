@@ -3,11 +3,13 @@ import {
   EventBus,
   EventBusEvent,
   FocusTarget,
+  getCatalog,
   getEl,
   getLoadedPlugins,
+  getSensors,
   KeepTrackPlugin,
-  keepTrackApi,
   openDrawer as openPluginDrawer,
+  PluginApiUnavailableError,
   SatSelection,
   settingsManager,
   trackEvent,
@@ -174,7 +176,7 @@ export const openDrawerAt = (pluginIds: string | string[]): void => {
 
 export const isCatalogLoaded = (): boolean => {
   try {
-    return (keepTrackApi.getCatalogManager()?.getSats()?.length ?? 0) > 0;
+    return (getCatalog()?.getSats()?.length ?? 0) > 0;
   } catch {
     return false;
   }
@@ -184,24 +186,29 @@ export const isSatSelected = (): boolean => FocusTarget.getInstance().primaryId 
 
 export const isSensorSelected = (): boolean => {
   try {
-    return keepTrackApi.getSensorManager()?.isSensorSelected() ?? false;
+    return getSensors()?.isSensorSelected() ?? false;
   } catch {
     return false;
   }
 };
 
 export const selectIssForUser = (): void => {
-  const catalogManager = keepTrackApi.getCatalogManager();
+  let id: number | null;
 
-  if (!catalogManager) {
-    return;
-  }
+  try {
+    // The catalog view delegates lazily, so the first call throws while the catalog does not exist yet.
+    const catalogManager = getCatalog();
 
-  let id = catalogManager.sccNum2Id(ISS_SCC_NUM, false);
-
-  if (typeof id !== 'number' || id < 0) {
-    // ISS missing from this catalog: fall back to the first searchable satellite
-    id = catalogManager.getSats().find((sat) => sat.sccNum)?.id ?? null;
+    id = catalogManager.sccNum2Id(ISS_SCC_NUM, false);
+    if (typeof id !== 'number' || id < 0) {
+      // ISS missing from this catalog: fall back to the first searchable satellite
+      id = catalogManager.getSats().find((sat) => sat.sccNum)?.id ?? null;
+    }
+  } catch (error) {
+    if (error instanceof PluginApiUnavailableError) {
+      return;
+    }
+    throw error;
   }
 
   if (typeof id === 'number' && id >= 0) {

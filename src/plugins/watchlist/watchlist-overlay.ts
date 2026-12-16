@@ -23,6 +23,7 @@ import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /**
  * Tier CSS class names returned by classifyTier_.
@@ -108,7 +109,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       return this.exitTimeCache_.get(sat.id) ?? null;
     }
 
-    const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const sensor = getSensors().currentSensors[0];
     const stepMs = 10000; // 10-second steps
     const maxSearchMs = 30 * 60 * 1000; // 30 minutes
 
@@ -252,7 +253,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const idx = this.watchlistPlugin_.watchlistList.findIndex((el) => el.id === sat.id);
 
     keepTrackApi.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
-    for (const sensor of keepTrackApi.getSensorManager().currentSensors) {
+    for (const sensor of getSensors().currentSensors) {
       lineManagerInstance.createSensorToSatFovOnly(sensor, sat, LineColors.GREEN);
     }
   }
@@ -267,7 +268,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       // Is inview and wasn't previously
       this.watchlistPlugin_.watchlistList[idx].inView = true;
       uiManagerInstance.toast(tOverlay('inFovToast').replace('{sccNum}', sat.sccNum), ToastMsgType.normal);
-      lineManagerInstance.createSensorToSatFovOnly(keepTrackApi.getSensorManager().currentSensors[0], sat, LineColors.GREEN);
+      lineManagerInstance.createSensorToSatFovOnly(getSensors().currentSensors[0], sat, LineColors.GREEN);
       keepTrackApi.getOrbitManager().addInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
     }
     if (inView === 0 && inViewListVal === true) {
@@ -279,8 +280,8 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   }
 
   private updateFovLines_() {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const catalogManagerInstance = getCatalog();
+    const sensorManagerInstance = getSensors();
 
     for (const obj of this.watchlistPlugin_.watchlistList) {
       const sat = catalogManagerInstance.getSat(obj.id);
@@ -325,7 +326,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   }
 
   private openOverlayMenu_() {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const timeManager = keepTrackApi.getTimeManager();
 
     if (
@@ -336,7 +337,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       this.lastSensorId_ !== sensorManagerInstance.currentSensors[0].id
     ) {
       showLoading(() => {
-        const catalogManagerInstance = keepTrackApi.getCatalogManager();
+        const catalogManagerInstance = getCatalog();
 
         const satArray: Satellite[] = [];
 

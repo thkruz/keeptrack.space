@@ -27,6 +27,7 @@ import tableChartPng from '@public/img/icons/table-chart.png';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
+import { getSensors } from '@keeptrack/plugin-api';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -161,7 +162,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     </section>`;
   downloadIconSrc = fileExcelPng;
   downloadIconCb = () => {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
 
     if (!this.lastlooksArray_) {
       this.refreshSideMenuData_();
@@ -401,7 +402,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject | null) {
-    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && getSensors().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.getlookangles_(obj as Satellite);
@@ -432,7 +433,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return sensors;
     }
 
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     // Error Checking
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -740,7 +741,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
+    const showOptical = SensorMath.isOpticalSensor(getSensors().currentSensors?.[0]);
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {

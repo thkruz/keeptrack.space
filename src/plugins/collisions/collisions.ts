@@ -22,6 +22,7 @@ import {
 import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 //  Updated to match KeepTrack API v2
 export interface CollisionEvent {
@@ -327,7 +328,7 @@ export class Collisions extends KeepTrackPlugin {
     const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');
 
     keepTrackApi.getUiManager().doSearch(`${sat1},${sat2}`);
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     this.selectSatIdOnCruncher_ = catalogManagerInstance.sccNum2Id(parseInt(sat1));
 

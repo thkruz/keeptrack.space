@@ -6,7 +6,6 @@ import {
   getLoadedPlugins,
   hasStatusBarItems,
   type ICommandPaletteCommand,
-  InputManager,
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
@@ -18,6 +17,7 @@ import {
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
+import { getCatalog, getEarthScreenPoint } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.StatusBar.${key}` as Parameters<typeof t7e>[0]);
@@ -421,7 +421,7 @@ export class StatusBar extends KeepTrackPlugin {
 
   /** Satellites, debris and other catalog objects that are active, leaving out reserved empty slots. */
   private static countActiveObjects_(): number {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const cache = catalogManager?.objectCache;
 
     if (!cache) {
@@ -479,7 +479,7 @@ export class StatusBar extends KeepTrackPlugin {
     if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
       return '';
     }
-    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
+    const point = getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
 
     if (!point || Number.isNaN(point[0])) {
       return '';

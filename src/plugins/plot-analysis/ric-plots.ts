@@ -22,6 +22,7 @@ import { BaseObject, Satellite } from 'ootk';
 import { assessRelationship, RicAssessment, RicRelationship } from './ric-plots-assessment';
 import { buildRicChartOption, RicChartLabels, RicPoint } from './ric-plots-chart';
 import './ric-plots.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 export class RicPlot extends KeepTrackPlugin {
   readonly id = 'RicPlot';
@@ -229,7 +230,7 @@ export class RicPlot extends KeepTrackPlugin {
 
   /** Fill the header with the two satellite numbers and the relationship badge. */
   protected updateInfo_(points: RicPoint[]): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const satP = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId) as Satellite | null;
     const satS = SatSelection.getInstance().secondarySatObj;
 
@@ -311,7 +312,7 @@ export class RicPlot extends KeepTrackPlugin {
       return [];
     }
 
-    const satP = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId) as Satellite;
+    const satP = getCatalog().getObject(FocusTarget.getInstance().primaryId) as Satellite;
     const satS = SatSelection.getInstance().secondarySatObj;
 
     if (!satP || !satS) {

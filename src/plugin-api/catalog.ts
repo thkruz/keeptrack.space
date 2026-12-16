@@ -12,7 +12,6 @@ export { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations
 export { apiFetch } from '@app/app/data/api-fetch';
 /** Catalog export. */
 export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-export { CatalogManager } from '@app/app/data/catalog-manager';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 export { CatalogSearch } from '@app/app/data/catalog-search';
 export {
@@ -34,7 +33,6 @@ export { fetchSensorGroups, getSensorGroupHeader, getSensorGroupTopLinkName, typ
 export { sensors } from '@app/app/data/catalogs/sensors';
 export { stars } from '@app/app/data/catalogs/stars';
 export { fetchJson } from '@app/app/data/fetch-json';
-export { GroupsManager } from '@app/app/data/groups-manager';
 export { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
 export { operatorKey } from '@app/app/data/operators/operator-resolver';
 export { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
@@ -88,8 +86,6 @@ export {
   isUtcZone,
   setDisplayTimeZone,
 } from '@app/app/sensors/display-time-zone';
-/** Sensor manager class. */
-export { SensorManager } from '@app/app/sensors/sensorManager';
 export { formatInTimeZone, isValidTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@app/app/sensors/site-time-zone';
 /** Search result types. */
 export { type SearchResult, SearchResultType } from '@app/app/ui/search-manager';

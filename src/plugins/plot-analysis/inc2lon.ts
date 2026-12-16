@@ -22,6 +22,7 @@ import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } 
 import 'echarts-gl';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -408,7 +409,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   private getPlotDataAsync_(filters: Inc2LonFilters): Promise<Inc2LonCountryData[]> {
     return new Promise((resolve) => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const now = keepTrackApi.getTimeManager().simulationTimeObj;
       const objData = catalogManager.objectCache;
       const allowedTypes = Inc2LonPlots.buildAllowedTypes_(filters);

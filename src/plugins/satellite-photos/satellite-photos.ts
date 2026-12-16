@@ -26,6 +26,7 @@ import satellitePng from '@public/img/icons/satellite.png';
 import { Degrees } from 'ootk';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface DiscvrResponse {
   centroid_coordinates: {
@@ -200,7 +201,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     uiManager.searchManager.hideResults();
 
     if (source.sccNum !== null) {
-      const id = keepTrackApi.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
+      const id = getCatalog().sccNum2Id(source.sccNum) ?? -1;
 
       SatSelection.getInstance().select(id);
     }

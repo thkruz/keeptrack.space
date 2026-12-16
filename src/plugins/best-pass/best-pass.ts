@@ -43,6 +43,7 @@ import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, n
 import eventNotePng from '@public/img/icons/event-note.png';
 import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import './best-pass.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** Inputs and running result shared by the per-satellite search steps. */
 interface BestPassSearchContext {
@@ -211,7 +212,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
     }
 
     const sats = satsEl.value;
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     if (!sensorManagerInstance.isSensorSelected()) {
       keepTrackApi.getUiManager().toast(t7e('plugins.BestPassPlugin.errorMsgs.SensorRequired' as Parameters<typeof t7e>[0]), ToastMsgType.critical);
@@ -235,7 +236,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
    * each carrying the sensor the search ran from.
    */
   protected emitActionUsed_(sats: string, sensor: DetailedSensor | null): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const sensorId = sensor?.objName ?? sensor?.name;
     const seen = new Set<number>();
 
@@ -328,7 +329,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
     }
 
     const satArray = sats.replace(/ /gu, ',').split(',');
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const deps = this.buildBestPassDeps_();
     const options: BestPassOptions = { lengthDays: this.looksLength_, intervalSec: this.looksInterval_, includeClippedPasses: true };
     const passes: lookanglesRow[] = [];

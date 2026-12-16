@@ -1,8 +1,11 @@
 import {
   applyColorScheme,
+  clearGroupSelection,
+  createGroup,
   EventBus,
   EventBusEvent,
   FocusTarget,
+  getGroups,
   type IBottomIconConfig,
   type ICommandPaletteCommand,
   IconPlacement,
@@ -11,6 +14,7 @@ import {
   MenuMode,
   SoundNames,
   saveSettings,
+  selectGroup,
   setGroupColoring,
   settingsManager,
   t7e,
@@ -118,7 +122,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
    * or search result is left alone, and with nothing selected nothing changes.
    */
   private groupSelectedObjects_(): void {
-    const groupsManager = keepTrackApi.getGroupsManager();
+    const groupsManager = getGroups();
 
     if (!groupsManager || groupsManager.selectedGroup) {
       return;
@@ -131,12 +135,12 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
       this.prevColorScheme_ = colorSchemeManager?.currentColorScheme ?? null;
       this.prevUseGroupColorScheme_ = colorSchemeManager?.isUseGroupColorScheme ?? false;
-      const group = groupsManager.createGroup(GroupType.ID_LIST, ids);
+      const group = createGroup(GroupType.ID_LIST, ids);
 
       // Scoped to this group, so a later search or country group draws its orbit lines normally.
       group.isOverlayHidden = true;
       this.createdGroup_ = group;
-      groupsManager.selectGroup(this.createdGroup_ as never);
+      selectGroup(this.createdGroup_ as never);
     }
   }
 
@@ -157,13 +161,13 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const groupsManager = keepTrackApi.getGroupsManager();
+    const groupsManager = getGroups();
 
     if (groupsManager?.selectedGroup !== created) {
       return;
     }
 
-    groupsManager.clearSelect();
+    clearGroupSelection();
 
     const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 

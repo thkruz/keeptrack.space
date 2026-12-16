@@ -30,6 +30,7 @@ import {
   errorManagerInstance,
   formatCatalogSourceName,
   getContainerRoot,
+  getSensors,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
@@ -325,7 +326,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private pushSiteLine_(lines: string[]): void {
-    const sensor = keepTrackApi.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const sensor = getSensors().getSensor() as { uiName?: string; name?: string } | null;
     const site = sensor?.uiName || sensor?.name;
 
     if (site) {

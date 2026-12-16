@@ -1,5 +1,4 @@
 import {
-  adviceManagerInstance,
   closeDrawer,
   EventBus,
   EventBusEvent,
@@ -42,6 +41,7 @@ import { areAllAvailableChaptersDone, buildHubStep, POWER_CHAPTERS } from './pow
 import { TourEngine, type TourStep } from './tour-engine';
 import { buildBasicsSteps, isPluginLocked, openDrawer, openDrawerWithoutOverlay } from './tour-steps';
 import './onboarding.css';
+import { showContextHelp } from '@keeptrack/plugin-api';
 
 const AUTO_START_DELAY_MS = 1500;
 const PERSONAS: OnboardingPersona[] = ['explorer', 'student', 'operator', 'developer'];
@@ -125,7 +125,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
         category,
         shortcutHint: 'Shift+F1',
         keywords: ['help', 'menu help', 'what does this do', 'documentation', 'guide'],
-        callback: () => adviceManagerInstance.showContextHelp(),
+        callback: () => showContextHelp(),
       },
     ];
   }

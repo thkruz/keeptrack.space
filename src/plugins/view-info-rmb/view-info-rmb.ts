@@ -4,6 +4,9 @@ import {
   EventBusEvent,
   errorManagerInstance,
   GetSatType,
+  getCatalog,
+  getInput,
+  getSensors,
   hideEl,
   html,
   type IContextMenuCapable,
@@ -83,8 +86,8 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   private showLatLonRmb_(): void {
-    let latLon = keepTrackApi.getInputManager().mouse.latLon;
-    const dragPosition = keepTrackApi.getInputManager().mouse.dragPosition;
+    let latLon = getInput().mouse.latLon;
+    const dragPosition = getInput().mouse.dragPosition;
 
     if (latLon === undefined || Number.isNaN(latLon.lat) || Number.isNaN(latLon.lon)) {
       errorManagerInstance.debug(this.t_('errorMsgs.latLonUndefined'));
@@ -97,7 +100,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   private viewLaunchSiteInfoRmb_(clickedSat?: number): void {
-    const launchSite = keepTrackApi.getCatalogManager().getObject(clickedSat) as LaunchSite;
+    const launchSite = getCatalog().getObject(clickedSat) as LaunchSite;
 
     if (launchSite === undefined || launchSite === null) {
       errorManagerInstance.warn(this.t_('errorMsgs.launchSiteNotFound'));
@@ -112,7 +115,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
   }
 
   private viewRelatedSatsRmb_(clickedSat?: number): void {
-    const intldes = keepTrackApi.getCatalogManager().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
+    const intldes = getCatalog().getSat(clickedSat ?? -1, GetSatType.EXTRA_ONLY)?.intlDes;
 
     if (!intldes) {
       keepTrackApi.getUiManager().toast(this.t_('errorMsgs.noRelatedSats'), ToastMsgType.serious);
@@ -132,7 +135,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
       return;
     }
 
-    const firstSensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const firstSensor = getSensors().currentSensors[0];
 
     if (!firstSensor) {
       errorManagerInstance.warn(this.t_('errorMsgs.sensorNotFound'));

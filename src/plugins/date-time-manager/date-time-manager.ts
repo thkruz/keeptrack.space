@@ -4,6 +4,7 @@ import {
   errorManagerInstance,
   FeatureProviders,
   getEl,
+  getSensors,
   html,
   isThisNode,
   KeepTrackPlugin,
@@ -226,7 +227,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** IANA zone of the selected sensor (first of a multi-sensor selection), if it has one. */
   private selectedSiteZone_(): string | undefined {
     try {
-      return keepTrackApi.getSensorManager().currentSensors?.[0]?.timeZone;
+      return getSensors().currentSensors?.[0]?.timeZone;
     } catch {
       return undefined;
     }

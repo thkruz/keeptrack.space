@@ -39,10 +39,10 @@ import {
   MenuMode,
   ToastMsgType,
   t7e,
-  UrlManager,
 } from '@keeptrack/plugin-api';
 import externalPng from '@public/img/icons/external.png';
 import './share-menu.css';
+import { getShareUrl } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -151,7 +151,7 @@ export class ShareMenuPlugin extends KeepTrackPlugin {
     const urlInput = getEl(ShareMenuPlugin.URL_INPUT_ID) as HTMLInputElement | null;
 
     if (urlInput) {
-      urlInput.value = UrlManager.getShareUrl(true, this.isIncludeTime_);
+      urlInput.value = getShareUrl(true, this.isIncludeTime_);
     }
   }
 
@@ -245,7 +245,7 @@ export class ShareMenuPlugin extends KeepTrackPlugin {
   private getShareUrlValue_(): string {
     const urlInput = getEl(ShareMenuPlugin.URL_INPUT_ID) as HTMLInputElement | null;
 
-    return urlInput?.value || UrlManager.getShareUrl(true, this.isIncludeTime_);
+    return urlInput?.value || getShareUrl(true, this.isIncludeTime_);
   }
 
   private copyLink_(): void {

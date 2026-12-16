@@ -40,6 +40,7 @@ import {
 import { missileManager } from './missile-manager';
 import { captureMissiles, restoreMissiles, type SavedMissile } from './missile-scenario';
 import './missile-simulator.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.MissileSimulatorPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -410,7 +411,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
         });
       } else {
         // Single warhead: next free slot in the 500-missile reservation at the catalog tail.
-        const slot = keepTrackApi.getCatalogManager().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
+        const slot = getCatalog().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
 
         missileManager.createMissile(
           launch.lat,

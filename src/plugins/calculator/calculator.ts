@@ -34,6 +34,7 @@ import {
   validateFrameInput,
 } from './calculator-core';
 import './calculator.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.Calculator.${key}` as Parameters<typeof t7e>[0]);
@@ -442,7 +443,7 @@ export class Calculator extends KeepTrackPlugin {
     const sensorInput = getEl('calc-in-sensor', true) as HTMLInputElement | null;
 
     if (sensorInput) {
-      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+      const sensor = getSensors().currentSensors[0];
 
       sensorInput.value = sensor?.name ?? l('msgs.noSensorSelected');
     }
@@ -560,7 +561,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private buildContext_(epoch: EpochUTC): ConversionContext {
     const timeManager = keepTrackApi.getTimeManager();
-    const rawSensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const rawSensor = getSensors().currentSensors[0];
 
     return {
       epoch,
@@ -790,7 +791,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    const sat = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
+    const sat = getCatalog().getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat || !sat.isSatellite()) {
       errorManagerInstance.warn(l('errorMsgs.notASatellite'));

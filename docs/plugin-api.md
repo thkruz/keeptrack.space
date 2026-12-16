@@ -19,7 +19,7 @@ A plugin's files may import only:
 | Specifier | Use |
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
-| `@keeptrack/plugin-api/catalog` | the object catalog: `CatalogManager`, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
+| `@keeptrack/plugin-api/catalog` | the object catalog types, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
 | `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
@@ -292,7 +292,7 @@ never import `@test/*`:
 - `setTestSettings(initial)`: test-only. Sets boot settings a plugin cannot change at runtime (`isEmbedMode`, `offlineMode`,
   `offlineIconBehavior`, and any other `SettingsView` key) on the test environment. Call it after `setupStandardEnvironment()`.
 
-The sample catalog is `keepTrackApi.getCatalogManager().objectCache` (two satellites); `getSats()` is empty in the
+The sample catalog is `getCatalog().objectCache` (two satellites); `getSats()` is empty in the
 test environment.
 
 ```ts

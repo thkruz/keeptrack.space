@@ -39,11 +39,7 @@ export {
 export { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 export { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 export { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
-export { AzRangeHeatmapThreadManager } from '@app/app/threads/az-range-heatmap-thread-manager';
-export { BestPassThreadManager } from '@app/app/threads/best-pass-thread-manager';
-export { CloseObjectsThreadManager, type CoSearchParams } from '@app/app/threads/close-objects-thread-manager';
-export { DebrisScreeningThreadManager } from '@app/app/threads/debris-screening-thread-manager';
-export { FovPredictionThreadManager } from '@app/app/threads/fov-prediction-thread-manager';
+export type { CoSearchParams } from '@app/app/threads/close-objects-thread-manager';
 export {
   type AnalysisKind,
   type AnalysisObjectRole,

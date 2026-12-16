@@ -7,6 +7,7 @@ import {
   errorManagerInstance,
   getEl,
   getLanguage,
+  getSensors,
   getStaleGpThresholdHours,
   html,
   isGpStale,
@@ -653,7 +654,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateMissileAltitudeAndVelocity_(misl: MissileObject, satAltitudeElement: HTMLElement, satVelocityElement: HTMLElement): void {
-    setElHtml(satAltitudeElement, `${(keepTrackApi.getSensorManager().currentTEARR?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
+    setElHtml(satAltitudeElement, `${(getSensors().currentTEARR?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
     if (misl.totalVelocity) {
       setElHtml(satVelocityElement, `${misl.totalVelocity.toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}/${t7e('SatInfoBoxOrbital.second')}`);
     } else {

@@ -39,6 +39,7 @@ import {
   Seconds,
 } from 'ootk';
 import './debris-screening.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface RiskLevel {
   label: string;
@@ -683,7 +684,7 @@ export class DebrisScreening extends KeepTrackPlugin {
    * lookup for keys that are NORAD numbers. Returns null when neither works.
    */
   protected resolveSecondaryId_(key: string): number | null {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const mappedId = this.secondaryIdMap_.get(key);
 
     if (typeof mappedId === 'number') {
@@ -712,7 +713,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return null;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
+    const obj = getCatalog().getObject(id, GetSatType.EXTRA_ONLY);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -763,7 +764,7 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   onFormSubmit(): void {
     showLoading(() => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const timeManager = keepTrackApi.getTimeManager();
 
       const satId = catalogManager.sccNum2Id((<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value.trim());
@@ -944,7 +945,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   // =========================================================================
 
   private updateSccNumInMenu_(): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {

@@ -48,6 +48,7 @@ import { DEFAULT_SORT_ASC, DEFAULT_SORT_KEY, RpoSortKey, sortEvents } from './pr
 import { ProximityOpsTableLabels, renderProximityOpsTable } from './proximity-ops-table';
 import { ProximityOpsThreadManager } from './proximity-ops-thread-manager';
 import './proximity-ops.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 // Re-export so existing importers of the event shape keep working after the
 // search math moved into the pure core module.
@@ -96,7 +97,7 @@ export class ProximityOps extends KeepTrackPlugin {
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
   private readonly timeManagerInstance = keepTrackApi.getTimeManager()!;
-  private readonly catalogManagerInstance = keepTrackApi.getCatalogManager()!;
+  private readonly catalogManagerInstance = getCatalog()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
   /** True while an all-vs-all worker survey is running (the submit row acts as Cancel). */
@@ -1037,7 +1038,7 @@ export class ProximityOps extends KeepTrackPlugin {
    */
   private findSatsById_(primarySatID: number, type: string, duration: Seconds, searchDate: Date = this.timeManagerInstance.getOffsetTimeObj(0)): Satellite[] {
     const allSats = this.getFilteredSatellites();
-    const primarySat = keepTrackApi.getCatalogManager().getSat(primarySatID)!;
+    const primarySat = getCatalog().getSat(primarySatID)!;
 
     let sats: Satellite[] = [];
 
@@ -1074,7 +1075,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * "No Vimpel" toggles, in a single pass when either is active.
    */
   private getFilteredSatellites(): Satellite[] {
-    let allSats = keepTrackApi.getCatalogManager().getSats();
+    let allSats = getCatalog().getSats();
     const isPayloadOnlyChecked = (<HTMLInputElement>getEl('proximity-ops-payload-only')).checked;
     const isVimpelChecked = (<HTMLInputElement>getEl('proximity-ops-no-vimpel')).checked;
 

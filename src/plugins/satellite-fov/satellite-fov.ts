@@ -51,6 +51,7 @@ import { BaseObject, Degrees } from 'ootk';
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
 import './satellite-fov.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 const SAT_FOV_TABS_ID = 'sat-fov-tabs';
 
@@ -481,7 +482,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       return null;
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     // sccNum2Id handles numeric / alpha-5 / extended; parseInt would drop alpha-5.
     const targetId = catalogManager.sccNum2Id(sccInput);
 

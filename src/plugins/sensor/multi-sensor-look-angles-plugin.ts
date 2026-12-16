@@ -18,15 +18,18 @@ import {
   type SideMenuSettingsOptions,
   SoundNames,
   saveXlsx,
+  selectSensor,
+  setSelectedSensors,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
 import { SatMath, SensorMath, type TearrData } from '@keeptrack/plugin-api/analysis';
-import { isCustomSensor, OemSatellite, SensorManager, sensorGroups, sensors } from '@keeptrack/plugin-api/catalog';
+import { isCustomSensor, OemSatellite, sensorGroups, sensors } from '@keeptrack/plugin-api/catalog';
 import tableRowsPng from '@public/img/icons/table-rows.png';
 import { BaseObject, Degrees, Kilometers, MINUTES_PER_DAY, Satellite, SatelliteRecord, Seconds, TAU, TemeVec3 } from 'ootk';
 import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
+import { getSensors, updateSensorUiStyling } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.MultiSensorLookAnglesPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -190,7 +193,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject) {
-    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && getSensors().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.refreshSideMenuData(obj as Satellite);
@@ -224,7 +227,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
    * Custom sites are on by default (they were added deliberately) and de-duplicated by objName.
    */
   private getSelectableSensors_(): DetailedSensor[] {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
     const active = [...(sensorManager.currentSensors ?? []), ...(sensorManager.secondarySensors ?? [])];
     const custom = active.filter((s) => isCustomSensor(s) && s.objName);
     const list = [...this.sensorList_];
@@ -379,7 +382,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   ): void {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
-    SensorManager.updateSensorUiStyling([sensor]);
+    updateSensorUiStyling([sensor]);
     let offset = 0;
 
     for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
@@ -410,7 +413,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
   private getlookanglesMultiSite_(sat: Satellite, sensors?: DetailedSensor[]): void {
     const timeManagerInstance = keepTrackApi.getTimeManager();
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     if (!sensors) {
       sensors = this.getSelectableSensors_();
@@ -451,9 +454,9 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     // eslint-disable-next-line no-unused-expressions
     if (isResetToDefault) {
-      sensorManagerInstance.setCurrentSensor(null);
+      setSelectedSensors(null);
     } else {
-      sensorManagerInstance.setCurrentSensor(tempSensor);
+      setSelectedSensors(tempSensor);
     }
 
     this.populateMultiSiteTable_(multiSiteArray, sensors);
@@ -505,7 +508,6 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private populateMultiSiteTable_(multiSiteArray: TearrData[], sensors: DetailedSensor[]) {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
     const sensorMap = new Map(sensors.map((s) => [s.objName, s]));
 
     const tbl = <HTMLTableElement>getEl('multi-sensor-look-angles-table'); // Identify the table to update
@@ -527,7 +529,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
       tr.addEventListener('click', () => {
         jumpToTime(new Date(entry.time).getTime());
-        sensorManagerInstance.setSensor(sensor, sensor.sensorId);
+        selectSensor(sensor, sensor.sensorId);
       });
     }
 

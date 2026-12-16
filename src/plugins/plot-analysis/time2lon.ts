@@ -27,6 +27,7 @@ import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSa
 import type { T2lSatData } from './time2lon-messages';
 import { Time2LonThreadManager } from './time2lon-thread-manager';
 import './time2lon.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -224,7 +225,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(selectedId);
+    const obj = getCatalog().getObject(selectedId);
 
     if (!obj?.isSatellite()) {
       return;
@@ -426,7 +427,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Screens the catalog and resolves each survivor's top-N display country. */
   private gatherCandidates_(filters: Time2LonFilters): Time2LonCandidate[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const objData = catalogManager.objectCache;
     const allowedTypes = buildAllowedTypes(filters);
     const matched: { index: number; sat: Satellite }[] = [];
@@ -465,7 +466,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
    */
   getPlotDataAsync_(filters: Time2LonFilters): Promise<Time2LonSatLine[]> {
     return new Promise((resolve) => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
       const candidates = this.gatherCandidates_(filters);
       const satLines: Time2LonSatLine[] = [];

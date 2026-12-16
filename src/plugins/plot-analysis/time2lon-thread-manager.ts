@@ -6,7 +6,7 @@
  * from rendering out-of-order results. Mirrors the overflight thread manager.
  */
 
-import { WebWorkerThreadManager } from '@keeptrack/plugin-api/rendering';
+import { WebWorkerThreadManager } from '@keeptrack/plugin-api/internal';
 import type { Time2LonSatLine } from './time2lon-core';
 import {
   type T2lMsgStart,

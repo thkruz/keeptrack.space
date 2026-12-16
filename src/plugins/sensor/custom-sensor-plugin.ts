@@ -1,5 +1,8 @@
 import {
+  addSecondarySensor,
   type ClickDragOptions,
+  clearSecondarySensors,
+  clearSelectedSensors,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -17,6 +20,7 @@ import {
   MenuMode,
   type PluginApiMap,
   type RmbMenuContext,
+  removeSelectedSensor,
   type SideMenuSettingsOptions,
   SoundNames,
   setCameraZoom,
@@ -57,6 +61,7 @@ import viewListPng from '@public/img/icons/view-list.png';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import { getSavedSiteRows, makeSavedSiteCurrent, type SavedSiteRow } from './saved-site-activation';
 import './custom-sensor.css';
+import { getInput, getPropagationWorker, getSensors, sendSunlightViewToggle } from '@keeptrack/plugin-api';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
   protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
@@ -70,7 +75,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   bottomIconCallback: () => void = () => {
     if (this.isMenuButtonActive) {
-      const sensorManagerInstance = keepTrackApi.getSensorManager();
+      const sensorManagerInstance = getSensors();
 
       if (sensorManagerInstance.isSensorSelected()) {
         (<HTMLInputElement>getEl('cs-replace')).style.display = '';
@@ -262,8 +267,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   onContextMenuAction(targetId: string): void {
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const mouseInputInstance = keepTrackApi.getInputManager().mouse;
+    const mouseInputInstance = getInput().mouse;
 
     switch (targetId) {
       case 'create-observer-rmb':
@@ -281,9 +285,9 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
           'cs-type': 'Observer',
         });
         triggerSubmit(<HTMLFormElement>getEl('custom-sensor-menu-form'));
-        catalogManagerInstance.satCruncherThread.sendSunlightViewToggle(true);
+        sendSunlightViewToggle(true);
         waitForCruncher({
-          cruncher: catalogManagerInstance.satCruncherThread?.worker as Worker,
+          cruncher: getPropagationWorker() as Worker,
           cb: () => {
             colorSchemeManagerInstance.setColorScheme(colorSchemeManagerInstance.colorSchemeInstances.SunlightColorScheme, true);
           },
@@ -316,7 +320,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
             colorSchemeManagerInstance.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(colorSchemeManagerInstance.colorSchemeInstances)[0];
 
           colorSchemeManagerInstance.setColorScheme(defaultColorScheme, true);
-          catalogManagerInstance.satCruncherThread.sendSunlightViewToggle(false);
+          sendSunlightViewToggle(false);
         }
         break;
       default:
@@ -479,7 +483,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     if (!CustomSensorPlugin.isStoreRestored_) {
       return;
     }
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const persistence = PersistenceManager.getInstance();
     const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], sensorManagerInstance.secondarySensors);
 
@@ -499,7 +503,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
    * is left where the boot put it, matching how a restored catalog sensor behaves.
    */
   static restoreCustomSensors(): void {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const store = parseCustomSensorStore(PersistenceManager.getInstance().getItem(StorageKey.CUSTOM_SENSORS));
 
     CustomSensorPlugin.isStoreRestored_ = true;
@@ -518,10 +522,10 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       CustomSensorPlugin.withCameraPreserved_(() => {
         if (primary) {
           // Replaces whatever the boot restored: the saved primary was this custom sensor
-          sensorManagerInstance.addSecondarySensor(primary, true);
+          addSecondarySensor(primary, true);
         }
         for (const sensor of secondaries) {
-          sensorManagerInstance.addSecondarySensor(sensor);
+          addSecondarySensor(sensor);
         }
       }, true);
     } catch (error) {
@@ -600,14 +604,14 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       if (!confirm(CustomSensorPlugin.t_('labels.confirmClear'))) {
         return;
       }
-      const sensorManagerInstance = keepTrackApi.getSensorManager();
+      const sensorManagerInstance = getSensors();
 
       // A re-add right after Clear is a real add, not a double-click; never swallow it silently
       CustomSensorPlugin.lastSubmit_ = null;
-      sensorManagerInstance.clearSecondarySensors();
+      clearSecondarySensors();
       // clearSecondarySensors keeps a catalog primary; Clear resets every sensor
       if (sensorManagerInstance.isSensorSelected()) {
-        sensorManagerInstance.resetSensorSelected();
+        clearSelectedSensors();
       }
       keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       CustomSensorPlugin.updateCustomSensorListDom();
@@ -707,7 +711,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   /** An active sensor (primary or secondary) with the same display name, latitude and longitude. */
   private static findActiveTwin_(values: { uiName: string; lat: number; lon: number }): DetailedSensor | undefined {
-    const sm = keepTrackApi.getSensorManager();
+    const sm = getSensors();
     const name = resolveCustomSensorName(values.uiName);
 
     return [...(sm.currentSensors ?? []), ...(sm.secondarySensors ?? [])].find(
@@ -742,7 +746,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   }
 
   private static processCustomSensorSubmit_(isReplaceSensor = false): 'added' | 'rejected' | 'duplicate' {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const values = CustomSensorPlugin.readForm_();
     const submitKey = customSensorSubmitKey(values, isReplaceSensor);
     const now = Date.now();
@@ -783,7 +787,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.lastCreatedSensorId_ = sensor.objName ?? sensor.name;
 
     // Pan to the new sensor like the sensor list does, but keep the user's zoom
-    CustomSensorPlugin.withCameraPreserved_(() => sensorManagerInstance.addSecondarySensor(sensor, isReplaceSensor));
+    CustomSensorPlugin.withCameraPreserved_(() => addSecondarySensor(sensor, isReplaceSensor));
 
     CustomSensorPlugin.updateCustomSensorListDom();
     CustomSensorPlugin.saveCustomSensors();
@@ -843,7 +847,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   static updateCustomSensorListDom() {
     const l = (key: string) => CustomSensorPlugin.t_(`sensorList.${key}`);
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const primarySensor = isCustomSensor(sensorManagerInstance.currentSensors[0]) ? [sensorManagerInstance.currentSensors[0]] : ([] as DetailedSensor[]);
     const sensors = primarySensor.concat(sensorManagerInstance.secondarySensors);
 
@@ -865,10 +869,10 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       e.preventDefault();
       keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       CustomSensorPlugin.lastSubmit_ = null;
-      const sensorManagerInstance = keepTrackApi.getSensorManager();
+      const sensorManagerInstance = getSensors();
       const sensor = sensorManagerInstance.getSensorByObjName(removeBtn.dataset.id);
 
-      sensorManagerInstance.removeSensor(sensor);
+      removeSelectedSensor(sensor);
       CustomSensorPlugin.updateCustomSensorListDom();
       CustomSensorPlugin.saveCustomSensors();
     });
@@ -900,7 +904,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         getEl('cs-minrange-div')!.style.display = 'block';
         getEl('cs-maxrange-div')!.style.display = 'block';
 
-        const sensorManagerInstance = keepTrackApi.getSensorManager();
+        const sensorManagerInstance = getSensors();
 
         if (sensorManagerInstance.isSensorSelected()) {
           CustomSensorPlugin.setPrefillNote_(sensorManagerInstance.currentSensors[0].uiName ?? sensorManagerInstance.currentSensors[0].name);

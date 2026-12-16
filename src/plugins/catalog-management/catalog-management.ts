@@ -51,11 +51,12 @@ import {
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
-import { CatalogLoader, CatalogManager, isSyntheticVimpel, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { CatalogLoader, isSyntheticVimpel, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
 import folderCodePng from '@public/img/icons/folder-code.png';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';
 import './catalog-management.css';
+import { ANALYST_START_ID, getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -457,7 +458,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
 
     getEl('de-export-fov')?.addEventListener('click', () => {
       // Without a sensor there is no field of view: say so instead of writing an empty file.
-      if (!keepTrackApi.getSensorManager().isSensorSelected()) {
+      if (!getSensors().isSensorSelected()) {
         keepTrackApi.getUiManager().toast(l('toasts.noSensorSelected'), ToastMsgType.critical);
 
         return;
@@ -505,7 +506,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
       throw new Error(l('toasts.noValidTleData'));
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const sccIndex = catalogManager.sccIndex;
 
     const newEntries = asciiCatalog.filter((entry) => {
@@ -606,7 +607,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
   private static isAnalystSlot_(sat: Satellite): boolean {
     const scc = Number(sat.sccNum);
 
-    return sat.country === 'ANALSAT' && scc >= CatalogManager.ANALYST_START_ID && scc < CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats;
+    return sat.country === 'ANALSAT' && scc >= ANALYST_START_ID && scc < ANALYST_START_ID + settingsManager.maxAnalystSats;
   }
 
   /**

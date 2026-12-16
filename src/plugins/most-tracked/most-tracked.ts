@@ -10,7 +10,6 @@ import {
   type ISideMenuConfig,
   initSideMenuTabs,
   KeepTrackPlugin,
-  keepTrackApi,
   MenuMode,
   OfflineIconBehavior,
   SatSelection,
@@ -51,6 +50,7 @@ import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from './fire.png';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 const TABS_ID = 'most-tracked-tabs';
 
@@ -452,7 +452,7 @@ export class MostTracked extends KeepTrackPlugin {
    */
   private buildRow_(entry: MostTrackedEntry, maxCount: number): HTMLLIElement {
     const id = MostTracked.findObjectId_(entry.norad);
-    const name = id === null ? null : keepTrackApi.getCatalogManager().getObject(id)?.name;
+    const name = id === null ? null : getCatalog().getObject(id)?.name;
     const item = document.createElement('li');
     const row = document.createElement('button');
 
@@ -555,7 +555,7 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** Catalog index of the loaded object with this NORAD, or null when it is not loaded. */
   private static findObjectId_(norad: string): number | null {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const id = catalogManager.sccNum2Id(norad, false);
 
     if (id === null || !catalogManager.getObject(id)) {

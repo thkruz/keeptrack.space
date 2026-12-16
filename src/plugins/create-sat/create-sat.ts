@@ -48,6 +48,7 @@ import {
 } from './create-sat-validation';
 import { parseWalkerInputs, planWalker, walkerErrorMessage } from './create-sat-walker';
 import './create-sat.css';
+import { getCatalog, sendSatEdit } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -1080,7 +1081,7 @@ export class CreateSat extends KeepTrackPlugin {
    * and install the satellite in its analyst slot.
    */
   private static submitTle_(request: CreateRequest, confirmedObject?: Satellite): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const inputParams = request.params;
 
     try {
@@ -1202,7 +1203,7 @@ export class CreateSat extends KeepTrackPlugin {
       return false;
     }
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const inputParams = request.params;
 
     if (request.quiet) {
@@ -1294,12 +1295,11 @@ export class CreateSat extends KeepTrackPlugin {
   }
 
   private static syncWorkerBuffers_(satId: number, tle1: TleLine1, tle2: TleLine2): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
     // Update satellite cruncher
     try {
-      catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
+      sendSatEdit(satId, tle1, tle2, true);
     } catch (e) {
       errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.cruncherFailed' as T7eKey));
     }
@@ -1349,7 +1349,7 @@ export class CreateSat extends KeepTrackPlugin {
   private static exportTLE_(e: Event): void {
     e.preventDefault();
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     try {
       const scc = (getEl(`${CreateSat.elementPrefix}-scc`) as HTMLInputElement).value;

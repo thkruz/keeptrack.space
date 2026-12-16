@@ -544,7 +544,7 @@ export function buildFragmentTle(epoch: Date, position: Vec3, velocity: Vec3, de
  *
  * @param startNum - First analyst catalog number requested.
  * @param count - Number of consecutive slots requested.
- * @param analystStart - First number of the analyst block (CatalogManager.ANALYST_START_ID).
+ * @param analystStart - First number of the analyst block (ANALYST_START_ID).
  * @param analystCount - Size of the analyst block (settingsManager.maxAnalystSats).
  */
 export function isAnalystRangeValid(startNum: number, count: number, analystStart: number, analystCount: number): boolean {

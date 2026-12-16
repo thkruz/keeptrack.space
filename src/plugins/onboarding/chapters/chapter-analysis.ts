@@ -1,4 +1,4 @@
-import { EventBusEvent, keepTrackApi } from '@keeptrack/plugin-api';
+import { EventBusEvent, selectSensor } from '@keeptrack/plugin-api';
 import { sensors } from '@keeptrack/plugin-api/catalog';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
@@ -67,7 +67,7 @@ export const analysisChapter: ChapterDefinition = {
           selectIssForUser();
         }
         if (!isSensorSelected()) {
-          keepTrackApi.getSensorManager().setSensor(sensors.CODSFS);
+          selectSensor(sensors.CODSFS);
         }
         openDrawerAt('PolarPlotPlugin');
       },

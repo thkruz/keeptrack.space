@@ -35,6 +35,7 @@ import findSatPng from '@public/img/icons/database-search.png';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from 'ootk';
 import './find-sat.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {
   DecayedPredicate,
@@ -516,7 +517,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   }
 
   protected uiManagerFinal_() {
-    const satData = keepTrackApi.getCatalogManager().objectCache;
+    const satData = getCatalog().objectCache;
 
     getEl('fbl-error')!.addEventListener('click', () => {
       getEl('fbl-error')!.style.display = 'none';
@@ -783,7 +784,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   protected runSearch_(searchParams: SearchSatParams, needsSensor: boolean): boolean {
     const uiManagerInstance = keepTrackApi.getUiManager();
 
-    if (needsSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (needsSensor && !getSensors().isSensorSelected()) {
       uiManagerInstance.toast(t7e('errorMsgs.SelectSensorFirst'), ToastMsgType.critical);
 
       return false;
@@ -892,9 +893,9 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * filters so the predicate logic stays pure and testable.
    */
   protected static buildLookAngleResolver_(): LookAngleResolver {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const timeObj = keepTrackApi.getTimeManager().simulationTimeObj;
-    const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const sensor = getSensors().currentSensors[0];
 
     return (sat: Satellite) => {
       const positioned = catalogManagerInstance.getSat(sat.id, GetSatType.POSITION_ONLY);
@@ -1182,7 +1183,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
     const margins = FindSatPlugin.buildSearchMargins_(searchParams);
 
-    let res = keepTrackApi.getCatalogManager().getSats();
+    let res = getCatalog().getSats();
 
     res = FindSatPlugin.needsInviewCheck_(flags) ? FindSatPlugin.checkInview_(res) : res;
 

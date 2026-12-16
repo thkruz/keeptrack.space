@@ -28,7 +28,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | `@keeptrack/plugin-api/testing` | Test environment and standard suites |
 | `@keeptrack/plugin-api/worker` | Pure helpers for Web Worker code: `jday`, `DetailedSensor`, pass finding, TCA search (no DOM; use it instead of deep imports in workers) |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
-| `@keeptrack/plugin-api/catalog` | `CatalogManager`, sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
+| `@keeptrack/plugin-api/catalog` | sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
 | `@keeptrack/plugin-api/rendering` | WebGL building blocks (`Scene`, `CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release |
 
@@ -54,7 +54,7 @@ Copy your icons and CSS into the plugin folder and import them with a relative p
 | `SelectSatManager` methods through `PluginRegistry.getPlugin(...)` | `getSelectedSat()`, `selectSat(id)`, `selectSatByNorad(norad)` from `@keeptrack/plugin-api` |
 | `localStorage.getItem('my-key')` or `PersistenceManager` | `createPluginStorage(configKey)` from `@keeptrack/plugin-api` |
 | `import { PersistenceManager } from '@app/engine/persistence/persistence-manager'` | `import { PersistenceManager } from '@keeptrack/plugin-api/storage'` |
-| `import { CatalogManager } from '@app/app/data/catalog-manager'` | `import { CatalogManager } from '@keeptrack/plugin-api/catalog'` |
+| `import { CatalogManager } from '@app/app/data/catalog-manager'` | `import { type CatalogView, getCatalog } from '@keeptrack/plugin-api'` |
 | `import { SatMath } from '@app/engine/math/sat-math'` | `import { SatMath } from '@keeptrack/plugin-api/analysis'` |
 | `import { Scene } from '@app/engine/rendering/scene'` | `import { Scene } from '@keeptrack/plugin-api/rendering'` |
 | `import { Satellite } from '@ootk/src/main'` | `import { Satellite } from 'ootk'` |
@@ -87,7 +87,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
 worker keeps the worker, its messages and its thread manager in its folder, extends `WebWorkerThreadManager` from
-`@keeptrack/plugin-api/rendering`, and takes worker helpers, including the SGP4 backend handshake
+`@keeptrack/plugin-api/internal` (first-party only; community workers use the helpers below), and takes worker helpers, including the SGP4 backend handshake
 (`isSgp4WasmBackendMsg`, `handleSgp4WasmBackendMsg`), from `@keeptrack/plugin-api/worker`.
 
 ### Still present in v14, planned for removal in v15
@@ -189,21 +189,57 @@ one is available and what it throws.
 | `catalogManager.satCruncherThread.sendSatEdit(...)`, `orbitManager.changeOrbitBufferData(...)` and `sat.editTle(...)` to give a satellite a new TLE | `applySatelliteTle(id, tle1, tle2, { country? })` |
 | `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
 
+## Raw managers moved to /internal
+
+Before 2.0 ships the raw manager classes, instances and getters leave the public entry. They remain importable from `@keeptrack/plugin-api/internal` (unsupported). Every removal and its replacement:
+
+| Removed | Replacement | Example |
+| --- | --- | --- |
+| `keepTrackApi.getCatalogManager()` | `getCatalog()` (read-only `CatalogView`) | `getCatalog().getSat(id)` |
+| `keepTrackApi.getSensorManager()` | `getSensors()` (read-only `SensorView`) | `getSensors().isSensorSelected()` |
+| `keepTrackApi.getGroupsManager()` | `getGroups()` (read-only `GroupsView`) | `getGroups().groupList` |
+| `keepTrackApi.getInputManager()` | `getInput()` (read-only `InputView`) | `getInput().mouse.latLon` |
+| `CatalogManager` (type) | `CatalogView` | `(catalog: CatalogView) => ...` |
+| `CatalogManager.ANALYST_START_ID` | `ANALYST_START_ID` | `const first = ANALYST_START_ID` |
+| `SensorManager` (type) / `GroupsManager` (type) | `SensorView` / `GroupsView` | `(s: SensorView) => ...` |
+| `sensorManager.setSensor(s, id)` | `selectSensor(s, id)` | `selectSensor(COD)` |
+| `sensorManager.setCurrentSensor(list)` | `setSelectedSensors(list)` | `setSelectedSensors(null)` |
+| `sensorManager.resetSensorSelected()` | `clearSelectedSensors()` | `clearSelectedSensors()` |
+| `sensorManager.addSecondarySensor(s, replace)` | `addSecondarySensor(s, replace)` | `addSecondarySensor(sensor)` |
+| `sensorManager.clearSecondarySensors()` | `clearSecondarySensors()` | same |
+| `sensorManager.removeSensor(s)` | `removeSelectedSensor(s)` | `removeSelectedSensor(sensor)` |
+| `sensorManager.addStf(s)` / `removeStf(s)` / `clearStf()` | `addStfSensor(s)` / `removeStfSensor(s)` / `clearStfSensors()` | `addStfSensor(sensor)` |
+| `sensorManager.loadSensorJson(json)` | `loadSensorJson(json)` | same |
+| `SensorManager.updateSensorUiStyling(list)` | `updateSensorUiStyling(list)` | same |
+| `groupsManager.createGroup(type, data, name)` | `createGroup(type, data, name)` | `createGroup(GroupType.ID_LIST, ids)` |
+| `groupsManager.selectGroup(g)` / `clearSelect()` | `selectGroup(g)` / `clearGroupSelection()` | `selectGroup(group)` |
+| `InputManager.getEarthScreenPoint(x, y)` | `getEarthScreenPoint(x, y)` | same |
+| `UrlManager.getShareUrl(...)` | `getShareUrl(...)` | `getShareUrl(true, false)` |
+| `UrlManager.registerShareParamProvider(fn)` | `registerShareParamProvider(fn)` | `scope_.track(registerShareParamProvider(fn))` |
+| `UrlManager.getKeyValuePairs()` | `getUrlParams()` | `getUrlParams().sat` |
+| `adviceManagerInstance.showContextHelp()` | `showContextHelp()` | same |
+| `catalog.satCruncherThread.sendSatEdit(...)` | `sendSatEdit(...)` | `sendSatEdit(id, tle1, tle2, true)` |
+| `catalog.satCruncherThread.sendNewMissile(...)` / `sendSunlightViewToggle(...)` | `sendNewMissile(...)` / `sendSunlightViewToggle(...)` | same |
+| `catalog.satCruncherThread.worker` | `getPropagationWorker()` | `getPropagationWorker()` |
+| `catalog.addAnalystSat(...)` / `getNextAvailableAnalystSat()` | `addAnalystObject(...)` / `getNextAnalystSlot()` | already in the catalog commands |
+| `searchManager.fillResultBox(results, catalog)` | `showSearchResults(ids)` | `showSearchResults(group.ids)` |
+| `WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager` | First-party only: `@keeptrack/plugin-api/internal`. Community workers use `@keeptrack/plugin-api/worker` | n/a |
+
 ## keepTrackApi getters
 
 `keepTrackApi` itself is unchanged and stays in the facade. Its manager getters are the way to reach a
 service when no helper exists:
 
 ```ts
-import { keepTrackApi } from '@keeptrack/plugin-api';
+import { getCatalog, getSensors, keepTrackApi } from '@keeptrack/plugin-api';
 
-const catalog = keepTrackApi.getCatalogManager();
-const sensors = keepTrackApi.getSensorManager();
+const catalog = getCatalog(); // read-only CatalogView
+const sensors = getSensors(); // read-only SensorView
 const time = keepTrackApi.getTimeManager(); // a read-only TimeView in 2.0
 ```
 
-Other getters include `getGroupsManager`, `getOrbitManager`, `getColorSchemeManager`, `getDotsManager`,
-`getLineManager`, `getMainCamera` (a read-only `CameraView` in 2.0), `getUiManager`, `getInputManager`, `getSoundManager` and `getScene`.
+Other getters include `getOrbitManager`, `getColorSchemeManager`, `getDotsManager`,
+`getLineManager`, `getMainCamera` (a read-only `CameraView` in 2.0), `getUiManager`, `getSoundManager` and `getScene`.
 Prefer a helper (`getSimTime`, `getSensor`, `selectSat`, `toast`) when one exists, because helpers keep
 working when the manager behind them is refactored. `ServiceLocator` and `PluginRegistry` are not exported from
 `@keeptrack/plugin-api` in 2.0.0; built-in code imports them from `@keeptrack/plugin-api/internal`, which community

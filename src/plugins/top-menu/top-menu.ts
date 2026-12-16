@@ -1,17 +1,5 @@
-import {
-  adviceManagerInstance,
-  EventBus,
-  EventBusEvent,
-  getEl,
-  html,
-  KeepTrackPlugin,
-  keepTrackApi,
-  TOP_NAV_WRAPPER_ID,
-  TOP_RIGHT_NAV_ID,
-  TOP_SEARCH_RESULT_ID,
-  t7e,
-} from '@keeptrack/plugin-api';
-import { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@keeptrack/plugin-api/internal';
+import { EventBus, EventBusEvent, getEl, getSensors, html, KeepTrackPlugin, TOP_NAV_WRAPPER_ID, TOP_RIGHT_NAV_ID, TOP_SEARCH_RESULT_ID, t7e } from '@keeptrack/plugin-api';
+import { adviceManagerInstance, attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@keeptrack/plugin-api/internal';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 
 export class TopMenu extends KeepTrackPlugin {
@@ -105,7 +93,7 @@ export class TopMenu extends KeepTrackPlugin {
     const sensorSelectedDom = getEl('sensor-selected', true);
 
     if (sensorSelectedDom) {
-      const sensorTitle = keepTrackApi.getSensorManager()?.sensorTitle;
+      const sensorTitle = getSensors()?.sensorTitle;
 
       // If this.sensorTitle is empty hide the div
       if (!sensorTitle || sensorTitle === '') {

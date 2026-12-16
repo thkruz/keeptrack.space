@@ -1,6 +1,10 @@
 import {
+  ANALYST_START_ID,
+  clearGroupSelection,
+  createGroup,
   errorManagerInstance,
   FeatureProviders,
+  getCatalog,
   getEl,
   hideTransparentObjects,
   type ICommandPaletteCommand,
@@ -9,6 +13,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  selectGroup,
   setGroupColoring,
   settingsManager,
   ToastMsgType,
@@ -16,7 +21,7 @@ import {
   updateDisplaySettings,
   updateObjectColors,
 } from '@keeptrack/plugin-api';
-import { CatalogManager, GroupType } from '@keeptrack/plugin-api/catalog';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import historyPng from '@public/img/icons/history.png';
 
@@ -26,7 +31,6 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   dependencies_ = [];
 
   bottomIconCallback = () => {
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
     const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
@@ -37,13 +41,13 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     } else {
       this.isTimeMachineRunning = false;
       updateObjectColors({ colors: { transparent: orbitManagerInstance.tempTransColor } });
-      groupManagerInstance.clearSelect();
+      clearGroupSelection();
       colorSchemeManagerInstance.calculateColorBuffers(true); // force color recalc
       this.setBottomIconToUnselected();
     }
   };
 
-  /** Number of analyst placeholder slots reserved from {@link CatalogManager.ANALYST_START_ID}. */
+  /** Number of analyst placeholder slots reserved from {@link ANALYST_START_ID}. */
   private static readonly ANALYST_SLOT_COUNT_ = 10000;
 
   bottomIconImg = historyPng;
@@ -131,19 +135,18 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
       return;
     }
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
 
     // Kill all old async calls if run count updates
     if (runCount !== this.historyOfSatellitesRunCount) {
       return;
     }
-    const yearGroup = groupManagerInstance.createGroup(GroupType.YEAR_OR_LESS, year);
-    const objectCache = keepTrackApi.getCatalogManager().objectCache;
+    const yearGroup = createGroup(GroupType.YEAR_OR_LESS, year);
+    const objectCache = getCatalog().objectCache;
 
     // Unfilled analyst slots carry a placeholder 1958 designator: they are not history.
     yearGroup.ids = yearGroup.ids.filter((id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
 
-    groupManagerInstance.selectGroup(yearGroup);
+    selectGroup(yearGroup);
     yearGroup.updateOrbits();
     setGroupColoring(true);
 
@@ -183,7 +186,6 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
   removeSatellite(runCount: number): void {
     const orbitManagerInstance = keepTrackApi.getOrbitManager();
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (runCount !== this.historyOfSatellitesRunCount) {
@@ -196,7 +198,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     this.isTimeMachineRunning = false;
     // A natural end must un-light the rail item too; keep any side menu the user opened meanwhile.
     this.setBottomIconToUnselected(false);
-    groupManagerInstance.clearSelect();
+    clearGroupSelection();
     colorSchemeManagerInstance.calculateColorBuffers(true);
   }
 
@@ -225,7 +227,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     }
     const sccNum = Number(obj.sccNum);
 
-    return Number.isInteger(sccNum) && sccNum >= CatalogManager.ANALYST_START_ID && sccNum < CatalogManager.ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
+    return Number.isInteger(sccNum) && sccNum >= ANALYST_START_ID && sccNum < ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
   }
 }
 

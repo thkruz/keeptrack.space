@@ -8,6 +8,7 @@
  * manager is created, in a headless or test host without it, or when no catalog is loaded. None of them throws.
  */
 
+import { type SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { addSearchAliasSource as addAliasSource_, type SearchAliasSource } from '@app/app/ui/search-query';
 import type { Disposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -121,4 +122,24 @@ export function releaseSearchGroupHighlight(): void {
  */
 export function addSearchAliasSource(source: SearchAliasSource): Disposable {
   return addAliasSource_(source);
+}
+
+/**
+ * Fill the search results list with these catalog ids without changing the search box text. Use it when the box
+ * already holds your own query string and only the result rows are missing. Returns false, without doing anything,
+ * when the search UI or the catalog is not available.
+ */
+export function showSearchResults(ids: readonly number[]): boolean {
+  const searchManager = ServiceLocator.getUiManager()?.searchManager;
+  const catalog = ServiceLocator.getCatalogManager();
+
+  if (!searchManager || !catalog) {
+    return false;
+  }
+  searchManager.fillResultBox(
+    ids.map((id) => ({ id, searchType: SearchResultType.NORAD_ID, strIndex: 0, patlen: 0 }) as SearchResult),
+    catalog
+  );
+
+  return true;
 }

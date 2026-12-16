@@ -7,7 +7,7 @@
  * run's late messages are discarded.
  */
 
-import { WebWorkerThreadManager } from '@keeptrack/plugin-api/rendering';
+import { WebWorkerThreadManager } from '@keeptrack/plugin-api/internal';
 import type { ProximityOpsEvent, ProxSatData, RpoSearchMode, RpoSearchParams } from './proximity-ops-core';
 import {
   type RpoMsgStart,

@@ -42,6 +42,7 @@ import {
 } from './planets-bodies';
 import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
@@ -332,7 +333,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       keepTrackApi.getLineManager().clear();
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
     SatSelection.getInstance().select(-1);
 

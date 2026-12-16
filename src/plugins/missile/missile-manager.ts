@@ -6,9 +6,12 @@ import {
   DetailedSensor,
   EventBus,
   EventBusEvent,
+  getCatalog,
+  getSensors,
   keepTrackApi,
   type MissileParams,
   replaceCatalogObject,
+  sendNewMissile,
   setCurrentTearr,
   setDotPosition,
   settingsManager,
@@ -86,7 +89,7 @@ let isMassRaidLoaded = false;
  * bounds in that case.
  */
 const activeMissileWindow_ = (): { minStartMs: number; maxEndMs: number } => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
   const firstMissileId = catalogManagerInstance.missileSats - settingsManager.maxMissiles;
   let minStartMs = Infinity;
   let maxEndMs = -Infinity;
@@ -187,7 +190,6 @@ interface RaidMissileArgs_ {
 }
 
 const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: RaidMissileArgs_): void => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
   const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
   // Build the real MissileObject directly from the sim data and store that in the
@@ -219,7 +221,7 @@ const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: 
   replaceCatalogObject(x, missileObj);
   builtMissiles.push(missileObj);
 
-  catalogManagerInstance.satCruncherThread.sendNewMissile({
+  sendNewMissile({
     id: missileObj.id,
     active: missileObj.active,
     type: missileObj.type,
@@ -243,7 +245,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   const url = /^(?:https?:)?\/\//u.test(simFile) || simFile.startsWith('/') ? simFile : `${settingsManager.installDirectory}${simFile}`;
 
   await fetchJson<RawMassRaidMissile[]>(url).then((newMissileArray) => {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const satSetLen = catalogManagerInstance.missileSats;
 
     // Collect the real MissileObjects we build below (not the raw JSON) so the
@@ -323,7 +325,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
 export const clearMissiles = () => {
   const uiManagerInstance = keepTrackApi.getUiManager();
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
 
   uiManagerInstance.doSearch('');
   const satSetLen = catalogManagerInstance.missileSats;
@@ -347,7 +349,7 @@ export const clearMissiles = () => {
     cachedMissile.velocity ??= { x: 0, y: 0, z: 0 } as TemeVec3<KilometersPerSecond>;
     cachedMissile.totalVelocity ??= 0;
 
-    catalogManagerInstance.satCruncherThread.sendNewMissile({
+    sendNewMissile({
       id: missileObj.id,
       active: missileObj.active,
       type: missileObj.type,
@@ -486,7 +488,7 @@ const writeMissileToSlot_ = (
   desc: string,
   country?: string
 ): MissileObject | null => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
   const missileObj = catalogManagerInstance.getObject(slot) as MissileObject | null;
 
   if (!missileObj) {
@@ -509,7 +511,7 @@ const writeMissileToSlot_ = (
 
   missileArray.push(missileObj);
 
-  catalogManagerInstance.satCruncherThread.sendNewMissile({
+  sendNewMissile({
     id: missileObj.id,
     active: missileObj.active,
     type: missileObj.type,
@@ -570,7 +572,7 @@ export const Missile = (
 ) => {
   if (isMassRaidLoaded) {
     clearMissiles();
-    const satSetLen = keepTrackApi.getCatalogManager().missileSats;
+    const satSetLen = getCatalog().missileSats;
 
     MissileObjectNum = satSetLen - settingsManager.maxMissiles;
   }
@@ -744,7 +746,7 @@ const writeRvFan_ = ({ params, count, bus, footprint, base, sepIdx }: RvFanArgs_
  * number of reentry vehicles actually created (0 on validation/range failure).
  */
 export const MirvAttack = (params: MirvLaunchParams): number => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
 
   if (isMassRaidLoaded) {
     clearMissiles();
@@ -848,7 +850,7 @@ const resolveTearrSensors_ = (sensors?: DetailedSensor[]): DetailedSensor[] => {
   if (sensors !== undefined) {
     return sensors;
   }
-  const current = keepTrackApi.getSensorManager().currentSensors;
+  const current = getSensors().currentSensors;
 
   if (current === undefined) {
     throw new TypeError('getTEARR requires a sensor or for a sensor to be currently selected.');

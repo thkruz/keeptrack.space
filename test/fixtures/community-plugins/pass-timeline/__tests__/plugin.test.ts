@@ -1,4 +1,4 @@
-import { EventBus, EventBusEvent, getPlugin, keepTrackApi } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getCatalog, getPlugin, keepTrackApi } from '@keeptrack/plugin-api';
 import { builtInPlugin, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { PassTimelinePlugin } from '../src/plugin';
@@ -55,7 +55,7 @@ describe('PassTimelinePlugin rows', () => {
   });
 
   const selectFirstSat = (): number => {
-    const sat = keepTrackApi.getCatalogManager().objectCache[0];
+    const sat = getCatalog().objectCache[0];
 
     const ssm = getPlugin('SelectSatManager');
 
@@ -84,7 +84,7 @@ describe('PassTimelinePlugin rows', () => {
 
   it('adds watchlist rows when the watchlist plugin is present', () => {
     setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')]);
-    const sats = keepTrackApi.getCatalogManager().objectCache;
+    const sats = getCatalog().objectCache;
 
     const plugin = new PassTimelinePlugin();
 

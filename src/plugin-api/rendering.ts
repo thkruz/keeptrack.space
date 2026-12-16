@@ -95,7 +95,6 @@ export { WGS84_GLSL } from '@app/engine/rendering/shaders/wgs84-glsl';
 export { getTextureStatuses, type TextureStatus } from '@app/engine/rendering/texture-load-registry';
 export { ViewportLayout } from '@app/engine/rendering/viewport-manager';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
-export { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
 export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
 /**

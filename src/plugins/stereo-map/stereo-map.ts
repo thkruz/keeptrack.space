@@ -76,6 +76,7 @@ import satellite2 from '@public/img/satellite-2.png';
 import yellowSquare from '@public/img/yellow-square.png';
 import { BaseObject, calcGmst, Degrees, eci2lla, Kilometers, LlaVec3, Satellite, TemeVec3 } from 'ootk';
 import './stereo-map.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 interface GroundTracePoint {
   x: number;
@@ -484,8 +485,8 @@ export class StereoMap extends KeepTrackPlugin {
     const selectableInterval = Math.ceil(totalPoints / 50);
     let selectableIdx = 1;
 
-    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
-    const sensorList = keepTrackApi.getSensorManager().currentSensors;
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
+    const sensorList = getSensors().currentSensors;
 
     if (!sat || !sensorList) {
       return;
@@ -721,7 +722,7 @@ export class StereoMap extends KeepTrackPlugin {
 
   /** Pixel centres of the icons drawn over the map: ground stations, plus the satellite marker itself. */
   private collectMapIcons_(w: number, h: number): { x: number; y: number }[] {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
     const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
     const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
     const satDom = getEl('map-sat', true) as HTMLImageElement | null;
@@ -836,7 +837,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private static updateSensorPosition_() {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const templateDom = getEl('map-sensor') as HTMLImageElement | null;
     let markerNumber = 1;
 
@@ -871,7 +872,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private updateSatPosition_() {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     const sat = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId);
 
@@ -1169,7 +1170,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   protected getSelectedSatPeriod_(): number {
-    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
 
     return sat?.period ?? 0;
   }

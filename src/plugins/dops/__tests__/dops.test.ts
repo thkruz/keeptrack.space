@@ -180,6 +180,7 @@ describe('DopsPlugin behavior', () => {
     const group = { createGroup: vi.fn(() => ({ ids: [1, 2] })) };
     const catalog = { getSat: (id: number) => (id === 1 ? { sccNum: '1' } : null) };
 
+    vi.spyOn(ServiceLocator, 'getGroupsManager').mockReturnValue(group as never);
     const sats = DopsPlugin.getGpsSats(catalog as never, group as never);
 
     expect(sats).toHaveLength(1);

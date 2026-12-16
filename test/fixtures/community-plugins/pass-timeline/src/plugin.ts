@@ -20,6 +20,8 @@ import {
   type IHelpConfig,
   type ISecondaryMenuConfig,
   type ISideMenuConfig,
+  getCatalog,
+  getSensors,
   jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
@@ -215,7 +217,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
   }
 
   getDisabledReason(): string | null {
-    if (!keepTrackApi.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
+    if (!getSensors().isSensorSelected() || this.hasSomethingToPlot_()) {
       return null;
     }
 
@@ -308,7 +310,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
 
   updateTimeline(): void {
     try {
-      if (!keepTrackApi.getSensorManager().isSensorSelected() || !this.isMenuButtonActive) {
+      if (!getSensors().isSensorSelected() || !this.isMenuButtonActive) {
         return;
       }
       this.lastPasses = this.calculatePasses();
@@ -327,7 +329,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
       return result;
     }
 
-    const catalog = keepTrackApi.getCatalogManager();
+    const catalog = getCatalog();
     const timeManager = keepTrackApi.getTimeManager();
 
     for (const id of this.rowIds()) {

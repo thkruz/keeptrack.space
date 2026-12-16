@@ -1,4 +1,4 @@
-import { EventBusEvent, FocusTarget, getEl, getLoadedPlugins, keepTrackApi } from '@keeptrack/plugin-api';
+import { clearSecondarySensors, EventBusEvent, FocusTarget, getEl, getLoadedPlugins, selectSensor } from '@keeptrack/plugin-api';
 import { sensors } from '@keeptrack/plugin-api/catalog';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
@@ -38,10 +38,8 @@ const addSelectedSatToWatchlist = (): void => {
 /** The overlay and pass tools need a sensor; auto-select one when missing. */
 const ensureSensorSelected = (): void => {
   if (!isSensorSelected()) {
-    const sensorManager = keepTrackApi.getSensorManager();
-
-    sensorManager.clearSecondarySensors();
-    sensorManager.setSensor(sensors.CODSFS);
+    clearSecondarySensors();
+    selectSensor(sensors.CODSFS);
   }
 };
 

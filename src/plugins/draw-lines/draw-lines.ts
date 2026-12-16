@@ -26,6 +26,7 @@ import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { Kilometers, Satellite } from 'ootk';
 import './draw-lines.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 type ClickableObject = Satellite | MissileObject | OemSatellite;
 
@@ -247,7 +248,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
   }
 
   onContextMenuOpen(ctx: RmbMenuContext): void {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
 
     const flags: Record<DrawRequirement, boolean> = {
       earth: ctx.surface === 'earth',
@@ -365,13 +366,13 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
   }
 
   private buildRmbContext_(clickedSat?: number): DrawActionContext {
-    const obj = keepTrackApi.getCatalogManager().getObject(clickedSat);
+    const obj = getCatalog().getObject(clickedSat);
     const clickSatObj = obj instanceof Satellite || obj instanceof OemSatellite || obj instanceof MissileObject ? obj : null;
 
     return {
       clickSatObj,
       primarySatObj: SatSelection.getInstance().primarySatObj ?? null,
-      sensor: keepTrackApi.getSensorManager().getSensor(),
+      sensor: getSensors().getSensor(),
       referenceFrame: this.getSelectedFrame_(),
     };
   }
@@ -382,7 +383,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
     return {
       clickSatObj: selectedSatObj,
       primarySatObj: selectedSatObj,
-      sensor: keepTrackApi.getSensorManager().getSensor(),
+      sensor: getSensors().getSensor(),
       referenceFrame: this.getSelectedFrame_(),
     };
   }

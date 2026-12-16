@@ -1,4 +1,4 @@
-import { errorManagerInstance, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
+import { errorManagerInstance, getCatalog, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
 import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
@@ -186,7 +186,7 @@ describe('MostTracked fetching and rendering', () => {
     plugin = new MostTracked();
     websiteInit(plugin);
     // The app indexes catalog numbers in canonical form (no leading zeros); the shared fixture still uses '00005'.
-    keepTrackApi.getCatalogManager().sccIndex = { 5: 0 };
+    Object.assign(getCatalog().sccIndex, { 5: 0 });
     setTestSettings({ isEmbedMode: false, offlineMode: false });
     fetchMock = vi.fn().mockResolvedValue(okResponse(payload));
     vi.stubGlobal('fetch', fetchMock);
@@ -220,7 +220,7 @@ describe('MostTracked fetching and rendering', () => {
 
   it('names attached station modules instead of showing a second host row (#459)', async () => {
     // 49044 (Nauka) is merged into the ISS (25544); map the ISS to the test object.
-    keepTrackApi.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
+    Object.assign(getCatalog().sccIndex, { 5: 0, 25544: 0 });
     fetchMock.mockResolvedValue(okResponse({ top: [{ rank: 1, norad_cat_id: '49044', count: 4, users: 2 }], trending: [] }));
     const selectSat = vi.fn();
 
@@ -250,7 +250,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('writes catalog text with textContent, never as HTML', async () => {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const original = catalogManager.getObject.bind(catalogManager);
 
     vi.spyOn(catalogManager, 'getObject').mockImplementation((id) => {

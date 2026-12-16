@@ -30,6 +30,7 @@ import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
 import './catalog-browser.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -580,7 +581,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
 
     this.cachedCatalog_ = [];
 

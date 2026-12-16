@@ -89,13 +89,16 @@ other member of these objects is an implementation detail (see section 3). Where
 | `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
 | `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
 | `getTimeManager()` / `getTime()` | every member of `TimeView`; all are read-only (`simulationTimeObj` is a copy). Change time with `jumpToTime`, `setTimeRate`, `pauseTime`, `resumeTime`, `setResumeRate` |
-| `getCatalogManager()` | `getObject(id)`, `getSat(id)`, `getSats()`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `objectCache` (read only) |
-| `getSensorManager()` | `currentSensors` (read only), `isSensorSelected()`, `getSensor(name)`, `getSensorList(name)`, `setSensor(sensor)` |
-| `getGroupsManager()` | `createGroup(...)`, `selectGroup(group)`, `clearSelect()` |
+| `getCatalog()` | `CatalogView`, read-only: `getObject(id)`, `getSat(id)`, `getSats()`, `getMissile(id)`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `id2satnum(id)`, `calcSatrec(sat)`, `objectCache`, `numSatellites`, `numObjects`, `orbitalSats`, `missileSats`, `sccIndex`, `launchSites`, `sensorMarkerArray`, `satLinkManager`, `isLaunchSiteManagerLoaded`, `isSensorManagerLoaded`. Available from 2.0 (replaces `getCatalogManager()`). Writes: the catalog commands, `sendSatEdit`, `sendNewMissile`, `sendSunlightViewToggle`, `getPropagationWorker`, constant `ANALYST_START_ID` |
+| `getSensors()` | `SensorView`, read-only: `currentSensors`, `secondarySensors`, `stfSensors`, `currentTEARR`, `sensorTitle`, `whichRadar`, `isSensorSelected()`, `getSensor()`, `getSensorList(name)`, `getSensorByObjName(name)`, `getAllActiveSensors()`, `getAllSensors()`, `calculateSensorPos(date)`. Available from 2.0 (replaces `getSensorManager()`). Commands: `selectSensor`, `setSelectedSensors`, `clearSelectedSensors`, `addSecondarySensor`, `clearSecondarySensors`, `removeSelectedSensor`, `addStfSensor`, `removeStfSensor`, `clearStfSensors`, `loadSensorJson`, `updateSensorUiStyling` |
+| `getGroups()` | `GroupsView`, read-only: `groupList`, `selectedGroup`. Available from 2.0 (replaces `getGroupsManager()`). Commands: `createGroup`, `selectGroup`, `clearGroupSelection` |
+| `getInput()` | `InputView`, read-only: `mouse`. Available from 2.0 (replaces `getInputManager()`). `getEarthScreenPoint(x, y)` replaces `InputManager.getEarthScreenPoint` |
+| URL and advice | `getShareUrl(isMaxData, isIncludeTime)`, `registerShareParamProvider(fn)` (returns a `Disposable`), `getUrlParams()`, `showContextHelp()`. Available from 2.0 (replace `UrlManager` and `adviceManagerInstance`) |
+| Search results | `showSearchResults(ids)` fills the result rows without touching the search text. Available from 2.0 |
 | `getColorSchemeManager()` | `calculateColorBuffers(force?)` |
 | `getMainCamera()` / `getCamera()` | every member of `CameraView`; all are read-only. Change the camera with `setCameraMode`, `setCameraZoom`, `setCameraOrientation`, `lookAtLatLon`, `setCameraAutoRotate` and the other camera commands |
 
-The other getters (`getRenderer`, `getScene`, `getInputManager`, `getOrbitManager`, `getDotsManager`,
+The other getters (`getRenderer`, `getScene`, `getOrbitManager`, `getDotsManager`,
 `getLineManager`, `getHoverManager`, `getSatLabelManager`, `getMeshManager`, `getViewportManager`, `getSensorMath`)
 and the wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) exist, but nothing on the objects
 they return is stable. Treat them as experimental.
@@ -230,3 +233,7 @@ including a patch:
   ids your plugin configures (`sideMenuElementName`, `bottomIconElementName` and the like).
 - Private and underscore-suffixed members of any class, other than the base-class hooks listed above.
 - `window` globals set by the app.
+
+## Raw managers are first-party only (2.0)
+
+`CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager`, `UrlManager`, `adviceManagerInstance`, the thread managers (`WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager`) and the getters `getCatalogManager`, `getSensorManager`, `getGroupsManager`, `getInputManager` are exported from `@keeptrack/plugin-api/internal` only: importable, unsupported, no version promise. Plugins use the views and commands above.

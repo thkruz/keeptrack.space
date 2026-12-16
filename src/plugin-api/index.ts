@@ -28,8 +28,6 @@ import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/k
 import { type CameraView, getCamera } from './camera';
 import { getTime, type TimeView } from './time';
 
-/** URL parameter manager. */
-export { UrlManager } from '@app/app/input/url-manager';
 /** Classification banner levels. */
 export { Classification, type ClassificationString } from '@app/app/ui/classification';
 export { focusDeepSpaceSatellite, INTERPLANETARY_MAX_ZOOM, INTERPLANETARY_MIN_ZOOM } from '@app/app/ui/deep-space-focus';
@@ -124,8 +122,6 @@ export {
   /** Every event the bus emits (`uiManagerInit`, `uiManagerFinal`, `selectSatData`, `update`, ...). */
   EventBusEvent,
 } from '@app/engine/events/event-bus-events';
-/** Input manager. */
-export { InputManager } from '@app/engine/input/input-manager';
 /** Host locales. */
 export {
   /** Union of every host locale key. */
@@ -273,8 +269,6 @@ export {
   /** Move the active-tab indicator of a tab bar (call after changing the active tab from code). */
   updateSideMenuTabIndicator,
 } from '@app/engine/ui/side-menu-tabs';
-/** Advice (hint) manager. */
-export { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 /** Product analytics. */
 export {
   setAnalyticsSink,
@@ -504,7 +498,9 @@ export const keepTrackApi: KeepTrackApi = Object.create(appKeepTrackApi, {
  * `getMainCamera()` and `getTimeManager()` return the read-only {@link CameraView} and {@link TimeView}; change the
  * camera and the clock with the command functions (`setCameraMode`, `jumpToTime`, ...).
  */
-export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager'> & {
+/** Raw manager getters: first-party only (`@keeptrack/plugin-api/internal`); plugins use `getCatalog()`, `getSensors()`, `getGroups()` and `getInput()`. */
+export type RawManagerGetter = 'getCatalogManager' | 'getSensorManager' | 'getGroupsManager' | 'getInputManager';
+export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter> & {
   /** The main camera, read-only. Same object as {@link getCamera}. */
   readonly getMainCamera: () => CameraView;
   /** The simulation clock, read-only. Same object as {@link getTime}. */
@@ -523,6 +519,8 @@ export * from './catalog-commands';
 export * from './color-scheme-commands';
 /** Plugin API 2.0 current-language view and switch (v14). */
 export * from './language';
+/** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */
+export * from './managers';
 /** Plugin API 2.0 search-box commands (v14). */
 export * from './search';
 /** Plugin API 2.0 current TEARR readout: a read-only view and the command that publishes it. */

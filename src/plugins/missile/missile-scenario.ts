@@ -17,7 +17,7 @@
  * KeepTrack. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { keepTrackApi, replaceCatalogObject } from '@keeptrack/plugin-api';
+import { getCatalog, keepTrackApi, replaceCatalogObject, sendNewMissile } from '@keeptrack/plugin-api';
 import { MissileObject } from '@keeptrack/plugin-api/catalog';
 import type { Degrees, Kilometers } from 'ootk';
 import { missileManager } from './missile-manager';
@@ -75,7 +75,7 @@ export function restoreMissiles(saved: readonly SavedMissile[]): string[] {
   if (saved.length === 0) {
     return [];
   }
-  const catalogManager = keepTrackApi.getCatalogManager();
+  const catalogManager = getCatalog();
   const orbitManager = keepTrackApi.getOrbitManager();
   const skipped: string[] = [];
 
@@ -109,7 +109,7 @@ export function restoreMissiles(saved: readonly SavedMissile[]): string[] {
     missileManager.missileArray[i] = missileObj;
     // Also seeds the initial position, so the missile is not read as decayed before the cruncher's first cycle.
     replaceCatalogObject(missileId, missileObj);
-    catalogManager.satCruncherThread.sendNewMissile({
+    sendNewMissile({
       id: missileObj.id,
       active: missileObj.active,
       type: missileObj.type,

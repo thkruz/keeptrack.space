@@ -1,3 +1,4 @@
+import type { CatalogView } from '@keeptrack/plugin-api';
 import {
   CameraType,
   EventBus,
@@ -35,6 +36,7 @@ import { bindEditSatFieldLimits } from './edit-sat-field-limits';
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';
 import './edit-sat.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -431,7 +433,7 @@ export class EditSat extends KeepTrackPlugin {
 
   private editSatNewTleClickFadeIn_(): void {
     const uiManagerInstance = keepTrackApi.getUiManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     try {
       const id = catalogManagerInstance.sccNum2Id((<HTMLInputElement>getEl(`${EditSat.elementPrefix}-scc`)).value.trim());
@@ -481,7 +483,7 @@ export class EditSat extends KeepTrackPlugin {
   protected editSatSubmit_(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const p = EditSat.elementPrefix;
 
     this.hideError_();
@@ -543,7 +545,7 @@ export class EditSat extends KeepTrackPlugin {
   protected editSatReset_(): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const scc = (<HTMLInputElement>getEl(`${EditSat.elementPrefix}-scc`)).value.trim();
     const original = this.originalTle_.get(scc);
 
@@ -578,7 +580,7 @@ export class EditSat extends KeepTrackPlugin {
   // =========================================================================
 
   protected editSatSaveClick_(e: Event): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     keepTrackApi.getSoundManager()?.play(SoundNames.EXPORT);
 
@@ -611,7 +613,7 @@ export class EditSat extends KeepTrackPlugin {
   }
 
   /** Warns and returns true when the loaded file's satellite is not the one the form is editing. */
-  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: ReturnType<typeof keepTrackApi.getCatalogManager>): boolean {
+  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: CatalogView): boolean {
     const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
 
     // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported
@@ -649,7 +651,7 @@ export class EditSat extends KeepTrackPlugin {
     }
 
     const uiManagerInstance = keepTrackApi.getUiManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     const parsed = parseLoadedTle(<string>eventTarget.result);
 

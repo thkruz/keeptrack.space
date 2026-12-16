@@ -95,6 +95,7 @@ import {
 } from './reports-core';
 import { diffScreeningRuns, pickScreeningRunPair, ScreeningRunInput } from './screening-diff';
 import './reports.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ReportsPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -390,7 +391,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
     this.isBatchRunning_ = true;
     this.batchCancelled_ = false;
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const generatedAt = this.getStartTime_();
 
     try {
@@ -531,7 +532,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
           if (!target || !ReportsPlugin.isReportSupported_(report, target) || ReportsPlugin.safeReason_(report, target) !== null) {
             return false;
           }
-          if (report.requiresSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
+          if (report.requiresSensor && !getSensors().isSensorSelected()) {
             return false;
           }
 
@@ -776,7 +777,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const limitNote = getEl('reports-limit-note', true);
 
     if (limitNote) {
-      const sensor = hasSensor ? keepTrackApi.getSensorManager().currentSensors[0] : null;
+      const sensor = hasSensor ? getSensors().currentSensors[0] : null;
 
       limitNote.textContent = sensor
         ? l('sensorLimitNote')
@@ -811,7 +812,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   private static isSensorSelectedSafe_(): boolean {
     try {
-      return keepTrackApi.getSensorManager().isSensorSelected();
+      return getSensors().isSensorSelected();
     } catch {
       return false;
     }
@@ -1089,7 +1090,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Selected sensors the report does not cover: the other primaries plus every secondary sensor. */
   static otherSensorCount_(): number {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
 
     return Math.max(0, (sensorManager.currentSensors?.length ?? 0) - 1) + (sensorManager.secondarySensors?.length ?? 0);
   }
@@ -1100,7 +1101,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
    * `continuous` window spanning the whole interval instead of an empty table.
    */
   protected findReportPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const satrec = keepTrackApi.getCatalogManager().calcSatrec(sat);
+    const satrec = getCatalog().calcSatrec(sat);
     const sampleAt = (date: Date) => {
       const rae = SatMath.getRae(date, satrec, sensor, true);
 
@@ -1152,7 +1153,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Finds in-view passes via the shared best-pass finder, mapping rows to {@link ReportPass}. */
   protected findPasses_(sat: Satellite, sensor: DetailedSensor, opts: ReportOptions): ReportPass[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const satrec = catalogManager.calcSatrec(sat);
     const scene = keepTrackApi.getScene();
     const deps: BestPassDeps = {
@@ -1501,7 +1502,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const ids = new Set<string>([parentScc, ...analystSccs]);
 
     try {
-      for (const obj of keepTrackApi.getCatalogManager().objectCache) {
+      for (const obj of getCatalog().objectCache) {
         if (obj instanceof Satellite && obj.sccNum && analystParentSccNum(obj) === parentScc) {
           ids.add(obj.sccNum);
         }
@@ -1555,7 +1556,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** Looks up a TLE-backed catalog object by NORAD number. */
   protected findSatellite_(scc: string): Satellite | null {
     try {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const id = catalogManager.sccNum2Id(scc);
 
       if (id === null || id === -1) {
@@ -1583,7 +1584,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   /** The selected sensor, without the "select a sensor" toast. */
   private getSelectedSensorQuiet_(): DetailedSensor | null {
     try {
-      const sensorManager = keepTrackApi.getSensorManager();
+      const sensorManager = getSensors();
 
       return sensorManager.isSensorSelected() ? (sensorManager.currentSensors[0] ?? null) : null;
     } catch {
@@ -1682,7 +1683,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   private getSensor_(): DetailedSensor | null {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
 
     if (!sensorManager.isSensorSelected()) {
       errorManagerInstance.warn(t7e('errorMsgs.SelectSensorFirst'));

@@ -251,6 +251,12 @@ export class WebpackManager {
       module: {
         rules: [
           {
+            // The worker subpath is a pure re-export barrel (pinned by src/plugin-api/__tests__/worker-subpath.test.ts):
+            // marking it side-effect free lets a worker that imports one helper skip the modules behind the others.
+            test: /src[\\/]plugin-api[\\/]worker\.ts$/u,
+            sideEffects: false,
+          },
+          {
             test: /\.(?:png|svg|jpg|jpeg|gif)$/iu,
             include: [/src/u, /public/u, /configs/u],
             type: 'asset/resource',

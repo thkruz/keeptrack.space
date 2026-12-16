@@ -215,7 +215,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => EarthPresetsPlugin.restoreSavedPreset());
     // Settings writes and page exit are the moments a hand-made change must clear the saved id.
     EventBus.getInstance().on(EventBusEvent.saveSettings, () => EarthPresetsPlugin.forgetPresetIfChanged());
-    window.addEventListener('pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
+    this.scope_.listen(window, 'pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
   }
 
   getContextMenuConfig(): IContextMenuConfig {

@@ -83,6 +83,17 @@ const PRESET_LABEL_KEYS: Record<SwathPresetId, string> = { 'hr-eo': 'presets.hrE
  * opens its settings menu; the layer stays on after the menu closes. Off by default.
  */
 export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContributor {
+  protected override readonly ownedElementIds_ = [
+    'satellite-swath-menu',
+    'satellite-swath-menu-content',
+    'satellite-swath-menu-close-btn',
+    'satellite-swath-menu-form',
+    'swath-preset',
+    'swath-mode',
+    'swath-width-km-row',
+    'swath-width-km',
+  ];
+
   readonly id = 'SatelliteSwath';
   dependencies_ = [];
   isRequireSatelliteSelected = true;

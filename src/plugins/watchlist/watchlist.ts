@@ -88,6 +88,8 @@ export interface UpdateWatchlistParams {
 }
 
 export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable, WatchlistDelegate {
+  protected override readonly ownedElementIds_ = ['top-menu-watchlist-li', 'top-menu-watchlist-btn', 'top-menu-watchlist-btn-icon'];
+
   readonly id = 'WatchlistPlugin';
   dependencies_ = [];
   optionalDependencies_ = ['SatInfoBox'];

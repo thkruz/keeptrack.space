@@ -33,6 +33,8 @@ type T7eKey = Parameters<typeof t7e>[0];
 const l = (key: string): string => t7e(`plugins.DopsPlugin.${key}` as T7eKey);
 
 export class DopsPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
+
   readonly id = 'DopsPlugin';
   dependencies_ = [];
 

@@ -45,6 +45,8 @@ const VALIDATED_FIELDS = ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'pe
 const ELEMENT_FIELDS = ['inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per', 'year', 'day'] as const;
 
 export class EditSat extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['rmb-group-object-menu'];
+
   readonly id = 'EditSat';
   dependencies_ = [];
 

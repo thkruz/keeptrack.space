@@ -8,6 +8,8 @@ import githubPng from '@public/img/icons/github.png';
  * in a new browser tab when clicked.
  */
 export class GithubLinkPlugin extends TopMenuPlugin {
+  protected override readonly ownedElementIds_ = ['GithubLinkPlugin-root', 'GithubLinkPlugin-btn'];
+
   readonly id = 'GithubLinkPlugin';
 
   protected image = githubPng;

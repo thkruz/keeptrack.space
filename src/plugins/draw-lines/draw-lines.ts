@@ -435,7 +435,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
     }
 
     this.isListRefreshPending_ = true;
-    requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
       this.isListRefreshPending_ = false;
       this.refreshActiveList_();
     });

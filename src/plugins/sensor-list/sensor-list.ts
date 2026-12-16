@@ -48,6 +48,8 @@ import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 // TODO: Add a search bar and filter for sensors
 
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
+  protected override readonly ownedElementIds_ = ['sensor-selected-container', 'sensor-selected'];
+
   readonly id = 'SensorListPlugin';
   dependencies_: string[] = ['DateTimeManager'];
   optionalDependencies_ = ['SatInfoBox'];

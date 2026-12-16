@@ -63,6 +63,8 @@ const writeTooltip_ = (id: string, value: string): void => {
 const formatEccentricity_ = (eccentricity: number): string => (eccentricity > 0 && eccentricity < 0.01 ? eccentricity.toPrecision(4) : eccentricity.toFixed(3));
 
 export class SatInfoBoxOrbital extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['orbital-section', 'orbital-section-collapse'];
+
   readonly id = 'SatInfoBoxOrbital';
   dependencies_: string[] = ['SatInfoBox'];
   optionalDependencies_ = [];

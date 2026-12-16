@@ -308,6 +308,7 @@ export class DotsManager {
     return toDisposable(() => {
       if (this.shaderProvider_ === provider) {
         this.shaderProvider_ = null;
+        this.extraBuffers_ = {};
       }
     });
   }

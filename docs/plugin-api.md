@@ -134,7 +134,8 @@ sources, simulation cleaners, share-URL providers, camera mode delegates, shader
 Inside a plugin, register through `this.scope_` (a `PluginScope`): `this.scope_.on(event, cb)`, `once`,
 `listen(target, type, listener, options?)` for DOM listeners, `setTimeout`, `setInterval`, `requestAnimationFrame`, and
 `track(disposableOrFn)` for anything else. Override `protected onDestroy(): void` for teardown the scope cannot see
-(workers, charts, meshes, overlays). The host destroys a plugin by calling `plugin.destroy()`; it runs once (a second
+(workers, charts, meshes, overlays). A plugin that inserts DOM outside its own side menu lists the element ids in
+`protected override readonly ownedElementIds_ = ['my-id']`; `destroy()` removes them (children go with them). The host destroys a plugin by calling `plugin.destroy()`; it runs once (a second
 call does nothing), in this order: close the plugin's menus, `onDestroy()`, dispose the scope, remove every `EventBus`
 listener the plugin registered (registrations made during `init()` or from inside the plugin's own listeners are
 attributed to it even without the scope), remove its bottom icon, side menus, context menu, help and shortcuts, put back

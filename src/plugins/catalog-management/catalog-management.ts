@@ -365,21 +365,21 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
       return;
     }
 
-    document.addEventListener('dragenter', (e: DragEvent) => {
+    this.scope_.listen(document, 'dragenter', (e: DragEvent) => {
       this.onDocDragEnter_(dropzone, e);
     });
 
-    document.addEventListener('dragleave', (e: DragEvent) => {
+    this.scope_.listen(document, 'dragleave', (e: DragEvent) => {
       this.onDocDragLeave_(e);
     });
 
-    document.addEventListener('dragover', (e: DragEvent) => {
+    this.scope_.listen(document, 'dragover', (e: DragEvent) => {
       if (e.dataTransfer?.types.includes('Files')) {
         e.preventDefault();
       }
     });
 
-    document.addEventListener('drop', () => {
+    this.scope_.listen(document, 'drop', () => {
       this.docDragEnterCount_ = 0;
       this.hideDropzone_();
     });

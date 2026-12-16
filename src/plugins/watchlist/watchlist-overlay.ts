@@ -61,6 +61,8 @@ const TIER_LABEL_KEYS: Record<string, string> = {
 const tierLabel = (tier: string): string => tOverlay(TIER_LABEL_KEYS[tier] ?? '');
 
 export class WatchlistOverlay extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['info-overlay-menu', 'info-overlay-content'];
+
   readonly id = 'WatchlistOverlay';
   dependencies_ = ['WatchlistPlugin'];
   private get watchlistPlugin_(): WatchlistPlugin {
@@ -215,9 +217,12 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     });
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, WatchlistOverlay.uiManagerFinal.bind(this));
 
-    window.addEventListener(
+    this.scope_.listen(
+      window,
       'keydown',
-      (evt: KeyboardEvent) => {
+      (event) => {
+        const evt = event as KeyboardEvent;
+
         if (evt.key === 'F2' && evt.shiftKey) {
           const overlay = getEl('info-overlay-menu');
 
@@ -226,7 +231,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
           }
         }
       },
-      true
+      { capture: true }
     );
   }
 

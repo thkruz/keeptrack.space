@@ -91,6 +91,8 @@ const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
 };
 
 export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
+  protected override readonly ownedElementIds_ = ['vcr-container', 'vcr-rewind-btn', 'vcr-play-pause-btn', 'vcr-fast-forward-btn'];
+
   readonly id = 'VcrPlugin';
   dependencies_ = ['TopMenu'];
   optionalDependencies_ = ['ScenarioManagementPlugin'];
@@ -217,8 +219,8 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       status.setAttribute('tabindex', '0');
       status.dataset.vcrToggle = 'true';
     }
-    document.addEventListener('click', (evt) => onVcrDocumentClick(evt));
-    document.addEventListener('keydown', (evt) => onVcrDocumentKeydown(evt));
+    this.scope_.listen(document, 'click', (evt) => onVcrDocumentClick(evt as MouseEvent));
+    this.scope_.listen(document, 'keydown', (evt) => onVcrDocumentKeydown(evt as KeyboardEvent));
   }
 
   verifyTimeControl(): boolean {

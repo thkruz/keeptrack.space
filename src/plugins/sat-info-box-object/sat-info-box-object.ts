@@ -47,6 +47,8 @@ const PAYLOAD_STATUS_KEYS = {
 } as const;
 
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
+  protected override readonly ownedElementIds_ = ['sat-summary', 'object-section', 'object-section-collapse'];
+
   readonly id = 'SatInfoBoxObject';
   dependencies_: string[] = ['SatInfoBox'];
   optionalDependencies_ = [];
@@ -331,8 +333,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   private scheduleObjectData_(obj?: BaseObject): void {
     const revision = ++this.objectDataRevision_;
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
+      this.scope_.requestAnimationFrame(() => {
         if (revision !== this.objectDataRevision_ || !isCurrentSelection(obj)) {
           return;
         }

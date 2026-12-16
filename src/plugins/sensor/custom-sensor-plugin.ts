@@ -58,6 +58,8 @@ import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import './custom-sensor.css';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
+
   readonly id = 'CustomSensorPlugin';
   dependencies_ = [];
 

@@ -124,6 +124,8 @@ export interface FovReasonContext {
 export type FovReasonProvider = (ctx: FovReasonContext) => FovReasonLine[];
 
 export class SatInfoBoxSensor extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['sensor-sat-info', 'sensor-sat-info-collapse', 'sat-range', 'sat-azimuth'];
+
   readonly id = 'SatInfoBoxSensor';
   dependencies_: string[] = ['SatInfoBox'];
   optionalDependencies_ = [];

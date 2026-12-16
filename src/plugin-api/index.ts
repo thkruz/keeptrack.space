@@ -394,6 +394,8 @@ export {
   /** Download an array of row objects as a CSV file. */
   saveCsv,
   saveTable,
+  /** Download a string as a UTF-8 text file, unchanged (STK .e, CCSDS, plain text). */
+  saveText,
   /** Download any value as a JSON/text file. */
   saveVariable,
   /** Download an array of row objects as an .xlsx file. */
@@ -413,6 +415,15 @@ export {
 } from '@app/engine/utils/showLoading';
 /** Side panel slide animations. */
 export { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
+/** STK .e ephemeris writer. */
+export {
+  /** Build the text of an STK .e ephemeris file (EphemerisTimePosVel, or EphemerisTimePos with `positionOnly`). */
+  formatStkEphemeris,
+  /** Format a date as an STK epoch string ("DD Mon YYYY HH:MM:SS.sss", UTC). */
+  formatStkEpoch,
+  type StkEphemerisExportOptions,
+  type StkEphemerisRow,
+} from '@app/engine/utils/stk-ephemeris-format';
 export { extractTarEntry } from '@app/engine/utils/tar';
 /** Submit a form element. */
 export { triggerSubmit } from '@app/engine/utils/trigger-submit';

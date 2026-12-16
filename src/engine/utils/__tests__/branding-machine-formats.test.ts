@@ -1,5 +1,5 @@
 import { BRAND_COMMENT, brandJsonMeta, withBrandComment } from '@app/engine/utils/branding';
-import { formatStkEphemeris } from '@app/plugins/catalog-management/catalog-management-export';
+import { formatStkEphemeris } from '@app/engine/utils/stk-ephemeris-format';
 import { createWatermarkedStream } from '@app/plugins/screen-recorder/recording-watermark';
 import { parseFilterConfig, serializeFilterConfig } from '@app/plugins-pro/find-sat/filter-types';
 import { parseEphemeris } from '@app/plugins-pro/shared/stk/stk-ephemeris-parser';

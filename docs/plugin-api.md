@@ -116,7 +116,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **DOM/UI:** `getEl`, `html`, `showLoading`, `hideLoading`, `initMaterialSelects`, `buildSideMenuTabsHtml`,
 `initSideMenuTabs`, `SideMenuTabDef`, `openColorbox`, `closeColorbox`.
 
-**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`, `createBrandedCsvBlob`.
+**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `saveText` (a string saved as a UTF-8 text file, unchanged), `copyTsvToClipboard`, `createBrandedCsvBlob`. STK `.e` ephemeris writer: `formatStkEphemeris(rows, options)`, `formatStkEpoch(date)`, `StkEphemerisRow`, `StkEphemerisExportOptions`.
 
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
 `SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,

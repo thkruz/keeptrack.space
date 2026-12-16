@@ -71,7 +71,8 @@ These members of `keepTrackApi` are stable:
 - Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`, `events`, `methods`
 - `getPlugin(PluginClass)` for your own plugin class, and `checkIfLoaded(id)` (true when a plugin with that id is
   loaded)
-- File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`
+- File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `saveText`, `copyTsvToClipboard`
+- STK `.e` writer: `formatStkEphemeris`, `formatStkEpoch`, `StkEphemerisRow`, `StkEphemerisExportOptions` (Stable, 2.0.0)
 - The manager getters listed in the next section
 
 ### Manager operations you may rely on

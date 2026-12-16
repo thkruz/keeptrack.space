@@ -158,6 +158,8 @@ SolarBody value
 SoundNames value
 StaticObjectEntry type
 StatusBarTone type
+StkEphemerisExportOptions type
+StkEphemerisRow type
 TOP_NAV_WRAPPER_ID value
 TOP_RIGHT_NAV_ID value
 TOP_SEARCH_RESULT_ID value
@@ -229,6 +231,8 @@ formatCatalogAge value
 formatCatalogSourceName value
 formatGpAge value
 formatLocaleNumber value
+formatStkEphemeris value
+formatStkEpoch value
 fuzzyMatchIndices value
 fuzzyScore value
 getActiveCameraMode value
@@ -336,6 +340,7 @@ saveCameraState value
 saveCsv value
 saveSettings value
 saveTable value
+saveText value
 saveVariable value
 saveXlsx value
 searchForIds value

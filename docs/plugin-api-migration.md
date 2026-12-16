@@ -185,6 +185,7 @@ one is available and what it throws.
 | `SensorMath.getTearr(sat, sensors, date)` | `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis` (one sensor; reads no selection) |
 | `sensorGroups` | `await fetchSensorGroups()` from `@keeptrack/plugin-api/catalog` |
 | `ReturnType<typeof keepTrackApi.getDotsManager>` / `getOrbitManager>` as a type | `DotsService` / `OrbitService` from `@keeptrack/plugin-api/rendering` (type-only) |
+| `import { downloadText, formatStkEphemeris } from '@app/plugins/catalog-management/catalog-management-export'` | `saveText(content, filename)` and `formatStkEphemeris(rows, options)` from `@keeptrack/plugin-api` |
 | `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
 
 ## keepTrackApi getters

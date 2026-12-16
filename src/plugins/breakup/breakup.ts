@@ -32,6 +32,7 @@ import streamPng from '@public/img/icons/stream.png';
 import { BaseObject, Satellite } from 'ootk';
 import {
   BREAKUP_PRESETS,
+  type BreakupPreset,
   BreakupRawForm,
   BreakupVariationParams,
   computeDispersionStats,
@@ -48,7 +49,7 @@ import {
   parseBreakupParams,
   type SerializedBreakup,
 } from './breakup-core';
-import { type BreakupRunResult, clearBreakupPieces, runBreakup } from './breakup-runner';
+import { type BreakupRunOptions, type BreakupRunResult, clearBreakupPieces, DEFAULT_IMPACT_TRANSFER_FRACTION, type KineticImpact, runBreakup } from './breakup-runner';
 import './breakup.css';
 
 /** The slice of a saved scenario Breakup owns. */
@@ -86,6 +87,31 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
   private static readonly DEFAULT_START_NUM = 90000;
 
   lastBreakupParams: BreakupParams | null = null;
+
+  /** Public API (read-only): the breakup presets offered in the menu. */
+  readonly breakupPresets: readonly BreakupPreset[] = BREAKUP_PRESETS;
+  /** Public API (read-only): the preset selected by default. */
+  readonly defaultBreakupPresetId: string = DEFAULT_BREAKUP_PRESET;
+  /** Public API (read-only): the share of an impactor's momentum given to the debris cloud by default. */
+  readonly defaultImpactTransferFraction: number = DEFAULT_IMPACT_TRANSFER_FRACTION;
+
+  /** Public API (read-only): one preset by id, or null. */
+  getBreakupPreset(id: string): BreakupPreset | null {
+    return getBreakupPreset(id);
+  }
+
+  /** Public API (read-only): validate raw form values into breakup parameters. */
+  parseBreakupParams(raw: BreakupRawForm, defaultStartNum: number): { params: BreakupVariationParams; startNumWasInvalid: boolean } {
+    return parseBreakupParams(raw, defaultStartNum);
+  }
+
+  /**
+   * Public API (command): break `sat` up at `epoch` into analyst-slot debris, optionally biased by a kinetic
+   * impact. Remove the pieces later with `releaseAnalystSlots(result.createdIds)`.
+   */
+  runBreakup(sat: Satellite, params: BreakupVariationParams, epoch: Date, impact?: KineticImpact, options?: BreakupRunOptions): BreakupRunResult {
+    return runBreakup(sat, params, epoch, impact, options);
+  }
 
   readonly scenarioKeys = ['breakups'] as const;
 
@@ -834,5 +860,11 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     const { params, startNumWasInvalid } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
 
     return { satId, ...params, startNumWasInvalid };
+  }
+}
+
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    Breakup: Breakup;
   }
 }

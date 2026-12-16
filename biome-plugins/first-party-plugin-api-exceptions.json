@@ -464,16 +464,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor-menu.ts",
-      "pattern": "^(?:@app/plugins/breakup/breakup-core)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
-      "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
-      "pattern": "^(?:@app/plugins/breakup/breakup-core|@app/plugins/breakup/breakup-runner)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"

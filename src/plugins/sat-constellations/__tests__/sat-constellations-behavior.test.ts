@@ -91,7 +91,7 @@ describe('SatConstellations behavior', () => {
     expect(() => p().constellationMenuClick_('not-a-real-group')).toThrow(/unknown group/iu);
   });
 
-  it('onDownload exports the selected group as CSV', () => {
+  it('onDownload exports the selected group as CSV', async () => {
     const csvSpy = vi.spyOn(CatalogExporter, 'exportTle2Csv').mockImplementation(() => undefined);
 
     gm.groupList.starlink = { ids: [0] };
@@ -99,7 +99,7 @@ describe('SatConstellations behavior', () => {
 
     plugin.onDownload();
 
-    expect(csvSpy).toHaveBeenCalled();
+    await vi.waitFor(() => expect(csvSpy).toHaveBeenCalledWith([ServiceLocator.getCatalogManager().getSat(0)], true));
   });
 
   it('onDownload is a no-op with no selected group', () => {

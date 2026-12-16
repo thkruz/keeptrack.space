@@ -24,9 +24,11 @@ import {
   syncMaterialSelect,
   ToastMsgType,
   t7e,
+  toast,
   UtilityGroup,
   updateDisplaySettings,
 } from '@keeptrack/plugin-api';
+import { clearSwath, getSwathTargetId, refreshSwath, setSwathParams, setSwathTarget } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -179,7 +181,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           set: (next) => {
             updateDisplaySettings({ isDrawSwathFieldOfRegard: next });
             saveSettings();
-            keepTrackApi.getScene()?.swathFactory?.refresh();
+            refreshSwath();
           },
         },
       ],
@@ -234,7 +236,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       const sat = this.getSelectedSatellite_();
 
       if (sat) {
-        keepTrackApi.getScene().swathFactory.setParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+        setSwathParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
       }
     }
     const swathSat = settingsManager.isDrawSwath ? this.getSelectedSatellite_() : null;
@@ -291,7 +293,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     updateDisplaySettings({ isDrawSwath: true });
     this.loadSettingsFor_(sat);
-    keepTrackApi.getScene().swathFactory.setTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+    setSwathTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
     this.openSettingsMenu();
   }
 
@@ -303,7 +305,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
 
   private stopLayer_(): void {
     updateDisplaySettings({ isDrawSwath: false });
-    keepTrackApi.getScene()?.swathFactory?.clear();
+    clearSwath();
   }
 
   private onSelectSatData_(obj: BaseObject | null): void {
@@ -312,17 +314,15 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     }
     if (!(obj instanceof Satellite)) {
       // A missile or ground object: nothing to image from, but keep the toggle for the next satellite.
-      keepTrackApi.getScene().swathFactory.setTarget(-1, null);
+      setSwathTarget(-1, null);
 
       return;
     }
-    const factory = keepTrackApi.getScene().swathFactory;
-
-    if (factory.targetId === obj.id) {
+    if (getSwathTargetId() === obj.id) {
       return;
     }
     this.loadSettingsFor_(obj);
-    factory.setTarget(obj.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(obj)));
+    setSwathTarget(obj.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(obj)));
   }
 
   private getSelectedSatellite_(): Satellite | null {
@@ -475,7 +475,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
 
     if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
-      keepTrackApi.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
+      toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
 
       return fallback;
     }
@@ -505,7 +505,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     if (next.swathKm === prev.swathKm || !isSwathBeyondHorizon(next, alt)) {
       return;
     }
-    keepTrackApi.getUiManager().toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
+    toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
     next.swathKm = prev.swathKm;
   }
 

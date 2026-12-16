@@ -1,8 +1,14 @@
 /**
- * First-party-only setting commands (account, security, debug). Exported from `@keeptrack/plugin-api/internal`, not
+ * First-party-only commands: settings (account, security, debug) and the graphics hooks below. Exported from `@keeptrack/plugin-api/internal`, not
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import type { Scene } from '@app/engine/core/scene';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import type { SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
+import type { Mesh } from '@app/engine/rendering/mesh';
+import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { settingsManager } from '@app/settings/settings';
 
 /** Turn the login-gate bypass on or off for this session (the user-account cheat code). */
@@ -27,4 +33,198 @@ export function setDebugMobilePicking(isOn: boolean): void {
     throw new TypeError('setDebugMobilePicking: expected a boolean');
   }
   settingsManager.debugMobilePicking = isOn;
+}
+
+/*
+ * First-party graphics hooks (earth shader, cloud layer, scenery target, graphics timing, swath). Built-in and Pro
+ * graphics plugins install engine hooks through these instead of reaching into the scene. Not part of the community
+ * contract: they follow the engine's draw code and can change in any release.
+ *
+ * Availability: every function tolerates a missing scene (an embed page before load, a unit test). Setters return
+ * false and do nothing, queries return the neutral value, actions are no-ops. None allocates per call, so the
+ * queries are safe in per-frame code.
+ */
+
+/** Vertex and fragment shader for the atmosphere shell plus the draw hook that binds its extra uniforms (null: none). */
+export interface EarthAtmosphereProgram {
+  readonly vertexShader: string;
+  readonly fragmentShader: string;
+  readonly hook: EarthAtmosphereRenderHook | null;
+}
+
+/** The earth surface pieces the high-quality graphics controller swaps: stock shaders (read) and the surface mesh. */
+export interface EarthSurfaceHandle {
+  readonly shaders: { readonly surfaceVert: string; readonly surfaceFrag: string };
+  surfaceMesh: Mesh;
+}
+
+export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
+
+const scene_ = (): Scene | null => ServiceLocator.getScene() ?? null;
+const earth_ = (): Earth | null => scene_()?.earth ?? null;
+
+/** True once the scene and its earth exist (graphics plugins install their hooks from then on). */
+export function isEarthReady(): boolean {
+  return earth_() !== null;
+}
+
+/**
+ * Install an atmosphere program and build the shell with it. `rebuild: true` replaces an existing shell (a tier
+ * change); otherwise the shell is built once, when the GL context and shaders are both ready. False before the
+ * earth exists.
+ */
+export function setEarthAtmosphere(program: EarthAtmosphereProgram, options: { readonly rebuild: boolean }): boolean {
+  if (typeof program?.vertexShader !== 'string' || program.vertexShader.length === 0 || typeof program.fragmentShader !== 'string' || program.fragmentShader.length === 0) {
+    throw new TypeError('setEarthAtmosphere: vertexShader and fragmentShader must be non-empty strings');
+  }
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  earth.atmosphereHook = program.hook;
+  earth.shaders.atmosphereVert = program.vertexShader;
+  earth.shaders.atmosphereFrag = program.fragmentShader;
+  if (options.rebuild && earth.atmosphereMesh) {
+    earth.rebuildAtmosphereMesh();
+  } else {
+    earth.buildAtmosphereMesh();
+  }
+
+  return true;
+}
+
+/** Fill the earth's single cloud layer slot (null clears it). False before the earth exists. */
+export function setEarthCloudLayerHook(hook: EarthCloudLayerHook | null): boolean {
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  earth.cloudLayerHook = hook;
+
+  return true;
+}
+
+/** Install (or clear) the scenery target hook (HDR resolve). False before the scene exists. */
+export function setSceneryTargetHook(hook: SceneryTargetHook | null): boolean {
+  const scene = scene_();
+
+  if (!scene) {
+    return false;
+  }
+  scene.setSceneryTargetHook(hook);
+
+  return true;
+}
+
+/** False once the engine gave up on the scenery target (no float format, incomplete framebuffer); true before it exists. */
+export function isSceneryTargetUsable(): boolean {
+  return scene_()?.sceneryTarget?.isUsable ?? true;
+}
+
+/** The main view's WebGL2 context, or null before the renderer exists. */
+export function getMainGlContext(): WebGL2RenderingContext | null {
+  return ServiceLocator.getRenderer()?.gl ?? null;
+}
+
+let surfaceEarth_: Earth | null = null;
+let surfaceHandle_: EarthSurfaceHandle | null = null;
+
+/** Live handle on the earth surface (same object for the same earth), or null before the earth exists. */
+export function getEarthSurface(): EarthSurfaceHandle | null {
+  const earth = earth_();
+
+  if (!earth) {
+    return null;
+  }
+  if (surfaceEarth_ !== earth || !surfaceHandle_) {
+    surfaceEarth_ = earth;
+    surfaceHandle_ = {
+      get shaders() {
+        return earth.shaders;
+      },
+      get surfaceMesh() {
+        return earth.surfaceMesh;
+      },
+      set surfaceMesh(mesh: Mesh) {
+        earth.surfaceMesh = mesh;
+      },
+    };
+  }
+
+  return surfaceHandle_;
+}
+
+/** Rebuild the earth from the current graphics settings (textures, style). No-op before the earth exists. */
+export function reinitEarth(): void {
+  earth_()?.init();
+}
+
+/** Rebuild the skybox from the current graphics settings. No-op before the scene or renderer exists. */
+export function reinitSkybox(): void {
+  const skybox = scene_()?.skybox;
+  const gl = getMainGlContext();
+
+  if (skybox && gl) {
+    skybox.init(gl);
+  }
+}
+
+/** Reset the frame-time history the performance readout averages (after a quality change). */
+export function resetFrameTimeHistory(): void {
+  const scene = scene_();
+
+  if (scene) {
+    scene.drawTimeArray = Array(150).fill(16);
+  }
+}
+
+/** True when the earth texture of `kind` at `quality` has been downloaded (false before the earth exists). */
+export function isEarthTextureLoaded(kind: EarthTextureKind, quality: string): boolean {
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  const textures: Record<EarthTextureKind, Record<string, unknown>> = {
+    day: earth.textureDay,
+    night: earth.textureNight,
+    spec: earth.textureSpec,
+    bump: earth.textureBump,
+  };
+
+  return !!textures[kind]?.[quality];
+}
+
+/** True when the Milky Way texture at `quality` has been downloaded (false before the skybox exists). */
+export function isMilkyWayTextureLoaded(quality: string): boolean {
+  const textures = scene_()?.skybox?.textureMilkyWay as Record<string, unknown> | undefined;
+
+  return !!textures?.[quality];
+}
+
+/** Id of the satellite the swath layer follows, -1 when it is off or before the scene exists. */
+export function getSwathTargetId(): number {
+  return scene_()?.swathFactory?.targetId ?? -1;
+}
+
+/** Start (or move) the swath layer to a satellite; id -1 or null params stops it. */
+export function setSwathTarget(id: number, params: SwathParams | null): void {
+  scene_()?.swathFactory?.setTarget(id, params);
+}
+
+/** Change the swath drawing parameters for the current target. */
+export function setSwathParams(params: SwathParams): void {
+  scene_()?.swathFactory?.setParams(params);
+}
+
+/** Rebuild the swath after a global display flag changed. */
+export function refreshSwath(): void {
+  scene_()?.swathFactory?.refresh();
+}
+
+/** Stop the swath layer and drop its geometry. */
+export function clearSwath(): void {
+  scene_()?.swathFactory?.clear();
 }

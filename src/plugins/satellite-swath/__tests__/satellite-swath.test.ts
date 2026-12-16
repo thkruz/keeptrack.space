@@ -236,7 +236,7 @@ describe('SatelliteSwath behaviour', () => {
     input.value = '4999';
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining(maxSwathWidthKm(meanAlt).toFixed(0)), expect.anything());
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining(maxSwathWidthKm(meanAlt).toFixed(0)), expect.anything(), false, undefined);
     expect(plugin.settings.swathKm).toBe(before);
   });
 

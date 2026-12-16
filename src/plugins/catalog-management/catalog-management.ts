@@ -22,13 +22,12 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import {
   buildSideMenuTabsHtml,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  exportCatalog,
   FocusTarget,
   GetSatType,
   getEl,
@@ -444,18 +443,16 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
   }
 
   private initExportHandlers_(): void {
-    const objData = keepTrackApi.getCatalogManager().objectCache;
-
     getEl('de-export-tle')?.addEventListener('click', () => {
-      this.exportTle_(objData);
+      this.exportTle_();
     });
 
     getEl('de-export-csv')?.addEventListener('click', () => {
-      CatalogExporter.exportTle2Csv(objData);
+      CatalogManagementPlugin.runExport_(exportCatalog('tle-csv'));
     });
 
     getEl('de-export-tce')?.addEventListener('click', () => {
-      CatalogExporter.exportTce(objData);
+      CatalogManagementPlugin.runExport_(exportCatalog('tce'));
     });
 
     getEl('de-export-fov')?.addEventListener('click', () => {
@@ -465,7 +462,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
 
         return;
       }
-      CatalogExporter.exportSatInFov2Csv(objData);
+      CatalogManagementPlugin.runExport_(exportCatalog('fov-csv'));
     });
 
     getEl('de-ephemeris-form')?.addEventListener('submit', (e: Event) => {
@@ -479,13 +476,17 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * Source: "official" drops analyst satellites, "keeptrack" keeps everything.
    * Format: "3" prepends the satellite name line, "2" is the bare element set.
    */
-  private exportTle_(objData: BaseObject[]): void {
+  /** Report an export that failed after the click (the exporter loads on first use). */
+  private static runExport_(pending: Promise<void>): void {
+    pending.catch((error: unknown) => errorManagerInstance.warn(`Catalog export failed: ${error instanceof Error ? error.message : String(error)}`));
+  }
+
+  private exportTle_(): void {
     const source = (getEl('de-tle-source') as HTMLSelectElement | null)?.value ?? 'official';
     const format = (getEl('de-tle-format') as HTMLSelectElement | null)?.value ?? '3';
     const numberOfLines = format === '2' ? 2 : 3;
-    const isDeleteAnalysts = source !== 'keeptrack';
 
-    CatalogExporter.exportTle2Txt(objData, numberOfLines, isDeleteAnalysts);
+    CatalogManagementPlugin.runExport_(exportCatalog('tle-txt', undefined, { linesPerObject: numberOfLines, includeAnalysts: source === 'keeptrack' }));
   }
 
   // =========================================================================

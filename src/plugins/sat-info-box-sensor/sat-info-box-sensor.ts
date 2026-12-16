@@ -18,6 +18,7 @@ import {
   keepTrackApi,
   requestIdleWrite,
   SatSelection,
+  setCurrentTearr,
   showEl,
   type TimeView,
   ToastMsgType,
@@ -401,14 +402,15 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
       const currentTearr = SatInfoBoxSensor.buildSatelliteTearr_(obj, timeManagerInstance);
 
-      keepTrackApi.getSensorManager().currentTEARR = currentTearr;
+      setCurrentTearr(currentTearr);
     } else if (obj instanceof OemSatellite) {
       const currentTearr = SatInfoBoxSensor.buildOemTearr_(obj, timeManagerInstance);
 
-      keepTrackApi.getSensorManager().currentTEARR = currentTearr;
+      setCurrentTearr(currentTearr);
     } else {
       // Is Missile
-      keepTrackApi.getSensorManager().currentTEARR = missileManager.getMissileTEARR(obj as MissileObject);
+      // getMissileTEARR publishes the readout itself.
+      missileManager.getMissileTEARR(obj as MissileObject);
     }
 
     return true;

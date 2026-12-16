@@ -261,18 +261,38 @@ export interface CatalogExportOptions {
 }
 
 /**
- * Download `objects` as a file in `format` (the browser's save dialog). `fov-csv` lists the objects in the current
- * sensor's field of view; the others write the objects' element sets. Input errors throw synchronously; the
- * exporter module loads on first use, so the returned promise settles once the file has been handed to the browser.
+ * Download catalog objects as a file in `format` (the browser's save dialog). `ids` are catalog indices, written in
+ * the order given; leave it out to write the whole catalog. `fov-csv` lists the objects in the current sensor's field
+ * of view; the others write the objects' element sets.
+ *
+ * Input errors throw synchronously: an unknown format (`RangeError`), `ids` that is not an array (`TypeError`), an id
+ * with no catalog object (`RangeError`), no catalog yet ({@link PluginApiUnavailableError}). The exporter module loads
+ * on first use, so the returned promise settles once the file has been handed to the browser.
  */
-export function exportCatalog(format: CatalogExportFormat, objects: readonly BaseObject[], options: CatalogExportOptions = {}): Promise<void> {
+export function exportCatalog(format: CatalogExportFormat, ids?: readonly number[], options: CatalogExportOptions = {}): Promise<void> {
   if (!EXPORT_FORMATS_.has(format)) {
     throw new RangeError(`exportCatalog: unknown format ${String(format)}`);
   }
-  if (!Array.isArray(objects)) {
-    throw new TypeError('exportCatalog: objects must be an array');
+  if (ids !== undefined && !Array.isArray(ids)) {
+    throw new TypeError('exportCatalog: ids must be an array of catalog indices or left out');
   }
-  const list = objects as BaseObject[];
+  const catalogManager = catalog_('exportCatalog');
+  let list: BaseObject[];
+
+  if (ids === undefined) {
+    list = catalogManager.objectCache;
+  } else {
+    list = ids.map((id) => {
+      checkId_('exportCatalog', id);
+      const obj = catalogManager.objectCache[id];
+
+      if (!obj) {
+        throw new RangeError(`exportCatalog: no catalog object at id ${id}`);
+      }
+
+      return obj;
+    });
+  }
   const isDeleteAnalysts = !(options.includeAnalysts ?? false);
 
   return import('@app/app/data/catalog-exporter').then(({ CatalogExporter }) => {

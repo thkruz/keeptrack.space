@@ -1,0 +1,32 @@
+/**
+ * Compile-time contract of the dots and orbit service types (Plugin API 2.0, A10). Checked by `npm run typecheck`;
+ * never executed. The types name only the members plugins use; the manager classes stay internal.
+ */
+import { keepTrackApi } from '@keeptrack/plugin-api';
+import type { DotsService, OrbitService } from '@keeptrack/plugin-api/rendering';
+// @ts-expect-error -- the DotsManager class is internal
+import { DotsManager } from '@keeptrack/plugin-api/rendering';
+// @ts-expect-error -- the OrbitManager class is internal
+import { OrbitManager } from '@keeptrack/plugin-api/rendering';
+
+// The getters' results satisfy the service types, so a plugin can annotate a parameter with them.
+const dots: DotsService = keepTrackApi.getDotsManager();
+const orbits: OrbitService = keepTrackApi.getOrbitManager();
+
+export const positions: Float32Array = dots.positionData;
+export const inView: Int8Array = dots.inViewData;
+export const position = dots.getCurrentPosition(0);
+
+orbits.updateOrbitBuffer(0);
+orbits.drawOrbitsSettingChanged();
+orbits.setSelectOrbit(0);
+orbits.clearSelectOrbit();
+
+// @ts-expect-error -- the service types do not replace the buffers
+dots.positionData = new Float32Array(3);
+// @ts-expect-error -- the orbit worker manager is not part of the service type
+export const worker = orbits.orbitThreadMgr;
+// @ts-expect-error -- picking debug flags are not part of the service type
+export const picking = dots.debugShowPicking;
+
+export const unused = [DotsManager, OrbitManager];

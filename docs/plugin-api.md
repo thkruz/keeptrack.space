@@ -190,6 +190,47 @@ There is no generic setter. `test/type-tests/plugin-api/read-only-managers.ts` (
 write compiles, and `node scripts/check-plugin-api-boundary.mjs` fails on a deep import of the manager modules or on
 plugin code that uses the `settingsManager` global instead of the facade import.
 
+## Catalog, colour scheme, capture and readout commands
+
+Plugin API 2.0.0 adds command functions for the manager writes plugins used to make directly, and replacements for
+deprecated helpers. "Availability" says what happens when the host service is not there yet (an embed page before
+load, a unit test without the app). `PluginApiUnavailableError` is exported from `@keeptrack/plugin-api`; call these
+functions from `init()` hooks, event handlers and menu actions, never at module load.
+
+| Function | Import from | Availability | Errors and notes |
+| --- | --- | --- | --- |
+| `getNextAnalystSlot(range?)` | `@keeptrack/plugin-api` | Needs the catalog; throws `PluginApiUnavailableError` before it loads | Returns `null` when every slot is in use. Reserves nothing |
+| `addAnalystObject(init)` | `@keeptrack/plugin-api` | Same | Returns `null` when the elements do not propagate. Throws on a TLE line that is not 69 characters or a bad id |
+| `replaceCatalogObject(id, next, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for a bad slot, `TypeError` for `next.id !== id`. Returns a `Disposable` that puts the old object back |
+| `seedCatalogPositions(ids)` | `@keeptrack/plugin-api` | Same | One colour refresh per call |
+| `notifyCatalogChanged()` | `@keeptrack/plugin-api` | Same | One colour refresh per call; call once after a batch |
+| `replaceStaticObjects(remove, add?)` | `@keeptrack/plugin-api` | Same | Call before the catalog is built (`beforeFilterTLEDatabase`). Returns a `Disposable` |
+| `exportCatalog(format, ids?, options?)` | `@keeptrack/plugin-api` | Same | `ids` are catalog indices; leave them out for the whole catalog. Input errors throw synchronously (`RangeError`, `TypeError`); the promise settles when the file is handed to the browser |
+| `registerColorScheme(id, scheme)` | `@keeptrack/plugin-api` | Needs the colour scheme manager; throws `PluginApiUnavailableError` before it exists | `RangeError` for an id in use. Returns a `Disposable` |
+| `applyColorScheme(scheme, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for an unknown id. Emits `colorSchemeLayerChange` once |
+| `setGroupColoring(useGroup, options?)` | `@keeptrack/plugin-api` | Same | Recomputes the colour buffers once unless `recalculate: false` |
+| `setColorThemeEntry(key, color, options?)` | `@keeptrack/plugin-api` | Same | Does not recolour; follow with `refreshColors(true)` after a batch |
+| `setObjectTypeFlag(flag, visible)` | `@keeptrack/plugin-api` | Same | Throws for an unknown flag or a non-boolean value |
+| `refreshColors(force?)` | `@keeptrack/plugin-api` | Same | |
+| `hideTransparentObjects()` | `@keeptrack/plugin-api` | Needs the orbit manager; throws `PluginApiUnavailableError` before it exists | Returns a `Disposable` that restores the transparent colour |
+| `prepareMainViewCapture()` | `@keeptrack/plugin-api` | Needs the renderer, scene and dots manager; throws `PluginApiUnavailableError` before the app has started | Returns a `MainViewCapture` handle (`begin`, `restoreCanvasSize`, `dispose`) |
+| `getCurrentTearr()` | `@keeptrack/plugin-api` | Returns `null` before the sensor manager exists | A frozen copy of the readout the sensor info box shows |
+| `setCurrentTearr(tearr)` | `@keeptrack/plugin-api` | Returns `false`, and stores nothing, before the sensor manager exists | `TypeError` for a bad `time`, `az`, `el` or `rng`. Stores a copy; emits no event |
+| `computeTearr(sat, sensor, date?)` | `@keeptrack/plugin-api/analysis` | Always available. `date` defaults to the simulation clock, or now before the clock exists | Pure: reads no selection, writes nothing. `TypeError` for a missing satellite or sensor, `RangeError` for an invalid date. Look angles are `null` when the object cannot be propagated |
+| `fetchSensorGroups()` | `@keeptrack/plugin-api/catalog` | Always available; needs the network | Falls back to the built-in list when the API returns none. Rejects when the request fails |
+
+`@keeptrack/plugin-api/rendering` also exports two type-only views, `DotsService` (`positionData`, `inViewData`,
+`inSunData`, `getCurrentPosition`) and `OrbitService` (the orbit line operations), for annotating a parameter that
+receives `keepTrackApi.getDotsManager()` or `getOrbitManager()`. They have no run-time value; the manager classes stay
+internal (`test/type-tests/plugin-api/dots-orbit-services.ts` checks both).
+
+First-party plugins that install engine hooks (atmosphere, clouds, high-quality surface, graphics quality and the
+satellite swath) use the graphics commands in `@keeptrack/plugin-api/internal` (`setEarthAtmosphere`,
+`setEarthCloudLayerHook`, `setSceneryTargetHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
+`reinitSkybox`, `resetFrameTimeHistory`, the texture checks and the swath commands). They tolerate a missing scene:
+setters return `false`, queries return neutral values and actions do nothing. They are not part of the public
+contract.
+
 ## Versioning
 
 `PLUGIN_API_VERSION` is semver (currently `2.0.0`), separate from the app version. Version 2.0.0 is the first release of this
@@ -292,9 +333,8 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
-- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
-- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
-- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.

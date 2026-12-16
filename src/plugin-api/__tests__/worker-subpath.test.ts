@@ -155,9 +155,15 @@ describe('@keeptrack/plugin-api/worker', () => {
     expect(typeof window).toBe('undefined');
   });
 
-  it('imports in a node environment and exports the worker-side helpers', async () => {
-    const api = await import('@keeptrack/plugin-api/worker');
+  // The first import of the subpath loads the whole in-tree ootk barrel (about 3 to 5 s alone, more under load).
+  // That one-time module load is not what the test asserts, so it runs in a hook and the test measures only the checks.
+  let api: typeof import('@keeptrack/plugin-api/worker');
 
+  beforeAll(async () => {
+    api = await import('@keeptrack/plugin-api/worker');
+  });
+
+  it('imports in a node environment and exports the worker-side helpers', () => {
     for (const name of [
       'jday',
       'DetailedSensor',

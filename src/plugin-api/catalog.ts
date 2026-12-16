@@ -30,7 +30,7 @@ export { ownerCodeMap } from '@app/app/data/catalogs/owner-codes';
 /** Unwrap an API detail reply. */
 export { unwrapApiDetail } from '@app/app/data/catalogs/sat-detail-service';
 /** Sensor group tables. */
-export { getSensorGroupHeader, getSensorGroupTopLinkName, type SensorGroup, sensorGroups } from '@app/app/data/catalogs/sensor-groups';
+export { fetchSensorGroups, getSensorGroupHeader, getSensorGroupTopLinkName, type SensorGroup, sensorGroups } from '@app/app/data/catalogs/sensor-groups';
 export { sensors } from '@app/app/data/catalogs/sensors';
 export { stars } from '@app/app/data/catalogs/stars';
 export { fetchJson } from '@app/app/data/fetch-json';

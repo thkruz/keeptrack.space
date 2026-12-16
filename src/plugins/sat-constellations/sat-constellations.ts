@@ -1,9 +1,9 @@
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import {
   EventBus,
   EventBusEvent,
+  errorManagerInstance,
   escapeHtml,
+  exportCatalog,
   getEl,
   html,
   type IBottomIconConfig,
@@ -171,9 +171,10 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const sats = group.ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
+    // Satellites only (the group can hold other objects), in the group's order.
+    const satIds = group.ids.filter((id: number) => !!catalogManagerInstance.getSat(id));
 
-    CatalogExporter.exportTle2Csv(sats);
+    exportCatalog('tle-csv', satIds).catch((error: unknown) => errorManagerInstance.warn(`Constellation export failed: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────

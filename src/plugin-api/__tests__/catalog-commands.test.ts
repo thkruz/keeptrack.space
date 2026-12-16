@@ -14,6 +14,15 @@ import {
   seedCatalogPositions,
 } from '../catalog-commands';
 
+const exporter_ = vi.hoisted(() => ({
+  exportTle2Csv: vi.fn(),
+  exportTle2Txt: vi.fn(),
+  exportTce: vi.fn(),
+  exportSatInFov2Csv: vi.fn(),
+}));
+
+vi.mock('@app/app/data/catalog-exporter', () => ({ CatalogExporter: exporter_ }));
+
 describe('catalog commands', () => {
   beforeEach(() => {
     setupStandardEnvironment();
@@ -151,5 +160,31 @@ describe('catalog commands', () => {
   it('exportCatalog rejects an unknown format', () => {
     expect(() => exportCatalog('xml' as never, [])).toThrow(RangeError);
     expect(() => exportCatalog('tce', null as never)).toThrow(TypeError);
+  });
+
+  it('exportCatalog without ids writes the whole catalog, analysts dropped by default', async () => {
+    const cm = ServiceLocator.getCatalogManager();
+
+    await exportCatalog('tle-csv');
+    expect(exporter_.exportTle2Csv).toHaveBeenCalledWith(cm.objectCache, true);
+    await exportCatalog('tle-txt', undefined, { linesPerObject: 3, includeAnalysts: true });
+    expect(exporter_.exportTle2Txt).toHaveBeenCalledWith(cm.objectCache, 3, false);
+  });
+
+  it('exportCatalog resolves ids to catalog objects in the order given', async () => {
+    const cm = ServiceLocator.getCatalogManager();
+
+    await exportCatalog('tce', [1, 0]);
+    expect(exporter_.exportTce).toHaveBeenCalledWith([cm.getObject(1), cm.getObject(0)], true);
+  });
+
+  it('exportCatalog rejects ids that are not in the catalog, synchronously', () => {
+    expect(() => exportCatalog('tle-csv', [-1])).toThrow(RangeError);
+    expect(() => exportCatalog('tle-csv', [9_999_999])).toThrow(RangeError);
+  });
+
+  it('exportCatalog throws PluginApiUnavailableError without a catalog', () => {
+    vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValueOnce(null as never);
+    expect(() => exportCatalog('tle-csv')).toThrow(PluginApiUnavailableError);
   });
 });

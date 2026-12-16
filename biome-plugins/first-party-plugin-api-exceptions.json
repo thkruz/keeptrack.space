@@ -278,16 +278,6 @@
       "reason": "The plugin manager lists the manifest; exporting it from the facade would make the facade depend on every plugin"
     },
     {
-      "file": "src/plugins/catalog-management/catalog-management.ts",
-      "pattern": "^@app/app/data/catalog-exporter$",
-      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
-    },
-    {
-      "file": "src/plugins/sat-constellations/sat-constellations.ts",
-      "pattern": "^@app/app/data/catalog-exporter$",
-      "reason": "CatalogExporter through the /catalog facade makes catalog-exporter part of a module cycle in tests (file-saver mocks stop applying); direct import of a self-contained export class"
-    },
-    {
       "file": "src/plugins-pro/access-timeline/access-timeline-calculator.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -818,6 +808,40 @@
         "reason": "First-party command: debug-only mobile picking toggle, owned by the debug feature."
       },
       {
+        "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
+        "symbols": [
+          "EarthAtmosphereProgram",
+          "isEarthReady",
+          "setEarthAtmosphere"
+        ],
+        "reason": "First-party graphics hook: the atmosphere plugin installs the earth atmosphere shaders and draw hook; engine shader internals, not community API."
+      },
+      {
+        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "symbols": [
+          "EarthTextureKind",
+          "isEarthReady",
+          "isEarthTextureLoaded",
+          "isMilkyWayTextureLoaded",
+          "reinitEarth",
+          "reinitSkybox",
+          "resetFrameTimeHistory"
+        ],
+        "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
+      },
+      {
+        "file": "src/plugins-pro/high-quality-graphics/install-hq-graphics.ts",
+        "symbols": [
+          "getEarthSurface",
+          "getMainGlContext",
+          "isEarthReady",
+          "isSceneryTargetUsable",
+          "setEarthCloudLayerHook",
+          "setSceneryTargetHook"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
+      },
+      {
         "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
         "symbols": [
           "setLoginGateBypass"
@@ -832,11 +856,29 @@
         "reason": "First-party command: stores the account API key, owned by the user account feature."
       },
       {
+        "file": "src/plugins/graphics-menu/graphics-menu.ts",
+        "symbols": [
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: the graphics menu re-inits the earth after a texture or style change."
+      },
+      {
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
         "symbols": [
           "attachSatInfoBoxHost"
         ],
         "reason": "First-party host slot: the info box plugin provides the selected-object box that app search and the facade section helper call."
+      },
+      {
+        "file": "src/plugins/satellite-swath/satellite-swath.ts",
+        "symbols": [
+          "clearSwath",
+          "getSwathTargetId",
+          "refreshSwath",
+          "setSwathParams",
+          "setSwathTarget"
+        ],
+        "reason": "First-party graphics hook: the swath plugin drives the engine swath layer (target, parameters, refresh, clear)."
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",

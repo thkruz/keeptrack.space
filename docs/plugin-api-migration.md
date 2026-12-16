@@ -82,6 +82,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getSunDirection(jd)` | `Sun.eci(date)` from `ootk` (takes a `Date`, returns a J2000 `Vector3D` in km) |
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
+| `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
@@ -91,17 +92,16 @@ worker keeps the worker, its messages and its thread manager in its folder, exte
 
 ### Still present in v14, planned for removal in v15
 
-Twelve deprecated APIs stay in v14 because code still calls them and the replacement does not behave
+Eleven deprecated APIs stay in v14 because code still calls them and the replacement does not behave
 identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
-- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
-- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
-- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## Settings, camera and time are read-only
@@ -164,6 +164,27 @@ A plugin that drew its own camera mode by writing camera state registers it inst
 `registerCameraMode(definition)` (a `CameraModeDefinition` naming the `cameraType` and its frame callbacks) for a mode,
 `registerCameraInputSource(source)` for an input device (gamepad, VR, remote control) that drives the
 camera. Both return a `Disposable`; register them through `this.scope_.track(...)` so they go away with the plugin.
+
+## Manager writes that became commands
+
+In 2.0 a plugin does not write manager fields or call deep app modules for these jobs. Use the command or type in
+the right column; [plugin-api.md](plugin-api.md#catalog-colour-scheme-capture-and-readout-commands) lists when each
+one is available and what it throws.
+
+| v13 code | 2.0 replacement |
+| --- | --- |
+| `catalogManager.objectCache[i] = obj` and the follow-up worker, orbit and colour updates | `replaceCatalogObject(i, obj, options)`, or `addAnalystObject(init)` for a TLE satellite in an analyst slot (`getNextAnalystSlot()` finds one) |
+| Editing objects in place, then `colorSchemeManager.calculateColorBuffers()` | `notifyCatalogChanged()` (or `seedCatalogPositions(ids)` after moving objects) |
+| `catalogManager.staticSet.push(...)` / `splice(...)` | `replaceStaticObjects(remove, add)` |
+| `import { CatalogExporter } from '@app/app/data/catalog-exporter'` and `CatalogExporter.exportTle2Csv(objects)` | `exportCatalog('tle-csv', ids)` (also `'tle-txt'`, `'tce'`, `'fov-csv'`). Pass catalog ids, or nothing for the whole catalog; `includeAnalysts` replaces the old `isDeleteAnalysts` flag with the opposite meaning |
+| `colorSchemeManager.setColorScheme(...)`, `colorSchemeManager.isUseGroupColorScheme = ...`, `objectTypeFlags[flag] = ...` | `applyColorScheme`, `setGroupColoring`, `setObjectTypeFlag`, `setColorThemeEntry`, `refreshColors`; add a scheme with `registerColorScheme` |
+| `orbitManager.tempTransColor = ...` | `hideTransparentObjects()` (dispose to restore) |
+| `renderer.isCapturing = true`, resizing `renderer.domElement`, `scene.worldShiftOverride` | `prepareMainViewCapture()`, then `begin(size)` and `dispose()` |
+| `sensorManager.currentTEARR = tearr` | `setCurrentTearr(tearr)`; read it with `getCurrentTearr()` |
+| `SensorMath.getTearr(sat, sensors, date)` | `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis` (one sensor; reads no selection) |
+| `sensorGroups` | `await fetchSensorGroups()` from `@keeptrack/plugin-api/catalog` |
+| `ReturnType<typeof keepTrackApi.getDotsManager>` / `getOrbitManager>` as a type | `DotsService` / `OrbitService` from `@keeptrack/plugin-api/rendering` (type-only) |
+| `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
 
 ## keepTrackApi getters
 

@@ -181,7 +181,7 @@ describe('CatalogManagementPlugin behavior', () => {
     expect(saveAs).toHaveBeenCalledTimes(1);
   });
 
-  it('the export buttons delegate to the matching CatalogExporter methods', () => {
+  it('the export buttons delegate to the matching CatalogExporter methods', async () => {
     const txtSpy = vi.spyOn(CatalogExporter, 'exportTle2Txt').mockImplementation(() => undefined);
     const csvSpy = vi.spyOn(CatalogExporter, 'exportTle2Csv').mockImplementation(() => undefined);
 
@@ -189,11 +189,14 @@ describe('CatalogManagementPlugin behavior', () => {
     getEl('de-export-tle')!.dispatchEvent(new Event('click'));
     getEl('de-export-csv')!.dispatchEvent(new Event('click'));
 
-    expect(txtSpy).toHaveBeenCalled();
-    expect(csvSpy).toHaveBeenCalled();
+    // exportCatalog loads the exporter on first use, so the calls follow a microtask.
+    await vi.waitFor(() => {
+      expect(txtSpy).toHaveBeenCalled();
+      expect(csvSpy).toHaveBeenCalled();
+    });
   });
 
-  it('Export Satellites in FOV with no sensor toasts "No sensor selected!" and writes no file', () => {
+  it('Export Satellites in FOV with no sensor toasts "No sensor selected!" and writes no file', async () => {
     const fovSpy = vi.spyOn(CatalogExporter, 'exportSatInFov2Csv').mockImplementation(() => undefined);
     const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
     const sensorSpy = vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(false);
@@ -206,7 +209,7 @@ describe('CatalogManagementPlugin behavior', () => {
 
     sensorSpy.mockReturnValue(true);
     getEl('de-export-fov')!.dispatchEvent(new Event('click'));
-    expect(fovSpy).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(fovSpy).toHaveBeenCalledTimes(1));
   });
 
   it('the Replace (import button) and Keep Info tooltips say the Vimpel-only objects are dropped', () => {

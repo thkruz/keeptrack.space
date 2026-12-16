@@ -506,6 +506,8 @@ export * from './capture';
 export * from './catalog-commands';
 /** Plugin API 2.0 colour scheme commands: switch, register (with a Disposable), theme entries, layer flags. */
 export * from './color-scheme-commands';
+/** Plugin API 2.0 current TEARR readout: a read-only view and the command that publishes it. */
+export * from './sensor-readout';
 export * from './settings';
 /** The read-only settings view under its 1.x name: `settingsManager.isDrawOrbits` reads as before. Same object as {@link settings}. */
 export { settings as settingsManager } from './settings';

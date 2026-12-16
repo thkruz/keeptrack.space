@@ -9,6 +9,7 @@ import {
   keepTrackApi,
   type MissileParams,
   replaceCatalogObject,
+  setCurrentTearr,
   settingsManager,
   ToastMsgType,
   t7e,
@@ -26,7 +27,6 @@ import {
   KilometersPerSecond,
   llaRad2eci,
   MILLISECONDS_TO_DAYS,
-  RAD2DEG,
   Radians,
   Sgp4,
   SpaceObjectType,
@@ -870,13 +870,9 @@ const missileTimeIndex_ = (missile: MissileObject, nowMs: number): number | unde
   return undefined;
 };
 
-/** Store the TEARR on the sensor manager when there is one, and return it. */
+/** Publish the TEARR as the current readout (skipped before the sensor manager exists), and return it. */
 const publishTearr_ = (tearr: MissileTearr): MissileTearr => {
-  const sensorManagerInstance = keepTrackApi.getSensorManager();
-
-  if (sensorManagerInstance) {
-    sensorManagerInstance.currentTEARR = tearr;
-  }
+  setCurrentTearr(tearr);
 
   return tearr;
 };
@@ -902,8 +898,8 @@ const fillMissileLookAngles_ = (tearr: MissileTearr, missile: MissileObject, t: 
     tearr.alt = gpos.alt;
     tearr.lon = gpos.lon;
     tearr.lat = gpos.lat;
-    tearr.az = (lookAngles.az * RAD2DEG) as Degrees;
-    tearr.el = (lookAngles.el * RAD2DEG) as Degrees;
+    tearr.az = lookAngles.az;
+    tearr.el = lookAngles.el;
     tearr.rng = lookAngles.rng;
   } catch {
     tearr.alt = 0 as Kilometers;

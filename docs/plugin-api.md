@@ -97,9 +97,11 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 `IHelpShortcut`, `IKeyboardShortcut`, `ICommandPaletteCommand`, `ISettingsContribution`, `ISettingControl`
 (+ `ISettingToggleControl`, `ISettingNumberControl`, `ISettingSelectControl`, `ISettingButtonControl`).
 
-**Events:** `EventBus`, `EventBusEvent`, `EngineEventMap` (payload types).
+**Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
 
-**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, `checkIfLoaded`, manager getters), its type
+**Boot state:** `isAppInitialized()`, `isAppReady()`.
+
+**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (a frozen object built from a fixed member list: toast, event shortcuts, `getPlugin`, `checkIfLoaded`, renderer and UI getters), its type
 `KeepTrackApi`, and `settingsManager` (read-only, see "Settings, camera and time"). Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
@@ -198,6 +200,82 @@ Plugins read these three through read-only views and change them through command
 There is no generic setter. `test/type-tests/plugin-api/read-only-managers.ts` (run by `npm run typecheck`) fails if a
 write compiles, and `node scripts/check-plugin-api-boundary.mjs` fails on a deep import of the manager modules or on
 plugin code that uses the `settingsManager` global instead of the facade import.
+
+## Read-only views, the event bus and input checks
+
+### Catalog, sensor, group and input views
+
+`getCatalog()`, `getSensors()`, `getGroups()` and `getInput()` return frozen objects: a plugin cannot add, replace or
+delete a member (strict-mode code gets a `TypeError`). Each member is either a frozen copy or a live reference typed
+read-only. Copies are used for small values, so a plugin can keep them without seeing later changes and cannot write
+through them. Live references are used for large values or values read every frame, where a copy per read would
+cost too much; the compiler rejects writes to them, and a plugin must not cast the type away. Change the app with
+the commands, never through a view.
+
+| View member | Kind | Notes |
+| --- | --- | --- |
+| `getCatalog().objectCache` | Live, `readonly BaseObject[]` | The whole catalog; read per frame by several plugins |
+| `getCatalog().sccIndex` | Live, `Readonly<Record<string, number>>` | Catalog number to index |
+| `getCatalog().launchSites` | Live, `Readonly<Record<string, LaunchSiteInfo>>` | |
+| `getCatalog().sensorMarkerArray` | Live, `readonly number[]` | |
+| `getCatalog().numObjects`, `numSatellites`, `orbitalSats`, `missileSats`, the `is...Loaded` flags | Value read at access | |
+| `getCatalog().getSats()` | New array per call | The satellites themselves are the catalog's objects |
+| `getCatalog().getLinkConstellationIds(name)` | Frozen copy | Replaces `satLinkManager`; `RangeError` for an unknown name |
+| `getSensors().currentSensors`, `secondarySensors`, `stfSensors` | Frozen copy of the list per read | Change them with `selectSensor`, `addSecondarySensor`, `addStfSensor` and the other sensor commands |
+| `getSensors().getAllSensors()`, `getAllActiveSensors()` | New array per call | |
+| `getGroups().groupList` | Frozen copy of the name table per read | The groups in it are live (next row) |
+| `getGroups().selectedGroup`, groups from `createGroup` and `groupList` | Live, `ObjectGroupView` | `ids` is a live `readonly number[]` (groups can hold thousands of ids). Change a group with `filterGroupIds(group, keep)` and `setGroupOverlayHidden(group, hidden)`; `selectGroup(group)` redraws its orbits |
+| `getInput().mouse` | Frozen snapshot per read | Only `latLon` and `dragPosition` |
+
+The settings, camera and time views are described above; they follow the same rule (frozen, with copies of `Date`,
+`Set` and `Map` values). `test/type-tests/plugin-api/read-only-views.ts` fails `npm run typecheck` when a write
+compiles, and `src/plugin-api/__tests__/read-only-views.test.ts` checks the run-time freezing and copies.
+
+### Event bus
+
+`EventBus.getInstance()` returns a frozen object with `on`, `once`, `unregister`, `emit` and `emitAsync`. Each call
+goes to the app's bus, so a listener added during `init()` belongs to the plugin and is removed when the plugin is
+destroyed. The host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw `events` table, the
+hook queries in `methods` and `listenerCount`) are first-party only, on `HostEventBus` from
+`@keeptrack/plugin-api/internal`. A plugin that subscribes outside `init()` tracks the handle in its scope:
+`this.scope_.track(EventBus.getInstance().on(...))`.
+
+### Boot state
+
+`isAppInitialized()` is true once the app object has finished its constructor work; `isAppReady()` is true once every
+plugin has loaded and the start-up callbacks ran. Neither throws. They replace reading `currentKeepTrack`, which is
+first-party only (`@keeptrack/plugin-api/internal`).
+
+### Product analytics
+
+`trackEvent(name, params?)` is public and does nothing until telemetry is installed. `setAnalyticsSink` is first-party
+only (`/internal`): the sink receives every plugin's events, and a second caller would replace the first.
+
+### Input checks
+
+Commands check their arguments before they touch the app. A number that is not finite or is out of range throws
+`RangeError`; a value of the wrong kind throws `TypeError`; a call before the app has the service throws
+`PluginApiUnavailableError`. In addition to the commands in the next section and the settings, time and colour
+commands, these now check their input:
+
+| Function | Checks |
+| --- | --- |
+| `setCameraZoom(zoom)` | finite, 0 to 1 |
+| `zoomCameraToDistance(km)`, `setCameraOrientation(pitch, yaw)` | finite |
+| `lookAtLatLon(lat, lon, zoom?, date?)` | `lat` -90 to 90, `lon` finite, `zoom` 0 to 1, `date` a valid `Date` |
+| `setCameraFieldOfView(fov)` | finite, between 0 and pi |
+| `setCameraAutoRotate(isOn?)` | boolean or omitted (`TypeError`) |
+| `restoreCameraView(snapshot)` | an object with finite targets and a zoom of 0 to 1 |
+| camera commands | `PluginApiUnavailableError` before the camera exists (was a plain `Error`) |
+| `selectSat(id)` | integer of at least -1 |
+| `findObjectIdByNorad`, `getSatByNorad`, `selectSatByNorad` | integer or non-empty string; `PluginApiUnavailableError` before the catalog loads |
+| `getSimTime()`, `jumpToTime(time)` | `time` finite or a valid `Date`; `PluginApiUnavailableError` before the clock exists |
+| `getSensor()` | `PluginApiUnavailableError` before the sensor manager exists |
+| `searchForIds`, `searchStringForIds`, `showSearchResults` | an array of non-negative integer indices |
+| `runSearch(query)`, `highlightSearchGroup(query)` | `query` is a string (`TypeError`) |
+| `getEarthScreenPoint(x, y)` | finite |
+| `selectGroup`, `filterGroupIds`, `setGroupOverlayHidden` | a group (`TypeError`), a function, a boolean |
+| `getLinkConstellationIds(name)` | a known constellation (`RangeError`) |
 
 ## Catalog, colour scheme, capture and readout commands
 

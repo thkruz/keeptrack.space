@@ -225,6 +225,31 @@ Before 2.0 ships the raw manager classes, instances and getters leave the public
 | `searchManager.fillResultBox(results, catalog)` | `showSearchResults(ids)` | `showSearchResults(group.ids)` |
 | `WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager` | First-party only: `@keeptrack/plugin-api/internal`. Community workers use `@keeptrack/plugin-api/worker` | n/a |
 
+## App object, event bus internals, analytics sink and view members (2.0)
+
+Plugin API 2.0 closes the last ways from the public entry to the app object and the host-only parts of the event
+bus, and makes the manager views read-only. Each removal and its replacement:
+
+| Removed or changed | Replacement | Example |
+| --- | --- | --- |
+| `currentKeepTrack` (public entry) | `isAppInitialized()`, `isAppReady()`; the app object is first-party only (`/internal`) | `if (!isAppInitialized()) { return; }` |
+| `keepTrackApi.events`, `keepTrackApi.methods` | `EventBus.getInstance().on(...)`; hook queries are first-party only (`HostEventBus` on `/internal`) | `EventBus.getInstance().on(EventBusEvent.endOfDraw, draw)` |
+| Any other member read through `keepTrackApi`'s prototype | None: `keepTrackApi` is a frozen object built from a fixed list | `keepTrackApi.getPlugin(MyPlugin)` |
+| `EventBus.getInstance().unregisterAllEvents()`, `.disposeOwner()`, `.init()`, `.listenerCount()` | Host only; a plugin's listeners are removed when it is destroyed | none needed |
+| `EventBus.getInstance().runAs(id, fn)` | Track the handle in the plugin scope | `this.scope_.track(EventBus.getInstance().on(EventBusEvent.SceneReady, attach))` |
+| `EventBus.getInstance().events[...]`, `.methods.x()` | Host only (`HostEventBus` from `/internal`, first-party) | none for third-party plugins |
+| `setAnalyticsSink(fn)` (public entry) | First-party only (`/internal`); plugins call `trackEvent` | `trackEvent('my-plugin-used', { mode })` |
+| `getCatalog().satLinkManager.aehf` (and its siblings) | `getCatalog().getLinkConstellationIds('aehf')` (frozen copy) | `getCatalog().id2satnum(getCatalog().getLinkConstellationIds('wgs'))` |
+| `getSensors().currentTEARR` | `getCurrentTearr()` (frozen copy or `null`) | `getCurrentTearr()?.inView` |
+| Writing `getSensors().currentSensors` (or `secondarySensors`, `stfSensors`) | The sensor commands; the lists are frozen copies typed `readonly DetailedSensor[]` | `addSecondarySensor(sensor)`; pass `[...getSensors().currentSensors]` to code that takes a mutable array |
+| `group.ids = ...` on a group from `createGroup` or `getGroups()` | `filterGroupIds(group, keep)` | `filterGroupIds(group, (id) => id !== placeholderId)` |
+| `group.isOverlayHidden = true` | `setGroupOverlayHidden(group, true)` | `setGroupOverlayHidden(createGroup(GroupType.ID_LIST, ids), true)` |
+| `group.updateOrbits()` | `selectGroup(group)` redraws the group's orbits | `selectGroup(group)` |
+| `createGroup(...)` typed `ObjectGroup<T>` | Returns `ObjectGroupView` (`ids`, `isOverlayHidden`, `hasObject(id)`) | `const group: ObjectGroupView = createGroup(GroupType.ID_LIST, ids)` |
+| `getInput().mouse` typed as the input manager's mouse object | A frozen `MouseView` snapshot (`latLon`, `dragPosition`) | `const { lat, lon } = getInput().mouse.latLon` |
+| A command called with `NaN`, an out-of-range number or the wrong kind of value | Now throws `RangeError` or `TypeError` (docs/plugin-api.md, "Input checks") | `setCameraZoom(Math.min(1, Math.max(0, zoom)))` |
+| A helper called before the app is ready (`getSimTime`, `jumpToTime`, `getSensor`, `findObjectIdByNorad`, `getSatByNorad`, camera commands) | Throws `PluginApiUnavailableError` (was a bare `TypeError` or `Error`) | call from `init()` hooks or later |
+
 ## keepTrackApi getters
 
 `keepTrackApi` itself is unchanged and stays in the facade. Its manager getters are the way to reach a

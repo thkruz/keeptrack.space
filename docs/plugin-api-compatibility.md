@@ -68,12 +68,17 @@ includes `getPluginByName`, `getPluginList` or `unregisterAllPlugins`. See "Unsu
 These members of `keepTrackApi` are stable:
 
 - `toast(text, type, isLong?, action?)`
-- Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`, `events`, `methods`
+- Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`. `events` and `methods` are first-party only
+  (`HostEventBus` on `/internal`)
 - `getPlugin(PluginClass)` for your own plugin class, and `checkIfLoaded(id)` (true when a plugin with that id is
   loaded)
 - File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `saveText`, `copyTsvToClipboard`
 - STK `.e` writer: `formatStkEphemeris`, `formatStkEpoch`, `StkEphemerisRow`, `StkEphemerisExportOptions` (Stable, 2.0.0)
 - The manager getters listed in the next section
+
+`keepTrackApi` is a frozen object with no prototype, built from that fixed list; any other name reads as `undefined`.
+`isAppInitialized()` and `isAppReady()` report the boot state (they replace `currentKeepTrack`, now first-party only).
+The public `EventBus.getInstance()` has `on`, `once`, `unregister`, `emit` and `emitAsync` only.
 
 ### Manager operations you may rely on
 
@@ -89,10 +94,10 @@ other member of these objects is an implementation detail (see section 3). Where
 | `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
 | `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
 | `getTimeManager()` / `getTime()` | every member of `TimeView`; all are read-only (`simulationTimeObj` is a copy). Change time with `jumpToTime`, `setTimeRate`, `pauseTime`, `resumeTime`, `setResumeRate` |
-| `getCatalog()` | `CatalogView`, read-only: `getObject(id)`, `getSat(id)`, `getSats()`, `getMissile(id)`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `id2satnum(id)`, `calcSatrec(sat)`, `objectCache`, `numSatellites`, `numObjects`, `orbitalSats`, `missileSats`, `sccIndex`, `launchSites`, `sensorMarkerArray`, `satLinkManager`, `isLaunchSiteManagerLoaded`, `isSensorManagerLoaded`. Available from 2.0 (replaces `getCatalogManager()`). Writes: the catalog commands, `sendSatEdit`, `sendNewMissile`, `sendSunlightViewToggle`, `getPropagationWorker`, constant `ANALYST_START_ID` |
-| `getSensors()` | `SensorView`, read-only: `currentSensors`, `secondarySensors`, `stfSensors`, `currentTEARR`, `sensorTitle`, `whichRadar`, `isSensorSelected()`, `getSensor()`, `getSensorList(name)`, `getSensorByObjName(name)`, `getAllActiveSensors()`, `getAllSensors()`, `calculateSensorPos(date)`. Available from 2.0 (replaces `getSensorManager()`). Commands: `selectSensor`, `setSelectedSensors`, `clearSelectedSensors`, `addSecondarySensor`, `clearSecondarySensors`, `removeSelectedSensor`, `addStfSensor`, `removeStfSensor`, `clearStfSensors`, `loadSensorJson`, `updateSensorUiStyling` |
-| `getGroups()` | `GroupsView`, read-only: `groupList`, `selectedGroup`. Available from 2.0 (replaces `getGroupsManager()`). Commands: `createGroup`, `selectGroup`, `clearGroupSelection` |
-| `getInput()` | `InputView`, read-only: `mouse`. Available from 2.0 (replaces `getInputManager()`). `getEarthScreenPoint(x, y)` replaces `InputManager.getEarthScreenPoint` |
+| `getCatalog()` | `CatalogView`, read-only: `getObject(id)`, `getSat(id)`, `getSats()`, `getMissile(id)`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `id2satnum(id)`, `calcSatrec(sat)`, `objectCache`, `numSatellites`, `numObjects`, `orbitalSats`, `missileSats`, `sccIndex`, `launchSites`, `sensorMarkerArray`, `getLinkConstellationIds(name)`, `isLaunchSiteManagerLoaded`, `isSensorManagerLoaded`. Available from 2.0 (replaces `getCatalogManager()`). Writes: the catalog commands, `sendSatEdit`, `sendNewMissile`, `sendSunlightViewToggle`, `getPropagationWorker`, constant `ANALYST_START_ID` |
+| `getSensors()` | `SensorView`, read-only: `currentSensors`, `secondarySensors`, `stfSensors` (frozen copies), `sensorTitle`, `whichRadar`, `isSensorSelected()`, `getSensor()`, `getSensorList(name)`, `getSensorByObjName(name)`, `getAllActiveSensors()`, `getAllSensors()`, `calculateSensorPos(date)`. Available from 2.0 (replaces `getSensorManager()`). Commands: `selectSensor`, `setSelectedSensors`, `clearSelectedSensors`, `addSecondarySensor`, `clearSecondarySensors`, `removeSelectedSensor`, `addStfSensor`, `removeStfSensor`, `clearStfSensors`, `loadSensorJson`, `updateSensorUiStyling` |
+| `getGroups()` | `GroupsView`, read-only: `groupList` (frozen copy), `selectedGroup` (`ObjectGroupView`: `ids`, `isOverlayHidden`, `hasObject(id)`). Available from 2.0 (replaces `getGroupsManager()`). Commands: `createGroup`, `selectGroup`, `clearGroupSelection`, `filterGroupIds`, `setGroupOverlayHidden` |
+| `getInput()` | `InputView`, read-only: `mouse` (frozen snapshot of `latLon` and `dragPosition`). Available from 2.0 (replaces `getInputManager()`). `getEarthScreenPoint(x, y)` replaces `InputManager.getEarthScreenPoint` |
 | URL and advice | `getShareUrl(isMaxData, isIncludeTime)`, `registerShareParamProvider(fn)` (returns a `Disposable`), `getUrlParams()`, `showContextHelp()`. Available from 2.0 (replace `UrlManager` and `adviceManagerInstance`) |
 | Search results | `showSearchResults(ids)` fills the result rows without touching the search text. Available from 2.0 |
 | `getColorSchemeManager()` | `calculateColorBuffers(force?)` |

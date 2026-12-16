@@ -10,6 +10,7 @@ const ENTRIES: Record<string, string> = {
   '@keeptrack/plugin-api/storage': 'src/plugin-api/storage.ts',
   '@keeptrack/plugin-api/catalog': 'src/plugin-api/catalog.ts',
   '@keeptrack/plugin-api/analysis': 'src/plugin-api/analysis.ts',
+  '@keeptrack/plugin-api/worker': 'src/plugin-api/worker.ts',
   ootk: 'src/engine/ootk/src/main.ts',
 };
 const ALIASES: Array<[string, string]> = [
@@ -80,6 +81,10 @@ const reachesFacade = (entry: string): string | null => {
         continue;
       }
       parent.set(r, file);
+      // The worker subpath is the one facade entry made for workers; its own graph is pinned by src/plugin-api/__tests__/worker-subpath.test.ts.
+      if (r === 'src/plugin-api/worker.ts') {
+        continue;
+      }
       if (r.startsWith('src/plugin-api/')) {
         const chain: string[] = [];
 

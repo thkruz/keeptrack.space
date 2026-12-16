@@ -26,6 +26,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | --- | --- |
 | `@keeptrack/plugin-api` | Plugin base classes, capability types, events, helpers, DOM and file helpers, `keepTrackApi`, `settingsManager`, `createPluginStorage`, locales |
 | `@keeptrack/plugin-api/testing` | Test environment and standard suites |
+| `@keeptrack/plugin-api/worker` | Pure helpers for Web Worker code: `jday`, `DetailedSensor`, pass finding, TCA search (no DOM; use it instead of deep imports in workers) |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
 | `@keeptrack/plugin-api/catalog` | `CatalogManager`, sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |

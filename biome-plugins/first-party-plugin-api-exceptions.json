@@ -906,20 +906,6 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins-pro/optical-simulation/capture-scene.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
         "symbols": [
           "ServiceLocator"

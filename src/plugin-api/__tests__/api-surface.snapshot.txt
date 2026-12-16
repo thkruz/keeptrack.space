@@ -92,6 +92,8 @@ KeyboardShortcutRegistry value
 LogLevel value
 MAX_STALE_GP_HOURS value
 MIN_STALE_GP_HOURS value
+MainViewCapture type
+MainViewCaptureSize type
 MaterialSelectItem type
 MenuMode value
 MissileParams type
@@ -275,6 +277,7 @@ plainValueText value
 pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
+prepareMainViewCapture value
 readPositiveNumberInput value
 refreshColors value
 refreshMaterialSelect value

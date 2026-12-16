@@ -206,13 +206,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/app/ui/ui-validation.ts",
-      "to": "src/plugins/edit-sat/edit-sat.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/plugin-api/testing.ts",
       "to": "src/plugins/select-sat-manager/select-sat-manager.ts",
       "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",

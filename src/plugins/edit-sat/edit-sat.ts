@@ -31,6 +31,7 @@ import editSatellitePng from '@public/img/icons/edit-satellite.png';
 import { saveAs } from 'file-saver';
 import { wireInlineValidation } from '../create-sat/create-sat-validation';
 import { applyTleToSat, buildEditedTle, buildPreviewTleFromForm, buildSaveBlob, calculateDerivedParams, parseLoadedTle, pickZoomForApogee, reEpochToNow } from './edit-sat-actions';
+import { bindEditSatFieldLimits } from './edit-sat-field-limits';
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';
 import './edit-sat.css';
@@ -195,6 +196,7 @@ export class EditSat extends KeepTrackPlugin {
 
     // Opt the generated side-menu root into the v13 "FAANG card" styling.
     getEl('editSat-menu')?.classList.add('kt-ui-v13');
+    bindEditSatFieldLimits(p);
 
     getEl('editSat-newTLE')!.addEventListener('click', this.editSatNewTleClick_.bind(this));
 

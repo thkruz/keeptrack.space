@@ -104,6 +104,7 @@ scripts/sgp4-benchmark/*.xtle
 
 # Build Folder
 dist
+dist-maps
 .cloud-tiles
 /lib
 

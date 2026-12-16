@@ -165,6 +165,27 @@ A plugin that drew its own camera mode by writing camera state registers it inst
 `registerCameraInputSource(source)` for an input device (gamepad, VR, remote control) that drives the
 camera. Both return a `Disposable`; register them through `this.scope_.track(...)` so they go away with the plugin.
 
+## Manager writes that became commands
+
+In 2.0 a plugin does not write manager fields or call deep app modules for these jobs. Use the command or type in
+the right column; [plugin-api.md](plugin-api.md#catalog-colour-scheme-capture-and-readout-commands) lists when each
+one is available and what it throws.
+
+| v13 code | 2.0 replacement |
+| --- | --- |
+| `catalogManager.objectCache[i] = obj` and the follow-up worker, orbit and colour updates | `replaceCatalogObject(i, obj, options)`, or `addAnalystObject(init)` for a TLE satellite in an analyst slot (`getNextAnalystSlot()` finds one) |
+| Editing objects in place, then `colorSchemeManager.calculateColorBuffers()` | `notifyCatalogChanged()` (or `seedCatalogPositions(ids)` after moving objects) |
+| `catalogManager.staticSet.push(...)` / `splice(...)` | `replaceStaticObjects(remove, add)` |
+| `import { CatalogExporter } from '@app/app/data/catalog-exporter'` and `CatalogExporter.exportTle2Csv(objects)` | `exportCatalog('tle-csv', ids)` (also `'tle-txt'`, `'tce'`, `'fov-csv'`). Pass catalog ids, or nothing for the whole catalog; `includeAnalysts` replaces the old `isDeleteAnalysts` flag with the opposite meaning |
+| `colorSchemeManager.setColorScheme(...)`, `colorSchemeManager.isUseGroupColorScheme = ...`, `objectTypeFlags[flag] = ...` | `applyColorScheme`, `setGroupColoring`, `setObjectTypeFlag`, `setColorThemeEntry`, `refreshColors`; add a scheme with `registerColorScheme` |
+| `orbitManager.tempTransColor = ...` | `hideTransparentObjects()` (dispose to restore) |
+| `renderer.isCapturing = true`, resizing `renderer.domElement`, `scene.worldShiftOverride` | `prepareMainViewCapture()`, then `begin(size)` and `dispose()` |
+| `sensorManager.currentTEARR = tearr` | `setCurrentTearr(tearr)`; read it with `getCurrentTearr()` |
+| `SensorMath.getTearr(sat, sensors, date)` | `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis` (one sensor; reads no selection) |
+| `sensorGroups` | `await fetchSensorGroups()` from `@keeptrack/plugin-api/catalog` |
+| `ReturnType<typeof keepTrackApi.getDotsManager>` / `getOrbitManager>` as a type | `DotsService` / `OrbitService` from `@keeptrack/plugin-api/rendering` (type-only) |
+| `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
+
 ## keepTrackApi getters
 
 `keepTrackApi` itself is unchanged and stays in the facade. Its manager getters are the way to reach a

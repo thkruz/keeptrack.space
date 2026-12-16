@@ -38,8 +38,8 @@ needs a version bump under these rules.
   views and command functions. Earth shader, cloud and graphics timing hooks stay first-party commands in
   `@keeptrack/plugin-api/internal`.
 - Pro `shared/` and the Pro-extends-OSS pairs are a permanent rule with an exact allow-list checked by the gate.
-- Deprecated APIs get a replacement before 2.0.0 ships: a sensor-groups fetch on the facade and a TEARR function.
-  `CatalogManager.starName2Id` is removed before 2.0.0 ships.
+- Deprecated APIs get a replacement before 2.0.0 ships: `fetchSensorGroups` on `/catalog` and `computeTearr` on
+  `/analysis`. `CatalogManager.starName2Id` is removed (the camera keeps an internal lookup).
 - Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
 
 ## 1. Stable public contract
@@ -113,6 +113,22 @@ they return is stable. Treat them as experimental.
 - `npm run typecheck` checks this contract (`test/type-tests/plugin-api/read-only-managers.ts`). The boundary gate
   (`node scripts/check-plugin-api-boundary.mjs`) rejects deep imports of the manager modules, and plugin code that
   uses the `settingsManager` global instead of importing it from `@keeptrack/plugin-api`.
+
+### Commands added for 2.0.0
+
+Availability and errors for each function are in
+[plugin-api.md](plugin-api.md#catalog-colour-scheme-capture-and-readout-commands).
+
+| Function or type | Subpath | Stability |
+| --- | --- | --- |
+| `getNextAnalystSlot`, `addAnalystObject`, `replaceCatalogObject`, `seedCatalogPositions`, `notifyCatalogChanged`, `replaceStaticObjects`, `exportCatalog`, `PluginApiUnavailableError` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `registerColorScheme`, `applyColorScheme`, `setGroupColoring`, `setColorThemeEntry`, `setObjectTypeFlag`, `refreshColors`, `hideTransparentObjects` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `prepareMainViewCapture` and the `MainViewCapture` handle | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `getCurrentTearr`, `setCurrentTearr` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `computeTearr` | `@keeptrack/plugin-api/analysis` | Stable (2.0.0); the `TearrData` fields it fills are `objName`, `time`, `az`, `el`, `rng`, `inView`, `lat`, `lon`, `alt` |
+| `fetchSensorGroups` | `@keeptrack/plugin-api/catalog` | Stable (2.0.0) |
+| `DotsService`, `OrbitService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0). Removing a member is a breaking change; adding one is not |
+| Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
 
 ### Other plugins
 

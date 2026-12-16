@@ -2,10 +2,20 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { DetailedSensor, keepTrackApi, type MissileParams, settingsManager, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  keepTrackApi,
+  type MissileParams,
+  replaceCatalogObject,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+  updateSearchSettings,
+} from '@keeptrack/plugin-api';
 import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import {
   DEG2RAD,
   Degrees,
@@ -177,7 +187,6 @@ interface RaidMissileArgs_ {
 
 const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: RaidMissileArgs_): void => {
   const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const dotsManagerInstance = keepTrackApi.getDotsManager();
   const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
   // Build the real MissileObject directly from the sim data and store that in the
@@ -204,21 +213,10 @@ const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: 
   // that shows this many reentry vehicles.
   missileObj.warheadCount = count;
 
-  catalogManagerInstance.objectCache[x] = missileObj;
+  // Also seeds the missile's position on the main thread: the cruncher fills positionData on its next cycle, but
+  // the doSearch('RV_') below runs synchronously and would otherwise read every missile as decayed at {0,0,0}.
+  replaceCatalogObject(x, missileObj);
   builtMissiles.push(missileObj);
-
-  // Seed the missile's initial position on the main thread. The position-cruncher worker
-  // fills positionData asynchronously on its next cycle, but the doSearch('RV_') below runs
-  // synchronously - without this seed every missile reads position {0,0,0} and is flagged as
-  // "decayed" until the user searches a second time. The cruncher overwrites these with
-  // matching values once it runs, so this only bridges the startup gap.
-  const pv = missileObj.eci();
-
-  if (pv && dotsManagerInstance.positionData) {
-    dotsManagerInstance.positionData[x * 3] = pv.position.x;
-    dotsManagerInstance.positionData[x * 3 + 1] = pv.position.y;
-    dotsManagerInstance.positionData[x * 3 + 2] = pv.position.z;
-  }
 
   catalogManagerInstance.satCruncherThread.sendNewMissile({
     id: missileObj.id,
@@ -303,7 +301,8 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   updateSearchSettings({ searchLimit: Math.max(settingsManager.searchLimit, settingsManager.maxMissiles) });
-  PluginRegistry.getPluginById('SettingsMenuPlugin')?.syncSettings();
+  // The settings menu re-renders its sections, so the raised search limit shows there.
+  EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
 
   isMassRaidLoaded = true;
 
@@ -339,7 +338,8 @@ export const clearMissiles = () => {
     missileObj.name = '';
     missileObj.startTime = 0;
 
-    catalogManagerInstance.objectCache[x] = missileObj;
+    // getObject returned the object already in slot x and it was reset in place above, so no write-back
+    // is needed (and placeholder slots carry id 0, which replaceCatalogObject rightly rejects).
     // Set the velocity to 0 if it doesn't exist
     const cachedMissile = catalogManagerInstance.objectCache[x] as unknown as { velocity?: TemeVec3<KilometersPerSecond>; totalVelocity?: number };
 

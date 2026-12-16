@@ -30,6 +30,12 @@ const l = (key: string): string => t7e(`plugins.ThemeSwitcher.${key}` as Paramet
  * The choice is `settingsManager.theme`, saved with the other settings. A status-bar item shows
  * the theme and cycles it on click; the command palette has one command per other theme.
  */
+declare module '@keeptrack/plugin-api' {
+  interface PluginApiMap {
+    ThemeSwitcher: ThemeSwitcher;
+  }
+}
+
 export class ThemeSwitcher extends KeepTrackPlugin {
   readonly id = 'ThemeSwitcher';
   dependencies_: string[] = [];

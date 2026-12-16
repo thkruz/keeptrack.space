@@ -1,4 +1,5 @@
 import {
+  applyColorScheme,
   EventBus,
   EventBusEvent,
   FocusTarget,
@@ -10,6 +11,7 @@ import {
   MenuMode,
   SoundNames,
   saveSettings,
+  setGroupColoring,
   settingsManager,
   t7e,
   UtilityGroup,
@@ -166,9 +168,10 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
     const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
     if (colorSchemeManager) {
-      colorSchemeManager.isUseGroupColorScheme = this.prevUseGroupColorScheme_;
       if (this.prevColorScheme_ && colorSchemeManager.currentColorScheme !== this.prevColorScheme_) {
-        colorSchemeManager.setColorScheme(this.prevColorScheme_ as never, true);
+        applyColorScheme(this.prevColorScheme_ as never, { useGroup: this.prevUseGroupColorScheme_ });
+      } else {
+        setGroupColoring(this.prevUseGroupColorScheme_, { recalculate: false });
       }
     }
     this.prevColorScheme_ = null;

@@ -1,4 +1,4 @@
-import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, settingsManager, showEl, t7e } from '@keeptrack/plugin-api';
+import { addAnalystObject, EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, settingsManager, showEl, t7e } from '@keeptrack/plugin-api';
 import type { StringifiedNumber } from '@keeptrack/plugin-api/analysis';
 import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
@@ -105,7 +105,7 @@ export class OrbitReferences extends KeepTrackPlugin {
       }
 
       const { tle1, tle2 } = FormatTle.createTle({ sat, inc, meanmo, rasc, argPe, meana, ecen, epochyr, epochday, intl, scc });
-      const analystSat = catalogManagerInstance.addAnalystSat(tle1, tle2, id, a5);
+      const analystSat = addAnalystObject({ id, tle1, tle2, sccNum: a5 });
 
       if (analystSat) {
         this.references_.set(id, analystSat);

@@ -1,4 +1,7 @@
 # @keeptrack/plugin-api
+AnalystObjectInit type
+AnalystSlot type
+ApplyColorSchemeOptions type
 BEHAVIOR_SETTING_KEYS value
 BRAND_NAME value
 BRAND_URL value
@@ -20,6 +23,8 @@ CameraStateView type
 CameraType value
 CameraView type
 CameraViewSnapshot type
+CatalogExportFormat type
+CatalogExportOptions type
 ChipList value
 Classification value
 ClassificationString type
@@ -87,6 +92,8 @@ KeyboardShortcutRegistry value
 LogLevel value
 MAX_STALE_GP_HOURS value
 MIN_STALE_GP_HOURS value
+MainViewCapture type
+MainViewCaptureSize type
 MaterialSelectItem type
 MenuMode value
 MissileParams type
@@ -105,6 +112,7 @@ PLUGIN_API_VERSION value
 Pickable value
 PluginActionSubject type
 PluginApiMap type
+PluginApiUnavailableError value
 PluginConfiguration type
 PluginId type
 PluginInfo type
@@ -113,6 +121,7 @@ PluginScope value
 PluginState type
 PluginStorage type
 RegisteredShortcut type
+ReplaceCatalogObjectOptions type
 RgbaColor type
 RmbMenuContext type
 SEARCH_SETTING_KEYS value
@@ -137,6 +146,7 @@ SideTooltipRects type
 SimulationCleaners value
 SolarBody value
 SoundNames value
+StaticObjectEntry type
 StatusBarTone type
 TOP_NAV_WRAPPER_ID value
 TOP_RIGHT_NAV_ID value
@@ -154,10 +164,12 @@ UpdatableSettings type
 UrlManager value
 UtilityGroup value
 activateCameraMode value
+addAnalystObject value
 addSatInfoBoxSection value
 adviceManagerInstance value
 appendCsvBrandFooter value
 appendTextBrandFooter value
+applyColorScheme value
 applyOverride value
 applySettingsEach value
 beginCenterBodyTransition value
@@ -192,6 +204,7 @@ enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
 errorManagerInstance value
 escapeHtml value
+exportCatalog value
 extractTarEntry value
 fileExcelPng value
 findObjectIdByNorad value
@@ -212,6 +225,7 @@ getContainerRoot value
 getEl value
 getLoadedPlugins value
 getMaterialSelectItems value
+getNextAnalystSlot value
 getPlugin value
 getPresetOpenGroups value
 getSatByNorad value
@@ -234,6 +248,7 @@ hasStatusBarItems value
 hideAsyncIndicator value
 hideEl value
 hideLoading value
+hideTransparentObjects value
 holdCameraOrientation value
 holdPersistedValue value
 html value
@@ -254,6 +269,7 @@ lookAtLatLon value
 lookanglesRow type
 migrateLegacyBottomIconId value
 normalizePluginSearch value
+notifyCatalogChanged value
 openColorbox value
 overrideFromEvent value
 pauseTime value
@@ -261,13 +277,18 @@ plainValueText value
 pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
+prepareMainViewCapture value
 readPositiveNumberInput value
+refreshColors value
 refreshMaterialSelect value
 registerCameraInputSource value
 registerCameraMode value
+registerColorScheme value
 releaseCameraSpeedModifiers value
 releasePersistedValue value
 reloadPersistedSetting value
+replaceCatalogObject value
+replaceStaticObjects value
 requestIdleWrite value
 resetCameraRotation value
 restoreCameraMode value
@@ -282,6 +303,7 @@ saveSettings value
 saveTable value
 saveVariable value
 saveXlsx value
+seedCatalogPositions value
 selectSat value
 selectSatByNorad value
 selectSideMenuTab value
@@ -294,8 +316,11 @@ setCameraMode value
 setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
+setColorThemeEntry value
+setGroupColoring value
 setInnerHtml value
 setMaterialSelectItems value
+setObjectTypeFlag value
 setResumeRate value
 setStaleGpThresholdHours value
 setTimeRate value

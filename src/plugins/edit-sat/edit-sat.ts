@@ -35,7 +35,6 @@ import { bindEditSatFieldLimits } from './edit-sat-field-limits';
 import { buildEditSatHelp } from './edit-sat-help';
 import { buildEditSatMenuHtml } from './edit-sat-menu-html';
 import './edit-sat.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -609,7 +608,7 @@ export class EditSat extends KeepTrackPlugin {
   }
 
   /** Warns and returns true when the loaded file's satellite is not the one the form is editing. */
-  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): boolean {
+  private rejectSccMismatch_(fileScc: string, sat: { id: number; sccNum: string }, catalogManagerInstance: ReturnType<typeof keepTrackApi.getCatalogManager>): boolean {
     const formScc = (getEl(`${EditSat.elementPrefix}-scc`) as HTMLInputElement | null)?.value.trim();
 
     // Catalog aliases (attached station modules resolve to their host) are fine for navigation, but imported

@@ -1,0 +1,296 @@
+/**
+ * Catalog commands (Plugin API 2.0, v14). Plugins change the catalog only through these functions; the catalog
+ * itself stays readable through `getCatalogManager()` (reads), but writing `objectCache[i]`, `staticSet` or the
+ * catalog flags directly is not part of the contract.
+ *
+ * Each command validates its input, keeps the derived state in step (position worker, orbit buffers, dot positions,
+ * colour buffers) and, where a plugin adds temporary objects, returns a `Disposable` that puts back what was there
+ * before. Pass it to `this.scope_.track(...)` so plugin teardown removes the objects.
+ *
+ * Availability: every command needs a loaded catalog. Before the catalog manager exists (an embed page before load,
+ * or a unit test without the app) they throw {@link PluginApiUnavailableError}. Call them from `init()` hooks,
+ * event handlers and menu actions, never at module load.
+ *
+ * Stability: stable from Plugin API 2.0.
+ */
+
+import type { CatalogManager, StaticSetEntry } from '@app/app/data/catalog-manager';
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
+
+/** Thrown by a Plugin API command whose host service is not there yet (catalog not loaded, no renderer). */
+export class PluginApiUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PluginApiUnavailableError';
+  }
+}
+
+const catalog_ = (fn: string): CatalogManager => {
+  const catalogManager = ServiceLocator.getCatalogManager();
+
+  if (!catalogManager) {
+    throw new PluginApiUnavailableError(`${fn}: the catalog is not loaded yet; call it from init() hooks or later.`);
+  }
+
+  return catalogManager;
+};
+
+const checkId_ = (fn: string, id: number): void => {
+  if (!Number.isSafeInteger(id) || id < 0) {
+    throw new RangeError(`${fn}: id ${String(id)} is not a catalog index (a non-negative integer)`);
+  }
+};
+
+const hasTle_ = (obj: BaseObject): obj is Satellite => obj instanceof Satellite && typeof obj.tle1 === 'string' && typeof obj.tle2 === 'string' && obj.tle1.length === 69;
+
+/** Write an object's current ECI position into the dots buffer (non-satellite objects that propagate themselves). */
+const seedOwnPosition_ = (id: number, obj: BaseObject): void => {
+  const eci = (obj as unknown as { eci?: () => { position: { x: number; y: number; z: number } } | null | false }).eci;
+
+  if (typeof eci !== 'function') {
+    return;
+  }
+  const pv = eci.call(obj);
+  const positionData = ServiceLocator.getDotsManager()?.positionData;
+
+  if (pv && positionData) {
+    positionData[id * 3] = pv.position.x;
+    positionData[id * 3 + 1] = pv.position.y;
+    positionData[id * 3 + 2] = pv.position.z;
+  }
+};
+
+/** A free analyst slot: its catalog index and the catalog number reserved for it. */
+export interface AnalystSlot {
+  readonly id: number;
+  readonly sccNum: string;
+}
+
+/**
+ * The next free analyst slot, or null when every slot in the range is in use. Reserves nothing: the slot is taken
+ * when {@link addAnalystObject} or {@link replaceCatalogObject} fills it.
+ *
+ * @param range.startOffset - First slot to consider, counted from the first analyst slot. Default 500.
+ * @param range.endOffset - Slot after the last one to consider. Default 2500.
+ */
+export function getNextAnalystSlot(range: { startOffset?: number; endOffset?: number } = {}): AnalystSlot | null {
+  const catalogManager = catalog_('getNextAnalystSlot');
+  const slot = catalogManager.getNextAvailableAnalystSat(range.startOffset, range.endOffset);
+
+  return slot ? Object.freeze({ id: slot.id, sccNum: slot.sccNum }) : null;
+}
+
+/** A TLE-defined analyst satellite to put into an analyst slot. */
+export interface AnalystObjectInit {
+  /** Catalog index of the slot, usually from {@link getNextAnalystSlot}. */
+  readonly id: number;
+  /** TLE line 1, 69 characters. */
+  readonly tle1: string;
+  /** TLE line 2, 69 characters. */
+  readonly tle2: string;
+  /** Catalog number to show; recommended for 6+ digit numbers, which the TLE columns cannot hold. */
+  readonly sccNum?: string;
+}
+
+/**
+ * Put a TLE satellite into an analyst slot and make it live: the position worker, the orbit buffer, the dot position
+ * and the colour buffers are updated before this returns, so a search right after finds it at its real position.
+ *
+ * @returns The new satellite, or null when the elements do not propagate or the orbit is below the surface (the app
+ * shows its usual warning). Throws on a TLE line that is not 69 characters or an id that is not a catalog index.
+ */
+export function addAnalystObject(init: AnalystObjectInit): Satellite | null {
+  const catalogManager = catalog_('addAnalystObject');
+
+  checkId_('addAnalystObject', init.id);
+  if (typeof init.tle1 !== 'string' || typeof init.tle2 !== 'string') {
+    throw new TypeError('addAnalystObject: tle1 and tle2 must be strings');
+  }
+
+  return catalogManager.addAnalystSat(init.tle1, init.tle2, init.id, init.sccNum);
+}
+
+/** Options for {@link replaceCatalogObject}. */
+export interface ReplaceCatalogObjectOptions {
+  /**
+   * Update the derived state for the new object (default true): for a TLE satellite, the position worker
+   * (`active` as given), the orbit buffer and, when active, the dot position and colours; for an object that
+   * propagates itself (missile, ephemeris), the dot position. Pass false when the caller updates the workers itself.
+   */
+  readonly sync?: boolean;
+  /** Whether the position worker treats a TLE satellite as active. Default: the object's own `active` flag, else true. */
+  readonly active?: boolean;
+}
+
+const syncObject_ = (catalogManager: CatalogManager, id: number, obj: BaseObject, active: boolean): void => {
+  if (hasTle_(obj)) {
+    catalogManager.satCruncherThread.sendSatEdit(id, obj.tle1, obj.tle2, active);
+    ServiceLocator.getOrbitManager().changeOrbitBufferData(id, obj.tle1, obj.tle2);
+    if (active) {
+      catalogManager.seedDotPosition(id);
+    }
+  } else {
+    seedOwnPosition_(id, obj);
+  }
+};
+
+/**
+ * Put `next` into catalog slot `id` (an analyst or reserved ephemeris slot the plugin obtained, or an object it is
+ * editing) and keep the derived state in step (see {@link ReplaceCatalogObjectOptions.sync}). `next.id` must equal
+ * `id`.
+ *
+ * @returns A Disposable that puts back the object that was in the slot before, with the same sync, if the slot still
+ * holds `next`. Track it with `this.scope_.track(...)` for temporary objects; ignore it for permanent edits.
+ */
+export function replaceCatalogObject(id: number, next: BaseObject, options: ReplaceCatalogObjectOptions = {}): Disposable {
+  const catalogManager = catalog_('replaceCatalogObject');
+
+  checkId_('replaceCatalogObject', id);
+  if (!(next instanceof BaseObject)) {
+    throw new TypeError('replaceCatalogObject: next must be a catalog object (BaseObject)');
+  }
+  if (next.id !== id) {
+    throw new RangeError(`replaceCatalogObject: next.id ${String(next.id)} does not match slot ${id}`);
+  }
+
+  const previous = catalogManager.objectCache[id];
+  const sync = options.sync ?? true;
+
+  catalogManager.objectCache[id] = next;
+  if (sync) {
+    syncObject_(catalogManager, id, next, options.active ?? next.active ?? true);
+  }
+
+  return toDisposable(() => {
+    const current = ServiceLocator.getCatalogManager();
+
+    if (current?.objectCache?.[id] !== next || !previous) {
+      return;
+    }
+    current.objectCache[id] = previous;
+    if (sync) {
+      syncObject_(current, id, previous, previous.active ?? false);
+    }
+  });
+}
+
+/**
+ * Seed the dot positions of objects the caller just created or edited (and refresh the colour buffers once), so a
+ * search or selection right after does not read the placeholder position as decayed. Use it after
+ * {@link replaceCatalogObject} with `sync: false`; the other commands seed by themselves.
+ */
+export function seedCatalogPositions(ids: readonly number[]): void {
+  const catalogManager = catalog_('seedCatalogPositions');
+
+  for (const id of ids) {
+    checkId_('seedCatalogPositions', id);
+  }
+  if (ids.length === 1) {
+    catalogManager.seedDotPosition(ids[0]);
+  } else if (ids.length > 1) {
+    catalogManager.seedDotPositions([...ids]);
+  }
+}
+
+/**
+ * Tell the colour buffers that catalog objects changed in place (name, status, type), without moving them.
+ * One colour refresh per call; call it once after a batch, not per object.
+ */
+export function notifyCatalogChanged(): void {
+  catalog_('notifyCatalogChanged');
+  ServiceLocator.getColorSchemeManager()?.notifyObjectsChanged?.();
+}
+
+/** A static (non-orbiting) catalog entry: a star, sensor, launch or control site. */
+export type StaticObjectEntry = StaticSetEntry | (Partial<StaticSetEntry> & { readonly name: string; readonly type: SpaceObjectType });
+
+const syncStarFlag_ = (catalogManager: CatalogManager): void => {
+  catalogManager.isStarManagerLoaded = catalogManager.staticSet.some((entry) => entry.type === SpaceObjectType.STAR);
+};
+
+/**
+ * Remove the static entries `remove` matches, then append `add`. Static entries are turned into catalog objects
+ * when the catalog is (re)built, so call this from a `beforeFilterTLEDatabase` handler or before the catalog loads.
+ * The star-catalog flag follows the entries: it is set while any star entry is present.
+ *
+ * @returns A Disposable that removes the appended entries again (the removed ones are not put back).
+ */
+export function replaceStaticObjects(remove: ((entry: Readonly<StaticObjectEntry>) => boolean) | null, add: readonly StaticObjectEntry[] = []): Disposable {
+  const catalogManager = catalog_('replaceStaticObjects');
+
+  if (remove !== null && typeof remove !== 'function') {
+    throw new TypeError('replaceStaticObjects: remove must be a function or null');
+  }
+  for (const entry of add) {
+    if (typeof entry?.name !== 'string' || typeof entry.type !== 'number') {
+      throw new TypeError('replaceStaticObjects: each entry needs a name and a type');
+    }
+  }
+  if (remove) {
+    catalogManager.staticSet = catalogManager.staticSet.filter((entry) => !remove(entry));
+  }
+  const added = new Set<StaticObjectEntry>(add);
+
+  catalogManager.staticSet.push(...(add as StaticSetEntry[]));
+  syncStarFlag_(catalogManager);
+
+  return toDisposable(() => {
+    const current = ServiceLocator.getCatalogManager();
+
+    if (!current?.staticSet || added.size === 0) {
+      return;
+    }
+    current.staticSet = current.staticSet.filter((entry) => !added.has(entry));
+    syncStarFlag_(current);
+  });
+}
+
+/** File formats {@link exportCatalog} writes. */
+export type CatalogExportFormat = 'tle-csv' | 'tle-txt' | 'tce' | 'fov-csv';
+
+/** Options for {@link exportCatalog}. */
+const EXPORT_FORMATS_: ReadonlySet<string> = new Set<CatalogExportFormat>(['tle-csv', 'tle-txt', 'tce', 'fov-csv']);
+
+export interface CatalogExportOptions {
+  /** `tle-txt` only: 2 (TLE lines) or 3 (name line first). Default 2. */
+  readonly linesPerObject?: 2 | 3;
+  /** Leave analyst satellites in the file. Default false (they are dropped), as in the catalog menu. */
+  readonly includeAnalysts?: boolean;
+}
+
+/**
+ * Download `objects` as a file in `format` (the browser's save dialog). `fov-csv` lists the objects in the current
+ * sensor's field of view; the others write the objects' element sets. Input errors throw synchronously; the
+ * exporter module loads on first use, so the returned promise settles once the file has been handed to the browser.
+ */
+export function exportCatalog(format: CatalogExportFormat, objects: readonly BaseObject[], options: CatalogExportOptions = {}): Promise<void> {
+  if (!EXPORT_FORMATS_.has(format)) {
+    throw new RangeError(`exportCatalog: unknown format ${String(format)}`);
+  }
+  if (!Array.isArray(objects)) {
+    throw new TypeError('exportCatalog: objects must be an array');
+  }
+  const list = objects as BaseObject[];
+  const isDeleteAnalysts = !(options.includeAnalysts ?? false);
+
+  return import('@app/app/data/catalog-exporter').then(({ CatalogExporter }) => {
+    switch (format) {
+      case 'tle-csv':
+        CatalogExporter.exportTle2Csv(list, isDeleteAnalysts);
+        break;
+      case 'tle-txt':
+        CatalogExporter.exportTle2Txt(list, options.linesPerObject ?? 2, isDeleteAnalysts);
+        break;
+      case 'tce':
+        CatalogExporter.exportTce(list, isDeleteAnalysts);
+        break;
+      case 'fov-csv':
+        CatalogExporter.exportSatInFov2Csv(list);
+        break;
+      default:
+        break;
+    }
+  });
+}

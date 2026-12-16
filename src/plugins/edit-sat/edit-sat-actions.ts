@@ -7,7 +7,7 @@
  * place.
  */
 
-import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+import { errorManagerInstance, GetSatType, keepTrackApi, seedCatalogPositions, t7e } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
@@ -81,7 +81,7 @@ export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, cou
     }
   }
 
-  catalogManagerInstance.seedDotPosition(satId);
+  seedCatalogPositions([satId]);
 
   return 'applied';
 }

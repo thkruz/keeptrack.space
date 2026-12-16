@@ -500,6 +500,12 @@ export * from './camera';
 /** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */
 export * from './camera-commands';
 export * from './camera-modes';
+/** Plugin API 2.0 main view capture: renderer and scene state for rendering the canvas to an image. */
+export * from './capture';
+/** Plugin API 2.0 catalog commands: analyst slots, object replacement with a Disposable, static entries, export. */
+export * from './catalog-commands';
+/** Plugin API 2.0 colour scheme commands: switch, register (with a Disposable), theme entries, layer flags. */
+export * from './color-scheme-commands';
 export * from './settings';
 /** The read-only settings view under its 1.x name: `settingsManager.isDrawOrbits` reads as before. Same object as {@link settings}. */
 export { settings as settingsManager } from './settings';

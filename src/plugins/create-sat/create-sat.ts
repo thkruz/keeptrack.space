@@ -16,8 +16,10 @@ import {
   keepTrackApi,
   MenuMode,
   ModalConfirm,
+  replaceCatalogObject,
   SatSelection,
   type SideMenuTabDef,
+  seedCatalogPositions,
   selectSideMenuTab,
   ToastMsgType,
   t7e,
@@ -1142,13 +1144,13 @@ export class CreateSat extends KeepTrackPlugin {
       }
 
       // Add to catalog
-      catalogManagerInstance.objectCache[satId] = newSat;
+      replaceCatalogObject(satId, newSat, { sync: false });
 
       CreateSat.syncWorkerBuffers_(satId, tle1, tle2);
 
       // Seed the render buffers so the immediate search below does not read
       // the placeholder 0,0,0 position as "Decayed"
-      catalogManagerInstance.seedDotPosition(satId);
+      seedCatalogPositions([satId]);
 
       CreateSat.announceCreated_(request, satId);
     } catch (error) {

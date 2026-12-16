@@ -1,6 +1,8 @@
 /**
  * Gate 5: dependency direction. Rules in deps-rules.json are checked against the import graph.
  * Rules not marked confirmed always warn ("unconfirmed rule"), never fail.
+ * usage: npx tsx scripts/gates/deps.ts [--all] [--strict] [--base <ref>] [--out <dir>] (result JSON goes to <dir>/deps.json,
+ * default .metrics/deps.json in the repo).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -190,8 +192,9 @@ export function runDeps(opts: GateOptions): GateResult {
 }
 
 if (isMain(import.meta.url)) {
-  const result = runDeps(parseGateArgs(process.argv.slice(2)));
-  const code = finish(result);
+  const opts = parseGateArgs(process.argv.slice(2));
+  const result = runDeps(opts);
+  const code = finish(result, opts.out);
 
   // --strict: fail on any untracked violation of a confirmed rule, even in --all mode (release check).
   process.exit(process.argv.includes('--strict') && result.summary.fail > 0 ? 1 : code);

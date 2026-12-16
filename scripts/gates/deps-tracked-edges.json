@@ -161,6 +161,174 @@
       "to": "src/app/data/catalog-exporter.ts",
       "reason": "CatalogExporter is not in /catalog: re-exporting it created a test module cycle (file-saver mocks stop applying).",
       "removal": "Narrow facade export exportCatalog(format, ids) ships (plugin-api-gaps.md, catalog)."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/rendering/orbit-manager.ts",
+      "to": "src/plugins/settings-menu/settings-menu.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/sensors/sensorManager.ts",
+      "to": "src/plugins/sensor/look-angles-plugin.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/sensors/sensorManager.ts",
+      "to": "src/plugins/sensor/sensor-info-plugin.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/sensors/sensorManager.ts",
+      "to": "src/plugins/sensor-fov/sensor-fov.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/sensors/sensorManager.ts",
+      "to": "src/plugins/sensor-surv/sensor-surv-fence.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/threads/proximity-ops-thread-manager.ts",
+      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/threads/time2lon-thread-manager.ts",
+      "to": "src/plugins/plot-analysis/time2lon-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/layers-manager.ts",
+      "to": "src/plugins/top-menu/top-menu.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/layers-popup-box.ts",
+      "to": "src/plugins/tooltips/tooltips.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/plugin-drawer-helpers.ts",
+      "to": "src/plugins/top-menu/top-menu.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/plugin-drawer.ts",
+      "to": "src/plugins/top-menu/top-menu.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/search-manager.ts",
+      "to": "src/plugins/sat-info-box/sat-info-box.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/search-manager.ts",
+      "to": "src/plugins/top-menu/top-menu.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/app/ui/ui-validation.ts",
+      "to": "src/plugins/edit-sat/edit-sat.ts",
+      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
+      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/plugin-api/helpers.ts",
+      "to": "src/plugins/sat-info-box/sat-info-box.ts",
+      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
+      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/plugin-api/helpers.ts",
+      "to": "src/plugins/tooltips/tooltips.ts",
+      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
+      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/plugin-api/testing.ts",
+      "to": "src/plugins/select-sat-manager/select-sat-manager.ts",
+      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
+      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/plugin-api/testing.ts",
+      "to": "src/plugins/watchlist/watchlist.ts",
+      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
+      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/settings/core-settings.ts",
+      "to": "src/plugins/filter-menu/filter-menu.ts",
+      "reason": "A settings type is declared in the plugin module.",
+      "removal": "The settings type moves to a host settings module that the plugin imports. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/settings/settings.ts",
+      "to": "src/plugins/plugin-manifest.ts",
+      "reason": "The settings manager reads the always-enabled list from the plugin manifest, which pulls every plugin into the settings module graph.",
+      "removal": "The composition root passes the always-enabled plugin list to the settings manager. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/webworker/proximity-ops-messages.ts",
+      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/webworker/proximityOpsWorker.ts",
+      "to": "src/plugins/proximity-ops/proximity-ops-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/webworker/time2lon-messages.ts",
+      "to": "src/plugins/plot-analysis/time2lon-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
+    },
+    {
+      "rule": "host-never-imports-plugins",
+      "from": "src/webworker/time2lonWorker.ts",
+      "to": "src/plugins/plot-analysis/time2lon-core.ts",
+      "reason": "The worker entry or its message types reuse pure functions and types from the plugin folder.",
+      "removal": "The shared pure code and message types move out of the plugin folder into a host or worker-safe module that both import. Due before Plugin API 2.0 ships."
     }
   ]
 }

@@ -1,4 +1,17 @@
-import { EventBus, EventBusEvent, FocusTarget, getEl, getLoadedPlugins, KeepTrackPlugin, keepTrackApi, SatSelection, settingsManager, trackEvent } from '@keeptrack/plugin-api';
+import {
+  closeDrawer,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  getEl,
+  getLoadedPlugins,
+  KeepTrackPlugin,
+  keepTrackApi,
+  openDrawer as openPluginDrawer,
+  SatSelection,
+  settingsManager,
+  trackEvent,
+} from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -119,7 +132,7 @@ export const sideMenuTarget = (pluginIds: string | string[]): HTMLElement | null
 };
 
 export const openDrawer = (): void => {
-  keepTrackApi.getUiManager()?.pluginDrawer?.open();
+  openPluginDrawer();
 };
 
 /**
@@ -141,7 +154,7 @@ export const openDrawerWithoutOverlay = (): void => {
 
     // Only close the overlay-free open state; a drawer reopened since (with its overlay) is not ours.
     if (!getEl('drawer-overlay', true)?.classList.contains('open')) {
-      keepTrackApi.getUiManager()?.pluginDrawer?.close();
+      closeDrawer();
     }
   };
 

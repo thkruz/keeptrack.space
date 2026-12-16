@@ -28,13 +28,13 @@ import {
   syncMaterialSelect,
   ToastMsgType,
   t7e,
+  type UiService,
 } from '@keeptrack/plugin-api';
 import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
 import './find-sat.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {
   DecayedPredicate,
@@ -869,7 +869,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * Known validation errors get their specific message; anything else gets a
    * generic failure toast so errors (e.g. no sensor selected) are not silent.
    */
-  protected handleSearchError_(e: unknown, uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>): void {
+  protected handleSearchError_(e: unknown, uiManagerInstance: UiService): void {
     const message = e instanceof Error ? e.message : String(e);
 
     if (message === 'No Search Criteria Entered') {

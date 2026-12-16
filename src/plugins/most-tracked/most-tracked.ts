@@ -46,7 +46,7 @@ import {
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { i18next } from '@keeptrack/plugin-api';
+import { getLanguage } from '@keeptrack/plugin-api';
 import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from './fire.png';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
@@ -417,7 +417,7 @@ export class MostTracked extends KeepTrackPlugin {
       return windowText;
     }
 
-    return `${windowText} · ${tr('status.updated', { time: formatListAge(generatedAt, Date.now(), i18next.language) })}`;
+    return `${windowText} · ${tr('status.updated', { time: formatListAge(generatedAt, Date.now(), getLanguage()) })}`;
   }
 
   private renderLists_(): void {
@@ -488,7 +488,7 @@ export class MostTracked extends KeepTrackPlugin {
     const count = document.createElement('span');
 
     count.className = 'most-tracked-count';
-    count.textContent = entry.count.toLocaleString(i18next.language);
+    count.textContent = entry.count.toLocaleString(getLanguage());
     // Also the accessible name of the cell, so screen readers hear "Selections: 9 · People: 3", not just "9".
     count.setAttribute('aria-label', MostTracked.countDetail_(entry));
 
@@ -544,9 +544,9 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** "Selections: 9 · People: 3" (people omitted when the server did not send users). Plural-free in every locale. */
   private static countDetail_(entry: MostTrackedEntry): string {
-    const selections = tr('selections', { value: entry.count.toLocaleString(i18next.language) });
+    const selections = tr('selections', { value: entry.count.toLocaleString(getLanguage()) });
 
-    return entry.users === null ? selections : `${selections} · ${tr('people', { value: entry.users.toLocaleString(i18next.language) })}`;
+    return entry.users === null ? selections : `${selections} · ${tr('people', { value: entry.users.toLocaleString(getLanguage()) })}`;
   }
 
   // =========================================================================

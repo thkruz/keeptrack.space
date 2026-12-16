@@ -822,20 +822,6 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins-pro/best-pass/best-pass.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
         "symbols": [
           "ServiceLocator"
@@ -851,13 +837,6 @@
       },
       {
         "file": "src/plugins-pro/maneuver/maneuver.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/neighborhood-watch/neighborhood-watch.ts",
         "symbols": [
           "ServiceLocator"
         ],
@@ -934,21 +913,7 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins/edit-sat/edit-sat.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/find-sat/find-sat.ts",
         "symbols": [
           "ServiceLocator"
         ],

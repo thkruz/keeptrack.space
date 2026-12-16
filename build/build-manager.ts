@@ -10,6 +10,7 @@ import { assertNoApiKeyInDist } from './lib/dev-api-key';
 import { FileSystemManager } from './lib/filesystem-manager';
 import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
+import { assertNoSourceMaps, relocateSourceMaps, shouldKeepSourceMaps, SOURCEMAP_DIR } from './lib/sourcemap-policy';
 import { VersionManager } from './lib/version-manager';
 import { WebpackManager } from './webpack-manager';
 
@@ -240,6 +241,21 @@ class BuildManager {
 
         try {
           assertNoApiKeyInDist(resolve(buildDirectory), config.mode, config.isWatch, `./${config.envFilePath}`);
+        } catch (guardErr) {
+          logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);
+          process.exit(1);
+        }
+
+        try {
+          // Coverage builds inline their maps on purpose and are never deployed.
+          if (config.mode === 'production' && !config.isWatch && process.env.COVERAGE !== '1') {
+            if (shouldKeepSourceMaps()) {
+              const moved = relocateSourceMaps(buildDirectory, SOURCEMAP_DIR);
+
+              logWithStyle(`Moved ${moved} source map(s) to ${SOURCEMAP_DIR}/ (outside the deployed directory)`, ConsoleStyles.INFO);
+            }
+            assertNoSourceMaps(resolve(buildDirectory));
+          }
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);
           process.exit(1);

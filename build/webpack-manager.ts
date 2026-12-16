@@ -18,6 +18,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
+import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
@@ -157,7 +158,8 @@ export class WebpackManager {
       baseConfig = {
         ...baseConfig,
         ...{
-          devtool: 'hidden-source-map',
+          // Maps hold the original sources. Emit them only on request; build-manager then moves them out of dist.
+          devtool: shouldKeepSourceMaps() ? 'hidden-source-map' : false,
           optimization: {
             minimizer: [
               new SwcJsMinimizerRspackPlugin({

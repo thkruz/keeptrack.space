@@ -213,13 +213,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/app/ui/layers-popup-box.ts",
-      "to": "src/plugins/tooltips/tooltips.ts",
-      "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
-      "removal": "The plugin registers with the host (event, registration function or service) and the host stops importing it. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/app/ui/plugin-drawer-helpers.ts",
       "to": "src/plugins/top-menu/top-menu.ts",
       "reason": "A host module calls into a plugin class (static access or instance lookup); this is the cause of the facade module cycle.",
@@ -257,13 +250,6 @@
       "rule": "host-never-imports-plugins",
       "from": "src/plugin-api/helpers.ts",
       "to": "src/plugins/sat-info-box/sat-info-box.ts",
-      "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
-      "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
-      "from": "src/plugin-api/helpers.ts",
-      "to": "src/plugins/tooltips/tooltips.ts",
       "reason": "The facade reaches a plugin class directly, which puts the plugin on the public import graph.",
       "removal": "The facade gets the value through a host service or a registration made by the plugin, not by importing the plugin. Due before Plugin API 2.0 ships."
     },

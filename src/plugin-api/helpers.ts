@@ -6,6 +6,7 @@
  */
 
 import { SatSelection } from '@app/app/ui/sat-selection';
+import { Tooltips } from '@app/app/ui/tooltips';
 import { type ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -16,7 +17,6 @@ import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
-import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import type { BaseObject, Satellite } from '@ootk/src/main';
 
 // ---------------------------------------------------------------------------
@@ -190,7 +190,8 @@ export function toast(message: string, type: ToastMsgType = ToastMsgType.normal,
  * @param el - The element, or its DOM id.
  */
 export function createTooltip(el: HTMLElement | string): void {
-  PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(el);
+  // The shared service ignores the call until the tooltip plugin installs it.
+  Tooltips.getInstance().createTooltip(el);
 }
 
 /** Options for {@link addSatInfoBoxSection}. */

@@ -19,11 +19,13 @@ import { CatalogManager, type StaticSetEntry } from '@app/app/data/catalog-manag
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { settingsManager } from '@app/settings/settings';
-import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { BaseObject, Satellite, type SatelliteRecord, Sgp4, SpaceObjectType, type TleLine1, type TleLine2 } from '@ootk/src/main';
 
 /** Thrown by a Plugin API command whose host service is not there yet (catalog not loaded, no renderer). */
 export class PluginApiUnavailableError extends Error {
@@ -262,6 +264,46 @@ export function seedCatalogPositions(ids: readonly number[]): void {
   } else if (ids.length > 1) {
     catalogManager.seedDotPositions([...ids]);
   }
+}
+
+/** Result of {@link applySatelliteTle}. */
+export type ApplySatelliteTleResult = 'applied' | 'satrec-error' | 'too-low';
+
+/**
+ * Give an existing catalog satellite a new TLE: the position cruncher, the orbit buffer and the object itself are
+ * updated, and its dot is seeded. Returns `satrec-error` when SGP4 cannot read the TLE and `too-low` when the orbit
+ * is at or below 1 km now; nothing changes in either case. The caller reports those outcomes.
+ */
+export function applySatelliteTle(id: number, tle1: TleLine1, tle2: TleLine2, options: { country?: string } = {}): ApplySatelliteTleResult {
+  const catalogManager = catalog_('applySatelliteTle');
+
+  checkId_('applySatelliteTle', id);
+  let satrec: SatelliteRecord;
+
+  try {
+    satrec = Sgp4.createSatrec(tle1, tle2);
+  } catch {
+    return 'satrec-error';
+  }
+  if (SatMath.altitudeCheck(satrec, ServiceLocator.getTimeManager().simulationTimeObj) <= 1) {
+    return 'too-low';
+  }
+  catalogManager.satCruncherThread.sendSatEdit(id, tle1, tle2, true);
+  ServiceLocator.getOrbitManager().changeOrbitBufferData(id, tle1, tle2);
+  const obj = catalogManager.getObject(id, GetSatType.EXTRA_ONLY);
+
+  if (obj?.isSatellite()) {
+    const sat = obj as Satellite;
+
+    sat.active = true;
+    sat.editTle(tle1, tle2);
+    if (typeof options.country === 'string') {
+      sat.country = options.country;
+    }
+  }
+  seedCatalogPositions([id]);
+
+  return 'applied';
 }
 
 /**

@@ -186,6 +186,7 @@ one is available and what it throws.
 | `sensorGroups` | `await fetchSensorGroups()` from `@keeptrack/plugin-api/catalog` |
 | `ReturnType<typeof keepTrackApi.getDotsManager>` / `getOrbitManager>` as a type | `DotsService` / `OrbitService` from `@keeptrack/plugin-api/rendering` (type-only) |
 | `import { downloadText, formatStkEphemeris } from '@app/plugins/catalog-management/catalog-management-export'` | `saveText(content, filename)` and `formatStkEphemeris(rows, options)` from `@keeptrack/plugin-api` |
+| `catalogManager.satCruncherThread.sendSatEdit(...)`, `orbitManager.changeOrbitBufferData(...)` and `sat.editTle(...)` to give a satellite a new TLE | `applySatelliteTle(id, tle1, tle2, { country? })` |
 | `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
 
 ## keepTrackApi getters
@@ -280,7 +281,7 @@ export class MyPlugin extends KeepTrackPlugin {
   config keys (for example `["SelectSatManager"]`) so `npm run plugin -- dev` loads them with yours.
 - Required dependencies load first. An optional dependency loads before yours when it is present.
 
-An id is the plugin's stable `id` string, which is not always its class name. Ids registered in v14 are: `SelectSatManager`, `SatInfoBox`, `SensorInfoPlugin`, `SensorFov`, `SensorSurvFence`, `SettingsMenuPlugin`, `ScenarioManagementPlugin`, `PlanetsMenuPlugin`, `SatConstellations`, `DebrisScreening`, `GraticuleToggle`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`, `WatchlistPlugin`, `SatelliteSwath` (`getSavedImagingLimits(sccNum, meanAltKm)`), and in Pro `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin`, `UserAccountPlugin`. The set grows as built-in plugins move to this pattern. Search the `declare module` blocks (`git grep "interface PluginApiMap"`) on your target version.
+An id is the plugin's stable `id` string, which is not always its class name. Ids registered in v14 are: `SelectSatManager`, `SatInfoBox`, `SensorInfoPlugin`, `SensorFov`, `SensorSurvFence`, `SettingsMenuPlugin`, `ScenarioManagementPlugin`, `PlanetsMenuPlugin`, `SatConstellations`, `DebrisScreening`, `GraticuleToggle`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`, `WatchlistPlugin`, `SatelliteSwath` (`getSavedImagingLimits(sccNum, meanAltKm)`), and in Pro `ScenarioManagementMenu` (the Pro class: `captureWorkspace(flags)`, `restoreWorkspace(state)`), `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin`, `UserAccountPlugin`. The set grows as built-in plugins move to this pattern. Search the `declare module` blocks (`git grep "interface PluginApiMap"`) on your target version.
 
 ## Teardown
 

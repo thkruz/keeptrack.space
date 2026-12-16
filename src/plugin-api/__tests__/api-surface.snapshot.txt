@@ -3,6 +3,7 @@ AnalystObjectInit type
 AnalystSatKind type
 AnalystSlot type
 ApplyColorSchemeOptions type
+ApplySatelliteTleResult type
 BEHAVIOR_SETTING_KEYS value
 BRAND_NAME value
 BRAND_URL value
@@ -185,6 +186,7 @@ appendCsvBrandFooter value
 appendTextBrandFooter value
 applyColorScheme value
 applyOverride value
+applySatelliteTle value
 applySettingsEach value
 beginCenterBodyTransition value
 brandHtmlDocument value

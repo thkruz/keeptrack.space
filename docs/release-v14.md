@@ -120,7 +120,10 @@ or example plugin built against API 2.0, and the URL params from `docs/technical
 3. Merge the parent PRs into `develop`.
 4. Run release:check and the live checks on parent `develop`.
 5. **Ted:** merge `develop` into `main` (needs the `e2e/local` status for the PR head SHA).
-6. **Ted:** tag `v14.0.0` and let `.github/workflows/release.yml` run (semantic-release config in `.releaserc.json`). Read the release and tag back from GitHub afterward.
+6. **Ted:** the Release workflow runs only on a push to `main` and creates the tag itself, so do not tag by hand. The merge in step 5 triggers it. `.releaserc.json` treats any breaking commit (`!` after the type, or a `BREAKING CHANGE:` footer) as a major release, so the next version is 14.0.0. Read the release and tag back from GitHub afterward.
+7. Build and deploy the site from the release tag (`v14.0.0`), not from `main`, so the service-worker cache name changes and installed clients pick up the new version.
+
+Rollback: disable the Release workflow before merging a revert into `main`; otherwise the revert is released as a new version. Re-enable it after the revert is deployed.
 
 ### Human-only steps (Ted)
 
@@ -130,7 +133,7 @@ or example plugin built against API 2.0, and the URL params from `docs/technical
 - Sign off the migration guide and example plugin and the logged-in check.
 - Pin an ootk release if any ootk-dependent work goes in.
 - Review the changelog and write the short release highlights.
-- `develop` to `main` merge, tag `v14.0.0`.
+- `develop` to `main` merge (the Release workflow creates `v14.0.0`).
 
 ### Suggested order
 

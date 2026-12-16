@@ -41,13 +41,31 @@ works across the boundary). Ship your own icon: copy the PNG into your plugin an
 ## First-party boundary (enforced)
 
 Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
-`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. Built-in plugins may
-also import `@keeptrack/plugin-api/internal` (`PluginRegistry`, `ServiceLocator`, the full `keepTrackApi` type), which is
-not part of the plugin contract. It is a release gate, not a guideline:
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder.
+`@keeptrack/plugin-api/internal` is not part of the plugin contract. It is a release gate, not a guideline:
 
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
 - `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
   violation and is part of `npm run lint` and `release:check` (`gate.pluginApiBoundary`, next to `gate.engineBoundary`).
+
+### Composition rules (decided 2026-12-16)
+
+These rules are permanent; none has a review date.
+
+1. Host code never imports a plugin implementation. `src/app`, `src/webworker`, `src/settings`, `src/embed`, the facade
+   (`src/plugin-api`) and the root modules reach plugins only through registrations, events and host services; only the
+   composition roots (`src/main.ts`, `src/keeptrack.ts`, `src/settings/default-plugins.ts`, `src/embed/embed-install.ts`)
+   import the plugin manifest. Checked by `npx tsx scripts/gates/deps.ts --all --strict` (rule
+   `host-never-imports-plugins`, an error); the remaining edges are listed in `scripts/gates/deps-tracked-edges.json`
+   and are removed before Plugin API 2.0 ships.
+2. `@keeptrack/plugin-api/internal` is allowed only as exact (file, symbol) pairs under `internalImports` in the
+   exceptions file. `firstParty` holds permanent first-party commands (for example `setAccountApiKey`); `ServiceLocator`,
+   `PluginRegistry` and `keepTrackApi` are never first-party and may only appear in `migrationDebt`, which is emptied
+   before Plugin API 2.0 ships. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
+3. Pro `shared/` is a library: it never imports a plugin folder and holds no plugin state. No exception can cover a
+   shared-to-plugin import.
+4. A Pro plugin extends an OSS plugin only as an exact pair in `proToOss.sameFeature`; a matching folder name alone is
+   not enough. Any other plugin-to-plugin import must also be a declared plugin dependency.
 
 ### Add a facade export
 
@@ -59,7 +77,8 @@ If a plugin needs something the facade lacks, do not import the internal path. E
 
 Only for code that cannot use the facade (npm packages the host already bundles, static assets, host registries).
 Add an entry to `biome-plugins/first-party-plugin-api-exceptions.json` under `exemptPaths`, `exemptSpecifiers` or
-`exemptImports` (narrowest wins: prefer a file plus pattern over a whole path). Every entry needs a non-empty `reason`; the
+`exemptImports` (narrowest wins: prefer a file plus pattern over a whole path). A new first-party command from
+`/internal` goes under `internalImports.firstParty` as an exact file and symbol list. Every entry needs a non-empty `reason`; the
 script refuses the file otherwise. Mirror a new npm specifier in the grit rule's exclusion list so lint stays quiet.
 Exceptions are reviewed in the PR; "needed it quickly" is not a reason.
 

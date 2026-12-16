@@ -26,6 +26,20 @@ Only install plugins you trust.
 with `src/plugin-api/__tests__/api-surface.snapshot.txt`; a changed snapshot in a pull request is a contract change and
 needs a version bump under these rules.
 
+### Decisions for 2.0.0 (2026-12-16)
+
+2.0.0 has not shipped yet, so these changes are made before it ships rather than as a later major version:
+
+- Host code (app, engine, web workers, the facade) never imports a plugin implementation; see the composition rules in
+  [plugin-api.md](plugin-api.md#composition-rules-decided-2026-12-16). The gate fails on a new edge.
+- Catalog changes, colour schemes, main-view capture, held-key release and the current language become public read-only
+  views and command functions. Earth shader, cloud and graphics timing hooks stay first-party commands in
+  `@keeptrack/plugin-api/internal`.
+- Pro `shared/` and the Pro-extends-OSS pairs are a permanent rule with an exact allow-list checked by the gate.
+- Deprecated APIs get a replacement before 2.0.0 ships: a sensor-groups fetch on the facade and a TEARR function.
+  `CatalogManager.starName2Id` is removed before 2.0.0 ships.
+- Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
+
 ## 1. Stable public contract
 
 You can rely on these for every 2.x release.

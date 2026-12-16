@@ -3,7 +3,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // @ts-expect-error plain .mjs script without type declarations
-import { classify, extractImports, findGlobalSettingsUses, loadExceptions, validateExceptions } from '../check-plugin-api-boundary.mjs';
+import {
+  checkInternalUses,
+  classify,
+  extractImports,
+  extractInternalImports,
+  findGlobalSettingsUses,
+  internalAllowList,
+  isSharedImportingPlugin,
+  loadExceptions,
+  validateExceptions,
+} from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
 const status = (file: string, spec: string) => classify(file, spec, ex).status;
@@ -55,6 +65,75 @@ describe('check-plugin-api-boundary classify', () => {
     expect(status('src/plugins-pro/breakup-analysis-pro/a.ts', '@app/plugins/breakup/x')).toBe('violation');
     expect(status('src/plugins-pro/unlisted-pro/a.ts', '@app/plugins/unlisted/x')).toBe('violation');
     expect(status('src/plugins-pro/sat-info-box-sensor/a.ts', '@app/plugins/sat-info-box/x')).toBe('violation');
+  });
+});
+
+describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () => {
+  it('requires an exact Pro-to-OSS pair: no implicit same-name rule', () => {
+    expect(status('src/plugins-pro/zz-unlisted/a.ts', '@app/plugins/zz-unlisted/x')).toBe('violation');
+    expect(status('src/plugins-pro/create-sat/a.ts', '@app/plugins/create-sat/create-sat-orbits')).toBe('exempt');
+  });
+
+  it('fails Pro shared importing any plugin folder, even one an exception names', () => {
+    expect(classify('src/plugins-pro/shared/a.ts', '@app/plugins/sat-info-box/sat-info-box', ex)).toEqual({ status: 'violation', reason: 'shared-imports-plugin' });
+    expect(status('src/plugins-pro/shared/a.ts', '../watchlist/watchlist')).toBe('violation');
+    expect(status('src/plugins-pro/shared/oem/a.ts', '../satellite-chip-input')).toBe('ok');
+    expect(isSharedImportingPlugin('src/plugins-pro/shared/a.ts', 'src/plugins-pro/shared/b.ts')).toBe(false);
+    expect(isSharedImportingPlugin('src/plugins-pro/foo/a.ts', 'src/plugins/bar/b.ts')).toBe(false);
+  });
+
+  it('keeps no review-date wording in the committed exceptions file', () => {
+    expect(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')).not.toMatch(/v15/u);
+  });
+
+  it('extracts the symbols imported from the internal subpath', () => {
+    const src = [
+      "import { ServiceLocator, type PluginRegistry as PR } from '@keeptrack/plugin-api/internal';",
+      "import type { KeepTrackApi } from '@keeptrack/plugin-api/internal';",
+      "import * as internal from '@keeptrack/plugin-api/internal';",
+      "export { setAccountApiKey } from '@keeptrack/plugin-api/internal';",
+      "const m = await import('@keeptrack/plugin-api/internal');",
+      "import { toast } from '@keeptrack/plugin-api';",
+      "// import { ServiceLocator } from '@keeptrack/plugin-api/internal';",
+    ].join('\n');
+
+    expect(extractInternalImports(src)).toEqual([
+      { line: 1, symbols: ['ServiceLocator', 'PluginRegistry'] },
+      { line: 2, symbols: ['KeepTrackApi'] },
+      { line: 3, symbols: ['*'] },
+      { line: 4, symbols: ['setAccountApiKey'] },
+      { line: 5, symbols: ['*'] },
+    ]);
+  });
+
+  it('allows internal symbols only as listed (file, symbol) pairs', () => {
+    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins/a/a.ts', symbols: ['setAccountApiKey'], reason: 'r' }], migrationDebt: [] } });
+    const uses = [{ line: 3, symbols: ['setAccountApiKey', 'ServiceLocator'] }];
+
+    expect(checkInternalUses('src/plugins/a/a.ts', uses, allow).map((v: { spec: string }) => v.spec)).toEqual(['@keeptrack/plugin-api/internal { ServiceLocator }']);
+    expect(checkInternalUses('src/plugins/b/b.ts', uses, allow)).toHaveLength(2);
+  });
+
+  it('rejects host services, wildcards and globs on the first-party list', () => {
+    const problems = validateExceptions({
+      exemptPaths: [],
+      exemptSpecifiers: [],
+      internalImports: {
+        firstParty: [
+          { file: 'src/plugins/a/a.ts', symbols: ['ServiceLocator'], reason: 'r' },
+          { file: 'src/plugins/b/*.ts', symbols: ['x'], reason: 'r' },
+          { file: 'src/plugins/c/c.ts', symbols: ['*'], reason: 'r' },
+        ],
+        migrationDebt: [{ file: 'src/plugins/d/d.ts', symbols: [], reason: 'r' }],
+      },
+      proToOss: { reason: 'r', sameFeature: { foo: ['ba*'] } },
+    });
+
+    expect(problems.join('\n')).toMatch(/ServiceLocator is never a first-party command/u);
+    expect(problems.join('\n')).toMatch(/b\/\*\.ts\) needs an exact file path/u);
+    expect(problems.join('\n')).toMatch(/\* is never a first-party command/u);
+    expect(problems.join('\n')).toMatch(/d\.ts\) needs a non-empty "symbols" list/u);
+    expect(problems.join('\n')).toMatch(/sameFeature\.foo needs an exact list/u);
   });
 });
 
@@ -111,6 +190,25 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     writeFixture('src/plugins-pro/bar/bar.ts', "import { y } from '../other/y';\n");
 
     expect(run().status).toBe(1);
+  });
+
+  it('fails when a plugin imports ServiceLocator from the internal subpath without a listed pair', () => {
+    writeFixture('src/plugins/foo/bad.ts', "import { ServiceLocator } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:1 @keeptrack/plugin-api/internal { ServiceLocator } (internal-not-listed)');
+  });
+
+  it('fails a listed internal pair that the file no longer imports', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.migrationDebt.push({ file: 'src/plugins/foo/foo.ts', symbols: ['ServiceLocator'], reason: 'fixture' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('stale-internal-entry');
   });
 
   it('fails when an exception entry has no reason', () => {

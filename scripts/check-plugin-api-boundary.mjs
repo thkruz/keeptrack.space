@@ -6,6 +6,13 @@
 // Plugin API 2.0 (Pro #594): a deep import of the settings, camera, time or viewport manager implementation is a
 // violation no exception can cover, and so is plugin code (src/plugins-external included) that reads the
 // `settingsManager` global or `window.settingsManager` instead of importing the read-only view from the facade.
+// Composition rules (decided 2026-12-16, permanent, no review date):
+// - `@keeptrack/plugin-api/internal` is first-party only and allowed solely as exact (file, symbol) pairs listed in
+//   `internalImports` of the exceptions file. `firstParty` entries are permanent first-party commands; ServiceLocator,
+//   PluginRegistry and keepTrackApi are never first-party and may appear only in `migrationDebt`, which must be empty
+//   before Plugin API 2.0 ships. A listed pair the file no longer imports is stale and fails the gate.
+// - Pro shared/ is a library: it never imports a plugin folder (OSS or Pro); no exception can cover that.
+// - A Pro plugin may extend an OSS plugin only as an exact pair in `proToOss.sameFeature` (no implicit same-name rule).
 // usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path/posix';
@@ -19,6 +26,9 @@ const IMPORT_RE = /(?<![\w$.'"-])(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)[
 const MANAGER_MODULES = ['src/settings/settings', 'src/engine/camera/camera', 'src/engine/core/time-manager', 'src/engine/rendering/viewport-manager', 'src/engine/rendering/viewport'];
 const GLOBAL_ROOTS = [...['src/plugins', 'src/plugins-pro'], 'src/plugins-external'];
 const GLOBAL_SKIP = /^src\/plugins-pro\/(?:scripts|docs)\//u;
+const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
+/** Host services that are never a first-party command: listing one under internalImports.firstParty is invalid. */
+export const NEVER_FIRST_PARTY = ['ServiceLocator', 'PluginRegistry', 'keepTrackApi', 'KeepTrackApi', '*'];
 const FACADE_SETTINGS_IMPORT = /import\s*\{[^}]*\bsettingsManager\b[^}]*\}\s*from\s*['"]@keeptrack\/plugin-api['"]/u;
 const ALIASES = [
   ['@app/', 'src/'],
@@ -75,6 +85,28 @@ export function validateExceptions(config) {
       need(key, config[key]);
     }
   }
+  for (const kind of ['firstParty', 'migrationDebt']) {
+    (config.internalImports?.[kind] ?? []).forEach((e, i) => {
+      const label = `internalImports.${kind}[${i}] (${e.file})`;
+
+      need(label, e);
+      if (typeof e.file !== 'string' || /[*?]/u.test(e.file)) {
+        problems.push(`${label} needs an exact file path, no globs`);
+      }
+      if (!Array.isArray(e.symbols) || e.symbols.length === 0) {
+        problems.push(`${label} needs a non-empty "symbols" list`);
+      } else if (kind === 'firstParty') {
+        for (const sym of e.symbols.filter((x) => NEVER_FIRST_PARTY.includes(x))) {
+          problems.push(`${label}: ${sym} is never a first-party command; move the use to a facade command`);
+        }
+      }
+    });
+  }
+  for (const [pro, list] of Object.entries(config.proToOss?.sameFeature ?? {})) {
+    if (!Array.isArray(list) || list.some((x) => typeof x !== 'string' || /[*?]/u.test(x))) {
+      problems.push(`proToOss.sameFeature.${pro} needs an exact list of OSS plugin folders`);
+    }
+  }
 
   return problems;
 }
@@ -91,12 +123,89 @@ export function loadExceptions(config) {
     proToOssReason: config.proToOss?.reason ?? 'Pro to OSS same feature',
     sharedFolder: config.proShared?.folder ?? 'src/plugins-pro/shared',
     sharedReason: config.proShared?.reason ?? 'Pro shared',
+    internal: internalAllowList(config),
   };
 }
 
-/** True when Pro folder `pro` may import OSS folder `oss` (same name, or an explicit pair in the exceptions map). */
+/** True when Pro folder `pro` may import OSS folder `oss`: only an exact pair listed in proToOss.sameFeature. */
 function sameFeature(pro, oss, listed) {
-  return pro === oss || (listed[pro] ?? []).includes(oss);
+  return (listed[pro] ?? []).includes(oss);
+}
+
+/** Map of file -> Map(symbol -> kind) built from internalImports.firstParty and internalImports.migrationDebt. */
+export function internalAllowList(config) {
+  const out = new Map();
+
+  for (const kind of ['firstParty', 'migrationDebt']) {
+    for (const e of config.internalImports?.[kind] ?? []) {
+      const syms = out.get(e.file) ?? new Map();
+
+      for (const sym of e.symbols ?? []) {
+        syms.set(sym, kind);
+      }
+      out.set(e.file, syms);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Symbols imported or re-exported from the internal subpath, with 1-based lines. A namespace import, a dynamic import
+ * or `export *` yields the symbol '*'; a default import yields 'default'. Type-only imports count.
+ */
+export function extractInternalImports(source) {
+  const blanked = source
+    .replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' '))
+    .replace(/^\s*\/\/.*$/gmu, '');
+  const out = [];
+  const lineOf = (idx) => blanked.slice(0, idx).split('\n').length;
+  const staticRe = /\b(?:import|export)\s+(?:type\s+)?([^;'"]*?)\s*\bfrom\s*['"]@keeptrack\/plugin-api\/internal['"]/gu;
+
+  for (const m of blanked.matchAll(staticRe)) {
+    const clause = m[1].trim();
+    const symbols = [];
+    const braces = /\{([^}]*)\}/u.exec(clause);
+
+    if (braces) {
+      for (const part of braces[1].split(',')) {
+        const name = part.trim().replace(/^type\s+/u, '').split(/\s+as\s+/u)[0].trim();
+
+        if (name) {
+          symbols.push(name);
+        }
+      }
+    }
+    const outside = clause.replace(/\{[^}]*\}/u, '').replace(/,/gu, ' ').trim();
+
+    if (/\*/u.test(outside)) {
+      symbols.push('*');
+    } else if (outside !== '') {
+      symbols.push('default');
+    }
+    out.push({ line: lineOf(m.index + m[0].length - 1), symbols });
+  }
+  for (const m of blanked.matchAll(/\bimport\s*\(\s*['"]@keeptrack\/plugin-api\/internal['"]/gu)) {
+    out.push({ line: lineOf(m.index), symbols: ['*'] });
+  }
+
+  return out;
+}
+
+/** Violations for one file's internal-subpath uses against the allow list (exact file and symbol pairs). */
+export function checkInternalUses(file, uses, allow) {
+  const listed = allow.get(file) ?? new Map();
+  const violations = [];
+
+  for (const { line, symbols } of uses) {
+    for (const sym of symbols) {
+      if (!listed.has(sym)) {
+        violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'internal-not-listed' });
+      }
+    }
+  }
+
+  return violations;
 }
 
 /**
@@ -111,6 +220,10 @@ export function classify(file, spec, ex) {
 
   if (pathExempt) {
     return { status: 'exempt', reason: pathExempt.reason };
+  }
+  // Pro shared/ is a library: it never reaches into a plugin folder, exception or not.
+  if (isSharedImportingPlugin(file, resolveSpecifier(file, spec), ex.sharedFolder)) {
+    return { status: 'violation', reason: 'shared-imports-plugin' };
   }
   // Plugin code (not the exempt scripts/docs/e2e paths) never reaches a manager implementation, exception or not.
   if (isManagerModule(resolveSpecifier(file, spec))) {
@@ -155,6 +268,20 @@ export function classify(file, spec, ex) {
   }
 
   return { status: 'violation', reason: spec.startsWith('.') ? 'escapes-plugin' : 'not-allowed' };
+}
+
+/** True when a file in the Pro shared folder imports an OSS or Pro plugin folder (anything but shared itself). */
+export function isSharedImportingPlugin(file, target, sharedFolder = 'src/plugins-pro/shared') {
+  if (target === null || !file.startsWith(`${sharedFolder}/`)) {
+    return false;
+  }
+  const t = path.normalize(target);
+
+  if (t === sharedFolder || t.startsWith(`${sharedFolder}/`)) {
+    return false;
+  }
+
+  return /^src\/plugins(?:-pro|-external)?\/[^/]+\//u.test(t);
 }
 
 /** True when a resolved import target is one of the MANAGER_MODULES (with or without extension or /index). */
@@ -225,13 +352,22 @@ function main() {
   }
   const ex = loadExceptions(config);
   const violations = [];
+  const internalSeen = new Map();
   let exempt = 0;
   let files = 0;
 
   for (const root of ROOTS) {
     for (const f of walk(root)) {
       files++;
-      for (const { spec, line } of extractImports(readFileSync(f, 'utf8'))) {
+      const source = readFileSync(f, 'utf8');
+      const isPathExempt = ex.paths.some((p) => p.re.test(f));
+      const internalUses = isPathExempt ? [] : extractInternalImports(source);
+
+      for (const v of checkInternalUses(f, internalUses, ex.internal)) {
+        violations.push({ ...v, repo: root.endsWith('-pro') ? 'pro' : 'oss' });
+      }
+      internalSeen.set(f, new Set(internalUses.flatMap((u) => u.symbols)));
+      for (const { spec, line } of extractImports(source)) {
         const r = classify(f, spec, ex);
 
         if (r.status === 'violation') {
@@ -239,6 +375,22 @@ function main() {
         } else if (r.status === 'exempt') {
           exempt++;
         }
+      }
+    }
+  }
+  // A listed internal pair whose file exists but no longer imports the symbol is stale: delete it from the list.
+  let internalFirstParty = 0;
+  let internalDebt = 0;
+
+  for (const [file, syms] of ex.internal) {
+    for (const [sym, kind] of syms) {
+      if (kind === 'firstParty') {
+        internalFirstParty++;
+      } else {
+        internalDebt++;
+      }
+      if (existsSync(file) && !internalSeen.get(file)?.has(sym)) {
+        violations.push({ file, line: 0, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'stale-internal-entry', repo: file.startsWith('src/plugins-pro/') ? 'pro' : 'oss' });
       }
     }
   }
@@ -253,9 +405,9 @@ function main() {
   const pro = violations.length - oss;
 
   if (args.includes('--json')) {
-    process.stdout.write(`${JSON.stringify({ total: violations.length, oss, pro, exempt, files, violations }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ total: violations.length, oss, pro, exempt, files, internal: { firstParty: internalFirstParty, migrationDebt: internalDebt }, violations }, null, 2)}\n`);
   } else {
-    process.stdout.write(`plugin api boundary: ${violations.length} violations (OSS ${oss}, Pro ${pro}), ${exempt} exempt, ${files} files\n`);
+    process.stdout.write(`plugin api boundary: ${violations.length} violations (OSS ${oss}, Pro ${pro}), ${exempt} exempt, ${files} files; internal pairs: ${internalFirstParty} first-party, ${internalDebt} migration debt\n`);
     if (args.includes('--summary')) {
       const byModule = new Map();
 

@@ -11,9 +11,17 @@ const MAP_REFERENCE = /(?:\/\/|\/\*)[#@]\s*sourceMappingURL=/u;
 const TAIL_BYTES = 2048;
 const SCANNED_EXTENSIONS = /\.(?:m?js|cjs|css|html)$/u;
 
-/** True when a production build should keep its source maps (outside the build directory). */
+/**
+ * True when a production build should keep its source maps (outside the build directory):
+ * opted in with KEEPTRACK_SOURCEMAPS=1, or the upload token is present (the host build,
+ * which uploads them). KEEPTRACK_SOURCEMAPS=0 forces them off.
+ */
 export function shouldKeepSourceMaps(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[KEEP_SOURCEMAPS_VAR] === '1';
+  if (env[KEEP_SOURCEMAPS_VAR] === '0') {
+    return false;
+  }
+
+  return env[KEEP_SOURCEMAPS_VAR] === '1' || Boolean(env['KEEPTRACK_SOURCEMAP_TOKEN']);
 }
 
 function* walkFiles_(dir: string): Generator<string> {

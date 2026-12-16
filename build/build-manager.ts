@@ -10,6 +10,7 @@ import { assertNoApiKeyInDist } from './lib/dev-api-key';
 import { FileSystemManager } from './lib/filesystem-manager';
 import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
+import { uploadSourceMapsFromEnv } from './lib/sourcemap-upload';
 import { assertNoSourceMaps, relocateSourceMaps, shouldKeepSourceMaps, SOURCEMAP_DIR } from './lib/sourcemap-policy';
 import { VersionManager } from './lib/version-manager';
 import { WebpackManager } from './webpack-manager';
@@ -262,8 +263,17 @@ class BuildManager {
         }
 
         BuildManager.printBuildSummary(stats, startedAt);
+
+        if (config.mode === 'production' && !config.isWatch && process.env.COVERAGE !== '1') {
+          // Never fails the build: a telemetry outage must not block a deploy. It logs loudly instead.
+          void uploadSourceMapsFromEnv({ mapsDir: resolve(SOURCEMAP_DIR), version: BuildManager.readVersion_() });
+        }
       });
     });
+  }
+
+  private static readVersion_(): string {
+    return JSON.parse(readFileSync(resolve('package.json'), 'utf-8')).version;
   }
 
   /**

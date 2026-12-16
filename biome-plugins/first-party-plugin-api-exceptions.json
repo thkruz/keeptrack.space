@@ -353,11 +353,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/maneuver/maneuver.ts",
-      "pattern": "^(?:@app/plugins/simulation-cleaners/analyst-slots)$",
-      "reason": "Pro plugin reuses an OSS plugin module outside its own feature; not public API. Must be a declared plugin dependency; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/neighborhood-history/neighborhood-history-core.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
@@ -627,8 +622,7 @@
         "simulation-cleaners"
       ],
       "simulation-cleaners": [
-        "missile",
-        "breakup"
+        "missile"
       ]
     }
   },

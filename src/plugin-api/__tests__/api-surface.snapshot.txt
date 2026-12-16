@@ -1,10 +1,12 @@
 # @keeptrack/plugin-api
 AnalystObjectInit type
+AnalystSatKind type
 AnalystSlot type
 ApplyColorSchemeOptions type
 BEHAVIOR_SETTING_KEYS value
 BRAND_NAME value
 BRAND_URL value
+BREAKUP_PIECE_NAME_PREFIX value
 BaseObject type
 BehaviorSettings type
 CAMERA_SETTING_KEYS value
@@ -188,6 +190,8 @@ brandImageDataUrl value
 brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
+classifyAnalystSat value
+clearAnalystSats value
 clearCameraPan value
 clearSearch value
 clickAndDragWidth value
@@ -283,6 +287,7 @@ isUpdatableSettingKey value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
+listAnalystSats value
 listPlugins value
 lookAtLatLon value
 lookanglesRow type
@@ -309,6 +314,7 @@ registerCameraInputSource value
 registerCameraMode value
 registerColorScheme value
 registerColorSchemeLegend value
+releaseAnalystSlots value
 releaseCameraSpeedModifiers value
 releaseHeldKeys value
 releasePersistedValue value

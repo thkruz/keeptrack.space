@@ -14,10 +14,15 @@
  * Stability: stable from Plugin API 2.0.
  */
 
-import type { CatalogManager, StaticSetEntry } from '@app/app/data/catalog-manager';
+import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
+import { CatalogManager, type StaticSetEntry } from '@app/app/data/catalog-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { getEl } from '@app/engine/utils/get-el';
+import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 /** Thrown by a Plugin API command whose host service is not there yet (catalog not loaded, no renderer). */
@@ -265,6 +270,93 @@ export function seedCatalogPositions(ids: readonly number[]): void {
  */
 export function notifyCatalogChanged(): void {
   catalog_('notifyCatalogChanged');
+  ServiceLocator.getColorSchemeManager()?.notifyObjectsChanged?.();
+}
+
+/** Name prefix the breakup simulation gives its debris pieces. */
+export const BREAKUP_PIECE_NAME_PREFIX = 'Breakup Piece';
+
+/** What put an analyst satellite in its slot: a maneuver clone, a breakup piece, or a satellite the user created. */
+export type AnalystSatKind = 'breakup' | 'maneuver' | 'created';
+
+/** The kind of an analyst satellite: a clone of another object is a maneuver, a "Breakup Piece" is breakup debris. */
+export function classifyAnalystSat(sat: Satellite): AnalystSatKind {
+  if (sat.derivedFromSccNum) {
+    return 'maneuver';
+  }
+
+  return sat.name.startsWith(BREAKUP_PIECE_NAME_PREFIX) ? 'breakup' : 'created';
+}
+
+/**
+ * Read-only view: the active analyst satellites, optionally of one kind, in slot order. Slots reserved by another
+ * object (a New Launch trajectory) are skipped. Do not change the returned objects; use {@link replaceCatalogObject}.
+ */
+export function listAnalystSats(kind?: AnalystSatKind): readonly Satellite[] {
+  const catalogManager = catalog_('listAnalystSats');
+  const first = catalogManager.sccNum2Id(CatalogManager.ANALYST_START_ID);
+  const found: Satellite[] = [];
+
+  if (first === null || first < 0) {
+    return found;
+  }
+  for (let i = 0; i < settingsManager.maxAnalystSats; i++) {
+    const obj = catalogManager.objectCache[first + i];
+
+    if (!(obj instanceof Satellite) || !obj.active || AnalystSlotReservations.isReserved(obj.sccNum)) {
+      continue;
+    }
+    if (!kind || classifyAnalystSat(obj) === kind) {
+      found.push(obj);
+    }
+  }
+
+  return found;
+}
+
+/**
+ * Give analyst slots back: each satellite in `ids` is deactivated and turns back into the inactive payload
+ * placeholder the slot held before it was filled. Ids that do not hold a satellite are skipped.
+ */
+export function releaseAnalystSlots(ids: readonly number[]): void {
+  const catalogManager = catalog_('releaseAnalystSlots');
+
+  for (const id of ids) {
+    checkId_('releaseAnalystSlots', id);
+  }
+  for (const id of ids) {
+    const obj = catalogManager.objectCache[id];
+
+    if (!(obj instanceof Satellite)) {
+      continue;
+    }
+    replaceCatalogObject(id, new Satellite({ ...obj, id, active: false, type: SpaceObjectType.PAYLOAD }), { active: false });
+  }
+}
+
+/**
+ * Remove analyst satellites from the scene: deselect them if they are the primary or secondary selection, release
+ * their slots ({@link releaseAnalystSlots}), clear a search that may list them, and refresh the colours once.
+ */
+export function clearAnalystSats(ids: readonly number[]): void {
+  if (ids.length === 0) {
+    return;
+  }
+  catalog_('clearAnalystSats');
+  if (ids.includes(FocusTarget.getInstance().secondaryId)) {
+    SatSelection.getInstance().setSecondary(-1, { silent: true });
+  }
+  if (ids.includes(FocusTarget.getInstance().primaryId)) {
+    SatSelection.getInstance().select(-1);
+  }
+  releaseAnalystSlots(ids);
+
+  const searchInput = getEl('search', true) as HTMLInputElement | null;
+
+  if (searchInput && searchInput.value.trim() !== '') {
+    searchInput.value = '';
+    ServiceLocator.getUiManager().doSearch('');
+  }
   ServiceLocator.getColorSchemeManager()?.notifyObjectsChanged?.();
 }
 

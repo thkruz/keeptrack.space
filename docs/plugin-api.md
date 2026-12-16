@@ -215,6 +215,9 @@ functions from `init()` hooks, event handlers and menu actions, never at module 
 | `replaceActiveSensors(primary, secondaries)` | `@keeptrack/plugin-api` | Same | Makes `primary` the current sensor with exactly these secondaries, in one step (secondaries are set before the sensor change event). `TypeError` for a non-sensor, `RangeError` for a sensor listed twice, `PluginApiUnavailableError` before the sensor manager exists |
 | `seedCatalogPositions(ids)` | `@keeptrack/plugin-api` | Same | One colour refresh per call |
 | `notifyCatalogChanged()` | `@keeptrack/plugin-api` | Same | One colour refresh per call; call once after a batch |
+| `listAnalystSats(kind?)`, `classifyAnalystSat(sat)` | `@keeptrack/plugin-api` | Same | Read-only view of the active analyst satellites (`breakup`, `maneuver` or `created`), skipping reserved slots. Empty when the analyst block is missing |
+| `releaseAnalystSlots(ids)` | `@keeptrack/plugin-api` | Same | Turns each slot back into an inactive payload placeholder. `RangeError` for a bad id; ids without a satellite are skipped |
+| `clearAnalystSats(ids)` | `@keeptrack/plugin-api` | Same | Deselects them, releases the slots, clears the search and refreshes colours once. No-op for an empty list |
 | `replaceStaticObjects(remove, add?)` | `@keeptrack/plugin-api` | Same | Call before the catalog is built (`beforeFilterTLEDatabase`). Returns a `Disposable` |
 | `exportCatalog(format, ids?, options?)` | `@keeptrack/plugin-api` | Same | `ids` are catalog indices; leave them out for the whole catalog. Input errors throw synchronously (`RangeError`, `TypeError`); the promise settles when the file is handed to the browser |
 | `registerColorScheme(id, scheme)` | `@keeptrack/plugin-api` | Needs the colour scheme manager; throws `PluginApiUnavailableError` before it exists | `RangeError` for an id in use. Returns a `Disposable` |

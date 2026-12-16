@@ -121,6 +121,21 @@ export class SensorManager {
     return null;
   }
 
+  /** Set by the custom sensor plugin while its menu is open. */
+  setCustomSensorMenuOpen(isOpen: boolean): void {
+    this.isCustomSensorMenuOpen = isOpen;
+  }
+
+  /** The multi-site look angles plugin stores the rows it last computed so other plugins can read them. */
+  setLastMultiSiteArray(rows: TearrData[]): void {
+    this.lastMultiSiteArray = rows;
+  }
+
+  /** Replace the secondary sensor list (before `addSecondarySensor`, so the cruncher update already includes them). */
+  setSecondarySensors(sensors: DetailedSensor[]): void {
+    this.secondarySensors = sensors;
+  }
+
   addSecondarySensor(sensor: DetailedSensor, isReplaceSensor = false): void {
     const primarySensor = this.currentSensors[0];
 

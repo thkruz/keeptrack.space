@@ -18,9 +18,9 @@ import {
   updateObjectColors,
   updateSetting,
 } from '@keeptrack/plugin-api';
+import type { Scene } from '@keeptrack/plugin-api/rendering';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS, SPEED_CONFIGS, speedDefault } from './video-director-core';
 
 /**
@@ -287,7 +287,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
     this.applyMilkyWay_(elementId, scene);
   }
 
-  private applyMilkyWay_(elementId: string, scene: ReturnType<typeof ServiceLocator.getScene>): void {
+  private applyMilkyWay_(elementId: string, scene: Scene): void {
     if (elementId === 'video-director-milkyWay') {
       updateDisplaySettings({ isDrawMilkyWay: (getEl('video-director-milkyWay') as HTMLInputElement).checked });
       scene?.skybox?.init?.(keepTrackApi.getRenderer()?.gl);

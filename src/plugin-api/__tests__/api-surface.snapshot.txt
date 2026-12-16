@@ -348,6 +348,8 @@ setCameraZoom value
 setCatalogReferenceTime value
 setColorThemeEntry value
 setCurrentTearr value
+setDotPosition value
+setDotSensorFrame value
 setDrawerDefaultOpenGroups value
 setGroupColoring value
 setInnerHtml value
@@ -649,6 +651,7 @@ reinitSkybox value
 resetFrameTimeHistory value
 setAccountApiKey value
 setDebugMobilePicking value
+setDebugPickingOverlay value
 setEarthAtmosphere value
 setEarthCloudLayerHook value
 setLoginGateBypass value

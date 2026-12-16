@@ -210,6 +210,8 @@ functions from `init()` hooks, event handlers and menu actions, never at module 
 | `getNextAnalystSlot(range?)` | `@keeptrack/plugin-api` | Needs the catalog; throws `PluginApiUnavailableError` before it loads | Returns `null` when every slot is in use. Reserves nothing |
 | `addAnalystObject(init)` | `@keeptrack/plugin-api` | Same | Returns `null` when the elements do not propagate. Throws on a TLE line that is not 69 characters or a bad id |
 | `replaceCatalogObject(id, next, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for a bad slot, `TypeError` for `next.id !== id`. Returns a `Disposable` that puts the old object back |
+| `setDotPosition(id, position)` | `@keeptrack/plugin-api` | Same | Writes one ECI position (km) into the dots buffer. Returns `false` when the buffer is missing or `id` is past its end; `RangeError` for a bad id |
+| `setDotSensorFrame(sensorEcef, ecefToEnu)` | `@keeptrack/plugin-api` | Same | Sets the sensor ECEF position (3 numbers) and the ECEF-to-ENU matrix (9 numbers) the dot shader reads. Call it when the sensor changes |
 | `seedCatalogPositions(ids)` | `@keeptrack/plugin-api` | Same | One colour refresh per call |
 | `notifyCatalogChanged()` | `@keeptrack/plugin-api` | Same | One colour refresh per call; call once after a batch |
 | `replaceStaticObjects(remove, add?)` | `@keeptrack/plugin-api` | Same | Call before the catalog is built (`beforeFilterTLEDatabase`). Returns a `Disposable` |

@@ -268,7 +268,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         keepTrackApi.getUiManager().hideSideMenus();
         slideInRight(getEl('custom-sensor-menu'), 300);
         this.setBottomIconToSelected();
-        sensorManagerInstance.isCustomSensorMenuOpen = true;
+        sensorManagerInstance.setCustomSensorMenuOpen(true);
         if (!(<HTMLInputElement>getEl('cs-telescope')).checked) {
           getEl('cs-telescope')?.click();
         }
@@ -294,7 +294,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
           keepTrackApi.getUiManager().hideSideMenus();
           slideInRight(getEl('custom-sensor-menu'), 300);
           this.setBottomIconToSelected();
-          sensorManagerInstance.isCustomSensorMenuOpen = true;
+          sensorManagerInstance.setCustomSensorMenuOpen(true);
           if ((<HTMLInputElement>getEl('cs-telescope')).checked) {
             getEl('cs-telescope')!.click();
           }

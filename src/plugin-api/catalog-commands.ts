@@ -53,14 +53,41 @@ const seedOwnPosition_ = (id: number, obj: BaseObject): void => {
     return;
   }
   const pv = eci.call(obj);
-  const positionData = ServiceLocator.getDotsManager()?.positionData;
-
-  if (pv && positionData) {
-    positionData[id * 3] = pv.position.x;
-    positionData[id * 3 + 1] = pv.position.y;
-    positionData[id * 3 + 2] = pv.position.z;
+  if (pv) {
+    setDotPosition(id, pv.position);
   }
 };
+
+/**
+ * Write one object's ECI position (km) into the dots buffer, so the dot shows there before the position cruncher's
+ * next cycle (a missile or interceptor that propagates itself, an exposure frame that pins satellites to a frame time).
+ * Returns false when the dots buffer does not exist yet or `id` is past its end. Throws `RangeError` for an id that is not
+ * a non-negative integer.
+ */
+export function setDotPosition(id: number, position: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+  checkId_('setDotPosition', id);
+  const positionData = ServiceLocator.getDotsManager()?.positionData;
+
+  if (!positionData || id * 3 + 2 >= positionData.length) {
+    return false;
+  }
+  positionData[id * 3] = position.x;
+  positionData[id * 3 + 1] = position.y;
+  positionData[id * 3 + 2] = position.z;
+
+  return true;
+}
+
+/**
+ * Set the sensor frame the dot shader uses for sensor-relative views: the sensor's ECEF position (km, 3 numbers) and
+ * the ECEF-to-ENU rotation (9 numbers, column order as the shader expects). Call it when the sensor changes.
+ */
+export function setDotSensorFrame(sensorEcef: ArrayLike<number>, ecefToEnu: ArrayLike<number>): void {
+  const dots = ServiceLocator.getDotsManager();
+
+  dots.sensorEcef.set(sensorEcef);
+  dots.ecefToEnu.set(ecefToEnu);
+}
 
 /** A free analyst slot: its catalog index and the catalog number reserved for it. */
 export interface AnalystSlot {

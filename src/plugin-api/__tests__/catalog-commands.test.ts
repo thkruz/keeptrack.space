@@ -12,6 +12,8 @@ import {
   replaceCatalogObject,
   replaceStaticObjects,
   seedCatalogPositions,
+  setDotPosition,
+  setDotSensorFrame,
 } from '../catalog-commands';
 
 const exporter_ = vi.hoisted(() => ({
@@ -86,6 +88,38 @@ describe('catalog commands', () => {
     replaceCatalogObject(0, obj);
 
     expect(Array.from(dots.positionData.slice(0, 3))).toEqual([1, 2, 3]);
+  });
+
+  it('setDotPosition writes one object position into the dots buffer', () => {
+    const dots = ServiceLocator.getDotsManager();
+
+    dots.positionData = new Float32Array(12);
+
+    expect(setDotPosition(2, { x: 4, y: 5, z: 6 })).toBe(true);
+    expect(Array.from(dots.positionData.slice(6, 9))).toEqual([4, 5, 6]);
+    expect(Array.from(dots.positionData.slice(0, 6))).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it('setDotPosition returns false past the buffer or without one, and rejects a bad id', () => {
+    const dots = ServiceLocator.getDotsManager();
+
+    dots.positionData = new Float32Array(6);
+    expect(setDotPosition(2, { x: 1, y: 1, z: 1 })).toBe(false);
+    expect(() => setDotPosition(-1, { x: 1, y: 1, z: 1 })).toThrow(RangeError);
+    dots.positionData = undefined as unknown as Float32Array;
+    expect(setDotPosition(0, { x: 1, y: 1, z: 1 })).toBe(false);
+  });
+
+  it('setDotSensorFrame writes the sensor ECEF position and the ECEF-to-ENU matrix the dot shader reads', () => {
+    const dots = ServiceLocator.getDotsManager();
+
+    dots.sensorEcef = new Float32Array(3);
+    dots.ecefToEnu = new Float32Array(9);
+
+    setDotSensorFrame([1, 2, 3], [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+
+    expect(Array.from(dots.sensorEcef)).toEqual([1, 2, 3]);
+    expect(Array.from(dots.ecefToEnu)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   });
 
   it('the Disposable leaves a slot alone that someone else filled since', () => {

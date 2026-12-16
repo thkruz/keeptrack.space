@@ -35,6 +35,14 @@ export function setDebugMobilePicking(isOn: boolean): void {
   settingsManager.debugMobilePicking = isOn;
 }
 
+/** Draw the dot picking-buffer debug overlay. */
+export function setDebugPickingOverlay(isOn: boolean): void {
+  if (typeof isOn !== 'boolean') {
+    throw new TypeError('setDebugPickingOverlay: expected a boolean');
+  }
+  ServiceLocator.getDotsManager().debugShowPicking = isOn;
+}
+
 /*
  * First-party graphics hooks (earth shader, cloud layer, scenery target, graphics timing, swath). Built-in and Pro
  * graphics plugins install engine hooks through these instead of reaching into the scene. Not part of the community

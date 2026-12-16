@@ -753,9 +753,10 @@
       {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
         "symbols": [
-          "setDebugMobilePicking"
+          "setDebugMobilePicking",
+          "setDebugPickingOverlay"
         ],
-        "reason": "First-party command: debug-only mobile picking toggle, owned by the debug feature."
+        "reason": "First-party command: debug-only mobile picking and picking-overlay toggles, owned by the debug feature."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
@@ -840,77 +841,6 @@
         "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
       }
     ],
-    "migrationDebt": [
-      {
-        "file": "src/plugins-pro/access-timeline/access-timeline.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/offline-bundle/offline-bundle-io.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/satellite-fov/satellite-fov.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/sat-info-box-sensor/sat-info-box-sensor.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/sensor-list/sensor-list.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/video-director/video-director.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      }
-    ]
+    "migrationDebt": []
   }
 }

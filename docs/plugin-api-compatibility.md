@@ -121,7 +121,7 @@ Availability and errors for each function are in
 
 | Function or type | Subpath | Stability |
 | --- | --- | --- |
-| `getNextAnalystSlot`, `addAnalystObject`, `replaceCatalogObject`, `seedCatalogPositions`, `notifyCatalogChanged`, `replaceStaticObjects`, `exportCatalog`, `PluginApiUnavailableError` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `getNextAnalystSlot`, `addAnalystObject`, `replaceCatalogObject`, `seedCatalogPositions`, `setDotPosition`, `setDotSensorFrame`, `notifyCatalogChanged`, `replaceStaticObjects`, `exportCatalog`, `PluginApiUnavailableError` | `@keeptrack/plugin-api` | Stable (2.0.0) |
 | `registerColorScheme`, `applyColorScheme`, `setGroupColoring`, `setColorThemeEntry`, `setObjectTypeFlag`, `refreshColors`, `hideTransparentObjects` | `@keeptrack/plugin-api` | Stable (2.0.0) |
 | `prepareMainViewCapture` and the `MainViewCapture` handle | `@keeptrack/plugin-api` | Stable (2.0.0) |
 | `getCurrentTearr`, `setCurrentTearr` | `@keeptrack/plugin-api` | Stable (2.0.0) |

@@ -81,7 +81,7 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
     keptSecondaries.unshift(oldPrimary);
   }
   // Set before setSensor so its cruncher update and the persisted store already include them
-  sm.secondarySensors = keptSecondaries;
+  sm.setSecondarySensors(keptSecondaries);
   sm.addSecondarySensor(sensor, true);
 
   return sensor;

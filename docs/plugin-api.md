@@ -172,6 +172,14 @@ has a top-level `import` or `export`; see the migration guide, "Using another pl
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
 
+### Search, drawer and language
+
+Search, the plugin drawer, held keys, colour-scheme legends and the UI language have commands of their own
+(`runSearch`, `searchForIds`, `getDrawerItems`, `openDrawer`, `releaseHeldKeys`, `registerColorSchemeLegend`,
+`getLanguage`, `setLanguage`, `onLanguageChange`). Their availability rules are in
+[plugin-api-compatibility.md](plugin-api-compatibility.md); the old calls they replace are in
+[plugin-api-migration.md](plugin-api-migration.md).
+
 ## Settings, camera and time
 
 Plugins read these three through read-only views and change them through commands (plugin API 2.0.0):
@@ -266,11 +274,13 @@ never import `@test/*`:
 - `standardPluginSuite(Plugin, configKey)`, `standardPluginSmokeSuite(...)`,
   `standardPluginMenuButtonTests(...)`: the lifecycle and drawer-icon tests every built-in plugin runs.
 - `websiteInit(plugin)`: boot a minimal engine, init the plugin, and emit the UI lifecycle events.
-- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, so the test can register it without
-  importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered
-  instance with `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))`. Ids available: `SelectSatManager`,
-  `WatchlistPlugin` (more on request). A plugin with a required dependency must register it, or `init()` throws
-  "depends on SelectSatManager".
+- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, looked up by plugin id, so the test
+  can register it without importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`.
+  The class is typed `BuiltInPluginClass<K>`, whose instances are typed through `PluginApiMap`; the testing entry never
+  names a plugin class. Reach the registered instance by id with `getPlugin('WatchlistPlugin')` from
+  `@keeptrack/plugin-api`, which returns `undefined` when the plugin was left out. Ids available
+  (`TestableBuiltInPluginId`): `SelectSatManager`, `WatchlistPlugin` (more on request). Any other id throws a
+  `RangeError`. A plugin with a required dependency must register it, or `init()` throws "depends on SelectSatManager".
 - `setTestSettings(initial)`: test-only. Sets boot settings a plugin cannot change at runtime (`isEmbedMode`, `offlineMode`,
   `offlineIconBehavior`, and any other `SettingsView` key) on the test environment. Call it after `setupStandardEnvironment()`.
 

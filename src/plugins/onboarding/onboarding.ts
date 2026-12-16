@@ -1,5 +1,6 @@
 import {
   adviceManagerInstance,
+  closeDrawer,
   EventBus,
   EventBusEvent,
   getEl,
@@ -15,6 +16,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  setDrawerDefaultOpenGroups,
   settingsManager,
   ToastMsgType,
   toast,
@@ -338,7 +340,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
    * toggled themselves keep their state; clearing the role restores the app default.
    */
   private applyDrawerPreset_(): void {
-    keepTrackApi.getUiManager()?.pluginDrawer?.setDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
+    setDrawerDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
   }
 
   private startWelcome_(): void {
@@ -865,7 +867,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
-    keepTrackApi.getUiManager()?.pluginDrawer?.close();
+    closeDrawer();
 
     if (this.needsMissionLogin_(mission)) {
       this.showMissionLogin_(mission);

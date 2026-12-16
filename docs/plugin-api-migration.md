@@ -208,6 +208,22 @@ plugins may not import. The registry members `getPluginByName`, `getPluginList` 
 from the public `keepTrackApi` for the same reason. Which manager members you can rely on is listed in
 [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
+### Search, drawer, held keys and language
+
+| Before | After |
+| --- | --- |
+| `SearchManager.doArraySearch(catalog, ids)` then `uiManager.doSearch(str)` | `searchForIds(ids)` or `runSearch(searchStringForIds(ids))` |
+| `uiManager.doSearch(str, true)` | `runSearch(str, { showResults: false })` |
+| `doSearch` plus `isGroupHighlightHeld` / `isResultsOpen` | `highlightSearchGroup(str)`, `releaseSearchGroupHighlight()` |
+| `searchManager.getLastResultGroup()?.ids` | `getSearchResultIds()` |
+| `registerSearchAliasSource(fn)` | `addSearchAliasSource(fn)`, disposed on teardown |
+| `keyboard.keyStates.clear()` | `releaseHeldKeys()` |
+| `uiManager.pluginDrawer.open()` / `close()` / `setDefaultOpenGroups(keys)` | `openDrawer()`, `closeDrawer()`, `setDrawerDefaultOpenGroups(keys)` |
+| `@app/app/ui/plugin-drawer-helpers` | `getDrawerItems`, `getRecentDrawerItems`, `recordRecentDrawerItem`, `getDrawerItemPluginId`, `refreshDrawerItemState` |
+| `LayersManager` legend edits | `registerColorSchemeLegend(legend)`, `refreshColorSchemeLegend()` |
+| `i18next.language`, `i18next.changeLanguage(code)` | `getLanguage()`, `setLanguage(code)`, `onLanguageChange(fn)` |
+| `i18next.t(key)` | `t7e(key)` or `pluginT7e(key)` |
+
 ## Using another plugin
 
 Do not import another plugin's class to look it up. Declare the dependency by id
@@ -249,6 +265,10 @@ export class MyPlugin extends KeepTrackPlugin {
   `builtInPlugin(id)` from `@keeptrack/plugin-api/testing`, for example
   `setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')])`; leave an optional one
   out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
+- Reach a registered built-in plugin in a test by id: `getPlugin('WatchlistPlugin')` from `@keeptrack/plugin-api`
+  (`undefined` when it was left out). In 2.0 pre-releases `builtInPlugin(id)` was typed as the plugin class itself and
+  tests wrote `keepTrackApi.getPlugin(builtInPlugin(id))`. It now returns `BuiltInPluginClass<K>`, whose instances are
+  typed through `PluginApiMap`, and throws a `RangeError` for an id outside `TestableBuiltInPluginId`.
 - To try the absent case in the app, turn the built-in plugin off with a settings override, either
   `core: { plugins: { WatchlistPlugin: { enabled: false } } }` in `settings/settingsOverride.js` (the file's comments
   show the format) or, from v14.0.0, the URL parameter

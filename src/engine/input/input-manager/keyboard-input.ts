@@ -11,6 +11,11 @@ export class KeyboardInput {
   private readonly appModifierOwners_ = new Set<string>();
   private readonly nativeKeyOwners_ = new Set<string>();
 
+  /** Mark every key released, as when the window loses focus. For UI that swallowed keyup events (a modal input). */
+  releaseAllKeys(): void {
+    this.resetKeyStates_();
+  }
+
   private resetKeyStates_ = (): void => {
     this.keyStates.clear();
     this.appModifierOwners_.clear();

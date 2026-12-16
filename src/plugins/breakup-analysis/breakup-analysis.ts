@@ -2,6 +2,7 @@ import {
   EventBus,
   EventBusEvent,
   getEl,
+  getLanguage,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCapable,
@@ -9,7 +10,6 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
-  i18next,
   jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
@@ -49,7 +49,7 @@ export const localizeBreakupEvent = (event: BreakupEvent): BreakupEvent => {
     return value && value !== key ? value : fallback;
   };
 
-  const lang = i18next.language || 'en';
+  const lang = getLanguage();
   let country = event.country;
 
   if (!lang.startsWith('en')) {

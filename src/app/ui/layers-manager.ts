@@ -198,6 +198,30 @@ export class LayersManager {
     EventBus.getInstance().emit(EventBusEvent.layerUpdated, menu);
   }
 
+  /**
+   * Add a colour scheme's legend: its HTML under the scheme id and one `.layers-<flag>-box` swatch per object-type flag.
+   * Returns a function that removes both (the HTML only while it is still the one registered here).
+   */
+  static registerLegend(schemeId: string, html: string | (() => string), flags: readonly string[]): () => void {
+    LayersManager.menuOptions[schemeId] = html;
+    const selectors = flags.map((flag) => `.layers-${flag}-box`);
+
+    LayersManager.layersClassList.push(...selectors);
+
+    return () => {
+      if (LayersManager.menuOptions[schemeId] === html) {
+        delete LayersManager.menuOptions[schemeId];
+      }
+      for (const selector of selectors) {
+        const index = LayersManager.layersClassList.lastIndexOf(selector);
+
+        if (index >= 0) {
+          LayersManager.layersClassList.splice(index, 1);
+        }
+      }
+    };
+  }
+
   static layersColorsChange(): void {
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
 

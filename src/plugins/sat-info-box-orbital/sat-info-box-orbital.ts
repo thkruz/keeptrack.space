@@ -6,9 +6,9 @@ import {
   EventBusEvent,
   errorManagerInstance,
   getEl,
+  getLanguage,
   getStaleGpThresholdHours,
   html,
-  i18next,
   isGpStale,
   KeepTrackPlugin,
   keepTrackApi,
@@ -575,7 +575,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     }
 
     const hit = findGeoRegion(index, lat, lon);
-    const language = i18next.language || 'en';
+    const language = getLanguage();
 
     if (hit) {
       writeTextIfChanged(regionElement, getGeoRegionName(hit, language));

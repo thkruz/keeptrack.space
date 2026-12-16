@@ -69,15 +69,16 @@ const specs = (source: string): string[] => {
   return out;
 };
 
-/** The chain from `entry` to `target`, or null when `target` is unreachable. */
-export const chainTo = (entry: string, target: string, read: (f: string) => string = (f) => readFileSync(f, 'utf8'), exists: Exists = onDisk): string | null => {
+/** The chain from `entry` to `target` (a file, or a predicate on files), or null when no such file is reachable. */
+export const chainTo = (entry: string, target: string | ((file: string) => boolean), read: (f: string) => string = (f) => readFileSync(f, 'utf8'), exists: Exists = onDisk): string | null => {
   const parent = new Map<string, string | null>([[entry, null]]);
   const queue = [entry];
+  const isTarget = typeof target === 'string' ? (f: string) => f === target : target;
 
   while (queue.length) {
     const file = queue.shift() as string;
 
-    if (file === target) {
+    if (isTarget(file)) {
       const chain: string[] = [];
 
       for (let c: string | null = file; c; c = parent.get(c) ?? null) {
@@ -127,5 +128,38 @@ describe('plugin API entries do not reach the KeepTrack root', () => {
 
   it.each(entries)('%s', (entry) => {
     expect(chainTo(entry, ROOT)).toBeNull();
+  });
+});
+
+/**
+ * No plugin API entry may load a plugin implementation at runtime either (host-never-imports-plugins): plugins are
+ * wired in only by the composition roots, through registries the host owns. The plugin descriptor and configuration
+ * type modules are shared contracts, not implementations.
+ */
+const PLUGIN_CONTRACTS = new Set(['src/plugins/plugin-descriptor.ts', 'src/plugins/keeptrack-plugins-configuration.ts']);
+
+export const isPluginImplementation = (file: string): boolean =>
+  /^src\/plugins(?:-pro|-external)?\//u.test(file) && !PLUGIN_CONTRACTS.has(file);
+
+describe('plugin API entries do not reach any plugin implementation', () => {
+  it('detects a planted runtime path to a plugin and ignores type-only imports and the descriptor contract', () => {
+    const files: Record<string, string> = {
+      'src/plugin-api/index.ts': "import { a } from '@app/app/a';\nimport type { W } from '@app/plugins/watchlist/watchlist';",
+      'src/app/a.ts': "import { WatchlistPlugin } from '../plugins/watchlist/watchlist';",
+      'src/plugins/watchlist/watchlist.ts': '',
+      'src/plugins/plugin-descriptor.ts': '',
+    };
+    const read = (f: string) => files[f] ?? '';
+    const exists = (f: string) => f in files;
+
+    expect(chainTo('src/plugin-api/index.ts', isPluginImplementation, read, exists)).toBe(
+      'src/plugin-api/index.ts -> src/app/a.ts -> src/plugins/watchlist/watchlist.ts',
+    );
+    files['src/app/a.ts'] = "import { PluginDescriptor } from '../plugins/plugin-descriptor';";
+    expect(chainTo('src/plugin-api/index.ts', isPluginImplementation, read, exists)).toBeNull();
+  });
+
+  it.each(entries)('%s', (entry) => {
+    expect(chainTo(entry, isPluginImplementation)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { EventBus, EventBusEvent, keepTrackApi } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getPlugin, keepTrackApi } from '@keeptrack/plugin-api';
 import { builtInPlugin, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { PassTimelinePlugin } from '../src/plugin';
@@ -57,7 +57,7 @@ describe('PassTimelinePlugin rows', () => {
   const selectFirstSat = (): number => {
     const sat = keepTrackApi.getCatalogManager().objectCache[0];
 
-    const ssm = keepTrackApi.getPlugin(builtInPlugin('SelectSatManager'));
+    const ssm = getPlugin('SelectSatManager');
 
     // Set the selection directly: selectSat() did not change the selection in the test environment
     if (ssm) {
@@ -93,7 +93,7 @@ describe('PassTimelinePlugin rows', () => {
     EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
 
     expect(keepTrackApi.checkIfLoaded('WatchlistPlugin')).toBe(true);
-    keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))?.addSat(sats[1].id);
+    getPlugin('WatchlistPlugin')?.addSat(sats[1].id);
     const id = selectFirstSat();
 
     expect(plugin.rowIds()).toEqual([sats[1].id, id]);

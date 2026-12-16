@@ -443,7 +443,11 @@ export type {
   /** A TLE-propagated catalog satellite (type only; import the class from `ootk` for `instanceof`). */
   Satellite,
 } from '@ootk/src/main';
-/** The i18next instance (`i18next.t`, `i18next.language`). Prefer `t7e` for translated strings. */
+/**
+ * The i18next instance (`i18next.t`, `i18next.language`).
+ *
+ * Not for new code: use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
+ */
 export { default as i18next } from 'i18next';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
@@ -506,6 +510,10 @@ export * from './capture';
 export * from './catalog-commands';
 /** Plugin API 2.0 colour scheme commands: switch, register (with a Disposable), theme entries, layer flags. */
 export * from './color-scheme-commands';
+/** Plugin API 2.0 current-language view and switch (v14). */
+export * from './language';
+/** Plugin API 2.0 search-box commands (v14). */
+export * from './search';
 /** Plugin API 2.0 current TEARR readout: a read-only view and the command that publishes it. */
 export * from './sensor-readout';
 export * from './settings';
@@ -514,3 +522,5 @@ export { settings as settingsManager } from './settings';
 export * from './settings-commands';
 export * from './time';
 export * from './time-commands';
+/** Plugin API 2.0 drawer, held-key, legend and UI service views and commands (v14). */
+export * from './ui';

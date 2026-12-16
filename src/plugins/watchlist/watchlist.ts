@@ -23,6 +23,7 @@
  */
 
 import {
+  clearSearch,
   clickAndDragWidth,
   EventBus,
   EventBusEvent,
@@ -38,6 +39,7 @@ import {
   gpAgeHours,
   gpEpochMs,
   hideEl,
+  highlightSearchGroup,
   html,
   type ICommandPaletteCapable,
   type ICommandPaletteCommand,
@@ -54,6 +56,7 @@ import {
   MenuMode,
   MIN_STALE_GP_HOURS,
   type RmbMenuContext,
+  runSearch,
   SatLabelMode,
   SatSelection,
   SoundNames,
@@ -75,7 +78,6 @@ import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import './watchlist.css';
-import { ServiceLocator } from '@keeptrack/plugin-api/internal';
 
 /** Element id of the sat info box title name (owned by the sat-info-box plugin). */
 const SAT_INFO_TITLE_NAME_ID = 'sat-info-title-name';
@@ -401,7 +403,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     if (active && this.watchlistList.length > 0) {
       this.applyWatchlistFilter_();
     } else if (!active) {
-      keepTrackApi.getUiManager().doSearch('');
+      clearSearch();
       keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
     }
   }
@@ -804,7 +806,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.updateTopMenuEntry_();
 
     if (!isSkipSearch || this.isFilterActive) {
-      keepTrackApi.getUiManager().doSearch(watchlistString, true);
+      runSearch(watchlistString, { showResults: false });
     }
     const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
@@ -822,7 +824,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
   }
 
-  private renderWatchlistRows_(catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): string {
+  private renderWatchlistRows_(catalogManagerInstance: ReturnType<typeof keepTrackApi.getCatalogManager>): string {
     let watchlistListHTML = '';
 
     const referenceMs = keepTrackApi.getTimeManager()?.simulationTimeObj?.getTime() ?? Date.now();
@@ -895,14 +897,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.updateWatchlist();
     WatchlistStore.getInstance().emitRemoved();
 
-    const uiManagerInstance = keepTrackApi.getUiManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (this.watchlistList.length <= 0) {
       if (this.isFilterActive) {
         this.setFilterActive(false);
       } else {
-        uiManagerInstance.doSearch('');
+        clearSearch();
         colorSchemeManagerInstance.calculateColorBuffers(true);
       }
     }
@@ -997,19 +998,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
 
     const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const uiManagerInstance = keepTrackApi.getUiManager();
     const searchString = this.watchlistList
       .map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum)
       .filter(Boolean)
       .join(',');
 
-    uiManagerInstance.doSearch(searchString, true);
-
-    // doSearch(str, true) skips fillResultBox which normally sets isResultsOpen.
-    // Without it, getCurrentSearch() returns '' and preValidateColorScheme_
-    // clears isUseGroupColorScheme on every calculateColorBuffers call.
-    uiManagerInstance.searchManager.isResultsOpen = true;
-    keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
+    // Highlights the list as a held group (results marked open, colours recomputed) without opening the list.
+    highlightSearchGroup(searchString);
   }
 
   /**

@@ -31,6 +31,7 @@ import {
   GetSatType,
   getEl,
   getLoadedPlugins,
+  getSearchResultIds,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCommand,
@@ -320,11 +321,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Catalog ids of the current search results (empty when there are none). */
   private searchIds_(): number[] {
-    try {
-      return [...(keepTrackApi.getUiManager().searchManager.getLastResultGroup()?.ids ?? [])];
-    } catch {
-      return [];
-    }
+    return getSearchResultIds();
   }
 
   private watchlistIds_(): number[] {

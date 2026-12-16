@@ -4,7 +4,7 @@ import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
 import { installRotationRecorder } from './engine/utils/rotation-recorder';
-import { meshPackLoaders, solarSystemPackLoader } from './plugins/plugin-manifest';
+import { alwaysEnabledConfigKeys, meshPackLoaders, solarSystemPackLoader } from './plugins/plugin-manifest';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -73,6 +73,8 @@ import { keepTrackApi } from './keepTrackApi';
 import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
 import { PluginManager } from './plugins/plugins';
+import { defaultPlugins } from './settings/default-plugins';
+import { registerPluginSettings } from './settings/plugin-settings-registry';
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
 
 export class KeepTrack {
@@ -128,6 +130,8 @@ export class KeepTrack {
     setActiveEngine(this.engine);
     registerRenderingHooks();
 
+    // Composition root: settings learns the plugin defaults and always-enabled plugins here, never from the manifest.
+    registerPluginSettings({ defaults: defaultPlugins, alwaysEnabled: alwaysEnabledConfigKeys() });
     settingsManager.init(this.settingsOverride_);
 
     /*

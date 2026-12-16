@@ -54,7 +54,7 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
-| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` for registering a built-in dependency |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` (lookup by plugin id, typed `BuiltInPluginClass<K>`) for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 
 Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"
@@ -129,6 +129,20 @@ Availability and errors for each function are in
 | `fetchSensorGroups` | `@keeptrack/plugin-api/catalog` | Stable (2.0.0) |
 | `DotsService`, `OrbitService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0). Removing a member is a breaking change; adding one is not |
 | Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
+### Search, drawer and language commands (2.0.0, stable)
+
+- Search: `runSearch(query, { showResults? })`, `searchForIds(ids)`, `searchStringForIds(ids)`, `clearSearch()`,
+  `highlightSearchGroup(query)` and `releaseSearchGroupHighlight()`, `getSearchResultIds()`, and
+  `addSearchAliasSource(source)` (returns a `Disposable`). Commands return `false` and do nothing when the search UI
+  is not up yet; they never throw. `searchStringForIds` returns `''` without a loaded catalog.
+- Drawer: `getDrawerItems()`, `getRecentDrawerItems()`, `recordRecentDrawerItem(id)`, `getDrawerItemPluginId(el)`,
+  `refreshDrawerItemState(el)`, `DRAWER_PLUGIN_ITEM_SELECTOR`, and `openDrawer()`, `closeDrawer()`,
+  `setDrawerDefaultOpenGroups(keys)` (each returns `false` without the drawer).
+- Input and legends: `releaseHeldKeys()` (no-op without a keyboard), `registerColorSchemeLegend(legend)` (returns a
+  `Disposable`) and `refreshColorSchemeLegend()`. `UiService` types a toast-only UI dependency.
+- Language: `getLanguage()` (never empty), `onLanguageChange(listener)` (returns a `Disposable`) and
+  `setLanguage(code)`, which rejects with `RangeError` for a code outside `SUPPORTED_LOCALES` and emits
+  `languageChanged`. The `i18next` export is deprecated and leaves the public entry before 2.0.0 ships.
 
 ### Other plugins
 

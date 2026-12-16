@@ -26,7 +26,7 @@ import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import categoryPng from '@public/img/icons/category.png';
 import { Satellite } from 'ootk';
 import './sat-constellations.css';
-import { getCatalog, getGroups } from '@keeptrack/plugin-api';
+import { getCatalog, getGroups, type LinkConstellation } from '@keeptrack/plugin-api';
 
 interface ConstellationStats {
   count: number;
@@ -440,15 +440,15 @@ export class SatConstellations extends KeepTrackPlugin {
    */
   private computedConstellationIds_(groupName: string): string[] | null {
     const catalogManagerInstance = getCatalog();
-    const slm = catalogManagerInstance.satLinkManager;
+    const ids = (name: LinkConstellation) => catalogManagerInstance.getLinkConstellationIds(name);
 
     switch (groupName) {
       case 'aehf':
-        return catalogManagerInstance.id2satnum(slm.aehf);
+        return catalogManagerInstance.id2satnum(ids('aehf'));
       case 'wgs':
-        return catalogManagerInstance.id2satnum(slm.wgs.concat(slm.dscs));
+        return catalogManagerInstance.id2satnum([...ids('wgs'), ...ids('dscs')]);
       case 'sbirs': // SBIRS and DSP
-        return catalogManagerInstance.id2satnum([...slm.sbirs, ...slm.dsp]);
+        return catalogManagerInstance.id2satnum([...ids('sbirs'), ...ids('dsp')]);
       default:
         return null;
     }

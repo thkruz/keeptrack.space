@@ -856,7 +856,7 @@ const resolveTearrSensors_ = (sensors?: DetailedSensor[]): DetailedSensor[] => {
     throw new TypeError('getTEARR requires a sensor or for a sensor to be currently selected.');
   }
 
-  return current;
+  return [...current];
 };
 
 /** First trajectory index (1 s steps) after `nowMs`, or undefined when the missile is not in flight. */

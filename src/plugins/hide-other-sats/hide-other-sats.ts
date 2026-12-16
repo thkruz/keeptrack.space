@@ -12,10 +12,12 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type ObjectGroupView,
   SoundNames,
   saveSettings,
   selectGroup,
   setGroupColoring,
+  setGroupOverlayHidden,
   settingsManager,
   t7e,
   UtilityGroup,
@@ -42,7 +44,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
   static readonly DIM_COLOR: [number, number, number, number] = [1, 1, 1, 0.1];
 
   /** Group this plugin created on Hide Others (null when it reused the user's own group or search). */
-  private createdGroup_: unknown = null;
+  private createdGroup_: ObjectGroupView | null = null;
   private prevColorScheme_: unknown = null;
   private prevUseGroupColorScheme_ = false;
 
@@ -138,9 +140,9 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       const group = createGroup(GroupType.ID_LIST, ids);
 
       // Scoped to this group, so a later search or country group draws its orbit lines normally.
-      group.isOverlayHidden = true;
+      setGroupOverlayHidden(group, true);
       this.createdGroup_ = group;
-      selectGroup(this.createdGroup_ as never);
+      selectGroup(group);
     }
   }
 

@@ -9,6 +9,7 @@ import {
   escapeHtml,
   FocusTarget,
   formatLocaleNumber,
+  getCurrentTearr,
   getEl,
   getSensors,
   hideEl,
@@ -558,7 +559,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const { satId, sensorName } = SatInfoBoxSensor.readNextPassKey_(obj, sensorManagerInstance);
     const simNowMs = timeManagerInstance.simulationTimeObj.getTime();
     const realNowMs = Date.now();
-    const isInView = !!sensorManagerInstance.currentTEARR?.inView;
+    const isInView = !!getCurrentTearr()?.inView;
 
     if (SatInfoBoxSensor.shouldRecalcNextPass_(this.nextPassCache_, { satId, sensorName, simNowMs, realNowMs, isInView })) {
       this.scheduleNextPassSearch_(obj, satId, sensorName);
@@ -654,7 +655,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const nextPassElement = getEl(EL.NEXT_PASS, true);
 
     if (nextPassElement) {
-      this.writeNextPassRow_(nextPassElement, !!sensorManagerInstance.currentTEARR?.inView, simNowMs);
+      this.writeNextPassRow_(nextPassElement, !!getCurrentTearr()?.inView, simNowMs);
     }
   }
 
@@ -731,7 +732,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       return l('values.beyondMaxRange');
     }
 
-    return SensorMath.nextpass(sat, sensorManagerInstance.currentSensors, 2, 5);
+    return SensorMath.nextpass(sat, [...sensorManagerInstance.currentSensors], 2, 5);
   }
 
   /** Fills the Reason row, or hides it when the object is in view. */
@@ -842,7 +843,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       maxTmx: getEl('sat-maxTmx'),
     };
 
-    if (getSensors().currentTEARR.inView) {
+    if (getCurrentTearr()?.inView) {
       this.updateSatTearrInFov_(elements, obj, sensorManagerInstance, timeManagerInstance);
     } else {
       this.updateSatTearrOutFov_(elements, sensorManagerInstance);
@@ -869,14 +870,14 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
       return;
     }
-    const lines = SatInfoBoxSensor.formatOtherSensorLines(SensorMath.getTearrAll(obj, sensors, timeManagerInstance.simulationTimeObj) as never);
+    const lines = SatInfoBoxSensor.formatOtherSensorLines(SensorMath.getTearrAll(obj, [...sensors], timeManagerInstance.simulationTimeObj) as never);
 
     container.style.display = 'flex';
     writeHtmlIfChanged(container, lines.map((line) => `<div class="sat-info-value">${escapeHtml(line)}</div>`).join(''));
   }
 
   private updateSatTearrOutFov_(elements: SensorInfoElements, sensorManagerInstance: SensorView) {
-    const tearr = getSensors().currentTEARR;
+    const tearr = getCurrentTearr();
 
     if (elements.vmag) {
       writeHtmlIfChanged(elements.vmag, '-');
@@ -993,7 +994,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     SatInfoBoxSensor.appendReasonExtras_(true);
 
-    SatInfoBoxSensor.writeLookAngles_(elements, getSensors().currentTEARR, false);
+    SatInfoBoxSensor.writeLookAngles_(elements, getCurrentTearr(), false);
 
     SatInfoBoxSensor.updateRaDec_(elements, obj, sensorManagerInstance.currentSensors[0], timeManagerInstance.simulationTimeObj);
 
@@ -1008,7 +1009,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
       writeHtmlIfChanged(elements.beamwidth, beamwidthString);
     }
     if (elements.maxTmx) {
-      const currentRange = getSensors().currentTEARR.rng;
+      const currentRange = getCurrentTearr()?.rng;
       // Time for RF to hit target and bounce back
 
       writeHtmlIfChanged(elements.maxTmx, currentRange ? `${formatLocaleNumber((currentRange / cKmPerMs) * 2, 2)} ms` : l('values.unknown'));
@@ -1041,7 +1042,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   /** The RF beam footprint at the current range, or "unknown" for a non-RF sensor or a missing beamwidth or range. */
   private static inFovBeamwidthText_(sensorManagerInstance: SensorView): string {
     if (sensorManagerInstance.currentSensors[0] instanceof RfSensor) {
-      const currentRange = getSensors().currentTEARR.rng;
+      const currentRange = getCurrentTearr()?.rng;
 
       return sensorManagerInstance.currentSensors[0].beamwidth && currentRange
         ? `${formatLocaleNumber(currentRange * Math.sin(DEG2RAD * sensorManagerInstance.currentSensors[0].beamwidth), 2)} km`

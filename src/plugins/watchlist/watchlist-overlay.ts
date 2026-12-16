@@ -350,7 +350,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
           satArray.push(satellite);
         }
 
-        this.nextPassArray_ = SensorMath.nextpassList(satArray, sensorManagerInstance.currentSensors, 1, this.OVERLAY_CALC_LENGTH_IN_DAYS_);
+        this.nextPassArray_ = SensorMath.nextpassList(satArray, [...sensorManagerInstance.currentSensors], 1, this.OVERLAY_CALC_LENGTH_IN_DAYS_);
         this.nextPassArray_.sort((a: { time: string | number | Date }, b: { time: string | number | Date }) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
         this.lastSimTimeWhenCalc_ = timeManager.simulationTimeObj.getTime();

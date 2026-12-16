@@ -485,7 +485,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     }
     const sensorManagerInstance = getSensors();
     const persistence = PersistenceManager.getInstance();
-    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], sensorManagerInstance.secondarySensors);
+    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
 
     // Every active custom site is also kept in the saved registry; Clear / Reset leave the registry alone
     saveSites(store.sensors);

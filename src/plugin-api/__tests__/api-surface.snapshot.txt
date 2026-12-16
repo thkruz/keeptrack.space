@@ -100,6 +100,8 @@ KeepTrackApi type
 KeepTrackPlugin value
 KeepTrackPluginsConfiguration type
 KeyboardShortcutRegistry value
+LaunchSiteInfo type
+LinkConstellation type
 LogLevel value
 MAX_STALE_GP_HOURS value
 MIN_STALE_GP_HOURS value
@@ -110,11 +112,13 @@ MenuMode value
 MissileParams type
 ModalConfirm value
 ModalInput value
+MouseView type
 NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NULLABLE_SETTING_KEYS value
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
+ObjectGroupView type
 ObjectSizeSettings type
 ObserverSettings type
 OfflineIconBehavior value
@@ -236,6 +240,7 @@ escapeHtml value
 exportCatalog value
 extractTarEntry value
 fileExcelPng value
+filterGroupIds value
 findObjectIdByNorad value
 focusDeepSpaceSatellite value
 formatCatalogAge value
@@ -394,6 +399,7 @@ setDotPosition value
 setDotSensorFrame value
 setDrawerDefaultOpenGroups value
 setGroupColoring value
+setGroupOverlayHidden value
 setInnerHtml value
 setLanguage value
 setMaterialSelectItems value

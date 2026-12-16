@@ -443,7 +443,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
     });
   }
 
-  static findMatchingIndices_(objData: BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
+  static findMatchingIndices_(objData: readonly BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
     const matchingIndices: number[] = [];
 
     for (let i = 0; i < objData.length; i++) {
@@ -508,7 +508,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
     return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
   }
 
-  static countCountries_(objData: BaseObject[], matchingIndices: number[]): Record<string, number> {
+  static countCountries_(objData: readonly BaseObject[], matchingIndices: number[]): Record<string, number> {
     const countryCounts: Record<string, number> = {};
 
     for (const idx of matchingIndices) {
@@ -521,7 +521,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
   }
 
   static bucketChunk_(
-    objData: BaseObject[],
+    objData: readonly BaseObject[],
     matchingIndices: number[],
     start: number,
     end: number,

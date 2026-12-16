@@ -135,7 +135,7 @@ describe('SatConstellations filtering and wiring', () => {
       };
 
       vi.spyOn(catalog, 'getSat').mockImplementation(((id: number) => sats[id]) as Any);
-      createGroup = vi.spyOn(gm, 'createGroup').mockReturnValue({ id: 'tmp' } as Any);
+      createGroup = vi.spyOn(gm, 'createGroup').mockReturnValue({ id: 'tmp', ids: [] } as Any);
       selectGroup = vi.spyOn(gm, 'selectGroup').mockImplementation(() => undefined);
       vi.spyOn(p(), 'updateSearchBar_').mockImplementation(() => undefined);
       vi.spyOn(p(), 'updateStats_').mockImplementation(() => undefined);

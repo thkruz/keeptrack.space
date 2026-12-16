@@ -4,6 +4,7 @@ import {
   createGroup,
   errorManagerInstance,
   FeatureProviders,
+  filterGroupIds,
   getCatalog,
   getEl,
   hideTransparentObjects,
@@ -144,10 +145,10 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     const objectCache = getCatalog().objectCache;
 
     // Unfilled analyst slots carry a placeholder 1958 designator: they are not history.
-    yearGroup.ids = yearGroup.ids.filter((id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
+    filterGroupIds(yearGroup, (id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
 
+    // selectGroup also rebuilds the group's orbit lines.
     selectGroup(yearGroup);
-    yearGroup.updateOrbits();
     setGroupColoring(true);
 
     this.toastYear_(year);

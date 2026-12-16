@@ -45,8 +45,15 @@ describe('public facade types do not reach the app root, engine or plugin manage
     expect(findForbiddenTypeReach(checker, source).sort()).toEqual(['Holder.prototype.items<>.e() -> Engine', 'current -> KeepTrack']);
   });
 
+  // One program for every subpath: building it takes seconds, longer under a full parallel suite.
+  let built: ReturnType<typeof publicProgram>;
+
+  beforeAll(() => {
+    built = publicProgram();
+  }, 120_000);
+
   it.each(SUPPORTED)('%s', (specifier) => {
-    const { program, checker } = publicProgram();
+    const { program, checker } = built;
     const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
 
     expect(findForbiddenTypeReach(checker, source)).toEqual([]);

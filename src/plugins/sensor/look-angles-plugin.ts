@@ -442,7 +442,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return null;
     }
 
-    return sensorManagerInstance.currentSensors;
+    return [...sensorManagerInstance.currentSensors];
   }
 
   private getTearrAt_(sat: Satellite, isOemSat: boolean, now: Date, sensors: DetailedSensor[], riseSetOnly: boolean, isMaxElFound: boolean): TearrData {

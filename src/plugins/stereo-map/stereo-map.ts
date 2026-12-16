@@ -460,7 +460,7 @@ export class StereoMap extends KeepTrackPlugin {
     return html;
   }
 
-  private static getMapPoints_(now: Date, sat: Satellite, sensorList: DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
+  private static getMapPoints_(now: Date, sat: Satellite, sensorList: readonly DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
     const time = dateFormat(now, 'isoDateTime', true);
     let overallView = false;
     const { gmst } = calcGmst(now);
@@ -549,7 +549,7 @@ export class StereoMap extends KeepTrackPlugin {
    * same time window as the primary trace, in the blue color family so the two
    * traces are distinguishable at a glance.
    */
-  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: DetailedSensor[]): void {
+  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: readonly DetailedSensor[]): void {
     const secondarySat = SatSelection.getInstance().secondarySatObj;
 
     if (!secondarySat || secondarySat.id === FocusTarget.getInstance().primaryId) {

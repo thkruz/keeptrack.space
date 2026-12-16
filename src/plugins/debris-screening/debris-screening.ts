@@ -841,7 +841,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     }, 500);
   }
 
-  private buildSecondaries_(objectCache: BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
+  private buildSecondaries_(objectCache: readonly BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
     const secondaries: CatalogObject[] = [];
 
     objectCache.forEach((obj) => {

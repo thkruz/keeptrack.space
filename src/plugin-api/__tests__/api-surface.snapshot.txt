@@ -214,6 +214,7 @@ getCameraViewSnapshot value
 getClass value
 getContainerRoot value
 getEl value
+getLanguage value
 getLoadedPlugins value
 getMaterialSelectItems value
 getPlugin value
@@ -259,6 +260,7 @@ lookAtLatLon value
 lookanglesRow type
 migrateLegacyBottomIconId value
 normalizePluginSearch value
+onLanguageChange value
 openColorbox value
 overrideFromEvent value
 pauseTime value
@@ -304,6 +306,7 @@ setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
 setInnerHtml value
+setLanguage value
 setMaterialSelectItems value
 setResumeRate value
 setStaleGpThresholdHours value

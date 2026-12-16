@@ -443,7 +443,11 @@ export type {
   /** A TLE-propagated catalog satellite (type only; import the class from `ootk` for `instanceof`). */
   Satellite,
 } from '@ootk/src/main';
-/** The i18next instance (`i18next.t`, `i18next.language`). Prefer `t7e` for translated strings. */
+/**
+ * The i18next instance (`i18next.t`, `i18next.language`).
+ *
+ * @deprecated Use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
+ */
 export { default as i18next } from 'i18next';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
@@ -500,6 +504,8 @@ export * from './camera';
 /** Plugin API 2.0 camera modes, camera input sources and the commands for the remaining direct writes (v14 decision 2). */
 export * from './camera-commands';
 export * from './camera-modes';
+/** Plugin API 2.0 current-language view and switch (v14). */
+export * from './language';
 /** Plugin API 2.0 search-box commands (v14). */
 export * from './search';
 export * from './settings';

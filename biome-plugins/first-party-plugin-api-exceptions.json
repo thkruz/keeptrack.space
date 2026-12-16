@@ -892,28 +892,7 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins-pro/maneuver/maneuver.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins-pro/neighborhood-watch/neighborhood-watch.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/new-launch/new-launch.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/oem-reader/oem-reader.ts",
         "symbols": [
           "ServiceLocator"
         ],
@@ -941,13 +920,6 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins-pro/santa-tracker/santa-tracker.ts",
-        "symbols": [
-          "PluginRegistry"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins-pro/sat-info-box-doppler/sat-info-box-doppler.ts",
         "symbols": [
           "ServiceLocator"
@@ -963,13 +935,6 @@
       },
       {
         "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
         "symbols": [
           "ServiceLocator"
         ],
@@ -997,23 +962,9 @@
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },
       {
-        "file": "src/plugins/edit-sat/edit-sat.ts",
-        "symbols": [
-          "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
         "file": "src/plugins/find-sat/find-sat.ts",
         "symbols": [
           "ServiceLocator"
-        ],
-        "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
-      },
-      {
-        "file": "src/plugins/missile/missile-manager.ts",
-        "symbols": [
-          "PluginRegistry"
         ],
         "reason": "Migration debt: host service reached through /internal. Must move to a facade view or command before Plugin API 2.0 ships."
       },

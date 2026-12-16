@@ -2,10 +2,20 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { DetailedSensor, keepTrackApi, type MissileParams, replaceCatalogObject, settingsManager, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  keepTrackApi,
+  type MissileParams,
+  replaceCatalogObject,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+  updateSearchSettings,
+} from '@keeptrack/plugin-api';
 import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import {
   DEG2RAD,
   Degrees,
@@ -291,7 +301,8 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   updateSearchSettings({ searchLimit: Math.max(settingsManager.searchLimit, settingsManager.maxMissiles) });
-  PluginRegistry.getPluginById('SettingsMenuPlugin')?.syncSettings();
+  // The settings menu re-renders its sections, so the raised search limit shows there.
+  EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
 
   isMassRaidLoaded = true;
 

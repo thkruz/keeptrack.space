@@ -17,9 +17,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import type { FilterPluginSettings } from '@app/engine/core/engine-settings';
 import type { SensorGeolocation, SolarBody } from '@app/engine/core/interfaces';
 import { Degrees, Milliseconds } from '@app/engine/ootk/src/main';
-import type { FilterPluginSettings } from '@app/plugins/filter-menu/filter-menu';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { ClassificationString } from '../app/ui/classification';
 import { OfflineIconBehavior } from '../engine/core/leaf-types';

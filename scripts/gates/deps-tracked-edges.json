@@ -59,13 +59,6 @@
     },
     {
       "rule": "host-never-imports-plugins",
-      "from": "src/settings/core-settings.ts",
-      "to": "src/plugins/filter-menu/filter-menu.ts",
-      "reason": "A settings type is declared in the plugin module.",
-      "removal": "The settings type moves to a host settings module that the plugin imports. Due before Plugin API 2.0 ships."
-    },
-    {
-      "rule": "host-never-imports-plugins",
       "from": "src/settings/settings.ts",
       "to": "src/plugins/plugin-manifest.ts",
       "reason": "The settings manager reads the always-enabled list from the plugin manifest, which pulls every plugin into the settings module graph.",

@@ -308,11 +308,6 @@
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
     },
     {
-      "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
-      "pattern": "^(?:../maneuver/burn-history)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
-    },
-    {
       "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
       "pattern": "^(?:../high-quality-graphics/hq-graphics|../high-quality-graphics/hq-surface-shader|../high-quality-graphics/install-hq-graphics|../high-quality-graphics/standard-graphics-lock)$",
       "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
@@ -621,11 +616,6 @@
       "file": "src/plugins-pro/debris-screening-pro/set-screening/set-prefilter.ts",
       "pattern": "^(?:@ootk/src/main)$",
       "reason": "Reached from the node/bun test lists (src/plugins-pro/node-test-files.json, bun-test-files.json): bun does not read the tsconfig `ootk` path, so this file keeps the alias"
-    },
-    {
-      "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-controller.ts",
-      "pattern": "^(?:../../find-sat/saved-search-store)$",
-      "reason": "Pro cross-plugin dependency (feature composed from another Pro plugin). Must be a declared plugin dependency or move to shared/; the list only shrinks."
     },
     {
       "file": "src/plugins-pro/debris-screening-pro/set-screening/set-sources.ts",

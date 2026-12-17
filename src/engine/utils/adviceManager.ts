@@ -163,11 +163,14 @@ export class AdviceManager {
     }
   }
 
+  private isInitialized_ = false;
+
   public init() {
-    // Advice only applies to things in the bottom menu
-    if (settingsManager.isDisableBottomMenu) {
+    // Advice only applies to things in the bottom menu; init is idempotent so the help panel is inserted once.
+    if (settingsManager.isDisableBottomMenu || this.isInitialized_) {
       return;
     }
+    this.isInitialized_ = true;
 
     getContainerRoot()?.insertAdjacentHTML(
       'beforeend',

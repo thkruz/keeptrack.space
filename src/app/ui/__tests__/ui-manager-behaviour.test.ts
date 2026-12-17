@@ -4,6 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
+import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 import { LayersManager } from '../layers-manager';
@@ -68,8 +69,9 @@ describe('UiManager behaviour', () => {
       const layers = vi.spyOn(LayersManager.prototype, 'init').mockImplementation(() => undefined);
       const drawer = vi.spyOn(PluginDrawer.prototype, 'init').mockImplementation(() => undefined);
       const keyboard = vi.spyOn(KeyboardComponent.prototype, 'init').mockImplementation(() => undefined as never);
+      const advice = vi.spyOn(adviceManagerInstance, 'init').mockImplementation(() => undefined);
 
-      return { search, layers, drawer, keyboard };
+      return { search, layers, drawer, keyboard, advice };
     };
 
     it('builds the sub-managers, emits uiManagerInit, sorts icons and marks itself initialised', () => {
@@ -89,6 +91,8 @@ describe('UiManager behaviour', () => {
       expect(parts.layers).toHaveBeenCalledTimes(1);
       expect(parts.drawer).toHaveBeenCalledTimes(1);
       expect(parts.keyboard).toHaveBeenCalledTimes(1);
+      // The app starts the help panel; plugins only call showAdvice.
+      expect(parts.advice).toHaveBeenCalledTimes(1);
       expect(emitted).toEqual(['init']);
       expect(ui.searchManager).toBeInstanceOf(SearchManager);
       expect(ui.layersManager).toBeInstanceOf(LayersManager);

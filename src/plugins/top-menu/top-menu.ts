@@ -1,5 +1,5 @@
 import { EventBus, EventBusEvent, getEl, getSensors, html, KeepTrackPlugin, TOP_NAV_WRAPPER_ID, TOP_RIGHT_NAV_ID, TOP_SEARCH_RESULT_ID, t7e } from '@keeptrack/plugin-api';
-import { adviceManagerInstance, attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@keeptrack/plugin-api/internal';
+import { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@keeptrack/plugin-api/internal';
 import fullscreenPng from '@public/img/icons/fullscreen.png';
 
 export class TopMenu extends KeepTrackPlugin {
@@ -78,8 +78,6 @@ export class TopMenu extends KeepTrackPlugin {
             </nav>
           `
       );
-
-      adviceManagerInstance.init();
     });
   }
 

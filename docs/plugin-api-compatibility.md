@@ -225,21 +225,12 @@ import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-publi
 
 - Plugin ids are stable strings, independent of class names. Declare them in `dependencies_` or
   `optionalDependencies_` and look them up with `this.requirePlugin_('Id')` or `this.optionalPlugin_('Id')`.
-- These ids are registered in `PluginApiMap`: `DebrisScreening`, `GraticuleToggle`, `PlanetsMenuPlugin`,
-  `SatConstellations`, `SatInfoBox`, `ScenarioManagementPlugin`, `SelectSatManager`, `SensorFov`, `SensorInfoPlugin`,
-  `SensorSurvFence`, `SettingsMenuPlugin`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`,
-  `WatchlistPlugin`. Builds with the Pro plugins add `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin` and
-  `UserAccountPlugin`; a plugin that uses one of those should list it in `optionalDependencies_`.
-- To make your own plugin available to other plugins, add its id through the public facade (built-in plugins use the
-  same specifier, so all ids end up in one interface):
-
-```ts
-declare module '@keeptrack/plugin-api' {
-  interface PluginApiMap {
-    MyPlugin: MyPlugin;
-  }
-}
-```
+- `PluginApiMap` and `PluginId` are not part of `@keeptrack/plugin-api` since 2.0: first-party plugins use them through
+  `@keeptrack/plugin-api/internal`. A community plugin does not get other plugins' instances; it calls
+  `getCapability('selection')`, `getCapability('watchlist')` and the other keys listed in `docs/plugin-api.md`, which return
+  frozen objects of validated commands and read-only views, or `undefined` when the owning plugin is not loaded.
+- To offer something to other community plugins, call `provideCapability(this.id, key, provider)`; the key must be declared in
+  `PluginCapabilityMap` by declaration merging.
 
 ### Manifest fields
 

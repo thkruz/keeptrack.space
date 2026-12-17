@@ -352,15 +352,7 @@ export class MyPlugin extends KeepTrackPlugin {
 }
 ```
 
-- Ids are typed through `PluginApiMap`, which `@keeptrack/plugin-api` exports. A plugin that others use declares itself next to its class, through the facade. Put the block in a file that has a top-level `import` or `export` (the plugin's class file is fine; a standalone `.d.ts` needs `export {};`). In a file with no top-level import or export, `declare module` replaces the whole facade instead of adding to it, and every facade import breaks:
-
-  ```ts
-  declare module '@keeptrack/plugin-api' {
-    interface PluginApiMap {
-      MyPlugin: MyPlugin;
-    }
-  }
-  ```
+- `PluginApiMap` is no longer exported from `@keeptrack/plugin-api`. A community plugin replaces `requirePlugin_('Id')` and `optionalPlugin_('Id')` with `getCapability(key)` (`selection`, `watchlist`, `savedSearches`, `favorites`, `customSensors`, `account`, `theme`, `statusBar`, `menu` and the others in `docs/plugin-api.md`), and treats `undefined` as "not installed". A plugin that offers something to others calls `provideCapability(this.id, key, provider)`. The scaffold `tsconfig.json` no longer includes the app's global typings, so `window.keepTrack` and `window.settingsManager` are type errors in a plugin; use `keepTrackApi` and `settingsManager` from the facade.
 
 - Import another plugin's types with `import type` only. A value import bundles that plugin into yours.
 - Look up optional plugins when you use them. Do not cache the result in `init()`.

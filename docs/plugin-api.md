@@ -61,11 +61,12 @@ These rules are permanent; none has a review date.
    and are removed before Plugin API 2.0 ships.
 2. `@keeptrack/plugin-api/internal` is allowed only as exact (file, symbol) pairs under `internalImports` in the
    exceptions file. `firstParty` holds permanent first-party commands (for example `reinitEarth`), each with a `kind` from a closed
-   list: `earth-shader`, `cloud`, `graphics-hook`, `pro-shared` (files in Pro `shared/` only) or `composition-root` (host
-   wiring a first-party feature owns, such as the one analytics sink or the QA snapshot `main.ts` installs). An entry with
-   no kind or any other kind fails the gate. `ServiceLocator`,
-   `PluginRegistry` and `keepTrackApi` are never first-party and may only appear in `migrationDebt`, which is emptied
-   before Plugin API 2.0 ships. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
+   list: `earth-shader`, `cloud`, `graphics-hook`, `pro-shared` (files in Pro `shared/` only), `pro-extends-oss` (a Pro plugin
+   extending the OSS plugin of the same feature, including the type-only `PluginApiMap` augmentation),
+   `composition-root` (host wiring a first-party feature owns, such as the one analytics sink or the QA snapshot
+   `main.ts` installs) or `account-host` (the login gate and account host). An entry with no kind or any other kind fails
+   the gate. `ServiceLocator`, `PluginRegistry` and `keepTrackApi` are never first-party. There is no debt list: a
+   `migrationDebt` key in the exceptions file is rejected. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
 3. Pro `shared/` is a library: it never imports a plugin folder and holds no plugin state. No exception can cover a
    shared-to-plugin import.
 4. A Pro plugin extends an OSS plugin only as an exact pair in `proToOss.sameFeature`; a matching folder name alone is
@@ -175,9 +176,7 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 
 **Other plugins:** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
 `this.requirePlugin_('Id')` (throws if undeclared or missing) or `this.optionalPlugin_('Id')` (`null` when absent;
-look it up at use time, do not cache it). Lookups are typed through `PluginApiMap`; a plugin that others use adds
-`declare module '@keeptrack/plugin-api' { interface PluginApiMap { Id: MyPlugin } }` next to its class (in a file that
-has a top-level `import` or `export`; see the migration guide, "Using another plugin"). Import other plugins' types only, never their values. Ids are the plugins' stable `id` strings (for example
+look it up at use time, do not cache it). Typed lookups through `PluginApiMap` are for first-party plugins only (`@keeptrack/plugin-api/internal`). A community plugin reaches another plugin through a capability (see "Reaching another plugin: capabilities" below) and never imports another plugin's class. Ids are the plugins' stable `id` strings (for example
 `'SelectSatManager'`, `'WatchlistPlugin'`), not class names.
 
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
@@ -590,3 +589,33 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - Payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
 - Plugin code must not read `window.keepTrack`, `globalThis.keepTrack` or `window.settingsManager` (also through `self`, `top`, `parent`, bracket access or a cast). `scripts/check-plugin-api-boundary.mjs` and the community plugin scanner fail on it.
 - A community plugin whose `pluginApi` range has a different major than `PLUGIN_API_VERSION` is not loaded; the console and a notice name it.
+
+## Reaching another plugin: capabilities
+
+A plugin never receives another plugin's instance. It asks the registry for a capability, a frozen object of validated
+commands and read-only views that the owning plugin provides while it is loaded:
+
+```ts
+import { getCapability, provideCapability } from '@keeptrack/plugin-api';
+
+// owner
+provideCapability('MyPlugin', 'selection', { selectedSatId: () => id });
+// consumer
+const selection = getCapability('selection');
+selection?.selectedSatId();
+```
+
+`getCapability(key)` returns `undefined` until the owner has loaded, so a consumer treats absence as "feature not
+installed". `getCapabilityEntries(key)` lists every provider. A second `provideCapability` from the same owner for the same
+key replaces the first; the returned function removes it. The keys are `PluginCapabilityMap` and can be extended by
+declaration merging. Built in:
+
+- derived from a loaded plugin (no owner code needed): `menu` (open, close, icon element id), `statusBarItems`,
+  `settingsContributions`, `commandPalette`, `keyboardShortcuts`, `scenarioState`;
+- provided by first-party plugins: `account`, `customSensors`, `savedSearches`, `favorites`, `selection`, `watchlist`,
+  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`.
+
+`PluginApiMap` and `PluginId` (typed `requirePlugin_` between first-party plugins) are not part of the public entry; they live
+on `@keeptrack/plugin-api/internal`. The app globals (`window.keepTrack`, `window.settingsManager`) are typed only for
+the host (`src/global.d.ts`); a plugin project does not see them. The scaffold `tsconfig.json` maps each public
+specifier to the declarations `npm run build` emits under `build/plugin-api-declarations`.

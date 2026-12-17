@@ -81,7 +81,7 @@ describe('onboarding chapters', () => {
     isSensorSelected: vi.fn(() => false),
   };
   const timeManager = { changePropRate: vi.fn(), changeStaticOffset: vi.fn(), changeSimulationTime: vi.fn(), staticOffset: 1000 };
-  const catalog = { getSats: () => [{ id: 1, sccNum: '1' }], sccNum2Id: () => 7 };
+  const catalog = { getSats: () => [{ id: 1, sccNum: '1' }], numSatellites: 1, sccNum2Id: () => 7 };
 
   beforeEach(() => {
     setupStandardEnvironment();

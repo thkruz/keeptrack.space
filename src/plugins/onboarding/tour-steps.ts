@@ -176,7 +176,7 @@ export const openDrawerAt = (pluginIds: string | string[]): void => {
 
 export const isCatalogLoaded = (): boolean => {
   try {
-    return (getCatalog()?.getSats()?.length ?? 0) > 0;
+    return (getCatalog()?.numSatellites ?? 0) > 0;
   } catch {
     return false;
   }

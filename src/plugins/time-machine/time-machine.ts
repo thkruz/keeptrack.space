@@ -67,6 +67,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
   getSettingsContribution(): ISettingsContribution {
     return {
+      runsSignedOut: true,
       sectionId: this.id,
       sectionLabel: this.bottomIconLabel,
       controls: [

@@ -18,7 +18,13 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|testing|worker))?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|worker))?|ootk|vitest|\.\.?\/.*)$/u;
+
+/** The unit-test kit (`setTestSettings`, `emitHostEventForTest`): importable from test files only. */
+export const TESTING_SPECIFIER = '@keeptrack/plugin-api/testing';
+
+/** A test file: under __tests__ or named *.test / *.spec. */
+export const isTestFile = (relPath: string): boolean => /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(relPath.replaceAll('\\', '/'));
 
 /**
  * A window-like root reaching the app object or the settings object (`window.keepTrack`, `globalThis['settingsManager']`,
@@ -165,7 +171,7 @@ function scanWithTypescript(pluginDir: string, includeDisallowed: boolean): Impo
         if (target.startsWith('..') || isAbsolute(target)) {
           violations.push({ file: rel, line, specifier: spec, reason: 'escapes-plugin', hint: replacementHint(spec) });
         }
-      } else if (includeDisallowed && !ALLOWED_SPECIFIER.test(spec)) {
+      } else if (includeDisallowed && !ALLOWED_SPECIFIER.test(spec) && !(spec === TESTING_SPECIFIER && isTestFile(rel))) {
         violations.push({ file: rel, line, specifier: spec, reason: 'not-allowed', hint: replacementHint(spec) });
       }
     }

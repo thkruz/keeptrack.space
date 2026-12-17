@@ -30,7 +30,7 @@ import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import semver from 'semver';
 import { vi } from 'vitest';
-import { ALLOWED_SPECIFIER } from '../../../scripts/plugin/lib/import-policy';
+import { ALLOWED_SPECIFIER, isTestFile, TESTING_SPECIFIER } from '../../../scripts/plugin/lib/import-policy';
 
 describe('@keeptrack/plugin-api', () => {
   beforeEach(() => {
@@ -234,7 +234,7 @@ describe('plugin scaffold templates', () => {
 
       expect(specifiers.length).toBeGreaterThan(0);
       for (const spec of specifiers) {
-        expect({ file, spec, ok: ALLOWED_SPECIFIER.test(spec) }).toEqual({ file, spec, ok: true });
+        expect({ file, spec, ok: ALLOWED_SPECIFIER.test(spec) || (spec === TESTING_SPECIFIER && isTestFile(file.replace(/\.tmpl$/u, ''))) }).toEqual({ file, spec, ok: true });
       }
     }
   });

@@ -412,6 +412,7 @@ replaceActiveSensors value
 replaceCatalogObject value
 replaceStaticObjects value
 requestIdleWrite value
+requestSettingsMenuRefresh value
 resetCameraRotation value
 restoreCameraMode value
 restoreCameraState value

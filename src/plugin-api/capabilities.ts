@@ -115,7 +115,14 @@ export interface SelectionCapability {
 
 /** The watchlist plugin. */
 export interface WatchlistCapability {
+  /** Add a catalog object. Throws RangeError for an id that is not a non-negative integer; a duplicate shows the plugin's own warning. */
   addSat(id: number): void;
+  /** Remove a catalog object. Throws RangeError for an id that is not a non-negative integer; an id not on the list is ignored. */
+  removeSat(id: number): void;
+  /** True when the catalog id is on the active list. */
+  hasSat(id: number): boolean;
+  /** The catalog ids on the active list, as a new frozen array. */
+  getSatelliteIds(): readonly number[];
 }
 
 /** The batch report launcher. */

@@ -13,11 +13,11 @@ import {
   MenuMode,
   ModalConfirm,
   reloadPersistedSetting,
+  requestSettingsMenuRefresh,
   SoundNames,
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
 import { collectSettingsContributions } from '../shared/settings-contributions';
@@ -343,7 +343,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
-    HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    requestSettingsMenuRefresh();
   }
 }
 

@@ -3,11 +3,11 @@ import {
   defaultCoreSettings,
   defaultOrbitalSettings,
   defaultUiSettings,
-  EventBusEvent,
   type ISettingSelectControl,
   type ISettingsContribution,
   type ISettingToggleControl,
   keepTrackApi,
+  requestSettingsMenuRefresh,
   SatLabelMode,
   saveSettings,
   settingsManager,
@@ -18,7 +18,6 @@ import {
   updateDisplaySettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
 
 /**
  * /////////////////////////////////////////////////////////////////////////////
@@ -219,14 +218,14 @@ const demoModeToggle_ = (): OwnSettingDescriptor => {
       // backing state and refresh so that section re-renders.
       labelModeBeforeDemo_ = settingsManager.satLabelMode;
       updateDisplaySettings({ satLabelMode: SatLabelMode.OFF });
-      HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      requestSettingsMenuRefresh();
     } else if (!next && wasOn) {
       // Only give the old mode back if the user did not pick another one while the demo ran.
       if (settingsManager.satLabelMode === SatLabelMode.OFF) {
         updateDisplaySettings({ satLabelMode: labelModeBeforeDemo_ ?? OWN_SETTING_DEFAULTS.satLabelMode });
       }
       labelModeBeforeDemo_ = null;
-      HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      requestSettingsMenuRefresh();
     }
   };
 

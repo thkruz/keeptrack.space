@@ -1,7 +1,6 @@
 import { EventBus, EventBusEvent, getEl, html, jumpToTime, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
 import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { Satellite, Sun } from 'ootk';
 import './time-slider.css';
 
@@ -289,10 +288,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
+    // jumpToTime moves the clock and raises updateDateTime itself
     jumpToTime(newDate.getTime());
-
-    // Notify other components of the time change
-    HostEventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
   }
 
   private sliderWithBounds(value: number) {
@@ -306,10 +303,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
+    // jumpToTime moves the clock and raises updateDateTime itself
     jumpToTime(newDate.getTime());
-
-    // Notify other components of the time change
-    HostEventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
   }
 
   updateSliderPosition() {

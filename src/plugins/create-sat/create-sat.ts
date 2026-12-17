@@ -16,6 +16,7 @@ import {
   keepTrackApi,
   MenuMode,
   ModalConfirm,
+  type PluginScope,
   replaceCatalogObject,
   SatSelection,
   type SideMenuTabDef,
@@ -27,7 +28,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@keeptrack/plugin-api/catalog';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
@@ -104,8 +104,12 @@ export class CreateSat extends KeepTrackPlugin {
   private static readonly EARTH_RADIUS_KM_ = 6378.137;
   private static readonly EARTH_MU_ = 398600.4418; // km³/s²
 
+  /** The live instance's scope, so the static submit paths report the action as this plugin. */
+  private static reporter_: Pick<PluginScope, 'reportAction'> | null = null;
+
   constructor() {
     super();
+    CreateSat.reporter_ = this.scope_;
   }
 
   dragOptions: ClickDragOptions = {
@@ -734,7 +738,7 @@ export class CreateSat extends KeepTrackPlugin {
 
     if (created > 0) {
       keepTrackApi.getUiManager().doSearch(prefix);
-      HostEventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat');
+      CreateSat.reporter_?.reportAction();
     }
     keepTrackApi.getUiManager().toast(
       t7e('plugins.CreateSat.walker.created' as T7eKey)
@@ -1341,7 +1345,7 @@ export class CreateSat extends KeepTrackPlugin {
     const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
 
     keepTrackApi.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
-    HostEventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
+    CreateSat.reporter_?.reportAction({ satId });
   }
 
   /**

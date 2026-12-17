@@ -477,6 +477,7 @@ export {
   isCurrentSelection,
   jumpToTime,
   pluginT7e,
+  requestSettingsMenuRefresh,
   type SatInfoBoxSectionOptions,
   selectSat,
   selectSatByNorad,

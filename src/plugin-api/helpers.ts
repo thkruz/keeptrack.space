@@ -159,6 +159,14 @@ export function jumpToTime(time: Date | number): void {
   service_('jumpToTime', ServiceLocator.getTimeManager()).changeSimulationTime(targetMs);
 }
 
+/**
+ * Ask the Settings and Graphics menus to re-render their sections, for a plugin that changed a setting the menus show
+ * from somewhere else (a command, a scenario). Takes no arguments; calling it twice only re-renders twice.
+ */
+export function requestSettingsMenuRefresh(): void {
+  EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+}
+
 // ---------------------------------------------------------------------------
 // Sensors
 // ---------------------------------------------------------------------------

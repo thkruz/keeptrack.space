@@ -1,4 +1,4 @@
-import { HostEventBus, WatchlistStore } from '@keeptrack/plugin-api/internal';
+import { WatchlistStore } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -96,8 +96,24 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   readonly id = 'WatchlistPlugin';
   /** Offers the `watchlist` capability to other plugins; absent while this plugin is not loaded. */
   protected readonly watchlistCapability_ = this.scope_.provideCapability('watchlist', {
-    addSat: (id: number) => this.addSat(id),
+    addSat: (id: number) => this.addSat(WatchlistPlugin.requireSatId_('addSat', id)),
+    removeSat: (id: number) => this.removeSat(WatchlistPlugin.requireSatId_('removeSat', id)),
+    hasSat: (id: number) => this.isOnWatchlist(id),
+    getSatelliteIds: () => Object.freeze([...this.getSatellites()]),
   });
+
+  private static requireSatId_(fn: string, id: unknown): number {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0) {
+      throw new RangeError(`watchlist.${fn}: id must be a non-negative integer catalog id (got ${String(id)})`);
+    }
+
+    return id;
+  }
+
+  /** The list was re-rendered: tell listeners. Pro subclasses call this after they swap the active list. */
+  protected emitWatchlistUpdated_(): void {
+    WatchlistStore.getInstance().emitUpdated();
+  }
 
   dependencies_ = [];
   optionalDependencies_ = ['SatInfoBox'];
@@ -809,7 +825,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       watchlistElement.innerHTML = watchlistListHTML;
     }
 
-    HostEventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
+    this.emitWatchlistUpdated_();
 
     const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
 

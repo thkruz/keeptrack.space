@@ -46,6 +46,8 @@
 @keeptrack/plugin-api BaseObject.isStatic :: () => boolean
 @keeptrack/plugin-api BaseObject.metadata :: Record<string, unknown>
 @keeptrack/plugin-api BaseObject.name :: string
+@keeptrack/plugin-api BaseObject.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api BaseObject.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api BaseObject.serialize :: () => SerializedObject
 @keeptrack/plugin-api BaseObject.type :: SpaceObjectType
 @keeptrack/plugin-api BaseObject.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
@@ -198,7 +200,7 @@
 @keeptrack/plugin-api CameraSettingsPatch.maxZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraSettingsPatch.minZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraStateToken :: interface
-@keeptrack/plugin-api CameraStateToken.__@cameraStateTokenBrand_@11041 :: readonly true
+@keeptrack/plugin-api CameraStateToken.[Symbol.cameraStateTokenBrand_] :: readonly true
 @keeptrack/plugin-api CameraStateView :: interface
 @keeptrack/plugin-api CameraStateView.camDistBuffer :: readonly Kilometers
 @keeptrack/plugin-api CameraStateView.camPitch :: readonly Radians
@@ -398,6 +400,8 @@
 @keeptrack/plugin-api DetailedSensor.objName :: string
 @keeptrack/plugin-api DetailedSensor.operator :: string
 @keeptrack/plugin-api DetailedSensor.position :: { x: Kilometers; y: Kilometers; z: Kilometers; }
+@keeptrack/plugin-api DetailedSensor.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api DetailedSensor.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api DetailedSensor.rae :: (satellite: Satellite, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api DetailedSensor.removeCommDevice :: (deviceId: number) => void
 @keeptrack/plugin-api DetailedSensor.removeSensor :: (sensorId: number) => void
@@ -489,12 +493,37 @@
 @keeptrack/plugin-api DraggableBox.close :: (cb?: () => void) => void
 @keeptrack/plugin-api DraggableBox.dock :: (cb?: () => void) => void
 @keeptrack/plugin-api DraggableBox.open :: (cb?: () => void) => void
+@keeptrack/plugin-api DraggableBox.protected boxEl :: HTMLElement
+@keeptrack/plugin-api DraggableBox.protected boxId :: string
+@keeptrack/plugin-api DraggableBox.protected draggie :: Draggabilly
+@keeptrack/plugin-api DraggableBox.protected getBoxContentHtml :: () => string
+@keeptrack/plugin-api DraggableBox.protected getBoxTitleHtml :: () => string
+@keeptrack/plugin-api DraggableBox.protected initDraggabilly_ :: () => void
+@keeptrack/plugin-api DraggableBox.protected isDockable :: boolean
+@keeptrack/plugin-api DraggableBox.protected onOpen :: () => void
+@keeptrack/plugin-api DraggableBox.protected title :: string
+@keeptrack/plugin-api DraggableBox.protected width :: string
 @keeptrack/plugin-api DraggableBox.static getMaxZIndex :: () => number
 @keeptrack/plugin-api DraggableBox.static increaseMaxZIndex :: () => number
 @keeptrack/plugin-api DraggableModal :: class
 @keeptrack/plugin-api DraggableModal.close :: (cb?: () => void) => void
 @keeptrack/plugin-api DraggableModal.dock :: (cb?: () => void) => void
 @keeptrack/plugin-api DraggableModal.open :: (cb?: () => void) => void
+@keeptrack/plugin-api DraggableModal.protected boxEl :: HTMLElement
+@keeptrack/plugin-api DraggableModal.protected boxId :: string
+@keeptrack/plugin-api DraggableModal.protected clampToViewport_ :: () => void
+@keeptrack/plugin-api DraggableModal.protected draggie :: Draggabilly
+@keeptrack/plugin-api DraggableModal.protected getBoxContentHtml :: () => string
+@keeptrack/plugin-api DraggableModal.protected getBoxTitleHtml :: () => string
+@keeptrack/plugin-api DraggableModal.protected getInitialFocusElement_ :: () => HTMLElement | null
+@keeptrack/plugin-api DraggableModal.protected getModalContentHtml :: () => string
+@keeptrack/plugin-api DraggableModal.protected initDraggabilly_ :: () => void
+@keeptrack/plugin-api DraggableModal.protected isDockable :: boolean
+@keeptrack/plugin-api DraggableModal.protected onOpen :: () => void
+@keeptrack/plugin-api DraggableModal.protected onViewportResize_ :: () => void
+@keeptrack/plugin-api DraggableModal.protected recenter_ :: () => void
+@keeptrack/plugin-api DraggableModal.protected title :: string
+@keeptrack/plugin-api DraggableModal.protected width :: string
 @keeptrack/plugin-api DraggableModal.static getMaxZIndex :: () => number
 @keeptrack/plugin-api DraggableModal.static increaseMaxZIndex :: () => number
 @keeptrack/plugin-api DrawerGroupView :: interface
@@ -515,8 +544,8 @@
 @keeptrack/plugin-api DrawerItemsView.menuGroups :: readonly Readonly<Record<string, DrawerGroupView>>
 @keeptrack/plugin-api DrawerItemsView.utilityGroups :: readonly Readonly<Record<string, DrawerGroupView>>
 @keeptrack/plugin-api EChartsData :: object type
-@keeptrack/plugin-api EChartsData.__@iterator@457 :: () => ArrayIterator<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>
-@keeptrack/plugin-api EChartsData.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api EChartsData.[Symbol.iterator] :: () => ArrayIterator<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>
+@keeptrack/plugin-api EChartsData.[Symbol.unscopables] :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api EChartsData.at :: (index: number) => { name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }
 @keeptrack/plugin-api EChartsData.concat :: { (...items: Array<ConcatArray<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>>): Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>; (...items: Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; } | ConcatArray<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>>): Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>; }
 @keeptrack/plugin-api EChartsData.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/index").EChartsData
@@ -550,7 +579,7 @@
 @keeptrack/plugin-api EChartsData.toString :: () => string
 @keeptrack/plugin-api EChartsData.unshift :: (...items: Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>) => number
 @keeptrack/plugin-api EChartsData.values :: () => ArrayIterator<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>
-@keeptrack/plugin-api EngineEventMap :: interface
+@keeptrack/plugin-api EngineEventMap :: object type
 @keeptrack/plugin-api EngineEventMap.ConeMeshUpdate :: []
 @keeptrack/plugin-api EngineEventMap.FrustumMeshUpdate :: []
 @keeptrack/plugin-api EngineEventMap.SceneReady :: []
@@ -662,12 +691,12 @@
 @keeptrack/plugin-api EngineEventMap.viewportLayoutChanged :: [string]
 @keeptrack/plugin-api EngineProjectedCameraType :: type CameraType.PLANETARIUM | CameraType.ASTRONOMY | CameraType.FPS
 @keeptrack/plugin-api EventBus :: interface & value { readonly getInstance: () => EventBus; }
-@keeptrack/plugin-api EventBus.emit :: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]) => void
-@keeptrack/plugin-api EventBus.emitAsync :: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]) => Promise<void>
-@keeptrack/plugin-api EventBus.isSubscribed :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => boolean
-@keeptrack/plugin-api EventBus.on :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
-@keeptrack/plugin-api EventBus.once :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
-@keeptrack/plugin-api EventBus.unregister :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => void
+@keeptrack/plugin-api EventBus.emit :: <T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]) => void
+@keeptrack/plugin-api EventBus.emitAsync :: <T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]) => Promise<void>
+@keeptrack/plugin-api EventBus.isSubscribed :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => boolean
+@keeptrack/plugin-api EventBus.on :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => Disposable
+@keeptrack/plugin-api EventBus.once :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => Disposable
+@keeptrack/plugin-api EventBus.unregister :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => void
 @keeptrack/plugin-api EventBusEvent :: enum {onHelpMenuClick = 'onHelpMenuClick', helpMenuShown = 'helpMenuShown', selectSatData = 'selectSatData', setSecondarySat = 'setSecondarySat', focusChanged = 'focusChanged', planetSelected = 'planetSelected', earthCenteredForSelection = 'earthCenteredForSelection', earthLookApplied = 'earthLookApplied', selectionCleared = 'selectionCleared', onKeepTrackReady = 'onKeepTrackReady', updateSelectBox = 'updateSelectBox', onCruncherReady = 'onCruncherReady', onCruncherMessage = 'onCruncherMessage', uiManagerInit = 'uiManagerInit', uiManagerOnReady = 'uiManagerOnReady', bottomMenuClick = 'bottomMenuClick', hideSideMenus = 'hideSideMenus', orbitManagerInit = 'orbitManagerInit', orbitPathUpdated = 'orbitPathUpdated', drawManagerLoadScene = 'drawManagerLoadScene', drawOptionalScenery = 'drawOptionalScenery', drawOverlay = 'drawOverlay', updateLoop = 'updateLoop', rmbMenuActions = 'rmbMenuActions', rightBtnMenuAdd = 'rightBtnMenuAdd', updateDateTime = 'updateDateTime', propRateChanged = 'propRateChanged', uiManagerFinal = 'uiManagerFinal', resetSensor = 'resetSensor', setSensor = 'setSensor', changeSensorMarkers = 'changeSensorMarkers', resize = 'resize', altCanvasResize = 'altCanvasResize', endOfDraw = 'endOfDraw', captureStart = 'captureStart', captureEnd = 'captureEnd', onWatchlistUpdated = 'onWatchlistUpdated', onWatchlistAdd = 'onWatchlistAdd', onWatchlistRemove = 'onWatchlistRemove', staticOffsetChange = 'staticOffsetChange', onLineAdded = 'onLineAdded', sensorDotSelected = 'sensorDotSelected', canvasMouseDown = 'canvasMouseDown', touchStart = 'touchStart', ConeMeshUpdate = 'ConeMeshUpdate', FrustumMeshUpdate = 'FrustumMeshUpdate', bottomMenuModeChange = 'bottomMenuModeChange', saveSettings = 'saveSettings', remoteSettingsApplied = 'remoteSettingsApplied', filterChanged = 'filterChanged', loadSettings = 'loadSettings', update = 'update', parseGetVariables = 'parseGetVariables', rightBtnMenuOpen = 'rightBtnMenuOpen', searchUpdated = 'searchUpdated', layerUpdated = 'legendUpdated', satInfoBoxAddListeners = 'satInfoBoxAddListeners', satInfoBoxInit = 'satInfoBoxInit', satInfoBoxFinal = 'satInfoBoxFinal', satInfoBoxShown = 'satInfoBoxShown', error = 'error', userAccountChange = 'userAccountChange', userLogin = 'userSignedIn', userLogout = 'userLogout', KeyUp = 'inputEvent:keyup', KeyDown = 'inputEvent:keydown', KeyPress = 'inputEvent:keypress', SceneReady = 'SceneReady', highPerformanceRender = 'highPerformanceRender', onLinesCleared = 'onLinesCleared', selectedDateChange = 'selectedDateChange', calculateSimulationTime = 'calculateSimulationTime', soundMuteChanged = 'audio:muteChanged', renderCustomBackground = 'renderCustomBackground', shouldSkipEarthDraw = 'shouldSkipEarthDraw', shouldSkipSatelliteModels = 'shouldSkipSatelliteModels', shouldSkipTransparentObjects = 'shouldSkipTransparentObjects', screenshotComposite = 'screenshotComposite', screenshotShouldCropSquare = 'screenshotShouldCropSquare', catalogReloaded = 'catalogReloaded', beforeFilterTLEDatabase = 'beforeFilterTLEDatabase', connectivityChange = 'connectivityChange', loginGateStateChange = 'loginGateStateChange', colorSchemeChanged = 'colorSchemeChanged', urlUpdateRequested = 'urlUpdateRequested', scenarioBoundsChanged = 'scenarioBoundsChanged', scenarioUpdated = 'scenarioUpdated', cameraTypeChanged = 'cameraTypeChanged', viewportLayoutChanged = 'viewportLayoutChanged', onColorBufferReady = 'onColorBufferReady', onFovPredictionReady = 'onFovPredictionReady', textureStatusChanged = 'textureStatusChanged', settingsMenuRefresh = 'settingsMenuRefresh', userPreferencesApplied = 'userPreferencesApplied', splashScreenHidden = 'splashScreenHidden', loadingStatus = 'loadingStatus', colorSchemeLayerChange = 'colorSchemeLayerChange', keyboardShortcutUsed = 'keyboardShortcutUsed', pluginFormSubmitted = 'pluginFormSubmitted', pluginActionUsed = 'pluginActionUsed', commandPaletteAction = 'commandPaletteAction', performanceDowngrade = 'performanceDowngrade', celestialBodySelected = 'celestialBodySelected', languageChanged = 'languageChanged', shareAction = 'shareAction', settingsChanged = 'settingsChanged', settingsUpdated = 'settingsUpdated', cameraModeActivated = 'cameraModeActivated', cameraModeDeactivated = 'cameraModeDeactivated'}
 @keeptrack/plugin-api ExportFormat :: type 'csv' | 'xlsx'
 @keeptrack/plugin-api FavoritesCapability :: interface
@@ -731,8 +760,8 @@
 @keeptrack/plugin-api FovFrustumOptions.targetId :: readonly number
 @keeptrack/plugin-api FovFrustumOptions.verticalFov :: readonly number
 @keeptrack/plugin-api FovMeshColor :: object type
-@keeptrack/plugin-api FovMeshColor.__@iterator@457 :: () => ArrayIterator<number>
-@keeptrack/plugin-api FovMeshColor.__@unscopables@459 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api FovMeshColor.[Symbol.iterator] :: () => ArrayIterator<number>
+@keeptrack/plugin-api FovMeshColor.[Symbol.unscopables] :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api FovMeshColor.at :: (index: number) => number
 @keeptrack/plugin-api FovMeshColor.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api FovMeshColor.entries :: () => ArrayIterator<[number, number]>
@@ -1077,10 +1106,10 @@
 @keeptrack/plugin-api InputView :: interface
 @keeptrack/plugin-api InputView.mouse :: readonly MouseView
 @keeptrack/plugin-api KeepTrackApi :: object type
-@keeptrack/plugin-api KeepTrackApi.checkIfLoaded :: any
+@keeptrack/plugin-api KeepTrackApi.checkIfLoaded :: readonly (pluginId: string) => boolean
 @keeptrack/plugin-api KeepTrackApi.copyTsvToClipboard :: <T extends Record<string, unknown>>(items: Array<T>) => Promise<void>
-@keeptrack/plugin-api KeepTrackApi.emit :: any
-@keeptrack/plugin-api KeepTrackApi.emitAsync :: any
+@keeptrack/plugin-api KeepTrackApi.emit :: readonly <T extends import("src/plugin-api/event-bus").PluginEmittableEvent>(event: T, ...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void
+@keeptrack/plugin-api KeepTrackApi.emitAsync :: readonly <T extends import("src/plugin-api/event-bus").PluginEmittableEvent>(event: T, ...args: import("src/plugin-api/event-map").PluginEventMap[T]) => Promise<void>
 @keeptrack/plugin-api KeepTrackApi.getColorSchemeManager :: readonly () => ColorSchemeService
 @keeptrack/plugin-api KeepTrackApi.getDotsManager :: readonly () => DotsService
 @keeptrack/plugin-api KeepTrackApi.getHoverManager :: readonly () => HoverService
@@ -1095,24 +1124,24 @@
 @keeptrack/plugin-api KeepTrackApi.isWasmPropagatorActive :: () => Promise<boolean>
 @keeptrack/plugin-api KeepTrackApi.loadSgp4Wasm :: () => Promise<Sgp4Wasm>
 @keeptrack/plugin-api KeepTrackApi.loadSgp4XpWasm :: () => Promise<Sgp4XpWasm>
-@keeptrack/plugin-api KeepTrackApi.on :: any
-@keeptrack/plugin-api KeepTrackApi.once :: any
+@keeptrack/plugin-api KeepTrackApi.on :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => import("src/plugin-api/index").Disposable
+@keeptrack/plugin-api KeepTrackApi.once :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => import("src/plugin-api/index").Disposable
 @keeptrack/plugin-api KeepTrackApi.saveCsv :: <T extends Record<string, unknown>>(items: Array<T>, name?: string) => void
 @keeptrack/plugin-api KeepTrackApi.saveVariable :: <T>(variable: T, filename?: string) => void
 @keeptrack/plugin-api KeepTrackApi.saveXlsx :: <T extends Record<string, unknown>>(items: Array<T>, name?: string) => Promise<void>
 @keeptrack/plugin-api KeepTrackApi.toast :: (toastText: string, type: ToastMsgType, isLong?: boolean, action?: ToastAction) => void
-@keeptrack/plugin-api KeepTrackApi.unregister :: any
+@keeptrack/plugin-api KeepTrackApi.unregister :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => void
 @keeptrack/plugin-api KeepTrackPlugin :: class
-@keeptrack/plugin-api KeepTrackPlugin.addBottomIcon :: (icon: Module, isDisabled?: boolean) => void
+@keeptrack/plugin-api KeepTrackPlugin.addBottomIcon :: (icon: string, isDisabled?: boolean) => void
 @keeptrack/plugin-api KeepTrackPlugin.addContextMenuLevel1Item :: (html: string) => void
 @keeptrack/plugin-api KeepTrackPlugin.addContextMenuLevel2Item :: (elementId: string, html: string) => void
 @keeptrack/plugin-api KeepTrackPlugin.addHtml :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.addJs :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.addSideMenu :: (sideMenuHtml: string) => void
-@keeptrack/plugin-api KeepTrackPlugin.addUtilityIcon :: (icon: Module, isDisabled?: boolean) => void
+@keeptrack/plugin-api KeepTrackPlugin.addUtilityIcon :: (icon: string, isDisabled?: boolean) => void
 @keeptrack/plugin-api KeepTrackPlugin.bottomIconCallback :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.bottomIconElementName :: string
-@keeptrack/plugin-api KeepTrackPlugin.bottomIconImg :: Module
+@keeptrack/plugin-api KeepTrackPlugin.bottomIconImg :: string
 @keeptrack/plugin-api KeepTrackPlugin.bottomIconLabel :: string
 @keeptrack/plugin-api KeepTrackPlugin.bottomIconOrder :: number
 @keeptrack/plugin-api KeepTrackPlugin.bottomMenuClicked :: () => void
@@ -1158,6 +1187,25 @@
 @keeptrack/plugin-api KeepTrackPlugin.onSetBottomIconToUnselected :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.openSecondaryMenu :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.openSideMenu :: () => void
+@keeptrack/plugin-api KeepTrackPlugin.protected bottomIconComponent_ :: BottomIconComponent
+@keeptrack/plugin-api KeepTrackPlugin.protected contextMenuComponent_ :: ContextMenuComponent
+@keeptrack/plugin-api KeepTrackPlugin.protected dependencies_ :: ReadonlyArray<string>
+@keeptrack/plugin-api KeepTrackPlugin.protected hasHelp_ :: boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected helpComponent_ :: HelpComponent
+@keeptrack/plugin-api KeepTrackPlugin.protected isBottomIconHidden_ :: boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected isHelpTarget_ :: () => boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected isLoginGateValid_ :: () => boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected isSelectionSupported_ :: (_obj: BaseObject) => boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected isSettingsMenuEnabled_ :: boolean
+@keeptrack/plugin-api KeepTrackPlugin.protected keyboardComponent_ :: KeyboardComponent
+@keeptrack/plugin-api KeepTrackPlugin.protected onDestroy :: () => void
+@keeptrack/plugin-api KeepTrackPlugin.protected optionalDependencies_ :: ReadonlyArray<string>
+@keeptrack/plugin-api KeepTrackPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K] | null
+@keeptrack/plugin-api KeepTrackPlugin.protected ownedElementIds_ :: readonly ReadonlyArray<string>
+@keeptrack/plugin-api KeepTrackPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K]
+@keeptrack/plugin-api KeepTrackPlugin.protected scope_ :: readonly PluginScope
+@keeptrack/plugin-api KeepTrackPlugin.protected static genH5Title_ :: (title: string) => string
+@keeptrack/plugin-api KeepTrackPlugin.protected usesCompositionPattern_ :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.registerBottomMenuClicked :: (callback?: () => void) => void
 @keeptrack/plugin-api KeepTrackPlugin.registerClickAndDragOptions :: (opts?: ClickDragOptions) => void
 @keeptrack/plugin-api KeepTrackPlugin.registerClickAndDragOptionsSecondary :: (opts?: ClickDragOptions) => void
@@ -1433,6 +1481,21 @@
 @keeptrack/plugin-api ModalConfirm.openClearConfirm :: (onConfirm: () => void, target?: string | { message: string; }) => void
 @keeptrack/plugin-api ModalConfirm.openDeleteConfirm :: (onConfirm: () => void, itemName?: string | { message: string; }) => void
 @keeptrack/plugin-api ModalConfirm.openLogoutConfirm :: (onConfirm: () => void) => void
+@keeptrack/plugin-api ModalConfirm.protected boxEl :: HTMLElement
+@keeptrack/plugin-api ModalConfirm.protected boxId :: string
+@keeptrack/plugin-api ModalConfirm.protected clampToViewport_ :: () => void
+@keeptrack/plugin-api ModalConfirm.protected draggie :: Draggabilly
+@keeptrack/plugin-api ModalConfirm.protected getBoxContentHtml :: () => string
+@keeptrack/plugin-api ModalConfirm.protected getBoxTitleHtml :: () => string
+@keeptrack/plugin-api ModalConfirm.protected getInitialFocusElement_ :: () => HTMLElement | null
+@keeptrack/plugin-api ModalConfirm.protected getModalContentHtml :: () => string
+@keeptrack/plugin-api ModalConfirm.protected initDraggabilly_ :: () => void
+@keeptrack/plugin-api ModalConfirm.protected isDockable :: boolean
+@keeptrack/plugin-api ModalConfirm.protected onOpen :: () => void
+@keeptrack/plugin-api ModalConfirm.protected onViewportResize_ :: () => void
+@keeptrack/plugin-api ModalConfirm.protected recenter_ :: () => void
+@keeptrack/plugin-api ModalConfirm.protected title :: string
+@keeptrack/plugin-api ModalConfirm.protected width :: string
 @keeptrack/plugin-api ModalConfirm.static getInstance :: () => ModalConfirm
 @keeptrack/plugin-api ModalConfirm.static getMaxZIndex :: () => number
 @keeptrack/plugin-api ModalConfirm.static increaseMaxZIndex :: () => number
@@ -1441,6 +1504,21 @@
 @keeptrack/plugin-api ModalInput.dock :: (cb?: () => void) => void
 @keeptrack/plugin-api ModalInput.open :: (cb?: () => void) => void
 @keeptrack/plugin-api ModalInput.prompt :: (onSubmit: (value: string) => void, options?: InputModalOptions) => void
+@keeptrack/plugin-api ModalInput.protected boxEl :: HTMLElement
+@keeptrack/plugin-api ModalInput.protected boxId :: string
+@keeptrack/plugin-api ModalInput.protected clampToViewport_ :: () => void
+@keeptrack/plugin-api ModalInput.protected draggie :: Draggabilly
+@keeptrack/plugin-api ModalInput.protected getBoxContentHtml :: () => string
+@keeptrack/plugin-api ModalInput.protected getBoxTitleHtml :: () => string
+@keeptrack/plugin-api ModalInput.protected getInitialFocusElement_ :: () => HTMLElement | null
+@keeptrack/plugin-api ModalInput.protected getModalContentHtml :: () => string
+@keeptrack/plugin-api ModalInput.protected initDraggabilly_ :: () => void
+@keeptrack/plugin-api ModalInput.protected isDockable :: boolean
+@keeptrack/plugin-api ModalInput.protected onOpen :: () => void
+@keeptrack/plugin-api ModalInput.protected onViewportResize_ :: () => void
+@keeptrack/plugin-api ModalInput.protected recenter_ :: () => void
+@keeptrack/plugin-api ModalInput.protected title :: string
+@keeptrack/plugin-api ModalInput.protected width :: string
 @keeptrack/plugin-api ModalInput.static getInstance :: () => ModalInput
 @keeptrack/plugin-api ModalInput.static getMaxZIndex :: () => number
 @keeptrack/plugin-api ModalInput.static increaseMaxZIndex :: () => number
@@ -1563,6 +1641,116 @@
 @keeptrack/plugin-api PluginDescriptorInfo.name :: readonly string
 @keeptrack/plugin-api PluginDescriptorInfo.state :: readonly PluginState
 @keeptrack/plugin-api PluginEmittableEvent :: type (typeof PLUGIN_EMITTABLE_EVENTS)[number]
+@keeptrack/plugin-api PluginEventMap :: interface
+@keeptrack/plugin-api PluginEventMap.ConeMeshUpdate :: []
+@keeptrack/plugin-api PluginEventMap.FrustumMeshUpdate :: []
+@keeptrack/plugin-api PluginEventMap.SceneReady :: []
+@keeptrack/plugin-api PluginEventMap.altCanvasResize :: []
+@keeptrack/plugin-api PluginEventMap.audio:muteChanged :: [boolean]
+@keeptrack/plugin-api PluginEventMap.beforeFilterTLEDatabase :: []
+@keeptrack/plugin-api PluginEventMap.bottomMenuClick :: [string]
+@keeptrack/plugin-api PluginEventMap.bottomMenuModeChange :: []
+@keeptrack/plugin-api PluginEventMap.calculateSimulationTime :: [Date]
+@keeptrack/plugin-api PluginEventMap.cameraModeActivated :: [string, CameraType]
+@keeptrack/plugin-api PluginEventMap.cameraModeDeactivated :: [string, CameraType]
+@keeptrack/plugin-api PluginEventMap.cameraTypeChanged :: [string]
+@keeptrack/plugin-api PluginEventMap.canvasMouseDown :: [MouseEvent]
+@keeptrack/plugin-api PluginEventMap.captureEnd :: []
+@keeptrack/plugin-api PluginEventMap.captureStart :: []
+@keeptrack/plugin-api PluginEventMap.catalogReloaded :: []
+@keeptrack/plugin-api PluginEventMap.celestialBodySelected :: [string]
+@keeptrack/plugin-api PluginEventMap.changeSensorMarkers :: [string]
+@keeptrack/plugin-api PluginEventMap.colorSchemeChanged :: [unknown]
+@keeptrack/plugin-api PluginEventMap.colorSchemeLayerChange :: [string]
+@keeptrack/plugin-api PluginEventMap.commandPaletteAction :: [string]
+@keeptrack/plugin-api PluginEventMap.connectivityChange :: [boolean]
+@keeptrack/plugin-api PluginEventMap.drawManagerLoadScene :: []
+@keeptrack/plugin-api PluginEventMap.drawOptionalScenery :: []
+@keeptrack/plugin-api PluginEventMap.drawOverlay :: []
+@keeptrack/plugin-api PluginEventMap.earthCenteredForSelection :: [boolean]
+@keeptrack/plugin-api PluginEventMap.earthLookApplied :: []
+@keeptrack/plugin-api PluginEventMap.endOfDraw :: [Milliseconds]
+@keeptrack/plugin-api PluginEventMap.error :: [Error, string]
+@keeptrack/plugin-api PluginEventMap.filterChanged :: []
+@keeptrack/plugin-api PluginEventMap.focusChanged :: [number, number]
+@keeptrack/plugin-api PluginEventMap.helpMenuShown :: [string]
+@keeptrack/plugin-api PluginEventMap.hideSideMenus :: []
+@keeptrack/plugin-api PluginEventMap.highPerformanceRender :: [Milliseconds]
+@keeptrack/plugin-api PluginEventMap.inputEvent:keydown :: [string, string, boolean, boolean, boolean, boolean?]
+@keeptrack/plugin-api PluginEventMap.inputEvent:keypress :: [string, string, boolean, boolean, boolean]
+@keeptrack/plugin-api PluginEventMap.inputEvent:keyup :: [string, string, boolean, boolean, boolean, boolean?]
+@keeptrack/plugin-api PluginEventMap.keyboardShortcutUsed :: [string, string]
+@keeptrack/plugin-api PluginEventMap.languageChanged :: [string]
+@keeptrack/plugin-api PluginEventMap.legendUpdated :: [string]
+@keeptrack/plugin-api PluginEventMap.loadSettings :: []
+@keeptrack/plugin-api PluginEventMap.loadingStatus :: [LoadingStatus]
+@keeptrack/plugin-api PluginEventMap.loginGateStateChange :: [boolean]
+@keeptrack/plugin-api PluginEventMap.onColorBufferReady :: []
+@keeptrack/plugin-api PluginEventMap.onCruncherMessage :: []
+@keeptrack/plugin-api PluginEventMap.onCruncherReady :: []
+@keeptrack/plugin-api PluginEventMap.onFovPredictionReady :: []
+@keeptrack/plugin-api PluginEventMap.onHelpMenuClick :: []
+@keeptrack/plugin-api PluginEventMap.onKeepTrackReady :: []
+@keeptrack/plugin-api PluginEventMap.onLineAdded :: [LineOverlayState]
+@keeptrack/plugin-api PluginEventMap.onLinesCleared :: [LineOverlayState]
+@keeptrack/plugin-api PluginEventMap.onWatchlistAdd :: [Array<{ id: number; inView: boolean; }>]
+@keeptrack/plugin-api PluginEventMap.onWatchlistRemove :: [Array<{ id: number; inView: boolean; }>]
+@keeptrack/plugin-api PluginEventMap.onWatchlistUpdated :: [Array<{ id: number; inView: boolean; }>]
+@keeptrack/plugin-api PluginEventMap.orbitManagerInit :: []
+@keeptrack/plugin-api PluginEventMap.orbitPathUpdated :: [number, Float32Array<ArrayBufferLike>, [number, number, number], number, number, boolean]
+@keeptrack/plugin-api PluginEventMap.parseGetVariables :: [Array<string>]
+@keeptrack/plugin-api PluginEventMap.performanceDowngrade :: [string]
+@keeptrack/plugin-api PluginEventMap.planetSelected :: [SolarBody]
+@keeptrack/plugin-api PluginEventMap.pluginActionUsed :: [string, PluginActionSubject?]
+@keeptrack/plugin-api PluginEventMap.pluginFormSubmitted :: [string]
+@keeptrack/plugin-api PluginEventMap.propRateChanged :: [number]
+@keeptrack/plugin-api PluginEventMap.remoteSettingsApplied :: [Array<StorageKey>]
+@keeptrack/plugin-api PluginEventMap.renderCustomBackground :: []
+@keeptrack/plugin-api PluginEventMap.resetSensor :: []
+@keeptrack/plugin-api PluginEventMap.resize :: []
+@keeptrack/plugin-api PluginEventMap.rightBtnMenuAdd :: []
+@keeptrack/plugin-api PluginEventMap.rightBtnMenuOpen :: [RmbMenuContext]
+@keeptrack/plugin-api PluginEventMap.rmbMenuActions :: [string, number]
+@keeptrack/plugin-api PluginEventMap.satInfoBoxAddListeners :: []
+@keeptrack/plugin-api PluginEventMap.satInfoBoxFinal :: []
+@keeptrack/plugin-api PluginEventMap.satInfoBoxInit :: []
+@keeptrack/plugin-api PluginEventMap.satInfoBoxShown :: []
+@keeptrack/plugin-api PluginEventMap.saveSettings :: []
+@keeptrack/plugin-api PluginEventMap.scenarioBoundsChanged :: [unknown]
+@keeptrack/plugin-api PluginEventMap.scenarioUpdated :: [unknown]
+@keeptrack/plugin-api PluginEventMap.screenshotComposite :: [CanvasRenderingContext2D, number, number]
+@keeptrack/plugin-api PluginEventMap.screenshotShouldCropSquare :: []
+@keeptrack/plugin-api PluginEventMap.searchUpdated :: [string, number, number]
+@keeptrack/plugin-api PluginEventMap.selectSatData :: [Satellite | MissileObject | BaseObject, number]
+@keeptrack/plugin-api PluginEventMap.selectedDateChange :: [Date]
+@keeptrack/plugin-api PluginEventMap.selectionCleared :: []
+@keeptrack/plugin-api PluginEventMap.sensorDotSelected :: [DetailedSensor]
+@keeptrack/plugin-api PluginEventMap.setSecondarySat :: [Satellite, number]
+@keeptrack/plugin-api PluginEventMap.setSensor :: [string | DetailedSensor, number]
+@keeptrack/plugin-api PluginEventMap.settingsChanged :: [string]
+@keeptrack/plugin-api PluginEventMap.settingsMenuRefresh :: []
+@keeptrack/plugin-api PluginEventMap.settingsUpdated :: [string, Array<string>]
+@keeptrack/plugin-api PluginEventMap.shareAction :: [string]
+@keeptrack/plugin-api PluginEventMap.shouldSkipEarthDraw :: []
+@keeptrack/plugin-api PluginEventMap.shouldSkipSatelliteModels :: []
+@keeptrack/plugin-api PluginEventMap.shouldSkipTransparentObjects :: []
+@keeptrack/plugin-api PluginEventMap.splashScreenHidden :: []
+@keeptrack/plugin-api PluginEventMap.staticOffsetChange :: [number]
+@keeptrack/plugin-api PluginEventMap.textureStatusChanged :: [TextureStatus]
+@keeptrack/plugin-api PluginEventMap.touchStart :: [TapTouchEvent | PanTouchEvent]
+@keeptrack/plugin-api PluginEventMap.uiManagerFinal :: []
+@keeptrack/plugin-api PluginEventMap.uiManagerInit :: []
+@keeptrack/plugin-api PluginEventMap.uiManagerOnReady :: []
+@keeptrack/plugin-api PluginEventMap.update :: [number]
+@keeptrack/plugin-api PluginEventMap.updateDateTime :: [Date]
+@keeptrack/plugin-api PluginEventMap.updateLoop :: []
+@keeptrack/plugin-api PluginEventMap.updateSelectBox :: [Satellite | MissileObject | OemObject]
+@keeptrack/plugin-api PluginEventMap.urlUpdateRequested :: [boolean]
+@keeptrack/plugin-api PluginEventMap.userAccountChange :: [AccountUserInfo]
+@keeptrack/plugin-api PluginEventMap.userLogout :: []
+@keeptrack/plugin-api PluginEventMap.userPreferencesApplied :: []
+@keeptrack/plugin-api PluginEventMap.userSignedIn :: [AccountUserInfo]
+@keeptrack/plugin-api PluginEventMap.viewportLayoutChanged :: [string]
 @keeptrack/plugin-api PluginInfo :: interface
 @keeptrack/plugin-api PluginInfo.id :: readonly string
 @keeptrack/plugin-api PluginInfo.name :: readonly string
@@ -1622,8 +1810,8 @@
 @keeptrack/plugin-api ReplaceCatalogObjectOptions.active :: readonly boolean
 @keeptrack/plugin-api ReplaceCatalogObjectOptions.sync :: readonly boolean
 @keeptrack/plugin-api RgbaColor :: object type
-@keeptrack/plugin-api RgbaColor.__@iterator@457 :: () => ArrayIterator<number>
-@keeptrack/plugin-api RgbaColor.__@unscopables@459 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api RgbaColor.[Symbol.iterator] :: () => ArrayIterator<number>
+@keeptrack/plugin-api RgbaColor.[Symbol.unscopables] :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api RgbaColor.at :: (index: number) => number
 @keeptrack/plugin-api RgbaColor.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api RgbaColor.entries :: () => ArrayIterator<[number, number]>
@@ -1775,6 +1963,8 @@
 @keeptrack/plugin-api Satellite.period :: Minutes
 @keeptrack/plugin-api Satellite.position :: TemeVec3
 @keeptrack/plugin-api Satellite.power :: string
+@keeptrack/plugin-api Satellite.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api Satellite.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api Satellite.purpose :: string
 @keeptrack/plugin-api Satellite.rae :: (observer: GroundObject, date?: Date, j?: number, gmst?: GreenwichMeanSiderealTime) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api Satellite.rcs :: number
@@ -2202,16 +2392,16 @@
 @keeptrack/plugin-api Tooltips.tapAttr :: string
 @keeptrack/plugin-api Tooltips.tooltipTag :: string
 @keeptrack/plugin-api TopMenuPlugin :: class
-@keeptrack/plugin-api TopMenuPlugin.addBottomIcon :: (icon: Module, isDisabled?: boolean) => void
+@keeptrack/plugin-api TopMenuPlugin.addBottomIcon :: (icon: string, isDisabled?: boolean) => void
 @keeptrack/plugin-api TopMenuPlugin.addContextMenuLevel1Item :: (html: string) => void
 @keeptrack/plugin-api TopMenuPlugin.addContextMenuLevel2Item :: (elementId: string, html: string) => void
 @keeptrack/plugin-api TopMenuPlugin.addHtml :: () => void
 @keeptrack/plugin-api TopMenuPlugin.addJs :: () => void
 @keeptrack/plugin-api TopMenuPlugin.addSideMenu :: (sideMenuHtml: string) => void
-@keeptrack/plugin-api TopMenuPlugin.addUtilityIcon :: (icon: Module, isDisabled?: boolean) => void
+@keeptrack/plugin-api TopMenuPlugin.addUtilityIcon :: (icon: string, isDisabled?: boolean) => void
 @keeptrack/plugin-api TopMenuPlugin.bottomIconCallback :: () => void
 @keeptrack/plugin-api TopMenuPlugin.bottomIconElementName :: string
-@keeptrack/plugin-api TopMenuPlugin.bottomIconImg :: Module
+@keeptrack/plugin-api TopMenuPlugin.bottomIconImg :: string
 @keeptrack/plugin-api TopMenuPlugin.bottomIconLabel :: string
 @keeptrack/plugin-api TopMenuPlugin.bottomIconOrder :: number
 @keeptrack/plugin-api TopMenuPlugin.bottomMenuClicked :: () => void
@@ -2257,6 +2447,29 @@
 @keeptrack/plugin-api TopMenuPlugin.onSetBottomIconToUnselected :: () => void
 @keeptrack/plugin-api TopMenuPlugin.openSecondaryMenu :: () => void
 @keeptrack/plugin-api TopMenuPlugin.openSideMenu :: () => void
+@keeptrack/plugin-api TopMenuPlugin.protected bottomIconComponent_ :: BottomIconComponent
+@keeptrack/plugin-api TopMenuPlugin.protected contextMenuComponent_ :: ContextMenuComponent
+@keeptrack/plugin-api TopMenuPlugin.protected dependencies_ :: Array<string>
+@keeptrack/plugin-api TopMenuPlugin.protected hasHelp_ :: boolean
+@keeptrack/plugin-api TopMenuPlugin.protected helpComponent_ :: HelpComponent
+@keeptrack/plugin-api TopMenuPlugin.protected image :: string
+@keeptrack/plugin-api TopMenuPlugin.protected isBottomIconHidden_ :: boolean
+@keeptrack/plugin-api TopMenuPlugin.protected isHelpTarget_ :: () => boolean
+@keeptrack/plugin-api TopMenuPlugin.protected isLoginGateValid_ :: () => boolean
+@keeptrack/plugin-api TopMenuPlugin.protected isSelectionSupported_ :: (_obj: BaseObject) => boolean
+@keeptrack/plugin-api TopMenuPlugin.protected isSettingsMenuEnabled_ :: boolean
+@keeptrack/plugin-api TopMenuPlugin.protected keyboardComponent_ :: KeyboardComponent
+@keeptrack/plugin-api TopMenuPlugin.protected onClick_ :: () => void
+@keeptrack/plugin-api TopMenuPlugin.protected onDestroy :: () => void
+@keeptrack/plugin-api TopMenuPlugin.protected optionalDependencies_ :: ReadonlyArray<string>
+@keeptrack/plugin-api TopMenuPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K] | null
+@keeptrack/plugin-api TopMenuPlugin.protected ownedElementIds_ :: readonly ReadonlyArray<string>
+@keeptrack/plugin-api TopMenuPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K]
+@keeptrack/plugin-api TopMenuPlugin.protected scope_ :: readonly PluginScope
+@keeptrack/plugin-api TopMenuPlugin.protected static genH5Title_ :: (title: string) => string
+@keeptrack/plugin-api TopMenuPlugin.protected tooltipText :: string
+@keeptrack/plugin-api TopMenuPlugin.protected uiManagerFinal_ :: () => void
+@keeptrack/plugin-api TopMenuPlugin.protected usesCompositionPattern_ :: boolean
 @keeptrack/plugin-api TopMenuPlugin.registerBottomMenuClicked :: (callback?: () => void) => void
 @keeptrack/plugin-api TopMenuPlugin.registerClickAndDragOptions :: (opts?: ClickDragOptions) => void
 @keeptrack/plugin-api TopMenuPlugin.registerClickAndDragOptionsSecondary :: (opts?: ClickDragOptions) => void
@@ -2481,7 +2694,6 @@
 @keeptrack/plugin-api holdCameraOrientation :: value <T>(fn: () => T) => T
 @keeptrack/plugin-api holdPersistedValue :: value (key: StorageKey, raw: string) => void
 @keeptrack/plugin-api html :: value (strings: TemplateStringsArray, ...placeholders: string[]) => string
-@keeptrack/plugin-api i18next :: value i18n
 @keeptrack/plugin-api infoCircleHtml :: value (explanation: string) => string
 @keeptrack/plugin-api initMaterialSelects :: value (root?: ParentNode) => void
 @keeptrack/plugin-api initSideMenuTabs :: value (tabsId: string) => void
@@ -2578,8 +2790,8 @@
 @keeptrack/plugin-api restorePluginSettings :: value (configKey: keyof KeepTrackPluginsConfiguration & string, block: boolean | Readonly<Record<string, unknown>>) => void
 @keeptrack/plugin-api resumeTime :: value (options?: { rate?: number; showToast?: boolean; }) => void
 @keeptrack/plugin-api rgbaArray :: object type
-@keeptrack/plugin-api rgbaArray.__@iterator@457 :: () => ArrayIterator<number>
-@keeptrack/plugin-api rgbaArray.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api rgbaArray.[Symbol.iterator] :: () => ArrayIterator<number>
+@keeptrack/plugin-api rgbaArray.[Symbol.unscopables] :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api rgbaArray.at :: (index: number) => number
 @keeptrack/plugin-api rgbaArray.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api rgbaArray.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/index").rgbaArray
@@ -2967,8 +3179,8 @@
 @keeptrack/plugin-api/analysis ConjunctionEncounter.tcaMs :: number
 @keeptrack/plugin-api/analysis DEFAULT_MAX_RESULTS :: value 5000
 @keeptrack/plugin-api/analysis DopList :: object type
-@keeptrack/plugin-api/analysis DopList.__@iterator@457 :: () => ArrayIterator<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>
-@keeptrack/plugin-api/analysis DopList.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api/analysis DopList.[Symbol.iterator] :: () => ArrayIterator<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>
+@keeptrack/plugin-api/analysis DopList.[Symbol.unscopables] :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api/analysis DopList.at :: (index: number) => { time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }
 @keeptrack/plugin-api/analysis DopList.concat :: { (...items: Array<ConcatArray<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>>): Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>; (...items: Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; } | ConcatArray<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>>): Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>; }
 @keeptrack/plugin-api/analysis DopList.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/analysis").DopList
@@ -3577,6 +3789,8 @@
 @keeptrack/plugin-api/catalog LaunchSite.lon :: number
 @keeptrack/plugin-api/catalog LaunchSite.metadata :: Record<string, unknown>
 @keeptrack/plugin-api/catalog LaunchSite.name :: string
+@keeptrack/plugin-api/catalog LaunchSite.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/catalog LaunchSite.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/catalog LaunchSite.serialize :: () => SerializedObject
 @keeptrack/plugin-api/catalog LaunchSite.site :: string
 @keeptrack/plugin-api/catalog LaunchSite.type :: SpaceObjectType
@@ -3632,6 +3846,8 @@
 @keeptrack/plugin-api/catalog MissileObject.orbitPathAnchor_ :: [number, number, number]
 @keeptrack/plugin-api/catalog MissileObject.orbitPathCache_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/catalog MissileObject.position :: TemeVec3
+@keeptrack/plugin-api/catalog MissileObject.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/catalog MissileObject.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/catalog MissileObject.rae :: (observer: GroundObject, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api/catalog MissileObject.removeCommDevice :: (deviceId: number) => void
 @keeptrack/plugin-api/catalog MissileObject.removeSensor :: (sensorId: number) => void
@@ -3682,7 +3898,7 @@
 @keeptrack/plugin-api/catalog OemMetadata.USER_DEFINED :: Record<string, string>
 @keeptrack/plugin-api/catalog OemSatellite :: class
 @keeptrack/plugin-api/catalog OemSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog OemSatellite.__@OEM_OBJECT_BRAND@15613 :: readonly true
+@keeptrack/plugin-api/catalog OemSatellite.[Symbol.OEM_OBJECT_BRAND] :: readonly true
 @keeptrack/plugin-api/catalog OemSatellite.active :: boolean
 @keeptrack/plugin-api/catalog OemSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog OemSatellite.addSensor :: (sensor: SensorInterface) => void
@@ -3760,6 +3976,8 @@
 @keeptrack/plugin-api/catalog OemSatellite.pointsTeme :: Array<[number, number, number, number]>
 @keeptrack/plugin-api/catalog OemSatellite.position :: TemeVec3
 @keeptrack/plugin-api/catalog OemSatellite.power :: string
+@keeptrack/plugin-api/catalog OemSatellite.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/catalog OemSatellite.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/catalog OemSatellite.purpose :: string
 @keeptrack/plugin-api/catalog OemSatellite.rae :: (observer: GroundObject, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api/catalog OemSatellite.removeCommDevice :: (deviceId: number) => void
@@ -3801,7 +4019,7 @@
 @keeptrack/plugin-api/catalog ParsedOem.header :: OemHeader
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite :: class
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog PhasedOrbitSatellite.__@OEM_OBJECT_BRAND@15613 :: readonly true
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.[Symbol.OEM_OBJECT_BRAND] :: readonly true
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.active :: boolean
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addSensor :: (sensor: SensorInterface) => void
@@ -3882,6 +4100,8 @@
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.pointsTeme :: Array<[number, number, number, number]>
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.position :: TemeVec3
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.power :: string
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.purpose :: string
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.rae :: (observer: GroundObject, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.removeCommDevice :: (deviceId: number) => void
@@ -3981,6 +4201,8 @@
 @keeptrack/plugin-api/catalog RfSensor.objName :: string
 @keeptrack/plugin-api/catalog RfSensor.operator :: string
 @keeptrack/plugin-api/catalog RfSensor.position :: { x: Kilometers; y: Kilometers; z: Kilometers; }
+@keeptrack/plugin-api/catalog RfSensor.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/catalog RfSensor.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/catalog RfSensor.rae :: (satellite: Satellite, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api/catalog RfSensor.removeCommDevice :: (deviceId: number) => void
 @keeptrack/plugin-api/catalog RfSensor.removeSensor :: (sensorId: number) => void
@@ -4182,6 +4404,36 @@
 @keeptrack/plugin-api/rendering AnalyticMoon.parentBody :: readonly SolarBody
 @keeptrack/plugin-api/rendering AnalyticMoon.planetObject :: Planet
 @keeptrack/plugin-api/rendering AnalyticMoon.position :: EciArr3
+@keeptrack/plugin-api/rendering AnalyticMoon.protected NUM_HEIGHT_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering AnalyticMoon.protected NUM_WIDTH_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering AnalyticMoon.protected bumpTexture_ :: WebGLTexture
+@keeptrack/plugin-api/rendering AnalyticMoon.protected calculateRelativeSatPos :: () => void
+@keeptrack/plugin-api/rendering AnalyticMoon.protected canReusePosition_ :: (simTime: Date) => boolean
+@keeptrack/plugin-api/rendering AnalyticMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
+@keeptrack/plugin-api/rendering AnalyticMoon.protected getBumpTexturePath_ :: () => string | null
+@keeptrack/plugin-api/rendering AnalyticMoon.protected gl_ :: WebGL2RenderingContext
+@keeptrack/plugin-api/rendering AnalyticMoon.protected isDotVisible_ :: boolean
+@keeptrack/plugin-api/rendering AnalyticMoon.protected isLoaded_ :: boolean
+@keeptrack/plugin-api/rendering AnalyticMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
+@keeptrack/plugin-api/rendering AnalyticMoon.protected lastPickableGeneration_ :: number
+@keeptrack/plugin-api/rendering AnalyticMoon.protected minimumPositionUpdateIntervalMs_ :: number
+@keeptrack/plugin-api/rendering AnalyticMoon.protected modelViewMatrix_ :: mat4
+@keeptrack/plugin-api/rendering AnalyticMoon.protected normalMatrix_ :: readonly mat3
+@keeptrack/plugin-api/rendering AnalyticMoon.protected orbitPathProximityOpacity_ :: () => number
+@keeptrack/plugin-api/rendering AnalyticMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
+@keeptrack/plugin-api/rendering AnalyticMoon.protected parent_ :: readonly MoonParent
+@keeptrack/plugin-api/rendering AnalyticMoon.protected primeMeridianOffsetRad :: readonly number
+@keeptrack/plugin-api/rendering AnalyticMoon.protected reliefHeightKm_ :: readonly number
+@keeptrack/plugin-api/rendering AnalyticMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
+@keeptrack/plugin-api/rendering AnalyticMoon.protected shaders :: readonly { frag: string; vert: string; }
+@keeptrack/plugin-api/rendering AnalyticMoon.protected shape :: readonly IrregularBodyShape
+@keeptrack/plugin-api/rendering AnalyticMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
+@keeptrack/plugin-api/rendering AnalyticMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
+@keeptrack/plugin-api/rendering AnalyticMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
+@keeptrack/plugin-api/rendering AnalyticMoon.protected suspendFullOrbitPath_ :: () => void
+@keeptrack/plugin-api/rendering AnalyticMoon.protected updateDotVisibility_ :: () => void
+@keeptrack/plugin-api/rendering AnalyticMoon.protected updateOrbitPathForProximity_ :: () => void
+@keeptrack/plugin-api/rendering AnalyticMoon.protected velocitySampleStepMs :: readonly number
 @keeptrack/plugin-api/rendering AnalyticMoon.relativeSatPos :: TemeVec3
 @keeptrack/plugin-api/rendering AnalyticMoon.rotation :: Array<number>
 @keeptrack/plugin-api/rendering AnalyticMoon.semiMajorAxisKm :: readonly number
@@ -4224,6 +4476,37 @@
 @keeptrack/plugin-api/rendering Asteroid.parentBody :: SolarBody
 @keeptrack/plugin-api/rendering Asteroid.planetObject :: Planet
 @keeptrack/plugin-api/rendering Asteroid.position :: EciArr3
+@keeptrack/plugin-api/rendering Asteroid.protected NUM_HEIGHT_SEGS :: readonly 96
+@keeptrack/plugin-api/rendering Asteroid.protected NUM_WIDTH_SEGS :: readonly 96
+@keeptrack/plugin-api/rendering Asteroid.protected bumpTexture_ :: WebGLTexture
+@keeptrack/plugin-api/rendering Asteroid.protected calculateRelativeSatPos :: () => void
+@keeptrack/plugin-api/rendering Asteroid.protected canReusePosition_ :: (simTime: Date) => boolean
+@keeptrack/plugin-api/rendering Asteroid.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
+@keeptrack/plugin-api/rendering Asteroid.protected getBumpTexturePath_ :: () => string | null
+@keeptrack/plugin-api/rendering Asteroid.protected gl_ :: WebGL2RenderingContext
+@keeptrack/plugin-api/rendering Asteroid.protected highestTextureQuality :: readonly string
+@keeptrack/plugin-api/rendering Asteroid.protected interpolator_ :: ChebyshevInterpolator
+@keeptrack/plugin-api/rendering Asteroid.protected isDotVisible_ :: boolean
+@keeptrack/plugin-api/rendering Asteroid.protected isLoaded_ :: boolean
+@keeptrack/plugin-api/rendering Asteroid.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
+@keeptrack/plugin-api/rendering Asteroid.protected lastPickableGeneration_ :: number
+@keeptrack/plugin-api/rendering Asteroid.protected minimumPositionUpdateIntervalMs_ :: number
+@keeptrack/plugin-api/rendering Asteroid.protected modelViewMatrix_ :: mat4
+@keeptrack/plugin-api/rendering Asteroid.protected normalMatrix_ :: readonly mat3
+@keeptrack/plugin-api/rendering Asteroid.protected orbitPathProximityOpacity_ :: () => number
+@keeptrack/plugin-api/rendering Asteroid.protected poleDecDeg :: readonly number
+@keeptrack/plugin-api/rendering Asteroid.protected primeMeridianAtEpochDeg :: readonly number
+@keeptrack/plugin-api/rendering Asteroid.protected reliefHeightKm_ :: readonly number
+@keeptrack/plugin-api/rendering Asteroid.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
+@keeptrack/plugin-api/rendering Asteroid.protected shaders :: readonly { frag: string; vert: string; }
+@keeptrack/plugin-api/rendering Asteroid.protected spinRateDegPerDay :: readonly number
+@keeptrack/plugin-api/rendering Asteroid.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
+@keeptrack/plugin-api/rendering Asteroid.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
+@keeptrack/plugin-api/rendering Asteroid.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
+@keeptrack/plugin-api/rendering Asteroid.protected suspendFullOrbitPath_ :: () => void
+@keeptrack/plugin-api/rendering Asteroid.protected textureSlug :: readonly string
+@keeptrack/plugin-api/rendering Asteroid.protected updateDotVisibility_ :: () => void
+@keeptrack/plugin-api/rendering Asteroid.protected updateOrbitPathForProximity_ :: () => void
 @keeptrack/plugin-api/rendering Asteroid.relativeSatPos :: TemeVec3
 @keeptrack/plugin-api/rendering Asteroid.rotation :: Array<number>
 @keeptrack/plugin-api/rendering Asteroid.semiMajorAxisKm :: number
@@ -4284,7 +4567,7 @@
 @keeptrack/plugin-api/rendering ColorScheme.updateGroup :: (obj: BaseObject, _params?: any) => ColorInformation
 @keeptrack/plugin-api/rendering ColorSchemeService :: interface
 @keeptrack/plugin-api/rendering ColorSchemeService.calculateColorBuffers :: (isForceRecolor?: boolean) => void
-@keeptrack/plugin-api/rendering ColorSchemeService.colorData :: readonly Float32Array<ArrayBufferLike>
+@keeptrack/plugin-api/rendering ColorSchemeService.colorData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering ColorSchemeService.colorSchemeInstances :: readonly Readonly<Record<string, ColorScheme>>
 @keeptrack/plugin-api/rendering ColorSchemeService.currentColorScheme :: readonly ColorScheme
 @keeptrack/plugin-api/rendering ColorSchemeService.isReady :: readonly boolean
@@ -4299,6 +4582,20 @@
 @keeptrack/plugin-api/rendering CustomMesh.id :: number
 @keeptrack/plugin-api/rendering CustomMesh.init :: (gl: WebGL2RenderingContext) => void
 @keeptrack/plugin-api/rendering CustomMesh.initGeometry_ :: () => void
+@keeptrack/plugin-api/rendering CustomMesh.protected NUM_BUCKETS :: readonly 100
+@keeptrack/plugin-api/rendering CustomMesh.protected attribs_ :: { a_position: BufferAttribute; }
+@keeptrack/plugin-api/rendering CustomMesh.protected buffers_ :: { vertCount: number; combinedBuf: WebGLBuffer | null; vertPosBuf: WebGLBuffer | null; vertNormBuf: WebGLBuffer | null; vertIndexBuf: WebGLBuffer | null; }
+@keeptrack/plugin-api/rendering CustomMesh.protected gl_ :: WebGL2RenderingContext
+@keeptrack/plugin-api/rendering CustomMesh.protected indices_ :: Uint16Array<ArrayBufferLike>
+@keeptrack/plugin-api/rendering CustomMesh.protected initBuffers_ :: () => void
+@keeptrack/plugin-api/rendering CustomMesh.protected initVao_ :: () => void
+@keeptrack/plugin-api/rendering CustomMesh.protected isLoaded_ :: boolean
+@keeptrack/plugin-api/rendering CustomMesh.protected mvMatrix_ :: mat4
+@keeptrack/plugin-api/rendering CustomMesh.protected program_ :: WebGLProgram
+@keeptrack/plugin-api/rendering CustomMesh.protected sortedIndices :: Array<number>
+@keeptrack/plugin-api/rendering CustomMesh.protected uniforms_ :: { u_pMatrix: WebGLUniformLocation | null; u_camMatrix: WebGLUniformLocation | null; u_mvMatrix: WebGLUniformLocation | null; }
+@keeptrack/plugin-api/rendering CustomMesh.protected vao_ :: WebGLVertexArrayObject
+@keeptrack/plugin-api/rendering CustomMesh.protected vertices_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/rendering CustomMesh.shaders_ :: { vert: string; frag: string; }
 @keeptrack/plugin-api/rendering DepthManager :: class
 @keeptrack/plugin-api/rendering DepthManager.static encodeDepth :: (w: number) => number
@@ -4310,11 +4607,11 @@
 @keeptrack/plugin-api/rendering DotsService :: interface
 @keeptrack/plugin-api/rendering DotsService.debugShowPicking :: readonly boolean
 @keeptrack/plugin-api/rendering DotsService.getCurrentPosition :: (id: number) => { x: Kilometers; y: Kilometers; z: Kilometers; }
-@keeptrack/plugin-api/rendering DotsService.inSunData :: readonly Int8Array<ArrayBufferLike>
-@keeptrack/plugin-api/rendering DotsService.inViewData :: readonly Int8Array<ArrayBufferLike>
-@keeptrack/plugin-api/rendering DotsService.positionData :: readonly Float32Array<ArrayBufferLike>
+@keeptrack/plugin-api/rendering DotsService.inSunData :: readonly ReadonlyInt8Array
+@keeptrack/plugin-api/rendering DotsService.inViewData :: readonly ReadonlyInt8Array
+@keeptrack/plugin-api/rendering DotsService.positionData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering DotsService.updateSizeBuffer :: (bufferLen?: number) => void
-@keeptrack/plugin-api/rendering DotsService.velocityData :: readonly Float32Array<ArrayBufferLike>
+@keeptrack/plugin-api/rendering DotsService.velocityData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering DotsShaderProviderConfig :: interface
 @keeptrack/plugin-api/rendering DotsShaderProviderConfig.extraAttribs :: Record<string, BufferAttribute>
 @keeptrack/plugin-api/rendering DotsShaderProviderConfig.extraUniforms :: Array<string>
@@ -4617,6 +4914,36 @@
 @keeptrack/plugin-api/rendering GalileanMoon.parentBody :: readonly SolarBody.Jupiter
 @keeptrack/plugin-api/rendering GalileanMoon.planetObject :: Planet
 @keeptrack/plugin-api/rendering GalileanMoon.position :: EciArr3
+@keeptrack/plugin-api/rendering GalileanMoon.protected NUM_HEIGHT_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering GalileanMoon.protected NUM_WIDTH_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering GalileanMoon.protected bumpTexture_ :: WebGLTexture
+@keeptrack/plugin-api/rendering GalileanMoon.protected calculateRelativeSatPos :: () => void
+@keeptrack/plugin-api/rendering GalileanMoon.protected canReusePosition_ :: (simTime: Date) => boolean
+@keeptrack/plugin-api/rendering GalileanMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
+@keeptrack/plugin-api/rendering GalileanMoon.protected getBumpTexturePath_ :: () => string | null
+@keeptrack/plugin-api/rendering GalileanMoon.protected gl_ :: WebGL2RenderingContext
+@keeptrack/plugin-api/rendering GalileanMoon.protected isDotVisible_ :: boolean
+@keeptrack/plugin-api/rendering GalileanMoon.protected isLoaded_ :: boolean
+@keeptrack/plugin-api/rendering GalileanMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
+@keeptrack/plugin-api/rendering GalileanMoon.protected lastPickableGeneration_ :: number
+@keeptrack/plugin-api/rendering GalileanMoon.protected minimumPositionUpdateIntervalMs_ :: number
+@keeptrack/plugin-api/rendering GalileanMoon.protected modelViewMatrix_ :: mat4
+@keeptrack/plugin-api/rendering GalileanMoon.protected normalMatrix_ :: readonly mat3
+@keeptrack/plugin-api/rendering GalileanMoon.protected orbitPathProximityOpacity_ :: () => number
+@keeptrack/plugin-api/rendering GalileanMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
+@keeptrack/plugin-api/rendering GalileanMoon.protected parent_ :: readonly MoonParent
+@keeptrack/plugin-api/rendering GalileanMoon.protected primeMeridianOffsetRad :: readonly number
+@keeptrack/plugin-api/rendering GalileanMoon.protected reliefHeightKm_ :: readonly number
+@keeptrack/plugin-api/rendering GalileanMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
+@keeptrack/plugin-api/rendering GalileanMoon.protected shaders :: readonly { frag: string; vert: string; }
+@keeptrack/plugin-api/rendering GalileanMoon.protected shape :: readonly IrregularBodyShape
+@keeptrack/plugin-api/rendering GalileanMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
+@keeptrack/plugin-api/rendering GalileanMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
+@keeptrack/plugin-api/rendering GalileanMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
+@keeptrack/plugin-api/rendering GalileanMoon.protected suspendFullOrbitPath_ :: () => void
+@keeptrack/plugin-api/rendering GalileanMoon.protected updateDotVisibility_ :: () => void
+@keeptrack/plugin-api/rendering GalileanMoon.protected updateOrbitPathForProximity_ :: () => void
+@keeptrack/plugin-api/rendering GalileanMoon.protected velocitySampleStepMs :: readonly number
 @keeptrack/plugin-api/rendering GalileanMoon.relativeSatPos :: TemeVec3
 @keeptrack/plugin-api/rendering GalileanMoon.rotation :: Array<number>
 @keeptrack/plugin-api/rendering GalileanMoon.semiMajorAxisKm :: readonly number
@@ -4655,6 +4982,9 @@
 @keeptrack/plugin-api/rendering IDotsShaderProvider.setExtraUniforms :: (gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation>) => void
 @keeptrack/plugin-api/rendering IDotsShaderProvider.setupExtraVao :: (gl: WebGL2RenderingContext, attribs: Record<string, BufferAttribute>, buffers: Record<string, WebGLBuffer>) => void
 @keeptrack/plugin-api/rendering IDotsShaderProvider.updateExtraBuffers :: (gl: WebGL2RenderingContext, buffers: Record<string, WebGLBuffer>) => void
+@keeptrack/plugin-api/rendering IndexedNumbers :: interface
+@keeptrack/plugin-api/rendering IndexedNumbers.[Symbol.iterator] :: () => Iterator<number, any, any>
+@keeptrack/plugin-api/rendering IndexedNumbers.length :: readonly number
 @keeptrack/plugin-api/rendering IrregularBodyShape :: interface
 @keeptrack/plugin-api/rendering IrregularBodyShape.craters :: Array<CraterSpec>
 @keeptrack/plugin-api/rendering IrregularBodyShape.roughnessFrequency :: number
@@ -4668,6 +4998,11 @@
 @keeptrack/plugin-api/rendering Line.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering Line.isGarbage :: boolean
 @keeptrack/plugin-api/rendering Line.opacity :: number
+@keeptrack/plugin-api/rendering Line.protected color_ :: vec4
+@keeptrack/plugin-api/rendering Line.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering Line.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering Line.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering Line.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering Line.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering Line.update :: () => void
 @keeptrack/plugin-api/rendering Line.updateVertBuf :: (points: vec3[]) => void
@@ -4682,20 +5017,20 @@
 @keeptrack/plugin-api/rendering LineService.clear :: () => void
 @keeptrack/plugin-api/rendering LineService.createGrid :: (type: "x" | "y" | "z", color: LineColor, scalar?: number, referenceFrame?: ReferenceFrame) => void
 @keeptrack/plugin-api/rendering LineService.createGridRadial :: (params: { color: LineColor; [key: string]: unknown; }) => void
-@keeptrack/plugin-api/rendering LineService.createObjToObj :: (obj1: BaseObject | null, obj2: BaseObject | null, color?: vec4) => Line | null
-@keeptrack/plugin-api/rendering LineService.createOrbitPath :: (path: vec3[] | vec4[], color: vec4, solarBody?: SolarBody) => Line | null
-@keeptrack/plugin-api/rendering LineService.createRef2Ref :: (ref1: vec3, ref2: vec3, color: vec4, referenceFrame?: ReferenceFrame) => RefToRefLine
+@keeptrack/plugin-api/rendering LineService.createObjToObj :: (obj1: BaseObject | null, obj2: BaseObject | null, color?: PluginVec4) => Line | null
+@keeptrack/plugin-api/rendering LineService.createOrbitPath :: (path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody) => Line | null
+@keeptrack/plugin-api/rendering LineService.createRef2Ref :: (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame) => RefToRefLine
 @keeptrack/plugin-api/rendering LineService.createSat2CelestialBody :: (sat: BaseObject | null, body: SolarBody) => void
 @keeptrack/plugin-api/rendering LineService.createSat2Sun :: (sat: BaseObject | null) => void
 @keeptrack/plugin-api/rendering LineService.createSatRicFrame :: (sat: BaseObject | null) => void
-@keeptrack/plugin-api/rendering LineService.createSatToRef :: (sat: BaseObject | null, ref: vec3, color?: vec4) => void
-@keeptrack/plugin-api/rendering LineService.createSensorMarkers :: (sensors: DetailedSensor[], detail?: string, color?: vec4) => void
+@keeptrack/plugin-api/rendering LineService.createSatToRef :: (sat: BaseObject | null, ref: PluginVec3, color?: PluginVec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorMarkers :: (sensors: DetailedSensor[], detail?: string, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorToMoon :: (sensor: DetailedSensor | null) => void
-@keeptrack/plugin-api/rendering LineService.createSensorToRae :: (sensor: DetailedSensor | null, rae: RaeVec3, color?: vec4) => void
-@keeptrack/plugin-api/rendering LineService.createSensorToSat :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: vec4) => void
-@keeptrack/plugin-api/rendering LineService.createSensorToSatFovOnly :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: vec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorToRae :: (sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorToSat :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorToSatFovOnly :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorToSun :: (sensor: DetailedSensor | null) => void
-@keeptrack/plugin-api/rendering LineService.createSensorsToSatFovOnly :: (sat: BaseObject, color?: vec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorsToSatFovOnly :: (sat: BaseObject, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.hasSensorMarkers :: (detail?: string) => boolean
 @keeptrack/plugin-api/rendering LineService.lines :: readonly ReadonlyArray<Line>
 @keeptrack/plugin-api/rendering LineService.removeLine :: (line: Line) => void
@@ -4789,6 +5124,36 @@
 @keeptrack/plugin-api/rendering PlanetMoon.parentBody :: readonly SolarBody
 @keeptrack/plugin-api/rendering PlanetMoon.planetObject :: Planet
 @keeptrack/plugin-api/rendering PlanetMoon.position :: EciArr3
+@keeptrack/plugin-api/rendering PlanetMoon.protected NUM_HEIGHT_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering PlanetMoon.protected NUM_WIDTH_SEGS :: readonly 128
+@keeptrack/plugin-api/rendering PlanetMoon.protected bumpTexture_ :: WebGLTexture
+@keeptrack/plugin-api/rendering PlanetMoon.protected calculateRelativeSatPos :: () => void
+@keeptrack/plugin-api/rendering PlanetMoon.protected canReusePosition_ :: (simTime: Date) => boolean
+@keeptrack/plugin-api/rendering PlanetMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
+@keeptrack/plugin-api/rendering PlanetMoon.protected getBumpTexturePath_ :: () => string | null
+@keeptrack/plugin-api/rendering PlanetMoon.protected gl_ :: WebGL2RenderingContext
+@keeptrack/plugin-api/rendering PlanetMoon.protected isDotVisible_ :: boolean
+@keeptrack/plugin-api/rendering PlanetMoon.protected isLoaded_ :: boolean
+@keeptrack/plugin-api/rendering PlanetMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
+@keeptrack/plugin-api/rendering PlanetMoon.protected lastPickableGeneration_ :: number
+@keeptrack/plugin-api/rendering PlanetMoon.protected minimumPositionUpdateIntervalMs_ :: number
+@keeptrack/plugin-api/rendering PlanetMoon.protected modelViewMatrix_ :: mat4
+@keeptrack/plugin-api/rendering PlanetMoon.protected normalMatrix_ :: readonly mat3
+@keeptrack/plugin-api/rendering PlanetMoon.protected orbitPathProximityOpacity_ :: () => number
+@keeptrack/plugin-api/rendering PlanetMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
+@keeptrack/plugin-api/rendering PlanetMoon.protected parent_ :: readonly MoonParent
+@keeptrack/plugin-api/rendering PlanetMoon.protected primeMeridianOffsetRad :: readonly number
+@keeptrack/plugin-api/rendering PlanetMoon.protected reliefHeightKm_ :: readonly number
+@keeptrack/plugin-api/rendering PlanetMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
+@keeptrack/plugin-api/rendering PlanetMoon.protected shaders :: readonly { frag: string; vert: string; }
+@keeptrack/plugin-api/rendering PlanetMoon.protected shape :: readonly IrregularBodyShape
+@keeptrack/plugin-api/rendering PlanetMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
+@keeptrack/plugin-api/rendering PlanetMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
+@keeptrack/plugin-api/rendering PlanetMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
+@keeptrack/plugin-api/rendering PlanetMoon.protected suspendFullOrbitPath_ :: () => void
+@keeptrack/plugin-api/rendering PlanetMoon.protected updateDotVisibility_ :: () => void
+@keeptrack/plugin-api/rendering PlanetMoon.protected updateOrbitPathForProximity_ :: () => void
+@keeptrack/plugin-api/rendering PlanetMoon.protected velocitySampleStepMs :: readonly number
 @keeptrack/plugin-api/rendering PlanetMoon.relativeSatPos :: TemeVec3
 @keeptrack/plugin-api/rendering PlanetMoon.rotation :: Array<number>
 @keeptrack/plugin-api/rendering PlanetMoon.semiMajorAxisKm :: readonly number
@@ -4811,6 +5176,9 @@
 @keeptrack/plugin-api/rendering PlanetMoonSpec.shape :: IrregularBodyShape
 @keeptrack/plugin-api/rendering PlanetMoonSpec.texture :: string
 @keeptrack/plugin-api/rendering PlanetMoonSpec.tint :: [number, number, number]
+@keeptrack/plugin-api/rendering PluginMat4 :: type [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] | IndexedNumbers
+@keeptrack/plugin-api/rendering PluginVec3 :: type [number, number, number] | IndexedNumbers
+@keeptrack/plugin-api/rendering PluginVec4 :: type [number, number, number, number] | IndexedNumbers
 @keeptrack/plugin-api/rendering PoliticalMap :: class
 @keeptrack/plugin-api/rendering PoliticalMap.getEquirectCanvas :: () => Promise<HTMLCanvasElement | OffscreenCanvas | null>
 @keeptrack/plugin-api/rendering PoliticalMap.labelCountries :: readonly Array<PoliticalCountry>
@@ -4833,6 +5201,18 @@
 @keeptrack/plugin-api/rendering ProfilerSnapshot.gpuTotalAvgMs :: number
 @keeptrack/plugin-api/rendering ProfilerSnapshot.longFrames :: number
 @keeptrack/plugin-api/rendering ProvidedBody :: type Asteroid | PlanetMoon | GalileanMoon | AnalyticMoon
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array :: interface
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array.[Symbol.iterator] :: () => Iterator<number, any, any>
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array.at :: (index: number) => number | undefined
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array.length :: readonly number
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array.slice :: (start?: number, end?: number) => Float32Array
+@keeptrack/plugin-api/rendering ReadonlyFloat32Array.subarray :: (begin?: number, end?: number) => ReadonlyFloat32Array
+@keeptrack/plugin-api/rendering ReadonlyInt8Array :: interface
+@keeptrack/plugin-api/rendering ReadonlyInt8Array.[Symbol.iterator] :: () => Iterator<number, any, any>
+@keeptrack/plugin-api/rendering ReadonlyInt8Array.at :: (index: number) => number | undefined
+@keeptrack/plugin-api/rendering ReadonlyInt8Array.length :: readonly number
+@keeptrack/plugin-api/rendering ReadonlyInt8Array.slice :: (start?: number, end?: number) => Int8Array
+@keeptrack/plugin-api/rendering ReadonlyInt8Array.subarray :: (begin?: number, end?: number) => ReadonlyInt8Array
 @keeptrack/plugin-api/rendering RefToRefLine :: class
 @keeptrack/plugin-api/rendering RefToRefLine.color :: vec4
 @keeptrack/plugin-api/rendering RefToRefLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
@@ -4840,17 +5220,19 @@
 @keeptrack/plugin-api/rendering RefToRefLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering RefToRefLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering RefToRefLine.opacity :: number
+@keeptrack/plugin-api/rendering RefToRefLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering RefToRefLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering RefToRefLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering RefToRefLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering RefToRefLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering RefToRefLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering RefToRefLine.update :: () => void
 @keeptrack/plugin-api/rendering RefToRefLine.updateVertBuf :: (points: vec3[]) => void
 @keeptrack/plugin-api/rendering RegisteredBodyKind :: enum {Moon = 'moon', Asteroid = 'asteroid'}
 @keeptrack/plugin-api/rendering RendererService :: interface
-@keeptrack/plugin-api/rendering RendererService.domElement :: readonly HTMLCanvasElement
 @keeptrack/plugin-api/rendering RendererService.dt :: readonly number
-@keeptrack/plugin-api/rendering RendererService.gl :: readonly WebGL2RenderingContext
 @keeptrack/plugin-api/rendering RendererService.isCapturing :: readonly boolean
-@keeptrack/plugin-api/rendering RendererService.postProcessingManager :: readonly { readonly curBuffer: WebGLFramebuffer | null; }
-@keeptrack/plugin-api/rendering RendererService.projectionCameraMatrix :: readonly mat4
+@keeptrack/plugin-api/rendering RendererService.projectionCameraMatrix :: readonly Readonly<PluginMat4>
 @keeptrack/plugin-api/rendering RendererService.sensorPos :: readonly { readonly x: number; readonly y: number; readonly z: number; readonly lat: number; readonly lon: number; readonly gmst: number; }
 @keeptrack/plugin-api/rendering SatToRefLine :: class
 @keeptrack/plugin-api/rendering SatToRefLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
@@ -4858,6 +5240,11 @@
 @keeptrack/plugin-api/rendering SatToRefLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SatToRefLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SatToRefLine.opacity :: number
+@keeptrack/plugin-api/rendering SatToRefLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering SatToRefLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering SatToRefLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering SatToRefLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SatToRefLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SatToRefLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SatToRefLine.update :: () => void
 @keeptrack/plugin-api/rendering SatToRefLine.updateVertBuf :: (points: vec3[]) => void
@@ -4880,6 +5267,11 @@
 @keeptrack/plugin-api/rendering SensorToMoonLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToMoonLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToMoonLine.opacity :: number
+@keeptrack/plugin-api/rendering SensorToMoonLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering SensorToMoonLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering SensorToMoonLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering SensorToMoonLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SensorToMoonLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToMoonLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SensorToMoonLine.update :: () => void
 @keeptrack/plugin-api/rendering SensorToMoonLine.updateVertBuf :: (points: vec3[]) => void
@@ -4889,6 +5281,11 @@
 @keeptrack/plugin-api/rendering SensorToSatLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToSatLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToSatLine.opacity :: number
+@keeptrack/plugin-api/rendering SensorToSatLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering SensorToSatLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering SensorToSatLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering SensorToSatLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SensorToSatLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToSatLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SensorToSatLine.sat :: Satellite | OemObject
 @keeptrack/plugin-api/rendering SensorToSatLine.sensor :: DetailedSensor
@@ -4902,6 +5299,11 @@
 @keeptrack/plugin-api/rendering SensorToSunLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToSunLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToSunLine.opacity :: number
+@keeptrack/plugin-api/rendering SensorToSunLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering SensorToSunLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering SensorToSunLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering SensorToSunLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SensorToSunLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToSunLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SensorToSunLine.update :: () => void
 @keeptrack/plugin-api/rendering SensorToSunLine.updateVertBuf :: (points: vec3[]) => void
@@ -4940,6 +5342,11 @@
 @keeptrack/plugin-api/rendering SurfaceLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SurfaceLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SurfaceLine.opacity :: number
+@keeptrack/plugin-api/rendering SurfaceLine.protected color_ :: vec4
+@keeptrack/plugin-api/rendering SurfaceLine.protected getDrawColor_ :: () => vec4
+@keeptrack/plugin-api/rendering SurfaceLine.protected isDraw_ :: boolean
+@keeptrack/plugin-api/rendering SurfaceLine.protected validateColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SurfaceLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SurfaceLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SurfaceLine.setColor :: (color: vec4) => void
 @keeptrack/plugin-api/rendering SurfaceLine.setStrips :: (strips: SurfacePoint[][], dashed: boolean, fill?: SurfaceFill) => void
@@ -5144,6 +5551,8 @@
 @keeptrack/plugin-api/worker DetailedSensor.objName :: string
 @keeptrack/plugin-api/worker DetailedSensor.operator :: string
 @keeptrack/plugin-api/worker DetailedSensor.position :: { x: Kilometers; y: Kilometers; z: Kilometers; }
+@keeptrack/plugin-api/worker DetailedSensor.protected recordToHistory :: (time: Date, state: HistoricalState) => void
+@keeptrack/plugin-api/worker DetailedSensor.protected serializeSpecific :: () => Record<string, unknown>
 @keeptrack/plugin-api/worker DetailedSensor.rae :: (satellite: Satellite, date?: Date) => RaeVec3<Kilometers, Degrees> | null
 @keeptrack/plugin-api/worker DetailedSensor.removeCommDevice :: (deviceId: number) => void
 @keeptrack/plugin-api/worker DetailedSensor.removeSensor :: (sensorId: number) => void

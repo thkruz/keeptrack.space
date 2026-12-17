@@ -63,7 +63,8 @@ These rules are permanent; none has a review date.
    exceptions file. `firstParty` holds permanent first-party commands (for example `reinitEarth`), each with a `kind` from a closed
    list: `earth-shader`, `cloud`, `graphics-hook`, `pro-shared` (files in Pro `shared/` only), `pro-extends-oss` (a Pro plugin
    extending the OSS plugin of the same feature, including the type-only `PluginApiMap` augmentation),
-   `composition-root` (host wiring a first-party feature owns, such as the one analytics sink or the QA snapshot
+   `composition-root` (host wiring a first-party feature owns, such as the one analytics sink), `host-slot` (a Pro
+   plugin filling a slot the host app owns, such as the satellite info box or top menu), `qa-harness` (the QA snapshot
    `main.ts` installs) or `account-host` (the login gate and account host). An entry with no kind or any other kind fails
    the gate. `ServiceLocator`, `PluginRegistry` and `keepTrackApi` are never first-party. There is no debt list: a
    `migrationDebt` key in the exceptions file is rejected. A listed pair that the file no longer imports fails the gate, so the list only shrinks.

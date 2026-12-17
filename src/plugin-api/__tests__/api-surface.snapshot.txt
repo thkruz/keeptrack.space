@@ -156,6 +156,7 @@ PluginCapabilityMap type
 PluginConfiguration type
 PluginDescriptorInfo type
 PluginEmittableEvent type
+PluginEventMap type
 PluginInfo type
 PluginProjectedCameraType type
 PluginScope value
@@ -350,7 +351,6 @@ highlightSearchGroup value
 holdCameraOrientation value
 holdPersistedValue value
 html value
-i18next value
 infoCircleHtml value
 initMaterialSelects value
 initSideMenuTabs value
@@ -799,6 +799,7 @@ InputManager value
 KeepTrackApi value
 KeyboardShortcutRegistry value
 LoginGateHost type
+OptionalScenerySnapshot type
 PluginApiMap type
 PluginId type
 PluginRegistry value
@@ -818,9 +819,12 @@ enforceLoginGatesAfterNextUpdate value
 getEarthMapTextures value
 getEarthSurface value
 getFirstPartyPlugin value
+getHostColorData value
 getHostRenderer value
 getLoadedPluginInstances value
+getMainCanvas value
 getMainGlContext value
+getMainPostProcessingBuffer value
 getSwathTargetId value
 getTopMenuNavItems value
 hasLoginGateToken value
@@ -837,8 +841,11 @@ registerEarthSurfaceOverlay value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value
+requireMainCanvas value
+requireMainGl value
 resetCapabilitiesForTest value
 resetFrameTimeHistory value
+restoreOptionalScenery value
 setAccountApiKey value
 setAnalyticsSink value
 setDebugMobilePicking value
@@ -852,6 +859,9 @@ setLoginGateToken value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value
+snapshotOptionalScenery value
+stripLateOptionalScenery value
+suspendOptionalScenery value
 toAccountUserInfo value
 
 # @keeptrack/plugin-api/rendering
@@ -891,6 +901,7 @@ GenericShapeContext type
 GodraySamples value
 HoverService type
 IDotsShaderProvider type
+IndexedNumbers type
 IrregularBodyShape type
 KEYBOARD_DRIVEN_CAMERA_TYPES value
 Line value
@@ -912,9 +923,14 @@ PLANET_SYSTEM_MOONS value
 PlanetColors value
 PlanetMoon value
 PlanetMoonSpec type
+PluginMat4 type
+PluginVec3 type
+PluginVec4 type
 PoliticalMap value
 ProfilerSnapshot type
 ProvidedBody type
+ReadonlyFloat32Array type
+ReadonlyInt8Array type
 RefToRefLine value
 RegisteredBodyKind value
 RendererService type

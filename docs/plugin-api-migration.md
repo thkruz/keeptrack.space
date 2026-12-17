@@ -219,7 +219,7 @@ services, reads `undefined` at run time. [plugin-api.md](plugin-api.md#manager-s
 | `import { lineManagerInstance, LineManager } from '@keeptrack/plugin-api/rendering'` | `keepTrackApi.getLineManager()`, typed `LineService` | `keepTrackApi.getLineManager().createSat2Sun(sat);` |
 | `keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count)` | `setEcfOrbitCount(count)` on the orbit service (`RangeError` unless an integer of 0 or more) | `keepTrackApi.getOrbitManager().setEcfOrbitCount(3);` |
 | `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` (`TypeError` for a provider missing a hook; returns a `Disposable`) | `this.addDisposable(registerDotsShaderProvider(provider));` |
-| `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `gl`, `domElement`, `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt`, `postProcessingManager.curBuffer` | `const { gl } = keepTrackApi.getRenderer();` |
+| `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt` | `const { dt } = keepTrackApi.getRenderer();` |
 | A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | `draw(gl, ctx: LineDrawContext)` (`uniforms_`, `attribs`, `passWorldOffset`, `cameraAnchorWorldOffset`) | `draw(gl: WebGL2RenderingContext, ctx: LineDrawContext) { ... }` |
 
 ## Raw managers moved to /internal
@@ -428,3 +428,28 @@ Subclass members, by owner:
 | --- | --- | --- |
 | `KeepTrackPlugin.isLoginGateValid_` and `TopMenuPlugin.isLoginGateValid_` (public methods) | `isGateOpen()`; `isLoginGateValid_` is `protected` | `plugin.isLoginGateValid_()` |
 | `TopMenuPlugin.loginGateOpenModal`, `TopMenuPlugin.loginGateTokenProvider`, `TopMenuPlugin.setLoginGateToken` (inherited statics of `KeepTrackPlugin`) | Host-only (`installLoginGateHost`, `setLoginGateToken` on `/internal`); `KeepTrackPlugin.requestSignIn()` | `TopMenuPlugin.setLoginGateToken(p, token)` |
+
+## Render getters are wrapped views, typed event members, owned types (2.0)
+
+`getDotsManager()`, `getOrbitManager()`, `getLineManager()`, `getColorSchemeManager()` and `getRenderer()` now return
+frozen, null-prototype views that forward to the manager at call time, like the Ui, Sound, Hover and Scene services. The
+per-frame typed arrays (`positionData`, `velocityData`, `inViewData`, `inSunData`, `colorData`) stay live and are typed
+read-only (`ReadonlyFloat32Array`, `ReadonlyInt8Array`): plugins read them every frame, the layout is the contract, and a copy
+per call would cost more than the read. Writes go through commands.
+
+| Removed or changed | Replacement | Example |
+| --- | --- | --- |
+| `getRenderer().gl` and `.domElement` | Community plugins: none, draw code is the host's. First-party: `requireMainGl()`, `getMainGlContext()`, `requireMainCanvas()`, `getMainCanvas()` from `/internal` | `const gl = requireMainGl();` |
+| `getRenderer().postProcessingManager` | First-party: `getMainPostProcessingBuffer()` from `/internal` | `getMainPostProcessingBuffer()` |
+| `getColorSchemeManager().colorData` written to | First-party: `getHostColorData()` from `/internal`; community code reads `ColorSchemeService.colorData` (read-only) | `getHostColorData()` |
+| `HostEventBus` plus manual `drawOptionalScenery` handler surgery | `snapshotOptionalScenery()`, `suspendOptionalScenery()`, `stripLateOptionalScenery(s)`, `restoreOptionalScenery(s)` from `/internal` | `const s = snapshotOptionalScenery();` |
+| `getDotsManager()` and the other four returning the manager instance (`instanceof`, extra members) | The view: members listed on `DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService` | `keepTrackApi.getOrbitManager().updateOrbitBuffer(id)` |
+| `keepTrackApi.on`, `once`, `emit`, `emitAsync`, `unregister` typed `any` and unrestricted | Typed through `PluginEventMap`; same bus and restrictions as `EventBus.getInstance()` (a host-raised event throws `PluginApiHostEventError`) | `keepTrackApi.on(EventBusEvent.update, (dt) => {})` |
+| `keepTrackApi.checkIfLoaded` typed `any` | `(pluginId: string) => boolean` | `keepTrackApi.checkIfLoaded('SatInfoBox')` |
+| `EngineEventMap` from the host | `PluginEventMap` (owned by the facade; `EngineEventMap` stays as an alias) | `PluginEventMap[EventBusEvent.update]` |
+| `gl-matrix` `vec3`, `vec4`, `mat4` in service types | `PluginVec3`, `PluginVec4`, `PluginMat4`, `IndexedNumbers` from `/rendering`; gl-matrix values still satisfy them | `const v: PluginVec3 = [0, 0, 0];` |
+| `i18next` export from `@keeptrack/plugin-api` | `getLanguage()`, `setLanguage(code)`, `onLanguageChange(fn)`, `t7e(key)`, `pluginT7e(key)` | `getLanguage()` |
+| `KeepTrackPlugin.bottomIconImg`, `addBottomIcon(icon)`, `addUtilityIcon(icon)` typed with the node `Module` type | `string` (an image URL) | `this.addBottomIcon(iconUrl)` |
+| Moon classes (`AnalyticMoon`, `PlanetMoon`) protected `parent_` typed `CelestialBody` | `MoonParent`, a four-member view | `this.parent_.position` |
+| Declaration closure snapshot (`api-declaration-closure.snapshot.txt`) | `api-declaration-closure.allowlist.txt`: only shrinks; supabase, i18next and node `module` may not appear | n/a |
+| Signature snapshot hid protected members and printed `__@iterator@NNN` | Protected members are recorded as `protected name`; well-known symbols as `[Symbol.iterator]` | n/a |

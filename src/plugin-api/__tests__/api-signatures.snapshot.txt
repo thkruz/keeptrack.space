@@ -314,6 +314,7 @@
 @keeptrack/plugin-api ColorSchemeLegend.schemeId :: readonly string
 @keeptrack/plugin-api CommandPaletteCapability :: interface
 @keeptrack/plugin-api CommandPaletteCapability.getCommands :: () => readonly ICommandPaletteCommand[]
+@keeptrack/plugin-api CommunityCapabilityKey :: type `${Id}/${string}`
 @keeptrack/plugin-api CovarianceBubbleTarget :: type 'primary' | 'secondary'
 @keeptrack/plugin-api CustomSensorsCapability :: interface
 @keeptrack/plugin-api CustomSensorsCapability.holdSavesForRemote :: (changed: readonly string[]) => void
@@ -1567,7 +1568,7 @@
 @keeptrack/plugin-api OrbitalSettings.startWithOrbitsDisplayed :: boolean
 @keeptrack/plugin-api OrbitalSettings.swathLiftKm :: Kilometers
 @keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.0.0"
-@keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.bottomMenuClick, EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
+@keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
 @keeptrack/plugin-api PersonaCapability.setPersona :: (persona: string | null) => void
@@ -2639,6 +2640,7 @@
 @keeptrack/plugin-api getCapabilityEntries :: value <K extends PluginCapabilityKey>(key: K) => readonly CapabilityEntry<K>[]
 @keeptrack/plugin-api getCatalog :: value () => CatalogView
 @keeptrack/plugin-api getClass :: value (id: string) => HTMLElement[]
+@keeptrack/plugin-api getCommunityCapability :: value <T extends object = object>(key: CommunityCapabilityKey, ownerId?: string) => Readonly<T> | undefined
 @keeptrack/plugin-api getContainerRoot :: value () => HTMLDivElement | undefined
 @keeptrack/plugin-api getCurrentTearr :: value () => Readonly<TearrData> | null
 @keeptrack/plugin-api getDrawerItemPluginId :: value (el: HTMLElement) => string | undefined
@@ -4531,7 +4533,7 @@
 @keeptrack/plugin-api/testing setSelectedSatForTest :: value (id: number) => void
 @keeptrack/plugin-api/testing setTestSettings :: value (initial: { [K in SettingsKey]?: SettingsView[K]; }) => void
 @keeptrack/plugin-api/testing setupDefaultHtml :: value () => void
-@keeptrack/plugin-api/testing setupStandardEnvironment :: value (dependencies?: Constructor<KeepTrackPlugin>[]) => void
+@keeptrack/plugin-api/testing setupStandardEnvironment :: value (dependencies?: import("src/engine/core/interfaces").Constructor<KeepTrackPlugin>[]) => void
 @keeptrack/plugin-api/testing standardPluginMenuButtonTests :: value (Plugin: Constructor<KeepTrackPlugin>, pluginName?: string) => void
 @keeptrack/plugin-api/testing standardPluginSmokeSuite :: value (Plugin: Constructor<KeepTrackPlugin>, pluginName?: string) => void
 @keeptrack/plugin-api/testing standardPluginSuite :: value (Plugin: Constructor<KeepTrackPlugin>, pluginName?: string) => void

@@ -40,8 +40,12 @@ export const CAPABILITY_KEY_TABLE = Object.freeze({
 
 export type HostCapabilityKey = keyof typeof CAPABILITY_KEY_TABLE;
 
-/** A key a community plugin may register: `<its plugin id>/<name>`. */
-export type CommunityCapabilityKey = `${string}/${string}`;
+/**
+ * A key a community plugin may register: `<its plugin id>/<name>`. Pass the plugin's id literal as `Id` to pin the prefix
+ * (`CommunityCapabilityKey<'my-plugin'>`); the host also checks the prefix at registration against the registering
+ * plugin's verified id, so a plugin cannot register under another plugin's prefix.
+ */
+export type CommunityCapabilityKey<Id extends string = string> = `${Id}/${string}`;
 
 /** Throws unless `ownerId` (a first-party scope) may provide `key`. */
 export const assertMayProvide = (key: string, ownerId: string, isCommunity: boolean): void => {

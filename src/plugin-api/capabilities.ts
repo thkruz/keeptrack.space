@@ -428,6 +428,20 @@ export function getCapabilityEntries<K extends PluginCapabilityKey>(key: K): rea
 }
 
 /**
+ * A provider another community plugin registered under `<its id>/<name>`, or `undefined` when its owner is not loaded or
+ * offers none. The type argument is the shape the provider documents; nothing checks it at run time, so treat the value as
+ * untrusted input. Host keys are read with {@link getCapability}.
+ */
+export function getCommunityCapability<T extends object = object>(key: CommunityCapabilityKey, ownerId?: string): Readonly<T> | undefined {
+  if (!key.includes('/')) {
+    return undefined;
+  }
+  const entry = (explicit_.get(key) ?? []).find((e) => isOwnerLive_(e.ownerId) && (ownerId === undefined || e.ownerId === ownerId));
+
+  return entry ? (entry.provider as Readonly<T>) : undefined;
+}
+
+/**
  * The provider for `key`, from the plugin `ownerId` when given, otherwise the first one. `undefined` when the owner is not
  * loaded or offers no such capability.
  */

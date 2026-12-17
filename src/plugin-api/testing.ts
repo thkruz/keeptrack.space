@@ -1,4 +1,4 @@
-import { setPluginLoginRequired } from '@app/engine/plugins/plugin-access';
+import { markFirstPartyPluginClass, setPluginLoginRequired, setUnregisteredPluginsFirstPartyForTests } from '@app/engine/plugins/plugin-access';
 /**
  * `@keeptrack/plugin-api/testing`: the unit-test kit for KeepTrack plugins.
  *
@@ -31,13 +31,20 @@ export {
    * drawer/bottom menu, search, info box) without rebuilding the rest of the environment.
    */
   setupDefaultHtml,
-  /**
-   * Build a fresh jsdom app environment: settings, event bus, plugin registry,
-   * mocked managers (catalog with sample satellites, sensor, renderer, UI). Call in
-   * `beforeEach`. Pass plugin classes your plugin depends on to register them too.
-   */
-  setupStandardEnvironment,
 } from '@test/environment/standard-env';
+
+import { setupStandardEnvironment as setupHostStandardEnvironment } from '@test/environment/standard-env';
+
+/**
+ * Build a fresh jsdom app environment: settings, event bus, plugin registry, mocked managers (catalog with sample
+ * satellites, sensor, renderer, UI). Call in `beforeEach`. Pass plugin classes your plugin depends on to register them too.
+ * A plugin class you write is a community plugin here, as it is in the app: it cannot register a host capability key.
+ */
+export const setupStandardEnvironment: typeof setupHostStandardEnvironment = (...args) => {
+  setUnregisteredPluginsFirstPartyForTests(false);
+
+  return setupHostStandardEnvironment(...args);
+};
 
 /** Standard plugin test suites. */
 export {
@@ -75,6 +82,8 @@ export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): BuiltIn
   if (!pluginClass) {
     throw new RangeError(`builtInPlugin: no built-in test plugin '${String(id)}' (available: ${builtInTestPluginIds().join(', ')})`);
   }
+
+  markFirstPartyPluginClass(pluginClass);
 
   return pluginClass as unknown as BuiltInPluginClass<K>;
 };

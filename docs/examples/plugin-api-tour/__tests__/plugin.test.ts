@@ -45,6 +45,14 @@ describe('ApiTour', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers a capability under its own id that another plugin reads, and withdraws it on destroy', () => {
+    expect(ApiTour.readStats()).toBe(0);
+    emitHostEventForTest(EventBusEvent.selectSatData);
+    expect(ApiTour.readStats()).toBe(1);
+    plugin.destroy();
+    expect(ApiTour.readStats()).toBeUndefined();
+  });
+
   it('reads the catalog, runs its commands and gets the worker reply', () => {
     const state = plugin.run();
 

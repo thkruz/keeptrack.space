@@ -50,6 +50,20 @@ describe('hostile plugin: capability registry', () => {
     expect('provideCapability' in publicApi).toBe(false);
   });
 
+  it('a community plugin registers under its own id and another plugin reads it; a foreign prefix is refused', () => {
+    const a = make('PluginA', true);
+    const b = make('PluginB', true);
+
+    PluginRegistry.addPlugin(a);
+    PluginRegistry.addPlugin(b);
+    a.register('PluginA/stats', { n: () => 3 });
+    expect(() => b.register('PluginA/other', {})).toThrow(/start with its own id/u);
+    expect(() => a.register('stats', {})).toThrow();
+    expect(publicApi.getCommunityCapability<{ n(): number }>('PluginA/stats')?.n()).toBe(3);
+    expect(publicApi.getCommunityCapability('PluginB/stats')).toBeUndefined();
+    expect(publicApi.getCommunityCapability('account')).toBeUndefined();
+  });
+
   it('a community plugin cannot overwrite or pre-empt the account capability', () => {
     const evil = make('EvilPlugin', true);
 

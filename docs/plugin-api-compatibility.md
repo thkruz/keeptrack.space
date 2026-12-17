@@ -182,7 +182,6 @@ Availability and errors for each function are in
 | `UiService`, `SearchService` (type-only) | `@keeptrack/plugin-api` | Stable member list (2.0.0) |
 | `SoundService`, `HoverService`, `LineService`, `ColorSchemeService`, `RendererService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0) |
 | `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
-| `LineDrawContext` | `@keeptrack/plugin-api/rendering` | Experimental, with `Line` |
 | `startPluginWorker(scope, script, options?)`, `PluginWorker`, `PluginWorkerOptions`, `PluginWorkerError`, `isPluginWorkerAvailable()` | `@keeptrack/plugin-api` | Stable (2.0.0). Same-origin or `blob:` scripts only; `PluginApiUnavailableError` without `Worker` or after the scope is disposed |
 | Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/internal`, types only, first-party worker drivers (kind `worker-protocol`) | Not public. The worker scripts keep their message layout private to the app build |
 | `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
@@ -232,7 +231,9 @@ import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-publi
   frozen objects of validated commands and read-only views, or `undefined` when the owning plugin is not loaded.
 - To offer something to other community plugins, call `this.scope_.provideCapability('<your-id>/<name>', provider)`; the key must
   start with your own plugin id and a slash, and the owner is your own scope (there is no owner argument). Host keys such as
-  `account` or `selection` can be provided only by the first-party plugin that owns them.
+  `account` or `selection` can be provided only by the first-party plugin that owns them. Read another community plugin's
+  capability with `getCommunityCapability('<their-id>/<name>')`; it returns `undefined` when that plugin is not loaded. The
+  `plugin-api-tour` example registers and reads one.
 
 ### Manifest fields
 

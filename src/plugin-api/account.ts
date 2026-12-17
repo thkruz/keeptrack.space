@@ -1,11 +1,11 @@
 /**
  * Account session commands, first-party only: exported from `@keeptrack/plugin-api/internal`, never from the public entry
- * (a community plugin must not be able to switch off the login gate or replace the account key). The account plugin (Pro user-account, or a community sign-in plugin in
- * an OSS build) owns the signed-in session; these are the two session values it hands to the host. Both are
+ * (a community plugin must not be able to switch off the login gate or replace the account key). The first-party user-account plugin owns the signed-in session;
+ * these are the two session values it hands to the host. Both are
  * session-only: nothing is persisted, and the next start begins from the configured values.
  *
  * Availability: always available, from plugin construction on (they write the live settings, which exist before any
- * plugin loads). Read the current values from the read-only `settingsManager` view.
+ * plugin loads). The login-gate state is readable from the read-only `settingsManager` view; the API key is not.
  */
 import { bumpApiKeyRevision } from '@app/app/data/api-fetch';
 import { settingsManager } from '@app/settings/settings';
@@ -29,7 +29,7 @@ export function setLoginGateBypass(isBypassed: boolean): void {
 
 /**
  * Use the signed-in user's personal API key for data requests from now on. An empty string clears it (requests go
- * back to the anonymous quota). Read the current key from `settingsManager.apiKey`.
+ * back to the anonymous quota). The key is not readable through the plugin API.
  *
  * @throws TypeError when `apiKey` is not a string.
  * @throws RangeError when `apiKey` is longer than {@link ACCOUNT_API_KEY_MAX_LENGTH} or contains whitespace or control

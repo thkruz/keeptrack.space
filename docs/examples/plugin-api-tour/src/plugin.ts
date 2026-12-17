@@ -21,6 +21,7 @@ import {
   PLUGIN_API_VERSION,
   type PluginWorker,
   getCatalog,
+  getCommunityCapability,
   html,
   setCameraZoom,
   setTimeRate,
@@ -85,6 +86,15 @@ export class ApiTour extends KeepTrackPlugin {
     this.scope_.on(EventBusEvent.selectSatData, () => {
       this.state.selections++;
     });
+
+    // A community plugin offers a capability under its own id and a slash. Another plugin reads it with
+    // getCommunityCapability('ApiTour/stats'); it is withdrawn when this plugin is destroyed.
+    this.scope_.provideCapability('ApiTour/stats', { selections: (): number => this.state.selections });
+  }
+
+  /** What another plugin sees when it reads this plugin's capability. */
+  static readStats(): number | undefined {
+    return getCommunityCapability<{ selections(): number }>('ApiTour/stats')?.selections();
   }
 
   /** Runs the whole tour once. Safe to call before the catalog exists: that case is reported, not thrown. */

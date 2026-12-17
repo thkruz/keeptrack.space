@@ -44,6 +44,7 @@ ColorInformation type
 ColorPick value
 ColorSchemeLegend type
 CommandPaletteCapability type
+CommunityCapabilityKey type
 CovarianceBubbleTarget type
 CustomSensorsCapability type
 DISPLAY_SETTING_KEYS value
@@ -309,6 +310,7 @@ getCapability value
 getCapabilityEntries value
 getCatalog value
 getClass value
+getCommunityCapability value
 getContainerRoot value
 getCurrentTearr value
 getDrawerItemPluginId value

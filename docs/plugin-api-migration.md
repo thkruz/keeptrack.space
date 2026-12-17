@@ -237,7 +237,7 @@ services, reads `undefined` at run time. [plugin-api.md](plugin-api.md#manager-s
 | `keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count)` | `setEcfOrbitCount(count)` on the orbit service (`RangeError` unless an integer of 0 or more) | `keepTrackApi.getOrbitManager().setEcfOrbitCount(3);` |
 | `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` (`TypeError` for a provider missing a hook; returns a `Disposable`) | `this.addDisposable(registerDotsShaderProvider(provider));` |
 | `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt` | `const { dt } = keepTrackApi.getRenderer();` |
-| A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | `draw(gl, ctx: LineDrawContext)` (`uniforms_`, `attribs`, `passWorldOffset`, `cameraAnchorWorldOffset`) | `draw(gl: WebGL2RenderingContext, ctx: LineDrawContext) { ... }` |
+| A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | Nothing: the host draws its own line classes (`LineDrawContext` is not exported). Create lines with the line service and remove them with `line.remove()` | `lines.createRef2Ref(a, b, color)` |
 
 ## Raw managers moved to /internal
 

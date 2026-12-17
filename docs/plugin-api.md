@@ -613,7 +613,7 @@ watchlist?.getSatelliteIds(); // a new frozen array
 ```
 
 `getCapability(key)` returns `undefined` until the owner has loaded, so a consumer treats absence as "feature not
-installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); keys are the closed set of `PluginCapabilityKey` names, so a community plugin reads capabilities and does not register new ones. A second registration of a key throws. The provider is deep-frozen,
+installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); host keys are the closed set of `PluginCapabilityKey` names. A community plugin registers only keys of the form `<its own plugin id>/<name>` (`this.scope_.provideCapability('my-plugin/stats', provider)`; the host checks the prefix against the registering plugin's verified id) and reads another plugin's with `getCommunityCapability('other-plugin/stats')`. A second registration of a key throws. The provider is deep-frozen,
 and once its owner is destroyed the key is absent and a reference a consumer kept throws `PluginApiUnavailableError`. The returned
 handle removes the registration. The `account` capability offers only `isSignedIn` and `openLogin()`; it has no user id, name or
 organisation, and the settings view has no `apiKey`.

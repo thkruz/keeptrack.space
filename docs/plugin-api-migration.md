@@ -82,7 +82,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | Removed | Use instead |
 | --- | --- |
 | `keepTrackApi.analytics.track(event, params)` | `trackEvent(event, params)` from `@keeptrack/plugin-api` |
-| `KeepTrackPlugin.singletonValue` | Nothing. The field was never read; delete it |
+| `KeepTrackPlugin.singletonValue` | Nothing. The field was never read; delete it. The same applies to TopMenuPlugin.singletonValue |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` or `touchMomentumDamping` |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing. The renderer reallocates its own targets |
 | `BufferGeometry.lookAt()` | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` (and `vec3`) from `@keeptrack/plugin-api/rendering` (experimental). `Mesh` and `CustomMesh` are on that subpath; do not import `gl-matrix` directly |
@@ -95,9 +95,6 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
 | `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
-| `keepTrackApi.getPluginList()` | `listPlugins()` from `@keeptrack/plugin-api` (read-only plugin views) |
-| `keepTrackApi.unregisterAllPlugins()` | Nothing. Only the host unregisters plugins; a plugin releases its own handles in `onDestroy` through its scope |
-| `TopMenuPlugin.singletonValue` | Nothing. The field was never read; delete it |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
@@ -310,7 +307,7 @@ Other getters include `getOrbitManager`, `getColorSchemeManager`, `getDotsManage
 Prefer a helper (`getSimTime`, `getSensor`, `selectSat`, `toast`) when one exists, because helpers keep
 working when the manager behind them is refactored. `ServiceLocator` and `PluginRegistry` are not exported from
 `@keeptrack/plugin-api` in 2.0.0; built-in code imports them from `@keeptrack/plugin-api/internal`, which community
-plugins may not import. The registry members `getPluginByName`, `getPluginList` and `unregisterAllPlugins` are gone
+plugins may not import. The registry members `KeepTrackApi.getPluginByName`, `KeepTrackApi.getPluginList` and `KeepTrackApi.unregisterAllPlugins` are gone
 from the public `keepTrackApi` for the same reason. Which manager members you can rely on is listed in
 [plugin-api-compatibility.md](plugin-api-compatibility.md).
 

@@ -53,11 +53,14 @@ export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine
  */
 export { hasLoginGateToken, installLoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
 export {
+  constructFirstPartyPlugin,
   isFirstPartyPluginClass,
+  isFirstPartyPluginId,
   isPluginLoginRequired,
   markCommunityPlugin,
   markCommunityPluginClass,
   markFirstPartyPluginClass,
+  registerFirstPartyPluginIds,
   setPluginLoginRequired,
   setUnregisteredPluginsFirstPartyForTests,
 } from '@app/engine/plugins/plugin-access';

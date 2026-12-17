@@ -1,4 +1,3 @@
-import { constructFirstPartyPlugin, isFirstPartyPluginId, registerFirstPartyPluginIds } from '@app/engine/plugins/plugin-access';
 import { CAPABILITY_KEY_TABLE } from '@app/plugin-api/capability-keys';
 import { PLUGIN_API_VERSION } from '@app/plugin-api/version';
 import {
@@ -16,10 +15,13 @@ import {
 } from '@keeptrack/plugin-api';
 import {
   checkDeclaredPluginApi,
+  constructFirstPartyPlugin,
   HostEventBus,
   isFirstPartyPluginClass,
+  isFirstPartyPluginId,
   markCommunityPlugin,
   markCommunityPluginClass,
+  registerFirstPartyPluginIds,
   setPluginLoginRequired,
 } from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';

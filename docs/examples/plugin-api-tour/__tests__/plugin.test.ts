@@ -53,6 +53,12 @@ describe('ApiTour', () => {
     expect(FakeWorker.instances).toHaveLength(1);
   });
 
+  it('runs the tour from the bottom icon callback the host calls on click', () => {
+    plugin.bottomIconCallback();
+
+    expect(plugin.state.workerReply).toBe(42);
+  });
+
   it('counts selection events through its scope', () => {
     EventBus.getInstance().emit(EventBusEvent.selectSatData, null as never, 0);
     expect(plugin.state.selections).toBe(1);

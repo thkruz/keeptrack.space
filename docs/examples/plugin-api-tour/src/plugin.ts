@@ -96,9 +96,10 @@ export class ApiTour extends KeepTrackPlugin {
     return this.state;
   }
 
-  onBottomIconClick(): void {
+  /** Runs when the bottom icon is clicked. */
+  bottomIconCallback = (): void => {
     this.run();
-  }
+  };
 
   private readCatalog_(): void {
     try {

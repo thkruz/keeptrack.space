@@ -36,13 +36,20 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
  * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these as `kind`; an entry with a
  * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
  */
-export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control']);
+export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control', 'worker-protocol']);
 
 /**
  * `host-control`: first-party debug, performance-counter and login-gate switches that change host behaviour for every plugin.
  * A closed symbol list: a pair of this kind may name only these.
  */
 export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate']);
+
+/**
+ * `worker-protocol`: the type-only import of the message protocol of a host web worker by the first-party plugin that drives
+ * that worker. A closed name list, enforced as type-only: a value import of one of these names under this kind fails. The
+ * protocol modules stay beside the host workers that import them, so the names are exported from `/internal` as types only.
+ */
+export const WORKER_PROTOCOL_SYMBOLS = Object.freeze(["AzRangeMsgCancel","AzRangeMsgStart","AzRangeMsgType","AzRangeOutError","AzRangeOutMsgType","AzRangeOutPartial","AzRangeOutResult","AzRangeTleEntry","AzRangeWorkerInMsg","AzRangeWorkerOutMsg","BpMsgCancel","BpMsgStart","BpOutChunk","BpOutComplete","BpOutError","BpOutProgress","BpSatData","BpWorkerInMsg","BpWorkerMsgType","BpWorkerOutMsg","BpWorkerOutMsgType","CoMsgCancel","CoMsgStartSearch","CoOutComplete","CoOutError","CoOutTcaChunk","CoOutVerified","CoResultRow","CoSatelliteData","CoSearchParams","CoTcaUpdate","CoWorkerInMsg","CoWorkerMsgType","CoWorkerOutMsg","CoWorkerOutMsgType","DsMsgCancel","DsMsgStartScreening","DsOutChunk","DsOutComplete","DsOutError","DsOutProgress","DsResultRow","DsSatelliteData","DsSecondaryData","DsWorkerInMsg","DsWorkerMsgType","DsWorkerOutMsg","DsWorkerOutMsgType","FovPredCancelMsg","FovPredInitMsg","FovPredInMsg","FovPredMsgType","FovPredOutMsg","FovPredOutMsgType","FovPredOutProgressMsg","FovPredOutSweepMsg","FovPredTimeMsg"]);
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
 export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'getAccountIdentity', 'setAccountIdentityReader', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
@@ -133,6 +140,8 @@ export function validateExceptions(config) {
         problems.push(`${label} needs a "kind" from ${INTERNAL_PAIR_KINDS.join(', ')} (got ${JSON.stringify(e.kind ?? null)})`);
       } else if (e.kind === 'host-control' && Array.isArray(e.symbols) && e.symbols.some((x) => !HOST_CONTROL_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ')}`);
+      } else if (e.kind === 'worker-protocol' && Array.isArray(e.symbols) && e.symbols.some((x) => !WORKER_PROTOCOL_SYMBOLS.includes(x))) {
+        problems.push(`${label}: kind worker-protocol covers only the worker protocol type names (WORKER_PROTOCOL_SYMBOLS)`);
       } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
         problems.push(`${label}: kind pro-shared is only for files in the Pro shared folder`);
       }
@@ -187,7 +196,7 @@ export function internalAllowList(config) {
       const syms = out.get(e.file) ?? new Map();
 
       for (const sym of e.symbols ?? []) {
-        syms.set(sym, kind);
+        syms.set(sym, e.kind ?? kind);
       }
       out.set(e.file, syms);
     }
@@ -206,11 +215,12 @@ export function extractInternalImports(source) {
     .replace(/^\s*\/\/.*$/gmu, '');
   const out = [];
   const lineOf = (idx) => blanked.slice(0, idx).split('\n').length;
-  const staticRe = /\b(?:import|export)\s+(?:type\s+)?([^;'"]*?)\s*\bfrom\s*['"]@keeptrack\/plugin-api\/internal['"]/gu;
+  const staticRe = /\b(?:import|export)\s+(type\s+)?([^;'"]*?)\s*\bfrom\s*['"]@keeptrack\/plugin-api\/internal['"]/gu;
 
   for (const m of blanked.matchAll(staticRe)) {
-    const clause = m[1].trim();
+    const clause = m[2].trim();
     const symbols = [];
+    const valueSymbols = [];
     const braces = /\{([^}]*)\}/u.exec(clause);
 
     if (braces) {
@@ -219,6 +229,9 @@ export function extractInternalImports(source) {
 
         if (name) {
           symbols.push(name);
+          if (!m[1] && !/^type\s/u.test(part.trim())) {
+            valueSymbols.push(name);
+          }
         }
       }
     }
@@ -226,13 +239,15 @@ export function extractInternalImports(source) {
 
     if (/\*/u.test(outside)) {
       symbols.push('*');
+      valueSymbols.push('*');
     } else if (outside !== '') {
       symbols.push('default');
+      valueSymbols.push('default');
     }
-    out.push({ line: lineOf(m.index + m[0].length - 1), symbols });
+    out.push({ line: lineOf(m.index + m[0].length - 1), symbols, valueSymbols });
   }
   for (const m of blanked.matchAll(/\bimport\s*\(\s*['"]@keeptrack\/plugin-api\/internal['"]/gu)) {
-    out.push({ line: lineOf(m.index), symbols: ['*'] });
+    out.push({ line: lineOf(m.index), symbols: ['*'], valueSymbols: ['*'] });
   }
 
   return out;
@@ -245,10 +260,12 @@ export function checkInternalUses(file, uses, allow) {
   // Community plugin source never uses the internal subpath, even when a row lists it.
   const community = file.startsWith('src/plugins-external/');
 
-  for (const { line, symbols } of uses) {
+  for (const { line, symbols, valueSymbols = [] } of uses) {
     for (const sym of symbols) {
       if (community || !listed.has(sym)) {
         violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'internal-not-listed' });
+      } else if (listed.get(sym) === 'worker-protocol' && valueSymbols.includes(sym)) {
+        violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'worker-protocol-value-import' });
       }
     }
   }

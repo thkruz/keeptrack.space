@@ -90,6 +90,78 @@ export { setAnalyticsSink } from '@app/engine/utils/analytics';
 export { KeepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';
+/**
+ * Message protocols of the host web workers (azimuth-range heatmap, best pass, close objects, debris screening, field-of-view
+ * prediction), types only. The worker scripts import these modules; they are not a public contract. Exact pairs of kind
+ * `worker-protocol` in the exceptions file list the first-party plugins that drive those workers.
+ */
+export type {
+  AzRangeMsgCancel,
+  AzRangeMsgStart,
+  AzRangeMsgType,
+  AzRangeOutError,
+  AzRangeOutMsgType,
+  AzRangeOutPartial,
+  AzRangeOutResult,
+  AzRangeTleEntry,
+  AzRangeWorkerInMsg,
+  AzRangeWorkerOutMsg,
+} from '@app/webworker/az-range-heatmap-messages';
+export type {
+  BpMsgCancel,
+  BpMsgStart,
+  BpOutChunk,
+  BpOutComplete,
+  BpOutError,
+  BpOutProgress,
+  BpSatData,
+  BpWorkerInMsg,
+  BpWorkerMsgType,
+  BpWorkerOutMsg,
+  BpWorkerOutMsgType,
+} from '@app/webworker/best-pass-messages';
+export type {
+  CoMsgCancel,
+  CoMsgStartSearch,
+  CoOutComplete,
+  CoOutError,
+  CoOutTcaChunk,
+  CoOutVerified,
+  CoResultRow,
+  CoSatelliteData,
+  CoSearchParams,
+  CoTcaUpdate,
+  CoWorkerInMsg,
+  CoWorkerMsgType,
+  CoWorkerOutMsg,
+  CoWorkerOutMsgType,
+} from '@app/webworker/close-objects-messages';
+export type {
+  DsMsgCancel,
+  DsMsgStartScreening,
+  DsOutChunk,
+  DsOutComplete,
+  DsOutError,
+  DsOutProgress,
+  DsResultRow,
+  DsSatelliteData,
+  DsSecondaryData,
+  DsWorkerInMsg,
+  DsWorkerMsgType,
+  DsWorkerOutMsg,
+  DsWorkerOutMsgType,
+} from '@app/webworker/debris-screening-messages';
+export type {
+  FovPredCancelMsg,
+  FovPredInitMsg,
+  FovPredInMsg,
+  FovPredMsgType,
+  FovPredOutMsg,
+  FovPredOutMsgType,
+  FovPredOutProgressMsg,
+  FovPredOutSweepMsg,
+  FovPredTimeMsg,
+} from '@app/webworker/fov-prediction-messages';
 export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
 /** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
 export { getAccountIdentity, setAccountIdentityReader } from './account-identity';

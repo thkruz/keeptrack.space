@@ -954,6 +954,150 @@
           "resetFrameTimeHistory"
         ],
         "reason": "First-party host reset: the graphics menu clears the host performance readout's frame-time history after a quality change; it is not a draw or shader hook."
+      },
+      {
+        "file": "src/plugins/debris-screening/debris-screening.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsResultRow"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/az-range-heatmap/az-range-heatmap-thread-manager.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "AzRangeMsgStart",
+          "AzRangeMsgType",
+          "AzRangeOutError",
+          "AzRangeOutMsgType",
+          "AzRangeOutPartial",
+          "AzRangeOutResult",
+          "AzRangeTleEntry",
+          "AzRangeWorkerOutMsg"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/az-range-heatmap/az-range-heatmap.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "AzRangeOutPartial",
+          "AzRangeOutResult"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/best-pass/best-pass-thread-manager.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "BpMsgStart",
+          "BpOutChunk",
+          "BpOutComplete",
+          "BpOutError",
+          "BpOutProgress",
+          "BpSatData",
+          "BpWorkerMsgType",
+          "BpWorkerOutMsg",
+          "BpWorkerOutMsgType"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/best-pass/best-pass.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "BpSatData"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/close-objects/close-objects-thread-manager.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "CoMsgStartSearch",
+          "CoOutComplete",
+          "CoOutError",
+          "CoOutTcaChunk",
+          "CoOutVerified",
+          "CoResultRow",
+          "CoSearchParams",
+          "CoTcaUpdate",
+          "CoWorkerMsgType",
+          "CoWorkerOutMsg",
+          "CoWorkerOutMsgType"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/close-objects/close-objects.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "CoResultRow",
+          "CoSatelliteData",
+          "CoSearchParams"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsResultRow"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/debris-screening-pro/debris-screening-thread-manager.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsMsgStartScreening",
+          "DsOutChunk",
+          "DsOutComplete",
+          "DsOutError",
+          "DsOutProgress",
+          "DsResultRow",
+          "DsSatelliteData",
+          "DsSecondaryData",
+          "DsWorkerMsgType",
+          "DsWorkerOutMsg",
+          "DsWorkerOutMsgType"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-engine.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsResultRow"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-types.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsResultRow"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/debris-screening-pro/set-screening/worker-fine-pass-runner.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "DsResultRow"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
+      },
+      {
+        "file": "src/plugins-pro/fov-fade/fov-prediction-thread-manager.ts",
+        "kind": "worker-protocol",
+        "symbols": [
+          "FovPredMsgType",
+          "FovPredOutMsg",
+          "FovPredOutMsgType"
+        ],
+        "reason": "First-party worker protocol: this plugin drives a host web worker and imports the type of that worker's messages (type-only)."
       }
     ]
   },

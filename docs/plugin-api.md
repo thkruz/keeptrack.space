@@ -227,6 +227,31 @@ the commands, never through a view.
 | `getGroups().selectedGroup`, groups from `createGroup` and `groupList` | Live, `ObjectGroupView` | `ids` is a live `readonly number[]` (groups can hold thousands of ids). Change a group with `filterGroupIds(group, keep)` and `setGroupOverlayHidden(group, hidden)`; `selectGroup(group)` redraws its orbits |
 | `getInput().mouse` | Frozen snapshot per read | Only `latLon` and `dragPosition` |
 
+### Manager services
+
+The `keepTrackApi` manager getters return service interfaces, not the app's manager classes (`src/plugin-api/services.ts`).
+A wrapped service is a frozen object with no prototype whose members call the manager when used; a member left off
+the interface reads `undefined`. A live service is the manager itself typed as the interface, used where the
+plugin reads it every frame; the compiler rejects other members and writes, and a plugin must not cast the type away.
+
+| Getter | Returns | Kind | Stability | Availability |
+| --- | --- | --- | --- | --- |
+| `getUiManager()` | `UiService` (7 members, `searchManager` is `SearchService` with 5) | Wrapped | Stable 2.0.0 | Before the UI is built `toast` logs a warning, the rest do nothing, `isResultsOpen` reads false |
+| `getSoundManager()` | `SoundService \| null` (2) | Wrapped, one object per manager | Stable 2.0.0 | null when sound is not built |
+| `getHoverManager()` | `HoverService` (2) | Wrapped | Stable 2.0.0 | `hoveringSat` reads -1 before hover starts |
+| `getDotsManager()` | `DotsService` (7) | Live (typed arrays read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getOrbitManager()` | `OrbitService` (15, with `setEcfOrbitCount`) | Live | Stable member list 2.0.0 | After the renderer starts |
+| `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
+| `getRenderer()` | `RendererService` (7) | Live (`gl` and camera matrices per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getScene()` | the app's `Scene` | Live class | Experimental, not yet narrowed | After the renderer starts |
+
+`registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` replaces
+`getDotsManager().registerShaderProvider`; it throws `TypeError` for a provider missing a hook and
+`PluginApiUnavailableError` before the dots manager is built. `getSensors().currentSensors` stays a frozen copy of
+the list; the `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
+their methods, and a deep copy per read would break both.
+
 The settings, camera and time views are described above; they follow the same rule (frozen, with copies of `Date`,
 `Set` and `Map` values). `test/type-tests/plugin-api/read-only-views.ts` fails `npm run typecheck` when a write
 compiles, and `src/plugin-api/__tests__/read-only-views.test.ts` checks the run-time freezing and copies.

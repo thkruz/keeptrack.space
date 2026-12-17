@@ -189,6 +189,26 @@ one is available and what it throws.
 | `catalogManager.satCruncherThread.sendSatEdit(...)`, `orbitManager.changeOrbitBufferData(...)` and `sat.editTle(...)` to give a satellite a new TLE | `applySatelliteTle(id, tle1, tle2, { country? })` |
 | `catalogManager.starName2Id(name, start, end)` | Nothing; removed (see "Removed APIs") |
 
+## Manager getters return services (2.0)
+
+In 2.0 the `keepTrackApi` manager getters return narrow service interfaces instead of the app's manager classes.
+Each interface lists only the members plugins use; anything else is gone from the type and, for the wrapped
+services, reads `undefined` at run time. [plugin-api.md](plugin-api.md#manager-services) lists each service.
+
+| v13 code | 2.0 replacement | Example |
+| --- | --- | --- |
+| `keepTrackApi.getSensorMath()`, `getSatLabelManager()`, `getMeshManager()`, `getViewportManager()` | Removed from `keepTrackApi` (no plugin used them). `SensorMath` stays on `@keeptrack/plugin-api/analysis` | `SensorMath.getSunTimes(sensor)` |
+| `keepTrackApi.getUiManager().searchManager.getLastResultGroup()?.ids` | `getSearchResultIds()` | `const ids = getSearchResultIds();` |
+| `keepTrackApi.getUiManager().pluginDrawer.setDefaultOpenGroups(groups)` | `setDrawerDefaultOpenGroups(groups)` | `setDrawerDefaultOpenGroups(['analysis']);` |
+| Other `getUiManager()` members (`lastToast`, `pluginDrawer`, `searchManager` internals) | Only `UiService` members: `toast`, `dismissAllToasts`, `doSearch`, `hideSideMenus`, `bottomIconPress`, `updateNextPassOverlay`, `searchManager` (`SearchService`) | `keepTrackApi.getUiManager().toast(msg, ToastMsgType.normal);` |
+| `keepTrackApi.getSoundManager().play(name)` | Same call, but the getter returns `SoundService \| null` (null when sound is not built) | `keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);` |
+| `keepTrackApi.getHoverManager().setHoverId(...)` and other members | `HoverService`: `hoveringSat` (read-only), `getHoverId()` | `const id = keepTrackApi.getHoverManager().hoveringSat;` |
+| `import { lineManagerInstance, LineManager } from '@keeptrack/plugin-api/rendering'` | `keepTrackApi.getLineManager()`, typed `LineService` | `keepTrackApi.getLineManager().createSat2Sun(sat);` |
+| `keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count)` | `setEcfOrbitCount(count)` on the orbit service (`RangeError` unless an integer of 0 or more) | `keepTrackApi.getOrbitManager().setEcfOrbitCount(3);` |
+| `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` (`TypeError` for a provider missing a hook; returns a `Disposable`) | `this.addDisposable(registerDotsShaderProvider(provider));` |
+| `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `gl`, `domElement`, `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt`, `postProcessingManager.curBuffer` | `const { gl } = keepTrackApi.getRenderer();` |
+| A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | `draw(gl, ctx: LineDrawContext)` (`uniforms_`, `attribs`, `passWorldOffset`, `cameraAnchorWorldOffset`) | `draw(gl: WebGL2RenderingContext, ctx: LineDrawContext) { ... }` |
+
 ## Raw managers moved to /internal
 
 Before 2.0 ships the raw manager classes, instances and getters leave the public entry. They remain importable from `@keeptrack/plugin-api/internal` (unsupported). Every removal and its replacement:

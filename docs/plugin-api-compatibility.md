@@ -91,8 +91,10 @@ other member of these objects is an implementation detail (see section 3). Where
 
 | Getter | Supported members |
 | --- | --- |
-| `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
-| `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
+| `getUiManager()` | `UiService` (wrapped, stable 2.0.0): `toast`, `dismissAllToasts`, `doSearch`, `hideSideMenus`, `bottomIconPress`, `updateNextPassOverlay`, `searchManager` (`SearchService`: `isResultsOpen`, `getCurrentSearch`, `doSearch`, `hideResults`, `closeSearch`) |
+| `getSoundManager()` | `SoundService \| null` (wrapped, stable 2.0.0): `play(soundName)`, `toggleMute()`; null when sound is not built |
+| `getHoverManager()` | `HoverService` (wrapped, stable 2.0.0): `hoveringSat`, `getHoverId()` |
+| `getDotsManager()`, `getOrbitManager()`, `getLineManager()`, `getColorSchemeManager()`, `getRenderer()` | `DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService` (live reference typed as the service, stable member list 2.0.0) |
 | `getTimeManager()` / `getTime()` | every member of `TimeView`; all are read-only (`simulationTimeObj` is a copy). Change time with `jumpToTime`, `setTimeRate`, `pauseTime`, `resumeTime`, `setResumeRate` |
 | `getCatalog()` | `CatalogView`, read-only: `getObject(id)`, `getSat(id)`, `getSats()`, `getMissile(id)`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `id2satnum(id)`, `calcSatrec(sat)`, `objectCache`, `numSatellites`, `numObjects`, `orbitalSats`, `missileSats`, `sccIndex`, `launchSites`, `sensorMarkerArray`, `getLinkConstellationIds(name)`, `isLaunchSiteManagerLoaded`, `isSensorManagerLoaded`. Available from 2.0 (replaces `getCatalogManager()`). Writes: the catalog commands, `sendSatEdit`, `sendNewMissile`, `sendSunlightViewToggle`, `getPropagationWorker`, constant `ANALYST_START_ID` |
 | `getSensors()` | `SensorView`, read-only: `currentSensors`, `secondarySensors`, `stfSensors` (frozen copies), `sensorTitle`, `whichRadar`, `isSensorSelected()`, `getSensor()`, `getSensorList(name)`, `getSensorByObjName(name)`, `getAllActiveSensors()`, `getAllSensors()`, `calculateSensorPos(date)`. Available from 2.0 (replaces `getSensorManager()`). Commands: `selectSensor`, `setSelectedSensors`, `clearSelectedSensors`, `addSecondarySensor`, `clearSecondarySensors`, `removeSelectedSensor`, `addStfSensor`, `removeStfSensor`, `clearStfSensors`, `loadSensorJson`, `updateSensorUiStyling` |
@@ -100,13 +102,12 @@ other member of these objects is an implementation detail (see section 3). Where
 | `getInput()` | `InputView`, read-only: `mouse` (frozen snapshot of `latLon` and `dragPosition`). Available from 2.0 (replaces `getInputManager()`). `getEarthScreenPoint(x, y)` replaces `InputManager.getEarthScreenPoint` |
 | URL and advice | `getShareUrl(isMaxData, isIncludeTime)`, `registerShareParamProvider(fn)` (returns a `Disposable`), `getUrlParams()`, `showContextHelp()`. Available from 2.0 (replace `UrlManager` and `adviceManagerInstance`) |
 | Search results | `showSearchResults(ids)` fills the result rows without touching the search text. Available from 2.0 |
-| `getColorSchemeManager()` | `calculateColorBuffers(force?)` |
 | `getMainCamera()` / `getCamera()` | every member of `CameraView`; all are read-only. Change the camera with `setCameraMode`, `setCameraZoom`, `setCameraOrientation`, `lookAtLatLon`, `setCameraAutoRotate` and the other camera commands |
 
-The other getters (`getRenderer`, `getScene`, `getOrbitManager`, `getDotsManager`,
-`getLineManager`, `getHoverManager`, `getSatLabelManager`, `getMeshManager`, `getViewportManager`, `getSensorMath`)
-and the wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) exist, but nothing on the objects
-they return is stable. Treat them as experimental.
+`getScene()` still returns the app's `Scene` and nothing on it is stable; treat it as experimental (it is the one
+getter not yet narrowed). The wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) are
+experimental too. `getSensorMath`, `getSatLabelManager`, `getMeshManager` and `getViewportManager` are gone from
+`keepTrackApi` in 2.0 (no plugin used them). Removing a member from a service is a breaking change; adding one is not.
 
 ### Settings, camera and time (2.0.0)
 
@@ -137,6 +138,11 @@ Availability and errors for each function are in
 | `computeTearr` | `@keeptrack/plugin-api/analysis` | Stable (2.0.0); the `TearrData` fields it fills are `objName`, `time`, `az`, `el`, `rng`, `inView`, `lat`, `lon`, `alt` |
 | `fetchSensorGroups` | `@keeptrack/plugin-api/catalog` | Stable (2.0.0) |
 | `DotsService`, `OrbitService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0). Removing a member is a breaking change; adding one is not |
+| `UiService`, `SearchService` (type-only) | `@keeptrack/plugin-api` | Stable member list (2.0.0) |
+| `SoundService`, `HoverService`, `LineService`, `ColorSchemeService`, `RendererService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0) |
+| `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
+| `LineDrawContext` | `@keeptrack/plugin-api/rendering` | Experimental, with `Line` |
+| `getHostRenderer()` | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party render passes only |
 | Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
 ### Search, drawer and language commands (2.0.0, stable)
 

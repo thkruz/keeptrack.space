@@ -564,6 +564,7 @@ PRIMARY_HARD_BODY_RADIUS_KM value
 PassRae type
 PassWindow type
 PcInputs type
+PlausibilityState type
 PositionCruncherOutgoingMsg type
 RADIUS_OF_EARTH value
 RIC_CONVENTION value

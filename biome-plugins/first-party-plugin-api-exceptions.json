@@ -309,6 +309,7 @@
         "file": "src/plugins-pro/user-account/modal-profile.ts",
         "kind": "account-host",
         "symbols": [
+          "PersistenceManager",
           "setAccountApiKey"
         ],
         "reason": "First-party account host command: the signed-in profile hands the user's personal API key to the host; never public, a third-party plugin must not be able to replace the account key."
@@ -317,8 +318,9 @@
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
         "kind": "earth-shader",
         "symbols": [
-          "reinitEarth",
-          "HostEventBus"
+          "HostEventBus",
+          "WatchlistStore",
+          "reinitEarth"
         ],
         "reason": "First-party graphics hook: restoring saved preferences re-inits the earth so the restored texture settings take effect."
       },
@@ -420,6 +422,7 @@
         "kind": "account-host",
         "symbols": [
           "HostEventBus",
+          "PersistenceManager",
           "toAccountUserInfo"
         ],
         "reason": "First-party account host: the account plugin raises userLogin, userAccountChange and userLogout on the host bus, with the session user reduced to a frozen id and email; a plugin cannot emit them through the public bus."
@@ -730,9 +733,74 @@
         "file": "src/plugins/watchlist/watchlist.ts",
         "kind": "host-slot",
         "symbols": [
-          "HostEventBus"
+          "HostEventBus",
+          "WatchlistStore"
         ],
         "reason": "First-party host notification: this plugin raises onWatchlistUpdated on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins-pro/covariance/covariance.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "SatSelection"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins-pro/debug/debug.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "PersistenceManager"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins-pro/notification-history/notification-history.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "NotificationHistoryStore"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/scenario-management/scenario-management.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "ScenarioWindow"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/select-sat-manager/select-sat-manager.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "SatSelection"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/shortcut-editor/shortcut-editor.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "ShortcutOverrides"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/simulation-cleaners/clear-all-simulations.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "SimulationCleaners"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/tooltips/tooltips.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "Tooltips"
+        ],
+        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
       }
     ]
   },

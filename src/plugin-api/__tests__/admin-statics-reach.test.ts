@@ -34,3 +34,65 @@ describe('administrative statics are not on the public entry', () => {
     expect(typeof internal.FocusTarget.getInstance().setPrimaryId).toBe('function');
   });
 });
+
+describe('admin members of host singletons and registries are on /internal only', () => {
+  const absent = (obj: unknown, names: string[]): void => {
+    for (const name of names) {
+      expect((obj as Record<string, unknown>)[name], name).toBeUndefined();
+    }
+  };
+
+  it('SimulationCleaners, ShortcutOverrides, NotificationHistoryStore: no clear, reset or write', async () => {
+    const api = await import('@keeptrack/plugin-api');
+
+    absent(api.SimulationCleaners, ['reset', 'unregister', 'clearAll']);
+    absent(api.ShortcutOverrides, ['set', 'reset', 'resetAll']);
+    absent(api.NotificationHistoryStore, ['clear', 'resetForTests', 'markAllRead']);
+    expect(typeof api.SimulationCleaners.register).toBe('function');
+    expect(typeof api.ShortcutOverrides.getAll).toBe('function');
+    expect(typeof api.NotificationHistoryStore.getEntries).toBe('function');
+    for (const name of ['clearAll', 'reset', 'unregister']) {
+      expect(typeof (internal.SimulationCleaners as unknown as Record<string, unknown>)[name]).toBe('function');
+    }
+    expect(typeof (internal.ShortcutOverrides as unknown as Record<string, unknown>).resetAll).toBe('function');
+    expect(typeof (internal.NotificationHistoryStore as unknown as Record<string, unknown>).clear).toBe('function');
+  });
+
+  it('Tooltips and SatSelection give frozen views without reset, install, init or writable selection fields', async () => {
+    const api = await import('@keeptrack/plugin-api');
+    const tips = api.Tooltips.getInstance();
+    const sel = api.SatSelection.getInstance();
+
+    absent(api.Tooltips, ['reset']);
+    absent(api.SatSelection, ['reset']);
+    absent(tips, ['install', 'initTooltips']);
+    absent(sel, ['init']);
+    expect(Object.isFrozen(tips)).toBe(true);
+    expect(Object.isFrozen(sel)).toBe(true);
+    expect(() => {
+      (sel as unknown as Record<string, unknown>).selectedSat = 5;
+    }).toThrow();
+    expect(() => sel.select(Number.NaN)).toThrow(TypeError);
+    expect(() => sel.setSecondary(-5)).toThrow(TypeError);
+    expect(typeof (internal.SatSelection as unknown as Record<string, unknown>).reset).toBe('function');
+  });
+
+  it('catalog singletons keep reads and commands, not attach, clear, load, persist, setEntries or reset', async () => {
+    const cat = await import('@keeptrack/plugin-api/catalog');
+    const store = await import('@keeptrack/plugin-api/storage');
+    const watch = cat.WatchlistStore.getInstance();
+
+    absent(cat.WatchlistStore, ['reset']);
+    absent(watch, ['attach', 'clear', 'load', 'persist', 'setEntries', 'emitAdded', 'emitRemoved']);
+    absent(cat.ScenarioWindow, ['reset']);
+    absent(cat.ScenarioWindow.getInstance(), ['attach']);
+    absent(cat.AnalystSlotReservations, ['clear']);
+    absent(cat.DeepSpaceDesignators, ['reset']);
+    absent(store.PersistenceManager, ['resetInstance']);
+    absent(store.PersistenceManager.getInstance(), ['clear', 'attachAccountSyncProvider', 'detachAccountSyncProvider', 'initialize']);
+    expect(typeof watch.has).toBe('function');
+    expect(typeof store.PersistenceManager.getInstance().getItem).toBe('function');
+    expect(Object.isFrozen(watch)).toBe(true);
+    expect(typeof (internal.WatchlistStore as unknown as Record<string, unknown>).reset).toBe('function');
+  });
+});

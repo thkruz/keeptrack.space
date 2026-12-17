@@ -10,13 +10,13 @@ import {
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
-  SatSelection,
   settingsManager,
   TOP_SEARCH_RESULT_ID,
   t7e,
   updateCameraSettings,
 } from '@keeptrack/plugin-api';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { SatSelection } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { vec3 } from 'gl-matrix';
 import { Satellite } from 'ootk';

@@ -53,14 +53,9 @@ export {
   setValueWithInfo,
 } from '@app/app/ui/info-value';
 export { formatCatalogAge } from '@app/app/ui/offline-banner';
-/** App selection logic. */
-export {
-  /** The app's selection logic: routes selection by object type, moves the camera, highlights the dot. */
-  SatSelection,
-} from '@app/app/ui/sat-selection';
 /** UI building blocks and app services Pro plugins use (modals, chip lists, search, layers, drawer helpers). */
 /** Tooltip engine and placement. */
-export { computeSideTooltipPlacement, type SideTooltipRects, Tooltips } from '@app/app/ui/tooltips';
+export { computeSideTooltipPlacement, type SideTooltipRects } from '@app/app/ui/tooltips';
 /** Sound names. */
 export {
   /** Names of the app's sound effects (`getSoundManager().play(SoundNames.CLICK)`). */
@@ -109,12 +104,14 @@ export {
 /** Registered shortcut type. */
 export { type RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
 /** Shortcut override helpers. */
-export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
+export { applyOverride, overrideFromEvent } from '@app/engine/core/shortcut-overrides';
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
 export type { LineOverlayState } from '@app/engine/events/event-bus';
 /** Payload tuple for each event: `PluginEventMap[EventBusEvent.x]`. */
 export type { PluginEventMap } from './event-map';
+/** App selection logic (read view and validated commands). */
+export { SatSelection, type SatSelectionView, ShortcutOverrides, Tooltips, type TooltipsView } from './member-views';
 /** The event map under its 1.x name. */
 export type EngineEventMap = import('./event-map').PluginEventMap;
 export type { PluginActionSubject } from '@app/engine/events/event-bus-events';
@@ -223,8 +220,6 @@ export {
   /** A ground sensor with KeepTrack's display metadata, as returned by `getSensor()`. Also the class for `instanceof`. */
   DetailedSensor,
 } from '@app/engine/sensors/DetailedSensor';
-/** Simulation cleaner registry. */
-export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { ChipList } from '@app/engine/ui/chip-list';
 /** Lazy Draggabilly loader. */
 export { withDraggabilly } from '@app/engine/ui/draggabilly-loader';
@@ -252,7 +247,6 @@ export {
   ModalConfirm,
 } from '@app/engine/ui/modal-confirm';
 export { ModalInput } from '@app/engine/ui/modal-input';
-export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /** Side-menu tab bars. */
 /** Side menu tab control. */
 export {
@@ -488,6 +482,8 @@ export {
   selectSatByNorad,
   toast,
 } from './helpers';
+/** Simulation cleaner registry. */
+export { NotificationHistoryStore, SimulationCleaners } from './member-views';
 /** Namespaced per-plugin storage (documented in ./plugin-storage). */
 export { createPluginStorage, type PluginStorage } from './plugin-storage';
 export { getLoadedPlugins, isPluginLoaded, listPlugins, type PluginDescriptorInfo, type PluginInfo, type PluginState } from './plugins';

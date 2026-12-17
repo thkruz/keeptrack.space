@@ -1,4 +1,5 @@
-import { escapeHtml, keepTrackApi, ModalConfirm, SimulationCleaners, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { escapeHtml, keepTrackApi, ModalConfirm, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { SimulationCleaners } from '@keeptrack/plugin-api/internal';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
 /** Remove everything the registered cleaners own, then toast the result. Returns the total removed. */

@@ -1,4 +1,5 @@
-import { computeSideTooltipPlacement, KeepTrackPlugin, MenuMode, type SideTooltipRects, Tooltips } from '@keeptrack/plugin-api';
+import { computeSideTooltipPlacement, KeepTrackPlugin, MenuMode, type SideTooltipRects } from '@keeptrack/plugin-api';
+import { Tooltips } from '@keeptrack/plugin-api/internal';
 
 export { computeSideTooltipPlacement, type SideTooltipRects };
 

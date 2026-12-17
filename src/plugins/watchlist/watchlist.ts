@@ -1,4 +1,4 @@
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
+import { HostEventBus, WatchlistStore } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -71,7 +71,7 @@ import {
   updateDisplaySettings,
   writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
-import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
+import { type WatchlistDelegate, type WatchlistEntry } from '@keeptrack/plugin-api/catalog';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';

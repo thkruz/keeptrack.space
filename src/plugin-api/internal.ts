@@ -28,10 +28,18 @@
  */
 export { CatalogManager } from '@app/app/data/catalog-manager';
 export { GroupsManager } from '@app/app/data/groups-manager';
+/**
+ * The real stores and registries behind the public read views, for the built-in plugin that runs the host side of the
+ * feature (attach a delegate, clear, reset, persist).
+ */
+export { ScenarioWindow } from '@app/app/data/scenario-window';
+export { WatchlistStore } from '@app/app/data/watchlist-store';
 export { UrlManager } from '@app/app/input/url-manager';
 export { SensorManager } from '@app/app/sensors/sensorManager';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
+export { SatSelection } from '@app/app/ui/sat-selection';
+export { Tooltips } from '@app/app/ui/tooltips';
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 export { FeatureProviders } from '@app/engine/core/feature-providers';
@@ -41,6 +49,7 @@ export { PluginRegistry } from '@app/engine/core/plugin-registry';
 /** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 export { ServiceLocator } from '@app/engine/core/service-locator';
+export { ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 export { type AccountUserInfo, toAccountUserInfo } from '@app/engine/events/account-user';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
@@ -48,6 +57,7 @@ export { type AccountUserInfo, toAccountUserInfo } from '@app/engine/events/acco
  */
 export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 export { InputManager } from '@app/engine/input/input-manager';
+export { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 export { type EnforceLoginGatesOptions, enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /**
  * First-party login-gate host: the account plugin installs the token provider and the sign-in modal opener, hands each gated
@@ -59,6 +69,8 @@ export { isPluginLoginRequired, markCommunityPlugin, markCommunityPluginClass, s
 /** First-party plugin ids and their types for `requirePlugin_` / `optionalPlugin_`; see the augmentation note on the interface. Not public. */
 export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
+export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
+export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**
  * Install (or clear with null) the one product-analytics sink. First-party telemetry only: the sink sees every
  * plugin's events, and a second caller would replace the first.

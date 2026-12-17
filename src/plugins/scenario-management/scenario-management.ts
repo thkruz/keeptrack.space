@@ -20,7 +20,8 @@
  */
 
 import { EventBus, EventBusEvent, getTime, isPluginLoaded, jumpToTime, KeepTrackPlugin, keepTrackApi, setTimeRate, ToastMsgType, t7e } from '@keeptrack/plugin-api';
-import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
+import { type ScenarioData } from '@keeptrack/plugin-api/catalog';
+import { ScenarioWindow } from '@keeptrack/plugin-api/internal';
 
 export type { ScenarioData };
 

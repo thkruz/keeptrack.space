@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-export { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
 export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
@@ -35,9 +34,9 @@ export { stars } from '@app/app/data/catalogs/stars';
 export { fetchJson } from '@app/app/data/fetch-json';
 export { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
 export { operatorKey } from '@app/app/data/operators/operator-resolver';
-export { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
+export { type ScenarioData } from '@app/app/data/scenario-window';
 export { hasRealSccNum, isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-export { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
+export { type WatchlistDelegate, type WatchlistEntry } from '@app/app/data/watchlist-store';
 export { type OemCovarianceMatrix, type OemDataBlock, type OemHeader, type OemMetadata, OemSatellite, type ParsedOem } from '@app/app/objects/oem-satellite';
 export { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
 export { type OrbitPhase, OrbitPhaseType, PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
@@ -93,7 +92,7 @@ export { type SearchResult, SearchResultType } from '@app/app/ui/search-manager'
 export { StringExtractor } from '@app/app/ui/string-extractor';
 /** Browser geolocation helper (use the browser position as the custom sensor). */
 export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-export { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';
+export { AnalystSlotReservations, DeepSpaceDesignators, ScenarioWindow, type ScenarioWindowView, WatchlistStore, type WatchlistStoreView } from './catalog-views';

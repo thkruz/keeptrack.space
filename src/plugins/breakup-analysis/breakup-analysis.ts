@@ -228,6 +228,30 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
+    EventBus.getInstance().on(EventBusEvent.catalogReloaded, this.onCatalogReloaded_.bind(this));
+  }
+
+  /**
+   * The catalog was swapped (archive load, return to live, user catalog). An open curated detail view
+   * keeps its sort and "show all" choice but recounts the family against the new catalog.
+   */
+  private onCatalogReloaded_(): void {
+    this.refreshCuratedDetail_();
+  }
+
+  /** Recounts and redraws the open curated detail view. False when no curated event is open (e.g. the Pro live set). */
+  private refreshCuratedDetail_(): boolean {
+    const event = BREAKUP_EVENTS.find((e) => e.id === this.selectedEventId_);
+
+    if (!event) {
+      return false;
+    }
+
+    this.debrisResults_ = sortFragments(this.findDebrisForEvent_(event), this.sortKey_, this.sortDir_);
+    this.renderEventDetail_(event);
+    this.filterDebrisOnGlobe_();
+
+    return true;
   }
 
   private uiManagerFinal_(): void {

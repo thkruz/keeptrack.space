@@ -274,11 +274,12 @@ On `KeepTrackPlugin` (and `TopMenuPlugin`):
 These are available to community plugins but may change in a minor release. Pin a KeepTrack version if you depend on
 them.
 
-- `@keeptrack/plugin-api/rendering`: WebGL building blocks (`DepthManager`, `CustomMesh`, `BufferAttribute`,
-  `WebGlProgramHelper`, the line classes, celestial bodies, shaders and GLSL snippets) and the gl-matrix `mat4` and
-  `vec3` namespaces.
-  The celestial bodies are the extendable classes (`Asteroid`, `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`) and
-  `registerBodyProvider`, whose `build` returns one of them (`ProvidedBody`). The scene-graph base class
+- `@keeptrack/plugin-api/rendering`: line handles and the line classes the host draws (`SurfaceLine`, `SatToRefLine`,
+  `RefToRefLine`, `SensorToSatLine` and the other `instanceof` targets, `LineColors`), shaders and GLSL snippets. No
+  export gives a plugin a WebGL context, a mesh, a buffer or the line manager; the host draws only its own line classes
+  (`LineManager.add` refuses a subclass or a replaced `draw`). Built-in plugins that need real GL use the
+  `/internal` graphics-hook entries.
+  Celestial bodies are added with `registerPlanetSystem`, `registerDustField` and `registerBodyProvider`. The scene-graph base class
   (`CelestialBody`), `Earth` and `ColorSchemeManager` are not exported (2.0.0): use `CelestialBodyView`, the scene
   commands and `ColorSchemeService`. No export of any supported subpath reaches a manager or scene-graph class; the
   type-reach test in `scripts/plugin/__tests__/facade-type-reach.test.ts` fails the build if one does.
@@ -308,3 +309,15 @@ including a patch:
 ## Raw managers are first-party only (2.0)
 
 `CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager`, `UrlManager`, `adviceManagerInstance`, the thread managers (`WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager`) and the getters `getCatalogManager`, `getSensorManager`, `getGroupsManager`, `getInputManager` are exported from `@keeptrack/plugin-api/internal` only: importable, unsupported, no version promise. Plugins use the views and commands above.
+
+## Type closure plan
+
+The public declarations reach other host files, and each one is a file a host change can break for a plugin author. The
+ratchet is `scripts/plugin/__tests__/api-declaration-closure.allowlist.txt`: the list can only shrink, and a new file
+fails the test. Now: 602 files (43 facade, 259 `ootk`, 300 app) and three third-party packages (`gl-matrix`,
+`draggabilly`, `webgl-obj-loader`), down from 606 files and 307 app files before the drawing types left the public
+entry. Plan, in order of cost: (1) give `PluginEventMap` its own payload types for the camera, scene and dots events so
+the engine event map stops pulling `gl-matrix` in; (2) replace the `DraggableBox` and mesh-manager types in the facade
+with narrow views, which removes `draggabilly` and `webgl-obj-loader`; (3) replace the remaining celestial-body
+classes with `CelestialBodyView`. After each step regenerate the list with `UPDATE_API_CLOSURE=1` and keep the file
+count in this paragraph current.

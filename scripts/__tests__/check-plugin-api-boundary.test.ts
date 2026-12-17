@@ -107,6 +107,14 @@ describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () 
     ]);
   });
 
+  it('refuses the internal subpath in community plugin source even when a row lists it', () => {
+    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins-external/x/x.ts', symbols: ['setAccountApiKey'], reason: 'r' }] } });
+    const uses = [{ line: 1, symbols: ['setAccountApiKey'] }];
+
+    expect(checkInternalUses('src/plugins-external/x/x.ts', uses, allow).map((v: { spec: string }) => v.spec)).toEqual(['@keeptrack/plugin-api/internal { setAccountApiKey }']);
+    expect(checkInternalUses('src/plugins/a/a.ts', uses, new Map())).toHaveLength(1);
+  });
+
   it('allows internal symbols only as listed (file, symbol) pairs', () => {
     const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins/a/a.ts', symbols: ['setAccountApiKey'], reason: 'r' }] } });
     const uses = [{ line: 3, symbols: ['setAccountApiKey', 'ServiceLocator'] }];

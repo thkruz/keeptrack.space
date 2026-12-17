@@ -21,7 +21,7 @@ A plugin's files may import only:
 | `@keeptrack/plugin-api` | everything app-related (below) |
 | `@keeptrack/plugin-api/catalog` | the object catalog types, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration, GLSL snippets. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
 | `@keeptrack/plugin-api/testing` | unit tests only |

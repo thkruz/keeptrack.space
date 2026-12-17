@@ -1,7 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { exportNames, type FacadeSpecifier, FACADE_ENTRIES, publicProgram } from '../lib/api-surface';
-import { ALLOWED_SPECIFIER } from '../lib/import-policy';
+import { ALLOWED_SPECIFIER, TESTING_SPECIFIER } from '../lib/import-policy';
+
+/** Docs show the testing kit in test code, where the policy allows it. */
+const allowedInDocs = (specifier: string): boolean => ALLOWED_SPECIFIER.test(specifier) || specifier === TESTING_SPECIFIER;
 import { REPO_ROOT } from '../lib/paths';
 
 // The first call builds the TypeScript program, which is slow when the whole suite runs in parallel.
@@ -45,7 +48,7 @@ describe('documented import specifiers', () => {
     const specifiers = codeBlocks(md).flatMap(allSpecifiers);
 
     for (const specifier of specifiers) {
-      expect(ALLOWED_SPECIFIER.test(specifier), `${doc} shows an import of '${specifier}', which the policy rejects`).toBe(true);
+      expect(allowedInDocs(specifier), `${doc} shows an import of '${specifier}', which the policy rejects`).toBe(true);
     }
   });
 
@@ -70,7 +73,7 @@ describe('documented import specifiers', () => {
 
       expect(listed.length, `${doc}: import table not found`).toBeGreaterThanOrEqual(6);
       for (const specifier of listed) {
-        expect(ALLOWED_SPECIFIER.test(specifier), `${doc}: '${specifier}' is in the table of allowed imports but the policy rejects it`).toBe(true);
+        expect(allowedInDocs(specifier), `${doc}: '${specifier}' is in the table of allowed imports but the policy rejects it`).toBe(true);
       }
       // every allowed subpath is documented
       for (const sub of ['analysis', 'catalog', 'rendering', 'storage', 'testing']) {
@@ -101,7 +104,7 @@ describe('"Before and after" table of the migration guide', () => {
 
       // Form 1: `import { A, B } from 'spec'`
       for (const { specifier, names } of namedImports(v14)) {
-        expect(ALLOWED_SPECIFIER.test(specifier), `'${specifier}' in "${row}"`).toBe(true);
+        expect(allowedInDocs(specifier), `'${specifier}' in "${row}"`).toBe(true);
         if (FACADE_SPECIFIERS.has(specifier)) {
           const exported = exportNames(specifier as FacadeSpecifier);
 

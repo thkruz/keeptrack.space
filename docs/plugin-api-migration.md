@@ -95,16 +95,6 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
 | `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
-| `import { Mesh, CustomMesh, BufferAttribute, ShaderMaterial, DepthManager, WebGlProgramHelper } from '@keeptrack/plugin-api/rendering'` | Nothing public. A community plugin cannot create GL meshes, buffers, shaders or depth passes; draw with the line classes, `setFovCone` / `setFovFrustum` and the scene commands. Built-in plugins import them from `@keeptrack/plugin-api/internal` |
-| `mat4`, `vec3` from `@keeptrack/plugin-api/rendering` | Plain `[x, y, z]` tuples (`PluginVec3`, `PluginVec4`) in the API; do the maths with `ootk` or your own code |
-| `registerDotsShaderProvider`, `IDotsShaderProvider`, `DotsShaderProviderConfig` | Nothing public (first-party graphics hook) |
-| `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`, `Asteroid` classes; `EarthAtmosphereRenderHook`, `EarthCloudLayerHook`, `EarthSurfaceOverlay`, `SceneryTargetHook`, `PoliticalMap` | Nothing public (first-party graphics hooks). Register a moon system or a dust field with `registerPlanetSystem` / `registerDustField` |
-| `class MyLine extends Line`, `line.draw(gl, lineManager)`, `LineDrawContext` | Nothing. The host draws its own line classes only; a subclass or a `draw` override is refused by `LineManager.add`. Build lines with `SurfaceLine`, `SatToRefLine`, `RefToRefLine` and `LineService` |
-| `SatSelection` fields and `reset` / `init`; `Tooltips.reset` / `install` / `initTooltips` | Read-only views: `select`, `setSecondary` and the readers remain |
-| `WatchlistStore.attach` / `clear` / `load` / `persist` / `setEntries` / `reset` / `emit*`; `ScenarioWindow.attach` / `reset`; `AnalystSlotReservations.clear`; `DeepSpaceDesignators.reset` | Nothing public. The views keep `entries`, `add`, `remove` and `subscribe` style readers and commands |
-| `PersistenceManager.clear` / `attachAccountSyncProvider` / `detachAccountSyncProvider` / `initialize` / `resetInstance` | Nothing public. Use `createPluginStorage(configKey)` |
-| `SimulationCleaners.clearAll` / `reset` / `unregister`; `ShortcutOverrides.set` / `reset` / `resetAll`; `NotificationHistoryStore.clear` / `markAllRead` / `resetForTests` | Nothing public. The views keep `register`, `has`, `getActive`, `getAll`, `get`, `record`, `subscribe` and the counters |
-| `@keeptrack/plugin-api/testing` imported from a plugin source file | Import it from `__tests__/` and `*.test.ts` files only; the import policy rejects it elsewhere |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
@@ -125,6 +115,23 @@ identically. You can keep using them in v14; plan to move off them before v15. W
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
+
+## Drawing and administration, narrowed in 2.0
+
+The rows below are checked by hand and by the surface snapshot, not by the removed-API table test: the names also exist on first-party `/internal` classes.
+
+| Before | Now |
+| --- | --- |
+| `import { Mesh, CustomMesh, BufferAttribute, ShaderMaterial, DepthManager, WebGlProgramHelper } from '@keeptrack/plugin-api/rendering'` | Nothing public. A community plugin cannot create GL meshes, buffers, shaders or depth passes; draw with the line classes, `setFovCone` / `setFovFrustum` and the scene commands. Built-in plugins import them from `@keeptrack/plugin-api/internal` |
+| `mat4`, `vec3` from `@keeptrack/plugin-api/rendering` | Plain `[x, y, z]` tuples (`PluginVec3`, `PluginVec4`) in the API; do the maths with `ootk` or your own code |
+| `registerDotsShaderProvider`, `IDotsShaderProvider`, `DotsShaderProviderConfig` | Nothing public (first-party graphics hook) |
+| `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`, `Asteroid` classes; `EarthAtmosphereRenderHook`, `EarthCloudLayerHook`, `EarthSurfaceOverlay`, `SceneryTargetHook`, `PoliticalMap` | Nothing public (first-party graphics hooks). Register a moon system or a dust field with `registerPlanetSystem` / `registerDustField` |
+| `class MyLine extends Line`, `line.draw(gl, lineManager)`, `LineDrawContext` | Nothing. The host draws its own line classes only; a subclass or a `draw` override is refused by `LineManager.add`. Build lines with `SurfaceLine`, `SatToRefLine`, `RefToRefLine` and `LineService` |
+| `SatSelection` fields and `reset` / `init`; `Tooltips.reset` / `install` / `initTooltips` | Read-only views: `select`, `setSecondary` and the readers remain |
+| `WatchlistStore.attach` / `clear` / `load` / `persist` / `setEntries` / `reset` / `emit*`; `ScenarioWindow.attach` / `reset`; `AnalystSlotReservations.clear`; `DeepSpaceDesignators.reset` | Nothing public. The views keep `entries`, `add`, `remove` and `subscribe` style readers and commands |
+| `PersistenceManager.clear` / `attachAccountSyncProvider` / `detachAccountSyncProvider` / `initialize` / `resetInstance` | Nothing public. Use `createPluginStorage(configKey)` |
+| `SimulationCleaners.clearAll` / `reset` / `unregister`; `ShortcutOverrides.set` / `reset` / `resetAll`; `NotificationHistoryStore.clear` / `markAllRead` / `resetForTests` | Nothing public. The views keep `register`, `has`, `getActive`, `getAll`, `get`, `record`, `subscribe` and the counters |
+| `@keeptrack/plugin-api/testing` imported from a plugin source file | Import it from `__tests__/` and `*.test.ts` files only; the import policy rejects it elsewhere |
 
 ## Settings, camera and time are read-only
 

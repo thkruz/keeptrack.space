@@ -14,12 +14,12 @@ const ALLOWED = [
   '@keeptrack/plugin-api/catalog',
   '@keeptrack/plugin-api/rendering',
   '@keeptrack/plugin-api/storage',
-  '@keeptrack/plugin-api/testing',
   '@keeptrack/plugin-api/worker',
   'ootk',
   'vitest',
 ];
 const DENIED = [
+  '@keeptrack/plugin-api/testing', // test files only: index.ts here is a source file
   '@keeptrack/plugin-api/internal',
   '@keeptrack/plugin-api/other',
   '@keeptrack/plugin-api-evil',

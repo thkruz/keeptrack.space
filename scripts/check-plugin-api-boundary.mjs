@@ -234,10 +234,12 @@ export function extractInternalImports(source) {
 export function checkInternalUses(file, uses, allow) {
   const listed = allow.get(file) ?? new Map();
   const violations = [];
+  // Community plugin source never uses the internal subpath, even when a row lists it.
+  const community = file.startsWith('src/plugins-external/');
 
   for (const { line, symbols } of uses) {
     for (const sym of symbols) {
-      if (!listed.has(sym)) {
+      if (community || !listed.has(sym)) {
         violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'internal-not-listed' });
       }
     }

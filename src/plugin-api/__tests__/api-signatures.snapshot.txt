@@ -950,6 +950,7 @@
 @keeptrack/plugin-api ICommandPaletteCommand.isAvailable :: () => boolean
 @keeptrack/plugin-api ICommandPaletteCommand.keywords :: Array<string>
 @keeptrack/plugin-api ICommandPaletteCommand.label :: string
+@keeptrack/plugin-api ICommandPaletteCommand.runsSignedOut :: boolean
 @keeptrack/plugin-api ICommandPaletteCommand.shortcutHint :: string
 @keeptrack/plugin-api IContextMenuCapable :: interface
 @keeptrack/plugin-api IContextMenuCapable.getContextMenuConfig :: () => IContextMenuConfig
@@ -1068,6 +1069,7 @@
 @keeptrack/plugin-api ISettingsContribution :: interface
 @keeptrack/plugin-api ISettingsContribution.controls :: Array<ISettingControl>
 @keeptrack/plugin-api ISettingsContribution.order :: number
+@keeptrack/plugin-api ISettingsContribution.runsSignedOut :: boolean
 @keeptrack/plugin-api ISettingsContribution.sectionId :: string
 @keeptrack/plugin-api ISettingsContribution.sectionLabel :: string
 @keeptrack/plugin-api ISettingsContribution.target :: SettingsMenuTarget
@@ -4046,7 +4048,7 @@
 @keeptrack/plugin-api/catalog WatchlistStoreView.serialize :: () => string
 @keeptrack/plugin-api/catalog WatchlistStoreView.serializeEntries :: () => string
 @keeptrack/plugin-api/catalog WatchlistStoreView.set :: (ids: number[], isSkipSearch?: boolean) => void
-@keeptrack/plugin-api/catalog apiFetch :: value (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+@keeptrack/plugin-api/catalog apiFetch :: value (input: RequestInfo | URL, init?: RequestInit, options?: { warnOnUnauthorized?: boolean; }) => Promise<Response>
 @keeptrack/plugin-api/catalog buildCountryCodeGroups :: value () => { label: string; codes: string[]; }[]
 @keeptrack/plugin-api/catalog buildCustomSensorParams :: value (values: CustomSensorFormValues, objNameSuffix: string) => DetailedSensorParams
 @keeptrack/plugin-api/catalog buildCustomSensorStore :: value (primary: CustomSensorSource | null | undefined, secondaries: CustomSensorSource[]) => CustomSensorStore

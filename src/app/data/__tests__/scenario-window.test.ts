@@ -26,11 +26,11 @@ describe('ScenarioWindow', () => {
 
     win.attach(defaults());
     expect(win.update({ startTime: new Date(0), endTime: new Date(1000) })).toBe(true);
-    expect(emit).toHaveBeenCalledWith(EventBusEvent.scenarioBoundsChanged, expect.anything());
+    expect(emit).toHaveBeenCalledWith(EventBusEvent.scenarioBoundsChanged);
     emit.mockClear();
     expect(win.update({ name: 'other' })).toBe(true);
-    expect(emit).not.toHaveBeenCalledWith(EventBusEvent.scenarioBoundsChanged, expect.anything());
-    expect(emit).toHaveBeenCalledWith(EventBusEvent.scenarioUpdated, expect.anything());
+    expect(emit).not.toHaveBeenCalledWith(EventBusEvent.scenarioBoundsChanged);
+    expect(emit).toHaveBeenCalledWith(EventBusEvent.scenarioUpdated);
     emit.mockRestore();
   });
 

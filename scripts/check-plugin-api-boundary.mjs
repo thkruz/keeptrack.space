@@ -36,7 +36,13 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
  * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these as `kind`; an entry with a
  * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
  */
-export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-slot', 'qa-harness']);
+export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control']);
+
+/**
+ * `host-control`: first-party debug, performance-counter and login-gate switches that change host behaviour for every plugin.
+ * A closed symbol list: a pair of this kind may name only these.
+ */
+export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate']);
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
 export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'getAccountIdentity', 'setAccountIdentityReader', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
@@ -125,6 +131,8 @@ export function validateExceptions(config) {
       need(label, e);
       if (kind === 'firstParty' && !INTERNAL_PAIR_KINDS.includes(e.kind)) {
         problems.push(`${label} needs a "kind" from ${INTERNAL_PAIR_KINDS.join(', ')} (got ${JSON.stringify(e.kind ?? null)})`);
+      } else if (e.kind === 'host-control' && Array.isArray(e.symbols) && e.symbols.some((x) => !HOST_CONTROL_SYMBOLS.includes(x))) {
+        problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ')}`);
       } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
         problems.push(`${label}: kind pro-shared is only for files in the Pro shared folder`);
       }

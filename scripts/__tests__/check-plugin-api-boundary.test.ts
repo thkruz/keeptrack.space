@@ -262,7 +262,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-slot, qa-harness');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-control');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -274,10 +274,22 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain(`src/plugins/foo/bad.ts:1 @keeptrack/plugin-api { ${name} } (host-only-public-import)`);
   });
 
+  it('fails a planted host-control pair that names a symbol outside the closed list', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind: 'host-control', symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate');
+  });
+
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-slot', 'qa-harness'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

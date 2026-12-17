@@ -151,7 +151,7 @@
       },
       {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
-        "kind": "host-slot",
+        "kind": "host-control",
         "symbols": [
           "setDebugMobilePicking",
           "setDebugPickingOverlay"
@@ -243,7 +243,7 @@
       },
       {
         "file": "src/plugins-pro/qa-state/qa-state.ts",
-        "kind": "qa-harness",
+        "kind": "composition-root",
         "symbols": [
           "currentKeepTrack"
         ],
@@ -406,15 +406,15 @@
       },
       {
         "file": "src/plugins-pro/find-sat/saved-search-store.ts",
-        "kind": "host-slot",
+        "kind": "account-host",
         "symbols": [
           "HostEventBus"
         ],
-        "reason": "First-party host notification: this plugin raises remote-settings events on the host bus; the public bus rejects them."
+        "reason": "First-party account host: after an account sync applies this plugin's saved searches it raises the host-only remote-settings event so the other account-synced features reload; the public bus rejects it."
       },
       {
         "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
-        "kind": "host-slot",
+        "kind": "host-control",
         "symbols": [
           "enforceLoginGatesAfterNextUpdate"
         ],
@@ -650,85 +650,12 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/access-timeline/access-timeline.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises updateDateTime on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins-pro/watchlist/watchlist.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises onWatchlistUpdated on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/colors-menu/colors-menu.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/create-sat/create-sat.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/missile/missile-manager.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/settings-menu/settings-menu-controls.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/settings-menu/settings-menu.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins/time-slider/time-slider.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises updateDateTime on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
         "file": "src/plugins/watchlist/watchlist.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
-          "HostEventBus",
           "WatchlistStore"
         ],
-        "reason": "First-party host notification: this plugin raises onWatchlistUpdated on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+        "reason": "First-party store owner: the watchlist plugin is the one delegate of the host watchlist store (it attaches itself, persists, and raises the added, removed and updated events). Other plugins use the public watchlist view and the watchlist capability."
       },
       {
         "file": "src/plugins-pro/covariance/covariance.ts",
@@ -1022,7 +949,7 @@
       },
       {
         "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
-        "kind": "host-slot",
+        "kind": "host-control",
         "symbols": [
           "resetFrameTimeHistory"
         ],

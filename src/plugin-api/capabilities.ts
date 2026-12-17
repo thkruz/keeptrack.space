@@ -668,6 +668,19 @@ const loginPromptCommands_ = (plugin: KeepTrackPlugin, commands: readonly IComma
       ...(typeof command.category === 'string' ? { category: command.category } : {}),
       ...(typeof command.description === 'string' ? { description: command.description } : {}),
       ...(Array.isArray(command.keywords) ? { keywords: Object.freeze(command.keywords.map(String)) as string[] } : {}),
+      // The plugin's own availability check still decides whether the row is listed (a row such as "Clear All" hides
+      // until there is something to clear); a throwing check hides the row. It only reads state, never acts.
+      ...(typeof command.isAvailable === 'function'
+        ? {
+            isAvailable: () => {
+              try {
+                return command.isAvailable!() === true;
+              } catch {
+                return false;
+              }
+            },
+          }
+        : {}),
       callback:
         command.runsSignedOut === true && !isCommunityPlugin(plugin)
           ? command.callback

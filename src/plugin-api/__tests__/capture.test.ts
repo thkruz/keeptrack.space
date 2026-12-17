@@ -45,6 +45,20 @@ describe('prepareMainViewCapture', () => {
     expect(emit.mock.calls.filter((c) => c[0] === EventBusEvent.captureEnd)).toHaveLength(1);
   });
 
+  it('hides the line overlay for the capture and puts the lines back, with any drawn meanwhile', () => {
+    const lines: object[] = [{ id: 1 }, { id: 2 }];
+    const manager = { lines, clear: vi.fn(() => lines.splice(0)), add: vi.fn((l: object) => lines.push(l)) };
+
+    vi.spyOn(ServiceLocator, 'getLineManager').mockReturnValue(manager as never);
+    const capture = prepareMainViewCapture();
+
+    capture.begin({ width: 100, height: 50 });
+    expect(lines).toHaveLength(0);
+    lines.push({ id: 3 });
+    capture.dispose();
+    expect(lines.map((l) => (l as { id: number }).id)).toEqual([1, 2, 3]);
+  });
+
   it('rejects a bad size and a second begin', () => {
     const capture = prepareMainViewCapture();
 

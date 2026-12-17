@@ -14,8 +14,11 @@ const HANDLE_FIELD = /^\S+ (\w*Line|Line)\.(isGarbage|referenceFrame|isCameraAnc
 
 const ALLOWED: Record<string, string> = {
   'AccountSyncProvider.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
+  'CameraModeDefinition.clearsInViewOrbits':
+    "Data field: a declaration on the plugin's own camera mode; the host drops the in-view orbit paths when that mode is entered. It is not a command.",
   'CameraModeOverrides.clearColor': "Data field: the clear colour of the plugin's own camera mode.",
   'CameraRegistration.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
+  'OwnedLines.clear': "Scoped to the caller: removes only the lines this plugin's own set recorded, never another plugin's or the host's.",
   'ChipList.clear': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
   'ChipList.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'ColorPick.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',

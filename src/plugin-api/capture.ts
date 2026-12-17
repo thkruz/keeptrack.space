@@ -93,7 +93,7 @@ export function prepareMainViewCapture(): MainViewCapture {
       // The capture frames show no line overlay. The host keeps the lines, so they are back when the capture ends.
       const lineManager = ServiceLocator.getLineManager();
 
-      if (lineManager && lineManager.lines.length > 0) {
+      if (lineManager?.lines && lineManager.lines.length > 0) {
         hiddenLines = [...lineManager.lines];
         lineManager.clear();
       }
@@ -118,7 +118,7 @@ export function prepareMainViewCapture(): MainViewCapture {
       const lineManager = ServiceLocator.getLineManager();
 
       if (wasCapturing && lineManager && hiddenLines.length > 0) {
-        const drawnMeanwhile = [...lineManager.lines];
+        const drawnMeanwhile = [...(lineManager.lines ?? [])];
 
         lineManager.clear();
         for (const line of [...hiddenLines, ...drawnMeanwhile]) {

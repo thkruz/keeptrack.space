@@ -3,6 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import type { BreakupRunResult } from '@app/plugins/breakup/breakup-runner';
+import { ANALYST_START_ID } from '@keeptrack/plugin-api';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -31,7 +32,7 @@ describe('Breakup submit helpers', () => {
 
       expect(Breakup['reportRunFailure_'](result({ createdIds: [], error: 'invalidSlotRange' }), 5)).toBe(true);
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0][0]).toContain(String(CatalogManager.ANALYST_START_ID));
+      expect(warn.mock.calls[0][0]).toContain(String(ANALYST_START_ID));
     });
 
     it('stops with a generic warning when nothing was created', () => {

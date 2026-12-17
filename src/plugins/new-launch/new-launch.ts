@@ -9,6 +9,7 @@ import {
   GetSatType,
   GroupedPicker,
   getEl,
+  getNextAnalystSlot,
   getTleEpochFields,
   hideLoading,
   html,
@@ -20,8 +21,10 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  replaceCatalogObject,
   SatSelection,
   SoundNames,
+  seedCatalogPositions,
   showLoadingSticky,
   stopCameraAutoPan,
   ToastMsgType,
@@ -30,6 +33,7 @@ import {
 import type { PositionCruncherOutgoingMsg } from '@keeptrack/plugin-api/analysis';
 import { SatMath, waitForCruncher } from '@keeptrack/plugin-api/analysis';
 import { LaunchSite, launchSites } from '@keeptrack/plugin-api/catalog';
+import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import {
   BaseObject,
   calcGmst,
@@ -52,9 +56,9 @@ import {
   TleLine1,
   TleLine2,
   // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-} from '@ootk/src/main';
-import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
+} from 'ootk';
 import './new-launch.css';
+import { getCatalog, sendSatEdit } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -117,7 +121,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
       return;
     }
 
-    const sat = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
+    const sat = getCatalog().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     // Validate satellite before changing DOM
     if (!(sat instanceof Satellite) || !sat.sccNum || !sat.inclination || isNaN(sat.inclination)) {
@@ -352,7 +356,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
    */
   protected resolveMatchTarget_(): Satellite | null {
     const sccNum = (getEl('nl-scc') as HTMLInputElement | null)?.value.trim() ?? '';
-    const sat = sccNum ? keepTrackApi.getCatalogManager().sccNum2Sat(sccNum) : null;
+    const sat = sccNum ? getCatalog().sccNum2Sat(sccNum) : null;
 
     if (!sat) {
       keepTrackApi.getUiManager().toast(t7e('plugins.NewLaunch.errorMsgs.windowNoTarget' as T7eKey), ToastMsgType.caution);
@@ -364,7 +368,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
   /** The launch site coordinates for the window search. Pro overrides for custom locations. */
   protected resolveLaunchSiteLatLon_(): { lat: Degrees; lon: Degrees } | null {
     const facility = (getEl('nl-facility') as HTMLInputElement | null)?.value ?? '';
-    const site = keepTrackApi.getCatalogManager().launchSites[facility];
+    const site = getCatalog().launchSites[facility];
 
     if (!site) {
       return null;
@@ -523,7 +527,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
   }
   submitCallback: () => void = () => {
     const sccNum = (<HTMLInputElement>getEl('nl-scc')).value.trim();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     // sccNum2Sat accepts the string form directly; parseInt would drop alpha-5/extended.
     const inputSat = catalogManagerInstance.sccNum2Sat(sccNum)!;
 
@@ -544,12 +548,11 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
     }
     this.isDoingCalculations_ = true;
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const uiManagerInstance = keepTrackApi.getUiManager();
 
     showLoadingSticky();
 
-    const nominalSat = catalogManagerInstance.getNextAvailableAnalystSat();
+    const nominalSat = getNextAnalystSlot();
 
     if (!nominalSat) {
       uiManagerInstance.toast(t7e('plugins.NewLaunch.errorMsgs.noMoreNominalSatellites' as T7eKey), ToastMsgType.critical);
@@ -583,7 +586,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
   protected launchFromSite_(sat: Satellite, id: number): void {
     const eMsg = (key: string) => t7e(`plugins.NewLaunch.errorMsgs.${key}` as T7eKey);
     const timeManagerInstance = keepTrackApi.getTimeManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const uiManagerInstance = keepTrackApi.getUiManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
@@ -673,11 +676,9 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
   }
 
   private waitForLaunchCruncher_(sat: Satellite, eMsg: (key: string) => string): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const uiManagerInstance = keepTrackApi.getUiManager();
 
     waitForCruncher({
-      cruncher: catalogManagerInstance.satCruncherThread?.worker as Worker,
       cb: () => {
         this.isDoingCalculations_ = false;
         hideLoading();
@@ -714,7 +715,6 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
     eMsg: (key: string) => string
   ): void {
     const { tle1, tle2, launchFac, upOrDown, simulationTimeObj } = launch;
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const uiManagerInstance = keepTrackApi.getUiManager();
 
     if (SatMath.altitudeCheck(sat.satrec, simulationTimeObj) > 1) {
@@ -727,14 +727,14 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
         name: sat.name,
       };
 
-      catalogManagerInstance.satCruncherThread.sendSatEdit(id, tle1, tle2, true);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+      sendSatEdit(id, tle1, tle2, true);
+      this.scope_.reportAction({ satId: id });
 
       const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
       if (id) {
         orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
-        catalogManagerInstance.seedDotPosition(id);
+        seedCatalogPositions([id]);
       }
     } else {
       uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
@@ -803,7 +803,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
 
   /** Disabled with a selection that is neither a satellite nor a launch site: say what to select. */
   getDisabledReason(): string | null {
-    const obj = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY);
+    const obj = getCatalog().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY);
 
     if (obj && !obj.isSatellite() && obj.type !== SpaceObjectType.LAUNCH_SITE) {
       return t7e('pluginDrawer.reasonSelectSatelliteOrLaunchSite');
@@ -1023,10 +1023,8 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
 
     newSat.active = true;
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-
     // Add to catalog
-    catalogManagerInstance.objectCache[id] = newSat;
+    replaceCatalogObject(id, newSat, { sync: false });
 
     // Update orbit buffer
     try {

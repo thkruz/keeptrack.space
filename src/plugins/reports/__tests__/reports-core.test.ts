@@ -17,8 +17,8 @@ import {
   ReportPass,
   wrapReportText,
 } from '@app/plugins/reports/reports-core';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 
 const generatedAt = new Date('2022-01-01T00:00:00Z');
 const startTime = new Date('2022-01-01T00:00:00Z');

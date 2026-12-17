@@ -13,9 +13,9 @@ import {
   MenuMode,
   overrideFromEvent,
   type RegisteredShortcut,
-  ShortcutOverrides,
   t7e,
 } from '@keeptrack/plugin-api';
+import { ShortcutOverrides } from '@keeptrack/plugin-api/internal';
 import keyboardPng from '@public/img/icons/key-visualizer.png';
 import './shortcut-editor.css';
 

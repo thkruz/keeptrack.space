@@ -5,6 +5,8 @@ import { Satellite, Sun } from 'ootk';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['time-slider-container', 'time-slider-container-slider', 'time-slider-bands'];
+
   readonly id = 'TimeSlider';
   dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
   optionalDependencies_ = [];
@@ -286,10 +288,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
+    // jumpToTime moves the clock and raises updateDateTime itself
     jumpToTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
   }
 
   private sliderWithBounds(value: number) {
@@ -303,10 +303,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
+    // jumpToTime moves the clock and raises updateDateTime itself
     jumpToTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
   }
 
   updateSliderPosition() {
@@ -384,7 +382,7 @@ export class TimeSlider extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     TimeSlider: TimeSlider;
   }

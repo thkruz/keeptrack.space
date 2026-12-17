@@ -18,7 +18,7 @@
  * which is the cadence the position cruncher assumes (index -> seconds).
  */
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Degrees, Kilometers } from '@ootk/src/main';
+import { Degrees, Kilometers } from 'ootk';
 import { MissileTrajectory } from './missile-types';
 
 const EARTH_RADIUS_KM = 6371;

@@ -10,7 +10,6 @@ import {
   type ISideMenuConfig,
   initSideMenuTabs,
   KeepTrackPlugin,
-  keepTrackApi,
   MenuMode,
   OfflineIconBehavior,
   SatSelection,
@@ -46,11 +45,12 @@ import {
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { i18next } from '@keeptrack/plugin-api';
+import { getLanguage } from '@keeptrack/plugin-api';
 import { getHostLabel, getStationModule } from '@keeptrack/plugin-api/catalog';
 import firePng from './fire.png';
 import { MostTrackedData, MostTrackedEntry, parseMostTrackedResponse, relativePopularity } from './most-tracked-data';
 import './most-tracked.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 const TABS_ID = 'most-tracked-tabs';
 
@@ -417,7 +417,7 @@ export class MostTracked extends KeepTrackPlugin {
       return windowText;
     }
 
-    return `${windowText} · ${tr('status.updated', { time: formatListAge(generatedAt, Date.now(), i18next.language) })}`;
+    return `${windowText} · ${tr('status.updated', { time: formatListAge(generatedAt, Date.now(), getLanguage()) })}`;
   }
 
   private renderLists_(): void {
@@ -452,7 +452,7 @@ export class MostTracked extends KeepTrackPlugin {
    */
   private buildRow_(entry: MostTrackedEntry, maxCount: number): HTMLLIElement {
     const id = MostTracked.findObjectId_(entry.norad);
-    const name = id === null ? null : keepTrackApi.getCatalogManager().getObject(id)?.name;
+    const name = id === null ? null : getCatalog().getObject(id)?.name;
     const item = document.createElement('li');
     const row = document.createElement('button');
 
@@ -488,7 +488,7 @@ export class MostTracked extends KeepTrackPlugin {
     const count = document.createElement('span');
 
     count.className = 'most-tracked-count';
-    count.textContent = entry.count.toLocaleString(i18next.language);
+    count.textContent = entry.count.toLocaleString(getLanguage());
     // Also the accessible name of the cell, so screen readers hear "Selections: 9 · People: 3", not just "9".
     count.setAttribute('aria-label', MostTracked.countDetail_(entry));
 
@@ -544,9 +544,9 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** "Selections: 9 · People: 3" (people omitted when the server did not send users). Plural-free in every locale. */
   private static countDetail_(entry: MostTrackedEntry): string {
-    const selections = tr('selections', { value: entry.count.toLocaleString(i18next.language) });
+    const selections = tr('selections', { value: entry.count.toLocaleString(getLanguage()) });
 
-    return entry.users === null ? selections : `${selections} · ${tr('people', { value: entry.users.toLocaleString(i18next.language) })}`;
+    return entry.users === null ? selections : `${selections} · ${tr('people', { value: entry.users.toLocaleString(getLanguage()) })}`;
   }
 
   // =========================================================================
@@ -555,7 +555,7 @@ export class MostTracked extends KeepTrackPlugin {
 
   /** Catalog index of the loaded object with this NORAD, or null when it is not loaded. */
   private static findObjectId_(norad: string): number | null {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const id = catalogManager.sccNum2Id(norad, false);
 
     if (id === null || !catalogManager.getObject(id)) {
@@ -573,6 +573,6 @@ export class MostTracked extends KeepTrackPlugin {
     }
 
     SatSelection.getInstance().select(id);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+    this.scope_.reportAction({ satId: id });
   }
 }

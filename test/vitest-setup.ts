@@ -1,8 +1,18 @@
 import 'webgl-mock';
 
 import { bindEngineSettings, type EngineSettings } from '@app/engine/core/engine-settings';
+import { alwaysEnabledConfigKeys } from '@app/plugins/plugin-manifest';
+import { defaultPlugins } from '@app/settings/default-plugins';
+import { registerPluginSettings } from '@app/settings/plugin-settings-registry';
 import { settingsManager } from '@app/settings/settings';
+import { setUnregisteredPluginsFirstPartyForTests } from '@app/engine/plugins/plugin-access';
 import { vi } from 'vitest';
+
+// Unit tests build plugin classes by hand; the origin tests (hostile-*) switch this off.
+setUnregisteredPluginsFirstPartyForTests(true);
+
+// The test composition root: register the plugin defaults the way src/keeptrack.ts does before settings init.
+registerPluginSettings({ defaults: defaultPlugins, alwaysEnabled: alwaysEnabledConfigKeys() });
 
 // This allows consistent testing in the CI environment
 // eslint-disable-next-line no-process-env
@@ -99,14 +109,17 @@ global.fetch = vi.fn(() =>
 ) as unknown as typeof fetch;
 
 // Mock Worker for web worker tests
-global.Worker = vi.fn().mockImplementation(() => ({
-  postMessage: vi.fn(),
-  terminate: vi.fn(),
-  addEventListener: vi.fn(),
-  removeEventListener: vi.fn(),
-  onmessage: null,
-  onerror: null,
-})) as unknown as typeof Worker;
+// A function implementation so `new Worker(...)` constructs (the public worker host calls it).
+global.Worker = vi.fn().mockImplementation(function MockWorker() {
+  return {
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    onmessage: null,
+    onerror: null,
+  };
+}) as unknown as typeof Worker;
 
 /*
  * global.document.canvas = new HTMLCanvasElement(1920, 1080);
@@ -173,6 +186,22 @@ vi.mock('echarts', () => {
 });
 
 vi.mock('echarts-gl', () => ({}));
+
+/*
+ * file-saver is mocked here, once, for every test file. The standard-env import below
+ * loads the app graph (keeptrack -> keepTrackApi -> engine saveVariable) before any test
+ * file runs, so engine and facade modules bind file-saver at setup time; a test file's own
+ * vi.mock('file-saver') only reaches modules imported after it. One shared mock means a
+ * test that imports `saveAs` from 'file-saver' asserts on the instance the engine calls.
+ */
+vi.mock('file-saver', () => {
+  // Same shape as the real UMD module: the default export is saveAs and carries itself as `.saveAs`.
+  const saveAs = Object.assign(vi.fn(), {} as { saveAs?: unknown });
+
+  saveAs.saveAs = saveAs;
+
+  return { __esModule: true, default: saveAs, saveAs };
+});
 
 // Mock xlsx to prevent tests from writing real files to disk (e.g. channel-info.xlsx)
 vi.mock('@e965/xlsx', () => {

@@ -14,14 +14,14 @@ describe('SettingsMenuPlugin remote settings applied', () => {
   let orbitManager: {
     drawOrbitsSettingChanged: ReturnType<typeof vi.fn>;
     updateOrbitType: ReturnType<typeof vi.fn>;
-    orbitThreadMgr: { sendSettingsUpdate: ReturnType<typeof vi.fn> };
+    setEcfOrbitCount: ReturnType<typeof vi.fn>;
   };
   let renderAll: ReturnType<typeof vi.spyOn>;
   let getItem: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     setupStandardEnvironment();
-    orbitManager = { drawOrbitsSettingChanged: vi.fn(), updateOrbitType: vi.fn(), orbitThreadMgr: { sendSettingsUpdate: vi.fn() } };
+    orbitManager = { drawOrbitsSettingChanged: vi.fn(), updateOrbitType: vi.fn(), setEcfOrbitCount: vi.fn() };
     vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue(orbitManager as Any);
     getItem = vi.fn((key: string) => `value-${key}`);
     vi.spyOn(PersistenceManager, 'getInstance').mockReturnValue({ getItem } as Any);
@@ -38,10 +38,10 @@ describe('SettingsMenuPlugin remote settings applied', () => {
       expect(SMP.orbitUpdateForKey_(StorageKey.SETTINGS_DRAW_ORBITS)).toBe('redraw');
       expect(SMP.orbitUpdateForKey_(StorageKey.SETTINGS_DRAW_TRAILING_ORBITS)).toBe('orbitType');
       expect(SMP.orbitUpdateForKey_(StorageKey.SETTINGS_DRAW_ECF)).toBe('orbitType');
-      expect(orbitManager.orbitThreadMgr.sendSettingsUpdate).not.toHaveBeenCalled();
+      expect(orbitManager.setEcfOrbitCount).not.toHaveBeenCalled();
       expect(SMP.orbitUpdateForKey_(StorageKey.SETTINGS_ECF_ORBIT_COUNT)).toBe('orbitType');
-      expect(orbitManager.orbitThreadMgr.sendSettingsUpdate).toHaveBeenCalledTimes(1);
-      expect(orbitManager.orbitThreadMgr.sendSettingsUpdate).toHaveBeenCalledWith(settingsManager.numberOfEcfOrbitsToDraw);
+      expect(orbitManager.setEcfOrbitCount).toHaveBeenCalledTimes(1);
+      expect(orbitManager.setEcfOrbitCount).toHaveBeenCalledWith(settingsManager.numberOfEcfOrbitsToDraw);
       expect(SMP.orbitUpdateForKey_(StorageKey.SETTINGS_DRAW_MILKY_WAY)).toBe('none');
     });
   });
@@ -61,7 +61,7 @@ describe('SettingsMenuPlugin remote settings applied', () => {
 
       expect(orbitManager.updateOrbitType).toHaveBeenCalledTimes(1);
       expect(orbitManager.drawOrbitsSettingChanged).not.toHaveBeenCalled();
-      expect(orbitManager.orbitThreadMgr.sendSettingsUpdate).toHaveBeenCalledTimes(1);
+      expect(orbitManager.setEcfOrbitCount).toHaveBeenCalledTimes(1);
     });
 
     it('skips keys the URL overrode and keys the table refuses, and does not re-render when nothing applied', () => {

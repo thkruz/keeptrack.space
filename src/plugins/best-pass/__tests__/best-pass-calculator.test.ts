@@ -2,8 +2,8 @@ import { BestPassDeps, emptyPassRow, findPassesForSat, normalizePassRows, PassRa
 import { lookanglesRow } from '@app/engine/core/interfaces';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { REPORT_PASS_DETECT_STEP_SEC } from '@app/plugins/reports/reports-core';
-import { Degrees, ElevationMask, Kilometers, SatelliteRecord, SpaceObjectType } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { Degrees, ElevationMask, Kilometers, SatelliteRecord, SpaceObjectType } from 'ootk';
 
 const BASE_MS = Date.UTC(2025, 0, 1, 0, 0, 0);
 

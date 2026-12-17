@@ -19,10 +19,11 @@ import {
   MenuMode,
   readPositiveNumberInput,
   SoundNames,
+  selectSensor,
   t7e,
 } from '@keeptrack/plugin-api';
 import { RADIUS_OF_EARTH, SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
-import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone, SensorManager } from '@keeptrack/plugin-api/catalog';
+import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
@@ -46,6 +47,7 @@ import {
 } from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
 import './sensor-timeline.css';
+import { getSensors, updateSensorUiStyling } from '@keeptrack/plugin-api';
 
 interface Pass {
   start: Date;
@@ -136,24 +138,23 @@ export class SensorTimeline extends KeepTrackPlugin {
   constructor() {
     super();
 
-    this.allSensorLists_ = keepTrackApi
-      .getSensorManager()
+    this.allSensorLists_ = getSensors()
       .getSensorList('ssn')
       .concat(
-        keepTrackApi.getSensorManager().getSensorList('mw'),
-        keepTrackApi.getSensorManager().getSensorList('md'),
-        keepTrackApi.getSensorManager().getSensorList('OWL-Net'),
-        keepTrackApi.getSensorManager().getSensorList('leolabs'),
-        keepTrackApi.getSensorManager().getSensorList('esoc'),
-        keepTrackApi.getSensorManager().getSensorList('rus'),
-        keepTrackApi.getSensorManager().getSensorList('prc'),
-        keepTrackApi.getSensorManager().getSensorList('other')
+        getSensors().getSensorList('mw'),
+        getSensors().getSensorList('md'),
+        getSensors().getSensorList('OWL-Net'),
+        getSensors().getSensorList('leolabs'),
+        getSensors().getSensorList('esoc'),
+        getSensors().getSensorList('rus'),
+        getSensors().getSensorList('prc'),
+        getSensors().getSensorList('other')
       );
 
     // remove duplicates in sensorList
     this.allSensorLists_ = this.allSensorLists_.filter((sensor, index, self) => index === self.findIndex((t) => t.uiName === sensor.uiName));
 
-    this.enabledSensors_ = this.allSensorLists_.filter((s) => keepTrackApi.getSensorManager().getSensorList('mw').includes(s));
+    this.enabledSensors_ = this.allSensorLists_.filter((s) => getSensors().getSensorList('mw').includes(s));
   }
 
   menuMode: MenuMode[] = [MenuMode.DISPLAY, MenuMode.ALL];
@@ -508,7 +509,7 @@ export class SensorTimeline extends KeepTrackPlugin {
   private emitActionUsed_(): void {
     const satId = FocusTarget.getInstance().primaryId;
     // Prefer the user's chosen sensor when it is enabled in the timeline
-    const current = keepTrackApi.getSensorManager().getSensor();
+    const current = getSensors().getSensor();
     const shown = this.enabledSensors_.find((s) => s.objName === current?.objName) ?? this.enabledSensors_[0];
     const sensorId = shown?.objName ?? shown?.name;
     const key = `${satId}|${this.enabledSensors_.map((s) => s.objName).join(',')}`;
@@ -517,7 +518,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, sensorId ? { satId, sensorId } : { satId });
+    this.scope_.reportAction(sensorId ? { satId, sensorId } : { satId });
   }
 
   private async calculatePasses_(): Promise<Passes[][]> {
@@ -621,7 +622,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       return;
     }
 
-    SensorManager.updateSensorUiStyling([sensor]);
+    updateSensorUiStyling([sensor]);
 
     this.scanSensorWindow_(sensor, satellite, startDate, endDate, weatherReport, observable, inFov, night, clear);
 
@@ -798,7 +799,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
   /**
    * True when the Sun is below the site's horizon (its centre more than its own radius, about 0.27 deg, below it).
-   * Delegates to SatMath.isGroundSiteInNight, the shared ground-site test used by Look Angles and SensorManager.
+   * Delegates to SatMath.isGroundSiteInNight, the shared ground-site test used by Look Angles and SensorView.
    */
   static checkStationInNight(now: Date, sensor: DetailedSensor): boolean {
     const lla = {
@@ -1177,7 +1178,7 @@ export class SensorTimeline extends KeepTrackPlugin {
           // Jump the clock first: setSensor re-emits selectSatData for the selected satellite, which redraws this
           // timeline from the new time. No deselect/reselect: deselecting closed this menu (it needs a satellite).
           jumpToTime(new Date(passStart).getTime());
-          keepTrackApi.getSensorManager().setSensor(sensorPass.sensor);
+          selectSensor(sensorPass.sensor);
         }
       });
     });

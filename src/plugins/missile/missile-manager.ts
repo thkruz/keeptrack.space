@@ -2,10 +2,24 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { DetailedSensor, keepTrackApi, type MissileParams, settingsManager, ToastMsgType, t7e, updateSearchSettings } from '@keeptrack/plugin-api';
+import {
+  DetailedSensor,
+  getCatalog,
+  getSensors,
+  keepTrackApi,
+  type MissileParams,
+  replaceCatalogObject,
+  requestSettingsMenuRefresh,
+  sendNewMissile,
+  setCurrentTearr,
+  setDotPosition,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+  updateSearchSettings,
+} from '@keeptrack/plugin-api';
 import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
-import { PluginRegistry } from '@keeptrack/plugin-api/internal';
 import {
   DEG2RAD,
   Degrees,
@@ -16,13 +30,12 @@ import {
   KilometersPerSecond,
   llaRad2eci,
   MILLISECONDS_TO_DAYS,
-  RAD2DEG,
   Radians,
   Sgp4,
   SpaceObjectType,
   TemeVec3,
   // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-} from '@ootk/src/main';
+} from 'ootk';
 import { generateBallisticTrajectory } from './ballistic-trajectory';
 import { ChinaICBM, FraSLBM, globalBMTargets, NorthKoreanBM, RussianICBM, USATargets, UsaICBM, ukSLBM } from './missile-data';
 import {
@@ -75,7 +88,7 @@ let isMassRaidLoaded = false;
  * bounds in that case.
  */
 const activeMissileWindow_ = (): { minStartMs: number; maxEndMs: number } => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
   const firstMissileId = catalogManagerInstance.missileSats - settingsManager.maxMissiles;
   let minStartMs = Infinity;
   let maxEndMs = -Infinity;
@@ -176,8 +189,6 @@ interface RaidMissileArgs_ {
 }
 
 const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: RaidMissileArgs_): void => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const dotsManagerInstance = keepTrackApi.getDotsManager();
   const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
   // Build the real MissileObject directly from the sim data and store that in the
@@ -204,23 +215,12 @@ const registerRaidMissile_ = ({ raw, track, x, desc, w, count, builtMissiles }: 
   // that shows this many reentry vehicles.
   missileObj.warheadCount = count;
 
-  catalogManagerInstance.objectCache[x] = missileObj;
+  // Also seeds the missile's position on the main thread: the cruncher fills positionData on its next cycle, but
+  // the doSearch('RV_') below runs synchronously and would otherwise read every missile as decayed at {0,0,0}.
+  replaceCatalogObject(x, missileObj);
   builtMissiles.push(missileObj);
 
-  // Seed the missile's initial position on the main thread. The position-cruncher worker
-  // fills positionData asynchronously on its next cycle, but the doSearch('RV_') below runs
-  // synchronously - without this seed every missile reads position {0,0,0} and is flagged as
-  // "decayed" until the user searches a second time. The cruncher overwrites these with
-  // matching values once it runs, so this only bridges the startup gap.
-  const pv = missileObj.eci();
-
-  if (pv && dotsManagerInstance.positionData) {
-    dotsManagerInstance.positionData[x * 3] = pv.position.x;
-    dotsManagerInstance.positionData[x * 3 + 1] = pv.position.y;
-    dotsManagerInstance.positionData[x * 3 + 2] = pv.position.z;
-  }
-
-  catalogManagerInstance.satCruncherThread.sendNewMissile({
+  sendNewMissile({
     id: missileObj.id,
     active: missileObj.active,
     type: missileObj.type,
@@ -244,7 +244,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   const url = /^(?:https?:)?\/\//u.test(simFile) || simFile.startsWith('/') ? simFile : `${settingsManager.installDirectory}${simFile}`;
 
   await fetchJson<RawMassRaidMissile[]>(url).then((newMissileArray) => {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const satSetLen = catalogManagerInstance.missileSats;
 
     // Collect the real MissileObjects we build below (not the raw JSON) so the
@@ -303,7 +303,8 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   updateSearchSettings({ searchLimit: Math.max(settingsManager.searchLimit, settingsManager.maxMissiles) });
-  PluginRegistry.getPluginById('SettingsMenuPlugin')?.syncSettings();
+  // The settings menu re-renders its sections, so the raised search limit shows there.
+  requestSettingsMenuRefresh();
 
   isMassRaidLoaded = true;
 
@@ -323,7 +324,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
 
 export const clearMissiles = () => {
   const uiManagerInstance = keepTrackApi.getUiManager();
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
 
   uiManagerInstance.doSearch('');
   const satSetLen = catalogManagerInstance.missileSats;
@@ -339,14 +340,15 @@ export const clearMissiles = () => {
     missileObj.name = '';
     missileObj.startTime = 0;
 
-    catalogManagerInstance.objectCache[x] = missileObj;
+    // getObject returned the object already in slot x and it was reset in place above, so no write-back
+    // is needed (and placeholder slots carry id 0, which replaceCatalogObject rightly rejects).
     // Set the velocity to 0 if it doesn't exist
     const cachedMissile = catalogManagerInstance.objectCache[x] as unknown as { velocity?: TemeVec3<KilometersPerSecond>; totalVelocity?: number };
 
     cachedMissile.velocity ??= { x: 0, y: 0, z: 0 } as TemeVec3<KilometersPerSecond>;
     cachedMissile.totalVelocity ??= 0;
 
-    catalogManagerInstance.satCruncherThread.sendNewMissile({
+    sendNewMissile({
       id: missileObj.id,
       active: missileObj.active,
       type: missileObj.type,
@@ -485,7 +487,7 @@ const writeMissileToSlot_ = (
   desc: string,
   country?: string
 ): MissileObject | null => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
   const missileObj = catalogManagerInstance.getObject(slot) as MissileObject | null;
 
   if (!missileObj) {
@@ -508,7 +510,7 @@ const writeMissileToSlot_ = (
 
   missileArray.push(missileObj);
 
-  catalogManagerInstance.satCruncherThread.sendNewMissile({
+  sendNewMissile({
     id: missileObj.id,
     active: missileObj.active,
     type: missileObj.type,
@@ -522,13 +524,10 @@ const writeMissileToSlot_ = (
 
   // Seed the initial position on the main thread so the missile reads as active immediately,
   // rather than "decayed" (position {0,0,0}) until the async position-cruncher's first cycle.
-  const dotsManagerInstance = keepTrackApi.getDotsManager();
   const pv = missileObj.eci();
 
-  if (pv && dotsManagerInstance.positionData) {
-    dotsManagerInstance.positionData[slot * 3] = pv.position.x;
-    dotsManagerInstance.positionData[slot * 3 + 1] = pv.position.y;
-    dotsManagerInstance.positionData[slot * 3 + 2] = pv.position.z;
+  if (pv) {
+    setDotPosition(slot, pv.position);
   }
 
   return missileObj;
@@ -572,7 +571,7 @@ export const Missile = (
 ) => {
   if (isMassRaidLoaded) {
     clearMissiles();
-    const satSetLen = keepTrackApi.getCatalogManager().missileSats;
+    const satSetLen = getCatalog().missileSats;
 
     MissileObjectNum = satSetLen - settingsManager.maxMissiles;
   }
@@ -746,7 +745,7 @@ const writeRvFan_ = ({ params, count, bus, footprint, base, sepIdx }: RvFanArgs_
  * number of reentry vehicles actually created (0 on validation/range failure).
  */
 export const MirvAttack = (params: MirvLaunchParams): number => {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
+  const catalogManagerInstance = getCatalog();
 
   if (isMassRaidLoaded) {
     clearMissiles();
@@ -850,13 +849,13 @@ const resolveTearrSensors_ = (sensors?: DetailedSensor[]): DetailedSensor[] => {
   if (sensors !== undefined) {
     return sensors;
   }
-  const current = keepTrackApi.getSensorManager().currentSensors;
+  const current = getSensors().currentSensors;
 
   if (current === undefined) {
     throw new TypeError('getTEARR requires a sensor or for a sensor to be currently selected.');
   }
 
-  return current;
+  return [...current];
 };
 
 /** First trajectory index (1 s steps) after `nowMs`, or undefined when the missile is not in flight. */
@@ -870,13 +869,9 @@ const missileTimeIndex_ = (missile: MissileObject, nowMs: number): number | unde
   return undefined;
 };
 
-/** Store the TEARR on the sensor manager when there is one, and return it. */
+/** Publish the TEARR as the current readout (skipped before the sensor manager exists), and return it. */
 const publishTearr_ = (tearr: MissileTearr): MissileTearr => {
-  const sensorManagerInstance = keepTrackApi.getSensorManager();
-
-  if (sensorManagerInstance) {
-    sensorManagerInstance.currentTEARR = tearr;
-  }
+  setCurrentTearr(tearr);
 
   return tearr;
 };
@@ -902,8 +897,8 @@ const fillMissileLookAngles_ = (tearr: MissileTearr, missile: MissileObject, t: 
     tearr.alt = gpos.alt;
     tearr.lon = gpos.lon;
     tearr.lat = gpos.lat;
-    tearr.az = (lookAngles.az * RAD2DEG) as Degrees;
-    tearr.el = (lookAngles.el * RAD2DEG) as Degrees;
+    tearr.az = lookAngles.az;
+    tearr.el = lookAngles.el;
     tearr.rng = lookAngles.rng;
   } catch {
     tearr.alt = 0 as Kilometers;

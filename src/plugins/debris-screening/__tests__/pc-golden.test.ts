@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
-import { CatalogObject, CatalogScreener, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, Satellite, Seconds, StateCovariance, TleLine1, TleLine2 } from '@ootk/src/main';
+import { CatalogObject, CatalogScreener, cappedScreeningCovarianceFromTle, EpochUTC, Kilometers, Satellite, Seconds, StateCovariance, TleLine1, TleLine2 } from 'ootk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /*

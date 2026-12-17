@@ -241,6 +241,7 @@ export class WebpackManager {
           '@keeptrack/plugin-api/internal$': `${dirName}/../src/plugin-api/internal.ts`,
           '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
+          '@keeptrack/plugin-api/worker$': `${dirName}/../src/plugin-api/worker.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
@@ -249,6 +250,12 @@ export class WebpackManager {
       },
       module: {
         rules: [
+          {
+            // The worker subpath is a pure re-export barrel (pinned by src/plugin-api/__tests__/worker-subpath.test.ts):
+            // marking it side-effect free lets a worker that imports one helper skip the modules behind the others.
+            test: /src[\\/]plugin-api[\\/]worker\.ts$/u,
+            sideEffects: false,
+          },
           {
             test: /\.(?:png|svg|jpg|jpeg|gif)$/iu,
             include: [/src/u, /public/u, /configs/u],
@@ -457,8 +464,8 @@ export class WebpackManager {
       fovPredictionWorker: ['./src/webworker/fovPredictionWorker.ts'],
       bestPassWorker: ['./src/webworker/bestPassWorker.ts'],
       closeObjectsWorker: ['./src/webworker/closeObjectsWorker.ts'],
-      proximityOpsWorker: ['./src/webworker/proximityOpsWorker.ts'],
-      time2lonWorker: ['./src/webworker/time2lonWorker.ts'],
+      proximityOpsWorker: ['./src/plugins/proximity-ops/proximityOpsWorker.ts'],
+      time2lonWorker: ['./src/plugins/plot-analysis/time2lonWorker.ts'],
       azRangeHeatmapWorker: ['./src/webworker/azRangeHeatmapWorker.ts'],
     };
 

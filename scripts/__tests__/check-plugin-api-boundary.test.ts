@@ -3,7 +3,19 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // @ts-expect-error plain .mjs script without type declarations
-import { classify, extractImports, findGlobalSettingsUses, loadExceptions, validateExceptions } from '../check-plugin-api-boundary.mjs';
+import {
+  checkInternalUses,
+  classify,
+  extractImports,
+  extractInternalImports,
+  findAppGlobalUses,
+  findGlobalSettingsUses,
+  internalAllowList,
+  isSharedImportingPlugin,
+  loadExceptions,
+  validateExceptions,
+  WORKER_PROTOCOL_SYMBOLS,
+} from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
 const status = (file: string, spec: string) => classify(file, spec, ex).status;
@@ -14,7 +26,6 @@ describe('check-plugin-api-boundary classify', () => {
   it('allows the facade, its subpaths and ootk', () => {
     expect(status(oss, '@keeptrack/plugin-api')).toBe('ok');
     expect(status(oss, '@keeptrack/plugin-api/catalog')).toBe('ok');
-    expect(status(oss, '@keeptrack/plugin-api/testing')).toBe('ok');
     expect(status(oss, 'ootk')).toBe('ok');
   });
 
@@ -55,6 +66,85 @@ describe('check-plugin-api-boundary classify', () => {
     expect(status('src/plugins-pro/breakup-analysis-pro/a.ts', '@app/plugins/breakup/x')).toBe('violation');
     expect(status('src/plugins-pro/unlisted-pro/a.ts', '@app/plugins/unlisted/x')).toBe('violation');
     expect(status('src/plugins-pro/sat-info-box-sensor/a.ts', '@app/plugins/sat-info-box/x')).toBe('violation');
+  });
+});
+
+describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () => {
+  it('requires an exact Pro-to-OSS pair: no implicit same-name rule', () => {
+    expect(status('src/plugins-pro/zz-unlisted/a.ts', '@app/plugins/zz-unlisted/x')).toBe('violation');
+    expect(status('src/plugins-pro/create-sat/a.ts', '@app/plugins/create-sat/create-sat-orbits')).toBe('exempt');
+  });
+
+  it('fails Pro shared importing any plugin folder, even one an exception names', () => {
+    expect(classify('src/plugins-pro/shared/a.ts', '@app/plugins/sat-info-box/sat-info-box', ex)).toEqual({ status: 'violation', reason: 'shared-imports-plugin' });
+    expect(status('src/plugins-pro/shared/a.ts', '../watchlist/watchlist')).toBe('violation');
+    expect(status('src/plugins-pro/shared/oem/a.ts', '../satellite-chip-input')).toBe('ok');
+    expect(isSharedImportingPlugin('src/plugins-pro/shared/a.ts', 'src/plugins-pro/shared/b.ts')).toBe(false);
+    expect(isSharedImportingPlugin('src/plugins-pro/foo/a.ts', 'src/plugins/bar/b.ts')).toBe(false);
+  });
+
+  it('keeps no review-date wording in the committed exceptions file', () => {
+    expect(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')).not.toMatch(/v15/u);
+  });
+
+  it('extracts the symbols imported from the internal subpath', () => {
+    const src = [
+      "import { ServiceLocator, type PluginRegistry as PR } from '@keeptrack/plugin-api/internal';",
+      "import type { KeepTrackApi } from '@keeptrack/plugin-api/internal';",
+      "import * as internal from '@keeptrack/plugin-api/internal';",
+      "export { setAccountApiKey } from '@keeptrack/plugin-api/internal';",
+      "const m = await import('@keeptrack/plugin-api/internal');",
+      "import { toast } from '@keeptrack/plugin-api';",
+      "// import { ServiceLocator } from '@keeptrack/plugin-api/internal';",
+    ].join('\n');
+
+    expect(extractInternalImports(src)).toEqual([
+      { line: 1, symbols: ['ServiceLocator', 'PluginRegistry'], valueSymbols: ['ServiceLocator'] },
+      { line: 2, symbols: ['KeepTrackApi'], valueSymbols: [] },
+      { line: 3, symbols: ['*'], valueSymbols: ['*'] },
+      { line: 4, symbols: ['setAccountApiKey'], valueSymbols: ['setAccountApiKey'] },
+      { line: 5, symbols: ['*'], valueSymbols: ['*'] },
+    ]);
+  });
+
+  it('refuses the internal subpath in community plugin source even when a row lists it', () => {
+    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins-external/x/x.ts', symbols: ['setAccountApiKey'], reason: 'r' }] } });
+    const uses = [{ line: 1, symbols: ['setAccountApiKey'] }];
+
+    expect(checkInternalUses('src/plugins-external/x/x.ts', uses, allow).map((v: { spec: string }) => v.spec)).toEqual(['@keeptrack/plugin-api/internal { setAccountApiKey }']);
+    expect(checkInternalUses('src/plugins/a/a.ts', uses, new Map())).toHaveLength(1);
+  });
+
+  it('allows internal symbols only as listed (file, symbol) pairs', () => {
+    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins/a/a.ts', symbols: ['setAccountApiKey'], reason: 'r' }] } });
+    const uses = [{ line: 3, symbols: ['setAccountApiKey', 'ServiceLocator'] }];
+
+    expect(checkInternalUses('src/plugins/a/a.ts', uses, allow).map((v: { spec: string }) => v.spec)).toEqual(['@keeptrack/plugin-api/internal { ServiceLocator }']);
+    expect(checkInternalUses('src/plugins/b/b.ts', uses, allow)).toHaveLength(2);
+  });
+
+  it('rejects host services, wildcards and globs on the first-party list', () => {
+    const problems = validateExceptions({
+      exemptPaths: [],
+      exemptSpecifiers: [],
+      internalImports: {
+        firstParty: [
+          { file: 'src/plugins/a/a.ts', symbols: ['ServiceLocator'], reason: 'r' },
+          { file: 'src/plugins/b/*.ts', symbols: ['x'], reason: 'r' },
+          { file: 'src/plugins/c/c.ts', symbols: ['*'], reason: 'r' },
+          { file: 'src/plugins/d/d.ts', symbols: [], reason: 'r' },
+        ],
+        migrationDebt: [{ file: 'src/plugins/e/e.ts', symbols: ['x'], reason: 'r' }],
+      },
+      proToOss: { reason: 'r', sameFeature: { foo: ['ba*'] } },
+    });
+
+    expect(problems.join('\n')).toMatch(/ServiceLocator is never a first-party command/u);
+    expect(problems.join('\n')).toMatch(/b\/\*\.ts\) needs an exact file path/u);
+    expect(problems.join('\n')).toMatch(/\* is never a first-party command/u);
+    expect(problems.join('\n')).toMatch(/d\.ts\) needs a non-empty "symbols" list/u);
+    expect(problems.join('\n')).toMatch(/migrationDebt is no longer allowed/u);
+    expect(problems.join('\n')).toMatch(/sameFeature\.foo needs an exact list/u);
   });
 });
 
@@ -113,6 +203,42 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(run().status).toBe(1);
   });
 
+  it('fails when a plugin imports ServiceLocator from the internal subpath without a listed pair', () => {
+    writeFixture('src/plugins/foo/bad.ts', "import { ServiceLocator } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:1 @keeptrack/plugin-api/internal { ServiceLocator } (internal-not-listed)');
+  });
+
+  it('fails a planted worker thread manager or advice import from the internal subpath', () => {
+    writeFixture('src/plugins/foo/worker-host.ts', "import { WebWorkerThreadManager } from '@keeptrack/plugin-api/internal';\n");
+    writeFixture('src/plugins-pro/bar/bar.ts', "import { BestPassThreadManager, adviceManagerInstance } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/worker-host.ts:1 @keeptrack/plugin-api/internal { WebWorkerThreadManager } (internal-not-listed)');
+    expect(r.stderr).toContain('src/plugins-pro/bar/bar.ts:1 @keeptrack/plugin-api/internal { BestPassThreadManager } (internal-not-listed)');
+    expect(r.stderr).toContain('src/plugins-pro/bar/bar.ts:1 @keeptrack/plugin-api/internal { adviceManagerInstance } (internal-not-listed)');
+  });
+
+  it('lists no worker thread manager or advice pair in the committed exceptions', () => {
+    const symbols = (JSON.parse(exceptionsSrc).internalImports.firstParty as { symbols: string[] }[]).flatMap((e) => e.symbols);
+
+    expect(symbols.filter((n) => /ThreadManager$|^adviceManager/u.test(n))).toEqual([]);
+  });
+
+  it('fails a listed internal pair that the file no longer imports', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/foo.ts', kind: 'composition-root', symbols: ['getLoadedPluginInstances'], reason: 'fixture' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('stale-internal-entry');
+  });
+
   it('fails when an exception entry has no reason', () => {
     const config = JSON.parse(exceptionsSrc);
 
@@ -122,6 +248,150 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
 
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('non-empty "reason"');
+  });
+
+  it.each([
+    ['an unknown kind', 'other'],
+    ['no kind', undefined],
+  ])('fails a planted internal pair with %s', (_label, kind) => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind, symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, store-owner, scene-reset, account-host, host-control, worker-protocol');
+  });
+
+  it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
+    writeFixture('src/plugins/foo/bad.ts', `import { ${name} } from '@keeptrack/plugin-api';\n`);
+    writeFixture('src/plugins-external/ext/bad.ts', `export { ${name} } from '@keeptrack/plugin-api';\n`);
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`src/plugins/foo/bad.ts:1 @keeptrack/plugin-api { ${name} } (host-only-public-import)`);
+  });
+
+  it.each([
+    ['setLoginGateBypass', 'graphics-hook', 'account-host'],
+    ['setAccountApiKey', 'composition-root', 'account-host'],
+    ['getAccountIdentity', 'store-owner', 'account-host'],
+    ['isProContentAllowed', 'graphics-hook', 'account-host'],
+    ['enforceLoginGatesAfterNextUpdate', 'composition-root', 'host-control'],
+    ['setDebugPickingOverlay', 'graphics-hook', 'host-control'],
+    ['resetFrameTimeHistory', 'composition-root', 'host-control'],
+    ['BpSatData', 'graphics-hook', 'worker-protocol'],
+    ['clearAllLines', 'composition-root', 'scene-reset'],
+    ['CatalogLoader', 'composition-root', 'store-owner'],
+  ])('fails a planted pair that lists the sensitive symbol %s under %s', (symbol, kind, home) => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind, symbols: [symbol], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', `import { ${symbol} } from '@keeptrack/plugin-api/internal';\n`);
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${symbol} may be listed only under `);
+    expect(r.stderr).toContain(home);
+  });
+
+  it('fails a planted host-control pair that names a symbol outside the closed list', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind: 'host-control', symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate, PersistenceManager');
+  });
+
+  it('fails a planted store-owner pair that names a symbol outside the closed list', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind: 'store-owner', symbols: ['requireMainGl'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { requireMainGl } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind store-owner covers only CatalogLoader');
+  });
+
+  it('fails a planted value import under worker-protocol and accepts the type-only form', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['BpSatData', 'BpWorkerMsgType'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/driver.ts', "import { BpWorkerMsgType, type BpSatData } from '@keeptrack/plugin-api/internal';\nexport const x = BpWorkerMsgType;\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/driver.ts:1 @keeptrack/plugin-api/internal { BpWorkerMsgType } (worker-protocol-value-import)');
+    expect(r.stderr).not.toContain('{ BpSatData }');
+    writeFixture('src/plugins/foo/driver.ts', "import type { BpSatData, BpWorkerMsgType } from '@keeptrack/plugin-api/internal';\nexport type X = [BpSatData, BpWorkerMsgType];\n");
+    expect(run().status).toBe(0);
+  });
+
+  it('fails a planted worker-protocol pair that names a symbol outside the protocol type names', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/driver.ts', "import type { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind worker-protocol covers only the worker protocol type names');
+  });
+
+  it('exports the worker protocol names from /internal as types only and not from /analysis', () => {
+    const internalSrc = readFileSync('src/plugin-api/internal.ts', 'utf8');
+    const analysisSrc = readFileSync('src/plugin-api/analysis.ts', 'utf8');
+
+    expect(internalSrc).not.toMatch(/export \{[^}]*\} from '@app\/webworker\/[a-z-]+-messages'/u);
+    for (const name of WORKER_PROTOCOL_SYMBOLS as string[]) {
+      expect(internalSrc, name).toMatch(new RegExp(`export type \\{[^}]*\\b${name}\\b[^}]*\\} from '@app/webworker/`, 'u'));
+      expect(analysisSrc, name).not.toMatch(new RegExp(`\\b${name}\\b`, 'u'));
+    }
+  });
+
+  it('files the debug persistence purge under host-control, and no plugin that only purges under store-owner', () => {
+    const rows = (JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[]).filter((e) => e.file.endsWith('/debug/debug.ts'));
+
+    expect(rows.map((r) => [r.kind, r.symbols])).toEqual([['host-control', ['PersistenceManager']]]);
+  });
+
+  it('gives every committed internal pair a kind from the closed list', () => {
+    const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
+
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'store-owner', 'scene-reset', 'account-host', 'host-control', 'worker-protocol'].includes(k))).toEqual([]);
+  });
+
+  it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {
+    expect(JSON.parse(exceptionsSrc).ossPairs).toBeUndefined();
+    writeFixture('src/plugins/foo/bad.ts', "import { missileManager } from '../missile/missile-manager';\nimport { wireInlineValidation } from '@app/plugins/create-sat/create-sat-validation';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:1');
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:2');
+  });
+
+  it('allows the OSS shared folder and a public-api index, and fails OSS shared importing a plugin', () => {
+    writeFixture('src/plugins/foo/ok.ts', "import { a } from '@app/plugins/shared/helper';\nimport { missileManager } from '../missile/public-api';\nimport { b } from '@app/plugins/sensor/public-api.ts';\n");
+    expect(run().status).toBe(0);
+
+    writeFixture('src/plugins/shared/helper.ts', "import { missileManager } from '@app/plugins/missile/public-api';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/shared/helper.ts:1');
+    expect(r.stderr).toContain('shared-imports-plugin');
   });
 });
 
@@ -156,4 +426,22 @@ describe('check-plugin-api-boundary manager implementations (Plugin API 2.0)', (
     expect(findGlobalSettingsUses("import { settingsManager } from '@keeptrack/plugin-api';\nconst a = window.settingsManager.x;\n")).toEqual([2]);
     expect(findGlobalSettingsUses("// settingsManager in a comment\nconst s = 'settingsManager';\n")).toEqual([]);
   });
+
+  it('finds window, globalThis, self and top reads of keepTrack and settingsManager, including bracket and cast forms', () => {
+    expect(findAppGlobalUses('const k = window.keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses("const k = globalThis['keepTrack'];\nconst s = self.settingsManager;\n")).toEqual([1, 2]);
+    expect(findAppGlobalUses('const k = (window as any).keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses('const k = top?.keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses('// window.keepTrack in a comment\nconst a = { keepTrack: 1 };\n')).toEqual([]);
+  });
+});
+
+describe('check-plugin-api-boundary test kit (community and first-party plugin source)', () => {
+  it('refuses the testing subpath in plugin source that is not a test file, community code included', () => {
+    for (const file of ['src/plugins-external/my-plugin/index.ts', 'src/plugins/vcr/vcr.ts', 'src/plugins-pro/stars/stars-plugin.ts']) {
+      expect(classify(file, '@keeptrack/plugin-api/testing', ex)).toEqual({ status: 'violation', reason: 'testing-kit-outside-tests' });
+    }
+    expect(classify('src/plugins/vcr/vcr.ts', '@keeptrack/plugin-api', ex).status).toBe('ok');
+  });
+
 });

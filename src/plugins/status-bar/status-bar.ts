@@ -3,10 +3,8 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  getLoadedPlugins,
-  hasStatusBarItems,
+  getCapabilityEntries,
   type ICommandPaletteCommand,
-  InputManager,
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
@@ -18,6 +16,7 @@ import {
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
+import { getCatalog, getEarthScreenPoint } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.StatusBar.${key}` as Parameters<typeof t7e>[0]);
@@ -111,7 +110,24 @@ class StatusBarItemHandle_ implements IStatusBarItemHandle {
  * menu or the command palette; both choices are saved. Phones do not show the bar (CSS).
  */
 export class StatusBar extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['status-bar'];
+
   readonly id = 'StatusBar';
+  /** Offers the `statusBar` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly statusBarCapability_ = this.scope_.provideCapability(
+    'statusBar',
+    ((p) => ({
+      get isVisible(): boolean {
+        return p.isVisible;
+      },
+      get hiddenItemIds(): readonly string[] {
+        return p.hiddenItemIds;
+      },
+      setVisible: (visible: boolean) => p.setVisible(visible),
+      setItemHidden: (id: string, hidden: boolean) => p.setItemHidden(id, hidden),
+    }))(this)
+  );
+
   dependencies_: string[] = [];
 
   /** Items registered through {@link StatusBar.addItem} before the bar was built, or by any route after. */
@@ -125,6 +141,13 @@ export class StatusBar extends KeepTrackPlugin {
   private isVisible_ = true;
   private hiddenItemIds_ = new Set<string>();
   private updateTimer_: ReturnType<typeof setInterval> | null = null;
+
+  protected override onDestroy(): void {
+    if (this.updateTimer_ !== null) {
+      clearInterval(this.updateTimer_);
+      this.updateTimer_ = null;
+    }
+  }
   private framesThisSecond_ = 0;
   private lastFpsSampleMs_ = 0;
   private fps_ = 0;
@@ -258,11 +281,9 @@ export class StatusBar extends KeepTrackPlugin {
     StatusBar.instance_ = this;
 
     this.addCoreItems_();
-    for (const plugin of getLoadedPlugins()) {
-      if (hasStatusBarItems(plugin)) {
-        for (const config of plugin.getStatusBarItems()) {
-          StatusBar.addItem(config);
-        }
+    for (const { provider } of getCapabilityEntries('statusBarItems')) {
+      for (const config of provider.getItems() as IStatusBarItem[]) {
+        StatusBar.addItem(config);
       }
     }
     for (const { handle, config } of StatusBar.items_.values()) {
@@ -412,7 +433,7 @@ export class StatusBar extends KeepTrackPlugin {
 
   /** Satellites, debris and other catalog objects that are active, leaving out reserved empty slots. */
   private static countActiveObjects_(): number {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const cache = catalogManager?.objectCache;
 
     if (!cache) {
@@ -440,7 +461,8 @@ export class StatusBar extends KeepTrackPlugin {
     if (!canvas) {
       return;
     }
-    canvas.addEventListener(
+    this.scope_.listen(
+      canvas,
       'pointermove',
       () => {
         if (!this.isVisible_ || this.isPhone_()) {
@@ -457,7 +479,7 @@ export class StatusBar extends KeepTrackPlugin {
       },
       { passive: true }
     );
-    canvas.addEventListener('pointerleave', () => {
+    this.scope_.listen(canvas, 'pointerleave', () => {
       this.cursorText_ = '';
       item.setText('');
     });
@@ -469,7 +491,7 @@ export class StatusBar extends KeepTrackPlugin {
     if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
       return '';
     }
-    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
+    const point = getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
 
     if (!point || Number.isNaN(point[0])) {
       return '';
@@ -588,5 +610,11 @@ export class StatusBar extends KeepTrackPlugin {
     this.menuCleanup_ = null;
     this.menuEl_?.remove();
     this.menuEl_ = null;
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    StatusBar: StatusBar;
   }
 }

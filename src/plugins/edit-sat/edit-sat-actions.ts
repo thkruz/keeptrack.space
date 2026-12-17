@@ -7,13 +7,12 @@
  * place.
  */
 
-import { errorManagerInstance, GetSatType, keepTrackApi, t7e } from '@keeptrack/plugin-api';
-import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { type ApplySatelliteTleResult, applySatelliteTle, errorManagerInstance, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
+import { Earth, FormatTle, rv2tle, Satellite, Tle, TleLine1, TleLine2, ZoomValue } from 'ootk';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
-export type ApplyTleResult = 'applied' | 'satrec-error' | 'too-low';
+export type ApplyTleResult = ApplySatelliteTleResult;
 
 /** Derived (read-only) orbital parameters shown in the calculated-params card. */
 export interface DerivedParams {
@@ -48,42 +47,13 @@ export interface EditFormValues {
  * @param country - Optional country override applied to the Satellite object.
  */
 export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, country?: string): ApplyTleResult {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const timeManagerInstance = keepTrackApi.getTimeManager();
+  const result = applySatelliteTle(satId, tle1, tle2, typeof country === 'string' ? { country } : {});
 
-  let satrec: SatelliteRecord;
-
-  try {
-    satrec = Sgp4.createSatrec(tle1, tle2);
-  } catch (e) {
-    errorManagerInstance.error(e as Error, 'edit-sat-actions.ts', t7e('plugins.EditSat.errorMsgs.satrecFailed'));
-
-    return 'satrec-error';
+  if (result === 'satrec-error') {
+    errorManagerInstance.error(new Error('SGP4 could not read the TLE'), 'edit-sat-actions.ts', t7e('plugins.EditSat.errorMsgs.satrecFailed'));
   }
 
-  if (SatMath.altitudeCheck(satrec, timeManagerInstance.simulationTimeObj) <= 1) {
-    return 'too-low';
-  }
-
-  catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
-  keepTrackApi.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
-
-  const obj = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
-
-  if (obj?.isSatellite()) {
-    const sat = obj as Satellite;
-
-    sat.active = true;
-    sat.editTle(tle1, tle2);
-
-    if (typeof country === 'string') {
-      sat.country = country;
-    }
-  }
-
-  catalogManagerInstance.seedDotPosition(satId);
-
-  return 'applied';
+  return result;
 }
 
 /**

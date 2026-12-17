@@ -766,7 +766,7 @@ export class ColorSchemeManager {
         this.lastColorScheme = this.currentColorScheme;
       }
 
-      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, scheme);
+      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, Object.freeze({ id: scheme.id, name: (scheme as { name?: string }).name ?? scheme.constructor.name }));
     } catch (error) {
       // If we can't load the color scheme, just use the default
       errorManagerInstance.log(error);

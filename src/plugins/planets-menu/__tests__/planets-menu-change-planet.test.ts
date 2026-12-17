@@ -100,10 +100,15 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
   });
 
   it('frames a planet: best texture, parent upgrade, orbits, zoom limits before the snap', () => {
+    // A loaded body as the scene holds it: getScene().getBody() only resolves objects that can draw an orbit path.
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
+      getBodyById: () => ({ zoomFloorRadiusKm: 3390, useHighestQualityTexture: useBest, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn() }),
+    } as unknown as ReturnType<typeof ServiceLocator.getScene>);
     snap.mockImplementation(() => order.push(`snap:${settingsManager.minZoomDistance}:${settingsManager.maxZoomDistance}`));
 
     plugin.changePlanet(SolarBody.Mars);
 
+    // useHighestQualityBodyTexture(Mars) reached the body's own texture loader.
     expect(useBest).toHaveBeenCalledTimes(1);
     expect(upgradeParent).toHaveBeenCalledTimes(1);
     expect(drawOrbits).toHaveBeenCalledWith(SolarBody.Mars);

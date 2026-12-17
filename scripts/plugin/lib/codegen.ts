@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { classifyCompat, isCompatible } from './host-version';
+import { classifyCompat, classifyPluginApi, isCompatible } from './host-version';
 import { readLockfile } from './lockfile';
 import { GENERATED_MANIFEST_PATH, pluginDir } from './paths';
 import { readManifest, validateManifest } from './plugin-meta';
@@ -37,6 +37,8 @@ export interface ExternalPluginMetaEntry {
   commit: string;
   /** Precomputed at sync time: does \`engine\` satisfy the host version? */
   compatible: boolean;
+  /** Plugin API range the plugin declares (\`pluginApi\`); checked when the plugin registers. */
+  pluginApi?: string;
 }
 `;
 
@@ -55,6 +57,8 @@ export interface SyncReport {
   invalid: { name: string; reason: string }[];
   /** configKeys whose engine range does not satisfy the host version. */
   incompatible: { configKey: string; engine: string }[];
+  /** Plugins whose declared `pluginApi` range the host Plugin API does not satisfy (refused when the app starts). */
+  apiUnsatisfied: { configKey: string; pluginApi: string }[];
 }
 
 /** Strip a TS/JS extension from a repo-relative entry path and normalize to POSIX. */
@@ -73,7 +77,7 @@ function toImportSpecifier(name: string, entry: string): string {
 export function generateManifestSource(): { source: string; report: SyncReport } {
   const lock = readLockfile();
   const names = Object.keys(lock.plugins).sort((a, b) => a.localeCompare(b));
-  const report: SyncReport = { included: [], missing: [], invalid: [], incompatible: [] };
+  const report: SyncReport = { included: [], missing: [], invalid: [], incompatible: [], apiUnsatisfied: [] };
   const descriptorBlocks: string[] = [];
   const metaBlocks: string[] = [];
 
@@ -150,6 +154,10 @@ function emitPlugin(
       report.incompatible.push({ configKey: p.configKey, engine: manifest.engine });
     }
 
+    if (classifyPluginApi(manifest.pluginApi) === 'unsatisfied') {
+      report.apiUnsatisfied.push({ configKey: p.configKey, pluginApi: String(manifest.pluginApi) });
+    }
+
     const meta = {
       packageName: manifest.name,
       version: manifest.version,
@@ -158,6 +166,7 @@ function emitPlugin(
       engine: manifest.engine,
       commit: lockEntry.commit,
       compatible: classifyCompat(manifest.engine) === 'ok',
+      ...(typeof manifest.pluginApi === 'string' ? { pluginApi: manifest.pluginApi } : {}),
     };
 
     metaBlocks.push(`  '${p.configKey}': ${JSON.stringify(meta)},`);

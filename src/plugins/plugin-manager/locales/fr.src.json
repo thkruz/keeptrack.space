@@ -80,7 +80,10 @@
         "consequenceUnavailable": "Cette fonctionnalité sera indisponible pendant cette session.",
         "downloadFailed": "Le plugin « {plugin} » n'a pas pu être téléchargé ({error}) et sera indisponible pendant cette session. Il s'agit généralement d'une coupure réseau ; recharger la page relancera le téléchargement.",
         "initFailed": "Le plugin « {plugin} » n'a pas pu être initialisé ({error}) et sera indisponible pendant cette session.",
-        "stoppedEarly": "Le chargement des plugins s'est arrêté prématurément ({error}). Certaines fonctionnalités peuvent manquer ; recharger la page relancera le chargement."
+        "stoppedEarly": "Le chargement des plugins s'est arrêté prématurément ({error}). Certaines fonctionnalités peuvent manquer ; recharger la page relancera le chargement.",
+        "apiMissing": "Le plugin \"{plugin}\" ne déclare pas pour quelle API de plugins il a été conçu et n'a pas été chargé.",
+        "apiInvalid": "Le plugin \"{plugin}\" déclare une plage d'API de plugins illisible (\"{range}\") et n'a pas été chargé.",
+        "apiMismatch": "Le plugin \"{plugin}\" a été conçu pour l'API de plugins {range} ; ce KeepTrack fournit {version}. Il n'a pas été chargé."
       }
     }
   }

@@ -80,7 +80,10 @@
         "consequenceUnavailable": "Tato funkce nebude v této relaci dostupná.",
         "downloadFailed": "Plugin „{plugin}“ se nepodařilo stáhnout ({error}) a v této relaci nebude dostupný. Obvykle jde o přerušení sítě; opětovné načtení stránky to zkusí znovu.",
         "initFailed": "Plugin „{plugin}“ se nepodařilo inicializovat ({error}) a v této relaci nebude dostupný.",
-        "stoppedEarly": "Načítání pluginů se předčasně zastavilo ({error}). Některé funkce mohou chybět; opětovné načtení stránky to zkusí znovu."
+        "stoppedEarly": "Načítání pluginů se předčasně zastavilo ({error}). Některé funkce mohou chybět; opětovné načtení stránky to zkusí znovu.",
+        "apiMissing": "Plugin \"{plugin}\" neuvádí, pro které API pluginů byl vytvořen, a nebyl načten.",
+        "apiInvalid": "Plugin \"{plugin}\" uvádí nečitelný rozsah API pluginů (\"{range}\") a nebyl načten.",
+        "apiMismatch": "Plugin \"{plugin}\" byl vytvořen pro API pluginů {range}; tento KeepTrack poskytuje {version}. Nebyl načten."
       }
     }
   }

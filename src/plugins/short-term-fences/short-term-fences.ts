@@ -1,5 +1,7 @@
 import {
+  addStfSensor,
   type ClickDragOptions,
+  clearStfSensors,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -11,6 +13,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  removeStfSensor,
   SatSelection,
   type SideMenuSettingsOptions,
   SoundNames,
@@ -26,6 +29,7 @@ import { BaseObject, Degrees, EpochUTC, eci2rae, Kilometers } from 'ootk';
 import { buildStfSensorParams, computeExtentKm, STF_MAX_EXTENT_DEG, validateStfForm } from './short-term-fences-core';
 import { renderStfList } from './short-term-fences-list-renderer';
 import './short-term-fences.css';
+import { getSensors } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ShortTermFences.${key}` as Parameters<typeof t7e>[0]);
@@ -236,12 +240,12 @@ export class ShortTermFences extends KeepTrackPlugin {
     });
     getEl('stf-remove-last')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      keepTrackApi.getSensorManager().removeStf();
+      removeStfSensor();
       this.refreshActiveFences_();
     });
     getEl('stf-clear-all')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      keepTrackApi.getSensorManager().clearStf();
+      clearStfSensors();
       this.refreshActiveFences_();
     });
   }
@@ -253,12 +257,12 @@ export class ShortTermFences extends KeepTrackPlugin {
     if (!removeBtn) {
       return;
     }
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
     const fence = sensorManager.stfSensors.find((s) => s.objName === removeBtn.dataset.id);
 
     if (fence) {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      sensorManager.removeStf(fence);
+      removeStfSensor(fence);
       this.refreshActiveFences_();
     }
   }
@@ -294,7 +298,7 @@ export class ShortTermFences extends KeepTrackPlugin {
    * an over-wide value is corrected even if the user never blurs the field.
    */
   private updateExtentKmFields_(): void {
-    const curSensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const curSensor = getSensors().currentSensors[0];
 
     if (!curSensor) {
       return;
@@ -349,7 +353,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const fences = keepTrackApi.getSensorManager().stfSensors;
+    const fences = getSensors().stfSensors;
     const fl = (key: string): string => l(`fenceList.${key}`);
 
     // Write synchronously (not via the rIC-deferred setInnerHtml) so the list
@@ -362,7 +366,7 @@ export class ShortTermFences extends KeepTrackPlugin {
       return;
     }
 
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
     const validation = validateStfForm({
       az: (<HTMLInputElement>getEl('stf-az')).value,
       azExt: (<HTMLInputElement>getEl('stf-azExt')).value,
@@ -392,10 +396,10 @@ export class ShortTermFences extends KeepTrackPlugin {
     }
 
     this.stfCounter_++;
-    sensorManager.addStf(stfSensor);
+    addStfSensor(stfSensor);
     this.refreshActiveFences_();
     this.openActiveFencesPanel_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   /** Open the secondary (Active Fences) panel if it is not already showing. */
@@ -413,7 +417,7 @@ export class ShortTermFences extends KeepTrackPlugin {
   }
 
   private stfOnObjectLinkClick_() {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     if (!this.verifySensorSelected()) {
       return;

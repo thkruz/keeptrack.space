@@ -10,10 +10,10 @@ import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { FindSatPlugin, SearchSatParams } from '@app/plugins/find-sat/find-sat';
 import { buildFindSatExportRows } from '@app/plugins/find-sat/find-sat-export';
-import { Kilometers, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { mockUiManager, setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Kilometers, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 // eslint-disable-next-line max-lines-per-function

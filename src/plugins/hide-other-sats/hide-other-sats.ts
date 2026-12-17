@@ -1,15 +1,23 @@
 import {
+  applyColorScheme,
+  clearGroupSelection,
+  createGroup,
   EventBus,
   EventBusEvent,
   FocusTarget,
+  getGroups,
   type IBottomIconConfig,
   type ICommandPaletteCommand,
   IconPlacement,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type ObjectGroupView,
   SoundNames,
   saveSettings,
+  selectGroup,
+  setGroupColoring,
+  setGroupOverlayHidden,
   settingsManager,
   t7e,
   UtilityGroup,
@@ -36,7 +44,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
   static readonly DIM_COLOR: [number, number, number, number] = [1, 1, 1, 0.1];
 
   /** Group this plugin created on Hide Others (null when it reused the user's own group or search). */
-  private createdGroup_: unknown = null;
+  private createdGroup_: ObjectGroupView | null = null;
   private prevColorScheme_: unknown = null;
   private prevUseGroupColorScheme_ = false;
 
@@ -116,7 +124,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
    * or search result is left alone, and with nothing selected nothing changes.
    */
   private groupSelectedObjects_(): void {
-    const groupsManager = keepTrackApi.getGroupsManager();
+    const groupsManager = getGroups();
 
     if (!groupsManager || groupsManager.selectedGroup) {
       return;
@@ -129,12 +137,12 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
       this.prevColorScheme_ = colorSchemeManager?.currentColorScheme ?? null;
       this.prevUseGroupColorScheme_ = colorSchemeManager?.isUseGroupColorScheme ?? false;
-      const group = groupsManager.createGroup(GroupType.ID_LIST, ids);
+      const group = createGroup(GroupType.ID_LIST, ids);
 
       // Scoped to this group, so a later search or country group draws its orbit lines normally.
-      group.isOverlayHidden = true;
+      setGroupOverlayHidden(group, true);
       this.createdGroup_ = group;
-      groupsManager.selectGroup(this.createdGroup_ as never);
+      selectGroup(group);
     }
   }
 
@@ -155,20 +163,21 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const groupsManager = keepTrackApi.getGroupsManager();
+    const groupsManager = getGroups();
 
     if (groupsManager?.selectedGroup !== created) {
       return;
     }
 
-    groupsManager.clearSelect();
+    clearGroupSelection();
 
     const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
     if (colorSchemeManager) {
-      colorSchemeManager.isUseGroupColorScheme = this.prevUseGroupColorScheme_;
       if (this.prevColorScheme_ && colorSchemeManager.currentColorScheme !== this.prevColorScheme_) {
-        colorSchemeManager.setColorScheme(this.prevColorScheme_ as never, true);
+        applyColorScheme(this.prevColorScheme_ as never, { useGroup: this.prevUseGroupColorScheme_ });
+      } else {
+        setGroupColoring(this.prevUseGroupColorScheme_, { recalculate: false });
       }
     }
     this.prevColorScheme_ = null;

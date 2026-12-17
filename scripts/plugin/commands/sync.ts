@@ -1,3 +1,5 @@
+import { checkPluginImports, formatViolation } from '../lib/import-policy';
+import { pluginDir } from '../lib/paths';
 import { isGeneratedManifestInSync, writeGeneratedManifest } from '../lib/codegen';
 import { log } from '../lib/log';
 import { runGenerateT7e } from '../lib/t7e';
@@ -44,6 +46,25 @@ export function runSync(opts: SyncOptions = {}): number {
   }
   for (const { configKey, engine } of report.incompatible) {
     log.warn(`Plugin "${configKey}" declares engine ${engine}, which does not satisfy the host version — it may fail to build.`);
+  }
+
+  for (const { configKey, pluginApi } of report.apiUnsatisfied) {
+    log.warn(`Plugin "${configKey}" declares Plugin API ${pluginApi}, which this host does not satisfy; the app will refuse to load it.`);
+  }
+
+  // Community plugin source may import only the public facade (never /internal, `/testing` outside tests): refuse to wire it.
+  let banned = 0;
+
+  for (const name of report.included) {
+    for (const v of checkPluginImports(pluginDir(name)).violations) {
+      log.error(`Plugin "${name}": ${formatViolation(v)}`);
+      banned++;
+    }
+  }
+  if (banned > 0) {
+    log.error(`${banned} import(s) outside the public plugin API; fix them before building (npm run plugin -- doctor).`);
+
+    return 1;
   }
 
   if (report.included.length > 0) {

@@ -2,6 +2,7 @@ import {
   EventBus,
   EventBusEvent,
   getEl,
+  getLanguage,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCapable,
@@ -9,7 +10,6 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
-  i18next,
   jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
@@ -29,6 +29,7 @@ import { Satellite } from 'ootk';
 import { buildCsvRows, buildGabbardData, calcYearsBetween, FragmentSortKey, GabbardData, SortDir, sortFragments, summarizeEvent } from './breakup-analysis-core';
 import { BreakupLabels, buildEventInfoCard, buildEventListTable, buildFragmentTable, buildStatsCard, FRAGMENT_DEFAULT_MAX_ROWS } from './breakup-analysis-table';
 import './breakup-analysis.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 import { BREAKUP_EVENTS, BreakupEvent } from './breakup-events';
 import { buildGabbardOption } from './breakup-gabbard-chart';
 
@@ -49,7 +50,7 @@ export const localizeBreakupEvent = (event: BreakupEvent): BreakupEvent => {
     return value && value !== key ? value : fallback;
   };
 
-  const lang = i18next.language || 'en';
+  const lang = getLanguage();
   let country = event.country;
 
   if (!lang.startsWith('en')) {
@@ -385,9 +386,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     this.showDetailView_();
 
     // Achievement signal: a historical breakup event was opened; satId is the parent when it is in the catalog
-    const parentId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const parentId = getCatalog().sccNum2Id(event.parentNoradId.toString());
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
+    this.scope_.reportAction({ ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
   }
 
   /** Swap the menu from the event list to the (already rendered) detail view. */
@@ -428,7 +429,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   }
 
   private findDebrisForEvent_(event: BreakupEvent): Satellite[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const results: Satellite[] = [];
     const numSats = catalogManager.numSatellites;
 
@@ -645,7 +646,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     const scc = row?.dataset.scc;
 
     if (scc) {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const satId = catalogManager.sccNum2Id(scc);
 
       if (satId !== null) {
@@ -696,7 +697,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    const satId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const satId = getCatalog().sccNum2Id(event.parentNoradId.toString());
 
     if (satId !== null) {
       SatSelection.getInstance().select(satId);

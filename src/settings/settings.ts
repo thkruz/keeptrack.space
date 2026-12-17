@@ -27,7 +27,6 @@ import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schem
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 // Settings initialization can report localized persistence errors before the UI starts.
 import '@app/locales/locales';
-import { pluginManifest } from '@app/plugins/plugin-manifest';
 import { errorManagerInstance, LogLevel } from '../engine/utils/errorManager';
 import { isThisNode } from '../engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
@@ -41,6 +40,7 @@ import { defaultOrbitalSettings, OrbitalSettings } from './orbital-settings';
 import { parseGetVariables } from './parse-get-variables';
 import { defaultPerformanceSettings, PerformanceSettings } from './performance-settings';
 import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { getAlwaysEnabledPluginKeys } from './plugin-settings-registry';
 import { darkClouds } from './presets/darkClouds';
 import { SettingsPresets } from './presets/presets';
 import { defaultUiSettings, SatLabelMode, UiSettings } from './ui-settings';
@@ -908,7 +908,7 @@ export class SettingsManager {
     // out if false, which would break every plugin that depends on them.
     if (this.isStrictPluginList && overrides.plugins) {
       const allowed = new Set(Object.keys(overrides.plugins));
-      const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+      const alwaysEnabled = getAlwaysEnabledPluginKeys();
 
       for (const key of Object.keys(this.plugins)) {
         if (!allowed.has(key) && !alwaysEnabled.has(key)) {
@@ -938,7 +938,7 @@ export class SettingsManager {
       return;
     }
 
-    const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+    const alwaysEnabled = getAlwaysEnabledPluginKeys();
     const plugins = this.plugins as unknown as Record<string, { enabled?: boolean } | undefined>;
 
     for (const [key, enabled] of Object.entries(overrides)) {

@@ -7,7 +7,7 @@ import {
   Time2LonFilters,
   widenFiltersForSelection,
 } from '@app/plugins/plot-analysis/time2lon-core';
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 const filters = (over: Partial<Time2LonFilters> = {}): Time2LonFilters => ({
   activePayloads: true,

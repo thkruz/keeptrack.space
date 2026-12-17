@@ -106,18 +106,24 @@ export function registerContextMenuGroup(items: ContextMenuGroupableItem[], grou
   items.push(header);
 
   // Removes the group header (and its DOM) once no member item of the group is left in `items`.
-  return toDisposable(() => {
-    if (items.some((item) => item.group === groupId && !item.isGroup)) {
-      return;
-    }
-    const index = items.indexOf(header);
+  return toDisposable(() => releaseContextMenuGroup(items, groupId));
+}
 
-    if (index >= 0) {
-      items.splice(index, 1);
+/**
+ * Removes the group's header item and its DOM when no member item is left in `items`, whichever plugin registered the
+ * header. A member that is destroyed last calls this, so the group does not outlive its members.
+ */
+export function releaseContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): void {
+  if (items.some((item) => item.group === groupId && !item.isGroup)) {
+    return;
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i].isGroup && items[i].group === groupId) {
+      items.splice(i, 1);
     }
-    getEl(contextMenuGroupL1Id(groupId), true)?.remove();
-    getEl(contextMenuGroupL2Id(groupId), true)?.remove();
-  });
+  }
+  getEl(contextMenuGroupL1Id(groupId), true)?.remove();
+  getEl(contextMenuGroupL2Id(groupId), true)?.remove();
 }
 
 /** Creates (once) the group's top-level entry in the level 1 list. */

@@ -13,6 +13,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  notifyObjectFilterChanged,
   SoundNames,
   settingsManager,
   showEl,
@@ -76,6 +77,8 @@ declare module '@app/engine/core/interfaces' {
 export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['top-menu-filter-li', 'top-menu-filter-btn', 'top-menu-filter-btn-icon'];
+
   readonly id = 'FilterMenuPlugin';
   dependencies_ = ['TopMenu'];
 
@@ -528,7 +531,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onSearchInput_(e: Event): void {
@@ -593,7 +596,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       showEl('top-menu-filter-li');
     }
 
-    EventBus.getInstance().emit(EventBusEvent.filterChanged);
+    notifyObjectFilterChanged();
   }
 
   checkIfDefaults(): boolean {

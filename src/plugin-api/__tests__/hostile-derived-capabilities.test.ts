@@ -1,0 +1,141 @@
+/**
+ * Hostile-plugin tests, topic: the capabilities the host derives from a plugin (scenarioState, commandPalette,
+ * settingsContributions, statusBarItems). A login-gated plugin whose gate is closed offers nothing through them; what
+ * is offered is an owned frozen copy; scenario input is validated and cloned.
+ */
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { getCapability } from '@keeptrack/plugin-api';
+import { setLoginGateBypass } from '@keeptrack/plugin-api/internal';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
+import { setupStandardEnvironment } from '@test/environment/standard-env';
+
+const run = vi.fn();
+const restored = vi.fn();
+const writes = vi.fn();
+
+class Gated extends KeepTrackPlugin {
+  readonly id = 'GatedDerivedPlugin';
+  dependencies_: string[] = [];
+  scenarioKeys = ['gated'];
+  captureScenario = () => ({ secret: 'pro-state', nested: { n: 1 } });
+  restoreScenario = (state: object, warnings: string[]) => {
+    restored(state);
+    warnings.push('restored');
+  };
+  getCommandPaletteCommands = () => [{ id: 'gated-cmd', label: 'Gated', callback: run }] as never;
+  getSettingsContribution = () => ({ id: 'gated-setting', get: () => 1, set: (v: unknown) => writes(v), nested: { list: [1] } }) as never;
+  getStatusBarItems = () => [{ id: 'gated-item', label: 'x' }] as never;
+}
+
+describe('hostile plugin: derived capabilities', () => {
+  let plugin: Gated;
+
+  beforeEach(() => {
+    setupStandardEnvironment();
+    PluginRegistry.unregisterAllPlugins();
+    setLoginGateBypass(false);
+    vi.clearAllMocks();
+    plugin = new Gated();
+    setLoginRequiredForTest(plugin, true);
+    PluginRegistry.addPlugin(plugin);
+  });
+
+  afterEach(() => {
+    PluginRegistry.unregisterAllPlugins();
+    setLoginGateBypass(false);
+  });
+
+  it('gate closed: command palette offers no commands', () => {
+    expect(getCapability('commandPalette', 'GatedDerivedPlugin')?.getCommands()).toEqual([]);
+  });
+
+  it('gate closed: settings contributions and status items are empty', () => {
+    expect(getCapability('settingsContributions', 'GatedDerivedPlugin')?.getContributions()).toEqual([]);
+    expect(getCapability('statusBarItems', 'GatedDerivedPlugin')?.getItems()).toEqual([]);
+  });
+
+  it('gate closed: scenario capture is empty and restore does not reach the plugin, and says so', () => {
+    const cap = getCapability('scenarioState', 'GatedDerivedPlugin')!;
+    const warnings: string[] = [];
+
+    expect(cap.capture()).toEqual({});
+    cap.restore({ secret: 'x' }, warnings);
+    expect(restored).not.toHaveBeenCalled();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('a command taken while the gate was open does nothing after the gate closes', () => {
+    setLoginGateBypass(true);
+    const cmd = getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()[0];
+
+    cmd.callback();
+    expect(run).toHaveBeenCalledTimes(1);
+    setLoginGateBypass(false);
+    cmd.callback();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('gate open: commands and contributions are frozen copies, not the plugin objects', () => {
+    setLoginGateBypass(true);
+    const cmd = getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()[0];
+
+    expect(Object.isFrozen(cmd)).toBe(true);
+    expect(() => {
+      (cmd as { label: string }).label = 'changed';
+    }).toThrow(TypeError);
+    expect(plugin.getCommandPaletteCommands()[0].label).toBe('Gated');
+    const contribution = getCapability('settingsContributions', 'GatedDerivedPlugin')!.getContributions()[0] as unknown as { nested: { list: number[] }; set(v: unknown): void };
+
+    expect(() => contribution.nested.list.push(2)).toThrow(TypeError);
+    contribution.set(5);
+    expect(writes).toHaveBeenCalledWith(5);
+    setLoginGateBypass(false);
+    contribution.set(6);
+    expect(writes).toHaveBeenCalledTimes(1);
+  });
+
+  it('gate open: scenario capture is a clone and restore receives a clone, with warnings routed back', () => {
+    setLoginGateBypass(true);
+    const cap = getCapability('scenarioState', 'GatedDerivedPlugin')!;
+    const captured = cap.capture() as { nested: { n: number } };
+
+    captured.nested.n = 99;
+    expect((cap.capture() as { nested: { n: number } }).nested.n).toBe(1);
+    const input = { a: { b: 1 } };
+    const warnings: string[] = [];
+
+    cap.restore(input, warnings);
+    expect(restored).toHaveBeenCalledTimes(1);
+    expect(restored.mock.calls[0][0]).toEqual(input);
+    expect(restored.mock.calls[0][0]).not.toBe(input);
+    expect(warnings).toEqual(['restored']);
+  });
+
+  it('scenario restore rejects state that is not a plain object and a warnings argument that is not an array', () => {
+    setLoginGateBypass(true);
+    const cap = getCapability('scenarioState', 'GatedDerivedPlugin')!;
+
+    for (const bad of [null, 'x', 5, [1], new Date(), new Map()]) {
+      cap.restore(bad as never, []);
+    }
+    cap.restore({}, 'nope' as never);
+    expect(restored).not.toHaveBeenCalled();
+  });
+
+  it('a plugin that throws while restoring turns into a warning, not an exception', () => {
+    setLoginGateBypass(true);
+    plugin.restoreScenario = () => {
+      throw new Error('boom');
+    };
+    const warnings: string[] = [];
+
+    expect(() => getCapability('scenarioState', 'GatedDerivedPlugin')!.restore({}, warnings)).not.toThrow();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('an ungated plugin offers its commands without sign-in', () => {
+    setLoginRequiredForTest(plugin, false);
+    expect(getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()).toHaveLength(1);
+  });
+});

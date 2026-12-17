@@ -1,5 +1,6 @@
-import { EventBus, EventBusEvent, keepTrackApi } from '@keeptrack/plugin-api';
-import { builtInPlugin, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
+import { EventBusEvent, getCatalog, keepTrackApi } from '@keeptrack/plugin-api';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
+import { builtInPlugin, emitHostEventForTest, setSelectedSatForTest, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { PassTimelinePlugin } from '../src/plugin';
 import { classifyPass, collectRowIds, findPasses } from '../src/plugin-data';
@@ -55,14 +56,9 @@ describe('PassTimelinePlugin rows', () => {
   });
 
   const selectFirstSat = (): number => {
-    const sat = keepTrackApi.getCatalogManager().objectCache[0];
+    const sat = getCatalog().objectCache[0];
 
-    const ssm = keepTrackApi.getPlugin(builtInPlugin('SelectSatManager'));
-
-    // Set the selection directly: selectSat() did not change the selection in the test environment
-    if (ssm) {
-      ssm.selectedSat = sat.id;
-    }
+    setSelectedSatForTest(sat.id);
 
     return sat.id;
   };
@@ -72,8 +68,8 @@ describe('PassTimelinePlugin rows', () => {
     const plugin = new PassTimelinePlugin();
 
     plugin.init();
-    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
-    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+    emitHostEventForTest(EventBusEvent.uiManagerInit);
+    emitHostEventForTest(EventBusEvent.uiManagerFinal);
 
     expect(keepTrackApi.checkIfLoaded('WatchlistPlugin')).toBe(false);
     const id = selectFirstSat();
@@ -84,16 +80,16 @@ describe('PassTimelinePlugin rows', () => {
 
   it('adds watchlist rows when the watchlist plugin is present', () => {
     setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')]);
-    const sats = keepTrackApi.getCatalogManager().objectCache;
+    const sats = getCatalog().objectCache;
 
     const plugin = new PassTimelinePlugin();
 
     plugin.init();
-    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
-    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+    emitHostEventForTest(EventBusEvent.uiManagerInit);
+    emitHostEventForTest(EventBusEvent.uiManagerFinal);
 
     expect(keepTrackApi.checkIfLoaded('WatchlistPlugin')).toBe(true);
-    keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))?.addSat(sats[1].id);
+    WatchlistStore.getInstance().add(sats[1].id);
     const id = selectFirstSat();
 
     expect(plugin.rowIds()).toEqual([sats[1].id, id]);

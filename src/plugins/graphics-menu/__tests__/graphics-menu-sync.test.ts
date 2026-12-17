@@ -3,7 +3,7 @@ import { GraphicsMenuPlugin } from '@app/plugins/graphics-menu/graphics-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const sync = (id: string, on: boolean) => (GraphicsMenuPlugin as unknown as { syncToggleIcon_: (id: string, on: boolean) => void }).syncToggleIcon_(id, on);
+const sync = (id: string, on: boolean) => (new GraphicsMenuPlugin() as unknown as { syncToggleIcon_: (id: string, on: boolean) => void }).syncToggleIcon_(id, on);
 
 describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
   beforeEach(() => {
@@ -18,9 +18,9 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
     const target = { setBottomIconToSelected: vi.fn(), setBottomIconToUnselected: vi.fn() };
     const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(target as never);
 
-    sync('SomePlugin', true);
+    sync('NightToggle', true);
 
-    expect(lookup).toHaveBeenCalledWith('SomePlugin');
+    expect(lookup).toHaveBeenCalledWith('NightToggle');
     expect(target.setBottomIconToSelected).toHaveBeenCalledTimes(1);
     expect(target.setBottomIconToUnselected).not.toHaveBeenCalled();
   });
@@ -30,7 +30,7 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
 
     vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(target as never);
 
-    sync('SomePlugin', false);
+    sync('NightToggle', false);
 
     expect(target.setBottomIconToUnselected).toHaveBeenCalledWith(false);
     expect(target.setBottomIconToSelected).not.toHaveBeenCalled();
@@ -39,7 +39,7 @@ describe('GraphicsMenuPlugin.syncToggleIcon_', () => {
   it('ignores a plugin that is not registered', () => {
     const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(null as never);
 
-    sync('Missing', true);
-    expect(lookup).toHaveBeenCalledWith('Missing');
+    sync('PoliticalMapToggle', true);
+    expect(lookup).toHaveBeenCalledWith('PoliticalMapToggle');
   });
 });

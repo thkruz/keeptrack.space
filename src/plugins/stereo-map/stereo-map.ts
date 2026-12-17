@@ -51,8 +51,8 @@ import {
   EventBusEvent,
   errorManagerInstance,
   FocusTarget,
+  getCapability,
   getEl,
-  getPlugin,
   hideEl,
   html,
   type IBottomIconConfig,
@@ -76,6 +76,7 @@ import satellite2 from '@public/img/satellite-2.png';
 import yellowSquare from '@public/img/yellow-square.png';
 import { BaseObject, calcGmst, Degrees, eci2lla, Kilometers, LlaVec3, Satellite, TemeVec3 } from 'ootk';
 import './stereo-map.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 interface GroundTracePoint {
   x: number;
@@ -241,8 +242,8 @@ export class StereoMap extends KeepTrackPlugin {
    * way of opening this map (M key, command palette) is handed to the flat map instead. Looked up by id
    * because the Pro plugin is not importable from the OSS tree.
    */
-  protected getFlatMapView_(): { bottomIconCallback: () => void; enforceLoginGate: () => boolean } | null {
-    return getPlugin<KeepTrackPlugin & { bottomIconCallback: () => void; enforceLoginGate: () => boolean }>('FlatMapView') ?? null;
+  protected getFlatMapView_(): { click: () => void; enforceLoginGate: () => boolean } | null {
+    return getCapability('menu', 'FlatMapView') ?? null;
   }
 
   /** Redirects to the Pro flat map when present (toggling it again returns to 3D); otherwise opens this map. */
@@ -254,7 +255,7 @@ export class StereoMap extends KeepTrackPlugin {
       if (!flatMap.enforceLoginGate()) {
         return;
       }
-      flatMap.bottomIconCallback();
+      flatMap.click();
 
       return;
     }
@@ -335,15 +336,19 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private bindResizeListeners_(): void {
-    window.addEventListener('resize', () => {
+    this.scope_.listen(window, 'resize', () => {
       if (!settingsManager.disableUI) {
         this.resize2DMap_();
       }
     });
 
-    getEl('fullscreen-btn', true)?.addEventListener('click', () => {
-      this.resize2DMap_();
-    });
+    const fullscreenBtn = getEl('fullscreen-btn', true);
+
+    if (fullscreenBtn) {
+      this.scope_.listen(fullscreenBtn, 'click', () => {
+        this.resize2DMap_();
+      });
+    }
   }
 
   private bindMapMenuListeners_(): void {
@@ -459,7 +464,7 @@ export class StereoMap extends KeepTrackPlugin {
     return html;
   }
 
-  private static getMapPoints_(now: Date, sat: Satellite, sensorList: DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
+  private static getMapPoints_(now: Date, sat: Satellite, sensorList: readonly DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
     const time = dateFormat(now, 'isoDateTime', true);
     let overallView = false;
     const { gmst } = calcGmst(now);
@@ -484,8 +489,8 @@ export class StereoMap extends KeepTrackPlugin {
     const selectableInterval = Math.ceil(totalPoints / 50);
     let selectableIdx = 1;
 
-    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
-    const sensorList = keepTrackApi.getSensorManager().currentSensors;
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
+    const sensorList = getSensors().currentSensors;
 
     if (!sat || !sensorList) {
       return;
@@ -548,7 +553,7 @@ export class StereoMap extends KeepTrackPlugin {
    * same time window as the primary trace, in the blue color family so the two
    * traces are distinguishable at a glance.
    */
-  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: DetailedSensor[]): void {
+  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: readonly DetailedSensor[]): void {
     const secondarySat = SatSelection.getInstance().secondarySatObj;
 
     if (!secondarySat || secondarySat.id === FocusTarget.getInstance().primaryId) {
@@ -721,7 +726,7 @@ export class StereoMap extends KeepTrackPlugin {
 
   /** Pixel centres of the icons drawn over the map: ground stations, plus the satellite marker itself. */
   private collectMapIcons_(w: number, h: number): { x: number; y: number }[] {
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
     const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
     const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
     const satDom = getEl('map-sat', true) as HTMLImageElement | null;
@@ -836,7 +841,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private static updateSensorPosition_() {
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const templateDom = getEl('map-sensor') as HTMLImageElement | null;
     let markerNumber = 1;
 
@@ -871,7 +876,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private updateSatPosition_() {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     const sat = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId);
 
@@ -1164,12 +1169,12 @@ export class StereoMap extends KeepTrackPlugin {
       // Jumping to a ground-track pass time is the analyst action that counts as using the plugin
       const mapSatId = FocusTarget.getInstance().primaryId;
 
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, mapSatId > -1 ? { satId: mapSatId } : undefined);
+      this.scope_.reportAction(mapSatId > -1 ? { satId: mapSatId } : undefined);
     }
   }
 
   protected getSelectedSatPeriod_(): number {
-    const sat = keepTrackApi.getCatalogManager().getSat(FocusTarget.getInstance().primaryId);
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
 
     return sat?.period ?? 0;
   }

@@ -10,8 +10,8 @@ import { TopMenuPlugin } from '@app/engine/plugins/top-menu-plugin';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
-import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
+import { getTopMenuNavItems, type TopMenuNavItem } from './top-menu-nav';
 
 type DrawerKey_ = Parameters<typeof t7e>[0];
 
@@ -360,13 +360,8 @@ function pushMenuItem_(plugin: KeepTrackPlugin, menuGroups: Record<string, Drawe
 }
 
 function collectTopMenuNavItems_(utilityGroups: Record<string, DrawerGroup>): void {
-  const topMenu = PluginRegistry.getPlugin(TopMenu);
-
-  if (!topMenu) {
-    return;
-  }
-
-  for (const navItem of topMenu.navItems) {
+  // Empty when no top menu plugin is loaded.
+  for (const navItem of getTopMenuNavItems()) {
     const item = navItemToDrawerItem_(navItem);
 
     if (UTILITY_NAV_ITEM_IDS.has(navItem.id)) {
@@ -375,13 +370,13 @@ function collectTopMenuNavItems_(utilityGroups: Record<string, DrawerGroup>): vo
   }
 }
 
-function navItemImgSrc_(btnEl: HTMLElement | null, navItem: TopMenu['navItems'][number]): string {
+function navItemImgSrc_(btnEl: HTMLElement | null, navItem: TopMenuNavItem): string {
   const imgEl = btnEl?.querySelector('img') as HTMLImageElement | null;
 
   return imgEl?.src || imgEl?.getAttribute('delayedsrc') || String(navItem.icon);
 }
 
-function navItemToDrawerItem_(navItem: TopMenu['navItems'][number]): DrawerItemData {
+function navItemToDrawerItem_(navItem: TopMenuNavItem): DrawerItemData {
   const btnEl = getEl(navItem.id, true);
   const imgSrc = navItemImgSrc_(btnEl, navItem);
   const tooltip = btnEl?.getAttribute('kt-tooltip') || navItem.tooltip || navItem.id;
@@ -878,12 +873,12 @@ export function isSignedOutGatedRow(el: HTMLElement): boolean {
   const pluginId = drawerItemPluginId(el);
   const plugin = pluginId ? findPluginByBottomIcon_(pluginId) : undefined;
 
-  return plugin ? plugin.isLoginRequired && !plugin.isLoginGateValid_() : !document.body.classList.contains('user-logged-in');
+  return plugin ? plugin.isLoginRequired && !plugin.isGateOpen() : !document.body.classList.contains('user-logged-in');
 }
 
 /**
  * Show a "Sign in to <feature>" prompt for a gated row. The Sign in button reuses the
- * existing login modal (KeepTrackPlugin.loginGateOpenModal); no auth flow lives here.
+ * existing login modal KeepTrackPlugin.requestSignIn; no auth flow lives here.
  */
 export function showSignInPrompt(featureName: string): HTMLElement {
   document.getElementById('drawer-sign-in-prompt')?.remove();
@@ -940,7 +935,7 @@ export function showSignInPrompt(featureName: string): HTMLElement {
   });
   signIn.addEventListener('click', () => {
     close();
-    KeepTrackPlugin.loginGateOpenModal?.();
+    KeepTrackPlugin.requestSignIn();
   });
 
   actions.append(cancel, signIn);

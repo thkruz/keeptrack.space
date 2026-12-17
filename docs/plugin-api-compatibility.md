@@ -26,6 +26,57 @@ Only install plugins you trust.
 with `src/plugin-api/__tests__/api-surface.snapshot.txt`; a changed snapshot in a pull request is a contract change and
 needs a version bump under these rules.
 
+### Version, stability per entry point and the checks that enforce them
+
+The plugin API version is `PLUGIN_API_VERSION` (`2.0.0`). A plugin reads it at runtime:
+`import { PLUGIN_API_VERSION } from '@keeptrack/plugin-api'`. A plugin states the range it was written for in
+`keeptrack-plugin.json` (`"pluginApi": "^2.0.0"`). `npm run plugin -- add`, `update` and `doctor` refuse a range the
+host does not satisfy (for example `^1.0.0` against 2.0.0) with a message that names both versions; `--force`
+installs anyway with a warning. A missing range only warns.
+
+| Entry point | Stability |
+| --- | --- |
+| `@keeptrack/plugin-api` | Stable. Semver as above. |
+| `@keeptrack/plugin-api/analysis`, `/catalog`, `/storage` | Stable. Semver as above. |
+| `@keeptrack/plugin-api/rendering` | The service types (`DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService`, `*View`) and the owned math types are stable. The WebGL building blocks it also exports (meshes, buffers, shaders, celestial bodies) are EXPERIMENTAL and may change in a minor release. |
+| `@keeptrack/plugin-api/worker` | Stable. For code that runs inside a worker script; do not import the main entry there. |
+| `@keeptrack/plugin-api/testing` | Stable for plugin unit tests. Do not import it from plugin runtime code. |
+| `ootk` | The astrodynamics package, versioned by its own releases. |
+| `@keeptrack/plugin-api/internal` | First-party only. Not supported for community plugins and may change in any release, including a patch, without a version bump. The import policy rejects it outside built-in plugins. |
+
+Browser globals (`window.keepTrackApi`, `window.settingsManager`, `window.KeepTrack` and anything else the app puts
+on `window` or `globalThis`) are not part of the plugin API. They can change or disappear in any release.
+
+Two checks enforce the version rules for the stable entry points:
+
+- `scripts/plugin/__tests__/public-api-contract.test.ts` records every export name and kind.
+- `scripts/plugin/__tests__/public-api-signatures.test.ts` records the full signature of every export and of the public
+  members of exported classes and object types in `src/plugin-api/__tests__/api-signatures.snapshot.txt`. A test
+  failure means a signature changed. Regenerate with
+  `npx vitest run scripts/plugin/__tests__/public-api-signatures.test.ts -u` and review the diff. Removing or
+  changing an export needs a major version and a row in [plugin-api-migration.md](plugin-api-migration.md); adding an
+  export, or an optional parameter or field, needs a minor version.
+
+The example plugin in `docs/examples/plugin-api-tour` compiles against emitted declaration files of the stable entry
+points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
+
+### Decisions for 2.0.0 (2026-12-16)
+
+2.0.0 has not shipped yet, so these changes are made before it ships rather than as a later major version:
+
+- Host code (app, engine, web workers, the facade) never imports a plugin implementation; see the composition rules in
+  [plugin-api.md](plugin-api.md#composition-rules-decided-2026-12-16). The gate fails on a new edge.
+- `@keeptrack/plugin-api/worker` is a stable, additive subpath for code that runs in a Web Worker. It exports pure
+  functions, classes and types only; a test pins its import graph (no DOM, ServiceLocator or plugin class).
+- Catalog changes, colour schemes, main-view capture, held-key release and the current language become public read-only
+  views and command functions. Earth shader, cloud and graphics timing hooks stay first-party commands in
+  `@keeptrack/plugin-api/internal`.
+- Pro `shared/` and the Pro-extends-OSS pairs are a permanent rule with an exact allow-list checked by the gate. OSS
+  plugins share helpers through `src/plugins/shared/` or a plugin's `public-api.ts` index; there are no OSS-to-OSS pairs.
+- Deprecated APIs get a replacement before 2.0.0 ships: `fetchSensorGroups` on `/catalog` and `computeTearr` on
+  `/analysis`. `CatalogManager.starName2Id` is removed (the camera keeps an internal lookup).
+- Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
+
 ## 1. Stable public contract
 
 You can rely on these for every 2.x release.
@@ -38,7 +89,9 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
-| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` for registering a built-in dependency |
+| `@keeptrack/plugin-api/rendering` | Rendering classes, shaders and buffers |
+| `@keeptrack/plugin-api/worker` | Worker-side helpers: pass and conjunction maths, `jday`, `DetailedSensor` |
+| `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` (lookup by plugin id, typed `BuiltInPluginClass<K>`) for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 
 Every named export of these entry points is part of the contract, with the exceptions listed under "Experimental"
@@ -52,11 +105,17 @@ includes `getPluginByName`, `getPluginList` or `unregisterAllPlugins`. See "Unsu
 These members of `keepTrackApi` are stable:
 
 - `toast(text, type, isLong?, action?)`
-- Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`, `events`, `methods`
-- `getPlugin(PluginClass)` for your own plugin class, and `checkIfLoaded(id)` (true when a plugin with that id is
+- Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`. `events` and `methods` are first-party only
+  (`HostEventBus` on `/internal`)
+- `isPluginLoaded(id)` and `checkIfLoaded(id)` (true when a plugin with that id is
   loaded)
-- File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`
+- File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `saveText`, `copyTsvToClipboard`
+- STK `.e` writer: `formatStkEphemeris`, `formatStkEpoch`, `StkEphemerisRow`, `StkEphemerisExportOptions` (Stable, 2.0.0)
 - The manager getters listed in the next section
+
+`keepTrackApi` is a frozen object with no prototype, built from that fixed list; any other name reads as `undefined`.
+`isAppInitialized()` and `isAppReady()` report the boot state (they replace `currentKeepTrack`, now first-party only).
+The public `EventBus.getInstance()` has `on`, `once`, `unregister`, `emit`, `emitAsync` and `isSubscribed` only.
 
 ### Manager operations you may rely on
 
@@ -69,19 +128,27 @@ other member of these objects is an implementation detail (see section 3). Where
 
 | Getter | Supported members |
 | --- | --- |
-| `getUiManager()` | `toast(...)`, `doSearch(text)`, `hideSideMenus()` |
-| `getSoundManager()` | `play(soundName)` with a `SoundNames` value |
+| `getUiManager()` | `UiService` (wrapped, stable 2.0.0): `toast`, `dismissAllToasts`, `doSearch`, `hideSideMenus`, `bottomIconPress`, `updateNextPassOverlay`, `searchManager` (`SearchService`: `isResultsOpen`, `getCurrentSearch`, `doSearch`, `hideResults`, `closeSearch`) |
+| `getSoundManager()` | `SoundService \| null` (wrapped, stable 2.0.0): `play(soundName)`, `toggleMute()`; null when sound is not built |
+| `getHoverManager()` | `HoverService` (wrapped, stable 2.0.0): `hoveringSat`, `getHoverId()` |
+| `getDotsManager()`, `getOrbitManager()`, `getLineManager()`, `getColorSchemeManager()`, `getRenderer()` | `DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService` (live reference typed as the service, stable member list 2.0.0) |
 | `getTimeManager()` / `getTime()` | every member of `TimeView`; all are read-only (`simulationTimeObj` is a copy). Change time with `jumpToTime`, `setTimeRate`, `pauseTime`, `resumeTime`, `setResumeRate` |
-| `getCatalogManager()` | `getObject(id)`, `getSat(id)`, `getSats()`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `objectCache` (read only) |
-| `getSensorManager()` | `currentSensors` (read only), `isSensorSelected()`, `getSensor(name)`, `getSensorList(name)`, `setSensor(sensor)` |
-| `getGroupsManager()` | `createGroup(...)`, `selectGroup(group)`, `clearSelect()` |
-| `getColorSchemeManager()` | `calculateColorBuffers(force?)` |
+| `getCatalog()` | `CatalogView`, read-only: `getObject(id)`, `getSat(id)`, `getSats()`, `getMissile(id)`, `sccNum2Id(norad)`, `sccNum2Sat(norad)`, `id2satnum(id)`, `calcSatrec(sat)`, `objectCache`, `numSatellites`, `numObjects`, `orbitalSats`, `missileSats`, `sccIndex`, `launchSites`, `sensorMarkerArray`, `getLinkConstellationIds(name)`, `isLaunchSiteManagerLoaded`, `isSensorManagerLoaded`. Available from 2.0 (replaces `getCatalogManager()`). Writes: the catalog commands, `sendSatEdit`, `sendNewMissile`, `sendSunlightViewToggle`, constant `ANALYST_START_ID` |
+| `getSensors()` | `SensorView`, read-only: `currentSensors`, `secondarySensors`, `stfSensors` (frozen copies), `sensorTitle`, `whichRadar`, `isSensorSelected()`, `getSensor()`, `getSensorList(name)`, `getSensorByObjName(name)`, `getAllActiveSensors()`, `getAllSensors()`, `calculateSensorPos(date)`. Available from 2.0 (replaces `getSensorManager()`). Commands: `selectSensor`, `setSelectedSensors`, `clearSelectedSensors`, `addSecondarySensor`, `clearSecondarySensors`, `removeSelectedSensor`, `addStfSensor`, `removeStfSensor`, `clearStfSensors`, `loadSensorJson`, `updateSensorUiStyling` |
+| `getGroups()` | `GroupsView`, read-only: `groupList` (frozen copy), `selectedGroup` (`ObjectGroupView`: `ids`, `isOverlayHidden`, `hasObject(id)`). Available from 2.0 (replaces `getGroupsManager()`). Commands: `createGroup`, `selectGroup`, `clearGroupSelection`, `filterGroupIds`, `setGroupOverlayHidden` |
+| `getInput()` | `InputView`, read-only: `mouse` (frozen snapshot of `latLon` and `dragPosition`). Available from 2.0 (replaces `getInputManager()`). `getEarthScreenPoint(x, y)` replaces `InputManager.getEarthScreenPoint` |
+| URL and advice | `getShareUrl(isMaxData, isIncludeTime)`, `registerShareParamProvider(fn)` (returns a `Disposable`), `getUrlParams()`, `showContextHelp()`. Available from 2.0 (replace `UrlManager` and `adviceManagerInstance`) |
+| Search results | `showSearchResults(ids)` fills the result rows without touching the search text. Available from 2.0 |
 | `getMainCamera()` / `getCamera()` | every member of `CameraView`; all are read-only. Change the camera with `setCameraMode`, `setCameraZoom`, `setCameraOrientation`, `lookAtLatLon`, `setCameraAutoRotate` and the other camera commands |
 
-The other getters (`getRenderer`, `getScene`, `getInputManager`, `getOrbitManager`, `getDotsManager`,
-`getLineManager`, `getHoverManager`, `getSatLabelManager`, `getMeshManager`, `getViewportManager`, `getSensorMath`)
-and the wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) exist, but nothing on the objects
-they return is stable. Treat them as experimental.
+`getScene()` returns `SceneService` (Stable 2.0.0): `sun` (`SunView`: `eci`, `position`, `getEci(date)`),
+`averageDrawTime`, `worldShift`, `getBody(id)` (`CelestialBodyView`) and `getDeepSpaceSatelliteIds()`. The scene
+commands `setBodyOrbitPathVisible`, `showMoonOrbitAroundEarth`, `useHighestQualityBodyTexture`, `setBodyDotSize`,
+`setSearchBoxSize`, `setCovarianceBubbleRadii`, `setFovCone`, `setFovFrustum`, `findFovMesh`, `listFovMeshes`,
+`removeFovMesh`, `clearFovMeshes` and `setDefaultFovConeOptions` are stable from 2.0.0. `Scene`, `ConeMesh` and
+`FrustumMesh` left `@keeptrack/plugin-api/rendering`. The wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) are
+experimental too. `getSensorMath`, `getSatLabelManager`, `getMeshManager` and `getViewportManager` are gone from
+`keepTrackApi` in 2.0 (no plugin used them). Removing a member from a service is a breaking change; adding one is not.
 
 ### Settings, camera and time (2.0.0)
 
@@ -98,25 +165,75 @@ they return is stable. Treat them as experimental.
   (`node scripts/check-plugin-api-boundary.mjs`) rejects deep imports of the manager modules, and plugin code that
   uses the `settingsManager` global instead of importing it from `@keeptrack/plugin-api`.
 
+### Commands added for 2.0.0
+
+Availability and errors for each function are in
+[plugin-api.md](plugin-api.md#catalog-colour-scheme-capture-and-readout-commands).
+
+| Function or type | Subpath | Stability |
+| --- | --- | --- |
+| `getNextAnalystSlot`, `addAnalystObject`, `replaceCatalogObject`, `seedCatalogPositions`, `setDotPosition`, `setDotSensorFrame`, `replaceActiveSensors`, `notifyCatalogChanged`, `applySatelliteTle`, `ApplySatelliteTleResult`, `listAnalystSats`, `classifyAnalystSat`, `releaseAnalystSlots`, `clearAnalystSats`, `BREAKUP_PIECE_NAME_PREFIX`, `AnalystSatKind`, `replaceStaticObjects`, `exportCatalog`, `PluginApiUnavailableError` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `registerColorScheme`, `applyColorScheme`, `setGroupColoring`, `setColorThemeEntry`, `setObjectTypeFlag`, `refreshColors`, `hideTransparentObjects` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `prepareMainViewCapture` and the `MainViewCapture` handle | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `getCurrentTearr`, `setCurrentTearr` | `@keeptrack/plugin-api` | Stable (2.0.0) |
+| `computeTearr` | `@keeptrack/plugin-api/analysis` | Stable (2.0.0); the `TearrData` fields it fills are `objName`, `time`, `az`, `el`, `rng`, `inView`, `lat`, `lon`, `alt` |
+| `fetchSensorGroups` | `@keeptrack/plugin-api/catalog` | Stable (2.0.0) |
+| `DotsService`, `OrbitService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0). Removing a member is a breaking change; adding one is not |
+| `UiService`, `SearchService` (type-only) | `@keeptrack/plugin-api` | Stable member list (2.0.0) |
+| `SoundService`, `HoverService`, `LineService`, `ColorSchemeService`, `RendererService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0) |
+| `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
+| `startPluginWorker(scope, script, options?)`, `PluginWorker`, `PluginWorkerOptions`, `PluginWorkerError`, `isPluginWorkerAvailable()` | `@keeptrack/plugin-api` | Stable (2.0.0). Same-origin or `blob:` scripts only; `PluginApiUnavailableError` without `Worker` or after the scope is disposed |
+| Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/internal`, types only, first-party worker drivers (kind `worker-protocol`) | Not public. The worker scripts keep their message layout private to the app build |
+| `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
+| `getHostRenderer()` | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party render passes only |
+| Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
+### Screenshot hook queries (2.0.0, stable)
+
+`isScreenshotCanvasResizing()` and `isSquareScreenshotRequested()` report whether any `altCanvasResize` or
+`screenshotShouldCropSquare` listener answers true. They replace `HostEventBus.getInstance().methods.altCanvasResize()`
+and `.screenshotShouldCropSquare()`, which were first-party only (`/internal`).
+
+### Event bus subscription check (2.0.0, stable)
+
+`EventBus.getInstance().isSubscribed(event, cb)` is true while `cb` (the reference passed to `on`) is subscribed to
+`event`. It reads the live listener table, so it is false after the host clears listeners. It never throws. It can only test a function reference the caller already holds, so it cannot list or probe other plugins' or the host's listeners. It replaces
+reading `HostEventBus.getInstance().events` (first-party only).
+
+### Account session commands (host-only)
+
+`setLoginGateBypass` and `setAccountApiKey` are not part of the plugin contract. They are first-party host commands on
+`@keeptrack/plugin-api/internal` (kind `account-host` in `biome-plugins/first-party-plugin-api-exceptions.json`): a
+public command would let any third-party plugin switch off the login gate or replace the account API key. A public
+import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-public-import`) and the surface test.
+
+### Search, drawer and language commands (2.0.0, stable)
+
+- Search: `runSearch(query, { showResults? })`, `searchForIds(ids)`, `searchStringForIds(ids)`, `clearSearch()`,
+  `highlightSearchGroup(query)` and `releaseSearchGroupHighlight()`, `getSearchResultIds()`, and
+  `addSearchAliasSource(source)` (returns a `Disposable`). Commands return `false` and do nothing when the search UI
+  is not up yet; they never throw. `searchStringForIds` returns `''` without a loaded catalog.
+- Drawer: `getDrawerItems()`, `getRecentDrawerItems()`, `recordRecentDrawerItem(id)`, `getDrawerItemPluginId(el)`,
+  `refreshDrawerItemState(el)`, `DRAWER_PLUGIN_ITEM_SELECTOR`, and `openDrawer()`, `closeDrawer()`,
+  `setDrawerDefaultOpenGroups(keys)` (each returns `false` without the drawer).
+- Input and legends: `releaseHeldKeys()` (no-op without a keyboard), `registerColorSchemeLegend(legend)` (returns a
+  `Disposable`) and `refreshColorSchemeLegend()`. `UiService` types a toast-only UI dependency.
+- Language: `getLanguage()` (never empty), `onLanguageChange(listener)` (returns a `Disposable`) and
+  `setLanguage(code)`, which rejects with `RangeError` for a code outside `SUPPORTED_LOCALES` and emits
+  `languageChanged`. The `i18next` export is deprecated and leaves the public entry before 2.0.0 ships.
+
 ### Other plugins
 
 - Plugin ids are stable strings, independent of class names. Declare them in `dependencies_` or
   `optionalDependencies_` and look them up with `this.requirePlugin_('Id')` or `this.optionalPlugin_('Id')`.
-- These ids are registered in `PluginApiMap`: `DebrisScreening`, `GraticuleToggle`, `PlanetsMenuPlugin`,
-  `SatConstellations`, `SatInfoBox`, `ScenarioManagementPlugin`, `SelectSatManager`, `SensorFov`, `SensorInfoPlugin`,
-  `SensorSurvFence`, `SettingsMenuPlugin`, `TimeMachine`, `TimeSlider`, `TooltipsPlugin`, `TopMenu`,
-  `WatchlistPlugin`. Builds with the Pro plugins add `CovariancePlugin`, `HistoricCatalogPlugin`, `StarsPlugin` and
-  `UserAccountPlugin`; a plugin that uses one of those should list it in `optionalDependencies_`.
-- To make your own plugin available to other plugins, add its id through the public facade (built-in plugins use the
-  same specifier, so all ids end up in one interface):
-
-```ts
-declare module '@keeptrack/plugin-api' {
-  interface PluginApiMap {
-    MyPlugin: MyPlugin;
-  }
-}
-```
+- `PluginApiMap` and `PluginId` are not part of `@keeptrack/plugin-api` since 2.0: first-party plugins use them through
+  `@keeptrack/plugin-api/internal`. A community plugin does not get other plugins' instances; it calls
+  `getCapability('selection')`, `getCapability('watchlist')` and the other keys listed in `docs/plugin-api.md`, which return
+  frozen objects of validated commands and read-only views, or `undefined` when the owning plugin is not loaded.
+- To offer something to other community plugins, call `this.scope_.provideCapability('<your-id>/<name>', provider)`; the key must
+  start with your own plugin id and a slash, and the owner is your own scope (there is no owner argument). Host keys such as
+  `account` or `selection` can be provided only by the first-party plugin that owns them. Read another community plugin's
+  capability with `getCommunityCapability('<their-id>/<name>')`; it returns `undefined` when that plugin is not loaded. The
+  `plugin-api-tour` example registers and reads one.
 
 ### Manifest fields
 
@@ -158,9 +275,15 @@ On `KeepTrackPlugin` (and `TopMenuPlugin`):
 These are available to community plugins but may change in a minor release. Pin a KeepTrack version if you depend on
 them.
 
-- `@keeptrack/plugin-api/rendering`: WebGL building blocks (`Scene`, `DepthManager`, `CustomMesh`, `BufferAttribute`,
-  `WebGlProgramHelper`, the line classes, celestial bodies, shaders and GLSL snippets) and the gl-matrix `mat4` and
-  `vec3` namespaces.
+- `@keeptrack/plugin-api/rendering`: line handles and the line classes the host draws (`SurfaceLine`, `SatToRefLine`,
+  `RefToRefLine`, `SensorToSatLine` and the other `instanceof` targets, `LineColors`), shaders and GLSL snippets. No
+  export gives a plugin a WebGL context, a mesh, a buffer or the line manager; the host draws only its own line classes
+  (`LineManager.add` refuses a subclass or a replaced `draw`). Built-in plugins that need real GL use the
+  `/internal` graphics-hook entries.
+  Celestial bodies are added with `registerPlanetSystem`; `registerBodyProvider` and `registerDustField` take objects that carry the WebGL context, so they are first-party only (`/internal`). The scene-graph base class
+  (`CelestialBody`), `Earth` and `ColorSchemeManager` are not exported (2.0.0): use `CelestialBodyView`, the scene
+  commands and `ColorSchemeService`. No export of any supported subpath reaches a manager or scene-graph class; the
+  type-reach test in `scripts/plugin/__tests__/facade-type-reach.test.ts` fails the build if one does.
 - The members of built-in plugins returned by `requirePlugin_` and `optionalPlugin_`. The id is stable; the class it
   returns tracks the plugin's code. Use the helpers in `@keeptrack/plugin-api` where one exists.
 - The manager getters without a supported-member row above, and every member of the listed managers that is not in
@@ -183,3 +306,24 @@ including a patch:
   ids your plugin configures (`sideMenuElementName`, `bottomIconElementName` and the like).
 - Private and underscore-suffixed members of any class, other than the base-class hooks listed above.
 - `window` globals set by the app.
+
+## Raw managers are first-party only (2.0)
+
+`CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager`, `UrlManager`, `adviceManagerInstance`, the thread managers (`WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager`) and the getters `getCatalogManager`, `getSensorManager`, `getGroupsManager`, `getInputManager` are exported from `@keeptrack/plugin-api/internal` only: importable, unsupported, no version promise. The manager classes `CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager` and `UrlManager`, and the registries `FeatureProviders`, `FocusTarget` and `KeyboardShortcutRegistry`, are no longer on `/internal` either: no first-party plugin used them there. Plugins use the views and commands above.
+
+## Type closure plan
+
+The public declarations reach other host files, and each one is a file a host change can break for a plugin author. The
+ratchet is `scripts/plugin/__tests__/api-declaration-closure.allowlist.txt`: the list can only shrink, and a new file
+fails the test. Now: 552 files (44 facade, 259 `ootk`, 249 app), down from 584 files and 282 app files when the
+viewport, planet colour, swath and pane rectangle types moved into the plugin API. Only snapshotted members are covered
+by the compatibility promise; a file that is in the closure only because a named type mentions it is not.
+
+Named-stable classes that still reach host files: `OemSatellite` (and the orbit-path types it names), `DraggableBox`
+and `DraggableModal`. Their snapshotted members are covered; the classes may gain members in a minor release.
+
+Third-party packages in the closure are a closed list in `scripts/plugin/__tests__/api-closure.test.ts`
+(`THIRD_PARTY_EXCEPTIONS`): `draggabilly` (the draggable classes) and `gl-matrix` (`OemSatellite` and the camera types it
+reaches). A package outside that list fails the test, and so does a listed one that has left the closure. Plan: replace
+the camera and `OemSatellite` vector types with owned shapes, then the draggable classes with a facade interface, and
+remove the two lines.

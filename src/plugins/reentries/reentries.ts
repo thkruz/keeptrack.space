@@ -33,6 +33,7 @@ import { apiFetch, CatalogSearch, isSyntheticVimpel, unwrapApiDetail } from '@ke
 import sputnickPng from '@public/img/icons/sputnick.png';
 import { Degrees, RAD2DEG, Satellite, SpaceObjectType } from 'ootk';
 import './reentries.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 const TABS_ID = 'reentries-tabs';
 
@@ -618,7 +619,7 @@ export class Reentries extends KeepTrackPlugin {
         this.createTipTable_();
         this.fetchMissingTipDetails_();
         // The list is now showing: the first watch-officer step (no subject, matched by order and time)
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
 
         if (this.tipList_.length === 0) {
           errorManagerInstance.warn(t7e('plugins.Reentries.errorMsgs.noTipData' as Parameters<typeof t7e>[0]));
@@ -726,7 +727,7 @@ export class Reentries extends KeepTrackPlugin {
 
     jumpToTime(decayEpoch.getTime());
     stopCameraAutoPan();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
+    this.scope_.reportAction({ satId: sat.id });
 
     if (this.isFlyToCorridor_) {
       this.flyToCorridor_(this.tipList_[row], decayEpoch, sat.id);
@@ -761,7 +762,7 @@ export class Reentries extends KeepTrackPlugin {
      * longitude. Flying on the same frame as changeStaticOffset would aim the
      * camera at a stale corridor position.
      */
-    requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
       lookAtLatLon(lat, lon, 0, decayEpoch);
     });
   }
@@ -884,7 +885,7 @@ export class Reentries extends KeepTrackPlugin {
    * number (nothing to look up) or the object is no longer in the catalog.
    * sccNum2Sat takes the NORAD_CAT_ID string directly; parseInt would drop alpha-5 IDs.
    */
-  protected static tipSat_(tip: TipMsg, catalogManager = keepTrackApi.getCatalogManager()): Satellite | null {
+  protected static tipSat_(tip: TipMsg, catalogManager = getCatalog()): Satellite | null {
     return isRealNorad(tip.NORAD_CAT_ID) ? catalogManager.sccNum2Sat(tip.NORAD_CAT_ID.trim()) : null;
   }
 
@@ -922,7 +923,7 @@ export class Reentries extends KeepTrackPlugin {
    * (rebuilding the table would re-index rows and drop Pro corridor layers).
    */
   private fetchMissingTipDetails_(): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const pending: Promise<boolean>[] = [];
 
     for (const tip of this.tipList_) {
@@ -998,7 +999,7 @@ export class Reentries extends KeepTrackPlugin {
       return;
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
 
     for (const tr of Array.from(tbl.rows)) {
       const rowIdx = tr.dataset.row;
@@ -1024,7 +1025,7 @@ export class Reentries extends KeepTrackPlugin {
 
     setTimeout(() => {
       try {
-        const objectCache = keepTrackApi.getCatalogManager().objectCache;
+        const objectCache = getCatalog().objectCache;
         this.reentryList_ = CatalogSearch.findReentryObjects(<Satellite[]>objectCache, 200);
 
         this.createReentryTable_();
@@ -1112,7 +1113,7 @@ export class Reentries extends KeepTrackPlugin {
   }
 
   protected reentryEventClicked_(objectId: number) {
-    const sat = keepTrackApi.getCatalogManager().getSat(objectId);
+    const sat = getCatalog().getSat(objectId);
 
     if (!sat) {
       keepTrackApi.getUiManager().toast(t7e('plugins.Reentries.errorMsgs.satelliteDecayed' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
@@ -1127,7 +1128,7 @@ export class Reentries extends KeepTrackPlugin {
     }
 
     this.selectSatIdOnCruncher_ = sat.id;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
+    this.scope_.reportAction({ satId: sat.id });
   }
 
   // =========================================================================
@@ -1144,11 +1145,14 @@ export class Reentries extends KeepTrackPlugin {
     }
 
     this.fitMenuToViewport_();
-    window.addEventListener('resize', () => this.fitMenuToViewport_());
+    this.scope_.listen(window, 'resize', () => this.fitMenuToViewport_());
 
     // The menu is draggable, so fold on its measured width rather than a viewport media query.
     if (menuEl && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.updateColumnFold_()).observe(menuEl);
+      const foldObserver = new ResizeObserver(() => this.updateColumnFold_());
+
+      foldObserver.observe(menuEl);
+      this.scope_.track(() => foldObserver.disconnect());
     }
   }
 

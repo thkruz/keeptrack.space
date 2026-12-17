@@ -3,12 +3,11 @@ import {
   defaultCoreSettings,
   defaultOrbitalSettings,
   defaultUiSettings,
-  EventBus,
-  EventBusEvent,
   type ISettingSelectControl,
   type ISettingsContribution,
   type ISettingToggleControl,
   keepTrackApi,
+  requestSettingsMenuRefresh,
   SatLabelMode,
   saveSettings,
   settingsManager,
@@ -19,6 +18,7 @@ import {
   updateDisplaySettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
+
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -52,7 +52,7 @@ import {
  */
 
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
-import { collectSettingsContributions } from './settings-contributions';
+import { collectSettingsContributions } from '../shared/settings-contributions';
 
 /** Section ids for the Settings menu's own contributions. */
 export const SETTINGS_OWN_GENERAL_SECTION = 'general';
@@ -164,7 +164,7 @@ export const OWN_SETTING_DEFAULTS = {
 const ecfOrbitsSelect_ = (): OwnSettingDescriptor => {
   const setCount = (count: number): void => {
     if (count !== settingsManager.numberOfEcfOrbitsToDraw) {
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(count);
     }
     updateDisplaySettings({ numberOfEcfOrbitsToDraw: count });
     applyOrbitChange_();
@@ -218,14 +218,14 @@ const demoModeToggle_ = (): OwnSettingDescriptor => {
       // backing state and refresh so that section re-renders.
       labelModeBeforeDemo_ = settingsManager.satLabelMode;
       updateDisplaySettings({ satLabelMode: SatLabelMode.OFF });
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      requestSettingsMenuRefresh();
     } else if (!next && wasOn) {
       // Only give the old mode back if the user did not pick another one while the demo ran.
       if (settingsManager.satLabelMode === SatLabelMode.OFF) {
         updateDisplaySettings({ satLabelMode: labelModeBeforeDemo_ ?? OWN_SETTING_DEFAULTS.satLabelMode });
       }
       labelModeBeforeDemo_ = null;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      requestSettingsMenuRefresh();
     }
   };
 

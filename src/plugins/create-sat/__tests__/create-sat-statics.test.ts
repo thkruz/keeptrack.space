@@ -290,6 +290,9 @@ describe('CreateSat.createWalkerSubmit_', () => {
 
   it('submits one quiet request per member, then searches the prefix and reports the count', () => {
     const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+
+    // the live plugin's scope reports the action under its own id
+    new CreateSat();
     const submit = vi.spyOn(CS, 'submitTle_').mockImplementation((req: { onSuccess: () => void }) => req.onSuccess());
 
     fill();

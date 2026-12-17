@@ -29,6 +29,7 @@ import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from 'oot
 import { findPolarPasses, PolarPass } from './polar-plot-pass';
 import { drawPolarChart, PolarChartLabels } from './polar-plot-renderer';
 import './polar-plot.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.PolarPlotPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -186,7 +187,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj: BaseObject) => {
-      if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
+      if (obj?.isSatellite() && getSensors().isSensorSelected()) {
         getEl(this.bottomIconElementName)?.classList.remove('bmenu-item-disabled');
         this.isIconDisabled = false;
         // If it is open then refresh the plot
@@ -205,7 +206,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
 
-    if (!keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (!getSensors().isSensorSelected()) {
       return;
     }
 
@@ -246,7 +247,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Achievement signal: a pass was plotted for the selected sat/sensor. Once per sat+sensor pair. */
   private emitActionUsed_(): void {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
     const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
     const sensorId = sensor?.objName ?? sensor?.name;
 
@@ -259,12 +260,12 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id, sensorId });
+    this.scope_.reportAction({ satId: sat.id, sensorId });
   }
 
   /** Finds the current and upcoming passes for the selected satellite/sensor. */
   private computePasses_(): PolarPass[] {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
     const sat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT) as Satellite;
 
     if (!sensor?.isSensor() || !sat?.isSatellite()) {
@@ -279,7 +280,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     let satrec: SatelliteRecord;
 
     try {
-      satrec = keepTrackApi.getCatalogManager().calcSatrec(sat);
+      satrec = getCatalog().calcSatrec(sat);
     } catch {
       return [];
     }
@@ -342,7 +343,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** The current sensor's horizon mask as an az -> el function for the chart, or undefined when unmasked. */
   private static maskOption_(): ((azDeg: number) => number) | undefined {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
 
     if (!sensor?.isSensor() || typeof sensor.hasElevationMask !== 'function' || !sensor.hasElevationMask()) {
       return undefined;
@@ -364,7 +365,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
   }
 
   private buildLabels_(sat: Satellite | null, passes: PolarPass[], index: number): PolarChartLabels {
-    const sensorName = keepTrackApi.getSensorManager().getSensor()?.name ?? l('labels.unknownSensor');
+    const sensorName = getSensors().getSensor()?.name ?? l('labels.unknownSensor');
 
     return {
       sensorName,
@@ -496,7 +497,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
 
   /** Picks the satellite for a head-less render: explicit id, then sccNum, then the current selection. */
   private resolveRenderSat_(opts: { sccNum?: string; satId?: number }): Satellite | null {
-    const catalog = keepTrackApi.getCatalogManager();
+    const catalog = getCatalog();
     let sat: Satellite | null = null;
 
     if (typeof opts.satId === 'number') {
@@ -536,8 +537,8 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
    * touching the menu. Used by automated content-generation scripts.
    */
   renderToDataUrl(opts: { sccNum?: string; satId?: number; passIndex?: number; size?: number; windowDays?: number } = {}): string | null {
-    const catalog = keepTrackApi.getCatalogManager();
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const catalog = getCatalog();
+    const sensor = getSensors().getSensor();
 
     if (!sensor?.isSensor()) {
       return null;

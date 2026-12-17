@@ -5,7 +5,7 @@
  * flows (presets, clone, OMM import).
  */
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Earth, Kilometers, RepeatGroundTrack, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
+import { Earth, Kilometers, RepeatGroundTrack, Tle, TleLine1, TleLine2 } from 'ootk';
 
 /** Formatted Advanced-tab element strings (already padded for the TLE form). */
 export interface AdvancedElementValues {

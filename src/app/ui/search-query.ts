@@ -69,9 +69,60 @@ export function registerSearchAliasSource(source: SearchAliasSource | null): Dis
   });
 }
 
+/** Sources added through the plugin API (`addSearchAliasSource`); each stays until its handle is disposed. */
+const addedSources_: SearchAliasSource[] = [];
+
+/**
+ * Add an alias source next to the registered slot. Sources do not replace each other; the most recently added one
+ * wins when two give an alias for the same id. Dispose the handle to remove it.
+ */
+export function addSearchAliasSource(source: SearchAliasSource): Disposable {
+  addedSources_.push(source);
+
+  return toDisposable(() => {
+    const index = addedSources_.lastIndexOf(source);
+
+    if (index >= 0) {
+      addedSources_.splice(index, 1);
+    }
+  });
+}
+
+/** Every alias source merged into one map (slot wins over added sources, later added over earlier), or null. */
+function collectAliases_(): ReadonlyMap<number, string> | null {
+  if (addedSources_.length === 0) {
+    return aliasSource_?.() ?? null;
+  }
+  const merged = new Map<number, string>();
+
+  for (const source of addedSources_) {
+    for (const [id, alias] of source()) {
+      merged.set(id, alias);
+    }
+  }
+  for (const [id, alias] of aliasSource_?.() ?? []) {
+    merged.set(id, alias);
+  }
+
+  return merged;
+}
+
 /** The alias for an object id, or undefined when none is registered. */
 export function getSearchAlias(id: number): string | undefined {
-  return aliasSource_?.().get(id);
+  const alias = aliasSource_?.().get(id);
+
+  if (alias !== undefined) {
+    return alias;
+  }
+  for (let i = addedSources_.length - 1; i >= 0; i--) {
+    const added = addedSources_[i]().get(id);
+
+    if (added !== undefined) {
+      return added;
+    }
+  }
+
+  return undefined;
 }
 
 /** Rank of a result that does not earn a boost. */
@@ -153,7 +204,7 @@ export function runRegularSearch(searchString: string): { results: SearchResult[
 
   // Initialize search results
   const satData = getSearchableObjects();
-  const aliases = aliasSource_?.() ?? null;
+  const aliases = collectAliases_();
 
   searchList.forEach((searchStringIn) => {
     const len = searchStringIn.length;

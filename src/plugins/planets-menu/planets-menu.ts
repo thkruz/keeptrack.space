@@ -1,6 +1,7 @@
 import {
   beginCenterBodyTransition,
   CameraType,
+  type CelestialBodyView,
   clearCameraPan,
   EventBus,
   EventBusEvent,
@@ -18,13 +19,17 @@ import {
   MenuMode,
   SatSelection,
   SolarBody,
+  setBodyDotSize,
+  setBodyOrbitPathVisible,
   setCameraMode,
   settingsManager,
   t7e,
   updateCameraSettings,
+  useHighestQualityBodyTexture,
   zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
-import { allPlanetMoons, CelestialBody, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
+import { clearAllLines } from '@keeptrack/plugin-api/internal';
+import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
 import {
@@ -42,6 +47,7 @@ import {
 } from './planets-bodies';
 import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
@@ -286,14 +292,14 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * Earth's own upgrade is a no-op, since Earth always loads its highest tier first, but
    * routing it through the same path means a future Earth with real tiers needs no change here.
    */
-  private upgradeParentTexture_(body: CelestialBody | null): void {
-    const parent = body?.parentBody;
+  private upgradeParentTexture_(body: CelestialBodyView | null): void {
+    const parent = body?.parentId;
 
     if (!parent) {
       return;
     }
 
-    keepTrackApi.getScene().getBodyById(parent)?.useHighestQualityTexture();
+    useHighestQualityBodyTexture(parent);
   }
 
   changePlanet(planetName: SolarBody) {
@@ -305,10 +311,10 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const scene = keepTrackApi.getScene();
 
     // Resolve the body object (and radius) up front; Earth and Sun do not need it.
-    let selectedBody: CelestialBody | null = null;
+    let selectedBody: CelestialBodyView | null = null;
 
     if (planetName !== SolarBody.Earth && planetName !== SolarBody.Sun) {
-      selectedBody = scene.getBodyById(planetName) as CelestialBody | null;
+      selectedBody = scene.getBody(planetName);
       if (!selectedBody) {
         return;
       }
@@ -327,12 +333,12 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     this.applyBodyView_(planetName, view, selectedBody);
   }
 
-  private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBody | null): void {
+  private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBodyView | null): void {
     if (view.clearLines) {
-      keepTrackApi.getLineManager().clear();
+      clearAllLines();
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
     SatSelection.getInstance().select(-1);
 
@@ -351,7 +357,9 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     keepTrackApi.getUiManager().hideSideMenus();
 
     if (view.useHighestQualityTexture) {
-      selectedBody?.useHighestQualityTexture();
+      if (selectedBody) {
+        useHighestQualityBodyTexture(selectedBody.id);
+      }
       this.upgradeParentTexture_(selectedBody);
     }
     if (view.drawOrbits) {
@@ -574,11 +582,11 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // Same set drawOrbits_ draws, plus the deep-space probes, whose paths the
     // pro missions menu can turn on. The Sun is excluded - it has no orbit path.
     for (const bodyId of [...this.MOONS, ...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS]) {
-      scene.getBodyById(bodyId)?.hideFullOrbitPath();
+      setBodyOrbitPathVisible(bodyId, false);
     }
 
-    for (const deepSpaceSat of Object.values(scene.deepSpaceSatellites ?? {})) {
-      deepSpaceSat.hideFullOrbitPath();
+    for (const deepSpaceSatId of scene.getDeepSpaceSatelliteIds()) {
+      setBodyOrbitPathVisible(deepSpaceSatId, false);
     }
   }
 
@@ -586,24 +594,12 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // NOTE: Don't use changePlanet() here to avoid infinite loop
     updateCameraSettings({ centerBody: SolarBody.Sun }); // Temporarily set to Sun to draw orbits relative to Sun
 
-    const scene = keepTrackApi.getScene();
-    const gl = keepTrackApi.getRenderer().gl;
-    const moon = scene.getBodyById(SolarBody.Moon);
-
-    if (moon) {
-      moon.isDrawOrbitPath = true;
-      moon.drawFullOrbitPath();
-      moon.planetObject?.setHoverDotSize(gl, 1);
+    if (setBodyOrbitPathVisible(SolarBody.Moon, true)) {
+      setBodyDotSize(SolarBody.Moon, 1);
     }
 
     for (const bodyId of [...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS]) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
-
-      if (!body) {
-        continue;
-      }
-      body.isDrawOrbitPath = true;
-      body.drawFullOrbitPath();
+      setBodyOrbitPathVisible(bodyId, true);
     }
     this.setAllPlanetsDotSize(1);
     this.updatePlanetMoonOrbits_(planetName);
@@ -620,32 +616,21 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const scene = keepTrackApi.getScene();
 
     for (const bodyId of allPlanetMoons()) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
       const parent = parentPlanetOf(bodyId);
 
-      if (!body || !parent) {
+      if (!parent || !scene.getBody(bodyId)) {
         continue;
       }
 
-      if (isInPlanetSystem(planetName, parent)) {
-        body.isDrawOrbitPath = true;
-        body.drawFullOrbitPath();
-      } else {
-        body.hideFullOrbitPath();
-      }
+      setBodyOrbitPathVisible(bodyId, isInPlanetSystem(planetName, parent));
     }
   }
 
   setAllPlanetsDotSize(size = 1): void {
-    const scene = keepTrackApi.getScene();
-    const gl = keepTrackApi.getRenderer().gl;
-
     // Earth lives in PLANETS and every moon in MOONS, so the union already covers
     // them - no need to special-case either.
     for (const bodyId of [...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS, ...this.MOONS, ...this.OTHER_CELESTIAL_BODIES]) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
-
-      body?.planetObject?.setHoverDotSize(gl, size);
+      setBodyDotSize(bodyId, size);
     }
   }
 
@@ -664,7 +649,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     PlanetsMenuPlugin: PlanetsMenuPlugin;
   }

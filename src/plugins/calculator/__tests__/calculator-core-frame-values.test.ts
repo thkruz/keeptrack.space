@@ -1,5 +1,5 @@
 import { ConversionContext, CoordFrame, frameInputToJ2000, j2000ToFrameValues } from '@app/plugins/calculator/calculator-core';
-import { EpochUTC } from '@ootk/src/main';
+import { EpochUTC } from 'ootk';
 
 const ctx = (): ConversionContext => {
   const date = new Date('2025-01-01T00:00:00.000Z');

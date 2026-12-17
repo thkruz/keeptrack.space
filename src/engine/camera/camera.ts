@@ -59,6 +59,7 @@ import { alt2zoom, lat2pitch, lon2yaw, normalizeAngle } from '../utils/transform
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
+import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
  * Interface for external camera mode implementations (e.g., Flat Map).
@@ -1080,7 +1081,7 @@ export class Camera {
     const lineManagerInstance = ServiceLocator.getLineManager();
 
     // Try with the pname
-    const satId = catalogManagerInstance.starName2Id(c.name, dotsManagerInstance.starIndex1, dotsManagerInstance.starIndex2);
+    const satId = starName2Id(catalogManagerInstance.objectCache, c.name, dotsManagerInstance.starIndex1, dotsManagerInstance.starIndex2);
     const sat = catalogManagerInstance.getObject(satId);
 
     if (sat === null) {

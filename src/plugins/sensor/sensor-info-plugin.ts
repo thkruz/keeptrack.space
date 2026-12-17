@@ -15,11 +15,12 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { SpaceObjectType } from '@ootk/src/main';
+import { SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { SpaceObjectType } from 'ootk';
 import './sensor-info.css';
+import { getSensors, type LineOverlayState } from '@keeptrack/plugin-api';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
 const b = (key: string): string => t7e(`plugins.SensorInfoPlugin.buttons.${key}` as Parameters<typeof t7e>[0]);
@@ -169,8 +170,8 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       this.addSensorToMoonBtnListener();
     });
 
-    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineManager: LineManager) => {
-      this.checkIfLinesVisible_(lineManager);
+    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineOverlay: LineOverlayState) => {
+      this.checkIfLinesVisible_(lineOverlay);
     });
   }
 
@@ -186,8 +187,8 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     }
   }
 
-  private checkIfLinesVisible_(lineManager: LineManager) {
-    this.isSunLineVisible_ = lineManager.lines.some((line) => {
+  private checkIfLinesVisible_(lineOverlay: LineOverlayState) {
+    this.isSunLineVisible_ = lineOverlay.lines.some((line) => {
       if (line instanceof SensorToSunLine) {
         return true;
       }
@@ -208,7 +209,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
     }
 
-    this.isMoonLineVisible_ = lineManager.lines.some((line) => {
+    this.isMoonLineVisible_ = lineOverlay.lines.some((line) => {
       if (line instanceof SensorToMoonLine) {
         return true;
       }
@@ -240,7 +241,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToMoonLine) {
-            line.isGarbage = true;
+            line.remove();
 
             SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('addLineToMoon'));
             this.isMoonLineVisible_ = false;
@@ -251,7 +252,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = keepTrackApi.getSensorManager().currentSensors;
+        const sensors = getSensors().currentSensors;
 
         if (sensors.length !== 1) {
           keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
@@ -259,7 +260,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
           return;
         }
 
-        keepTrackApi.getLineManager().createSensorToMoon(keepTrackApi.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToMoon(getSensors().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('removeLineToMoon'));
@@ -282,7 +283,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToSunLine) {
-            line.isGarbage = true;
+            line.remove();
             SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('addLineToSun'));
             this.isSunLineVisible_ = false;
             keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
@@ -292,7 +293,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         }
       } else {
         // Prevent Multiple Sensors
-        const sensors = keepTrackApi.getSensorManager().currentSensors;
+        const sensors = getSensors().currentSensors;
 
         if (sensors.length !== 1) {
           keepTrackApi.getUiManager().toast(t7e('plugins.SensorInfoPlugin.errorMsgs.selectOnlyOneSensor' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
@@ -300,7 +301,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
           return;
         }
 
-        keepTrackApi.getLineManager().createSensorToSun(keepTrackApi.getSensorManager().currentSensors[0]);
+        keepTrackApi.getLineManager().createSensorToSun(getSensors().currentSensors[0]);
 
         // Change Button Text
         SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('removeLineToSun'));
@@ -315,7 +316,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const firstSensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const firstSensor = getSensors().currentSensors[0];
 
     if (!firstSensor) {
       return;
@@ -451,7 +452,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SensorInfoPlugin: SensorInfoPlugin;
   }

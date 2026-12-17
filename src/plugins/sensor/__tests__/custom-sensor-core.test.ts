@@ -9,7 +9,7 @@ import {
   sensorTypeToFormValue,
   validateCustomSensor,
 } from '@app/app/sensors/custom-sensor-core';
-import { Degrees, SpaceObjectType, ZoomValue } from '@ootk/src/main';
+import { Degrees, SpaceObjectType, ZoomValue } from 'ootk';
 
 const VALID: CustomSensorFormValues = {
   uiName: 'My Scope',

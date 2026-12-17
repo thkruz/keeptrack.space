@@ -1,4 +1,5 @@
-import { computeSideTooltipPlacement, KeepTrackPlugin, MenuMode, type SideTooltipRects, Tooltips } from '@keeptrack/plugin-api';
+import { computeSideTooltipPlacement, KeepTrackPlugin, MenuMode, type SideTooltipRects } from '@keeptrack/plugin-api';
+import { Tooltips } from '@keeptrack/plugin-api/internal';
 
 export { computeSideTooltipPlacement, type SideTooltipRects };
 
@@ -7,10 +8,16 @@ export { computeSideTooltipPlacement, type SideTooltipRects };
  * the forwarding methods remain for plugins that still look this one up.
  */
 export class TooltipsPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['tooltip'];
+
   readonly id = 'TooltipsPlugin';
   dependencies_ = [];
 
   menuMode: MenuMode[] = [];
+
+  protected override onDestroy(): void {
+    Tooltips.reset();
+  }
 
   addHtml(): void {
     super.addHtml();
@@ -39,7 +46,7 @@ export class TooltipsPlugin extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     TooltipsPlugin: TooltipsPlugin;
   }

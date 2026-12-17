@@ -24,9 +24,6 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
-import { Earth } from '@app/engine/rendering/draw-manager/earth';
-import type { Sun } from '@app/engine/rendering/draw-manager/sun';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { jday, lon2yaw } from '@app/engine/utils/transforms';
@@ -343,7 +340,7 @@ export abstract class SatMath {
    *   mutating the satellite (which would erase provenance for the UI's `(est.)` marker).
    * @returns The visual magnitude of the satellite.
    */
-  static calculateVisMag(sat: Satellite, sensor: DetailedSensor, propTime: Date, sun: Sun, intrinsicMagOverride?: number): number {
+  static calculateVisMag(sat: Satellite, sensor: DetailedSensor, propTime: Date, sun: { readonly eci: TemeVec3 }, intrinsicMagOverride?: number): number {
     let rae: {
       az: Degrees | null;
       el: Degrees | null;
@@ -481,10 +478,9 @@ export abstract class SatMath {
     return alt as Kilometers;
   }
 
-  static getPositionFromCenterBody(position: TemeVec3, centerBody?: Earth | CelestialBody): TemeVec3 {
-    centerBody ??= ServiceLocator.getScene().getBodyById(settingsManager.centerBody)!;
-
-    const centerBodyPosition = centerBody.position;
+  /** `centerBody` defaults to the body the camera centers on; any object with a draw `position` works (a scene body view too). */
+  static getPositionFromCenterBody(position: TemeVec3, centerBody?: { readonly position: ArrayLike<number> }): TemeVec3 {
+    const centerBodyPosition = (centerBody ?? ServiceLocator.getScene().getBodyById(settingsManager.centerBody)!).position;
 
     return {
       x: (position.x - centerBodyPosition[0]) as Kilometers,

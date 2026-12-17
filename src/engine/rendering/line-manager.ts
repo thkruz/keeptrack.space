@@ -23,6 +23,7 @@ import { EARTH_OBLIQUITY_RADIANS, RADIUS_OF_EARTH } from '../utils/constants';
 import { glsl } from '../utils/development/formatter';
 import { CounterStage, FrameProfiler } from '../utils/frame-profiler';
 import { DepthManager } from './depth-manager';
+import { isHostLine } from './line-manager/host-lines';
 import { Line, LineColor, LineColors } from './line-manager/line';
 import { ObjToObjLine } from './line-manager/obj-to-obj-line';
 import { OrbitPathLine } from './line-manager/orbit-path';
@@ -96,6 +97,10 @@ export class LineManager {
   }
 
   add(line: Line): void {
+    if (!isHostLine(line)) {
+      throw new TypeError("LineManager.add: only the host's own line classes can be drawn; a custom line class is not supported");
+    }
+
     this.lines.push(line);
     EventBus.getInstance().emit(EventBusEvent.onLineAdded, this);
   }
@@ -170,10 +175,11 @@ export class LineManager {
     this.add(new SatToCelestialBodyLine(sat, body));
   }
 
-  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME): RefToRefLine {
+  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME, isCameraAnchored = false): RefToRefLine {
     const line = new RefToRefLine(ref1, ref2, color);
 
     line.referenceFrame = referenceFrame;
+    line.isCameraAnchored = isCameraAnchored;
     this.add(line);
 
     return line;
@@ -558,7 +564,7 @@ export class LineManager {
     const j2000Lines = this.lines.filter((line) => line.referenceFrame === 'J2000');
 
     for (const line of temeLines) {
-      line.draw(gl, this);
+      this.drawLine_(line, gl);
     }
 
     // Apply ecliptic rotation to modelMatrix
@@ -570,10 +576,19 @@ export class LineManager {
     gl.uniformMatrix4fv(this.uniforms_.u_mVMatrix, false, temeToJ2000Matrix);
 
     for (const line of j2000Lines) {
-      line.draw(gl, this);
+      this.drawLine_(line, gl);
     }
 
     this.runAfterDraw();
+  }
+
+  /** Draws one line; a line whose `draw` was replaced on the instance is skipped (it would receive the live context). */
+  private drawLine_(line: Line, gl: WebGL2RenderingContext): void {
+    if (Object.hasOwn(line, 'draw')) {
+      return;
+    }
+
+    line.draw(gl, this);
   }
 
   update(): void {

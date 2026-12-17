@@ -4,8 +4,8 @@ import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { MassRaidPre, missileManager } from '@app/plugins/missile/missile-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { SpaceObjectType } from 'ootk';
 
 const fetchJsonMock = vi.hoisted(() => vi.fn());
 

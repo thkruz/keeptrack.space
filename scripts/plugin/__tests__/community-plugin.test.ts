@@ -178,7 +178,7 @@ describe('manifest compatibility', () => {
     expect(existsSync(join(host, 'src', 'plugins-external', NAME))).toBe(false);
   });
 
-  it('warns, without failing, when pluginApi is missing', async () => {
+  it('refuses to install a plugin whose manifest has no pluginApi', async () => {
     expect(classifyPluginApi(undefined)).toBe('missing');
 
     stageHost('14.2.0');
@@ -186,11 +186,10 @@ describe('manifest compatibility', () => {
       delete m.pluginApi;
     });
 
-    const warned = await quiet(async () => {
-      expect(await addCommand([src], { yes: true })).toBe(0);
+    await quiet(async () => {
+      await expect(addCommand([src], { yes: true })).rejects.toThrow(/pluginApi is required/u);
     });
 
-    expect(warned).toMatch(/declares no "pluginApi" range/u);
-    expect(existsSync(join(host, 'src', 'plugins-external', NAME))).toBe(true);
+    expect(existsSync(join(host, 'src', 'plugins-external', NAME))).toBe(false);
   });
 });

@@ -3,7 +3,7 @@
  *
  * The view keeps the Camera member names plugins already read (`cameraType`, `state.mouseX`, `state.zoomTarget`),
  * so migrating a read is a receiver swap: `keepTrackApi.getMainCamera().state.mouseX` becomes
- * `getCamera().state.mouseX`. Values are primitives, fresh copies, or gl-matrix `ReadonlyMat4` views of the live
+ * `getCamera().state.mouseX`. Values are primitives, fresh copies, or `ReadonlyMat4Value` views of the live
  * matrices (no copy per frame; the type forbids writes).
  *
  * Commands delegate to the Camera methods the app uses (`setCameraType`, `changeZoom`, `camSnap`, `lookAtLatLon`,
@@ -15,10 +15,14 @@
  */
 
 import type { Camera } from '@app/engine/camera/camera';
-import type { CameraType } from '@app/engine/camera/camera-type';
+import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
-import type { ReadonlyMat4, ReadonlyVec3, vec3 } from 'gl-matrix';
+import { PluginApiUnavailableError } from './catalog-commands';
+import type { ReadonlyMat4Value, ReadonlyVec3Value, Vec3Value } from './math-types';
+import { requireFinite, requireInRange, requireValidDate } from './validate';
 
 /** Read-only camera motion state (the `state` member of the main camera). */
 export interface CameraStateView {
@@ -56,9 +60,9 @@ export interface CameraView {
   readonly fov: Radians;
   readonly state: CameraStateView;
   /** Live projection matrix of the frame being drawn. Do not keep it across frames; copy it with `mat4.clone`. */
-  readonly projectionMatrix: ReadonlyMat4;
+  readonly projectionMatrix: ReadonlyMat4Value;
   /** Live view matrix of the frame being drawn. */
-  readonly matrixWorldInverse: ReadonlyMat4;
+  readonly matrixWorldInverse: ReadonlyMat4Value;
   /** Flat-map pan east-west, km (0 when the flat map is not in use). */
   readonly flatMapPanX: number;
   /** Flat-map pan north-south, km. */
@@ -66,15 +70,15 @@ export interface CameraView {
   /** Flat-map zoom: 1 shows the whole Earth. */
   readonly flatMapZoom: number;
   /** Camera position relative to `origin` (default the world origin), km, as a new vector. */
-  readonly getCamPos: (origin?: ReadonlyVec3) => vec3;
+  readonly getCamPos: (origin?: ReadonlyVec3Value) => Vec3Value;
   /** Camera position in Earth-centred coordinates (+Z north), km, as a new vector. */
-  readonly getCamPosEarthCentered: () => vec3;
+  readonly getCamPosEarthCentered: () => Vec3Value;
   /** Distance from the Earth's centre, km. */
   readonly getDistFromEarth: () => Kilometers;
   /** Distance from the centre at zoom level `zoom` (default the current zoom), km. */
   readonly calcDistanceBasedOnZoom: (zoom?: number) => Kilometers;
   /** Width over height of the camera's viewport. */
-  readonly getAspectRatio: (gl: WebGL2RenderingContext) => number;
+  readonly getAspectRatio: () => number;
   /** True when a camera mode (built-in or registered with `registerCameraMode`) drives `type`. */
   readonly hasModeDelegate: (type: CameraType) => boolean;
 }
@@ -91,7 +95,7 @@ const manager_ = (): Camera => {
   const camera = ServiceLocator.getMainCamera();
 
   if (!camera) {
-    throw new Error('The camera is not available yet: call camera functions from init() hooks or later.');
+    throw new PluginApiUnavailableError('The camera is not available yet: call camera functions from init() hooks or later.');
   }
 
   return camera;
@@ -161,10 +165,10 @@ const cameraView_: CameraView = Object.freeze({
     return manager_().fov;
   },
   state: stateView_,
-  get projectionMatrix(): ReadonlyMat4 {
+  get projectionMatrix(): ReadonlyMat4Value {
     return manager_().projectionMatrix;
   },
-  get matrixWorldInverse(): ReadonlyMat4 {
+  get matrixWorldInverse(): ReadonlyMat4Value {
     return manager_().matrixWorldInverse;
   },
   get flatMapPanX() {
@@ -176,11 +180,19 @@ const cameraView_: CameraView = Object.freeze({
   get flatMapZoom() {
     return manager_().flatMapZoom;
   },
-  getCamPos: (origin?: ReadonlyVec3) => (origin ? manager_().getCamPos(origin as number[]) : manager_().getCamPos()),
+  getCamPos: (origin?: ReadonlyVec3Value) => (origin ? manager_().getCamPos(origin as unknown as number[]) : manager_().getCamPos()),
   getCamPosEarthCentered: () => manager_().getCamPosEarthCentered(),
   getDistFromEarth: () => manager_().getDistFromEarth(),
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
-  getAspectRatio: (gl: WebGL2RenderingContext) => manager_().getAspectRatio(gl),
+  getAspectRatio: () => {
+    const gl = ServiceLocator.getRenderer()?.gl;
+
+    if (!gl) {
+      throw new PluginApiUnavailableError('The renderer is not ready, so the camera has no viewport yet.');
+    }
+
+    return manager_().getAspectRatio(gl);
+  },
   hasModeDelegate: (type: CameraType) => manager_().hasModeDelegate(type),
 });
 
@@ -198,6 +210,15 @@ export function setCameraMode(type: CameraType): void {
 }
 
 /**
+ * Switch camera mode and tell listeners (the command palette, usage reports, onboarding) that the mode changed, as the
+ * view picker does. `setCameraMode` changes the mode without the notice. Throws like `setCameraMode`.
+ */
+export function switchCameraMode(type: CameraType): void {
+  manager_().setCameraType(type);
+  HostEventBus.getInstance().emit(EventBusEvent.cameraTypeChanged, CameraType[type]);
+}
+
+/**
  * Return to a remembered camera mode, re-running the selection pipeline for satellite modes and falling back to
  * Earth view when the mode's prerequisite (selected satellite, sensor, Pro mode) is gone.
  */
@@ -207,16 +228,20 @@ export function restoreCameraMode(type: CameraType): void {
 
 /** Ease the zoom to `zoom` (0 closest, 1 farthest). Throws on a value outside 0 to 1. */
 export function setCameraZoom(zoom: number): void {
+  requireInRange('setCameraZoom', 'zoom', zoom, 0, 1);
   manager_().changeZoom(zoom);
 }
 
 /** Ease the zoom to the level that puts the camera `distance` km from the centre body (ignored outside the limits). */
 export function zoomCameraToDistance(distance: Kilometers): void {
+  requireFinite('zoomCameraToDistance', 'distance', distance);
   manager_().snapZoomToDistance(distance);
 }
 
 /** Turn the camera to a pitch and yaw (radians) and ease there; the yaw is normalised. */
 export function setCameraOrientation(pitch: Radians, yaw: Radians): void {
+  requireFinite('setCameraOrientation', 'pitch', pitch);
+  requireFinite('setCameraOrientation', 'yaw', yaw);
   manager_().camSnap(pitch, yaw);
 }
 
@@ -226,6 +251,14 @@ export function setCameraOrientation(pitch: Radians, yaw: Radians): void {
  * time.
  */
 export function lookAtLatLon(lat: Degrees, lon: Degrees, zoom?: number, date?: Date): void {
+  requireInRange('lookAtLatLon', 'lat', lat, -90, 90);
+  requireFinite('lookAtLatLon', 'lon', lon);
+  if (typeof zoom !== 'undefined') {
+    requireInRange('lookAtLatLon', 'zoom', zoom, 0, 1);
+  }
+  if (typeof date !== 'undefined') {
+    requireValidDate('lookAtLatLon', 'date', date);
+  }
   manager_().lookAtLatLon(lat, lon, zoom, date);
 }
 
@@ -236,6 +269,9 @@ export function stopCameraAutoPan(): void {
 
 /** Turn auto-rotation on or off; with no argument, toggle it (enabling a default direction when none is set). */
 export function setCameraAutoRotate(isOn?: boolean): void {
+  if (typeof isOn !== 'undefined' && typeof isOn !== 'boolean') {
+    throw new TypeError('setCameraAutoRotate: isOn must be a boolean or omitted');
+  }
   manager_().autoRotate(isOn);
 }
 
@@ -246,6 +282,10 @@ export function resetCameraRotation(): void {
 
 /** Set the vertical field of view, radians. */
 export function setCameraFieldOfView(fov: Radians): void {
+  requireFinite('setCameraFieldOfView', 'fov', fov);
+  if (fov <= 0 || fov >= Math.PI) {
+    throw new RangeError(`setCameraFieldOfView: fov must be between 0 and pi radians, exclusive (got ${fov})`);
+  }
   manager_().setFieldOfView(fov);
 }
 
@@ -263,6 +303,12 @@ export function getCameraViewSnapshot(): CameraViewSnapshot {
 
 /** Restore a view saved with {@link getCameraViewSnapshot}: mode, then orientation and zoom (validated as above). */
 export function restoreCameraView(snapshot: CameraViewSnapshot): void {
+  if (typeof snapshot !== 'object' || snapshot === null) {
+    throw new TypeError('restoreCameraView: snapshot must come from getCameraViewSnapshot()');
+  }
+  requireFinite('restoreCameraView', 'snapshot.camPitchTarget', snapshot.camPitchTarget);
+  requireFinite('restoreCameraView', 'snapshot.camYawTarget', snapshot.camYawTarget);
+  requireInRange('restoreCameraView', 'snapshot.zoomTarget', snapshot.zoomTarget, 0, 1);
   const camera = manager_();
 
   if (camera.cameraType !== snapshot.cameraType) {

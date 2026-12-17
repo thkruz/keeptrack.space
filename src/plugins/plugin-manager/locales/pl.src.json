@@ -80,7 +80,10 @@
         "consequenceUnavailable": "Ta funkcja będzie niedostępna w tej sesji.",
         "downloadFailed": "Nie udało się pobrać wtyczki „{plugin}” ({error}) i będzie ona niedostępna w tej sesji. Zwykle jest to przerwa w połączeniu sieciowym; ponowne wczytanie strony spróbuje ponownie.",
         "initFailed": "Nie udało się zainicjować wtyczki „{plugin}” ({error}) i będzie ona niedostępna w tej sesji.",
-        "stoppedEarly": "Wczytywanie wtyczek zatrzymało się przedwcześnie ({error}). Niektórych funkcji może brakować; ponowne wczytanie strony spróbuje ponownie."
+        "stoppedEarly": "Wczytywanie wtyczek zatrzymało się przedwcześnie ({error}). Niektórych funkcji może brakować; ponowne wczytanie strony spróbuje ponownie.",
+        "apiMissing": "Wtyczka \"{plugin}\" nie podaje, dla jakiego API wtyczek została zbudowana, i nie została załadowana.",
+        "apiInvalid": "Wtyczka \"{plugin}\" podaje nieczytelny zakres API wtyczek (\"{range}\") i nie została załadowana.",
+        "apiMismatch": "Wtyczka \"{plugin}\" została zbudowana dla API wtyczek {range}; ten KeepTrack udostępnia {version}. Nie została załadowana."
       }
     }
   }

@@ -9,7 +9,7 @@
  */
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 /** A single data point: [longitude, timeFromNowMinutes] with metadata. */
 export interface Time2LonDataPoint {

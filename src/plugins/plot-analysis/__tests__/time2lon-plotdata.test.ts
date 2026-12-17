@@ -3,9 +3,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMathApi } from '@app/engine/math/sat-math-api';
 import { Time2LonPlots } from '@app/plugins/plot-analysis/time2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { CatalogSource, PayloadStatus, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { CatalogSource, PayloadStatus, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const NOW = Date.UTC(2026, 4, 31);

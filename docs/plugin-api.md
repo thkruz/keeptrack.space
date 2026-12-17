@@ -19,10 +19,11 @@ A plugin's files may import only:
 | Specifier | Use |
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
-| `@keeptrack/plugin-api/catalog` | the object catalog: `CatalogManager`, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
+| `@keeptrack/plugin-api/catalog` | the object catalog types, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration, GLSL snippets. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
+| `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
 | `@keeptrack/plugin-api/testing` | unit tests only |
 | `ootk` | astrodynamics classes and math (`Satellite`, `CatalogSource`, `Degrees`, ...) |
 | `vitest` | tests |
@@ -41,13 +42,43 @@ works across the boundary). Ship your own icon: copy the PNG into your plugin an
 ## First-party boundary (enforced)
 
 Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
-`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. Built-in plugins may
-also import `@keeptrack/plugin-api/internal` (`PluginRegistry`, `ServiceLocator`, the full `keepTrackApi` type), which is
-not part of the plugin contract. It is a release gate, not a guideline:
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder.
+`@keeptrack/plugin-api/internal` is not part of the plugin contract. It is a release gate, not a guideline:
 
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
 - `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
   violation and is part of `npm run lint` and `release:check` (`gate.pluginApiBoundary`, next to `gate.engineBoundary`).
+
+### Composition rules (decided 2026-12-16)
+
+These rules are permanent; none has a review date.
+
+1. Host code never imports a plugin implementation. `src/app`, `src/webworker`, `src/settings`, `src/embed`, the facade
+   (`src/plugin-api`) and the root modules reach plugins only through registrations, events and host services; only the
+   composition roots (`src/main.ts`, `src/keeptrack.ts`, `src/settings/default-plugins.ts`, `src/embed/embed-install.ts`)
+   import the plugin manifest. Checked by `npx tsx scripts/gates/deps.ts --all --strict` (rule
+   `host-never-imports-plugins`, an error); the remaining edges are listed in `scripts/gates/deps-tracked-edges.json`
+   and are removed before Plugin API 2.0 ships.
+2. `@keeptrack/plugin-api/internal` is allowed only as exact (file, symbol) pairs under `internalImports` in the
+   exceptions file. `firstParty` holds permanent first-party commands (for example `reinitEarth`), each with a `kind` from a closed
+   list: `earth-shader`, `cloud`, `graphics-hook`, `pro-shared` (files in Pro `shared/` only), `pro-extends-oss` (a Pro plugin
+   extending the OSS plugin of the same feature, including the type-only `PluginApiMap` augmentation),
+   `composition-root` (host wiring a first-party feature owns, such as the one analytics sink or the QA snapshot
+   `main.ts` installs), `account-host` (the login gate and account host) or `host-control` (first-party debug,
+   performance-counter and login-gate switches that change host behaviour for every plugin; the closed symbol list is
+   `setDebugMobilePicking`, `setDebugPickingOverlay`, `resetFrameTimeHistory`, `enforceLoginGatesAfterNextUpdate`, `PersistenceManager` for the debug settings purge, which is a `store-owner` symbol only for plugins that own persisted state) or `worker-protocol` (the type-only import of the message protocol of a host web worker by the first-party plugin that drives that worker; a closed list of protocol type names, and a value import under this kind fails). An entry with no kind or any other kind fails
+   the gate. `ServiceLocator`, `PluginRegistry` and `keepTrackApi` are never first-party. There is no debt list: a
+   `migrationDebt` key in the exceptions file is rejected. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
+   `@keeptrack/plugin-api/testing` is the test kit: plugin source that is not a test file may not import it (violation `testing-kit-outside-tests`). First-party status is granted only while the host loader constructs a plugin class, so a first-party class constructed anywhere else is a community plugin. A community plugin can never act under a first-party plugin id, loaded or not, and a duplicate plugin id is refused before the plugin registers anything. The test `scripts/plugin/__tests__/facade-instance-reach.test.ts` walks every declared type of the public entry and subpaths and fails on a plugin instance, a manager class, a Worker, a WebGL context or the app object that is not on `api-instance-reach.allowlist.txt` with a reason.
+3. Pro `shared/` is a library: it never imports a plugin folder and holds no plugin state. No exception can cover a
+   shared-to-plugin import.
+4. A Pro plugin extends an OSS plugin only as an exact pair in `proToOss.sameFeature`; a matching folder name alone is
+   not enough. Any other plugin-to-plugin import must also be a declared plugin dependency.
+5. An OSS plugin never imports another OSS plugin's folder. Helpers two OSS plugins share live in `src/plugins/shared/`
+   (`ossShared` in the exceptions file), a library that holds no plugin state and never imports a plugin folder. A plugin
+   that offers modules to other plugins declares them in its public index `src/plugins/<plugin>/public-api.ts`, the only
+   file of another plugin the gate accepts (today: `sensor` saved-site activation, `missile` missile manager,
+   `simulation-cleaners` cleaner registration).
 
 ### Add a facade export
 
@@ -59,7 +90,8 @@ If a plugin needs something the facade lacks, do not import the internal path. E
 
 Only for code that cannot use the facade (npm packages the host already bundles, static assets, host registries).
 Add an entry to `biome-plugins/first-party-plugin-api-exceptions.json` under `exemptPaths`, `exemptSpecifiers` or
-`exemptImports` (narrowest wins: prefer a file plus pattern over a whole path). Every entry needs a non-empty `reason`; the
+`exemptImports` (narrowest wins: prefer a file plus pattern over a whole path). A new first-party command from
+`/internal` goes under `internalImports.firstParty` as an exact file and symbol list. Every entry needs a non-empty `reason`; the
 script refuses the file otherwise. Mirror a new npm specifier in the grit rule's exclusion list so lint stays quiet.
 Exceptions are reviewed in the PR; "needed it quickly" is not a reason.
 
@@ -77,9 +109,11 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 `IHelpShortcut`, `IKeyboardShortcut`, `ICommandPaletteCommand`, `ISettingsContribution`, `ISettingControl`
 (+ `ISettingToggleControl`, `ISettingNumberControl`, `ISettingSelectControl`, `ISettingButtonControl`).
 
-**Events:** `EventBus`, `EventBusEvent`, `EngineEventMap` (payload types).
+**Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
 
-**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (toast, event shortcuts, `getPlugin`, `checkIfLoaded`, manager getters), its type
+**Boot state:** `isAppInitialized()`, `isAppReady()`.
+
+**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (a frozen object built from a fixed member list: toast, event shortcuts, `isPluginLoaded`, `checkIfLoaded`, renderer and UI getters), its type
 `KeepTrackApi`, and `settingsManager` (read-only, see "Settings, camera and time"). Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
@@ -87,7 +121,8 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 | Area | Exports |
 | --- | --- |
 | Selection | `getSelectedSat()`, `selectSat(id)`, `selectSatByNorad(norad)`, `findObjectIdByNorad(norad)`, `getSatByNorad(norad)`, `isCurrentSelection(obj)` |
-| Time | `getSimTime()` (a copy of the sim clock), `jumpToTime(dateOrMs)` (keeps play/pause) |
+| Time | `getSimTime()` (a copy of the sim clock), `jumpToTime(dateOrMs)` (keeps play/pause; the app raises `updateDateTime` itself, do not emit it) |
+| Settings menus | `requestSettingsMenuRefresh()` asks the Settings and Graphics menus to re-render (no arguments; calling it twice re-renders twice) |
 | Sensor | `getSensor()` |
 | Toast | `toast(message, type?, isLong?, action?)`, `ToastMsgType`, `ToastAction` |
 | Info box | `addSatInfoBoxSection({ html, order, collapsibleSectionId?, onReady? })` |
@@ -96,7 +131,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **DOM/UI:** `getEl`, `html`, `showLoading`, `hideLoading`, `initMaterialSelects`, `buildSideMenuTabsHtml`,
 `initSideMenuTabs`, `SideMenuTabDef`, `openColorbox`, `closeColorbox`.
 
-**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `copyTsvToClipboard`, `createBrandedCsvBlob`.
+**Files:** `saveCsv`, `saveXlsx`, `saveVariable`, `saveText` (a string saved as a UTF-8 text file, unchanged), `copyTsvToClipboard`, `createBrandedCsvBlob`. STK `.e` ephemeris writer: `formatStkEphemeris(rows, options)`, `formatStkEpoch(date)`, `StkEphemerisRow`, `StkEphemerisExportOptions`.
 
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
 `SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,
@@ -114,7 +149,8 @@ sources, simulation cleaners, share-URL providers, camera mode delegates, shader
 Inside a plugin, register through `this.scope_` (a `PluginScope`): `this.scope_.on(event, cb)`, `once`,
 `listen(target, type, listener, options?)` for DOM listeners, `setTimeout`, `setInterval`, `requestAnimationFrame`, and
 `track(disposableOrFn)` for anything else. Override `protected onDestroy(): void` for teardown the scope cannot see
-(workers, charts, meshes, overlays). The host destroys a plugin by calling `plugin.destroy()`; it runs once (a second
+(workers, charts, meshes, overlays). A plugin that inserts DOM outside its own side menu lists the element ids in
+`protected override readonly ownedElementIds_ = ['my-id']`; `destroy()` removes them (children go with them). The host destroys a plugin by calling `plugin.destroy()`; it runs once (a second
 call does nothing), in this order: close the plugin's menus, `onDestroy()`, dispose the scope, remove every `EventBus`
 listener the plugin registered (registrations made during `init()` or from inside the plugin's own listeners are
 attributed to it even without the scope), remove its bottom icon, side menus, context menu, help and shortcuts, put back
@@ -123,10 +159,10 @@ are logged as warnings. A destroyed plugin cannot be initialised again (`isDestr
 
 **Reading the plugin list:** `listPlugins(): readonly PluginInfo[]` returns `{ id, name, version?, state }` for each
 loaded plugin, in load order (`state` is `'loaded'` or `'destroyed'` and stays current on an entry you keep).
-`getPlugin(id)` returns the plugin typed through `PluginApiMap`, or `undefined` when it is not loaded; with an id not in
-the map, pass the type: `getPlugin<MyPlugin>('MyPlugin')`. Prefer `requirePlugin_` / `optionalPlugin_` for your declared
-dependencies; use these for capability scans and diagnostics. `getLoadedPlugins()` returns the instances themselves
-(read-only array) for first-party scans such as "every plugin with `getCommandPaletteCommands`".
+`isPluginLoaded(id)` says whether a plugin with that id is loaded. There is no way to obtain another plugin's instance from
+the public entry: use the capability helpers and views (`getSelectedSat`, `selectSat`, `WatchlistStore`, ...). Community
+plugins cannot call `requirePlugin_` / `optionalPlugin_` (they throw); first-party plugins use them for their declared
+dependencies. `getLoadedPlugins()` returns a frozen list of `{ id, name, enabled, state }` descriptors, never instances.
 
 **Errors/logging:** `errorManagerInstance`, `LogLevel`.
 
@@ -144,13 +180,19 @@ along with the rest of the app's saved state when a new KeepTrack version wipes 
 
 **Other plugins:** declare ids in `dependencies_` (must be loaded) or `optionalDependencies_`, then call
 `this.requirePlugin_('Id')` (throws if undeclared or missing) or `this.optionalPlugin_('Id')` (`null` when absent;
-look it up at use time, do not cache it). Lookups are typed through `PluginApiMap`; a plugin that others use adds
-`declare module '@keeptrack/plugin-api' { interface PluginApiMap { Id: MyPlugin } }` next to its class (in a file that
-has a top-level `import` or `export`; see the migration guide, "Using another plugin"). Import other plugins' types only, never their values. Ids are the plugins' stable `id` strings (for example
+look it up at use time, do not cache it). Typed lookups through `PluginApiMap` are for first-party plugins only (`@keeptrack/plugin-api/internal`). A community plugin reaches another plugin through a capability (see "Reaching another plugin: capabilities" below) and never imports another plugin's class. Ids are the plugins' stable `id` strings (for example
 `'SelectSatManager'`, `'WatchlistPlugin'`), not class names.
 
 Missing something? Open an issue naming the plugin that needs it. The facade grows by demand, one deliberate
 export at a time; it never re-exports internals in bulk.
+
+### Search, drawer and language
+
+Search, the plugin drawer, held keys, colour-scheme legends and the UI language have commands of their own
+(`runSearch`, `searchForIds`, `getDrawerItems`, `openDrawer`, `releaseHeldKeys`, `registerColorSchemeLegend`,
+`getLanguage`, `setLanguage`, `onLanguageChange`). Their availability rules are in
+[plugin-api-compatibility.md](plugin-api-compatibility.md); the old calls they replace are in
+[plugin-api-migration.md](plugin-api-migration.md).
 
 ## Settings, camera and time
 
@@ -169,6 +211,264 @@ Plugins read these three through read-only views and change them through command
 There is no generic setter. `test/type-tests/plugin-api/read-only-managers.ts` (run by `npm run typecheck`) fails if a
 write compiles, and `node scripts/check-plugin-api-boundary.mjs` fails on a deep import of the manager modules or on
 plugin code that uses the `settingsManager` global instead of the facade import.
+
+## Read-only views, the event bus and input checks
+
+### Catalog, sensor, group and input views
+
+`getCatalog()`, `getSensors()`, `getGroups()` and `getInput()` return frozen objects: a plugin cannot add, replace or
+delete a member (strict-mode code gets a `TypeError`). Each member is either a frozen copy or a live reference typed
+read-only. Copies are used for small values, so a plugin can keep them without seeing later changes and cannot write
+through them. Live references are used for large values or values read every frame, where a copy per read would
+cost too much; the compiler rejects writes to them, and a plugin must not cast the type away. Change the app with
+the commands, never through a view.
+
+| View member | Kind | Notes |
+| --- | --- | --- |
+| `getCatalog().objectCache` | Live, `readonly BaseObject[]` | The whole catalog; read per frame by several plugins |
+| `getCatalog().sccIndex` | Live, `Readonly<Record<string, number>>` | Catalog number to index |
+| `getCatalog().launchSites` | Live, `Readonly<Record<string, LaunchSiteInfo>>` | |
+| `getCatalog().sensorMarkerArray` | Live, `readonly number[]` | |
+| `getCatalog().numObjects`, `numSatellites`, `orbitalSats`, `missileSats`, the `is...Loaded` flags | Value read at access | |
+| `getCatalog().getSats()` | New array per call | The satellites themselves are the catalog's objects |
+| `getCatalog().getLinkConstellationIds(name)` | Frozen copy | Replaces `satLinkManager`; `RangeError` for an unknown name |
+| `getSensors().currentSensors`, `secondarySensors`, `stfSensors` | Frozen copy of the list per read | Change them with `selectSensor`, `addSecondarySensor`, `addStfSensor` and the other sensor commands |
+| `getSensors().getAllSensors()`, `getAllActiveSensors()` | New array per call | |
+| `getGroups().groupList` | Frozen copy of the name table per read | The groups in it are live (next row) |
+| `getGroups().selectedGroup`, groups from `createGroup` and `groupList` | Live, `ObjectGroupView` | `ids` is a live `readonly number[]` (groups can hold thousands of ids). Change a group with `filterGroupIds(group, keep)` and `setGroupOverlayHidden(group, hidden)`; `selectGroup(group)` redraws its orbits |
+| `getInput().mouse` | Frozen snapshot per read | Only `latLon` and `dragPosition` |
+
+### Manager services
+
+The `keepTrackApi` manager getters return service interfaces, not the app's manager classes (`src/plugin-api/services.ts`).
+A wrapped service is a frozen object with no prototype whose members call the manager when used; a member left off
+the interface reads `undefined`. A live service is the manager itself typed as the interface, used where the
+plugin reads it every frame; the compiler rejects other members and writes, and a plugin must not cast the type away.
+
+| Getter | Returns | Kind | Stability | Availability |
+| --- | --- | --- | --- | --- |
+| `getUiManager()` | `UiService` (7 members, `searchManager` is `SearchService` with 5) | Wrapped | Stable 2.0.0 | Before the UI is built `toast` logs a warning, the rest do nothing, `isResultsOpen` reads false |
+| `getSoundManager()` | `SoundService \| null` (2) | Wrapped, one object per manager | Stable 2.0.0 | null when sound is not built |
+| `getHoverManager()` | `HoverService` (2) | Wrapped | Stable 2.0.0 | `hoveringSat` reads -1 before hover starts |
+| `getDotsManager()` | `DotsService` (7) | Live (typed arrays read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getOrbitManager()` | `OrbitService` (15, with `setEcfOrbitCount`) | Live | Stable member list 2.0.0 | After the renderer starts |
+| `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
+| `getRenderer()` | `RendererService` (7) | Live (`gl` and camera matrices per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getScene()` | `SceneService` (5: `sun`, `averageDrawTime`, `worldShift`, `getBody`, `getDeepSpaceSatelliteIds`) | Wrapped; `sun.eci`, `sun.position`, body `position` and `worldShift` are typed-readonly live references read per frame | Stable 2.0.0 | Before the scene exists `sun.eci` reads zero, `getBody` returns null, `worldShift` reads `[0, 0, 0]` |
+
+### Scene
+
+`keepTrackApi.getScene()` returns `SceneService`, a frozen object with a `null` prototype. The earth, the mesh
+factories, the covariance bubbles, the search box and the planet objects are not on it; plugins change them with
+commands. Readers:
+
+- `sun`: `SunView` with `eci` (km, TEME), `position` (draw position) and `getEci(date)` (throws `TypeError` for an
+  invalid `Date`). The host updates both positions at the start of every frame.
+- `getBody(id)`: `CelestialBodyView` (`id`, `parentId`, `radiusKm`, `zoomFloorRadiusKm`, `position`,
+  `isOrbitPathVisible`) for a planet, moon, dwarf planet, asteroid or deep-space probe; null for Earth, the sun and
+  bodies that are not loaded. `getDeepSpaceSatelliteIds()` lists the loaded probes.
+- `worldShift`: the offset the current camera pass subtracts from world positions. Read it each frame.
+- `averageDrawTime`: mean draw time of the recent frames, ms.
+
+Commands (all from `@keeptrack/plugin-api`):
+
+| Command | Does | Errors |
+| --- | --- | --- |
+| `setBodyOrbitPathVisible(id, isVisible)` | Shows or hides a body's full orbit path; false when the body is not loaded | `TypeError` for a non-string id |
+| `showMoonOrbitAroundEarth()` | Draws the Moon's orbit relative to Earth | none |
+| `useHighestQualityBodyTexture(id)` | Loads the body's best texture (Earth included) | `TypeError` for a non-string id |
+| `setBodyDotSize(id, size)` | Size of the dot that marks a far body (Earth included) | `RangeError` for a negative or non-finite size |
+| `setSearchBoxSize(u, v, w)` | Search box around the primary object, km (all 0 hides it) | `RangeError` for a negative or non-finite size |
+| `setCovarianceBubbleRadii(target, radii)` | Radii of the `'primary'` or `'secondary'` covariance bubble, km; the host builds the bubble when it first draws | `TypeError`, `RangeError`, `PluginApiUnavailableError` before the renderer |
+| `setFovCone(sourceId, options?)` | Adds a field-of-view cone to an object, or changes the one it has for the same target; no options uses the defaults | `RangeError` for an unknown object or an angle outside (0, 180] |
+| `setFovFrustum(sourceId, options)` | Same for a frustum, keyed on target and `azimuthOffset` / `elevationOffset` | `RangeError` (also when `farDistance <= nearDistance`) |
+| `findFovMesh(shape, key)`, `listFovMeshes(shape?)` | Frozen `FovMeshView` copies | `TypeError` for a bad shape |
+| `removeFovMesh(shape, key)`, `clearFovMeshes(shape?)` | Removes one mesh (true when found) or all of them (returns the count) | `RangeError` for a bad id |
+| `setDefaultFovConeOptions(options)` | Field of view and colour new cones get when created without options | `RangeError` |
+
+First-party graphics hooks on the earth and skybox (`reinitEarth`, `reinitSkybox`, `setEarthTextureStyle`,
+`setEarthCoverageOverlay`, `registerEarthSurfaceOverlay`, `getEarthMapTextures`, `renderHostFrame`) are in
+`@keeptrack/plugin-api/internal`, listed pair by pair in `biome-plugins/first-party-plugin-api-exceptions.json`.
+
+`registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` replaces
+`getDotsManager().registerShaderProvider`; it throws `TypeError` for a provider missing a hook and
+`PluginApiUnavailableError` before the dots manager is built. `getSensors().currentSensors` stays a frozen copy of
+the list; the `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
+their methods, and a deep copy per read would break both.
+
+The settings, camera and time views are described above; they follow the same rule (frozen, with copies of `Date`,
+`Set` and `Map` values). `test/type-tests/plugin-api/read-only-views.ts` fails `npm run typecheck` when a write
+compiles, and `src/plugin-api/__tests__/read-only-views.test.ts` checks the run-time freezing and copies.
+
+### Event bus
+
+`EventBus.getInstance()` returns a frozen object with `on`, `once`, `unregister`, `emit`, `emitAsync` and
+`isSubscribed(event, cb)` (true while that function is subscribed; it turns false after the host clears listeners, so a
+module that subscribes lazily can subscribe again). Each call
+goes to the app's bus, so a listener added during `init()` belongs to the plugin and is removed when the plugin is
+destroyed. The host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw `events` table, the
+hook queries in `methods` and `listenerCount`) are first-party only, on `HostEventBus` from
+`@keeptrack/plugin-api/internal`. A plugin that subscribes outside `init()` tracks the handle in its scope:
+`this.scope_.track(EventBus.getInstance().on(...))`.
+
+### Boot state
+
+`isAppInitialized()` is true once the app object has finished its constructor work; `isAppReady()` is true once every
+plugin has loaded and the start-up callbacks ran. Neither throws. They replace reading `currentKeepTrack`, which is
+first-party only (`@keeptrack/plugin-api/internal`).
+
+### Product analytics
+
+`trackEvent(name, params?)` is public and does nothing until telemetry is installed. `setAnalyticsSink` is first-party
+only (`/internal`): the sink receives every plugin's events, and a second caller would replace the first.
+
+### Input checks
+
+Commands check their arguments before they touch the app. A number that is not finite or is out of range throws
+`RangeError`; a value of the wrong kind throws `TypeError`; a call before the app has the service throws
+`PluginApiUnavailableError`. In addition to the commands in the next section and the settings, time and colour
+commands, these now check their input:
+
+| Function | Checks |
+| --- | --- |
+| `setCameraZoom(zoom)` | finite, 0 to 1 |
+| `zoomCameraToDistance(km)`, `setCameraOrientation(pitch, yaw)` | finite |
+| `lookAtLatLon(lat, lon, zoom?, date?)` | `lat` -90 to 90, `lon` finite, `zoom` 0 to 1, `date` a valid `Date` |
+| `setCameraFieldOfView(fov)` | finite, between 0 and pi |
+| `setCameraAutoRotate(isOn?)` | boolean or omitted (`TypeError`) |
+| `restoreCameraView(snapshot)` | an object with finite targets and a zoom of 0 to 1 |
+| camera commands | `PluginApiUnavailableError` before the camera exists (was a plain `Error`) |
+| `selectSat(id)` | integer of at least -1 |
+| `findObjectIdByNorad`, `getSatByNorad`, `selectSatByNorad` | integer or non-empty string; `PluginApiUnavailableError` before the catalog loads |
+| `getSimTime()`, `jumpToTime(time)` | `time` finite or a valid `Date`; `PluginApiUnavailableError` before the clock exists |
+| `getSensor()` | `PluginApiUnavailableError` before the sensor manager exists |
+| `searchForIds`, `searchStringForIds`, `showSearchResults` | an array of non-negative integer indices |
+| `runSearch(query)`, `highlightSearchGroup(query)` | `query` is a string (`TypeError`) |
+| `getEarthScreenPoint(x, y)` | finite |
+| `selectGroup`, `filterGroupIds`, `setGroupOverlayHidden` | a group (`TypeError`), a function, a boolean |
+| `getLinkConstellationIds(name)` | a known constellation (`RangeError`) |
+
+## Catalog, colour scheme, capture and readout commands
+
+Plugin API 2.0.0 adds command functions for the manager writes plugins used to make directly, and replacements for
+deprecated helpers. "Availability" says what happens when the host service is not there yet (an embed page before
+load, a unit test without the app). `PluginApiUnavailableError` is exported from `@keeptrack/plugin-api`; call these
+functions from `init()` hooks, event handlers and menu actions, never at module load.
+
+| Function | Import from | Availability | Errors and notes |
+| --- | --- | --- | --- |
+| `getNextAnalystSlot(range?)` | `@keeptrack/plugin-api` | Needs the catalog; throws `PluginApiUnavailableError` before it loads | Returns `null` when every slot is in use. Reserves nothing |
+| `addAnalystObject(init)` | `@keeptrack/plugin-api` | Same | Returns `null` when the elements do not propagate. Throws on a TLE line that is not 69 characters or a bad id |
+| `replaceCatalogObject(id, next, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for a bad slot, `TypeError` for `next.id !== id`. Returns a `Disposable` that puts the old object back |
+| `setDotPosition(id, position)` | `@keeptrack/plugin-api` | Same | Writes one ECI position (km) into the dots buffer. Returns `false` when the buffer is missing or `id` is past its end; `RangeError` for a bad id, `TypeError` for a position that is not three finite numbers |
+| `setDotSensorFrame(sensorEcef, ecefToEnu)` | `@keeptrack/plugin-api` | Same | Sets the sensor ECEF position (3 numbers) and the ECEF-to-ENU matrix (9 numbers) the dot shader reads. Call it when the sensor changes. `RangeError` for a wrong length or a non-finite value |
+| `replaceActiveSensors(primary, secondaries)` | `@keeptrack/plugin-api` | Same | Makes `primary` the current sensor with exactly these secondaries, in one step (secondaries are set before the sensor change event). `TypeError` for a non-sensor, `RangeError` for a sensor listed twice, `PluginApiUnavailableError` before the sensor manager exists |
+| `seedCatalogPositions(ids)` | `@keeptrack/plugin-api` | Same | One colour refresh per call |
+| `notifyCatalogChanged()` | `@keeptrack/plugin-api` | Same | One colour refresh per call; call once after a batch |
+| `applySatelliteTle(id, tle1, tle2, { country? })` | `@keeptrack/plugin-api` | Same | Gives an existing catalog satellite a new TLE (position cruncher, orbit buffer, the object, its dot). Returns `'applied'`, `'satrec-error'` or `'too-low'`; nothing changes unless applied. Throws `PluginApiUnavailableError` before the catalog loads and `RangeError` for a bad id |
+| `listAnalystSats(kind?)`, `classifyAnalystSat(sat)` | `@keeptrack/plugin-api` | Same | Read-only view of the active analyst satellites (`breakup`, `maneuver` or `created`), skipping reserved slots. Empty when the analyst block is missing |
+| `releaseAnalystSlots(ids)` | `@keeptrack/plugin-api` | Same | Turns each slot back into an inactive payload placeholder. `RangeError` for a bad id; ids without a satellite are skipped |
+| `clearAnalystSats(ids)` | `@keeptrack/plugin-api` | Same | Deselects them, releases the slots, clears the search and refreshes colours once. No-op for an empty list |
+| `replaceStaticObjects(remove, add?)` | `@keeptrack/plugin-api` | Same | Call before the catalog is built (`beforeFilterTLEDatabase`). Returns a `Disposable` |
+| `exportCatalog(format, ids?, options?)` | `@keeptrack/plugin-api` | Same | `ids` are catalog indices; leave them out for the whole catalog. Input errors throw synchronously (`RangeError`, `TypeError`); the promise settles when the file is handed to the browser |
+| `registerColorScheme(id, scheme)` | `@keeptrack/plugin-api` | Needs the colour scheme manager; throws `PluginApiUnavailableError` before it exists | `RangeError` for an id in use. Returns a `Disposable` |
+| `applyColorScheme(scheme, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for an unknown id. Emits `colorSchemeLayerChange` once |
+| `setGroupColoring(useGroup, options?)` | `@keeptrack/plugin-api` | Same | Recomputes the colour buffers once unless `recalculate: false` |
+| `setColorThemeEntry(key, color, options?)` | `@keeptrack/plugin-api` | Same | Does not recolour; follow with `refreshColors(true)` after a batch |
+| `setObjectTypeFlag(flag, visible)` | `@keeptrack/plugin-api` | Same | Throws for an unknown flag or a non-boolean value |
+| `refreshColors(force?)` | `@keeptrack/plugin-api` | Same | |
+| `hideTransparentObjects()` | `@keeptrack/plugin-api` | Needs the orbit manager; throws `PluginApiUnavailableError` before it exists | Returns a `Disposable` that restores the transparent colour |
+| `prepareMainViewCapture()` | `@keeptrack/plugin-api` | Needs the renderer, scene and dots manager; throws `PluginApiUnavailableError` before the app has started | Returns a `MainViewCapture` handle (`begin`, `restoreCanvasSize`, `dispose`) |
+| `getCurrentTearr()` | `@keeptrack/plugin-api` | Returns `null` before the sensor manager exists | A frozen copy of the readout the sensor info box shows |
+| `setCurrentTearr(tearr)` | `@keeptrack/plugin-api` | Returns `false`, and stores nothing, before the sensor manager exists | `TypeError` for a bad `time`, `az`, `el` or `rng`. Stores a copy; emits no event |
+| `computeTearr(sat, sensor, date?)` | `@keeptrack/plugin-api/analysis` | Always available. `date` defaults to the simulation clock, or now before the clock exists | Pure: reads no selection, writes nothing. `TypeError` for a missing satellite or sensor, `RangeError` for an invalid date. Look angles are `null` when the object cannot be propagated |
+| `fetchSensorGroups()` | `@keeptrack/plugin-api/catalog` | Always available; needs the network | Falls back to the built-in list when the API returns none. Rejects when the request fails |
+
+`@keeptrack/plugin-api/rendering` also exports two type-only views, `DotsService` (`positionData`, `inViewData`,
+`inSunData`, `getCurrentPosition`) and `OrbitService` (the orbit line operations), for annotating a parameter that
+receives `keepTrackApi.getDotsManager()` or `getOrbitManager()`. They have no run-time value; the manager classes stay
+internal (`test/type-tests/plugin-api/dots-orbit-services.ts` checks both).
+
+First-party plugins that install engine hooks (atmosphere, clouds, high-quality surface, graphics quality and the
+satellite swath) use the graphics commands in `@keeptrack/plugin-api/internal` (`setEarthAtmosphere`,
+`setEarthCloudLayerHook`, `setSceneryTargetHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
+`reinitSkybox`, `resetFrameTimeHistory`, the texture checks and the swath commands). They tolerate a missing scene:
+setters return `false`, queries return neutral values and actions do nothing. They are not part of the public
+contract.
+
+## Web workers
+
+A plugin that needs a worker starts one it owns with `startPluginWorker(scope, script, options?)` from
+`@keeptrack/plugin-api`. The worker belongs to the plugin's `PluginScope`: it is terminated when the plugin is
+destroyed, whatever else happens, and the disposal audit counts the call as a scoped release. The handle posts typed
+messages and hands out listeners that return a `Disposable`.
+
+```ts
+// src/plugins/my-plugin/my-plugin.ts (main thread)
+import { KeepTrackPlugin, type PluginWorker, startPluginWorker } from '@keeptrack/plugin-api';
+
+type ToWorker = { runId: number; values: Float64Array };
+type FromWorker = { runId: number; total: number };
+
+export class MyPlugin extends KeepTrackPlugin {
+  readonly id = 'MyPlugin';
+  dependencies_ = [];
+  private worker_: PluginWorker<ToWorker, FromWorker> | null = null;
+
+  private sum_(values: Float64Array): void {
+    // Start lazily, on first use. The scope terminates the worker when the plugin is destroyed.
+    this.worker_ ??= startPluginWorker<ToWorker, FromWorker>(this.scope_, 'js/myPluginWorker.js');
+    const off = this.worker_.onMessage((msg) => {
+      off.dispose();
+      this.showTotal_(msg.total);
+    });
+
+    this.worker_.onError((err) => this.showError_(err.message));
+    // The buffer is transferred, not copied. post() returns false once the worker is terminated.
+    this.worker_.post({ runId: 1, values }, [values.buffer]);
+  }
+
+  private showTotal_(total: number): void { /* ... */ }
+  private showError_(message: string): void { /* ... */ }
+}
+```
+
+```ts
+// src/plugins/my-plugin/my-plugin.worker.ts (worker thread)
+onmessage = (e: MessageEvent<{ runId: number; values: Float64Array }>) => {
+  const total = e.data.values.reduce((a, b) => a + b, 0);
+
+  postMessage({ runId: e.data.runId, total });
+};
+postMessage('ready'); // Optional handshake: the handle consumes it and sets isReady.
+```
+
+| Member | Behaviour |
+| --- | --- |
+| `startPluginWorker<TIn, TOut>(scope, script, options?)` | Returns a frozen `PluginWorker<TIn, TOut>`. `options.type` is `'classic'` (default) or `'module'`. `options.readySignal` (default `true`) consumes a `'ready'` message and sets `isReady`; with `false` the worker counts as ready at once and `'ready'` is passed to listeners |
+| `post(message, transfer?)` | Posts with optional transferables. Returns `false` after `terminate()` |
+| `onMessage(listener)`, `onError(listener)` | Return a `Disposable` that unsubscribes. `onError` receives a frozen `PluginWorkerError` (`message`, `filename`, `lineno`, `colno`) for script errors and for messages that cannot be deserialised. Errors are also reported to the app's error log |
+| `isReady`, `isTerminated` | Read-only state |
+| `terminate()`, `dispose()` | Idempotent. Terminate the worker and drop every listener |
+| `isPluginWorkerAvailable()` | `false` when the environment has no `Worker` (Node unit tests, some embeds) |
+
+Validation and availability:
+
+- `script` must be a non-empty relative path without a `..` segment, a same-origin URL or a `blob:` URL. Anything
+  else, a missing scope or a bad `options.type`, throws `TypeError`. Cross-origin scripts are refused.
+- A relative path is resolved against the app (`./js/name.js`) and gets the app's version and cache-bust query.
+- `PluginApiUnavailableError` is thrown when there is no `Worker` constructor or the scope is already disposed.
+  Check `isPluginWorkerAvailable()` first when a plugin can run without its worker.
+- When the app runs the WebAssembly SGP4 backend, the handle sends the same backend handshake the app's own workers
+  get; worker code answers it with `handleSgp4WasmBackendMsg` from `@keeptrack/plugin-api/worker`.
+
+Bundling the worker script. First-party plugins ship their workers as webpack entries emitted to `js/<name>Worker.js`
+and pass that path. A community plugin cannot add an entry to the app build, so it bundles its worker itself and
+either serves the file from the same origin as the app (a relative path or same-origin URL) or builds the code into a
+`Blob` and passes `URL.createObjectURL(blob)`. A worker on another origin is not supported: browsers block it, and
+`startPluginWorker` refuses it up front. Worker code may import the pure helpers in `@keeptrack/plugin-api/worker`
+(pass finding, TCA search, `DetailedSensor`) when the plugin's bundler includes them.
 
 ## Versioning
 
@@ -191,8 +491,10 @@ Declare the range you build against in `keeptrack-plugin.json` (the scaffold wri
 
 `plugin add` and `update` refuse a host whose `PLUGIN_API_VERSION` is outside `pluginApi` (unless `--force`),
 and `doctor` reports it. There is no "same major, warn" tier as there is for `engine`: needing `^2.3.0` on a
-`2.2.0` host means you use an export that host lacks. `pluginApi` is optional (older plugins omit it; `doctor`
-warns). The build itself never blocks on it. `engine` stays as the coarse app-version gate.
+`2.2.0` host means you use an export that host lacks. `pluginApi` is required in a community manifest: `plugin add`
+refuses a manifest without it, and the app refuses to load a plugin that declares none, an unreadable range or another
+major, before it downloads the plugin code. `~2.3` pins the minor. `sync` warns about a range this host does not satisfy; the
+build itself never blocks on it. `engine` stays as the coarse app-version gate.
 
 ## Testing kit
 
@@ -205,15 +507,17 @@ never import `@test/*`:
 - `standardPluginSuite(Plugin, configKey)`, `standardPluginSmokeSuite(...)`,
   `standardPluginMenuButtonTests(...)`: the lifecycle and drawer-icon tests every built-in plugin runs.
 - `websiteInit(plugin)`: boot a minimal engine, init the plugin, and emit the UI lifecycle events.
-- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, so the test can register it without
-  importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered
-  instance with `keepTrackApi.getPlugin(builtInPlugin('WatchlistPlugin'))`. Ids available: `SelectSatManager`,
-  `WatchlistPlugin` (more on request). A plugin with a required dependency must register it, or `init()` throws
-  "depends on SelectSatManager".
+- `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, looked up by plugin id, so the test
+  can register it without importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`.
+  The class is typed `BuiltInPluginClass<K>`, whose instances are typed through `PluginApiMap`; the testing entry never
+  names a plugin class. Check the registered plugin with `isPluginLoaded('WatchlistPlugin')` from
+  `@keeptrack/plugin-api`, which is `false` when the plugin was left out. Ids available
+  (`TestableBuiltInPluginId`): `SelectSatManager`, `WatchlistPlugin` (more on request). Any other id throws a
+  `RangeError`. A plugin with a required dependency must register it, or `init()` throws "depends on SelectSatManager".
 - `setTestSettings(initial)`: test-only. Sets boot settings a plugin cannot change at runtime (`isEmbedMode`, `offlineMode`,
   `offlineIconBehavior`, and any other `SettingsView` key) on the test environment. Call it after `setupStandardEnvironment()`.
 
-The sample catalog is `keepTrackApi.getCatalogManager().objectCache` (two satellites); `getSats()` is empty in the
+The sample catalog is `getCatalog().objectCache` (two satellites); `getSats()` is empty in the
 test environment.
 
 ```ts
@@ -257,6 +561,8 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | Writes to `settingsManager`, `keepTrackApi.getMainCamera()` and `keepTrackApi.getTimeManager()` | The command functions (`updateDisplaySettings`, `setCameraMode`, `jumpToTime`, ...); see "Settings, camera and time" below and the table in [plugin-api-migration.md](plugin-api-migration.md) |
 | `SettingsManager`, `TimeManager` (from `@keeptrack/plugin-api`), `Camera`, `ICameraModeDelegate` (from `/rendering`) | `SettingsView`, `TimeView`, `CameraView`; `registerCameraMode(definition)` for a camera mode |
 | `applyPersistedSetting(settings, key, value)` | `reloadPersistedSetting(key)` |
+| `ColorSchemeManager`, `Earth`, `CelestialBody` (from `/rendering`) | `ColorSchemeService`, the scene commands, `CelestialBodyView`; `registerBodyProvider` and `ProvidedBody` are first-party only (`/internal`) |
+| `LineManager` as the `onLineAdded` / `onLinesCleared` payload | `LineOverlayState` (`lines`) |
 | `TimeManager.currentEpoch(date)` | `getTleEpochFields(date)` |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` (the old value was already ignored) |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing; the renderer reallocates post-processing targets itself |
@@ -272,9 +578,57 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
-- `SensorMath.getTearData` and `SensorMath.getTearr`: no drop-in replacement yet. Keep using them until v15.
+- `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
-- `CatalogManager.starName2Id`: no replacement. Stars are not currently working, so nothing should depend on it; it stays until v15.
-- `sensorGroups` (`@keeptrack/plugin-api/catalog`): the app now loads groups with `fetchSensorGroups`, which is not on the facade yet. Keep using `sensorGroups` until v15.
+- `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
+
+## Events plugins emit, payloads and host globals
+
+- `EventBus.emit` and `emitAsync` accept only the events in `PLUGIN_EMITTABLE_EVENTS` (the notifications plugins raise for each other: `celestialBodySelected`, `commandPaletteAction`, `earthLookApplied`, `onFovPredictionReady`, `screenshotComposite`, `settingsChanged`, `shareAction`; a plugin presses its own bottom icon with `getUiManager().bottomIconPress({ id })`, `bottomMenuClick` is raised by the host only, `switchCameraMode(type)` raises `cameraTypeChanged` and `notifyObjectFilterChanged()` raises `filterChanged`). Settings loading, remote-settings and preference events, the info-box init events, `updateDateTime`, `settingsMenuRefresh` and `onWatchlistUpdated` are raised by the host. Every other event is raised by the host; emitting one throws `PluginApiHostEventError` (a rejected promise for `emitAsync`).
+- `userLogin` and `userAccountChange` hand listeners an `AccountUserInfo` (a frozen `{ isSignedIn: true }`, or `null`), never the sign-in session user. It carries no user id and no email.
+- Usage events are not emitted by a plugin. `this.scope_.reportAction(subject?)` and `this.scope_.reportFormSubmitted()` raise `pluginActionUsed` and `pluginFormSubmitted` with the plugin's own id, taken from its scope; a plugin cannot report for another plugin.
+- `colorSchemeChanged` hands listeners a frozen `{ id, name }`; `scenarioBoundsChanged` and `scenarioUpdated` carry no payload (read the scenario through `ScenarioView`).
+- Per-frame exceptions: payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`, `orbitPathUpdated`, `screenshotComposite`'s canvas context) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
+- Plugin code must not read `window.keepTrack`, `globalThis.keepTrack` or `window.settingsManager` (also through `self`, `top`, `parent`, bracket access or a cast). `scripts/check-plugin-api-boundary.mjs` and the community plugin scanner fail on it.
+- A community plugin whose `pluginApi` range has a different major than `PLUGIN_API_VERSION` is not loaded; the console and a notice name it.
+
+## Reaching another plugin: capabilities
+
+A plugin never receives another plugin's instance. It asks the registry for a capability, a frozen object of validated
+commands and read-only views that the owning plugin provides while it is loaded:
+
+```ts
+import { getCapability } from '@keeptrack/plugin-api';
+
+// consumer: absent until the owning plugin has loaded
+const watchlist = getCapability('watchlist');
+
+watchlist?.addSat(25544); // RangeError for an id that is not a non-negative integer
+watchlist?.removeSat(25544);
+watchlist?.hasSat(25544); // false
+watchlist?.getSatelliteIds(); // a new frozen array
+
+// owner (first-party plugin): this.scope_.provideCapability('watchlist', { addSat: (id) => this.add_(id) });
+```
+
+`getCapability(key)` returns `undefined` until the owner has loaded, so a consumer treats absence as "feature not
+installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); host keys are the closed set of `PluginCapabilityKey` names. A community plugin registers only keys of the form `<its own plugin id>/<name>` (`this.scope_.provideCapability('my-plugin/stats', provider)`; the host checks the prefix against the registering plugin's verified id) and reads another plugin's with `getCommunityCapability('other-plugin/stats')`. A second registration of a key throws. The provider is deep-frozen,
+and once its owner is destroyed the key is absent and a reference a consumer kept throws `PluginApiUnavailableError`. The returned
+handle removes the registration. The `account` capability offers only `isSignedIn` and `openLogin()`; it has no user id, name or
+organisation, and the settings view has no `apiKey`.
+A login-gated plugin whose gate is closed offers nothing through `commandPalette`, `settingsContributions`, `statusBarItems` or
+`scenarioState` (empty lists, `{}` for `capture`, a no-op `restore` that adds a warning). What they return is a frozen copy whose
+functions check the gate again when called; `scenarioState.capture` and `restore` pass structured clones, and `restore` rejects
+state that is not a plain object. `isLoginRequired` on a plugin is read-only: the host sets it. Built in:
+
+- derived from a loaded plugin (no owner code needed): `menu` (open, close, icon element id), `statusBarItems`,
+  `settingsContributions`, `commandPalette`, `keyboardShortcuts`, `scenarioState`;
+- provided by first-party plugins: `account`, `customSensors`, `savedSearches`, `favorites`, `selection`, `watchlist`,
+  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`.
+
+`PluginApiMap` and `PluginId` (typed `requirePlugin_` between first-party plugins) are not part of the public entry; they live
+on `@keeptrack/plugin-api/internal`. The app globals (`window.keepTrack`, `window.settingsManager`) are typed only for
+the host (`src/global.d.ts`); a plugin project does not see them. The scaffold `tsconfig.json` maps each public
+specifier to the declarations `npm run build` emits under `build/plugin-api-declarations`.

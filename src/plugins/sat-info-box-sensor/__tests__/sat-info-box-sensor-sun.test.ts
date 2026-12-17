@@ -5,10 +5,10 @@ import { getEl } from '@app/engine/utils/get-el';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType, Sun } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { SpaceObjectType, Sun } from 'ootk';
 import { vi } from 'vitest';
 
 describe('SatInfoBoxSensor sun status', () => {

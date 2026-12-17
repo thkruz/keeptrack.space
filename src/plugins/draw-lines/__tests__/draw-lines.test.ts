@@ -3,10 +3,10 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DrawLinesPlugin } from '@app/plugins/draw-lines/draw-lines';
-import { Satellite } from '@ootk/src/main';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
+import { Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 describe('DrawLinesPlugin', () => {

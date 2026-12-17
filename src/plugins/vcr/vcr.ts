@@ -91,6 +91,8 @@ const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
 };
 
 export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
+  protected override readonly ownedElementIds_ = ['vcr-container', 'vcr-rewind-btn', 'vcr-play-pause-btn', 'vcr-fast-forward-btn'];
+
   readonly id = 'VcrPlugin';
   dependencies_ = ['TopMenu'];
   optionalDependencies_ = ['ScenarioManagementPlugin'];
@@ -217,8 +219,8 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       status.setAttribute('tabindex', '0');
       status.dataset.vcrToggle = 'true';
     }
-    document.addEventListener('click', (evt) => onVcrDocumentClick(evt));
-    document.addEventListener('keydown', (evt) => onVcrDocumentKeydown(evt));
+    this.scope_.listen(document, 'click', (evt) => onVcrDocumentClick(evt as MouseEvent));
+    this.scope_.listen(document, 'keydown', (evt) => onVcrDocumentKeydown(evt as KeyboardEvent));
   }
 
   verifyTimeControl(): boolean {
@@ -252,7 +254,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
     setTimeRate(nextRate);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
 
     this.updatePausePlayBtn_();
     this.stopRewind_();
@@ -279,7 +281,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
 
     this.stopFastForward_();
     this.updatePausePlayBtn_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   handleFastForward(): void {
@@ -302,7 +304,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
 
     this.stopRewind_();
     this.updatePausePlayBtn_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private isAtScenarioEnd_(timeManager: TimeView): boolean {

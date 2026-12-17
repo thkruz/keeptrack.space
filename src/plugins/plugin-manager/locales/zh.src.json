@@ -80,7 +80,10 @@
         "consequenceUnavailable": "此功能在本次会话中不可用。",
         "downloadFailed": "插件“{plugin}”下载失败（{error}），本次会话中将不可用。这通常是网络中断导致的，重新加载页面将会重试。",
         "initFailed": "插件“{plugin}”初始化失败（{error}），本次会话中将不可用。",
-        "stoppedEarly": "插件加载提前停止（{error}）。部分功能可能缺失，重新加载页面将会重试。"
+        "stoppedEarly": "插件加载提前停止（{error}）。部分功能可能缺失，重新加载页面将会重试。",
+        "apiMissing": "插件 \"{plugin}\" 未声明所针对的插件 API，未加载。",
+        "apiInvalid": "插件 \"{plugin}\" 声明的插件 API 范围 (\"{range}\") 无法解析，未加载。",
+        "apiMismatch": "插件 \"{plugin}\" 针对插件 API {range} 构建；此 KeepTrack 提供 {version}。未加载。"
       }
     }
   }

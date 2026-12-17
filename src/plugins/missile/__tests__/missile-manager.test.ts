@@ -4,8 +4,8 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { missileManager } from '@app/plugins/missile/missile-manager';
-import { Degrees, Kilometers, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Degrees, Kilometers, SpaceObjectType } from 'ootk';
 
 type TestMissileSpec = {
   launchLatitude: number;

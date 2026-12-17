@@ -1,6 +1,7 @@
 import { drawerRowFeatureName, renderStatusFooter, resolveImgSrc, showSignInPrompt, syncInitialUtilityState } from '@app/app/ui/plugin-drawer-helpers';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { installLoginGateHost } from '@app/engine/plugins/login-gate-host';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -14,7 +15,7 @@ describe('plugin-drawer-helpers gates x7', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     PluginRegistry.unregisterAllPlugins();
-    KeepTrackPlugin.loginGateOpenModal = null;
+    installLoginGateHost({ openModal: null });
     document.body.innerHTML = '';
   });
 
@@ -163,14 +164,14 @@ describe('plugin-drawer-helpers gates x7', () => {
     it('closes and opens the login modal on sign in, tolerating a missing opener', () => {
       const opener = vi.fn();
 
-      KeepTrackPlugin.loginGateOpenModal = opener;
+      installLoginGateHost({ openModal: opener });
       let overlay = showSignInPrompt('F');
 
       overlay.querySelector<HTMLElement>('.drawer-sign-in-prompt__action')!.click();
       expect(opener).toHaveBeenCalledTimes(1);
       expect(document.body.contains(overlay)).toBe(false);
 
-      KeepTrackPlugin.loginGateOpenModal = null;
+      installLoginGateHost({ openModal: null });
       overlay = showSignInPrompt('F');
       overlay.querySelector<HTMLElement>('.drawer-sign-in-prompt__action')!.click();
       expect(document.body.contains(overlay)).toBe(false);

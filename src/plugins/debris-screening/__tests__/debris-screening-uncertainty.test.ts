@@ -3,9 +3,9 @@ import { getEl } from '@app/engine/utils/get-el';
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
-import { cappedScreeningCovarianceFromTle, Satellite, StateCovariance, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { cappedScreeningCovarianceFromTle, Satellite, StateCovariance, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 /** Recomputes the TLE checksum digit (column 69) after editing a line. */

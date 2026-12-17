@@ -2,6 +2,7 @@ import { CatalogManager } from '@app/app/data/catalog-manager';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { GroupsManager } from '@app/app/data/groups-manager';
 import { SearchManager, SearchResultType, searchTypeBadgeLabel } from '@app/app/ui/search-manager';
+import { attachTopMenuNavHost, getTopMenuNavItems } from '@app/app/ui/top-menu-nav';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { setDockedVehicles } from '@app/engine/data/docked-vehicles';
@@ -779,9 +780,11 @@ describe('SearchManager interactions', () => {
   it('init wires the top-menu button and keyboard shortcut without throwing', () => {
     expect(() => mgr.init()).not.toThrow();
 
-    const topMenu = PluginRegistry.getPlugin(TopMenu);
+    const handle = attachTopMenuNavHost(() => []);
+    const ids = getTopMenuNavItems().map((n) => n.id);
 
-    expect(topMenu?.navItems.some((n) => n.id === 'search-btn')).toBe(true);
+    handle.dispose();
+    expect(ids).toContain('search-btn');
   });
 
   it('dropBlankTokens removes empty tokens and keeps one trailing comma only while typing', () => {

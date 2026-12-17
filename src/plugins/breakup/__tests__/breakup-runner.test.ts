@@ -3,8 +3,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BreakupVariationParams, selectAnalystSlots } from '@app/plugins/breakup/breakup-core';
 import { runBreakup } from '@app/plugins/breakup/breakup-runner';
 import { settingsManager } from '@app/settings/settings';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { ANALYST_START_ID } from '@keeptrack/plugin-api';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const TLE1 = '1 25544U 98067A   21275.61828767  .00000808  00000-0  26368-4 0  9993' as TleLine1;
@@ -26,7 +27,7 @@ describe('breakup-runner', () => {
 
   it('rejects an analyst-slot range outside the reserved analyst block', () => {
     const sat = new Satellite({ tle1: TLE1, tle2: TLE2 });
-    // A start number below CatalogManager.ANALYST_START_ID (90000) is out of range.
+    // A start number below ANALYST_START_ID (90000) is out of range.
     const result = runBreakup(sat, params({ startNum: 100 }), new Date('2021-10-02T15:00:00Z'));
 
     expect(result.error).toBe('invalidSlotRange');

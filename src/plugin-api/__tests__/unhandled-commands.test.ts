@@ -22,7 +22,7 @@ import {
   updateObjectSizeSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import { setAccountApiKey, setDebugMobilePicking, setLoginGateBypass } from '@keeptrack/plugin-api/internal';
+import { setAccountApiKey, setDebugMobilePicking, setDebugPickingOverlay, setLoginGateBypass } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import type { Degrees, Kilometers, Radians } from 'ootk';
 import { vi } from 'vitest';
@@ -162,7 +162,17 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       expect(() => restorePluginSettings('no-such-plugin' as typeof key, true)).toThrow(RangeError);
     });
 
-    it('internal commands set account, security and debug settings', () => {
+    it('setDebugPickingOverlay switches the dot picking overlay and rejects a non-boolean', () => {
+      const dots = ServiceLocator.getDotsManager();
+
+      setDebugPickingOverlay(true);
+      expect(dots.debugShowPicking).toBe(true);
+      setDebugPickingOverlay(false);
+      expect(dots.debugShowPicking).toBe(false);
+      expect(() => setDebugPickingOverlay('yes' as unknown as boolean)).toThrow(TypeError);
+    });
+
+    it('account and debug commands set their settings', () => {
       setLoginGateBypass(true);
       setAccountApiKey('k');
       setDebugMobilePicking(true);

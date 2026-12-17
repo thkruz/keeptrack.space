@@ -356,22 +356,22 @@ describe('CatalogBrowserPlugin behavior', () => {
       });
       vi.spyOn(CatalogLoader, 'load').mockImplementation(reloadThatSettles);
       vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
-      const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
+      const pressSpy = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
 
       await p().loadKeepTrackCatalog_('DEFAULT');
 
-      expect(emitSpy).toHaveBeenCalledWith(EventBusEvent.bottomMenuClick, 'menu-catalog-browser');
+      expect(pressSpy).toHaveBeenCalledWith({ id: 'menu-catalog-browser' });
     });
 
     it('does not open the menu for a palette load made while it was closed', async () => {
       p().isMenuButtonActive = false;
       vi.spyOn(CatalogLoader, 'load').mockImplementation(reloadThatSettles);
       vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
-      const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
+      const emitSpy = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
 
       await p().loadKeepTrackCatalog_('DEFAULT');
 
-      expect(emitSpy).not.toHaveBeenCalledWith(EventBusEvent.bottomMenuClick, expect.anything());
+      expect(emitSpy).not.toHaveBeenCalled();
     });
 
     it('Orbital Only reports success only after the worker has positions for the merged catalog', async () => {

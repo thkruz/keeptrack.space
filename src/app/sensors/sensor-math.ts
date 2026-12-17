@@ -27,7 +27,6 @@ import {
   TemeVec3,
 } from '@ootk/src/main';
 import { SatMath, SunStatus } from '../../engine/math/sat-math';
-import type { Sun as SunBody } from '../../engine/rendering/draw-manager/sun';
 import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
 import { refinePassEdgeMs } from './pass-edge';
@@ -86,7 +85,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead. Removed in v15
+   * @deprecated - Use computeTearr from @keeptrack/plugin-api/analysis. Removed in v15
    */
   static getTearData(now: Date, satrec: SatelliteRecord, sensors: DetailedSensor[], isRiseSetLookangles = false, isMaxElFound = false): TearrData {
     return SensorMath.getTearDataForSensor_(now, satrec, sensors[0], isRiseSetLookangles, isMaxElFound);
@@ -237,7 +236,7 @@ export class SensorMath {
   }
 
   /**
-   * @deprecated - Use ootk instead. Removed in v15
+   * @deprecated - Use computeTearr from @keeptrack/plugin-api/analysis. Removed in v15
    */
   static getTearr(sat: Satellite, sensors: DetailedSensor[], propTime?: Date): TearrData {
     return SensorMath.getTearrAll(sat, sensors, propTime)[0];
@@ -582,7 +581,7 @@ export class SensorMath {
     sat: Satellite,
     sensor: DetailedSensor,
     now: Date,
-    sun: SunBody,
+    sun: { readonly eci: TemeVec3 },
     intrinsicMagOverride?: number
   ): { kind: 'notSunlit' } | { kind: 'mag'; value: number; assumed: boolean } {
     if (SensorMath.getLightingState(sat.position, sensor, now).sunlit === false) {

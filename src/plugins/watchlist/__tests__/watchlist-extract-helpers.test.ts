@@ -4,6 +4,8 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
+import { getCapability } from '@keeptrack/plugin-api';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
@@ -250,8 +252,8 @@ describe('WatchlistPlugin extracted helpers', () => {
       expect(changed).toHaveBeenCalledTimes(1);
     });
 
-    it('looks up the reports plugin and raises no error when it is missing', () => {
-      const lookup = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(undefined as never);
+    it('finds no batch-report capability and raises no error when the reports plugin is missing', () => {
+      PluginRegistry.unregisterAllPlugins();
       const errors: unknown[] = [];
       const onError = (evt: ErrorEvent) => {
         evt.preventDefault();
@@ -263,12 +265,16 @@ describe('WatchlistPlugin extracted helpers', () => {
       document.getElementById('watchlist-report')?.click();
       window.removeEventListener('error', onError);
 
-      expect(lookup).toHaveBeenCalledWith('ReportsPlugin');
+      expect(getCapability('batchReports', 'ReportsPlugin')).toBeUndefined();
       expect(errors).toEqual([]);
     });
 
-    it('raises no error when the reports plugin has no openForBatch', () => {
-      vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({} as never);
+    it('opens the batch report through the reports capability', () => {
+      const openForBatch = vi.fn();
+
+      PluginRegistry.unregisterAllPlugins();
+      PluginRegistry.addPlugin({ id: 'ReportsPlugin' } as never);
+      provideCapability('ReportsPlugin', 'batchReports', { openForBatch });
       const errors: unknown[] = [];
       const onError = (evt: ErrorEvent) => {
         evt.preventDefault();
@@ -280,6 +286,7 @@ describe('WatchlistPlugin extracted helpers', () => {
       document.getElementById('watchlist-report')?.click();
       window.removeEventListener('error', onError);
 
+      expect(openForBatch).toHaveBeenCalledWith('watchlist');
       expect(errors).toEqual([]);
     });
   });

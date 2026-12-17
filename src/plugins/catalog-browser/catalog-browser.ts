@@ -23,13 +23,15 @@ import {
   t7e,
   updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
-import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { apiFetch, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { CatalogLoader } from '@keeptrack/plugin-api/internal';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
 import './catalog-browser.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -486,7 +488,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   /** Deselecting during a swap can close side menus; reopen this one if it was open before. */
   private restoreMenu_(wasMenuOpen: boolean): void {
     if (wasMenuOpen && !this.isMenuButtonActive && this.bottomIconElementName) {
-      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, this.bottomIconElementName);
+      keepTrackApi.getUiManager().bottomIconPress({ id: this.bottomIconElementName });
     }
   }
 
@@ -580,7 +582,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
 
     this.cachedCatalog_ = [];
 

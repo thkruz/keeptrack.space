@@ -1,7 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Missile } from '@app/plugins/missile/missile-math';
-import { Meters } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Meters } from 'ootk';
 import { vi } from 'vitest';
 
 /*

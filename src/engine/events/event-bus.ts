@@ -1,21 +1,26 @@
 import type { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
+import type { LineHandle } from '@app/engine/rendering/line-manager/line';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
-import type { User } from '@supabase/supabase-js';
 import type { CameraType } from '../camera/camera-type';
 import { type Disposable, toDisposable } from '../core/disposable';
 import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
 import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
-import type { LineManager } from '../rendering/line-manager';
 import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
+import type { AccountUserInfo } from './account-user';
 import { EventBusEvent, PluginActionSubject } from './event-bus-events';
 
 /** Engine boot steps the splash screen can announce; the app maps each to its own text. */
 export type LoadingStatus = 'painting' | 'models';
+
+/** What an {@link EventBusEvent.onLineAdded} or {@link EventBusEvent.onLinesCleared} listener receives: the lines drawn after the change. */
+export interface LineOverlayState {
+  readonly lines: readonly LineHandle[];
+}
 
 export interface EngineEventMap {
   [EventBusEvent.update]: [number];
@@ -37,7 +42,6 @@ export interface EngineEventMap {
   [EventBusEvent.uiManagerFinal]: [];
   [EventBusEvent.resetSensor]: [];
   [EventBusEvent.setSensor]: [DetailedSensor | string | null, number | null];
-  [EventBusEvent.changeSensorMarkers]: [string];
   [EventBusEvent.resize]: [];
   [EventBusEvent.altCanvasResize]: [];
   [EventBusEvent.endOfDraw]: [Milliseconds];
@@ -47,8 +51,8 @@ export interface EngineEventMap {
   [EventBusEvent.onWatchlistAdd]: [{ id: number; inView: boolean }[]];
   [EventBusEvent.onWatchlistRemove]: [{ id: number; inView: boolean }[]];
   [EventBusEvent.staticOffsetChange]: [number];
-  [EventBusEvent.onLineAdded]: [LineManager];
-  [EventBusEvent.onLinesCleared]: [LineManager];
+  [EventBusEvent.onLineAdded]: [LineOverlayState];
+  [EventBusEvent.onLinesCleared]: [LineOverlayState];
   [EventBusEvent.sensorDotSelected]: [DetailedSensor];
   [EventBusEvent.canvasMouseDown]: [MouseEvent];
   [EventBusEvent.touchStart]: [TapTouchEvent | PanTouchEvent];
@@ -85,8 +89,8 @@ export interface EngineEventMap {
   [EventBusEvent.satInfoBoxFinal]: [];
   [EventBusEvent.satInfoBoxShown]: [];
   [EventBusEvent.error]: [Error, string]; // error, function name
-  [EventBusEvent.userAccountChange]: [User | null]; // user
-  [EventBusEvent.userLogin]: [User | null]; // user
+  [EventBusEvent.userAccountChange]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
+  [EventBusEvent.userLogin]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
   [EventBusEvent.userLogout]: []; // no arguments
   [EventBusEvent.SceneReady]: []; // no arguments
   [EventBusEvent.highPerformanceRender]: [Milliseconds]; // delta time
@@ -102,10 +106,10 @@ export interface EngineEventMap {
   [EventBusEvent.beforeFilterTLEDatabase]: [];
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated
-  [EventBusEvent.colorSchemeChanged]: [unknown]; // scheme instance
+  [EventBusEvent.colorSchemeChanged]: [{ readonly id: string; readonly name: string }]; // frozen scheme descriptor
   [EventBusEvent.urlUpdateRequested]: [boolean]; // isMaxData
-  [EventBusEvent.scenarioBoundsChanged]: [unknown]; // ScenarioData
-  [EventBusEvent.scenarioUpdated]: [unknown]; // ScenarioData
+  [EventBusEvent.scenarioBoundsChanged]: [];
+  [EventBusEvent.scenarioUpdated]: [];
   [EventBusEvent.cameraTypeChanged]: [string]; // camera type name
   [EventBusEvent.viewportLayoutChanged]: [string]; // ViewportLayout value
   [EventBusEvent.onColorBufferReady]: [];

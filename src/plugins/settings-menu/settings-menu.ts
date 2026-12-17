@@ -13,14 +13,15 @@ import {
   MenuMode,
   ModalConfirm,
   reloadPersistedSetting,
+  requestSettingsMenuRefresh,
   SoundNames,
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { collectSettingsContributions } from './settings-contributions';
-import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, renderSettingsSection } from '../shared/settings-control-renderer';
 import './settings-menu.css';
 import { getOwnSettingsSections, resetOwnSettings } from './settings-menu-controls';
 
@@ -201,7 +202,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
     if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
       // The orbit worker keeps its own copy of the count.
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
 
       return 'orbitType';
     }
@@ -342,12 +343,12 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    requestSettingsMenuRefresh();
   }
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SettingsMenuPlugin: SettingsMenuPlugin;
   }

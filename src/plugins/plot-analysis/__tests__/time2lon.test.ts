@@ -5,9 +5,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { KeepTrack } from '@app/keeptrack';
 import { Time2LonPlots } from '@app/plugins/plot-analysis/time2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { CatalogSource, PayloadStatus, SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { CatalogSource, PayloadStatus, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 describe('Time2LonPlots_class', () => {

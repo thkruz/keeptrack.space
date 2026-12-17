@@ -1,12 +1,11 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { getAppThreads } from '@app/app/threads/app-threads';
 import { OrbitCruncherThreadManager, OrbitEclipseParams } from '@app/app/threads/orbit-cruncher-thread-manager';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { KeepTrack } from '@app/keeptrack';
-import { SettingsMenuPlugin } from '@app/plugins/settings-menu/settings-menu';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
 import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main';
@@ -147,7 +146,18 @@ export class OrbitManager {
     this.reRequestActiveOrbits_();
   }
 
-  orbitThreadMgr = new OrbitCruncherThreadManager(KeepTrack.getInstance().threads);
+  /**
+   * Tell the orbit worker how many ECF orbits to draw (it keeps its own copy of the count). Throws RangeError unless
+   * `count` is a whole number of at least 0.
+   */
+  setEcfOrbitCount(count: number): void {
+    if (!Number.isInteger(count) || count < 0) {
+      throw new RangeError(`setEcfOrbitCount: count must be a whole number >= 0, got ${String(count)}`);
+    }
+    this.orbitThreadMgr.sendSettingsUpdate(count);
+  }
+
+  orbitThreadMgr = new OrbitCruncherThreadManager(getAppThreads());
   playNextSatellite = null;
   tempTransColor: [number, number, number, number] = [0, 0, 0, 0];
 
@@ -386,7 +396,8 @@ export class OrbitManager {
         description: t7e('keyboard.descriptions.toggleOrbits' as TranslationKey),
         callback: () => {
           this.toggleOrbitLines_();
-          SettingsMenuPlugin.syncOnLoad();
+          // The settings menu, when loaded, re-renders its toggles from settingsManager.
+          EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
           SettingsManager.preserveSettings();
         },
       },
@@ -398,7 +409,8 @@ export class OrbitManager {
             return;
           }
           this.toggleEciToEcf_();
-          SettingsMenuPlugin.syncOnLoad();
+          // The settings menu, when loaded, re-renders its toggles from settingsManager.
+          EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
           SettingsManager.preserveSettings();
         },
       },

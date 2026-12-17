@@ -5,7 +5,7 @@
  * clone, sun-sync, live preview) and the Pro import flows (TLE / OMM).
  */
 
-import { FocusTarget, GetSatType, getActiveTabId, getEl, keepTrackApi, selectSideMenuTab } from '@keeptrack/plugin-api';
+import { FocusTarget, GetSatType, getActiveTabId, getCatalog, getEl, selectSideMenuTab } from '@keeptrack/plugin-api';
 import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
 import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { computePresetElements, OrbitPresetId, rawIntlDesFromTle, sunSyncInclinationDeg, tleToElementFields } from './create-sat-orbits';
@@ -33,7 +33,7 @@ export interface AdvancedFieldWrite {
 function freeAnalystSccNumbers_(): number[] {
   const free: number[] = [];
 
-  for (const obj of keepTrackApi.getCatalogManager().objectCache) {
+  for (const obj of getCatalog().objectCache) {
     if (!isFreeAnalystSlot_(obj)) {
       continue;
     }

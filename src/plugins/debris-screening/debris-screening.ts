@@ -5,8 +5,8 @@ import {
   errorManagerInstance,
   FocusTarget,
   GetSatType,
+  getCapabilityEntries,
   getEl,
-  getLoadedPlugins,
   html,
   type IBottomIconConfig,
   type IDragOptions,
@@ -18,19 +18,21 @@ import {
   keepTrackApi,
   MenuMode,
   SatSelection,
+  type SetScreeningCapability,
+  setSearchBoxSize,
   settingsManager,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
 import {
   covarianceSourceOf,
-  type DsResultRow,
   isPlausibleConjunction,
   jumpToTca,
   PRIMARY_HARD_BODY_RADIUS_KM,
   SECONDARY_HARD_BODY_RADIUS_KM,
   uncertaintyParentOf,
 } from '@keeptrack/plugin-api/analysis';
+import type { DsResultRow } from '@keeptrack/plugin-api/internal';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -47,6 +49,7 @@ import {
   Seconds,
 } from 'ootk';
 import './debris-screening.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface RiskLevel {
   label: string;
@@ -90,6 +93,16 @@ export interface DebrisScreeningRun {
 
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
+  /** Offers the `setScreening` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly setScreeningCapability_ = this.scope_.provideCapability(
+    'setScreening',
+    ((p) => ({
+      get setScreening() {
+        return (p as unknown as { setScreening?: SetScreeningCapability['setScreening'] }).setScreening;
+      },
+    }))(this)
+  );
+
   dependencies_ = [];
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
@@ -501,9 +514,9 @@ export class DebrisScreening extends KeepTrackPlugin {
     if (iconName === this.bottomIconElementName || !this.isSideMenuSettingsOpen) {
       return;
     }
-    const other = getLoadedPlugins().find((plugin) => plugin.bottomIconElementName === iconName);
+    const other = getCapabilityEntries('menu').find((e) => e.provider.iconElementId === iconName);
 
-    if (other?.sideMenuElementName) {
+    if (other?.provider.sideMenuElementId) {
       this.closeSecondaryMenu();
     }
   }
@@ -571,7 +584,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     this.recentRuns_ = [run, ...this.recentRuns_.filter((other) => !isSameKey(other))].slice(0, DebrisScreening.MAX_RETAINED_RUNS);
 
     // Achievement signal: a screening run completed on this primary
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: primary.id });
+    this.scope_.reportAction({ satId: primary.id });
   }
 
   protected onTargetChanged_(): void {
@@ -694,7 +707,7 @@ export class DebrisScreening extends KeepTrackPlugin {
    * lookup for keys that are NORAD numbers. Returns null when neither works.
    */
   protected resolveSecondaryId_(key: string): number | null {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const mappedId = this.secondaryIdMap_.get(key);
 
     if (typeof mappedId === 'number') {
@@ -723,7 +736,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return null;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
+    const obj = getCatalog().getObject(id, GetSatType.EXTRA_ONLY);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -774,7 +787,7 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   onFormSubmit(): void {
     showLoading(() => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const timeManager = keepTrackApi.getTimeManager();
 
       const satId = catalogManager.sccNum2Id((<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value.trim());
@@ -855,7 +868,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     }, 500);
   }
 
-  private buildSecondaries_(objectCache: BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
+  private buildSecondaries_(objectCache: readonly BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
     const secondaries: CatalogObject[] = [];
 
     objectCache.forEach((obj) => {
@@ -977,7 +990,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   // =========================================================================
 
   private updateSccNumInMenu_(): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {
@@ -1159,24 +1172,20 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private drawSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
     const uVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-u`)).value) as Kilometers;
     const vVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-v`)).value) as Kilometers;
     const wVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-w`)).value) as Kilometers;
 
-    scene.searchBox.setCubeSize(uVal, vVal, wVal);
+    setSearchBoxSize(uVal, vVal, wVal);
   }
 
   private clearSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
-    scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
+    setSearchBoxSize(0, 0, 0);
   }
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     DebrisScreening: DebrisScreening;
   }

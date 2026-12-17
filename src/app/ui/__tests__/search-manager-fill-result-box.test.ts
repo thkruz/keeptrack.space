@@ -1,10 +1,10 @@
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SearchManager, SearchResult, SearchResultType } from '@app/app/ui/search-manager';
 import { registerSearchAliasSource } from '@app/app/ui/search-query';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
@@ -265,17 +265,16 @@ describe('SearchManager.fillResultBox branches', () => {
     expect(box().style.display).toBe('none');
   });
 
-  it('repositions the sat-info box without showing it when the plugin and element exist', () => {
+  it('asks the attached sat-info box to reposition for the results list', () => {
     const sat = new Satellite({ ...defaultSat, id: 0, sccNum: '25544' });
-    const initPosition = vi.fn();
+    const repositionForSearchResults = vi.fn();
+    const handle = attachSatInfoBoxHost({ addSection: vi.fn(), wireCollapsibleSection: vi.fn(), repositionForSearchResults });
 
-    document.body.insertAdjacentHTML('beforeend', '<div id="sat-infobox"></div>');
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((ctor: unknown) => (ctor === SatInfoBox ? { initPosition } : null)) as never);
     setCache([sat]);
     fill([row(SearchResultType.OBJECT_NAME)]);
+    handle.dispose();
 
-    expect(initPosition).toHaveBeenCalledTimes(1);
-    expect(initPosition).toHaveBeenCalledWith(document.getElementById('sat-infobox'), false);
+    expect(repositionForSearchResults).toHaveBeenCalledTimes(1);
   });
 
   it('folds the plugin drawer on mobile and leaves it alone otherwise', () => {

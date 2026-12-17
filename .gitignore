@@ -312,3 +312,5 @@ AGENTS.md
 /reports/mutation/
 .stryker-tmp*/
 .smoke-dist-*/
+build/plugin-api-declarations*/
+build/plant/

@@ -5,10 +5,11 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  getCurrentTearr,
   getEl,
+  getLanguage,
   getStaleGpThresholdHours,
   html,
-  i18next,
   isGpStale,
   KeepTrackPlugin,
   keepTrackApi,
@@ -23,7 +24,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { findGeoRegion, getGeoRegionName, SatMath, screeningSigmasKm } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, PhasedOrbitSatellite } from '@keeptrack/plugin-api/catalog';
-import { CelestialBody } from '@keeptrack/plugin-api/rendering';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from 'ootk';
 import { classifyOrbitRegime } from './orbit-regime';
 import { getMarineIndex, getRegionIndex, loadMarineIndex, loadRegionIndex } from './region-data';
@@ -63,6 +63,8 @@ const writeTooltip_ = (id: string, value: string): void => {
 const formatEccentricity_ = (eccentricity: number): string => (eccentricity > 0 && eccentricity < 0.01 ? eccentricity.toPrecision(4) : eccentricity.toFixed(3));
 
 export class SatInfoBoxOrbital extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['orbital-section', 'orbital-section-collapse'];
+
   readonly id = 'SatInfoBoxOrbital';
   dependencies_: string[] = ['SatInfoBox'];
   optionalDependencies_ = [];
@@ -575,7 +577,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     }
 
     const hit = findGeoRegion(index, lat, lon);
-    const language = i18next.language || 'en';
+    const language = getLanguage();
 
     if (hit) {
       writeTextIfChanged(regionElement, getGeoRegionName(hit, language));
@@ -621,7 +623,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     let speedKmS = obj.totalVelocity;
 
     if (((obj as OemSatellite).centerBody ?? SolarBody.Earth) !== SolarBody.Earth) {
-      const centerBody = keepTrackApi.getScene().getBodyById((obj as OemSatellite).centerBody) as CelestialBody | null;
+      const centerBody = keepTrackApi.getScene().getBody((obj as OemSatellite).centerBody);
 
       if (!centerBody) {
         errorManagerInstance.debug(`Error calculating altitude for non-Earth centered object ${obj.name}: center body not found.`);
@@ -637,7 +639,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
         z: (obj.position.z - centerBody.position[2]) as Kilometers,
       };
 
-      setElHtml(satAltitudeElement, `${SatMath.getAlt(position, gmst, centerBody.RADIUS as Kilometers).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
+      setElHtml(satAltitudeElement, `${SatMath.getAlt(position, gmst, centerBody.radiusKm as Kilometers).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
     } else {
       const state = obj instanceof Satellite ? SatInfoBoxOrbital.currentState_(obj) : { position: obj.position, speed: obj.totalVelocity };
 
@@ -651,7 +653,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
   }
 
   private updateMissileAltitudeAndVelocity_(misl: MissileObject, satAltitudeElement: HTMLElement, satVelocityElement: HTMLElement): void {
-    setElHtml(satAltitudeElement, `${(keepTrackApi.getSensorManager().currentTEARR?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
+    setElHtml(satAltitudeElement, `${(getCurrentTearr()?.alt ?? 0).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
     if (misl.totalVelocity) {
       setElHtml(satVelocityElement, `${misl.totalVelocity.toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}/${t7e('SatInfoBoxOrbital.second')}`);
     } else {

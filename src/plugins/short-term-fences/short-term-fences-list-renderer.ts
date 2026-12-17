@@ -25,7 +25,7 @@ export type FenceListLabel = (key: string) => string;
  * PNG's color is replaced with the brand red. A raw `<img>` would show the icon's
  * native blue instead of the theme color.
  */
-export function renderStfList(fences: DetailedSensor[], l: FenceListLabel, removeIconSrc: string): string {
+export function renderStfList(fences: readonly DetailedSensor[], l: FenceListLabel, removeIconSrc: string): string {
   if (fences.length === 0) {
     return `<div class="stf-empty">${l('empty')}</div>`;
   }

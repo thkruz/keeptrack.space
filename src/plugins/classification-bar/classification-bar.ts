@@ -12,6 +12,8 @@ import {
 } from '@keeptrack/plugin-api';
 
 export class ClassificationBar extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['classification-container', 'classification-string'];
+
   readonly id = 'ClassificationBar';
   dependencies_ = [];
   private classificationString_: ClassificationString;

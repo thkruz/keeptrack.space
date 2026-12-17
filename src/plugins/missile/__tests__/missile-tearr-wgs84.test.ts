@@ -2,7 +2,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getMissileTEARR, isMissileTearrInFov } from '@app/plugins/missile/missile-manager';
-import { Degrees, Kilometers, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Kilometers, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 /*
@@ -65,11 +65,27 @@ describe('getMissileTEARR (WGS84, row MM1)', () => {
   it('puts a missile 500 km straight above the sensor at 500 km range', () => {
     // The sensor and the sample share geodetic lat/lon, so the sample lies on the sensor's
     // geodetic normal and the range is exactly 500 km. The spherical point sat about 21 km off
-    // that normal at 45 N. Elevation is not asserted: getMissileTEARR multiplies the degrees
-    // that ecefRad2rae already returns by RAD2DEG again (pre-existing, reported separately).
+    // that normal at 45 N. Look angles are asserted in the next test.
     const tearr = getMissileTEARR(missileAt(45, 20, 500), [sensorAt(45, 20)]);
 
     expect(tearr.rng).toBeCloseTo(500, 3);
+  });
+
+  it('reports look angles in degrees: a missile straight above is at 90 degrees elevation, azimuth within 0..360', () => {
+    // Found live: the readout showed el -2333 deg and az 19179 deg because ecefRad2rae's degrees were multiplied by RAD2DEG again.
+    const above = getMissileTEARR(missileAt(45, 20, 500), [sensorAt(45, 20)]);
+
+    expect(above.el).toBeCloseTo(90, 3);
+
+    // A missile 5 degrees of longitude east of the sensor, 500 km up: a real elevation and an azimuth near east.
+    const east = getMissileTEARR(missileAt(45, 25, 500), [sensorAt(45, 20)]);
+
+    expect(east.el).toBeGreaterThan(-90);
+    expect(east.el).toBeLessThan(90);
+    expect(east.az).toBeGreaterThanOrEqual(0);
+    expect(east.az).toBeLessThanOrEqual(360);
+    expect(east.az).toBeGreaterThan(60);
+    expect(east.az).toBeLessThan(120);
   });
 });
 

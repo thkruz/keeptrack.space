@@ -8,11 +8,11 @@ import { getEl } from '@app/engine/utils/get-el';
 import { EditSat } from '@app/plugins/edit-sat/edit-sat';
 import { pickZoomForApogee } from '@app/plugins/edit-sat/edit-sat-actions';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Sgp4 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { withCameraCommandMocks } from '@test/environment/plugin-api-command-mocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Sgp4 } from 'ootk';
 import { vi } from 'vitest';
 
 describe('EditSat gates x7', () => {

@@ -1,6 +1,4 @@
 import {
-  EventBus,
-  EventBusEvent,
   errorManagerInstance,
   FocusTarget,
   GetSatType,
@@ -16,7 +14,7 @@ import {
   SatSelection,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMathApi, type T2lSatData, Time2LonThreadManager } from '@keeptrack/plugin-api/analysis';
+import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
 import * as echarts from 'echarts';
@@ -24,7 +22,10 @@ import { Satellite, SpaceObjectType } from 'ootk';
 import { PlotWatermark } from './plot-download';
 import { buildChartOption, Time2LonChartLabels } from './time2lon-chart';
 import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSatelliteAllowed, Time2LonFilters, Time2LonSatLine, widenFiltersForSelection } from './time2lon-core';
+import type { T2lSatData } from './time2lon-messages';
+import { Time2LonThreadManager } from './time2lon-thread-manager';
 import './time2lon.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -178,7 +179,8 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
     // Single-purpose worker; the registry array is unused (lifecycle is local).
-    this.threadManager_ = new Time2LonThreadManager([]);
+    this.threadManager_ = new Time2LonThreadManager(this.scope_);
+    this.scope_.track(() => this.threadManager_?.terminate());
     this.threadManager_.init();
   }
 
@@ -221,7 +223,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(selectedId);
+    const obj = getCatalog().getObject(selectedId);
 
     if (!obj?.isSatellite()) {
       return;
@@ -368,7 +370,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       if (typeof eventData?.satId === 'number') {
         SatSelection.getInstance().select(eventData.satId);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       }
     });
 
@@ -423,7 +425,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   /** Screens the catalog and resolves each survivor's top-N display country. */
   private gatherCandidates_(filters: Time2LonFilters): Time2LonCandidate[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const objData = catalogManager.objectCache;
     const allowedTypes = buildAllowedTypes(filters);
     const matched: { index: number; sat: Satellite }[] = [];
@@ -462,7 +464,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
    */
   getPlotDataAsync_(filters: Time2LonFilters): Promise<Time2LonSatLine[]> {
     return new Promise((resolve) => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const nowMs = keepTrackApi.getTimeManager().simulationTimeObj.getTime();
       const candidates = this.gatherCandidates_(filters);
       const satLines: Time2LonSatLine[] = [];

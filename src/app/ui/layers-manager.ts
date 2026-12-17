@@ -1,4 +1,3 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -8,12 +7,12 @@ import type { ColorSchemeManager } from '@app/engine/rendering/color-scheme-mana
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getClass } from '@app/engine/utils/get-class';
-import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import layersPng from '@public/img/icons/layers.png';
 import { getEl, hideEl, showEl } from '../../engine/utils/get-el';
 import { rgbCss } from '../../engine/utils/rgbCss';
 import { astronomyDiv, deepDiv, nearDiv, planetariumDiv } from './layers-manager/layers-divs';
 import { LayersPopupBox } from './layers-popup-box';
+import { addTopMenuNavItem } from './top-menu-nav';
 
 export class LayersManager {
   private static layersClassList = [
@@ -113,8 +112,8 @@ export class LayersManager {
   private setupTopMenu_() {
     const eventBus = EventBus.getInstance();
 
-    // This needs to happen immediately so the sound button is in the menu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    // Registered before the top menu draws its nav list (uiManagerInit); shown only when a top menu is loaded.
+    addTopMenuNavItem({
       id: 'layers-menu-btn',
       order: 2,
       classInner: 'top-menu-icons__blue-img',
@@ -197,6 +196,30 @@ export class LayersManager {
     // Update Layers Colors
     LayersManager.layersColorsChange();
     EventBus.getInstance().emit(EventBusEvent.layerUpdated, menu);
+  }
+
+  /**
+   * Add a colour scheme's legend: its HTML under the scheme id and one `.layers-<flag>-box` swatch per object-type flag.
+   * Returns a function that removes both (the HTML only while it is still the one registered here).
+   */
+  static registerLegend(schemeId: string, html: string | (() => string), flags: readonly string[]): () => void {
+    LayersManager.menuOptions[schemeId] = html;
+    const selectors = flags.map((flag) => `.layers-${flag}-box`);
+
+    LayersManager.layersClassList.push(...selectors);
+
+    return () => {
+      if (LayersManager.menuOptions[schemeId] === html) {
+        delete LayersManager.menuOptions[schemeId];
+      }
+      for (const selector of selectors) {
+        const index = LayersManager.layersClassList.lastIndexOf(selector);
+
+        if (index >= 0) {
+          LayersManager.layersClassList.splice(index, 1);
+        }
+      }
+    };
   }
 
   static layersColorsChange(): void {

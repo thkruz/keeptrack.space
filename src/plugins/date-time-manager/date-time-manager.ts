@@ -4,6 +4,7 @@ import {
   errorManagerInstance,
   FeatureProviders,
   getEl,
+  getSensors,
   html,
   isThisNode,
   KeepTrackPlugin,
@@ -36,6 +37,8 @@ export const getClockMode = (propRate: number, simulationTimeMs: number, nowMs: 
 export const formatPlaybackRate = (propRate: number): string => `${Number(propRate.toFixed(2))}×`;
 
 export class DateTimeManager extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['nav-top-center', 'jday', 'datetime', 'datetime-text', 'datetime-status'];
+
   readonly id = 'DateTimeManager';
   dependencies_ = ['TopMenu'];
   isEditTimeOpen = false;
@@ -224,7 +227,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** IANA zone of the selected sensor (first of a multi-sensor selection), if it has one. */
   private selectedSiteZone_(): string | undefined {
     try {
-      return keepTrackApi.getSensorManager().currentSensors?.[0]?.timeZone;
+      return getSensors().currentSensors?.[0]?.timeZone;
     } catch {
       return undefined;
     }
@@ -404,7 +407,7 @@ export class DateTimeManager extends KeepTrackPlugin {
 
     document.getElementById('datetime-text')?.addEventListener('click', this.datetimeTextClick.bind(this));
     // The phone VCR popover and the date picker never show together (#388).
-    document.addEventListener('kt-vcr-popover-open', () => this.closePickerForPopover_());
+    this.scope_.listen(document, 'kt-vcr-popover-open', () => this.closePickerForPopover_());
 
     this.wireZoneChip_();
 

@@ -22,11 +22,12 @@ import {
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
 import { OemSatellite } from '@keeptrack/plugin-api/catalog';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
+import { getSensors } from '@keeptrack/plugin-api';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -161,7 +162,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     </section>`;
   downloadIconSrc = fileExcelPng;
   downloadIconCb = () => {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
 
     if (!this.lastlooksArray_) {
       this.refreshSideMenuData_();
@@ -402,7 +403,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject | null) {
-    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && getSensors().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.getlookangles_(obj as Satellite);
@@ -433,7 +434,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return sensors;
     }
 
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     // Error Checking
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -442,7 +443,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return null;
     }
 
-    return sensorManagerInstance.currentSensors;
+    return [...sensorManagerInstance.currentSensors];
   }
 
   private getTearrAt_(sat: Satellite, isOemSat: boolean, now: Date, sensors: DetailedSensor[], riseSetOnly: boolean, isMaxElFound: boolean): TearrData {
@@ -691,7 +692,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id, sensorId });
+    this.scope_.reportAction({ satId: sat.id, sensorId });
   }
 
   /** Name the object and the sensor above the table, e.g. "ISS (ZARYA) from Maui". */
@@ -741,7 +742,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
+    const showOptical = SensorMath.isOpticalSensor(getSensors().currentSensors?.[0]);
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {

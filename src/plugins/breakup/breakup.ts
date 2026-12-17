@@ -26,12 +26,12 @@ import {
   t7e,
   updateSearchSettings,
 } from '@keeptrack/plugin-api';
-import { CatalogManager } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import streamPng from '@public/img/icons/stream.png';
 import { BaseObject, Satellite } from 'ootk';
 import {
   BREAKUP_PRESETS,
+  type BreakupPreset,
   BreakupRawForm,
   BreakupVariationParams,
   computeDispersionStats,
@@ -48,8 +48,9 @@ import {
   parseBreakupParams,
   type SerializedBreakup,
 } from './breakup-core';
-import { type BreakupRunResult, clearBreakupPieces, runBreakup } from './breakup-runner';
+import { type BreakupRunOptions, type BreakupRunResult, clearBreakupPieces, DEFAULT_IMPACT_TRANSFER_FRACTION, type KineticImpact, runBreakup } from './breakup-runner';
 import './breakup.css';
+import { ANALYST_START_ID, type CatalogView, getCatalog } from '@keeptrack/plugin-api';
 
 /** The slice of a saved scenario Breakup owns. */
 export interface BreakupScenarioState {
@@ -87,6 +88,31 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
 
   lastBreakupParams: BreakupParams | null = null;
 
+  /** Public API (read-only): the breakup presets offered in the menu. */
+  readonly breakupPresets: readonly BreakupPreset[] = BREAKUP_PRESETS;
+  /** Public API (read-only): the preset selected by default. */
+  readonly defaultBreakupPresetId: string = DEFAULT_BREAKUP_PRESET;
+  /** Public API (read-only): the share of an impactor's momentum given to the debris cloud by default. */
+  readonly defaultImpactTransferFraction: number = DEFAULT_IMPACT_TRANSFER_FRACTION;
+
+  /** Public API (read-only): one preset by id, or null. */
+  getBreakupPreset(id: string): BreakupPreset | null {
+    return getBreakupPreset(id);
+  }
+
+  /** Public API (read-only): validate raw form values into breakup parameters. */
+  parseBreakupParams(raw: BreakupRawForm, defaultStartNum: number): { params: BreakupVariationParams; startNumWasInvalid: boolean } {
+    return parseBreakupParams(raw, defaultStartNum);
+  }
+
+  /**
+   * Public API (command): break `sat` up at `epoch` into analyst-slot debris, optionally biased by a kinetic
+   * impact. Remove the pieces later with `releaseAnalystSlots(result.createdIds)`.
+   */
+  runBreakup(sat: Satellite, params: BreakupVariationParams, epoch: Date, impact?: KineticImpact, options?: BreakupRunOptions): BreakupRunResult {
+    return runBreakup(sat, params, epoch, impact, options);
+  }
+
   readonly scenarioKeys = ['breakups'] as const;
 
   captureScenario(): BreakupScenarioState {
@@ -95,7 +121,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     if (!params) {
       return {};
     }
-    const parentSat = keepTrackApi.getCatalogManager().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
+    const parentSat = getCatalog().getSat(params.satId ?? -1, GetSatType.EXTRA_ONLY);
 
     if (!parentSat?.sccNum) {
       return {};
@@ -121,7 +147,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
 
   /** Store the saved parameters for re-generation; the breakup itself runs only when the user asks. */
   restoreScenario(state: BreakupScenarioState, warnings: string[]): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
 
     for (const b of state.breakups ?? []) {
       const satId = catalogManager.sccNum2Id(b.parentSccNum);
@@ -476,8 +502,8 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     if (result.error === 'invalidSlotRange') {
       errorManagerInstance.warn(
         t7e('plugins.Breakup.errorMsgs.InvalidSlotRange')
-          .replace('{start}', CatalogManager.ANALYST_START_ID.toString())
-          .replace('{end}', (CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
+          .replace('{start}', ANALYST_START_ID.toString())
+          .replace('{end}', (ANALYST_START_ID + settingsManager.maxAnalystSats - 1).toString())
       );
 
       return true;
@@ -523,7 +549,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
 
   private onSubmit_(): void {
     const timeManager = keepTrackApi.getTimeManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const { simulationTimeObj } = timeManager;
 
     const { satId, startNumWasInvalid, ...variation } = Breakup.getFormData_(catalogManagerInstance);
@@ -579,7 +605,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
      * racy and showed nothing until a manual re-search). Same pattern as create-sat.
      */
     keepTrackApi.getUiManager().doSearch(`${mainsat.sccNum},Breakup Piece`);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: mainsat.id });
+    this.scope_.reportAction({ satId: mainsat.id });
   }
 
   /**
@@ -829,10 +855,16 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
     };
   }
 
-  private static getFormData_(catalogManagerInstance: CatalogManager) {
+  private static getFormData_(catalogManagerInstance: CatalogView) {
     const satId = catalogManagerInstance.sccNum2Id((<HTMLInputElement>getEl('hc-scc')).value);
     const { params, startNumWasInvalid } = parseBreakupParams(Breakup.readRawForm_(), Breakup.DEFAULT_START_NUM);
 
     return { satId, ...params, startNumWasInvalid };
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    Breakup: Breakup;
   }
 }

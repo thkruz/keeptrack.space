@@ -1,13 +1,8 @@
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import {
   EventBus,
   EventBusEvent,
   GraphicsSettings,
   getEl,
-  getPlugin,
   html,
   type IHelpConfig,
   type ISettingControl,
@@ -28,7 +23,10 @@ import {
   updateGraphicsSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
+import { HostEventBus, reinitEarth } from '@keeptrack/plugin-api/internal';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '../shared/settings-control-renderer';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
 
@@ -84,6 +82,8 @@ interface BoolToggleOpts {
 export class GraphicsMenuPlugin extends KeepTrackPlugin {
   readonly id: string = 'GraphicsMenuPlugin';
   dependencies_: string[] = [];
+  /** Settings menu, plus the toggle plugins whose bottom icons mirror the Night, Graticule and Political Map switches. */
+  optionalDependencies_ = ['SettingsMenuPlugin', NIGHT_TOGGLE_ID, GRATICULE_TOGGLE_ID, POLITICAL_MAP_TOGGLE_ID];
 
   menuMode: MenuMode[] = [MenuMode.SETTINGS, MenuMode.ALL];
 
@@ -247,10 +247,10 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       this.boolToggle_('blackEarth', 'isBlackEarth', { apply: () => this.requestEarthInit_() }),
       this.boolToggle_('grayscaleEarth', 'isEarthGrayScale'),
       this.boolToggle_('ambientLighting', 'isEarthAmbientLighting', { quality: { minLevel: 'low' } }),
-      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
-      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
+      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => this.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
+      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => this.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
       this.boolToggle_('politicalMap', 'isDrawPoliticalMap', {
-        apply: () => GraphicsMenuPlugin.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
+        apply: () => this.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
       }),
     ];
   }
@@ -361,7 +361,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     }
     if (this.isRefreshPending_) {
       this.isRefreshPending_ = false;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
     }
   }
 
@@ -382,12 +382,12 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
       return;
     }
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
   }
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */
   protected requestEarthInit_(): void {
-    keepTrackApi.getScene()?.earth?.init();
+    reinitEarth();
   }
 
   // ---------------------------------------------------------------------------
@@ -430,8 +430,8 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
   }
 
   /** Light or dim another plugin's icon when this menu changes the flag it mirrors. */
-  private static syncToggleIcon_(pluginId: string, isOn: boolean): void {
-    const plugin = getPlugin(pluginId);
+  private syncToggleIcon_(pluginId: typeof NIGHT_TOGGLE_ID | typeof GRATICULE_TOGGLE_ID | typeof POLITICAL_MAP_TOGGLE_ID, isOn: boolean): void {
+    const plugin = this.optionalPlugin_(pluginId);
 
     if (!plugin) {
       return;

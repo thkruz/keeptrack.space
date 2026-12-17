@@ -1,6 +1,4 @@
 import {
-  EventBus,
-  EventBusEvent,
   escapeHtml,
   getEl,
   html,
@@ -22,6 +20,7 @@ import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } 
 import 'echarts-gl';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -211,7 +210,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       if (typeof eventData?.id === 'number') {
         SatSelection.getInstance().select(eventData.id);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       }
     });
 
@@ -408,7 +407,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   private getPlotDataAsync_(filters: Inc2LonFilters): Promise<Inc2LonCountryData[]> {
     return new Promise((resolve) => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const now = keepTrackApi.getTimeManager().simulationTimeObj;
       const objData = catalogManager.objectCache;
       const allowedTypes = Inc2LonPlots.buildAllowedTypes_(filters);
@@ -442,7 +441,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
     });
   }
 
-  static findMatchingIndices_(objData: BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
+  static findMatchingIndices_(objData: readonly BaseObject[], filters: Inc2LonFilters, allowedTypes: Set<SpaceObjectType>): number[] {
     const matchingIndices: number[] = [];
 
     for (let i = 0; i < objData.length; i++) {
@@ -507,7 +506,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
     return sat.source !== CatalogSource.VIMPEL && !filters.celestrak;
   }
 
-  static countCountries_(objData: BaseObject[], matchingIndices: number[]): Record<string, number> {
+  static countCountries_(objData: readonly BaseObject[], matchingIndices: number[]): Record<string, number> {
     const countryCounts: Record<string, number> = {};
 
     for (const idx of matchingIndices) {
@@ -520,7 +519,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
   }
 
   static bucketChunk_(
-    objData: BaseObject[],
+    objData: readonly BaseObject[],
     matchingIndices: number[],
     start: number,
     end: number,

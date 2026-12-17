@@ -11,8 +11,8 @@ import {
   satToData,
   sortByDistance,
 } from '@app/plugins/proximity-ops/proximity-ops-core';
-import { Satellite } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { Satellite } from 'ootk';
 
 const cloneSat = (over: Record<string, unknown> = {}) => Object.assign(Object.create(Object.getPrototypeOf(defaultSat)), defaultSat, { id: 2, ...over });
 

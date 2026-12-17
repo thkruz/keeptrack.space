@@ -25,7 +25,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { ContextMenuGroupId, IContextMenuConfig, RmbMenuContext } from '../../core/plugin-capabilities';
-import { addContextMenuGroupLevel1, addContextMenuGroupLevel2, registerContextMenuGroup } from './context-menu-groups';
+import { addContextMenuGroupLevel1, addContextMenuGroupLevel2, registerContextMenuGroup, releaseContextMenuGroup } from './context-menu-groups';
 
 /**
  * Default values for context menu configuration.
@@ -160,6 +160,14 @@ export class ContextMenuComponent {
    * Clean up the component by removing DOM elements.
    */
   destroy(): void {
+    const inputManager = ServiceLocator.getInputManager();
+
+    if (inputManager) {
+      inputManager.rmbMenuItems = inputManager.rmbMenuItems.filter((item) => item.elementIdL1 !== this.config.level1ElementName);
+    }
+    if (this.config.group && inputManager) {
+      releaseContextMenuGroup(inputManager.rmbMenuItems, this.config.group);
+    }
     if (this.level1Element) {
       this.level1Element.remove();
       this.level1Element = null;

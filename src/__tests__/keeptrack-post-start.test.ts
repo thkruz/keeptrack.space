@@ -41,7 +41,7 @@ describe('KeepTrack boot steps', () => {
       vi.spyOn(UiManager, 'postStart').mockImplementation(() => undefined);
       const app = makeApp();
 
-      app.threads = [];
+      Object.defineProperty(app, 'threads', { value: [] });
       app.postStartElapsed_ = 0;
       app.essentialsReadyAtMs_ = -1;
       app.completeBoot_ = vi.fn();
@@ -198,7 +198,7 @@ describe('KeepTrack boot steps', () => {
     const run = (threads: Any[], elapsed: number, readyAt = -1) => {
       const app = makeApp();
 
-      app.threads = threads;
+      Object.defineProperty(app, 'threads', { value: threads });
       app.postStartElapsed_ = elapsed;
       app.essentialsReadyAtMs_ = readyAt;
       vi.spyOn(UiManager, 'postStart').mockImplementation(() => undefined);

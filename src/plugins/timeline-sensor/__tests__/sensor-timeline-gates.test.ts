@@ -5,10 +5,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
-import type { Seconds } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import type { Seconds } from 'ootk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sensorNamed = (objName: string, sensorId: number, name?: string) => ({ ...defaultSensor, objName, sensorId, name: name ?? objName }) as never;

@@ -6,10 +6,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { EpochAge } from '@app/plugins/epoch-age/epoch-age';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 // Canonical Vallado SGP4 ISS test TLE. Epoch 08264.51782528 = 2008 day 264.51782528, i.e.

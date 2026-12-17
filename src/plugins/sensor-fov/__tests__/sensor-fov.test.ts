@@ -97,14 +97,14 @@ describe('SensorFov methods', () => {
     expect(unselect).toHaveBeenCalled();
   });
 
-  it('disableFovView emits changeSensorMarkers and unselects', () => {
+  it('disableFovView unselects the icon and emits no marker event', () => {
     const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(() => undefined as never);
     const unselect = vi.spyOn(plugin, 'setBottomIconToUnselected').mockImplementation(() => undefined);
 
     plugin.isMenuButtonActive = false;
     plugin.onBottomIconClick();
 
-    expect(emitSpy).toHaveBeenCalledWith(EventBusEvent.changeSensorMarkers, plugin.id);
+    expect(emitSpy).not.toHaveBeenCalled();
     expect(unselect).toHaveBeenCalled();
   });
 

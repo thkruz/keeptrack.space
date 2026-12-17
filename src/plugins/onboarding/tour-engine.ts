@@ -1,4 +1,4 @@
-import { EventBus, EventBusEvent, escapeHtml, keepTrackApi, settingsManager } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, escapeHtml, releaseHeldKeys, settingsManager } from '@keeptrack/plugin-api';
 
 export type StepExitReason = 'next' | 'back' | 'action' | 'skip' | 'button' | 'missing-target';
 
@@ -502,7 +502,7 @@ export class TourEngine {
     this.rootEl_.classList.toggle('kt-tour-card-mode', this.isCardStep_(step));
     this.popoverEl_.setAttribute('aria-modal', String(this.isCardStep_(step)));
     if (this.isCardStep_(step)) {
-      keepTrackApi.getInputManager()?.keyboard?.keyStates.clear();
+      releaseHeldKeys();
     }
     this.wireButtons_(step);
     this.position_(step, true);

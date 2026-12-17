@@ -62,24 +62,36 @@ describe('PlanetsMenuPlugin orbit drawing and menu wiring', () => {
     settingsManager.isDisablePlanets = false;
   });
 
-  describe('setAllPlanetsDotSize', () => {
+  describe('setAllPlanetsDotSize (through setBodyDotSize)', () => {
+    /** makeScene plus Earth, which setBodyDotSize resolves from scene.earth rather than getBodyById. */
+    const withEarth = (missing: SolarBody[] = []) => {
+      const made = makeScene(missing);
+      const earth = { planetObject: { setHoverDotSize: vi.fn() } };
+
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ getBodyById: made.getBodyById, earth } as unknown as ReturnType<typeof ServiceLocator.getScene>);
+
+      return { ...made, earth };
+    };
+
     it('sets the hover dot size on every body with a planet object', () => {
-      const { bodies } = makeScene([SolarBody.Pluto]);
+      const { bodies, earth } = withEarth([SolarBody.Pluto]);
       const plugin = new PlanetsMenuPlugin();
 
       plugin.setAllPlanetsDotSize(3);
-      expect(bodies.get(SolarBody.Earth)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
+      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
+      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
       expect(bodies.get(SolarBody.Phobos)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
       expect(bodies.has(SolarBody.Pluto)).toBe(false);
     });
 
     it('defaults to size 1 and skips bodies without a planet object', () => {
-      const { bodies } = makeScene();
+      const { bodies, earth } = withEarth();
       const plugin = new PlanetsMenuPlugin();
 
       bodies.set(SolarBody.Mars, { isDrawOrbitPath: false, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn(), planetObject: undefined as never });
       expect(() => plugin.setAllPlanetsDotSize()).not.toThrow();
-      expect(bodies.get(SolarBody.Earth)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
+      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
+      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
     });
   });
 

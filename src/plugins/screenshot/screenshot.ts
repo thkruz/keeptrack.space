@@ -30,9 +30,11 @@ import {
   errorManagerInstance,
   formatCatalogSourceName,
   getContainerRoot,
+  getSensors,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
+  isSquareScreenshotRequested,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -41,6 +43,7 @@ import {
   t7e,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
@@ -183,11 +186,11 @@ export class Screenshot extends KeepTrackPlugin {
     link.click();
     this.queuedScreenshot_ = false;
     // Briefing step: a view was captured (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private watermarkedDataUrl_() {
-    const canvas = keepTrackApi.getRenderer().domElement;
+    const canvas = requireMainCanvas();
 
     // Stage 1: Composite WebGL + plugin overlays onto a source canvas
     const srcCanvas = document.createElement('canvas');
@@ -208,7 +211,7 @@ export class Screenshot extends KeepTrackPlugin {
     EventBus.getInstance().emit(EventBusEvent.screenshotComposite, srcCtx, srcCanvas.width, srcCanvas.height);
 
     // Stage 2: Optionally crop to 1:1 square
-    const shouldCrop = EventBus.getInstance().methods.screenshotShouldCropSquare();
+    const shouldCrop = isSquareScreenshotRequested();
     let outCanvas: HTMLCanvasElement;
     let outCtx: CanvasRenderingContext2D;
 
@@ -325,7 +328,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private pushSiteLine_(lines: string[]): void {
-    const sensor = keepTrackApi.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const sensor = getSensors().getSensor() as { uiName?: string; name?: string } | null;
     const site = sensor?.uiName || sensor?.name;
 
     if (site) {

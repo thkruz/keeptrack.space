@@ -6,7 +6,7 @@
 
 import { ToastMsgType, t7e } from '@keeptrack/plugin-api';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Degrees, Kilometers } from '@ootk/src/main';
+import { Degrees, Kilometers } from 'ootk';
 import { greatCircleCoordinates } from './missile-geometry';
 import { MissileSimulationResult, MissileSpec } from './missile-types';
 

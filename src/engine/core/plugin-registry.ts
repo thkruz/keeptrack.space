@@ -1,6 +1,6 @@
 import { Constructor } from '@app/engine/core/interfaces';
 import { KeepTrackPlugin } from '../plugins/base-plugin';
-import type { PluginApiMap, PluginId } from '../plugins/plugin-api-map';
+import type { PluginId, PluginOf } from '../plugins/plugin-api-map';
 import { FeatureProviders } from './feature-providers';
 
 export class PluginRegistry {
@@ -76,7 +76,7 @@ export class PluginRegistry {
   }
 
   /** Returns the loaded plugin with this id, or null. Plugins use `requirePlugin_` / `optionalPlugin_` instead. */
-  static getPluginById<K extends PluginId>(id: K): PluginApiMap[K] | null;
+  static getPluginById<K extends PluginId>(id: K): PluginOf<K> | null;
   static getPluginById(id: string): KeepTrackPlugin | null;
   static getPluginById(id: string): KeepTrackPlugin | null {
     return this.instance_.loadedPlugins.find((plugin) => plugin.id === id) ?? null;

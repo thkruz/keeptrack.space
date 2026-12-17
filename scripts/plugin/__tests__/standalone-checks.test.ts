@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { doctorCommand } from '../commands/doctor';
 import { setHostVersionForTests } from '../lib/host-version';
 import { REPO_ROOT, useHostRoot } from '../lib/paths';
+import { emitFacadeDeclarations } from '../lib/api-declarations';
 import { buildVars, type PluginKind, renderPlugin } from '../lib/render-template';
 
 /**
@@ -21,6 +22,13 @@ const TSC = resolve(REAL_ROOT, 'node_modules', 'typescript-api', 'bin', 'tsc');
 const SCRATCH_PARENT = join(REAL_ROOT, 'node_modules', '.cache');
 
 let scratch: string;
+
+beforeAll(() => {
+  // The generated tsconfig resolves the public specifiers to the emitted declarations, so they must exist.
+  const emit = emitFacadeDeclarations();
+
+  expect(emit.diagnostics).toEqual([]);
+}, 170_000);
 
 beforeEach(() => {
   mkdirSync(SCRATCH_PARENT, { recursive: true });
@@ -85,6 +93,20 @@ describe('plugin tsconfig as generated', () => {
     expect(ran).toBe(true);
     expect(configErrors).toEqual([]);
     expect(own).toEqual([]);
+  }, 120_000);
+
+  it('does not type window.keepTrack or window.settingsManager for plugin code, and resolves no app path', () => {
+    const dir = join(scratch, 'broken');
+
+    cpSync(FIXTURE, dir, { recursive: true });
+    writeFileSync(join(dir, 'src', 'planted-global.ts'), ['export const kt = window.keepTrack.api;', 'export const sm = window.settingsManager.isDisableLoginGate;', ''].join('\n'));
+    writeFileSync(join(dir, 'src', 'planted-app-import.ts'), ["import { Engine } from '@app/engine/engine';", 'export const e: typeof Engine = Engine;', ''].join('\n'));
+
+    const own = compileOwnTsconfig(dir).own.join('\n');
+
+    expect(own).toMatch(/planted-global\.ts.*TS(?:2339|2551).*keepTrack/u);
+    expect(own).toMatch(/planted-global\.ts.*TS(?:2339|2551).*settingsManager/u);
+    expect(own).toMatch(/planted-app-import\.ts.*TS2307/u);
   }, 120_000);
 
   it('catches a type error in the plugin (the check is live)', () => {

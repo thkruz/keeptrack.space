@@ -131,6 +131,14 @@ export class WatchlistStore {
     EventBus.getInstance().emit(EventBusEvent.onWatchlistAdd, this.entries_);
   }
 
+  /** Tells listeners the list was re-rendered (entries and in-view flags are current). The watchlist plugin that owns the list calls this. */
+  emitUpdated(): void {
+    if (!this.delegate_) {
+      return;
+    }
+    EventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.entries_);
+  }
+
   emitRemoved(): void {
     if (!this.delegate_) {
       return;

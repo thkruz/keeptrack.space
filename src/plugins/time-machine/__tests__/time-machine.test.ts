@@ -5,10 +5,10 @@ import { hasSettingsContribution, ISettingToggleControl } from '@app/engine/plug
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { TimeMachine } from '@app/plugins/time-machine/time-machine';
-import { Milliseconds } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupDefaultHtml, setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Milliseconds } from 'ootk';
 import { vi } from 'vitest';
 
 describe('TimeMachine', () => {

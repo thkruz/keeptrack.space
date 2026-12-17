@@ -6,13 +6,13 @@ import {
   type ICommandPaletteCommand,
   type IContextMenuConfig,
   KeepTrackPlugin,
-  keepTrackApi,
   type RmbMenuContext,
   settingsManager,
   t7e,
   updateDisplaySettings,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { setEarthTextureStyle } from '@keeptrack/plugin-api/internal';
 import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 
@@ -43,7 +43,7 @@ interface EarthPresetDef {
 function applyLook_(look: EarthPresetLook): void {
   // A texture that fails to start loading must not abort the rest of the switch (flags, night, saved id).
   try {
-    keepTrackApi.getScene().earth.changeEarthTextureStyle(look.texture);
+    setEarthTextureStyle(look.texture);
   } catch (e) {
     errorManagerInstance.log('EarthPresets: texture change failed, applying the rest of the look', e);
     updateGraphicsSettings({ earthTextureStyle: look.texture });
@@ -166,6 +166,26 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
   }
 
   /** Translated display label for a preset. */
+  /** Every earth style preset as id and localized label (the Pro graphics menu reads this through `getPlugin`). */
+  listPresets(): { readonly id: EarthPresetId; readonly label: string }[] {
+    return EarthPresetsPlugin.PRESETS.map((preset) => ({ id: preset.id, label: EarthPresetsPlugin.presetLabel(preset) }));
+  }
+
+  /** The preset in effect, or null for "Custom". */
+  getAppliedPresetId(): EarthPresetId | null {
+    return EarthPresetsPlugin.lastAppliedPresetId;
+  }
+
+  /** Apply a preset by id. Returns false for an unknown id and applies nothing. */
+  applyPreset(presetId: EarthPresetId): boolean {
+    if (!EarthPresetsPlugin.PRESETS.some((preset) => preset.id === presetId)) {
+      return false;
+    }
+    EarthPresetsPlugin.applyPreset(presetId);
+
+    return true;
+  }
+
   static presetLabel(preset: EarthPresetDef): string {
     return EarthPresetsPlugin.t_(`rmbMenu.${preset.labelKey}`);
   }
@@ -215,7 +235,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => EarthPresetsPlugin.restoreSavedPreset());
     // Settings writes and page exit are the moments a hand-made change must clear the saved id.
     EventBus.getInstance().on(EventBusEvent.saveSettings, () => EarthPresetsPlugin.forgetPresetIfChanged());
-    window.addEventListener('pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
+    this.scope_.listen(window, 'pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
   }
 
   getContextMenuConfig(): IContextMenuConfig {
@@ -237,7 +257,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
     if (preset) {
       EarthPresetsPlugin.applyPreset(preset.id);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     }
   }
 
@@ -250,8 +270,14 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
       category,
       callback: () => {
         EarthPresetsPlugin.applyPreset(preset.id);
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       },
     }));
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    EarthPresetsPlugin: EarthPresetsPlugin;
   }
 }

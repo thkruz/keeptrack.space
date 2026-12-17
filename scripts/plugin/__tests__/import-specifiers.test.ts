@@ -14,11 +14,12 @@ const ALLOWED = [
   '@keeptrack/plugin-api/catalog',
   '@keeptrack/plugin-api/rendering',
   '@keeptrack/plugin-api/storage',
-  '@keeptrack/plugin-api/testing',
+  '@keeptrack/plugin-api/worker',
   'ootk',
   'vitest',
 ];
 const DENIED = [
+  '@keeptrack/plugin-api/testing', // test files only: index.ts here is a source file
   '@keeptrack/plugin-api/internal',
   '@keeptrack/plugin-api/other',
   '@keeptrack/plugin-api-evil',
@@ -89,7 +90,7 @@ describe('typed plugin dependencies, null half', () => {
   const source = readFileSync(resolve(REPO_ROOT, 'src', 'engine', 'plugins', 'base-plugin.ts'), 'utf8');
 
   it('requirePlugin_ returns the plugin API and optionalPlugin_ returns it or null, both keyed by PluginId', () => {
-    expect(source).toMatch(/protected requirePlugin_<K extends PluginId>\(id: K\): PluginApiMap\[K\] \{/u);
-    expect(source).toMatch(/protected optionalPlugin_<K extends PluginId>\(id: K\): PluginApiMap\[K\] \| null \{/u);
+    expect(source).toMatch(/protected requirePlugin_<K extends PluginId>\(id: K\): PluginOf<K> \{/u);
+    expect(source).toMatch(/protected optionalPlugin_<K extends PluginId>\(id: K\): PluginOf<K> \| null \{/u);
   });
 });

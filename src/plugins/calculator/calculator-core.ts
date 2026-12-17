@@ -17,7 +17,7 @@ import {
   TEME,
   Vector3D,
   // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-} from '@ootk/src/main';
+} from 'ootk';
 
 /** Coordinate frames the calculator can convert between. */
 export enum CoordFrame {

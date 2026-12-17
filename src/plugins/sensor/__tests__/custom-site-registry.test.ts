@@ -1,6 +1,6 @@
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { SpaceObjectType } from '@ootk/src/main';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 import type { CustomSensorSource } from '../../../app/sensors/custom-sensor-persistence';
 import {

@@ -74,20 +74,20 @@ describe('CatalogManagementPlugin import and export helpers', () => {
       (getEl('de-tle-format') as HTMLSelectElement).innerHTML = `<option value="${format}" selected>${format}</option>`;
     };
 
-    it('exports 3-line TLEs without analysts for the official source', () => {
+    it('exports 3-line TLEs of the whole catalog without analysts for the official source', async () => {
       const spy = vi.spyOn(CatalogExporter, 'exportTle2Txt').mockImplementation(() => undefined);
 
       setSelects('official', '3');
-      p().exportTle_([]);
-      expect(spy).toHaveBeenCalledWith([], 3, true);
+      p().exportTle_();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(ServiceLocator.getCatalogManager().objectCache, 3, true));
     });
 
-    it('exports 2-line TLEs with analysts for the keeptrack source', () => {
+    it('exports 2-line TLEs of the whole catalog with analysts for the keeptrack source', async () => {
       const spy = vi.spyOn(CatalogExporter, 'exportTle2Txt').mockImplementation(() => undefined);
 
       setSelects('keeptrack', '2');
-      p().exportTle_([]);
-      expect(spy).toHaveBeenCalledWith([], 2, false);
+      p().exportTle_();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(ServiceLocator.getCatalogManager().objectCache, 2, false));
     });
   });
 

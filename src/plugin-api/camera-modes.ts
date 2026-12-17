@@ -27,6 +27,7 @@ import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import type { Degrees, Milliseconds } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { onCameraModeReset } from './camera-mode-reset';
+import type { Mat4Value } from './math-types';
 import type { RgbaColor } from './settings';
 
 /** Returned by the register functions: call `dispose()` to unregister (deactivates the mode if it is active). */
@@ -89,7 +90,7 @@ export interface CameraModeFrame {
    * Plugin-projected modes: write this frame's projection in place (`mat4.ortho(frame.projectionMatrix, ...)`).
    * Engine-projected modes: ignored.
    */
-  readonly projectionMatrix: mat4;
+  readonly projectionMatrix: Mat4Value;
 }
 
 /** Callbacks of one camera mode for one camera. All optional; plugin-projected modes need `onFrame`. */
@@ -197,7 +198,7 @@ class FrameImpl_ implements CameraModeFrame {
   lookYaw = 0 as Degrees;
   pitchRate = 0;
   yawRate = 0;
-  readonly projectionMatrix = mat4.create();
+  readonly projectionMatrix: Mat4Value = mat4.create();
 }
 
 /** Bridges one registered camera type to the engine's mode-delegate hooks for one camera. */

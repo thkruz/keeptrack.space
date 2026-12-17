@@ -1,4 +1,4 @@
-import { maskMinElevation } from '@ootk/src/main';
+import { maskMinElevation } from 'ootk';
 import { describe, expect, it } from 'vitest';
 import { buildCustomSensorParams, formatMask, isStepBinMask, parseMask } from '../../../app/sensors/custom-sensor-core';
 

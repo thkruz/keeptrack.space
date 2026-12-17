@@ -20,18 +20,24 @@ import {
   type IHelpConfig,
   type ISecondaryMenuConfig,
   type ISideMenuConfig,
+  getCatalog,
+  FocusTarget,
+  getSensors,
+  isPluginLoaded,
   jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   pluginT7e,
   readPositiveNumberInput,
+  selectSat,
   settingsManager,
   shake,
   t7e,
   ToastMsgType,
   toast,
 } from '@keeptrack/plugin-api';
+import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import type { BaseObject, Hours, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import pluginIcon from './pass-timeline-icon.png';
@@ -189,11 +195,11 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
 
   /** Watchlist ids, or null when the watchlist plugin is not loaded. Looked up at use time. */
   private watchlistIds_(): number[] | null {
-    return this.optionalPlugin_('WatchlistPlugin')?.getSatellites() ?? null;
+    return isPluginLoaded('WatchlistPlugin') ? WatchlistStore.getInstance().ids() : null;
   }
 
   private selectedId_(): number {
-    return this.requirePlugin_('SelectSatManager').selectedSat ?? -1;
+    return FocusTarget.getInstance().primaryId;
   }
 
   /** Catalog ids of the rows to plot: watchlist entries (when that plugin is loaded) plus the selection. */
@@ -215,7 +221,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
   }
 
   getDisabledReason(): string | null {
-    if (!keepTrackApi.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
+    if (!getSensors().isSensorSelected() || this.hasSomethingToPlot_()) {
       return null;
     }
 
@@ -308,7 +314,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
 
   updateTimeline(): void {
     try {
-      if (!keepTrackApi.getSensorManager().isSensorSelected() || !this.isMenuButtonActive) {
+      if (!getSensors().isSensorSelected() || !this.isMenuButtonActive) {
         return;
       }
       this.lastPasses = this.calculatePasses();
@@ -327,7 +333,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
       return result;
     }
 
-    const catalog = keepTrackApi.getCatalogManager();
+    const catalog = getCatalog();
     const timeManager = keepTrackApi.getTimeManager();
 
     for (const id of this.rowIds()) {
@@ -464,7 +470,7 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
 
           if (hitTest(event.clientX - rect.left, event.clientY - rect.top)) {
             jumpToTime(passStart);
-            this.requirePlugin_('SelectSatManager').selectSat(row.satellite.id);
+            selectSat(row.satellite.id);
           }
         });
       });
@@ -533,11 +539,5 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
     this.canvasStatic_.height = this.canvas_.height;
 
     this.updateTimeline();
-  }
-}
-
-declare module '@keeptrack/plugin-api' {
-  interface PluginApiMap {
-    PassTimelinePlugin: PassTimelinePlugin;
   }
 }

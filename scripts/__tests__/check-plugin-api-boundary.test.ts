@@ -14,6 +14,7 @@ import {
   isSharedImportingPlugin,
   loadExceptions,
   validateExceptions,
+  WORKER_PROTOCOL_SYMBOLS,
 } from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
@@ -99,11 +100,11 @@ describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () 
     ].join('\n');
 
     expect(extractInternalImports(src)).toEqual([
-      { line: 1, symbols: ['ServiceLocator', 'PluginRegistry'] },
-      { line: 2, symbols: ['KeepTrackApi'] },
-      { line: 3, symbols: ['*'] },
-      { line: 4, symbols: ['setAccountApiKey'] },
-      { line: 5, symbols: ['*'] },
+      { line: 1, symbols: ['ServiceLocator', 'PluginRegistry'], valueSymbols: ['ServiceLocator'] },
+      { line: 2, symbols: ['KeepTrackApi'], valueSymbols: [] },
+      { line: 3, symbols: ['*'], valueSymbols: ['*'] },
+      { line: 4, symbols: ['setAccountApiKey'], valueSymbols: ['setAccountApiKey'] },
+      { line: 5, symbols: ['*'], valueSymbols: ['*'] },
     ]);
   });
 
@@ -262,7 +263,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-control');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-control, worker-protocol');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -286,10 +287,48 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate');
   });
 
+  it('fails a planted value import under worker-protocol and accepts the type-only form', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['BpSatData', 'BpWorkerMsgType'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/driver.ts', "import { BpWorkerMsgType, type BpSatData } from '@keeptrack/plugin-api/internal';\nexport const x = BpWorkerMsgType;\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/driver.ts:1 @keeptrack/plugin-api/internal { BpWorkerMsgType } (worker-protocol-value-import)');
+    expect(r.stderr).not.toContain('{ BpSatData }');
+    writeFixture('src/plugins/foo/driver.ts', "import type { BpSatData, BpWorkerMsgType } from '@keeptrack/plugin-api/internal';\nexport type X = [BpSatData, BpWorkerMsgType];\n");
+    expect(run().status).toBe(0);
+  });
+
+  it('fails a planted worker-protocol pair that names a symbol outside the protocol type names', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/driver.ts', "import type { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind worker-protocol covers only the worker protocol type names');
+  });
+
+  it('exports the worker protocol names from /internal as types only and not from /analysis', () => {
+    const internalSrc = readFileSync('src/plugin-api/internal.ts', 'utf8');
+    const analysisSrc = readFileSync('src/plugin-api/analysis.ts', 'utf8');
+
+    expect(internalSrc).not.toMatch(/export \{[^}]*\} from '@app\/webworker\/[a-z-]+-messages'/u);
+    for (const name of WORKER_PROTOCOL_SYMBOLS as string[]) {
+      expect(internalSrc, name).toMatch(new RegExp(`export type \\{[^}]*\\b${name}\\b[^}]*\\} from '@app/webworker/`, 'u'));
+      expect(analysisSrc, name).not.toMatch(new RegExp(`\\b${name}\\b`, 'u'));
+    }
+  });
+
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control', 'worker-protocol'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

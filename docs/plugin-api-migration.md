@@ -442,7 +442,7 @@ The last runtime-reach closures. Each removal and its replacement:
 | `FocusTarget.getInstance().reset`, `setSelectionHandler`, `setPrimaryId` | `FocusTarget.getInstance().requestSelect(id)` or `selectSat(id)` | `FocusTarget.getInstance().setPrimaryId(id)` |
 | `window.keepTrack`, `globalThis.keepTrack`, `window.settingsManager` (also through `self`, `top`, brackets, casts) | The helpers, read-only views and commands in `@keeptrack/plugin-api`. The boundary gate and `npm run plugin -- add` / `doctor` reject the access | `(window as any).keepTrack.api` |
 | `@keeptrack/plugin-api/internal` path in a scaffolded `tsconfig.json` | Removed: a plugin cannot resolve it | `"@keeptrack/plugin-api/internal": [...]` |
-| Plugin registered without a `pluginApi` match | A community plugin whose declared `pluginApi` range has another major than `PLUGIN_API_VERSION` is not loaded: the console names it and a notice is shown. A newer minor loads with a console warning. First-party plugins declare nothing | `"pluginApi": "^1.0.0"` on a 2.x host |
+| Plugin registered without a `pluginApi` match | A community plugin whose declared `pluginApi` range has another major than `PLUGIN_API_VERSION`, an unreadable range, or no `pluginApi` at all is not loaded: its code is not downloaded, the console names it and a localized notice is shown. A newer minor loads with a console warning. First-party plugins declare nothing | `"pluginApi": "^1.0.0"` on a 2.x host |
 
 Subclass members, by owner:
 

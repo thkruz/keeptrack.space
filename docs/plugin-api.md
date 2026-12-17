@@ -492,8 +492,10 @@ Declare the range you build against in `keeptrack-plugin.json` (the scaffold wri
 
 `plugin add` and `update` refuse a host whose `PLUGIN_API_VERSION` is outside `pluginApi` (unless `--force`),
 and `doctor` reports it. There is no "same major, warn" tier as there is for `engine`: needing `^2.3.0` on a
-`2.2.0` host means you use an export that host lacks. `pluginApi` is optional (older plugins omit it; `doctor`
-warns). The build itself never blocks on it. `engine` stays as the coarse app-version gate.
+`2.2.0` host means you use an export that host lacks. `pluginApi` is required in a community manifest: `plugin add`
+refuses a manifest without it, and the app refuses to load a plugin that declares none, an unreadable range or another
+major, before it downloads the plugin code. `~2.3` pins the minor. `sync` warns about a range this host does not satisfy; the
+build itself never blocks on it. `engine` stays as the coarse app-version gate.
 
 ## Testing kit
 

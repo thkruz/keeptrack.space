@@ -53,8 +53,41 @@ const isHiddenMember = (member: ts.Symbol): boolean =>
   member.name.startsWith('#') ||
   (member.declarations ?? []).some((d) => (ts.getCombinedModifierFlags(d) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0);
 
+/**
+ * `src/path/file.ts::Name` for a class declared in the app's own sources (not lib, node_modules, ootk or the facade
+ * folder), else undefined. These are the classes a plugin author can name through the public types.
+ */
+export function appClassKey(symbol: ts.Symbol | undefined): string | undefined {
+  if (!symbol || !(symbol.flags & ts.SymbolFlags.Class)) {
+    return undefined;
+  }
+  const decl = symbol.declarations?.[0];
+
+  if (!decl) {
+    return undefined;
+  }
+  const file = decl.getSourceFile();
+  const name = file.fileName.replace(/\\/gu, '/');
+  const at = name.lastIndexOf('/src/');
+
+  if (file.isDeclarationFile || VENDORED.test(name) || at < 0 || name.slice(at + 1).startsWith('src/plugin-api/')) {
+    return undefined;
+  }
+
+  return `${name.slice(at + 1)}::${symbol.name}`;
+}
+
+/** Private and `#private` members: the emitted declaration prints them without a type, so nothing is reachable through them. */
+const isPrivateMember = (member: ts.Symbol): boolean =>
+  member.name.startsWith('#') || (member.declarations ?? []).some((d) => (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Private) !== 0);
+
 /** A walker that appends `path -> Class` to `hits` for each path from a type to a forbidden class. */
-function createReachWalker_(checker: ts.TypeChecker, forbidden: readonly ForbiddenClass[], hits: string[]): (type: ts.Type, path: string) => void {
+function createReachWalker_(
+  checker: ts.TypeChecker,
+  forbidden: readonly ForbiddenClass[],
+  hits: string[],
+  options: { includeHidden?: boolean; unlisted?: ReadonlySet<string> } = {},
+): (type: ts.Type, path: string) => void {
   const seen = new Set<ts.Type>();
 
   const walk = (type: ts.Type, path: string): void => {
@@ -70,6 +103,13 @@ function createReachWalker_(checker: ts.TypeChecker, forbidden: readonly Forbidd
       hits.push(`${path} -> ${hit.name}`);
 
       return;
+    }
+    if (options.unlisted) {
+      const key = appClassKey(type.getSymbol());
+
+      if (key && !options.unlisted.has(key)) {
+        hits.push(`${path} -> ${key}`);
+      }
     }
     if (type.isUnionOrIntersection()) {
       type.types.forEach((t) => walk(t, path));
@@ -100,7 +140,7 @@ function createReachWalker_(checker: ts.TypeChecker, forbidden: readonly Forbidd
       return;
     }
     for (const member of checker.getPropertiesOfType(type)) {
-      if (isHiddenMember(member)) {
+      if (options.includeHidden ? isPrivateMember(member) : isHiddenMember(member)) {
         continue;
       }
       walk(checker.getTypeOfSymbol(member), `${path}.${member.name}`);
@@ -166,4 +206,41 @@ export function findForbiddenTypeReach(checker: ts.TypeChecker, source: ts.Sourc
   }
 
   return hits;
+}
+
+/**
+ * Allow-list check: every app class reachable from an export of the module (public AND protected members; private and
+ * `#private` members print without a type in the declarations, so they reach nothing) must be named in `allowed` (`file::Class` keys). Returns `export.path -> key` for each class that
+ * is not. The list can only shrink: a class that stops being reachable must be removed from it.
+ */
+export function findUnlistedClassReach(checker: ts.TypeChecker, source: ts.SourceFile, allowed: ReadonlySet<string>): string[] {
+  const moduleSymbol = checker.getSymbolAtLocation(source);
+
+  if (!moduleSymbol) {
+    throw new Error(`No module symbol for ${source.fileName}`);
+  }
+  const hits: string[] = [];
+  const walk = createReachWalker_(checker, [], hits, { includeHidden: true, unlisted: allowed });
+
+  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+    const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    const key = appClassKey(target);
+
+    if (key && !allowed.has(key)) {
+      hits.push(`${exported.name} -> ${key}`);
+    }
+    if (target.flags & ts.SymbolFlags.Value) {
+      walk(checker.getTypeOfSymbol(target), exported.name);
+    }
+    if (target.flags & (ts.SymbolFlags.Type | ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+      walk(checker.getDeclaredTypeOfSymbol(target), exported.name);
+    }
+  }
+
+  return hits;
+}
+
+/** Every app class key reachable from the module (the same walk with an empty allow-list), de-duplicated. */
+export function listReachableClasses(checker: ts.TypeChecker, source: ts.SourceFile): string[] {
+  return [...new Set(findUnlistedClassReach(checker, source, new Set()).map((h) => h.split(' -> ')[1]))].sort();
 }

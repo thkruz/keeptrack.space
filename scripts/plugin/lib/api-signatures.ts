@@ -23,7 +23,10 @@ export const normalizePaths = (text: string, root: string = REPO_ROOT): string =
   });
 };
 
-const render = (checker: ts.TypeChecker, type: ts.Type, at: ts.Node, root: string): string => normalizePaths(checker.typeToString(type, at, FORMAT).replace(/\s+/gu, ' '), root);
+const render = (checker: ts.TypeChecker, type: ts.Type, at: ts.Node, root: string): string => normalizePaths(checker.typeToString(type, at, FORMAT).replace(/\s+/gu, ' ').replace(/__@(\w+)@\d+/gu, '[Symbol.$1]'), root);
+
+/** `__@iterator@123` is a compiler-internal key for a well-known symbol: print it as `[Symbol.iterator]`, stable across edits. */
+const stableName = (name: string): string => name.replace(/^__@(\w+)@\d+$/u, '[Symbol.$1]');
 
 function memberLines(checker: ts.TypeChecker, symbol: ts.Symbol, decl: ts.Declaration, prefix: string, out: Map<string, string>, root: string): void {
   const instance = checker.getDeclaredTypeOfSymbol(symbol);
@@ -43,12 +46,15 @@ function memberLines(checker: ts.TypeChecker, symbol: ts.Symbol, decl: ts.Declar
       }
       const mods = ts.getCombinedModifierFlags(md);
 
-      if (mods & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected) || m.name.startsWith('#')) {
+      // Private members print without a type, so nothing about them is public. Protected members are part of the
+      // contract for subclasses and are recorded under a `protected ` tag.
+      if (mods & ts.ModifierFlags.Private || m.name.startsWith('#')) {
         continue;
       }
+      const access = mods & ts.ModifierFlags.Protected ? 'protected ' : '';
       const readonly = mods & ts.ModifierFlags.Readonly || (ts.isGetAccessor(md) && !m.declarations?.some(ts.isSetAccessor)) ? 'readonly ' : '';
 
-      out.set(`${prefix}.${tag}${m.name}`, `${readonly}${render(checker, checker.getTypeOfSymbolAtLocation(m, md), md, root)}`);
+      out.set(`${prefix}.${access}${tag}${stableName(m.name)}`, `${readonly}${render(checker, checker.getTypeOfSymbolAtLocation(m, md), md, root)}`);
     }
   }
 }

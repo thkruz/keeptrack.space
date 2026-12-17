@@ -1,7 +1,8 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { FACADE_ENTRIES, type FacadeSpecifier, publicProgram } from '../lib/api-surface';
-import { APP_ROOT_CLASSES, type ForbiddenClass, findForbiddenMemberReach, findForbiddenTypeReach } from '../lib/api-type-reach';
+import { findForbiddenTypeReach, findUnlistedClassReach, listReachableClasses } from '../lib/api-type-reach';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -60,62 +61,74 @@ describe('public facade types do not reach the app root, engine or plugin manage
   });
 
   /**
-   * The services the `keepTrackApi` getters return (P9b) must not reach the manager classes behind them: a member
-   * typed with a manager class would freeze that class into the public API. Checked on the `keepTrackApi` object and
-   * on every exported `*Service` and `*View` type.
+   * Allow-list sweep. Every app class a plugin author can reach through any exported type of the main entry or a
+   * supported subpath, public and protected members included, must be named in `api-type-reach.allowlist.txt`. A new
+   * reachable class fails until it is reviewed and listed; a listed class that is no longer reachable fails until it
+   * is removed (regenerate with `UPDATE_API_REACH=1`, which refuses to add entries). The list only shrinks.
    */
-  const MANAGER_CLASSES: readonly ForbiddenClass[] = [
-    { fileSuffix: 'src/app/ui/ui-manager.ts', name: 'UiManager' },
-    { fileSuffix: 'src/app/ui/search-manager.ts', name: 'SearchManager' },
-    { fileSuffix: 'src/app/ui/plugin-drawer.ts', name: 'PluginDrawer' },
-    { fileSuffix: 'src/engine/audio/sound-manager.ts', name: 'SoundManager' },
-    { fileSuffix: 'src/app/ui/hover-manager.ts', name: 'HoverManager' },
-    { fileSuffix: 'src/engine/rendering/dots-manager.ts', name: 'DotsManager' },
-    { fileSuffix: 'src/app/rendering/orbit-manager.ts', name: 'OrbitManager' },
-    { fileSuffix: 'src/engine/rendering/line-manager.ts', name: 'LineManager' },
-    { fileSuffix: 'src/engine/rendering/color-scheme-manager.ts', name: 'ColorSchemeManager' },
-    { fileSuffix: 'src/engine/core/scene.ts', name: 'Scene' },
-    // The scene graph behind getScene() (P9d): the scene service hands out views, never these classes.
-    { fileSuffix: 'src/engine/rendering/draw-manager/sun.ts', name: 'Sun' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/earth.ts', name: 'Earth' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/celestial-bodies/celestial-body.ts', name: 'CelestialBody' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/cone-mesh-factory.ts', name: 'ConeMeshFactory' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/frustum-mesh-factory.ts', name: 'FrustumMeshFactory' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/cone-mesh.ts', name: 'ConeMesh' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/frustum-mesh.ts', name: 'FrustumMesh' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/ellipsoid.ts', name: 'Ellipsoid' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/cube.ts', name: 'Box' },
-    { fileSuffix: 'src/engine/rendering/draw-manager/skybox-sphere.ts', name: 'SkyBoxSphere' },
-    { fileSuffix: 'src/engine/rendering/webgl-renderer.ts', name: 'WebGLRenderer' },
+  const ALLOWLIST_FILE = resolve(REPO_ROOT, 'scripts/plugin/__tests__/api-type-reach.allowlist.txt');
+  const readAllowed = (): Set<string> =>
+    new Set(
+      (existsSync(ALLOWLIST_FILE) ? readFileSync(ALLOWLIST_FILE, 'utf8') : '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('#')),
+    );
+
+  /** Classes that must never be reachable, whatever the allow-list says: the app root and every manager. */
+  const NEVER_ALLOWED = [
+    'KeepTrack', 'Engine', 'PluginManager', 'UiManager', 'SearchManager', 'PluginDrawer', 'SoundManager', 'HoverManager', 'DotsManager',
+    'OrbitManager', 'LineManager', 'ColorSchemeManager', 'Scene', 'Sun', 'Earth', 'CelestialBody', 'ConeMeshFactory', 'FrustumMeshFactory',
+    'ConeMesh', 'FrustumMesh', 'Ellipsoid', 'Box', 'SkyBoxSphere', 'WebGLRenderer',
   ];
 
-  it.each(['@keeptrack/plugin-api', '@keeptrack/plugin-api/rendering'] as FacadeSpecifier[])('%s: keepTrackApi and the *Service types do not reach a manager class', (specifier) => {
+  const reachable = (): string[] => {
     const { program, checker } = built;
-    const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
-    const hits: string[] = [];
+    const all = new Set<string>();
 
-    for (const exported of checker.getExportsOfModule(checker.getSymbolAtLocation(source) as ts.Symbol)) {
-      const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    for (const specifier of SUPPORTED) {
+      const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
 
-      if (exported.name === 'keepTrackApi') {
-        hits.push(...findForbiddenMemberReach(checker, checker.getTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
-      } else if (/(?:Service|View)$/u.test(exported.name) && target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
-        hits.push(...findForbiddenMemberReach(checker, checker.getDeclaredTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
-      }
+      listReachableClasses(checker, source).forEach((k) => all.add(k));
     }
 
-    expect(hits).toEqual([]);
+    return [...all].sort();
+  };
+
+  it('reaches no app class outside the allow-list, and lists no class that is unreachable', () => {
+    const found = reachable();
+    const allowed = readAllowed();
+
+    if (process.env.UPDATE_API_REACH === '1' || (process.env.UPDATE_API_REACH === 'seed' && !existsSync(ALLOWLIST_FILE))) {
+      const added = found.filter((k) => !allowed.has(k));
+
+      if (added.length > 0 && process.env.UPDATE_API_REACH !== 'seed') {
+        throw new Error(`Refusing to add to the allow-list: ${added.join(', ')}`);
+      }
+      writeFileSync(ALLOWLIST_FILE, `# App classes reachable through the public types (public and protected members). Only shrinks.\n${found.join('\n')}\n`);
+
+      return;
+    }
+    expect(found.filter((k) => !allowed.has(k))).toEqual([]);
+    expect([...allowed].filter((k) => !found.includes(k))).toEqual([]);
   });
 
-  /**
-   * The full sweep (P9e): every export of the main entry and of every supported subpath, values and types, against
-   * the app root and every manager and scene-graph class. No pending entries and no ignore list.
-   */
-  it.each(SUPPORTED)('%s: no export reaches the app root or a manager or scene-graph class', (specifier) => {
-    const { program, checker } = built;
-    const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
+  it('never allows the app root, the engine or a manager class', () => {
+    const names = [...readAllowed()].map((k) => k.split('::')[1]);
 
-    expect(findForbiddenTypeReach(checker, source, [...APP_ROOT_CLASSES, ...MANAGER_CLASSES])).toEqual([]);
+    expect(names.filter((n) => NEVER_ALLOWED.includes(n))).toEqual([]);
+  });
+
+  it('flags a class reached only through a protected member', () => {
+    const files = {
+      '/fx/src/app/secret.ts': 'export class Secret { x = 1; }',
+      '/fx/src/app/holder.ts': "import type { Secret } from './secret';\nexport class Holder { protected inner?: Secret; }",
+      '/fx/src/plugin-api/index.ts': "export type { Holder } from '../app/holder';",
+    };
+    const { checker, source } = fixtureProgram(files);
+
+    expect(findUnlistedClassReach(checker, source, new Set(['src/app/holder.ts::Holder']))).toEqual(['Holder.prototype.inner -> src/app/secret.ts::Secret']);
+    expect(findUnlistedClassReach(checker, source, new Set(['src/app/holder.ts::Holder', 'src/app/secret.ts::Secret']))).toEqual([]);
   });
 
   it('checks a library alias by its resolved members, not its type arguments', () => {

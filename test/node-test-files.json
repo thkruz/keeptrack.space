@@ -3,6 +3,7 @@
   "build/__tests__/cloud-tiles-route.test.ts",
   "build/__tests__/deploy-asset-size.test.ts",
   "build/__tests__/dev-api-key.test.ts",
+  "build/__tests__/release-version.test.ts",
   "build/__tests__/generate-cross-locale.test.ts",
   "scripts/gates/lib/covmap.test.ts",
   "scripts/gates/lib/gates-lib.test.ts",

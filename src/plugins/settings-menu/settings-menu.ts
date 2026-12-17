@@ -201,7 +201,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     }
     if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
       // The orbit worker keeps its own copy of the count.
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
 
       return 'orbitType';
     }

@@ -19,17 +19,13 @@ const ALLOWED_MEMBERS = [
   'getHoverManager',
   'getLineManager',
   'getMainCamera',
-  'getMeshManager',
   'getOrbitManager',
   'getPlugin',
   'getRenderer',
-  'getSatLabelManager',
   'getScene',
-  'getSensorMath',
   'getSoundManager',
   'getTimeManager',
   'getUiManager',
-  'getViewportManager',
   'isWasmPropagatorActive',
   'loadSgp4Wasm',
   'loadSgp4XpWasm',
@@ -53,6 +49,10 @@ const CLOSED_MEMBERS = [
   'unregisterAllPlugins',
   'events',
   'methods',
+  'getSensorMath',
+  'getSatLabelManager',
+  'getMeshManager',
+  'getViewportManager',
 ];
 
 /** Every property name reachable on `obj`: own and inherited, enumerable or not. */
@@ -122,7 +122,6 @@ const ALLOWED_INSTANCES: Record<string, string> = {
   'public:defaultOrbitalSettings': 'OrbitalSettings: default values object',
   'public:defaultUiSettings': 'UiSettings: default values object',
   'rendering:KEYBOARD_DRIVEN_CAMERA_TYPES': 'Set of CameraType values',
-  'rendering:lineManagerInstance': 'LineManager: raw renderer manager, owned by the later getter package (pkg-api-review finding 4 item 7)',
 };
 
 const PLAIN = new Set<unknown>([null, Object.prototype, Array.prototype]);

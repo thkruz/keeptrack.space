@@ -26,6 +26,8 @@
 
 import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
 import { type CameraView, getCamera } from './camera';
+import type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService, UiService } from './services';
+import { createHoverService, createUiService, getSoundService } from './services-runtime';
 import { getTime, type TimeView } from './time';
 
 /** Classification banner levels. */
@@ -476,11 +478,31 @@ export { PLUGIN_API_VERSION } from './version';
 export type RawManagerGetter = 'getCatalogManager' | 'getSensorManager' | 'getGroupsManager' | 'getInputManager';
 /** Event-bus internals: first-party only (`HostEventBus` from `@keeptrack/plugin-api/internal`). Plugins subscribe with `EventBus.getInstance().on` / `.once`. */
 type EventBusInternalMember = 'events' | 'methods';
-export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember> & {
+/** Getters with no plugin use: first-party only (`@keeptrack/plugin-api/internal`). */
+export type RemovedGetter = 'getSensorMath' | 'getSatLabelManager' | 'getMeshManager' | 'getViewportManager';
+/** Getters whose return type is a service interface below instead of the manager class. */
+type ServiceGetter = 'getRenderer' | 'getUiManager' | 'getSoundManager' | 'getHoverManager' | 'getDotsManager' | 'getOrbitManager' | 'getLineManager' | 'getColorSchemeManager';
+export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember | RemovedGetter | ServiceGetter> & {
   /** The main camera, read-only. Same object as {@link getCamera}. */
   readonly getMainCamera: () => CameraView;
   /** The simulation clock, read-only. Same object as {@link getTime}. */
   readonly getTimeManager: () => TimeView;
+  /** Toasts, the search box, side menus. Wrapped: always the same object; members do nothing before the UI is built. */
+  readonly getUiManager: () => UiService;
+  /** Sound effects, or null when sound is not built. Wrapped. */
+  readonly getSoundManager: () => SoundService | null;
+  /** The object under the pointer. Wrapped. */
+  readonly getHoverManager: () => HoverService;
+  /** Dot buffers. Live reference typed as the service. */
+  readonly getDotsManager: () => DotsService;
+  /** Orbit lines. Live reference typed as the service. */
+  readonly getOrbitManager: () => OrbitService;
+  /** The line overlay. Live reference typed as the service. */
+  readonly getLineManager: () => LineService;
+  /** Colour-scheme state. Live reference typed as the service. */
+  readonly getColorSchemeManager: () => ColorSchemeService;
+  /** The WebGL context and frame camera state. Live reference typed as the service. */
+  readonly getRenderer: () => RendererService;
 };
 
 /**
@@ -498,17 +520,13 @@ const KEEPTRACK_API_MEMBERS = [
   'getHoverManager',
   'getLineManager',
   'getMainCamera',
-  'getMeshManager',
   'getOrbitManager',
   'getPlugin',
   'getRenderer',
-  'getSatLabelManager',
   'getScene',
-  'getSensorMath',
   'getSoundManager',
   'getTimeManager',
   'getUiManager',
-  'getViewportManager',
   'isWasmPropagatorActive',
   'loadSgp4Wasm',
   'loadSgp4XpWasm',
@@ -533,6 +551,12 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
   }
   api.getMainCamera = getCamera;
   api.getTimeManager = getTime;
+  const uiService = createUiService(() => app.getUiManager());
+  const hoverService = createHoverService(() => app.getHoverManager());
+
+  api.getUiManager = () => uiService;
+  api.getSoundManager = () => getSoundService(() => app.getSoundManager());
+  api.getHoverManager = () => hoverService;
 
   return Object.freeze(api) as unknown as KeepTrackApi;
 };

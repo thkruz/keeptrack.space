@@ -312,9 +312,10 @@
       {
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
         "symbols": [
-          "HostEventBus"
+          "HostEventBus",
+          "getHostRenderer"
         ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
       },
       {
         "file": "src/plugins-pro/overflight/overflight-thread-manager.ts",
@@ -343,6 +344,13 @@
           "WebWorkerThreadManager"
         ],
         "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
+        "symbols": [
+          "getHostRenderer"
+        ],
+        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
       },
       {
         "file": "src/plugins-pro/site-access-search/site-access-search-thread-manager.ts",

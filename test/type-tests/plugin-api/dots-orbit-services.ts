@@ -26,7 +26,7 @@ orbits.clearSelectOrbit();
 dots.positionData = new Float32Array(3);
 // @ts-expect-error -- the orbit worker manager is not part of the service type
 export const worker = orbits.orbitThreadMgr;
-// @ts-expect-error -- picking debug flags are not part of the service type
-export const picking = dots.debugShowPicking;
+// @ts-expect-error -- shader providers register through registerDotsShaderProvider, not the service
+export const register = dots.registerShaderProvider;
 
 export const unused = [DotsManager, OrbitManager];

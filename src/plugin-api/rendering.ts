@@ -80,8 +80,7 @@ export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
 export { type SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
 export { type IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
-export { LineManager, lineManagerInstance } from '@app/engine/rendering/line-manager';
-export { Line, LineColors } from '@app/engine/rendering/line-manager/line';
+export { Line, LineColors, type LineDrawContext } from '@app/engine/rendering/line-manager/line';
 export { RefToRefLine } from '@app/engine/rendering/line-manager/ref-to-ref-line';
 export { SatToRefLine } from '@app/engine/rendering/line-manager/sat-to-ref-line';
 export { SensorToMoonLine } from '@app/engine/rendering/line-manager/sensor-to-moon-line';
@@ -104,5 +103,7 @@ export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
  * `BufferGeometry.lookAt()`). `mat4` and `vec3` are both the function namespaces and the array types.
  */
 export { mat4, vec3 } from 'gl-matrix';
-export type { DotsService, OrbitService } from './service-types';
+export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService } from './services';
+/** Register a dots shader provider; returns a Disposable. */
+export { registerDotsShaderProvider } from './services-runtime';
 export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

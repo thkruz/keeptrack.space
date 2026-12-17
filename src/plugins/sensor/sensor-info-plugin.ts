@@ -15,7 +15,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { LineManager, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
+import { type LineService, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { SpaceObjectType } from 'ootk';
@@ -170,7 +170,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       this.addSensorToMoonBtnListener();
     });
 
-    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineManager: LineManager) => {
+    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineManager: LineService) => {
       this.checkIfLinesVisible_(lineManager);
     });
   }
@@ -187,7 +187,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     }
   }
 
-  private checkIfLinesVisible_(lineManager: LineManager) {
+  private checkIfLinesVisible_(lineManager: LineService) {
     this.isSunLineVisible_ = lineManager.lines.some((line) => {
       if (line instanceof SensorToSunLine) {
         return true;

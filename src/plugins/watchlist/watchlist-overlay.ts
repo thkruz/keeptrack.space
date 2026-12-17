@@ -18,7 +18,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
-import { LineColors, lineManagerInstance } from '@keeptrack/plugin-api/rendering';
+import { LineColors } from '@keeptrack/plugin-api/rendering';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
 import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
@@ -254,7 +254,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
     keepTrackApi.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
     for (const sensor of getSensors().currentSensors) {
-      lineManagerInstance.createSensorToSatFovOnly(sensor, sat, LineColors.GREEN);
+      keepTrackApi.getLineManager().createSensorToSatFovOnly(sensor, sat, LineColors.GREEN);
     }
   }
 
@@ -268,7 +268,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       // Is inview and wasn't previously
       this.watchlistPlugin_.watchlistList[idx].inView = true;
       uiManagerInstance.toast(tOverlay('inFovToast').replace('{sccNum}', sat.sccNum), ToastMsgType.normal);
-      lineManagerInstance.createSensorToSatFovOnly(getSensors().currentSensors[0], sat, LineColors.GREEN);
+      keepTrackApi.getLineManager().createSensorToSatFovOnly(getSensors().currentSensors[0], sat, LineColors.GREEN);
       keepTrackApi.getOrbitManager().addInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
     }
     if (inView === 0 && inViewListVal === true) {

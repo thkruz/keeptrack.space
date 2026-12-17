@@ -1,4 +1,4 @@
-import { errorManagerInstance, getCatalog, getEl, keepTrackApi, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
+import { errorManagerInstance, getCatalog, getEl, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
 import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
@@ -332,14 +332,16 @@ describe('MostTracked fetching and rendering', () => {
 
   it('makes the menu unavailable without a toast on 503, then recovers', async () => {
     vi.useFakeTimers();
-    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
+    // The UI service is a frozen object (it cannot be spied); in tests the host's toast logs 'Toast:' to console.warn.
+    const toastLog = vi.spyOn(console, 'warn');
+    const toasts = () => toastLog.mock.calls.filter((c) => c[0] === 'Toast:');
 
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({ error: 'Usage data unavailable' }) });
     await internals(plugin).fetchData_();
 
     expect(plugin.isIconDisabled).toBe(true);
     expect(plugin.getDisabledReason()).toBeTruthy();
-    expect(toast).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
 
     // While unavailable, opening again does not hammer the endpoint.
     await internals(plugin).fetchData_();
@@ -352,7 +354,9 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not toast a failure even with LOG output on (the localhost default)', async () => {
-    const toast = vi.spyOn(keepTrackApi.getUiManager(), 'toast');
+    // The UI service is a frozen object (it cannot be spied); in tests the host's toast logs 'Toast:' to console.warn.
+    const toastLog = vi.spyOn(console, 'warn');
+    const toasts = () => toastLog.mock.calls.filter((c) => c[0] === 'Toast:');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     errorManagerInstance.setLogLevel(LogLevel.LOG);
@@ -364,7 +368,7 @@ describe('MostTracked fetching and rendering', () => {
     }
 
     expect(plugin.isIconDisabled).toBe(true);
-    expect(toast).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('MostTracked'));
   });
 

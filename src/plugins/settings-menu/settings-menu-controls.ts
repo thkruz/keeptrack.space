@@ -164,7 +164,7 @@ export const OWN_SETTING_DEFAULTS = {
 const ecfOrbitsSelect_ = (): OwnSettingDescriptor => {
   const setCount = (count: number): void => {
     if (count !== settingsManager.numberOfEcfOrbitsToDraw) {
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(count);
     }
     updateDisplaySettings({ numberOfEcfOrbitsToDraw: count });
     applyOrbitChange_();

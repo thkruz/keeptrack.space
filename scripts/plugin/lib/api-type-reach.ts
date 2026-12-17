@@ -53,15 +53,8 @@ const isHiddenMember = (member: ts.Symbol): boolean =>
   member.name.startsWith('#') ||
   (member.declarations ?? []).some((d) => (ts.getCombinedModifierFlags(d) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0);
 
-/** Paths (`export.member.()...`) from each export of the module to a forbidden class. */
-export function findForbiddenTypeReach(checker: ts.TypeChecker, source: ts.SourceFile, forbidden: readonly ForbiddenClass[] = APP_ROOT_CLASSES): string[] {
-  const moduleSymbol = checker.getSymbolAtLocation(source);
-
-  if (!moduleSymbol) {
-    throw new Error(`No module symbol for ${source.fileName}`);
-  }
-
-  const hits: string[] = [];
+/** A walker that appends `path -> Class` to `hits` for each path from a type to a forbidden class. */
+function createReachWalker_(checker: ts.TypeChecker, forbidden: readonly ForbiddenClass[], hits: string[]): (type: ts.Type, path: string) => void {
   const seen = new Set<ts.Type>();
 
   const walk = (type: ts.Type, path: string): void => {
@@ -115,6 +108,37 @@ export function findForbiddenTypeReach(checker: ts.TypeChecker, source: ts.Sourc
       walk(info.type, `${path}[]`);
     }
   };
+
+  return walk;
+}
+
+/**
+ * Paths from each public member of `type` (its properties' types, as a value would show them) to a forbidden class.
+ * Unlike {@link findForbiddenTypeReach} this ignores how the type was written (`Omit<App, ...>` carries the whole app
+ * type as a type argument) and checks only what a holder of the value can reach.
+ */
+export function findForbiddenMemberReach(checker: ts.TypeChecker, type: ts.Type, name: string, forbidden: readonly ForbiddenClass[]): string[] {
+  const hits: string[] = [];
+
+  for (const member of checker.getPropertiesOfType(type)) {
+    if (!isHiddenMember(member)) {
+      createReachWalker_(checker, forbidden, hits)(checker.getTypeOfSymbol(member), `${name}.${member.name}`);
+    }
+  }
+
+  return hits;
+}
+
+/** Paths (`export.member.()...`) from each export of the module to a forbidden class. */
+export function findForbiddenTypeReach(checker: ts.TypeChecker, source: ts.SourceFile, forbidden: readonly ForbiddenClass[] = APP_ROOT_CLASSES): string[] {
+  const moduleSymbol = checker.getSymbolAtLocation(source);
+
+  if (!moduleSymbol) {
+    throw new Error(`No module symbol for ${source.fileName}`);
+  }
+
+  const hits: string[] = [];
+  const walk = createReachWalker_(checker, forbidden, hits);
 
   for (const exported of checker.getExportsOfModule(moduleSymbol)) {
     const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { FACADE_ENTRIES, type FacadeSpecifier, publicProgram } from '../lib/api-surface';
-import { findForbiddenTypeReach } from '../lib/api-type-reach';
+import { type ForbiddenClass, findForbiddenMemberReach, findForbiddenTypeReach } from '../lib/api-type-reach';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -57,5 +57,49 @@ describe('public facade types do not reach the app root, engine or plugin manage
     const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
 
     expect(findForbiddenTypeReach(checker, source)).toEqual([]);
+  });
+
+  /**
+   * The services the `keepTrackApi` getters return (P9b) must not reach the manager classes behind them: a member
+   * typed with a manager class would freeze that class into the public API. Checked on the `keepTrackApi` object and
+   * on every exported `*Service` type.
+   */
+  /** Paths still open, each owned by a named package; the list only shrinks. */
+  const PENDING_: Partial<Record<FacadeSpecifier, string[]>> = {
+    // getScene: the scene graph (sun, earth, moons, planets, mesh factories, coverage bubbles) needs nested views of
+    // seven engine classes and moves host-init calls (earth.init, covBubble.init, factory cache) to commands; not
+    // converted in P9b, owned by the follow-up package named in pkg-api-p9b.md.
+    '@keeptrack/plugin-api': ['keepTrackApi.getScene() -> Scene'],
+  };
+  const MANAGER_CLASSES: readonly ForbiddenClass[] = [
+    { fileSuffix: 'src/app/ui/ui-manager.ts', name: 'UiManager' },
+    { fileSuffix: 'src/app/ui/search-manager.ts', name: 'SearchManager' },
+    { fileSuffix: 'src/app/ui/plugin-drawer.ts', name: 'PluginDrawer' },
+    { fileSuffix: 'src/engine/audio/sound-manager.ts', name: 'SoundManager' },
+    { fileSuffix: 'src/app/ui/hover-manager.ts', name: 'HoverManager' },
+    { fileSuffix: 'src/engine/rendering/dots-manager.ts', name: 'DotsManager' },
+    { fileSuffix: 'src/app/rendering/orbit-manager.ts', name: 'OrbitManager' },
+    { fileSuffix: 'src/engine/rendering/line-manager.ts', name: 'LineManager' },
+    { fileSuffix: 'src/engine/rendering/color-scheme-manager.ts', name: 'ColorSchemeManager' },
+    { fileSuffix: 'src/engine/core/scene.ts', name: 'Scene' },
+    { fileSuffix: 'src/engine/rendering/webgl-renderer.ts', name: 'WebGLRenderer' },
+  ];
+
+  it.each(['@keeptrack/plugin-api', '@keeptrack/plugin-api/rendering'] as FacadeSpecifier[])('%s: keepTrackApi and the *Service types do not reach a manager class', (specifier) => {
+    const { program, checker } = built;
+    const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
+    const hits: string[] = [];
+
+    for (const exported of checker.getExportsOfModule(checker.getSymbolAtLocation(source) as ts.Symbol)) {
+      const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+
+      if (exported.name === 'keepTrackApi') {
+        hits.push(...findForbiddenMemberReach(checker, checker.getTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
+      } else if (/Service$/u.test(exported.name) && target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+        hits.push(...findForbiddenMemberReach(checker, checker.getDeclaredTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
+      }
+    }
+
+    expect(hits).toEqual(PENDING_[specifier] ?? []);
   });
 });

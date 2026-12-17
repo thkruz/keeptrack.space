@@ -21,7 +21,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
-import { LineColors, lineManagerInstance } from '@keeptrack/plugin-api/rendering';
+import { LineColors } from '@keeptrack/plugin-api/rendering';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
 import { Kilometers, Satellite } from 'ootk';
@@ -85,9 +85,9 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       inSideMenu: true,
       requires: ['earth'],
       run: (ctx) => {
-        lineManagerInstance.createRef2Ref([0, 0, 0], [25000, 0, 0], rgba(LineColors.RED), ctx.referenceFrame);
-        lineManagerInstance.createRef2Ref([0, 0, 0], [0, 25000, 0], rgba(LineColors.GREEN), ctx.referenceFrame);
-        lineManagerInstance.createRef2Ref([0, 0, 0], [0, 0, 25000], rgba(LineColors.BLUE), ctx.referenceFrame);
+        keepTrackApi.getLineManager().createRef2Ref([0, 0, 0], [25000, 0, 0], rgba(LineColors.RED), ctx.referenceFrame);
+        keepTrackApi.getLineManager().createRef2Ref([0, 0, 0], [0, 25000, 0], rgba(LineColors.GREEN), ctx.referenceFrame);
+        keepTrackApi.getLineManager().createRef2Ref([0, 0, 0], [0, 0, 25000], rgba(LineColors.BLUE), ctx.referenceFrame);
       },
     },
     {
@@ -96,7 +96,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'axes',
       inSideMenu: true,
       requires: [],
-      run: (ctx) => lineManagerInstance.createGrid('x', [0.6, 0.2, 0.2, 0.3], 1, ctx.referenceFrame),
+      run: (ctx) => keepTrackApi.getLineManager().createGrid('x', [0.6, 0.2, 0.2, 0.3], 1, ctx.referenceFrame),
     },
     {
       id: 'line-eci-ygrid',
@@ -104,7 +104,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'axes',
       inSideMenu: true,
       requires: [],
-      run: (ctx) => lineManagerInstance.createGrid('y', [0.2, 0.6, 0.2, 0.3], 1, ctx.referenceFrame),
+      run: (ctx) => keepTrackApi.getLineManager().createGrid('y', [0.2, 0.6, 0.2, 0.3], 1, ctx.referenceFrame),
     },
     {
       id: 'line-eci-zgrid',
@@ -112,7 +112,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'axes',
       inSideMenu: true,
       requires: [],
-      run: (ctx) => lineManagerInstance.createGrid('z', [0.2, 0.2, 0.6, 0.3], 1, ctx.referenceFrame),
+      run: (ctx) => keepTrackApi.getLineManager().createGrid('z', [0.2, 0.2, 0.6, 0.3], 1, ctx.referenceFrame),
     },
     {
       id: 'line-eci-radial-xgrid',
@@ -121,7 +121,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       inSideMenu: true,
       requires: [],
       run: (ctx) =>
-        lineManagerInstance.createGridRadial({
+        keepTrackApi.getLineManager().createGridRadial({
           axis: 'x',
           color: rgba(LineColors.RED),
           opacity: 0.3,
@@ -136,7 +136,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       inSideMenu: true,
       requires: [],
       run: (ctx) =>
-        lineManagerInstance.createGridRadial({
+        keepTrackApi.getLineManager().createGridRadial({
           axis: 'y',
           color: rgba(LineColors.GREEN),
           opacity: 0.3,
@@ -151,7 +151,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       inSideMenu: true,
       requires: [],
       run: (ctx) =>
-        lineManagerInstance.createGridRadial({
+        keepTrackApi.getLineManager().createGridRadial({
           axis: 'z',
           color: rgba(LineColors.BLUE),
           opacity: 0.3,
@@ -165,7 +165,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: ['clickedSat'],
-      run: (ctx) => lineManagerInstance.createSatToRef(ctx.clickSatObj, [0, 0, 0], rgba(LineColors.PURPLE)),
+      run: (ctx) => keepTrackApi.getLineManager().createSatToRef(ctx.clickSatObj, [0, 0, 0], rgba(LineColors.PURPLE)),
     },
     {
       id: 'line-sensor-sat',
@@ -173,7 +173,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: ['clickedSat', 'sensor'],
-      run: (ctx) => lineManagerInstance.createSensorToSat(ctx.sensor, ctx.clickSatObj, rgba(LineColors.GREEN)),
+      run: (ctx) => keepTrackApi.getLineManager().createSensorToSat(ctx.sensor, ctx.clickSatObj, rgba(LineColors.GREEN)),
     },
     {
       id: 'line-sat-ric',
@@ -181,7 +181,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: ['clickedSat'],
-      run: (ctx) => lineManagerInstance.createSatRicFrame(ctx.clickSatObj),
+      run: (ctx) => keepTrackApi.getLineManager().createSatRicFrame(ctx.clickSatObj),
     },
     {
       id: 'line-sat-sun',
@@ -189,7 +189,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: ['clickedSat'],
-      run: (ctx) => lineManagerInstance.createSat2Sun(ctx.clickSatObj),
+      run: (ctx) => keepTrackApi.getLineManager().createSat2Sun(ctx.clickSatObj),
     },
     {
       id: 'line-sat-moon',
@@ -197,7 +197,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: ['clickedSat'],
-      run: (ctx) => lineManagerInstance.createSat2CelestialBody(ctx.clickSatObj, SolarBody.Moon),
+      run: (ctx) => keepTrackApi.getLineManager().createSat2CelestialBody(ctx.clickSatObj, SolarBody.Moon),
     },
     {
       // Two-object line: needs a clicked sat AND a previously selected primary sat, so it is right-click only.
@@ -212,7 +212,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
 
           return;
         }
-        lineManagerInstance.createObjToObj(ctx.clickSatObj, ctx.primarySatObj, rgba(LineColors.BLUE));
+        keepTrackApi.getLineManager().createObjToObj(ctx.clickSatObj, ctx.primarySatObj, rgba(LineColors.BLUE));
       },
     },
     {
@@ -335,7 +335,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
         shift: true,
         description: t7e('keyboard.descriptions.clearLines' as Parameters<typeof t7e>[0]),
         callback: () => {
-          lineManagerInstance.clear();
+          keepTrackApi.getLineManager().clear();
         },
       },
     ];
@@ -401,7 +401,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       getEl(`${action.id}-btn`, true)?.addEventListener('click', () => this.runMenuAction_(action));
     }
 
-    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => lineManagerInstance.clear());
+    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => keepTrackApi.getLineManager().clear());
   }
 
   private runMenuAction_(action: DrawAction): void {
@@ -451,7 +451,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
   private groupLines_(): { kind: string; detail?: string; label: string; count: number }[] {
     const groups = new Map<string, { kind: string; detail?: string; label: string; count: number }>();
 
-    for (const line of lineManagerInstance.lines) {
+    for (const line of keepTrackApi.getLineManager().lines) {
       const { kind, detail } = line.getDescription();
       const key = `${kind}|${detail ?? ''}`;
       const existing = groups.get(key);
@@ -503,7 +503,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       removeBtn.className = 'draw-lines-remove';
       removeBtn.setAttribute('aria-label', this.t_('remove'));
       removeBtn.textContent = '✕';
-      removeBtn.addEventListener('click', () => lineManagerInstance.removeLinesByKind(group.kind, group.detail));
+      removeBtn.addEventListener('click', () => keepTrackApi.getLineManager().removeLinesByKind(group.kind, group.detail));
 
       row.appendChild(label);
       row.appendChild(removeBtn);

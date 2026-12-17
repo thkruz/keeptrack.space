@@ -11,16 +11,10 @@
 import { LayersManager } from '@app/app/ui/layers-manager';
 import { ALL_DRAWER_PLUGIN_ITEMS_SELECTOR, collectDrawerItems, drawerItemPluginId, loadRecents, recordRecent, syncDrawerItemState } from '@app/app/ui/plugin-drawer-helpers';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
-import type { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 
-/**
- * The UI service members a plugin may hold a reference to (for a helper that takes it as a parameter). The UI
- * manager passed by the host satisfies it. Prefer the `toast` helper for one-off messages.
- */
-export interface UiService {
-  toast(message: string, type: ToastMsgType, isLong?: boolean): void;
-}
+/** The UI service `keepTrackApi.getUiManager()` returns, and its search box (see ./services). */
+export type { SearchService, UiService } from './services';
 
 /** One drawer entry (a plugin menu, a top-menu action or a utility). */
 export interface DrawerItemView {

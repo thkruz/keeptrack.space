@@ -138,6 +138,7 @@ PluginStorage type
 RawManagerGetter type
 RecentDrawerItem type
 RegisteredShortcut type
+RemovedGetter type
 ReplaceCatalogObjectOptions type
 RgbaColor type
 RmbMenuContext type
@@ -150,6 +151,7 @@ SatPassTimes type
 SatSelection value
 Satellite type
 SearchAliasSource type
+SearchService type
 SearchSettings type
 SearchableFields type
 SearchableTypes type
@@ -695,6 +697,7 @@ attachTopMenuNavHost value
 clearSwath value
 currentKeepTrack value
 getEarthSurface value
+getHostRenderer value
 getMainGlContext value
 getSwathTargetId value
 getTopMenuNavItems value
@@ -729,6 +732,7 @@ CameraViewportRect type
 CelestialBody value
 ColorScheme value
 ColorSchemeManager value
+ColorSchemeService type
 ConeMesh value
 CustomMesh value
 DepthManager value
@@ -757,12 +761,14 @@ GalileanMoon value
 GalileanMoonSpec type
 GenericShapeContext type
 GodraySamples value
+HoverService type
 IDotsShaderProvider type
 IrregularBodyShape type
 KEYBOARD_DRIVEN_CAMERA_TYPES value
 Line value
 LineColors value
-LineManager value
+LineDrawContext type
+LineService type
 Mesh value
 MeshVariantPack type
 MilkyWayTextureQuality value
@@ -782,6 +788,7 @@ PoliticalMap value
 ProfilerSnapshot type
 RefToRefLine value
 RegisteredBodyKind value
+RendererService type
 SatToRefLine value
 SatelliteModels value
 Scene value
@@ -791,6 +798,7 @@ SensorToMoonLine value
 SensorToSatLine value
 SensorToSunLine value
 ShaderMaterial value
+SoundService type
 StageStat type
 SurfaceLine value
 SwathParams type
@@ -811,11 +819,11 @@ getTextureStatuses value
 getTopChromeBottom value
 isBodyRegistered value
 isInPlanetSystem value
-lineManagerInstance value
 mat4 value
 paintedCloudOpacity value
 parentPlanetOf value
 registerBodyProvider value
+registerDotsShaderProvider value
 registerDustField value
 registerPlanetSystem value
 ricSigmasFromCovarianceMatrix value

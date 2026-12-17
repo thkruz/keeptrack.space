@@ -8,7 +8,6 @@ import {
   EventBusEvent,
   errorManagerInstance,
   getEl,
-  getPlugin,
   hideEl,
   holdCameraOrientation,
   html,
@@ -54,6 +53,7 @@ import {
   UiGeolocation,
   validateCustomSensor,
 } from '@keeptrack/plugin-api/catalog';
+import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
@@ -813,7 +813,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const fovPlugin = getPlugin<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
+    const fovPlugin = getFirstPartyPlugin<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
 
     if (fovPlugin && !fovPlugin.isIconDisabled && !fovPlugin.isMenuButtonActive) {
       fovPlugin.enableFovView();

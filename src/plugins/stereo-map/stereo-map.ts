@@ -52,7 +52,6 @@ import {
   errorManagerInstance,
   FocusTarget,
   getEl,
-  getPlugin,
   hideEl,
   html,
   type IBottomIconConfig,
@@ -69,6 +68,7 @@ import {
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
+import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import mapPng from '@public/img/icons/map.png';
 import radar1 from '@public/img/radar-1.png';
 import redSquare from '@public/img/red-square.png';
@@ -243,7 +243,7 @@ export class StereoMap extends KeepTrackPlugin {
    * because the Pro plugin is not importable from the OSS tree.
    */
   protected getFlatMapView_(): { bottomIconCallback: () => void } | null {
-    return getPlugin<KeepTrackPlugin & { bottomIconCallback: () => void }>('FlatMapView') ?? null;
+    return getFirstPartyPlugin<KeepTrackPlugin & { bottomIconCallback: () => void }>('FlatMapView') ?? null;
   }
 
   /** Redirects to the Pro flat map when present (toggling it again returns to 3D); otherwise opens this map. */

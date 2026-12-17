@@ -123,7 +123,7 @@ export const keepTrackApi = new KeepTrackApi();
  * debugging). They are first-party only: `@keeptrack/plugin-api` omits them, and
  * `@keeptrack/plugin-api/internal` exposes the full object.
  */
-export type KeepTrackApiAdminMember = 'getPluginByName' | 'getPluginList' | 'unregisterAllPlugins';
+export type KeepTrackApiAdminMember = 'getPlugin' | 'getPluginByName' | 'getPluginList' | 'unregisterAllPlugins';
 
 /** The public view of {@link KeepTrackApi} that `@keeptrack/plugin-api` exports as `KeepTrackApi`. */
 export type PublicKeepTrackApi = Omit<KeepTrackApi, KeepTrackApiAdminMember>;

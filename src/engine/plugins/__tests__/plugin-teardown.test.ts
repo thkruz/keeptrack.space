@@ -6,7 +6,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { PluginScope } from '@app/engine/plugins/plugin-scope';
-import { getLoadedPlugins, getPlugin, listPlugins } from '@app/plugin-api/plugins';
+import { getFirstPartyPlugin, getLoadedPluginInstances, getLoadedPlugins, listPlugins } from '@app/plugin-api/plugins';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('Disposable', () => {
@@ -227,7 +227,7 @@ describe('plugin destroy (host path)', () => {
     // UI names set after init so the test needs no side-menu html; destroy removes these ids.
     Object.assign(plugin, { bottomIconElementName: 'teardown-test-icon', sideMenuElementName: 'teardown-test-menu' });
     KeyboardShortcutRegistry.register(plugin.id, [{ key: 'F9', callback: () => undefined } as never]);
-    expect(getPlugin('TeardownTestPlugin')).toBe(plugin);
+    expect(getFirstPartyPlugin('TeardownTestPlugin')).toBe(plugin);
     expect(EventBus.getInstance().listenerCount(plugin.id)).toBeGreaterThanOrEqual(2);
     expect(FeatureProviders.nightToggle).not.toBeNull();
 
@@ -245,7 +245,7 @@ describe('plugin destroy (host path)', () => {
     expect(document.getElementById('teardown-test-menu-secondary')).toBeNull();
     expect(KeyboardShortcutRegistry.getForPlugin(plugin.id)).toHaveLength(0);
     expect(FeatureProviders.nightToggle).toBeNull();
-    expect(getPlugin('TeardownTestPlugin')).toBeUndefined();
+    expect(getFirstPartyPlugin('TeardownTestPlugin')).toBeUndefined();
     expect(() => plugin.init()).toThrow(/destroyed/u);
   });
 
@@ -268,7 +268,7 @@ describe('registry read access', () => {
     EventBus.getInstance().unregisterAllEvents();
   });
 
-  it('listPlugins describes loaded plugins with a live state; getPlugin returns undefined for absent ids', () => {
+  it('listPlugins describes loaded plugins with a live state; getFirstPartyPlugin returns undefined for absent ids', () => {
     const plugin = new TeardownPlugin();
 
     plugin.init();
@@ -278,8 +278,9 @@ describe('registry read access', () => {
     expect(list[0]).toMatchObject({ id: 'TeardownTestPlugin', name: 'Teardown Test', state: 'loaded' });
     expect(list[0].version).toBeUndefined();
     expect(Object.isFrozen(list)).toBe(true);
-    expect(getLoadedPlugins()).toEqual([plugin]);
-    expect(getPlugin('NoSuchPlugin')).toBeUndefined();
+    expect(getLoadedPluginInstances()).toEqual([plugin]);
+    expect(getLoadedPlugins().map((d) => d.id)).toEqual(['TeardownTestPlugin']);
+    expect(getFirstPartyPlugin('NoSuchPlugin')).toBeUndefined();
 
     PluginRegistry.destroyPlugin(plugin.id);
     expect(list[0].state).toBe('destroyed');

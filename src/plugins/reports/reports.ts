@@ -30,7 +30,6 @@ import {
   errorManagerInstance,
   GetSatType,
   getEl,
-  getLoadedPlugins,
   getSearchResultIds,
   html,
   type IBottomIconConfig,
@@ -61,6 +60,7 @@ import {
   uncertaintyParentOf,
 } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
@@ -1527,7 +1527,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Burns that produced an analyst object, from the Maneuver plugin, or null when unavailable. */
   protected readBurnHistory_(sccNum: string): BurnSummary[] | null {
-    const plugin = getLoadedPlugins().find((p) => p.id === MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
+    const plugin = getLoadedPluginInstances().find((p) => p.id === MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
 
     try {
       const chain = plugin?.getBurnChain?.(sccNum);

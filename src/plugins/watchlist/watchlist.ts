@@ -35,7 +35,6 @@ import {
   formatGpAge,
   GetSatType,
   getEl,
-  getPlugin,
   getStaleGpThresholdHours,
   gpAgeHours,
   gpEpochMs,
@@ -71,6 +70,7 @@ import {
   writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
+import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
@@ -749,7 +749,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     getEl('watchlist-report')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      getPlugin<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
+      getFirstPartyPlugin<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
     });
 
     getEl('watchlist-clear')?.addEventListener('click', () => {

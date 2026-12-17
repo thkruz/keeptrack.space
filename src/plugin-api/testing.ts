@@ -17,6 +17,7 @@
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 import { builtInTestPluginIds, findBuiltInTestPluginClass } from '@test/environment/built-in-test-plugins';
+import { getFirstPartyPlugin } from './plugins';
 import type { SettingsKey, SettingsView } from './settings';
 
 /** Test-environment setup. */
@@ -61,7 +62,7 @@ export type BuiltInPluginClass<K extends TestableBuiltInPluginId> = new () => K 
 /**
  * The class of a built-in plugin, looked up by plugin id, for registering a dependency in a test without importing
  * the host's internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`. Reach the registered instance
- * by id with `getPlugin('WatchlistPlugin')` from `@keeptrack/plugin-api`, which returns `undefined` when the plugin
+ * by id with `isPluginLoaded('WatchlistPlugin')` from `@keeptrack/plugin-api`, which is false when the plugin
  * was left out of the list. Throws a `RangeError` for an id outside {@link TestableBuiltInPluginId}.
  */
 export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): BuiltInPluginClass<K> => {
@@ -81,4 +82,16 @@ export const builtInPlugin = <K extends TestableBuiltInPluginId>(id: K): BuiltIn
  */
 export const setTestSettings = (initial: { [K in SettingsKey]?: SettingsView[K] }): void => {
   Object.assign((globalThis as unknown as { settingsManager: object }).settingsManager, initial);
+};
+
+/**
+ * Test-only: make `id` the current selection in the test environment, where `selectSat()` has no selection handler
+ * installed. Needs `builtInPlugin('SelectSatManager')` to have been set up; does nothing otherwise.
+ */
+export const setSelectedSatForTest = (id: number): void => {
+  const manager = getFirstPartyPlugin('SelectSatManager');
+
+  if (manager) {
+    manager.selectedSat = id;
+  }
 };

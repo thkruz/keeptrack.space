@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { getPlugin } from '@keeptrack/plugin-api';
+import { isPluginLoaded } from '@keeptrack/plugin-api';
+import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { builtInPlugin, setupStandardEnvironment, type TestableBuiltInPluginId } from '@keeptrack/plugin-api/testing';
 
 /**
@@ -18,13 +19,15 @@ describe('@keeptrack/plugin-api/testing builtInPlugin', () => {
   it.each<TestableBuiltInPluginId>(['SelectSatManager', 'WatchlistPlugin'])('%s: returns the class registered under that id', (id) => {
     setupStandardEnvironment(id === 'SelectSatManager' ? [builtInPlugin(id)] : [builtInPlugin('SelectSatManager'), builtInPlugin(id)]);
 
-    expect(getPlugin(id)?.id).toBe(id);
+    expect(getFirstPartyPlugin(id)?.id).toBe(id);
+    expect(isPluginLoaded(id)).toBe(true);
   });
 
-  it('leaves a plugin out when its id is not passed: getPlugin returns undefined', () => {
+  it('leaves a plugin out when its id is not passed: isPluginLoaded is false', () => {
     setupStandardEnvironment([builtInPlugin('SelectSatManager')]);
 
-    expect(getPlugin('WatchlistPlugin')).toBeUndefined();
+    expect(getFirstPartyPlugin('WatchlistPlugin')).toBeUndefined();
+    expect(isPluginLoaded('WatchlistPlugin')).toBe(false);
   });
 
   it('throws a RangeError for an id outside TestableBuiltInPluginId', () => {

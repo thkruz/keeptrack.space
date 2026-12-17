@@ -23,7 +23,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { getLoadedPlugins, hasSettingsContribution, hasSettingsContributions, type ISettingsContribution, type SettingsMenuTarget } from '@keeptrack/plugin-api';
+import { hasSettingsContribution, hasSettingsContributions, type ISettingsContribution, type SettingsMenuTarget } from '@keeptrack/plugin-api';
+import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 
 interface CollectedContribution_ {
   contribution: ISettingsContribution;
@@ -57,7 +58,7 @@ const safeCollect_ = (plugin: NamedPlugin_, method: string, fn: () => ISettingsC
  * `'general'`. Ordering: ascending `order` (sections without one go last), then
  * plugin manifest order, then the plugin's own declaration order.
  */
-export const collectSettingsContributions = (target: SettingsMenuTarget, plugins: readonly unknown[] = getLoadedPlugins()): ISettingsContribution[] => {
+export const collectSettingsContributions = (target: SettingsMenuTarget, plugins: readonly unknown[] = getLoadedPluginInstances()): ISettingsContribution[] => {
   const collected: CollectedContribution_[] = [];
 
   plugins.forEach((plugin, manifestOrder) => {

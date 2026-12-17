@@ -464,7 +464,7 @@ export {
 } from './helpers';
 /** Namespaced per-plugin storage (documented in ./plugin-storage). */
 export { createPluginStorage, type PluginStorage } from './plugin-storage';
-export { getLoadedPlugins, getPlugin, listPlugins, type PluginInfo, type PluginState } from './plugins';
+export { getLoadedPlugins, isPluginLoaded, listPlugins, type PluginDescriptorInfo, type PluginInfo, type PluginState } from './plugins';
 /** Semver of this facade. A plugin declares the range it needs as `pluginApi` in keeptrack-plugin.json. */
 export { PLUGIN_API_VERSION } from './version';
 
@@ -531,7 +531,6 @@ const KEEPTRACK_API_MEMBERS = [
   'getLineManager',
   'getMainCamera',
   'getOrbitManager',
-  'getPlugin',
   'getRenderer',
   'getScene',
   'getSoundManager',

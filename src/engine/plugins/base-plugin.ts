@@ -33,6 +33,7 @@ import { ContextMenuComponent } from './components/context-menu/context-menu-com
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
 import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
+import { isCommunityPlugin } from './plugin-access';
 import type { PluginApiMap, PluginId } from './plugin-api-map';
 import { PluginScope } from './plugin-scope';
 
@@ -571,10 +572,18 @@ export abstract class KeepTrackPlugin {
    * @returns {void}
    * @throws {Error} If any of the dependencies are not loaded.
    */
+  /** Community plugins never get another plugin's live instance: they use the public views and commands. */
+  private assertFirstPartyCaller_(id: string): void {
+    if (isCommunityPlugin(this)) {
+      throw new Error(`${this.id} cannot reach ${id}: only first-party plugins reach other plugins. Use the read-only views and commands of @keeptrack/plugin-api.`);
+    }
+  }
+
   /**
    * Returns a required plugin by id. Throws if the id is missing from `dependencies_` or the plugin is not loaded.
    */
   protected requirePlugin_<K extends PluginId>(id: K): PluginApiMap[K] {
+    this.assertFirstPartyCaller_(id);
     if (!this.dependencies_.includes(id)) {
       throw new Error(`${this.id} uses ${id} without listing it in dependencies_.`);
     }
@@ -593,6 +602,7 @@ export abstract class KeepTrackPlugin {
    * Throws if the id is in neither `optionalDependencies_` nor `dependencies_`.
    */
   protected optionalPlugin_<K extends PluginId>(id: K): PluginApiMap[K] | null {
+    this.assertFirstPartyCaller_(id);
     if (!this.optionalDependencies_.includes(id) && !this.dependencies_.includes(id)) {
       throw new Error(`${this.id} uses ${id} without listing it in optionalDependencies_.`);
     }

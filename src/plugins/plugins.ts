@@ -1,3 +1,4 @@
+import { markCommunityPlugin } from '@app/engine/plugins/plugin-access';
 import {
   EventBus,
   EventBusEvent,
@@ -11,6 +12,7 @@ import {
 } from '@keeptrack/plugin-api';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
+import { externalPluginManifest } from './plugin-manifest.external.generated';
 
 interface ResolvedPlugin {
   mod: Record<string, unknown>;
@@ -97,6 +99,10 @@ export class PluginManager {
 
     const PluginClass = resolved.mod[className] as new () => KeepTrackPlugin;
     const plugin = new PluginClass();
+
+    if (externalPluginManifest.includes(descriptor)) {
+      markCommunityPlugin(plugin);
+    }
 
     if (descriptor.isLoginRequired && resolved.usedPro) {
       plugin.isLoginRequired = true;

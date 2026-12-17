@@ -3,7 +3,6 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  getLoadedPlugins,
   hasStatusBarItems,
   type ICommandPaletteCommand,
   type IStatusBarItem,
@@ -14,6 +13,7 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
+import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
@@ -267,7 +267,7 @@ export class StatusBar extends KeepTrackPlugin {
     StatusBar.instance_ = this;
 
     this.addCoreItems_();
-    for (const plugin of getLoadedPlugins()) {
+    for (const plugin of getLoadedPluginInstances()) {
       if (hasStatusBarItems(plugin)) {
         for (const config of plugin.getStatusBarItems()) {
           StatusBar.addItem(config);

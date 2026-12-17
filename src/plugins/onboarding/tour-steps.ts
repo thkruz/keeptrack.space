@@ -5,7 +5,6 @@ import {
   FocusTarget,
   getCatalog,
   getEl,
-  getLoadedPlugins,
   getSensors,
   KeepTrackPlugin,
   openDrawer as openPluginDrawer,
@@ -14,6 +13,7 @@ import {
   settingsManager,
   trackEvent,
 } from '@keeptrack/plugin-api';
+import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -46,7 +46,7 @@ export const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && 
 export const findPlugin = (pluginIds: string | string[]) => {
   const ids = Array.isArray(pluginIds) ? pluginIds : [pluginIds];
 
-  return getLoadedPlugins().find((plugin) => ids.includes(plugin.id));
+  return getLoadedPluginInstances().find((plugin) => ids.includes(plugin.id));
 };
 
 /** True when the plugin is loaded but behind the login gate for this user. */

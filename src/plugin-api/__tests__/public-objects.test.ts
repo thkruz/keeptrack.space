@@ -20,7 +20,6 @@ const ALLOWED_MEMBERS = [
   'getLineManager',
   'getMainCamera',
   'getOrbitManager',
-  'getPlugin',
   'getRenderer',
   'getScene',
   'getSoundManager',

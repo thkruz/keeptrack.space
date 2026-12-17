@@ -8,6 +8,15 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 
+/** Frozen descriptor of a loaded plugin: no instance, no members. */
+export interface PluginDescriptorInfo {
+  readonly id: string;
+  readonly name: string;
+  /** True while the plugin is loaded and not destroyed. */
+  readonly enabled: boolean;
+  readonly state: PluginState;
+}
+
 /** Lifecycle state of a plugin. A {@link PluginInfo} reads it live from the plugin. */
 export type PluginState = 'loaded' | 'destroyed';
 
@@ -50,18 +59,45 @@ export function listPlugins(): readonly PluginInfo[] {
   return Object.freeze(PluginRegistry.plugins.map(toInfo_));
 }
 
+/** True when a plugin with this id is loaded (it is not disabled, missing, failed to load or destroyed). */
+export function isPluginLoaded(id: string): boolean {
+  return PluginRegistry.getPluginById(id) !== null;
+}
+
 /**
- * The loaded plugin with `id`, typed through `PluginApiMap` when the plugin publishes an entry there.
- * Returns `undefined` when no plugin with that id is loaded (disabled, not installed, failed to load or destroyed);
- * it never throws for a missing plugin.
+ * Descriptors of every loaded plugin, in load order: a new frozen array of frozen `{ id, name, enabled, state }` objects.
+ * It never contains a plugin instance. To act on another plugin use the capability views and commands of this API.
  */
-export function getPlugin<K extends PluginId>(id: K): PluginApiMap[K] | undefined;
-export function getPlugin<T extends KeepTrackPlugin = KeepTrackPlugin>(id: string): T | undefined;
-export function getPlugin(id: string): KeepTrackPlugin | undefined {
+export function getLoadedPlugins(): readonly PluginDescriptorInfo[] {
+  return Object.freeze(
+    PluginRegistry.plugins.map((plugin) => {
+      const info = toInfo_(plugin);
+
+      return Object.freeze({
+        id: info.id,
+        name: info.name,
+        get enabled(): boolean {
+          return info.state === 'loaded';
+        },
+        get state(): PluginState {
+          return info.state;
+        },
+      });
+    })
+  );
+}
+
+/**
+ * Host-only: the live plugin with `id`, typed through `PluginApiMap`. First-party plugins that drive each other use it
+ * through `@keeptrack/plugin-api/internal`; it is not on the public entry.
+ */
+export function getFirstPartyPlugin<K extends PluginId>(id: K): PluginApiMap[K] | undefined;
+export function getFirstPartyPlugin<T extends KeepTrackPlugin = KeepTrackPlugin>(id: string): T | undefined;
+export function getFirstPartyPlugin(id: string): KeepTrackPlugin | undefined {
   return PluginRegistry.getPluginById(id) ?? undefined;
 }
 
-/** Every loaded plugin instance, in load order (for capability scans such as `hasCommandPaletteCommands`). */
-export function getLoadedPlugins(): readonly KeepTrackPlugin[] {
+/** Host-only: every loaded plugin instance, in load order. */
+export function getLoadedPluginInstances(): readonly KeepTrackPlugin[] {
   return PluginRegistry.plugins;
 }

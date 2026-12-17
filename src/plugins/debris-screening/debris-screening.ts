@@ -6,7 +6,6 @@ import {
   FocusTarget,
   GetSatType,
   getEl,
-  getLoadedPlugins,
   html,
   type IBottomIconConfig,
   type IDragOptions,
@@ -24,6 +23,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -493,7 +493,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     if (iconName === this.bottomIconElementName || !this.isSideMenuSettingsOpen) {
       return;
     }
-    const other = getLoadedPlugins().find((plugin) => plugin.bottomIconElementName === iconName);
+    const other = getLoadedPluginInstances().find((plugin) => plugin.bottomIconElementName === iconName);
 
     if (other?.sideMenuElementName) {
       this.closeSecondaryMenu();

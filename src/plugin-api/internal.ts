@@ -92,5 +92,7 @@ export {
   setSwathParams,
   setSwathTarget,
 } from './internal-commands';
+/** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
+export { getFirstPartyPlugin, getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
 export { getHostRenderer } from './services-runtime';

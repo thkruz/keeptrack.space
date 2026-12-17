@@ -308,7 +308,7 @@ including a patch:
 
 ## Raw managers are first-party only (2.0)
 
-`CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager`, `UrlManager`, `adviceManagerInstance`, the thread managers (`WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager`) and the getters `getCatalogManager`, `getSensorManager`, `getGroupsManager`, `getInputManager` are exported from `@keeptrack/plugin-api/internal` only: importable, unsupported, no version promise. Plugins use the views and commands above.
+`CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager`, `UrlManager`, `adviceManagerInstance`, the thread managers (`WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager`) and the getters `getCatalogManager`, `getSensorManager`, `getGroupsManager`, `getInputManager` are exported from `@keeptrack/plugin-api/internal` only: importable, unsupported, no version promise. The manager classes `CatalogManager`, `SensorManager`, `GroupsManager`, `InputManager` and `UrlManager`, and the registries `FeatureProviders`, `FocusTarget` and `KeyboardShortcutRegistry`, are no longer on `/internal` either: no first-party plugin used them there. Plugins use the views and commands above.
 
 ## Type closure plan
 

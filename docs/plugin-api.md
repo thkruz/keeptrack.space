@@ -120,7 +120,8 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 | Area | Exports |
 | --- | --- |
 | Selection | `getSelectedSat()`, `selectSat(id)`, `selectSatByNorad(norad)`, `findObjectIdByNorad(norad)`, `getSatByNorad(norad)`, `isCurrentSelection(obj)` |
-| Time | `getSimTime()` (a copy of the sim clock), `jumpToTime(dateOrMs)` (keeps play/pause) |
+| Time | `getSimTime()` (a copy of the sim clock), `jumpToTime(dateOrMs)` (keeps play/pause; the app raises `updateDateTime` itself, do not emit it) |
+| Settings menus | `requestSettingsMenuRefresh()` asks the Settings and Graphics menus to re-render (no arguments; calling it twice re-renders twice) |
 | Sensor | `getSensor()` |
 | Toast | `toast(message, type?, isLong?, action?)`, `ToastMsgType`, `ToastAction` |
 | Info box | `addSatInfoBoxSection({ html, order, collapsibleSectionId?, onReady? })` |
@@ -607,7 +608,10 @@ import { getCapability } from '@keeptrack/plugin-api';
 // consumer: absent until the owning plugin has loaded
 const watchlist = getCapability('watchlist');
 
-watchlist?.addSat(25544);
+watchlist?.addSat(25544); // RangeError for an id that is not a non-negative integer
+watchlist?.removeSat(25544);
+watchlist?.hasSat(25544); // false
+watchlist?.getSatelliteIds(); // a new frozen array
 
 // owner (first-party plugin): this.scope_.provideCapability('watchlist', { addSat: (id) => this.add_(id) });
 ```

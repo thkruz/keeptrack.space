@@ -229,6 +229,8 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.catalogReloaded, this.onCatalogReloaded_.bind(this));
+    // The cruncher drops objects with unusable TLEs a few seconds after a swap; the open view recounts then.
+    EventBus.getInstance().on(EventBusEvent.satellitesDeactivated, this.onCatalogReloaded_.bind(this));
   }
 
   /**

@@ -1,4 +1,6 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
 import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { lastMsg, makeThreadManager } from '@test/environment/worker-stub';
@@ -220,6 +222,31 @@ describe('SatCruncherThreadManager', () => {
         // Control: the same message at the current sequence does deactivate it.
         deliver({ badObjectId: 3, seqNum: 2 });
         expect(sat.active).toBe(false);
+      });
+
+      it('emits satellitesDeactivated once, after a burst of bad-TLE messages settles', () => {
+        vi.useFakeTimers();
+        try {
+          const { mgr, objectCache, deliver } = setup();
+          const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+
+          for (const id of [3, 4, 5]) {
+            objectCache[id] = new Satellite({ id, tle1: TLE1 as TleLine1, tle2: TLE2 as TleLine2 });
+          }
+          mgr.sendCatalogData('c', 1);
+
+          deliver({ badObjectId: 3, seqNum: 1 });
+          vi.advanceTimersByTime(100);
+          deliver({ badObjectId: 4, seqNum: 1 });
+          vi.advanceTimersByTime(100);
+          deliver({ badObjectId: 5, seqNum: 1 });
+          expect(emit).not.toHaveBeenCalledWith(EventBusEvent.satellitesDeactivated);
+
+          vi.advanceTimersByTime(300);
+          expect(emit.mock.calls.filter(([event]) => event === EventBusEvent.satellitesDeactivated)).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
       });
 
       it('tags edits and missiles with the current catalog sequence number', () => {

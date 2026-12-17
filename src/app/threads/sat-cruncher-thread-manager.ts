@@ -104,6 +104,21 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     });
   }
 
+  /** Quiet period after the last bad-TLE message before `satellitesDeactivated` is emitted, ms. */
+  private static readonly DEACTIVATED_DEBOUNCE_MS_ = 250;
+  private deactivatedTimer_: ReturnType<typeof setTimeout> | null = null;
+
+  /** One trailing event per burst of bad-TLE messages, never one per message. */
+  private scheduleDeactivatedEvent_(): void {
+    if (this.deactivatedTimer_ !== null) {
+      clearTimeout(this.deactivatedTimer_);
+    }
+    this.deactivatedTimer_ = setTimeout(() => {
+      this.deactivatedTimer_ = null;
+      EventBus.getInstance().emit(EventBusEvent.satellitesDeactivated);
+    }, SatCruncherThreadManager.DEACTIVATED_DEBOUNCE_MS_);
+  }
+
   // ─── Incoming Message Handler ───────────────────────────────────────
 
   protected onMessage({ data: mData }: { data: SatCruncherMessageData }) {
@@ -137,6 +152,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
           }
 
           sat.active = false;
+          this.scheduleDeactivatedEvent_();
           /*
            * (<any>window).decayedSats = (<any>window).decayedSats || [];
            * (<any>window).decayedSats.push(this.satData[id].sccNum);

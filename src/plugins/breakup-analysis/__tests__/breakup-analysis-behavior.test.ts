@@ -121,6 +121,23 @@ describe('BreakupAnalysis behavior', () => {
     expect(p().debrisResults_).toHaveLength(1);
   });
 
+  it('an open detail view recounts when the cruncher deactivates objects after a catalog swap', () => {
+    const catalog = ServiceLocator.getCatalogManager();
+    const sats = [fakeSat({ sccNum: '1' }), fakeSat({ sccNum: '2' })];
+
+    vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
+    vi.spyOn(catalog, 'numSatellites', 'get').mockReturnValue(2);
+    catalog.objectCache = sats as never;
+    p().selectEvent_('fengyun1c');
+    const before = p().debrisResults_.length;
+
+    (sats[1] as { active: boolean }).active = false;
+    EventBus.getInstance().emit(EventBusEvent.satellitesDeactivated);
+
+    expect(before).toBe(2);
+    expect(p().debrisResults_).toHaveLength(1);
+  });
+
   it('a catalog reload with no detail view open does nothing', () => {
     const sentinel = [fakeSat({ sccNum: '9' })];
 

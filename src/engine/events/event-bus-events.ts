@@ -193,6 +193,12 @@ export enum EventBusEvent {
    */
   catalogReloaded = 'catalogReloaded',
   /**
+   * Emitted once, trailing-debounced, after the position cruncher has marked objects inactive because their
+   * TLE cannot be propagated (a catalog swap marks them over the next few seconds, one message each).
+   * Views that count active objects use it to recount.
+   */
+  satellitesDeactivated = 'satellitesDeactivated',
+  /**
    * Emitted from CatalogLoader.parse(...) after time sync and before
    * filterTLEDatabase. Pro plugins (e.g. StarsPlugin) use this hook to inject
    * static catalog objects before the TLE filter pass runs.

@@ -98,6 +98,7 @@ export interface EngineEventMap {
   [EventBusEvent.screenshotComposite]: [CanvasRenderingContext2D, number, number];
   [EventBusEvent.screenshotShouldCropSquare]: [];
   [EventBusEvent.catalogReloaded]: [];
+  [EventBusEvent.satellitesDeactivated]: [];
   [EventBusEvent.beforeFilterTLEDatabase]: [];
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated

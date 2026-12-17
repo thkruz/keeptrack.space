@@ -316,7 +316,7 @@ describe('KeepTrackPlugin init phases', () => {
       const plugin = makeBare({
         getKeyboardShortcuts: () => [{ key: 'q', description: 'd', callback: vi.fn() }],
         isLoginRequired: true,
-        isLoginGateValid_: () => false,
+        isGateOpen: () => false,
         shakeBottomIcon,
       });
 

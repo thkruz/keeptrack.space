@@ -39,7 +39,7 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
 export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root', 'account-host']);
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
-export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'ACCOUNT_API_KEY_MAX_LENGTH']);
+export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
 
 /** Names from HOST_ONLY_SYMBOLS imported or re-exported from the public entry or a public subpath (anything but `/internal`). */
 export function findHostOnlyPublicImports(source) {

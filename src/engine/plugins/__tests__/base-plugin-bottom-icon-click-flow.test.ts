@@ -277,7 +277,7 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
   describe('activateFromBottomIconClick_', () => {
     it('rejects through the login gate without selecting anything', () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
-      const plugin = makeBare({ isLoginRequired: true, isLoginGateValid_: () => false, shakeBottomIcon: vi.fn(), selectBottomIconAndOpenMenu_: vi.fn() });
+      const plugin = makeBare({ isLoginRequired: true, isGateOpen: () => false, shakeBottomIcon: vi.fn(), selectBottomIconAndOpenMenu_: vi.fn() });
 
       expect(plugin.activateFromBottomIconClick_()).toBe(false);
       expect(warn).toHaveBeenCalledTimes(1);
@@ -293,7 +293,7 @@ describe('KeepTrackPlugin bottom icon click flow', () => {
     });
 
     it('selects the icon when it is enabled', () => {
-      const plugin = makeBare({ isLoginRequired: true, isLoginGateValid_: () => true, isIconDisabled: false, selectBottomIconAndOpenMenu_: vi.fn() });
+      const plugin = makeBare({ isLoginRequired: true, isGateOpen: () => true, isIconDisabled: false, selectBottomIconAndOpenMenu_: vi.fn() });
 
       expect(plugin.activateFromBottomIconClick_()).toBe(true);
       expect(plugin.selectBottomIconAndOpenMenu_).toHaveBeenCalledTimes(1);

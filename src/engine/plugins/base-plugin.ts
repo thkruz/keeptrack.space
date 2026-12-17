@@ -32,6 +32,7 @@ import { BottomIconComponent } from './components/bottom-icon/bottom-icon-compon
 import { ContextMenuComponent } from './components/context-menu/context-menu-component';
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
+import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
 import type { PluginApiMap, PluginId } from './plugin-api-map';
 import { PluginScope } from './plugin-scope';
 
@@ -54,12 +55,6 @@ import {
   ISecondaryMenuConfig,
   UtilityGroup,
 } from './core/plugin-capabilities';
-
-/**
- * Symbol-keyed property for the login gate token.
- * Not enumerable — resistant to Object.keys() and devtools property listing.
- */
-const LOGIN_GATE_KEY = Symbol('loginGate');
 
 export interface ClickDragOptions {
   leftOffset?: number;
@@ -381,37 +376,26 @@ export abstract class KeepTrackPlugin {
    */
   isLoginRequired = false;
 
-  /**
-   * Symbol-keyed rotating token slot. Set by LoginGateService via setLoginGateToken().
-   * Not visible in Object.keys(), for...in, or devtools property list.
-   */
-  private [LOGIN_GATE_KEY]: string | null = null;
+  /** Asks the host to show the sign-in modal. Does nothing when the build has no account plugin. */
+  static requestSignIn(): void {
+    requestSignInModal();
+  }
 
-  /**
-   * Callback provided by LoginGateService (pro-only) to get the current valid token.
-   * null in OSS builds where LoginGateService does not exist.
-   */
-  static loginGateTokenProvider: (() => string | null) | null = null;
-
-  /**
-   * Callback provided by LoginGateService (pro-only) to open the login modal.
-   * null in OSS builds where ModalLogin does not exist.
-   */
-  static loginGateOpenModal: (() => void) | null = null;
-
-  /**
-   * Sets the login gate token on a plugin instance. Called by LoginGateService
-   * to distribute or clear rotating tokens.
-   */
-  static setLoginGateToken(plugin: KeepTrackPlugin, token: string | null): void {
-    plugin[LOGIN_GATE_KEY] = token;
+  /** True when the host can show a sign-in modal (an account plugin is present). */
+  static isSignInAvailable(): boolean {
+    return isSignInModalAvailable();
   }
 
   /**
-   * Checks whether the login gate allows this plugin to be used.
-   * Returns true if the plugin is not gated or if the token matches.
+   * Read-only answer for "may this plugin's gated content be used right now". True when the plugin is not gated, the gate is
+   * bypassed, or the host has issued this instance its current token. A plugin cannot issue or forge a token.
    */
-  isLoginGateValid_(): boolean {
+  isGateOpen(): boolean {
+    return this.isLoginGateValid_();
+  }
+
+  /** Gate check. Subclasses may add conditions and call `super`; callers outside the class use {@link isGateOpen}. */
+  protected isLoginGateValid_(): boolean {
     if (!this.isLoginRequired) {
       return true;
     }
@@ -420,13 +404,7 @@ export abstract class KeepTrackPlugin {
       return true;
     }
 
-    const expectedToken = KeepTrackPlugin.loginGateTokenProvider?.() ?? null;
-
-    if (!expectedToken) {
-      return false;
-    }
-
-    return this[LOGIN_GATE_KEY] === expectedToken;
+    return holdsCurrentLoginGateToken(this);
   }
 
   // ============================================================================
@@ -833,12 +811,12 @@ export abstract class KeepTrackPlugin {
     this.keyboardComponent_ = new KeyboardComponent(
       this.id,
       shortcuts,
-      this.isLoginRequired ? () => this.isLoginGateValid_() : undefined,
+      this.isLoginRequired ? () => this.isGateOpen() : undefined,
       this.isLoginRequired
         ? () => {
             errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
             this.shakeBottomIcon();
-            KeepTrackPlugin.loginGateOpenModal?.();
+            KeepTrackPlugin.requestSignIn();
           }
         : undefined
     );
@@ -1984,7 +1962,7 @@ export abstract class KeepTrackPlugin {
    */
   private activateFromBottomIconClick_(): boolean {
     // Check login gate before any other activation logic
-    if (this.isLoginRequired && !this.isLoginGateValid_()) {
+    if (this.isLoginRequired && !this.isGateOpen()) {
       this.rejectLoginGate_();
 
       return false;
@@ -2006,7 +1984,7 @@ export abstract class KeepTrackPlugin {
   private rejectLoginGate_(): void {
     errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
     this.shakeBottomIcon();
-    KeepTrackPlugin.loginGateOpenModal?.();
+    KeepTrackPlugin.requestSignIn();
   }
 
   private verifyRequiredSelections_(): boolean {

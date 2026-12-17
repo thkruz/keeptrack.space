@@ -636,7 +636,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   // =========================================================================
 
   private isAccountStepAvailable_(): boolean {
-    return typeof KeepTrackPlugin.loginGateOpenModal === 'function' && !document.body.classList.contains('user-logged-in');
+    return KeepTrackPlugin.isSignInAvailable() && !document.body.classList.contains('user-logged-in');
   }
 
   /**
@@ -685,7 +685,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       (buttonId: string) => {
         if (buttonId === 'create') {
           this.track_('onboarding_account_cta_clicked');
-          KeepTrackPlugin.loginGateOpenModal?.();
+          KeepTrackPlugin.requestSignIn();
         } else {
           close('later');
         }
@@ -962,7 +962,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       },
       (buttonId: string) => {
         if (buttonId === 'create') {
-          KeepTrackPlugin.loginGateOpenModal?.();
+          KeepTrackPlugin.requestSignIn();
         } else {
           this.clearMissionLoginCb_();
         }

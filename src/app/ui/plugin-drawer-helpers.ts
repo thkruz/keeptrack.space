@@ -873,12 +873,12 @@ export function isSignedOutGatedRow(el: HTMLElement): boolean {
   const pluginId = drawerItemPluginId(el);
   const plugin = pluginId ? findPluginByBottomIcon_(pluginId) : undefined;
 
-  return plugin ? plugin.isLoginRequired && !plugin.isLoginGateValid_() : !document.body.classList.contains('user-logged-in');
+  return plugin ? plugin.isLoginRequired && !plugin.isGateOpen() : !document.body.classList.contains('user-logged-in');
 }
 
 /**
  * Show a "Sign in to <feature>" prompt for a gated row. The Sign in button reuses the
- * existing login modal (KeepTrackPlugin.loginGateOpenModal); no auth flow lives here.
+ * existing login modal KeepTrackPlugin.requestSignIn; no auth flow lives here.
  */
 export function showSignInPrompt(featureName: string): HTMLElement {
   document.getElementById('drawer-sign-in-prompt')?.remove();
@@ -935,7 +935,7 @@ export function showSignInPrompt(featureName: string): HTMLElement {
   });
   signIn.addEventListener('click', () => {
     close();
-    KeepTrackPlugin.loginGateOpenModal?.();
+    KeepTrackPlugin.requestSignIn();
   });
 
   actions.append(cancel, signIn);

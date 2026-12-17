@@ -291,7 +291,7 @@ export const buildTeaserStep = (pluginIds: string | string[], copy: TeaserCopy):
     kind: 'coachmark',
     title: copy.title,
     body: copy.body,
-    isAvailable: () => typeof KeepTrackPlugin.loginGateOpenModal === 'function' && !!findPlugin(pluginIds) && isPluginLocked(pluginIds) && pluginAnchorTarget(pluginIds) !== null,
+    isAvailable: () => KeepTrackPlugin.isSignInAvailable() && !!findPlugin(pluginIds) && isPluginLocked(pluginIds) && pluginAnchorTarget(pluginIds) !== null,
     beforeEnter: () => revealPluginAnchor(pluginIds),
     afterExit: collapseUtilityFooter,
     target: () => pluginAnchorTarget(pluginIds),
@@ -302,7 +302,7 @@ export const buildTeaserStep = (pluginIds: string | string[], copy: TeaserCopy):
       label: l('teasers.signInCta'),
       action: () => {
         trackTeaser('onboarding_teaser_cta_clicked', copy.featureId);
-        KeepTrackPlugin.loginGateOpenModal?.();
+        KeepTrackPlugin.requestSignIn();
       },
     },
     onRender: () => {

@@ -107,7 +107,6 @@ export {
   KeyboardShortcutRegistry,
   type RegisteredShortcut,
 } from '@app/engine/core/keyboard-shortcut-registry';
-export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 /** Shortcut override helpers. */
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 /** Gate for actions that need a user gesture. */
@@ -139,7 +138,6 @@ export {
   type SideMenuSettingsOptions,
 } from '@app/engine/plugins/base-plugin';
 export { migrateLegacyBottomIconId } from '@app/engine/plugins/bottom-icon-id';
-export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /** Capability config types returned by the plugin's getters. */
 /** Plugin capability interfaces and guards (status bar, settings, scenario, context menu). */
 export {

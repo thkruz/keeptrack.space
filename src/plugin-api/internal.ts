@@ -35,6 +35,8 @@ export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
+/** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
+export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
@@ -42,6 +44,13 @@ export { ServiceLocator } from '@app/engine/core/service-locator';
  */
 export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 export { InputManager } from '@app/engine/input/input-manager';
+export { type EnforceLoginGatesOptions, enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
+/**
+ * First-party login-gate host: the account plugin installs the token provider and the sign-in modal opener, hands each gated
+ * plugin its token, and closes gated plugins that are locked. Plugins cannot issue, read or forge a token, and cannot run
+ * the enforcement; they ask `plugin.isGateOpen()` and `KeepTrackPlugin.requestSignIn()`.
+ */
+export { hasLoginGateToken, installLoginGateHost, type LoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
 /**
  * Install (or clear with null) the one product-analytics sink. First-party telemetry only: the sink sees every
  * plugin's events, and a second caller would replace the first.

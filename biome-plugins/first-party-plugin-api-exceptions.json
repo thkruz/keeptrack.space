@@ -183,7 +183,8 @@
         "symbols": [
           "getMainGlContext",
           "isSceneryTargetUsable",
-          "setSceneryTargetHook"
+          "setSceneryTargetHook",
+          "isProContentAllowed"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
@@ -351,6 +352,32 @@
           "reinitSkybox"
         ],
         "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."
+      },
+      {
+        "file": "src/plugins-pro/user-account/login-gate-service.ts",
+        "kind": "account-host",
+        "symbols": [
+          "enforceLoginGates",
+          "installLoginGateHost",
+          "setLoginGateToken"
+        ],
+        "reason": "First-party account host: the account plugin installs the login-gate token provider and sign-in opener, hands each gated plugin its token and closes locked plugins; never public, a third-party plugin must not be able to issue or forge a token."
+      },
+      {
+        "file": "src/plugins-pro/find-sat/saved-search-store.ts",
+        "kind": "account-host",
+        "symbols": [
+          "hasLoginGateToken"
+        ],
+        "reason": "First-party account host read: the saved-search store picks the account or anonymous list from whether a gate token is held (someone is signed in)."
+      },
+      {
+        "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
+        "kind": "account-host",
+        "symbols": [
+          "enforceLoginGatesAfterNextUpdate"
+        ],
+        "reason": "First-party account host: a scenario restore re-closes gated plugins the restored state opened; never public."
       }
     ],
     "migrationDebt": []

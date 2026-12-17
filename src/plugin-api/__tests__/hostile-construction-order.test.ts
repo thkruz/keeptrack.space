@@ -5,7 +5,7 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { PluginDescriptor } from '@app/plugins/plugin-descriptor';
-import { externalPluginManifest } from '@app/plugins/plugin-manifest.external.generated';
+import { externalPluginManifest, externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
 import { PluginManager } from '@app/plugins/plugins';
 import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -21,6 +21,10 @@ class FirstParty extends KeepTrackPlugin {
   readonly id = 'GatedFirstParty';
   dependencies_: string[] = [];
 }
+
+const declareApi = (key: string): void => {
+  externalPluginMeta[key] = { packageName: key, version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: '^2.0.0' };
+};
 
 describe('hostile plugin: construction order and gate flag', () => {
   let victim: Victim;
@@ -47,11 +51,13 @@ describe('hostile plugin: construction order and gate flag', () => {
     }
     const descriptor = { configKey: 'Thief', ossClassName: 'Thief', ossImport: () => Promise.resolve({}) } as unknown as PluginDescriptor;
 
+    declareApi('Thief');
     externalPluginManifest.push(descriptor as never);
     try {
       expect(() => PM.initPlugin_(descriptor, { mod: { Thief }, usedPro: false })).toThrow(/first-party/u);
       expect(stolen).toBeNull();
     } finally {
+      delete externalPluginMeta.Thief;
       externalPluginManifest.splice(externalPluginManifest.indexOf(descriptor as never), 1);
     }
   });
@@ -64,10 +70,12 @@ describe('hostile plugin: construction order and gate flag', () => {
     }
     const descriptor = { configKey: 'Thief2', ossClassName: 'Thief2', ossImport: () => Promise.resolve({}) } as unknown as PluginDescriptor;
 
+    declareApi('Thief2');
     externalPluginManifest.push(descriptor as never);
     try {
       expect(() => PM.initPlugin_(descriptor, { mod: { Thief2 }, usedPro: false })).toThrow(/first-party/u);
     } finally {
+      delete externalPluginMeta.Thief2;
       externalPluginManifest.splice(externalPluginManifest.indexOf(descriptor as never), 1);
     }
   });
@@ -115,6 +123,7 @@ describe('hostile plugin: construction order and gate flag', () => {
     }
     const descriptor = { configKey: 'Community', ossClassName: 'Community', ossImport: () => Promise.resolve({}), isLoginRequired: true } as unknown as PluginDescriptor;
 
+    externalPluginMeta.Community = { packageName: 'community', version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: '^2.0.0' };
     externalPluginManifest.push(descriptor as never);
     try {
       PM.initPlugin_(descriptor, { mod: { Community }, usedPro: true });
@@ -122,6 +131,7 @@ describe('hostile plugin: construction order and gate flag', () => {
 
       expect(loaded?.isLoginRequired).toBe(false);
     } finally {
+      delete externalPluginMeta.Community;
       externalPluginManifest.splice(externalPluginManifest.indexOf(descriptor as never), 1);
     }
   });

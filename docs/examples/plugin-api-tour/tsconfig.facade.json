@@ -1,0 +1,29 @@
+/**
+ * Compiles this plugin against the emitted declaration files of the public plugin API and nothing else.
+ * Emit them first (see README.md); the only KeepTrack modules that resolve are the entries mapped below and `ootk`.
+ * A type that needs an app-internal module, or an import of an app path, fails with "Cannot find module".
+ */
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "paths": {
+      "@keeptrack/plugin-api": ["../../../build/plugin-api-declarations/src/plugin-api/index.d.ts"],
+      "@keeptrack/plugin-api/analysis": ["../../../build/plugin-api-declarations/src/plugin-api/analysis.d.ts"],
+      "@keeptrack/plugin-api/catalog": ["../../../build/plugin-api-declarations/src/plugin-api/catalog.d.ts"],
+      "@keeptrack/plugin-api/rendering": ["../../../build/plugin-api-declarations/src/plugin-api/rendering.d.ts"],
+      "@keeptrack/plugin-api/storage": ["../../../build/plugin-api-declarations/src/plugin-api/storage.d.ts"],
+      "@keeptrack/plugin-api/worker": ["../../../build/plugin-api-declarations/src/plugin-api/worker.d.ts"],
+      "@keeptrack/plugin-api/testing": ["../../../build/plugin-api-declarations/src/plugin-api/testing.d.ts"],
+      "ootk": ["../../../build/plugin-api-declarations/src/engine/ootk/src/main.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "__tests__/**/*.ts"]
+}

@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "name": "keeptrack-plugin-api-tour",
+  "version": "0.1.0",
+  "description": "Small plugin that touches every supported part of the plugin API and releases it all on destroy.",
+  "author": "",
+  "repository": "",
+  "engine": ">=14.0.0 <15.0.0",
+  "pluginApi": "^2.0.0",
+  "plugins": [
+    {
+      "configKey": "ApiTour",
+      "className": "ApiTour",
+      "entry": "src/plugin.ts",
+      "defaultConfig": { "enabled": true, "order": 510 },
+      "dependencies": []
+    }
+  ]
+}

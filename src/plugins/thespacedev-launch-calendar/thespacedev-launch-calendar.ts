@@ -346,7 +346,7 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
     this.renderTable_();
     if (this.launchList.length > 0) {
       // The launch list is showing: first launch-analyst step (no catalog subject)
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     }
   }
 

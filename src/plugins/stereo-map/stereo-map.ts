@@ -1165,7 +1165,7 @@ export class StereoMap extends KeepTrackPlugin {
       // Jumping to a ground-track pass time is the analyst action that counts as using the plugin
       const mapSatId = FocusTarget.getInstance().primaryId;
 
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, mapSatId > -1 ? { satId: mapSatId } : undefined);
+      this.scope_.reportAction(mapSatId > -1 ? { satId: mapSatId } : undefined);
     }
   }
 

@@ -518,7 +518,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, sensorId ? { satId, sensorId } : { satId });
+    this.scope_.reportAction(sensorId ? { satId, sensorId } : { satId });
   }
 
   private async calculatePasses_(): Promise<Passes[][]> {

@@ -382,8 +382,8 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     if (result === 'added') {
       // Usage signal for telemetry: only a sensor that was actually created counts
-      EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.id);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { sensorId: CustomSensorPlugin.lastCreatedSensorId_ });
+      this.scope_.reportFormSubmitted();
+      this.scope_.reportAction({ sensorId: CustomSensorPlugin.lastCreatedSensorId_ });
     }
   }
 

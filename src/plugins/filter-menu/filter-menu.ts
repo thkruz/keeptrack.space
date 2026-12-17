@@ -530,7 +530,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onSearchInput_(e: Event): void {

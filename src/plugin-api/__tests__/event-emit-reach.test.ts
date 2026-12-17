@@ -33,13 +33,14 @@ describe('plugin emit allow-list', () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
-  it('reduces the sign-in session user to a frozen id and email before it reaches a listener', () => {
+  it('reduces the sign-in session user to a frozen signed-in marker, with no id or email, before it reaches a listener', () => {
     const session = { id: 'u1', email: 'a@b.c', access_token: 'secret', app_metadata: {} };
     const info = toAccountUserInfo(session);
 
-    expect(info).toEqual({ id: 'u1', email: 'a@b.c' });
+    expect(info).toEqual({ isSignedIn: true });
+    expect(Object.keys(info as object)).toEqual(['isSignedIn']);
     expect(Object.isFrozen(info)).toBe(true);
     expect(toAccountUserInfo(null)).toBeNull();
-    expect(toAccountUserInfo({ id: 'u2' })).toEqual({ id: 'u2' });
+    expect(toAccountUserInfo({ id: 'u2' })).toEqual({ isSignedIn: true });
   });
 });

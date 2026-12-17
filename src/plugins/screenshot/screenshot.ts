@@ -186,7 +186,7 @@ export class Screenshot extends KeepTrackPlugin {
     link.click();
     this.queuedScreenshot_ = false;
     // Briefing step: a view was captured (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private watermarkedDataUrl_() {

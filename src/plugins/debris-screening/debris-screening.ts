@@ -573,7 +573,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     this.recentRuns_ = [run, ...this.recentRuns_.filter((other) => !isSameKey(other))].slice(0, DebrisScreening.MAX_RETAINED_RUNS);
 
     // Achievement signal: a screening run completed on this primary
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: primary.id });
+    this.scope_.reportAction({ satId: primary.id });
   }
 
   protected onTargetChanged_(): void {

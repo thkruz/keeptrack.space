@@ -470,7 +470,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     if (key !== this.lastActionKey_) {
       this.lastActionKey_ = key;
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
+      this.scope_.reportAction({ satId: sat.id });
     }
   }
 

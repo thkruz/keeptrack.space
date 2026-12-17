@@ -386,7 +386,6 @@ pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
 prepareMainViewCapture value
-provideCapability value
 readPositiveNumberInput value
 recordRecentDrawerItem value
 refreshColorSchemeLegend value
@@ -742,6 +741,7 @@ fetchJson value
 fetchSensorGroups value
 formatCustomSensorLocation value
 formatInTimeZone value
+getApiKeyRevision value
 getCountryDisplayName value
 getCountryGroupValues value
 getCountryMapList value
@@ -783,6 +783,7 @@ validateCustomSensor value
 
 # @keeptrack/plugin-api/internal
 ACCOUNT_API_KEY_MAX_LENGTH value
+AccountIdentity type
 AccountUserInfo type
 AnalyticsSink type
 CatalogManager value
@@ -816,6 +817,7 @@ currentKeepTrack value
 defineDerivedCapability value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
+getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
 getFirstPartyPlugin value
@@ -832,10 +834,12 @@ installLoginGateHost value
 isEarthReady value
 isEarthTextureLoaded value
 isMilkyWayTextureLoaded value
+isPluginLoginRequired value
 isProContentAllowed value
 isSceneryTargetUsable value
 keepTrackApi value
 markCommunityPlugin value
+markCommunityPluginClass value
 refreshSwath value
 registerEarthSurfaceOverlay value
 reinitEarth value
@@ -847,6 +851,7 @@ resetCapabilitiesForTest value
 resetFrameTimeHistory value
 restoreOptionalScenery value
 setAccountApiKey value
+setAccountIdentityReader value
 setAnalyticsSink value
 setDebugMobilePicking value
 setDebugPickingOverlay value
@@ -856,6 +861,7 @@ setEarthCoverageOverlay value
 setEarthTextureStyle value
 setLoginGateBypass value
 setLoginGateToken value
+setPluginLoginRequired value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value
@@ -985,6 +991,8 @@ BuiltInPluginClass type
 TestableBuiltInPluginId type
 builtInPlugin value
 emitHostEventForTest value
+provideCapabilityForTest value
+setLoginRequiredForTest value
 setSelectedSatForTest value
 setTestSettings value
 setupDefaultHtml value

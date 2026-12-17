@@ -267,7 +267,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     }
     const swathSat = settingsManager.isDrawSwath ? this.getSelectedSatellite_() : null;
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, swathSat ? { satId: swathSat.id } : undefined);
+    this.scope_.reportAction(swathSat ? { satId: swathSat.id } : undefined);
   }
 
   openSettingsMenu(): void {

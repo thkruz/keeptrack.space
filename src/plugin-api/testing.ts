@@ -1,3 +1,4 @@
+import { setPluginLoginRequired } from '@app/engine/plugins/plugin-access';
 /**
  * `@keeptrack/plugin-api/testing`: the unit-test kit for KeepTrack plugins.
  *
@@ -108,7 +109,10 @@ export const emitHostEventForTest = <T extends EventBusEvent>(event: T, ...args:
 };
 
 /** Test-only: put a real plugin instance behind (or release it from) the login gate, as the host does for a gated manifest entry. */
-export { setPluginLoginRequired as setLoginRequiredForTest } from '@app/engine/plugins/plugin-access';
+/** Test only: put a first-party plugin instance behind (or release it from) the login gate. Plugin code cannot write the flag. */
+export const setLoginRequiredForTest = (plugin: object, isRequired: boolean): void => {
+  setPluginLoginRequired(plugin, isRequired);
+};
 /**
  * Test-only: register a capability provider for a stand-in owner, without the key table and the owner-from-scope rule that
  * real registration (`this.scope_.provideCapability`) enforces. Returns a function that removes it.

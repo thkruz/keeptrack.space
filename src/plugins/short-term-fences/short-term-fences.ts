@@ -399,7 +399,7 @@ export class ShortTermFences extends KeepTrackPlugin {
     addStfSensor(stfSensor);
     this.refreshActiveFences_();
     this.openActiveFencesPanel_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   /** Open the secondary (Active Fences) panel if it is not already showing. */

@@ -21,6 +21,7 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
+import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { ColorScheme } from '@keeptrack/plugin-api/rendering';
 import palettePng from '@public/img/icons/palette.png';
 import './colors-menu.css';
@@ -251,7 +252,7 @@ export class ColorMenu extends KeepTrackPlugin implements ICommandPaletteCapable
         applyColorScheme(colorSchemeInstance, { useGroup: getGroups().selectedGroup !== null });
         keepTrackApi.getUiManager().hideSideMenus();
         // Briefing step: a color scheme was applied (no catalog subject, matched by order and time)
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'ColorMenu');
+        HostEventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'ColorMenu');
 
         return;
       }

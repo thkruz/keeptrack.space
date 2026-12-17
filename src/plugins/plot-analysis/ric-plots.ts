@@ -221,7 +221,7 @@ export class RicPlot extends KeepTrackPlugin {
 
     // A RIC plot for a real primary/secondary pair is the analyst result that counts as using the plugin
     if (points.length > 0 && FocusTarget.getInstance().primaryId !== -1 && FocusTarget.getInstance().secondaryId !== -1) {
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, {
+      this.scope_.reportAction({
         satId: FocusTarget.getInstance().primaryId,
         secondaryId: FocusTarget.getInstance().secondaryId,
       });

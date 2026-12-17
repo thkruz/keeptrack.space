@@ -92,10 +92,10 @@ export class ScenarioWindow {
     this.scenario_ = merged;
 
     if (ScenarioWindow.boundsChanged_(oldStart, oldEnd, merged)) {
-      EventBus.getInstance().emit(EventBusEvent.scenarioBoundsChanged, merged);
+      EventBus.getInstance().emit(EventBusEvent.scenarioBoundsChanged);
     }
 
-    EventBus.getInstance().emit(EventBusEvent.scenarioUpdated, merged);
+    EventBus.getInstance().emit(EventBusEvent.scenarioUpdated);
 
     return true;
   }

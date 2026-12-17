@@ -230,8 +230,9 @@ import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-publi
   `@keeptrack/plugin-api/internal`. A community plugin does not get other plugins' instances; it calls
   `getCapability('selection')`, `getCapability('watchlist')` and the other keys listed in `docs/plugin-api.md`, which return
   frozen objects of validated commands and read-only views, or `undefined` when the owning plugin is not loaded.
-- To offer something to other community plugins, call `provideCapability(this.id, key, provider)`; the key must be declared in
-  `PluginCapabilityMap` by declaration merging.
+- To offer something to other community plugins, call `this.scope_.provideCapability('<your-id>/<name>', provider)`; the key must
+  start with your own plugin id and a slash, and the owner is your own scope (there is no owner argument). Host keys such as
+  `account` or `selection` can be provided only by the first-party plugin that owns them.
 
 ### Manifest fields
 

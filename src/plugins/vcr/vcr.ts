@@ -254,7 +254,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
       return;
     }
     setTimeRate(nextRate);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
 
     this.updatePausePlayBtn_();
     this.stopRewind_();
@@ -281,7 +281,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
 
     this.stopFastForward_();
     this.updatePausePlayBtn_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   handleFastForward(): void {
@@ -304,7 +304,7 @@ export class VcrPlugin extends KeepTrackPlugin implements ICommandPaletteCapable
 
     this.stopRewind_();
     this.updatePausePlayBtn_();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private isAtScenarioEnd_(timeManager: TimeView): boolean {

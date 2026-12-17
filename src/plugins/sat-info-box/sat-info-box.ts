@@ -31,7 +31,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
 import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
-import { attachSatInfoBoxHost } from '@keeptrack/plugin-api/internal';
+import { attachSatInfoBoxHost, HostEventBus } from '@keeptrack/plugin-api/internal';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
@@ -457,7 +457,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     this.addCopyListeners_();
     getEl(EL.COPY_VALUES, true)?.addEventListener('click', () => this.copyAllValues_());
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
   }
 
   /** Wires the click-to-copy behavior on the NORAD and COSPAR identifier values. */
@@ -522,7 +522,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     this.addElement({ html: this.createHeader(), order: 0 });
     this.addElement({ html: this.createIdentifiersSection(), order: 2 });
     // Make sure we have all the dynamic html elements before getting the order
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
 
     const elements = this.getElements();
 
@@ -539,7 +539,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       `
     );
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxFinal);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxFinal);
 
     // Create a Sat Info Box Initializing Script
     this.initDraggabilly();
@@ -991,7 +991,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     showEl(SatInfoBox.containerId_);
     document.body?.classList.add('kt-satinfo-open');
     this.isVisible_ = true;
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxShown);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxShown);
   }
 
   toggle(): void {

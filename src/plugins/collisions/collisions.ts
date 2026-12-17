@@ -336,7 +336,7 @@ export class Collisions extends KeepTrackPlugin {
     const satId = this.selectSatIdOnCruncher_;
     const secondaryId = catalogManagerInstance.sccNum2Id(parseInt(sat2));
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, {
+    this.scope_.reportAction({
       ...(typeof satId === 'number' ? { satId } : {}),
       ...(typeof secondaryId === 'number' ? { secondaryId } : {}),
       eventId: `${this.collisionList_[row].ID}`,

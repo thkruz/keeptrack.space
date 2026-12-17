@@ -73,7 +73,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     } else {
       try {
         this.streamManagerInstance_.start();
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       } catch {
         errorManagerInstance.warn(t7e('ScreenRecorder.compatibilityError'));
         this.setBottomIconToUnselected();

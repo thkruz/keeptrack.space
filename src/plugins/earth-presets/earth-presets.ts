@@ -257,7 +257,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
     if (preset) {
       EarthPresetsPlugin.applyPreset(preset.id);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     }
   }
 
@@ -270,7 +270,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
       category,
       callback: () => {
         EarthPresetsPlugin.applyPreset(preset.id);
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       },
     }));
   }

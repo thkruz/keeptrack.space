@@ -26,6 +26,7 @@ import {
   ToastMsgType,
   toast,
 } from '@keeptrack/plugin-api';
+import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import semver from 'semver';
 import { vi } from 'vitest';
@@ -131,10 +132,10 @@ describe('@keeptrack/plugin-api', () => {
     addSatInfoBoxSection({ html: htmlFn, order: 7, collapsibleSectionId: 'my-section', onReady });
     expect(htmlFn).not.toHaveBeenCalled();
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
     expect(host.addSection).toHaveBeenCalledWith({ html: '<div id="my-section"></div>', order: 7 });
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
     expect(host.wireCollapsibleSection).toHaveBeenCalledTimes(1);
     expect(onReady).toHaveBeenCalledTimes(1);
     handle.dispose();
@@ -146,15 +147,15 @@ describe('@keeptrack/plugin-api', () => {
     const onReady = vi.fn();
 
     addSatInfoBoxSection({ html: '<p>static</p>', order: 3, onReady });
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
     expect(host.addSection).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
     expect(host.wireCollapsibleSection).not.toHaveBeenCalled();
     expect(onReady).toHaveBeenCalledTimes(1);
 
     handle.dispose();
     host.addSection.mockClear();
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
     expect(host.addSection).not.toHaveBeenCalled();
   });
 

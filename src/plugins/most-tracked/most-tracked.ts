@@ -573,6 +573,6 @@ export class MostTracked extends KeepTrackPlugin {
     }
 
     SatSelection.getInstance().select(id);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+    this.scope_.reportAction({ satId: id });
   }
 }

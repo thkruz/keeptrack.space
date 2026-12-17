@@ -164,7 +164,8 @@
         "symbols": [
           "EarthAtmosphereProgram",
           "isEarthReady",
-          "setEarthAtmosphere"
+          "setEarthAtmosphere",
+          "HostEventBus"
         ],
         "reason": "First-party graphics hook: the atmosphere plugin installs the earth atmosphere shaders and draw hook; engine shader internals, not community API."
       },
@@ -173,7 +174,8 @@
         "kind": "earth-shader",
         "symbols": [
           "getEarthSurface",
-          "isEarthReady"
+          "isEarthReady",
+          "HostEventBus"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
@@ -315,7 +317,8 @@
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
         "kind": "earth-shader",
         "symbols": [
-          "reinitEarth"
+          "reinitEarth",
+          "HostEventBus"
         ],
         "reason": "First-party graphics hook: restoring saved preferences re-inits the earth so the restored texture settings take effect."
       },
@@ -331,7 +334,8 @@
         "file": "src/plugins/graphics-menu/graphics-menu.ts",
         "kind": "earth-shader",
         "symbols": [
-          "reinitEarth"
+          "reinitEarth",
+          "HostEventBus"
         ],
         "reason": "First-party graphics hook: the graphics menu re-inits the earth after a texture or style change."
       },
@@ -339,7 +343,8 @@
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
         "kind": "host-slot",
         "symbols": [
-          "attachSatInfoBoxHost"
+          "attachSatInfoBoxHost",
+          "HostEventBus"
         ],
         "reason": "First-party host slot: the info box plugin provides the selected-object box that app search and the facade section helper call."
       },
@@ -397,7 +402,8 @@
         "file": "src/plugins-pro/find-sat/saved-search-store.ts",
         "kind": "account-host",
         "symbols": [
-          "hasLoginGateToken"
+          "hasLoginGateToken",
+          "HostEventBus"
         ],
         "reason": "First-party account host read: the saved-search store picks the account or anonymous list from whether a gate token is held (someone is signed in)."
       },
@@ -639,6 +645,94 @@
           "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/access-timeline/access-timeline.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises updateDateTime on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins-pro/toca-poca-plugin/toca-poca-plugin.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins-pro/watchlist/watchlist.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises onWatchlistUpdated on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/colors-menu/colors-menu.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/create-sat/create-sat.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/missile/missile-manager.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/settings-menu/settings-menu-controls.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/settings-menu/settings-menu.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/time-slider/time-slider.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises updateDateTime on the host bus; the public bus rejects host events, so a third-party plugin cannot."
+      },
+      {
+        "file": "src/plugins/watchlist/watchlist.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party host notification: this plugin raises onWatchlistUpdated on the host bus; the public bus rejects host events, so a third-party plugin cannot."
       }
     ]
   },

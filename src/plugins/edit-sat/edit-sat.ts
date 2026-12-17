@@ -535,7 +535,7 @@ export class EditSat extends KeepTrackPlugin {
     this.orbitPreview_.clear();
     setCameraZoom(pickZoomForApogee(sat.apogee));
     this.populateFormFields_(sat);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id });
+    this.scope_.reportAction({ satId: sat.id });
   }
 
   // =========================================================================

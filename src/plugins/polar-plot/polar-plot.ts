@@ -260,7 +260,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id, sensorId });
+    this.scope_.reportAction({ satId: sat.id, sensorId });
   }
 
   /** Finds the current and upcoming passes for the selected satellite/sensor. */

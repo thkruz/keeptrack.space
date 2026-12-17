@@ -23,7 +23,7 @@ import {
   updateGraphicsSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import { reinitEarth } from '@keeptrack/plugin-api/internal';
+import { HostEventBus, reinitEarth } from '@keeptrack/plugin-api/internal';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
 import { collectSettingsContributions } from '../shared/settings-contributions';
 import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '../shared/settings-control-renderer';
@@ -361,7 +361,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     }
     if (this.isRefreshPending_) {
       this.isRefreshPending_ = false;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
     }
   }
 
@@ -382,7 +382,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
       return;
     }
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
   }
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */

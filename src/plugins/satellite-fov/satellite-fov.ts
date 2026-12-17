@@ -447,7 +447,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       } else {
         keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
         setFovCone(currentSat.id);
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id });
+        this.scope_.reportAction({ satId: currentSat.id });
       }
     }
   }
@@ -472,7 +472,7 @@ export class SatelliteFov extends KeepTrackPlugin {
         targetId: secondarySat.id,
       });
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: secondarySat.id });
+      this.scope_.reportAction({ satId: currentSat.id, secondaryId: secondarySat.id });
     }
   }
 
@@ -567,7 +567,7 @@ export class SatelliteFov extends KeepTrackPlugin {
     });
 
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: targetObj.id });
+    this.scope_.reportAction({ satId: currentSat.id, secondaryId: targetObj.id });
   }
 
   protected readS2sColor_(): [number, number, number, number] {

@@ -1,7 +1,5 @@
 import {
   DetailedSensor,
-  EventBus,
-  EventBusEvent,
   errorManagerInstance,
   GetSatType,
   getCatalog,
@@ -96,7 +94,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
       latLon = eci2lla({ x: dragPosition[0], y: dragPosition[1], z: dragPosition[2] }, gmst);
     }
     keepTrackApi.getUiManager().toast(this.t_('latLonToast').replace('{lat}', latLon.lat.toFixed(3)).replace('{lon}', latLon.lon.toFixed(3)), ToastMsgType.normal, true);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private viewLaunchSiteInfoRmb_(clickedSat?: number): void {
@@ -111,7 +109,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
     if (launchSite.wikiUrl) {
       openColorbox(launchSite.wikiUrl);
     }
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private viewRelatedSatsRmb_(clickedSat?: number): void {
@@ -123,7 +121,7 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
     const searchStr = intldes?.slice(0, 8) ?? '';
 
     keepTrackApi.getUiManager().doSearch(searchStr);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   viewSensorInfoRmb(clickedSat = -1): void {
@@ -149,6 +147,6 @@ export class ViewInfoRmbPlugin extends KeepTrackPlugin implements IContextMenuCa
     }
 
     sensorInfoPluginInstance.getSensorInfo();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 }

@@ -158,7 +158,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
     const searchStr = this.findCloseObjects_();
 
     keepTrackApi.getUiManager().doSearch(searchStr);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   protected findCloseObjects_(): string {

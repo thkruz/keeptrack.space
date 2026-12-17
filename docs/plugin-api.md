@@ -585,9 +585,11 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 
 ## Events plugins emit, payloads and host globals
 
-- `EventBus.emit` and `emitAsync` accept only the events in `PLUGIN_EMITTABLE_EVENTS` (the notifications plugins raise for each other). Every other event is raised by the host; emitting one throws `PluginApiHostEventError` (a rejected promise for `emitAsync`).
-- `userLogin` and `userAccountChange` hand listeners an `AccountUserInfo` (frozen `{ id, email? }`), never the sign-in session user.
-- Payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
+- `EventBus.emit` and `emitAsync` accept only the events in `PLUGIN_EMITTABLE_EVENTS` (the notifications plugins raise for each other: `bottomMenuClick`, `cameraTypeChanged`, `celestialBodySelected`, `changeSensorMarkers`, `commandPaletteAction`, `earthLookApplied`, `filterChanged`, `onFovPredictionReady`, `screenshotComposite`, `settingsChanged`, `shareAction`). Settings loading, remote-settings and preference events, the info-box init events, `updateDateTime`, `settingsMenuRefresh` and `onWatchlistUpdated` are raised by the host. Every other event is raised by the host; emitting one throws `PluginApiHostEventError` (a rejected promise for `emitAsync`).
+- `userLogin` and `userAccountChange` hand listeners an `AccountUserInfo` (a frozen `{ isSignedIn: true }`, or `null`), never the sign-in session user. It carries no user id and no email.
+- Usage events are not emitted by a plugin. `this.scope_.reportAction(subject?)` and `this.scope_.reportFormSubmitted()` raise `pluginActionUsed` and `pluginFormSubmitted` with the plugin's own id, taken from its scope; a plugin cannot report for another plugin.
+- `colorSchemeChanged` hands listeners a frozen `{ id, name }`; `scenarioBoundsChanged` and `scenarioUpdated` carry no payload (read the scenario through `ScenarioView`).
+- Per-frame exceptions: payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`, `orbitPathUpdated`, `screenshotComposite`'s canvas context) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
 - Plugin code must not read `window.keepTrack`, `globalThis.keepTrack` or `window.settingsManager` (also through `self`, `top`, `parent`, bracket access or a cast). `scripts/check-plugin-api-boundary.mjs` and the community plugin scanner fail on it.
 - A community plugin whose `pluginApi` range has a different major than `PLUGIN_API_VERSION` is not loaded; the console and a notice name it.
 
@@ -597,19 +599,25 @@ A plugin never receives another plugin's instance. It asks the registry for a ca
 commands and read-only views that the owning plugin provides while it is loaded:
 
 ```ts
-import { getCapability, provideCapability } from '@keeptrack/plugin-api';
+import { getCapability } from '@keeptrack/plugin-api';
 
-// owner
-provideCapability('MyPlugin', 'selection', { selectedSatId: () => id });
+// owner: inside a plugin class; the owner is this plugin's own scope, there is no owner argument
+this.scope_.provideCapability('MyPlugin/stats', { count: () => 3 });
 // consumer
-const selection = getCapability('selection');
-selection?.selectedSatId();
+const stats = getCapability('MyPlugin/stats');
+stats?.count();
 ```
 
 `getCapability(key)` returns `undefined` until the owner has loaded, so a consumer treats absence as "feature not
-installed". `getCapabilityEntries(key)` lists every provider. A second `provideCapability` from the same owner for the same
-key replaces the first; the returned function removes it. The keys are `PluginCapabilityMap` and can be extended by
-declaration merging. Built in:
+installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); a community plugin may register only
+keys that start with its own id and a slash (`MyPlugin/stats`). A second registration of a key throws. The provider is deep-frozen,
+and once its owner is destroyed the key is absent and a reference a consumer kept throws `PluginApiUnavailableError`. The returned
+handle removes the registration. The `account` capability offers only `isSignedIn` and `openLogin()`; it has no user id, name or
+organisation, and the settings view has no `apiKey`.
+A login-gated plugin whose gate is closed offers nothing through `commandPalette`, `settingsContributions`, `statusBarItems` or
+`scenarioState` (empty lists, `{}` for `capture`, a no-op `restore` that adds a warning). What they return is a frozen copy whose
+functions check the gate again when called; `scenarioState.capture` and `restore` pass structured clones, and `restore` rejects
+state that is not a plain object. `isLoginRequired` on a plugin is read-only: the host sets it. Built in:
 
 - derived from a loaded plugin (no owner code needed): `menu` (open, close, icon element id), `statusBarItems`,
   `settingsContributions`, `commandPalette`, `keyboardShortcuts`, `scenarioState`;

@@ -14,7 +14,9 @@ import type { PluginEventMap } from './event-map';
 /** The event bus as plugins see it. */
 /**
  * The events a plugin may emit: the notifications plugins raise for each other and for the host's shared services.
- * Every other event is raised by the host (account sign-in, selection, lifecycle, rendering) and is rejected here.
+ * Every other event is raised by the host (account sign-in, selection, lifecycle, rendering, settings and info-box init)
+ * and is rejected here. The usage events `pluginActionUsed` and `pluginFormSubmitted` are raised through the plugin's own
+ * scope (`scope_.reportAction`, `scope_.reportFormSubmitted`), which supplies the plugin id.
  */
 export const PLUGIN_EMITTABLE_EVENTS = Object.freeze([
   EventBusEvent.bottomMenuClick,
@@ -24,22 +26,10 @@ export const PLUGIN_EMITTABLE_EVENTS = Object.freeze([
   EventBusEvent.commandPaletteAction,
   EventBusEvent.earthLookApplied,
   EventBusEvent.filterChanged,
-  EventBusEvent.loadSettings,
   EventBusEvent.onFovPredictionReady,
-  EventBusEvent.onWatchlistUpdated,
-  EventBusEvent.pluginActionUsed,
-  EventBusEvent.pluginFormSubmitted,
-  EventBusEvent.remoteSettingsApplied,
-  EventBusEvent.satInfoBoxAddListeners,
-  EventBusEvent.satInfoBoxFinal,
-  EventBusEvent.satInfoBoxInit,
-  EventBusEvent.satInfoBoxShown,
   EventBusEvent.screenshotComposite,
   EventBusEvent.settingsChanged,
-  EventBusEvent.settingsMenuRefresh,
   EventBusEvent.shareAction,
-  EventBusEvent.updateDateTime,
-  EventBusEvent.userPreferencesApplied,
 ] as const);
 
 /** The events {@link EventBus.emit} accepts. */

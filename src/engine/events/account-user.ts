@@ -1,17 +1,12 @@
 /**
- * The account holder as event listeners see them: an id and an optional email, frozen. The sign-in session's own
- * user record (tokens, provider metadata) never travels on the event bus.
+ * The account holder as event listeners see them: only that someone is signed in, frozen. No user id, email or session
+ * record travels on the event bus; a plugin that needs a display name asks the host through an allow-listed route.
  */
 export interface AccountUserInfo {
-  readonly id: string;
-  readonly email?: string;
+  readonly isSignedIn: true;
 }
 
-/** Reduce a sign-in session user to what `userLogin` and `userAccountChange` listeners may see. */
-export const toAccountUserInfo = (user: { id: string; email?: string | null } | null): AccountUserInfo | null => {
-  if (!user) {
-    return null;
-  }
+const SIGNED_IN: AccountUserInfo = Object.freeze({ isSignedIn: true as const });
 
-  return Object.freeze(typeof user.email === 'string' ? { id: user.id, email: user.email } : { id: user.id });
-};
+/** Reduce a sign-in session user to what `userLogin` and `userAccountChange` listeners may see. */
+export const toAccountUserInfo = (user: unknown): AccountUserInfo | null => (user ? SIGNED_IN : null);

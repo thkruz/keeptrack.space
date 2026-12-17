@@ -268,7 +268,7 @@ export class ShareMenuPlugin extends KeepTrackPlugin {
   private emitActionUsed_(): void {
     const satId = FocusTarget.getInstance().primaryId;
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, satId > -1 ? { satId } : undefined);
+    this.scope_.reportAction(satId > -1 ? { satId } : undefined);
   }
 
   private shareNative_(): void {

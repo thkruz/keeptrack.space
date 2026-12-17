@@ -1,6 +1,4 @@
 import {
-  EventBus,
-  EventBusEvent,
   escapeHtml,
   getEl,
   html,
@@ -212,7 +210,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       if (typeof eventData?.id === 'number') {
         SatSelection.getInstance().select(eventData.id);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       }
     });
 

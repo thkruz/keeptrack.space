@@ -1,6 +1,6 @@
 import { type Disposable, DisposableStore, NOOP_DISPOSABLE, toDisposable } from '../core/disposable';
 import { type EngineEventMap, EventBus } from '../events/event-bus';
-import type { EventBusEvent } from '../events/event-bus-events';
+import { EventBusEvent, type PluginActionSubject } from '../events/event-bus-events';
 
 type CapabilityRegistrar = (registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object) => () => void;
 
@@ -10,6 +10,11 @@ let capabilityRegistrar_: CapabilityRegistrar | null = null;
 export const installCapabilityRegistrar = (registrar: CapabilityRegistrar): void => {
   capabilityRegistrar_ = registrar;
 };
+
+const MINT_ = Symbol('pluginScopeMint');
+
+/** Host only: the scope of one plugin instance. Not exported from the public entry. */
+export const mintPluginScope = (ownerId: string, isCommunity: boolean): PluginScope => new PluginScope(ownerId, isCommunity, MINT_);
 
 /**
  * A plugin's disposal scope: everything registered through it is released when the plugin is destroyed
@@ -33,8 +38,14 @@ export class PluginScope implements Disposable {
   /** `isCommunity` is decided by the host before the plugin class is constructed; plugin code cannot change it. */
   constructor(
     readonly ownerId: string,
-    readonly isCommunity = false
-  ) {}
+    private readonly isCommunity = false,
+    mint?: symbol
+  ) {
+    this.mayRegister_ = mint === MINT_;
+  }
+
+  /** Only a scope the host minted for a plugin may register capabilities; `new PluginScope('UserAccountPlugin')` cannot. */
+  private readonly mayRegister_: boolean;
 
   /** True once the scope (its plugin) was destroyed. Anything added afterwards is released at once. */
   get isDisposed(): boolean {
@@ -60,7 +71,10 @@ export class PluginScope implements Disposable {
    * provider is deep-frozen; once this plugin is destroyed it is withdrawn and a reference a consumer kept throws
    * `PluginApiUnavailableError`. Released with the scope.
    */
-  provideCapability(key: string, provider: object): Disposable {
+  provideCapability(key: never, provider: object): Disposable {
+    if (!this.mayRegister_) {
+      throw new Error('Only a plugin scope created by the host can register capabilities');
+    }
     if (this.store_.isDisposed) {
       return NOOP_DISPOSABLE;
     }
@@ -69,7 +83,26 @@ export class PluginScope implements Disposable {
       throw new Error('The capability registry is not installed');
     }
 
-    return this.track(capabilityRegistrar_(this, this.ownerId, this.isCommunity, key, provider));
+    return this.track(capabilityRegistrar_(this, this.ownerId, this.isCommunity, key as string, provider));
+  }
+
+  /** Records that a user used this plugin (telemetry). The plugin id is this scope's owner; a plugin cannot report for another. */
+  reportAction(subject?: PluginActionSubject): void {
+    if (this.store_.isDisposed) {
+      return;
+    }
+    if (subject === undefined) {
+      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.ownerId);
+    } else {
+      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.ownerId, subject);
+    }
+  }
+
+  /** Records that a form of this plugin was submitted. The plugin id is this scope's owner. */
+  reportFormSubmitted(): void {
+    if (!this.store_.isDisposed) {
+      EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.ownerId);
+    }
   }
 
   /** `EventBus.on`, released with the scope. */

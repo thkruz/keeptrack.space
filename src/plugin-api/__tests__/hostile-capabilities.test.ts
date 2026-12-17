@@ -133,3 +133,13 @@ describe('hostile plugin: capability registry', () => {
     expect(keys).toEqual(['isSignedIn', 'openLogin']);
   });
 });
+
+describe('hostile plugin: building its own scope', () => {
+  it('a scope made with new cannot register a host key, even under a first-party owner id', async () => {
+    const { PluginScope } = await import('@app/engine/plugins/plugin-scope');
+    const forged = new PluginScope('UserAccountPlugin', false);
+
+    expect(() => forged.provideCapability('account' as never, { isSignedIn: true, openLogin: () => undefined })).toThrow(/created by the host/u);
+    expect(publicApi.getCapability('account')).toBeUndefined();
+  });
+});

@@ -1,6 +1,4 @@
 import {
-  EventBus,
-  EventBusEvent,
   errorManagerInstance,
   FocusTarget,
   GetSatType,
@@ -372,7 +370,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       if (typeof eventData?.satId === 'number') {
         SatSelection.getInstance().select(eventData.satId);
         // Drilling into a plotted satellite is the analyst action that counts as using the plugin
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       }
     });
 

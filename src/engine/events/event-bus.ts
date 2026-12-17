@@ -90,8 +90,8 @@ export interface EngineEventMap {
   [EventBusEvent.satInfoBoxFinal]: [];
   [EventBusEvent.satInfoBoxShown]: [];
   [EventBusEvent.error]: [Error, string]; // error, function name
-  [EventBusEvent.userAccountChange]: [AccountUserInfo | null]; // frozen id and email only
-  [EventBusEvent.userLogin]: [AccountUserInfo | null]; // frozen id and email only
+  [EventBusEvent.userAccountChange]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
+  [EventBusEvent.userLogin]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
   [EventBusEvent.userLogout]: []; // no arguments
   [EventBusEvent.SceneReady]: []; // no arguments
   [EventBusEvent.highPerformanceRender]: [Milliseconds]; // delta time
@@ -106,10 +106,10 @@ export interface EngineEventMap {
   [EventBusEvent.beforeFilterTLEDatabase]: [];
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated
-  [EventBusEvent.colorSchemeChanged]: [unknown]; // scheme instance
+  [EventBusEvent.colorSchemeChanged]: [{ readonly id: string; readonly name: string }]; // frozen scheme descriptor
   [EventBusEvent.urlUpdateRequested]: [boolean]; // isMaxData
-  [EventBusEvent.scenarioBoundsChanged]: [unknown]; // ScenarioData
-  [EventBusEvent.scenarioUpdated]: [unknown]; // ScenarioData
+  [EventBusEvent.scenarioBoundsChanged]: [];
+  [EventBusEvent.scenarioUpdated]: [];
   [EventBusEvent.cameraTypeChanged]: [string]; // camera type name
   [EventBusEvent.viewportLayoutChanged]: [string]; // ViewportLayout value
   [EventBusEvent.onColorBufferReady]: [];

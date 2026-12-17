@@ -34,7 +34,7 @@ import { KeyboardComponent } from './components/keyboard/keyboard-component';
 import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
 import { isCommunityPlugin, isPluginLoginRequired } from './plugin-access';
 import type { PluginApiMap, PluginId } from './plugin-api-map';
-import { PluginScope } from './plugin-scope';
+import { mintPluginScope, PluginScope } from './plugin-scope';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
@@ -467,7 +467,7 @@ export abstract class KeepTrackPlugin {
    * other handle registered through it are released when the plugin is destroyed. Created on first use.
    */
   protected get scope_(): PluginScope {
-    this.scope__ ??= new PluginScope(this.id, isCommunityPlugin(this));
+    this.scope__ ??= mintPluginScope(this.id, isCommunityPlugin(this));
 
     return this.scope__;
   }
@@ -513,7 +513,7 @@ export abstract class KeepTrackPlugin {
       attempt(() => this.hideSideMenus());
     }
     attempt(() => this.onDestroy());
-    attempt(() => this.scope__?.dispose());
+    attempt(() => this.scope_.dispose());
     attempt(() => EventBus.getInstance().disposeOwner(this.id));
     attempt(() => this.removeOwnUi_());
     attempt(() => KeyboardShortcutRegistry.unregisterPlugin(this.id));
@@ -2145,7 +2145,7 @@ export abstract class KeepTrackPlugin {
           }
           // Usage signal for telemetry: a form submit means the tool was actually
           // run, not just opened (bottomMenuClick only covers the open).
-          EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.id);
+          this.scope_.reportFormSubmitted();
         });
       } else {
         throw new Error(`Form not found for ${this.sideMenuElementName}`);

@@ -729,7 +729,7 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
       };
 
       sendSatEdit(id, tle1, tle2, true);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+      this.scope_.reportAction({ satId: id });
 
       const orbitManagerInstance = keepTrackApi.getOrbitManager();
 

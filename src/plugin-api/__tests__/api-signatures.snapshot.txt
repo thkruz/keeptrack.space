@@ -2,12 +2,8 @@
 @keeptrack/plugin-api AccountCapability :: interface
 @keeptrack/plugin-api AccountCapability.isSignedIn :: readonly boolean
 @keeptrack/plugin-api AccountCapability.openLogin :: () => void
-@keeptrack/plugin-api AccountCapability.userId :: readonly string
-@keeptrack/plugin-api AccountCapability.userName :: readonly string
-@keeptrack/plugin-api AccountCapability.userOrganisation :: readonly string
 @keeptrack/plugin-api AccountUserInfo :: interface
-@keeptrack/plugin-api AccountUserInfo.email :: readonly string
-@keeptrack/plugin-api AccountUserInfo.id :: readonly string
+@keeptrack/plugin-api AccountUserInfo.isSignedIn :: readonly true
 @keeptrack/plugin-api AnalystObjectInit :: interface
 @keeptrack/plugin-api AnalystObjectInit.id :: readonly number
 @keeptrack/plugin-api AnalystObjectInit.sccNum :: readonly string
@@ -598,7 +594,7 @@
 @keeptrack/plugin-api EngineEventMap.catalogReloaded :: []
 @keeptrack/plugin-api EngineEventMap.celestialBodySelected :: [string]
 @keeptrack/plugin-api EngineEventMap.changeSensorMarkers :: [string]
-@keeptrack/plugin-api EngineEventMap.colorSchemeChanged :: [unknown]
+@keeptrack/plugin-api EngineEventMap.colorSchemeChanged :: [{ readonly id: string; readonly name: string; }]
 @keeptrack/plugin-api EngineEventMap.colorSchemeLayerChange :: [string]
 @keeptrack/plugin-api EngineEventMap.commandPaletteAction :: [string]
 @keeptrack/plugin-api EngineEventMap.connectivityChange :: [boolean]
@@ -654,8 +650,8 @@
 @keeptrack/plugin-api EngineEventMap.satInfoBoxInit :: []
 @keeptrack/plugin-api EngineEventMap.satInfoBoxShown :: []
 @keeptrack/plugin-api EngineEventMap.saveSettings :: []
-@keeptrack/plugin-api EngineEventMap.scenarioBoundsChanged :: [unknown]
-@keeptrack/plugin-api EngineEventMap.scenarioUpdated :: [unknown]
+@keeptrack/plugin-api EngineEventMap.scenarioBoundsChanged :: []
+@keeptrack/plugin-api EngineEventMap.scenarioUpdated :: []
 @keeptrack/plugin-api EngineEventMap.screenshotComposite :: [CanvasRenderingContext2D, number, number]
 @keeptrack/plugin-api EngineEventMap.screenshotShouldCropSquare :: []
 @keeptrack/plugin-api EngineEventMap.searchUpdated :: [string, number, number]
@@ -1174,7 +1170,7 @@
 @keeptrack/plugin-api KeepTrackPlugin.isIconDisabled :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isIconDisabledOnLoad :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isJsAdded :: boolean
-@keeptrack/plugin-api KeepTrackPlugin.isLoginRequired :: boolean
+@keeptrack/plugin-api KeepTrackPlugin.isLoginRequired :: readonly boolean
 @keeptrack/plugin-api KeepTrackPlugin.isMenuButtonActive :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isRenderPausedOnOpen :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isRequireSatelliteSelected :: boolean
@@ -1579,7 +1575,7 @@
 @keeptrack/plugin-api OrbitalSettings.startWithOrbitsDisplayed :: boolean
 @keeptrack/plugin-api OrbitalSettings.swathLiftKm :: Kilometers
 @keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.0.0"
-@keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.bottomMenuClick, EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.loadSettings, EventBusEvent.onFovPredictionReady, EventBusEvent.onWatchlistUpdated, EventBusEvent.pluginActionUsed, EventBusEvent.pluginFormSubmitted, EventBusEvent.remoteSettingsApplied, EventBusEvent.satInfoBoxAddListeners, EventBusEvent.satInfoBoxFinal, EventBusEvent.satInfoBoxInit, EventBusEvent.satInfoBoxShown, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.settingsMenuRefresh, EventBusEvent.shareAction, EventBusEvent.updateDateTime, EventBusEvent.userPreferencesApplied]
+@keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.bottomMenuClick, EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
 @keeptrack/plugin-api PersonaCapability.setPersona :: (persona: string | null) => void
@@ -1660,7 +1656,7 @@
 @keeptrack/plugin-api PluginEventMap.catalogReloaded :: []
 @keeptrack/plugin-api PluginEventMap.celestialBodySelected :: [string]
 @keeptrack/plugin-api PluginEventMap.changeSensorMarkers :: [string]
-@keeptrack/plugin-api PluginEventMap.colorSchemeChanged :: [unknown]
+@keeptrack/plugin-api PluginEventMap.colorSchemeChanged :: [{ readonly id: string; readonly name: string; }]
 @keeptrack/plugin-api PluginEventMap.colorSchemeLayerChange :: [string]
 @keeptrack/plugin-api PluginEventMap.commandPaletteAction :: [string]
 @keeptrack/plugin-api PluginEventMap.connectivityChange :: [boolean]
@@ -1716,8 +1712,8 @@
 @keeptrack/plugin-api PluginEventMap.satInfoBoxInit :: []
 @keeptrack/plugin-api PluginEventMap.satInfoBoxShown :: []
 @keeptrack/plugin-api PluginEventMap.saveSettings :: []
-@keeptrack/plugin-api PluginEventMap.scenarioBoundsChanged :: [unknown]
-@keeptrack/plugin-api PluginEventMap.scenarioUpdated :: [unknown]
+@keeptrack/plugin-api PluginEventMap.scenarioBoundsChanged :: []
+@keeptrack/plugin-api PluginEventMap.scenarioUpdated :: []
 @keeptrack/plugin-api PluginEventMap.screenshotComposite :: [CanvasRenderingContext2D, number, number]
 @keeptrack/plugin-api PluginEventMap.screenshotShouldCropSquare :: []
 @keeptrack/plugin-api PluginEventMap.searchUpdated :: [string, number, number]
@@ -1757,13 +1753,16 @@
 @keeptrack/plugin-api PluginInfo.state :: readonly PluginState
 @keeptrack/plugin-api PluginInfo.version :: readonly string
 @keeptrack/plugin-api PluginProjectedCameraType :: type CameraType.FLAT_MAP | CameraType.POLAR_VIEW
-@keeptrack/plugin-api PluginScope :: class
+@keeptrack/plugin-api PluginScope :: class & interface
 @keeptrack/plugin-api PluginScope.dispose :: () => void
 @keeptrack/plugin-api PluginScope.isDisposed :: readonly boolean
 @keeptrack/plugin-api PluginScope.listen :: { <K extends keyof WindowEventMap>(target: Window, type: K, listener: (ev: WindowEventMap[K]) => void, options?: boolean | AddEventListenerOptions): Disposable; <K extends keyof DocumentEventMap>(target: Document, type: K, listener: (ev: DocumentEventMap[K]) => void, options?: boolean | AddEventListenerOptions): Disposable; <K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, listener: (ev: HTMLElementEventMap[K]) => void, options?: boolean | AddEventListenerOptions): Disposable; (target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): Disposable; }
 @keeptrack/plugin-api PluginScope.on :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api PluginScope.once :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api PluginScope.ownerId :: readonly string
+@keeptrack/plugin-api PluginScope.provideCapability :: { (key: never, provider: object): Disposable; <K extends import("src/plugin-api/capabilities").PluginCapabilityKey>(key: K, provider: import("src/plugin-api/capabilities").PluginCapabilityMap[K]): Disposable; (key: import("src/plugin-api/capability-keys").CommunityCapabilityKey, provider: object): Disposable; }
+@keeptrack/plugin-api PluginScope.reportAction :: (subject?: PluginActionSubject) => void
+@keeptrack/plugin-api PluginScope.reportFormSubmitted :: () => void
 @keeptrack/plugin-api PluginScope.requestAnimationFrame :: (cb: FrameRequestCallback) => Disposable
 @keeptrack/plugin-api PluginScope.setInterval :: (cb: () => void, ms?: number) => Disposable
 @keeptrack/plugin-api PluginScope.setTimeout :: (cb: () => void, ms?: number) => Disposable
@@ -2112,7 +2111,6 @@
 @keeptrack/plugin-api SettingsMenuTarget :: type 'general' | 'graphics'
 @keeptrack/plugin-api SettingsView :: interface
 @keeptrack/plugin-api SettingsView.activeMenuMode :: readonly MenuMode
-@keeptrack/plugin-api SettingsView.apiKey :: readonly string
 @keeptrack/plugin-api SettingsView.apiServer :: readonly string
 @keeptrack/plugin-api SettingsView.asteroidBeltObjectCount :: readonly number
 @keeptrack/plugin-api SettingsView.autoPanSpeed :: readonly number
@@ -2434,7 +2432,7 @@
 @keeptrack/plugin-api TopMenuPlugin.isIconDisabled :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isIconDisabledOnLoad :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isJsAdded :: boolean
-@keeptrack/plugin-api TopMenuPlugin.isLoginRequired :: boolean
+@keeptrack/plugin-api TopMenuPlugin.isLoginRequired :: readonly boolean
 @keeptrack/plugin-api TopMenuPlugin.isMenuButtonActive :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isRenderPausedOnOpen :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isRequireSatelliteSelected :: boolean
@@ -2758,7 +2756,6 @@
 @keeptrack/plugin-api pluginT7e :: value (configKey: string) => (key: string, options?: Record<string, unknown>) => string
 @keeptrack/plugin-api preloadBrandLogo :: value (installDirectory?: string) => void
 @keeptrack/plugin-api prepareMainViewCapture :: value () => MainViewCapture
-@keeptrack/plugin-api provideCapability :: value <K extends PluginCapabilityKey>(ownerId: string, key: K, provider: PluginCapabilityMap[K]) => () => void
 @keeptrack/plugin-api readPositiveNumberInput :: value (input: HTMLInputElement, previous: number, invalidMsg: string) => number | null
 @keeptrack/plugin-api recordRecentDrawerItem :: value (id: string) => void
 @keeptrack/plugin-api refreshColorSchemeLegend :: value () => boolean
@@ -4337,6 +4334,7 @@
 @keeptrack/plugin-api/catalog fetchSensorGroups :: value () => Promise<SensorGroup[]>
 @keeptrack/plugin-api/catalog formatCustomSensorLocation :: value (lat: number, lon: number) => string
 @keeptrack/plugin-api/catalog formatInTimeZone :: value (ms: number, zone: string) => { date: string; time: string; }
+@keeptrack/plugin-api/catalog getApiKeyRevision :: value () => number
 @keeptrack/plugin-api/catalog getCountryDisplayName :: value (id: string) => string
 @keeptrack/plugin-api/catalog getCountryGroupValues :: value (data: string) => Set<string>
 @keeptrack/plugin-api/catalog getCountryMapList :: value () => { AAT: string; ADG: string; AF: string; AG: string; AGUK: string; AM: string; ANTN: string; AO: string; AQ: string; AR: string; ARV: string; AT: string; AU: string; AZ: string; B: string; BASH: string; BAT: string; BB: string; BBUK: string; BD: string; BG: string; BGN: string; BH: string; BM: string; BO: string; BR: string; BS: string; BT: string; BW: string; BY: string; CA: string; CD: string; CH: string; CI: string; CK: string; CL: string; CM: string; CN: string; CO: string; COLP: string; CR: string; CSFR: string; CSSR: string; CU: string; CYM: string; CYMRU: string; CZ: string; D: string; DAG: string; DD: string; DJ: string; DK: string; DML: string; DR: string; DX: string; DZ: string; E: string; EC: string; EE: string; EG: string; ENG: string; ES: string; ESCN: string; ESIB: string; 'ESA/JAXA': string; ET: string; F: string; France: string; FI: string; GE: string; GH: string; GI: string; GL: string; GR: string; GRD: string; GT: string; GU: string; GUF: string; HK: string; HKUK: string; HR: string; HU: string; I: string; 'I-ARAB': string; 'I-CSC1': string; 'I-ELDO': string; 'I-ESRO': string; 'I-EUM': string; 'I-EU': string; 'I-EUT': string; 'I-INM': string; 'I-INT': string; 'I-ISS': string; 'I-NATO': string; 'I-RASC': string; ID: string; IE: string; IL: string; IN: string; IQ: string; IR: string; IS: string; J: string; Japan: string; JP: string; JO: string; KE: string; KI: string; KG: string; KGSR: string; KH: string; KORS: string; KORSA: string; KP: string; KR: string; KW: string; KZ: string; L: string; LA: string; LB: string; LK: string; LT: string; LV: string; LY: string; MA: string; MC: string; MD: string; ME: string; MH: string; MN: string; MR: string; MU: string; MV: string; MX: string; MY: string; MYM: string; N: string; NO: string; NG: string; NL: string; NP: string; NZ: string; 'New Zealand': string; NZRD: string; OM: string; P: string; PAR: string; PCZ: string; PE: string; PG: string; PK: string; PH: string; PL: string; PLRL: string; PR: string; PT: string; PY: string; QA: string; RO: string; RU: string; Russia: string; RW: string; S: string; SA: string; SB: string; SCOT: string; SD: string; SG: string; SH: string; SI: string; SK: string; SR: string; SU: string; SY: string; T: string; TC: string; TF: string; TJ: string; TM: string; TN: string; TO: string; TR: string; TTPI: string; TUVA: string; TW: string; UA: string; UG: string; UAE: string; UK: string; UM: string; US: string; 'United States': string; UY: string; UZ: string; VE: string; VN: string; YE: string; ZA: string; ZR: string; ZW: string; ANALSAT: string; SAUD: string; AB: string; ABS: string; AC: string; ALG: string; ALL: string; ARGN: string; ASRA: string; AUS: string; AZER: string; BEL: string; BELA: string; BERM: string; BHR: string; BOL: string; BWA: string; SLB: string; BRAZ: string; CHBZ: string; CHLE: string; CIS: string; COL: string; CZCH: string; DEN: string; ECU: string; EGYP: string; ESA: string; 'I-ESA': string; EST: string; EUME: string; EUTE: string; FIN: string; FGER: string; FR: string; FRIT: string; GER: string; GLOB: string; GREC: string; HUN: string; IM: string; IND: string; INDO: string; IRAN: string; IRAQ: string; ISRA: string; ISS: string; IT: string; ITSO: string; JAXA: string; JPN: string; KAZ: string; LAOS: string; LTU: string; LUXE: string; MALA: string; MEX: string; NATO: string; NETH: string; NICO: string; NIG: string; NKOR: string; NOR: string; O3B: string; ORB: string; PAKI: string; PERU: string; POL: string; POR: string; PRC: string; RASC: string; ROC: string; Taiwan: string; ROM: string; SAFR: string; SEAL: string; RP: string; SES: string; SING: string; SKOR: string; SN: string; SPN: string; Spain: string; STCT: string; SWED: string; SWTZ: string; THAI: string; TMMC: string; TURK: string; UKR: string; URY: string; USA: string; USBZ: string; VENZ: string; VTNM: string; TBD: string; }
@@ -5451,6 +5449,8 @@
 @keeptrack/plugin-api/testing TestableBuiltInPluginId :: type 'SelectSatManager' | 'WatchlistPlugin'
 @keeptrack/plugin-api/testing builtInPlugin :: value <K extends TestableBuiltInPluginId>(id: K) => BuiltInPluginClass<K>
 @keeptrack/plugin-api/testing emitHostEventForTest :: value <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]) => void
+@keeptrack/plugin-api/testing provideCapabilityForTest :: value <K extends PluginCapabilityKey>(ownerId: string, key: K, provider: PluginCapabilityMap[K]) => () => void
+@keeptrack/plugin-api/testing setLoginRequiredForTest :: value (plugin: object, isRequired: boolean) => void
 @keeptrack/plugin-api/testing setSelectedSatForTest :: value (id: number) => void
 @keeptrack/plugin-api/testing setTestSettings :: value (initial: { [K in SettingsKey]?: SettingsView[K]; }) => void
 @keeptrack/plugin-api/testing setupDefaultHtml :: value () => void

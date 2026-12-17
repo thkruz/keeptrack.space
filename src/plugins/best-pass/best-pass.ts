@@ -247,7 +247,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
         continue;
       }
       seen.add(satId);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, sensorId ? { satId, sensorId } : { satId });
+      this.scope_.reportAction(sensorId ? { satId, sensorId } : { satId });
     }
   }
 

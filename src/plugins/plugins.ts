@@ -12,7 +12,7 @@ import {
   t7e,
   toast,
 } from '@keeptrack/plugin-api';
-import { checkDeclaredPluginApi, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@keeptrack/plugin-api/internal';
+import { checkDeclaredPluginApi, HostEventBus, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
@@ -238,7 +238,7 @@ export class PluginManager {
       }
 
       // Load any settings from local storage after all plugins are loaded
-      EventBus.getInstance().emit(EventBusEvent.loadSettings);
+      HostEventBus.getInstance().emit(EventBusEvent.loadSettings);
 
       EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
         this.uiManagerFinal_();

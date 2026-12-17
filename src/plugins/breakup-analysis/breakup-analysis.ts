@@ -362,7 +362,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     // Achievement signal: a historical breakup event was opened; satId is the parent when it is in the catalog
     const parentId = getCatalog().sccNum2Id(event.parentNoradId.toString());
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
+    this.scope_.reportAction({ ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
   }
 
   /** Swap the menu from the event list to the (already rendered) detail view. */

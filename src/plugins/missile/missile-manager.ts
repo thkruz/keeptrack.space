@@ -1,10 +1,10 @@
+import { HostEventBus } from '@keeptrack/plugin-api/internal';
 /* eslint-disable max-params */
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
 import {
   DetailedSensor,
-  EventBus,
   EventBusEvent,
   getCatalog,
   getSensors,
@@ -305,7 +305,7 @@ export const MassRaidPre = async (time: number, simFile: string) => {
   keepTrackApi.getUiManager().toast(t7e('plugins.MissileSimulatorPlugin.msgs.massRaidLoaded'), ToastMsgType.normal);
   updateSearchSettings({ searchLimit: Math.max(settingsManager.searchLimit, settingsManager.maxMissiles) });
   // The settings menu re-renders its sections, so the raised search limit shows there.
-  EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+  HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
 
   isMassRaidLoaded = true;
 

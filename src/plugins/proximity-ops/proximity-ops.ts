@@ -805,7 +805,7 @@ export class ProximityOps extends KeepTrackPlugin {
     }
 
     // Achievement signal: RPO search completed; the subject is the primary (none for all-vs-all searches)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, this.lastSearchPrimaryId_ === null ? undefined : { satId: this.lastSearchPrimaryId_ });
+    this.scope_.reportAction(this.lastSearchPrimaryId_ === null ? undefined : { satId: this.lastSearchPrimaryId_ });
 
     // Keep the results panel open on completion so the count / empty-state shows.
     if (!this.isSideMenuSettingsOpen) {

@@ -27,6 +27,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { countryCodeList, countryNameList, getCountryDisplayName } from '@keeptrack/plugin-api/catalog';
+import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import { OrbitPreview } from '@keeptrack/plugin-api/rendering';
 import addSatellitePnng from '@public/img/icons/add-satellite.png';
 import { saveAs } from 'file-saver';
@@ -733,7 +734,7 @@ export class CreateSat extends KeepTrackPlugin {
 
     if (created > 0) {
       keepTrackApi.getUiManager().doSearch(prefix);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat');
+      HostEventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat');
     }
     keepTrackApi.getUiManager().toast(
       t7e('plugins.CreateSat.walker.created' as T7eKey)
@@ -1340,7 +1341,7 @@ export class CreateSat extends KeepTrackPlugin {
     const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
 
     keepTrackApi.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
+    HostEventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
   }
 
   /**

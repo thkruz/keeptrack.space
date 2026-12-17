@@ -1,3 +1,4 @@
+import { HostEventBus } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -808,7 +809,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       watchlistElement.innerHTML = watchlistListHTML;
     }
 
-    EventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
+    HostEventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
 
     const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
 
@@ -953,7 +954,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       this.updateWatchlist();
       WatchlistStore.getInstance().emitAdded();
       if (!isDuplicate) {
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+        this.scope_.reportAction({ satId: id });
       }
     }
   }

@@ -691,7 +691,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id, sensorId });
+    this.scope_.reportAction({ satId: sat.id, sensorId });
   }
 
   /** Name the object and the sensor above the table, e.g. "ISS (ZARYA) from Maui". */

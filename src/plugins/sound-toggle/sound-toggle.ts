@@ -56,7 +56,7 @@ export class SoundToggle extends KeepTrackPlugin {
     }
 
     soundManager.toggleMute();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onMuteChanged_(isMuted: boolean): void {

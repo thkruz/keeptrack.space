@@ -350,6 +350,83 @@ satellite swath) use the graphics commands in `@keeptrack/plugin-api/internal` (
 setters return `false`, queries return neutral values and actions do nothing. They are not part of the public
 contract.
 
+## Web workers
+
+A plugin that needs a worker starts one it owns with `startPluginWorker(scope, script, options?)` from
+`@keeptrack/plugin-api`. The worker belongs to the plugin's `PluginScope`: it is terminated when the plugin is
+destroyed, whatever else happens, and the disposal audit counts the call as a scoped release. The handle posts typed
+messages and hands out listeners that return a `Disposable`.
+
+```ts
+// src/plugins/my-plugin/my-plugin.ts (main thread)
+import { KeepTrackPlugin, type PluginWorker, startPluginWorker } from '@keeptrack/plugin-api';
+
+type ToWorker = { runId: number; values: Float64Array };
+type FromWorker = { runId: number; total: number };
+
+export class MyPlugin extends KeepTrackPlugin {
+  readonly id = 'MyPlugin';
+  dependencies_ = [];
+  private worker_: PluginWorker<ToWorker, FromWorker> | null = null;
+
+  private sum_(values: Float64Array): void {
+    // Start lazily, on first use. The scope terminates the worker when the plugin is destroyed.
+    this.worker_ ??= startPluginWorker<ToWorker, FromWorker>(this.scope_, 'js/myPluginWorker.js');
+    const off = this.worker_.onMessage((msg) => {
+      off.dispose();
+      this.showTotal_(msg.total);
+    });
+
+    this.worker_.onError((err) => this.showError_(err.message));
+    // The buffer is transferred, not copied. post() returns false once the worker is terminated.
+    this.worker_.post({ runId: 1, values }, [values.buffer]);
+  }
+
+  private showTotal_(total: number): void { /* ... */ }
+  private showError_(message: string): void { /* ... */ }
+}
+```
+
+```ts
+// src/plugins/my-plugin/my-plugin.worker.ts (worker thread)
+onmessage = (e: MessageEvent<{ runId: number; values: Float64Array }>) => {
+  const total = e.data.values.reduce((a, b) => a + b, 0);
+
+  postMessage({ runId: e.data.runId, total });
+};
+postMessage('ready'); // Optional handshake: the handle consumes it and sets isReady.
+```
+
+| Member | Behaviour |
+| --- | --- |
+| `startPluginWorker<TIn, TOut>(scope, script, options?)` | Returns a frozen `PluginWorker<TIn, TOut>`. `options.type` is `'classic'` (default) or `'module'`. `options.readySignal` (default `true`) consumes a `'ready'` message and sets `isReady`; with `false` the worker counts as ready at once and `'ready'` is passed to listeners |
+| `post(message, transfer?)` | Posts with optional transferables. Returns `false` after `terminate()` |
+| `onMessage(listener)`, `onError(listener)` | Return a `Disposable` that unsubscribes. `onError` receives a frozen `PluginWorkerError` (`message`, `filename`, `lineno`, `colno`) for script errors and for messages that cannot be deserialised. Errors are also reported to the app's error log |
+| `isReady`, `isTerminated` | Read-only state |
+| `terminate()`, `dispose()` | Idempotent. Terminate the worker and drop every listener |
+| `isPluginWorkerAvailable()` | `false` when the environment has no `Worker` (Node unit tests, some embeds) |
+
+Validation and availability:
+
+- `script` must be a non-empty relative path without a `..` segment, a same-origin URL or a `blob:` URL. Anything
+  else, a missing scope or a bad `options.type`, throws `TypeError`. Cross-origin scripts are refused.
+- A relative path is resolved against the app (`./js/name.js`) and gets the app's version and cache-bust query.
+- `PluginApiUnavailableError` is thrown when there is no `Worker` constructor or the scope is already disposed.
+  Check `isPluginWorkerAvailable()` first when a plugin can run without its worker.
+- When the app runs the WebAssembly SGP4 backend, the handle sends the same backend handshake the app's own workers
+  get; worker code answers it with `handleSgp4WasmBackendMsg` from `@keeptrack/plugin-api/worker`.
+
+Bundling the worker script. First-party plugins ship their workers as webpack entries emitted to `js/<name>Worker.js`
+and pass that path. A community plugin cannot add an entry to the app build, so it bundles its worker itself and
+either serves the file from the same origin as the app (a relative path or same-origin URL) or builds the code into a
+`Blob` and passes `URL.createObjectURL(blob)`. A worker on another origin is not supported: browsers block it, and
+`startPluginWorker` refuses it up front. Worker code may import the pure helpers in `@keeptrack/plugin-api/worker`
+(pass finding, TCA search, `DetailedSensor`) when the plugin's bundler includes them.
+
+`@keeptrack/plugin-api/analysis` also exports the message protocols of the analysis workers the app ships (az-range
+heatmap, best pass, close objects, debris screening and FOV prediction: the `*MsgType` and `*OutMsgType` enums and
+their message types). A plugin can start one of those scripts with `startPluginWorker` and speak its protocol.
+
 ## Versioning
 
 `PLUGIN_API_VERSION` is semver (currently `2.0.0`), separate from the app version. Version 2.0.0 is the first release of this

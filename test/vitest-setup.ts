@@ -105,14 +105,17 @@ global.fetch = vi.fn(() =>
 ) as unknown as typeof fetch;
 
 // Mock Worker for web worker tests
-global.Worker = vi.fn().mockImplementation(() => ({
-  postMessage: vi.fn(),
-  terminate: vi.fn(),
-  addEventListener: vi.fn(),
-  removeEventListener: vi.fn(),
-  onmessage: null,
-  onerror: null,
-})) as unknown as typeof Worker;
+// A function implementation so `new Worker(...)` constructs (the public worker host calls it).
+global.Worker = vi.fn().mockImplementation(function MockWorker() {
+  return {
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    onmessage: null,
+    onerror: null,
+  };
+}) as unknown as typeof Worker;
 
 /*
  * global.document.canvas = new HTMLCanvasElement(1920, 1080);

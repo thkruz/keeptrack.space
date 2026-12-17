@@ -602,3 +602,5 @@ export * from './time';
 export * from './time-commands';
 /** Plugin API 2.0 drawer, held-key, legend and UI service views and commands (v14). */
 export * from './ui';
+/** Plugin API 2.0 worker host: start a plugin-owned Web Worker tied to the plugin scope, post and receive typed messages. */
+export * from './worker-host';

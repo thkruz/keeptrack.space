@@ -1,14 +1,18 @@
+import { FeatureProviders as HostFeatureProviders } from '@app/engine/core/feature-providers';
+import { FocusTarget as HostFocusTarget } from '@app/engine/core/focus-target';
+import { KeyboardShortcutRegistry as HostKeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { FeatureProviders, FocusTarget, KeyboardShortcutRegistry } from '@keeptrack/plugin-api';
 import * as internal from '@keeptrack/plugin-api/internal';
 
 describe('administrative statics are not on the public entry', () => {
-  it('KeyboardShortcutRegistry has no clear or unregisterPlugin; the real class is on /internal', () => {
+  it('KeyboardShortcutRegistry has no clear or unregisterPlugin; the app class has them', () => {
     const view = KeyboardShortcutRegistry as unknown as Record<string, unknown>;
 
     expect(view.clear).toBeUndefined();
     expect(view.unregisterPlugin).toBeUndefined();
     expect(typeof view.register).toBe('function');
-    expect(typeof internal.KeyboardShortcutRegistry.clear).toBe('function');
+    expect(typeof HostKeyboardShortcutRegistry.clear).toBe('function');
+    expect('KeyboardShortcutRegistry' in internal).toBe(false);
     expect(Object.isFrozen(KeyboardShortcutRegistry)).toBe(true);
   });
 
@@ -17,7 +21,7 @@ describe('administrative statics are not on the public entry', () => {
 
     for (const name of ['clear', 'snapshot', 'release', 'restore']) {
       expect(view[name]).toBeUndefined();
-      expect(typeof (internal.FeatureProviders as unknown as Record<string, unknown>)[name]).toBe('function');
+      expect(typeof (HostFeatureProviders as unknown as Record<string, unknown>)[name]).toBe('function');
     }
     expect(() => FeatureProviders.setNightToggle(null as never)).toThrow(TypeError);
     expect(Object.isFrozen(FeatureProviders)).toBe(true);
@@ -30,8 +34,8 @@ describe('administrative statics are not on the public entry', () => {
       expect(view[name]).toBeUndefined();
     }
     expect(typeof view.requestSelect).toBe('function');
-    expect(view.primaryId).toBe(internal.FocusTarget.getInstance().primaryId);
-    expect(typeof internal.FocusTarget.getInstance().setPrimaryId).toBe('function');
+    expect(view.primaryId).toBe(HostFocusTarget.getInstance().primaryId);
+    expect(typeof HostFocusTarget.getInstance().setPrimaryId).toBe('function');
   });
 });
 

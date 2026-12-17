@@ -20,9 +20,10 @@ const {
 } = publicApi;
 
 describe('raw managers are first-party only', () => {
-  it.each(['CatalogManager', 'SensorManager', 'GroupsManager', 'InputManager', 'UrlManager'])('%s is not on the public entry but is on /internal', (name) => {
+  // Plugins read managers through the catalog, sensor, group and input views; the classes themselves are on neither entry.
+  it.each(['CatalogManager', 'SensorManager', 'GroupsManager', 'InputManager', 'UrlManager'])('%s is on neither entry', (name) => {
     expect(name in publicApi).toBe(false);
-    expect(name in internalApi).toBe(true);
+    expect(name in internalApi).toBe(false);
   });
 
   // Plugins start their own workers with startPluginWorker, and the app starts the help panel (Plugin API 2.0).

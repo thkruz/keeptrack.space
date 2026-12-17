@@ -20,12 +20,8 @@
  * @packageDocumentation
  */
 
-export { CatalogManager } from '@app/app/data/catalog-manager';
-export { GroupsManager } from '@app/app/data/groups-manager';
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
-export { UrlManager } from '@app/app/input/url-manager';
-export { SensorManager } from '@app/app/sensors/sensorManager';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 export { SatSelection } from '@app/app/ui/sat-selection';
@@ -36,9 +32,6 @@ export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
  * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
  */
-export { FeatureProviders } from '@app/engine/core/feature-providers';
-export { FocusTarget } from '@app/engine/core/focus-target';
-export { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 /** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
@@ -46,7 +39,6 @@ export { ServiceLocator } from '@app/engine/core/service-locator';
 export { ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 export { toAccountUserInfo } from '@app/engine/events/account-user';
 export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
-export { InputManager } from '@app/engine/input/input-manager';
 export { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /**

@@ -334,6 +334,10 @@ export function checkInternalUses(file, uses, allow) {
  * `ex` comes from loadExceptions.
  */
 export function classify(file, spec, ex) {
+  // The test kit builds first-party instances for tests: plugin source (walk skips test files) never imports it.
+  if (spec === '@keeptrack/plugin-api/testing' && !ex.paths.some((p) => p.re.test(file))) {
+    return { status: 'violation', reason: 'testing-kit-outside-tests' };
+  }
   if (FACADE.test(spec) || spec === 'ootk') {
     return { status: 'ok', reason: 'facade' };
   }

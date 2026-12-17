@@ -26,7 +26,6 @@ describe('check-plugin-api-boundary classify', () => {
   it('allows the facade, its subpaths and ootk', () => {
     expect(status(oss, '@keeptrack/plugin-api')).toBe('ok');
     expect(status(oss, '@keeptrack/plugin-api/catalog')).toBe('ok');
-    expect(status(oss, '@keeptrack/plugin-api/testing')).toBe('ok');
     expect(status(oss, 'ootk')).toBe('ok');
   });
 
@@ -429,4 +428,14 @@ describe('check-plugin-api-boundary manager implementations (Plugin API 2.0)', (
     expect(findAppGlobalUses('const k = top?.keepTrack;\n')).toEqual([1]);
     expect(findAppGlobalUses('// window.keepTrack in a comment\nconst a = { keepTrack: 1 };\n')).toEqual([]);
   });
+});
+
+describe('check-plugin-api-boundary test kit (community and first-party plugin source)', () => {
+  it('refuses the testing subpath in plugin source that is not a test file, community code included', () => {
+    for (const file of ['src/plugins-external/my-plugin/index.ts', 'src/plugins/vcr/vcr.ts', 'src/plugins-pro/stars/stars-plugin.ts']) {
+      expect(classify(file, '@keeptrack/plugin-api/testing', ex)).toEqual({ status: 'violation', reason: 'testing-kit-outside-tests' });
+    }
+    expect(classify('src/plugins/vcr/vcr.ts', '@keeptrack/plugin-api', ex).status).toBe('ok');
+  });
+
 });

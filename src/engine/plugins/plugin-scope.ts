@@ -2,6 +2,15 @@ import { type Disposable, DisposableStore, NOOP_DISPOSABLE, toDisposable } from 
 import { type EngineEventMap, EventBus } from '../events/event-bus';
 import type { EventBusEvent } from '../events/event-bus-events';
 
+type CapabilityRegistrar = (registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object) => () => void;
+
+let capabilityRegistrar_: CapabilityRegistrar | null = null;
+
+/** Called once by the capability registry (app side) so the engine scope can register without importing app code. */
+export const installCapabilityRegistrar = (registrar: CapabilityRegistrar): void => {
+  capabilityRegistrar_ = registrar;
+};
+
 /**
  * A plugin's disposal scope: everything registered through it is released when the plugin is destroyed
  * (`KeepTrackPlugin.destroy()`), or earlier when the returned handle is disposed. Reach it as `this.scope_` inside a
@@ -21,7 +30,11 @@ import type { EventBusEvent } from '../events/event-bus-events';
 export class PluginScope implements Disposable {
   private readonly store_ = new DisposableStore();
 
-  constructor(readonly ownerId: string) {}
+  /** `isCommunity` is decided by the host before the plugin class is constructed; plugin code cannot change it. */
+  constructor(
+    readonly ownerId: string,
+    readonly isCommunity = false
+  ) {}
 
   /** True once the scope (its plugin) was destroyed. Anything added afterwards is released at once. */
   get isDisposed(): boolean {
@@ -38,6 +51,25 @@ export class PluginScope implements Disposable {
   track(release: () => void): Disposable;
   track(item: Disposable | (() => void)): Disposable {
     return this.store_.add(typeof item === 'function' ? toDisposable(item) : item);
+  }
+
+  /**
+   * Offers a narrow, frozen object to other plugins under `key`. The owner is this plugin: there is no owner argument.
+   * A first-party plugin registers only the keys the capability key table declares for it; a community plugin registers
+   * only keys that start with its own id and a slash (`my-plugin/stats`). A second registration of a key throws. The
+   * provider is deep-frozen; once this plugin is destroyed it is withdrawn and a reference a consumer kept throws
+   * `PluginApiUnavailableError`. Released with the scope.
+   */
+  provideCapability(key: string, provider: object): Disposable {
+    if (this.store_.isDisposed) {
+      return NOOP_DISPOSABLE;
+    }
+
+    if (!capabilityRegistrar_) {
+      throw new Error('The capability registry is not installed');
+    }
+
+    return this.track(capabilityRegistrar_(this, this.ownerId, this.isCommunity, key, provider));
   }
 
   /** `EventBus.on`, released with the scope. */

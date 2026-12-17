@@ -2,17 +2,27 @@
  * Plugin capabilities (Plugin API 2.0): the one way a plugin offers a narrow, frozen object to other plugins.
  *
  * A capability is a typed key plus a provider object. The owning plugin registers the provider with
- * {@link provideCapability}; consumers read it with {@link getCapability} or {@link getCapabilityEntries}. A consumer never
- * receives the plugin instance. Providers are frozen, so a consumer cannot replace a member. When the owner is not loaded
- * (disabled, failed to load or destroyed) its providers are absent: `getCapability` returns `undefined` and
- * `getCapabilityEntries` omits them. Look a capability up at use time and do not cache it.
+ * `scope_.provideCapability`; consumers read it with {@link getCapability} or {@link getCapabilityEntries}. A consumer never
+ * receives the plugin instance. Providers are deep-frozen at registration, so a consumer cannot replace a member. When the
+ * owner is not loaded (disabled, failed to load or destroyed) its providers are absent: `getCapability` returns
+ * `undefined` and `getCapabilityEntries` omits them, and a reference a consumer kept becomes inert: every call or read
+ * throws {@link PluginApiUnavailableError}. Look a capability up at use time and do not cache it.
+ *
+ * Registration goes through the plugin's own scope (`this.scope_.provideCapability(key, provider)`), so the owner is the
+ * registering plugin, never a string the caller chooses. Host keys are declared once in `capability-keys.ts`; a community
+ * plugin registers only keys under its own id, such as `my-plugin/stats`.
  *
  * Some capabilities are derived by the host from what a plugin already declares (a bottom icon, status-bar items,
  * settings sections, command-palette commands, scenario state), so those plugins publish nothing themselves.
  */
+
+import type { Disposable } from '@app/engine/core/disposable';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { ICommandPaletteCommand, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
+import { installCapabilityRegistrar } from '@app/engine/plugins/plugin-scope';
+import { assertMayProvide, type CommunityCapabilityKey } from './capability-keys';
+import { PluginApiUnavailableError } from './catalog-commands';
 
 /** The bottom-icon menu of a plugin that has one. Derived by the host. */
 export interface MenuCapability {
@@ -66,12 +76,13 @@ export interface ScenarioStateCapability {
   restore(state: object, warnings: string[]): void;
 }
 
-/** The account plugin's read-only view and its one command. */
+/**
+ * The account plugin's public view: whether a user is signed in, and the command that opens the login dialog. Identity
+ * (id, name, organisation, email) and the API key are never on this view; first-party consumers read the identity through
+ * `/internal`.
+ */
 export interface AccountCapability {
   readonly isSignedIn: boolean;
-  readonly userId: string | undefined;
-  readonly userName: string | undefined;
-  readonly userOrganisation: string | undefined;
   /** Opens the login dialog. */
   openLogin(): void;
 }
@@ -184,7 +195,7 @@ export interface WorkspaceCapability {
   restoreWorkspace(workspace: object): string[];
 }
 
-/** Plugin capability keys. Plugins and tests may add keys by declaration merging. */
+/** Host capability keys. Each key is declared once in `capability-keys.ts` with the plugin ids that may provide it. */
 export interface PluginCapabilityMap {
   menu: MenuCapability;
   statusBarItems: StatusBarItemsCapability;
@@ -220,20 +231,99 @@ export interface CapabilityEntry<K extends PluginCapabilityKey> {
 
 type Derive_<K extends PluginCapabilityKey> = (plugin: KeepTrackPlugin) => PluginCapabilityMap[K] | undefined;
 
-const explicit_ = new Map<string, { ownerId: string; provider: object }[]>();
+const explicit_ = new Map<string, { ownerId: string; provider: object; registrant?: object }[]>();
 const derivers_ = new Map<string, Derive_<PluginCapabilityKey>>();
 const derived_ = new Map<string, WeakMap<KeepTrackPlugin, object | null>>();
 
-/**
- * Registers `provider` under `key` for the plugin `ownerId`. The provider object is frozen. Returns a function that
- * removes it. The provider is visible only while a plugin with `ownerId` is loaded.
- */
-export function provideCapability<K extends PluginCapabilityKey>(ownerId: string, key: K, provider: PluginCapabilityMap[K]): () => void {
-  if (!ownerId || typeof provider !== 'object' || provider === null) {
-    throw new TypeError('provideCapability needs an owner id and a provider object');
+/** Freezes plain objects and arrays all the way down; functions and class instances are left as they are. */
+const deepFreeze_ = <T>(value: T, seen = new WeakSet<object>()): T => {
+  if (value === null || typeof value !== 'object' || seen.has(value)) {
+    return value;
   }
-  const entry = { ownerId, provider: Object.freeze(provider) as object };
+  seen.add(value);
+  const proto = Object.getPrototypeOf(value) as object | null;
+
+  if (proto !== Object.prototype && proto !== null && !Array.isArray(value)) {
+    return value;
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+
+    if (descriptor && 'value' in descriptor) {
+      deepFreeze_(descriptor.value, seen);
+    }
+  }
+
+  return Object.freeze(value);
+};
+
+const isOwnerLive_ = (ownerId: string): boolean => {
+  const owner = PluginRegistry.getPluginById(ownerId);
+
+  return !!owner && !owner.isDestroyed;
+};
+
+/**
+ * Wraps a provider so every call and read first checks that the owner is still loaded. A consumer that kept the object
+ * after the owner was destroyed gets {@link PluginApiUnavailableError} instead of a call into a dead instance, and the
+ * wrapper does not keep the provider's closure reachable once the registry drops it.
+ */
+const sealProvider_ = (ownerId: string, key: string, provider: object): object => {
+  deepFreeze_(provider);
+  const assertLive = (): void => {
+    if (!isOwnerLive_(ownerId)) {
+      throw new PluginApiUnavailableError(`Capability '${key}' is no longer available: ${ownerId} is not loaded.`);
+    }
+  };
+  const sealed = Object.create(null) as Record<PropertyKey, unknown>;
+
+  for (const name of Reflect.ownKeys(provider)) {
+    const descriptor = Object.getOwnPropertyDescriptor(provider, name) as PropertyDescriptor;
+    const member = 'value' in descriptor ? descriptor.value : undefined;
+
+    if (typeof member === 'function') {
+      Object.defineProperty(sealed, name, {
+        enumerable: true,
+        value: (...args: unknown[]): unknown => {
+          assertLive();
+
+          return Reflect.apply(member as (...a: unknown[]) => unknown, provider, args);
+        },
+      });
+    } else {
+      Object.defineProperty(sealed, name, {
+        enumerable: true,
+        get: (): unknown => {
+          assertLive();
+
+          return Reflect.get(provider, name, provider);
+        },
+      });
+    }
+  }
+
+  return Object.freeze(sealed);
+};
+
+/**
+ * Host registration, used by `PluginScope.provideCapability` (the owner is the scope's verified plugin id). Applies the
+ * key table: a first-party key only by its declared plugin, one registration per key and owner, community keys only
+ * under the community plugin's own id. Returns a function that removes the provider.
+ */
+export function registerCapability(registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object): () => void {
+  if (!ownerId || typeof provider !== 'object' || provider === null) {
+    throw new TypeError('provideCapability needs an owner and a provider object');
+  }
+  assertMayProvide(key, ownerId, isCommunity);
+  if ((explicit_.get(key) ?? []).some((e) => e.registrant === registrant)) {
+    throw new Error(`Capability '${key}' is already registered by ${ownerId}.`);
+  }
+  if (isCommunity && (explicit_.get(key) ?? []).some((e) => e.ownerId === ownerId)) {
+    throw new Error(`Capability '${key}' is already registered by ${ownerId}.`);
+  }
+  // A new instance of the same plugin (a reload) supersedes the one it replaces; a different plugin never gets here.
   const list = (explicit_.get(key) ?? []).filter((e) => e.ownerId !== ownerId);
+  const entry = { ownerId, registrant, provider: sealProvider_(ownerId, key, provider) };
 
   list.push(entry);
   explicit_.set(key, list);
@@ -247,6 +337,35 @@ export function provideCapability<K extends PluginCapabilityKey>(ownerId: string
     }
   };
 }
+
+/**
+ * Test helper (`@keeptrack/plugin-api/testing`): registers a provider for a fake owner without the key table. Real code
+ * registers through `this.scope_.provideCapability`.
+ */
+export function provideCapabilityForTest<K extends PluginCapabilityKey>(ownerId: string, key: K, provider: PluginCapabilityMap[K]): () => void {
+  if (!ownerId || typeof provider !== 'object' || provider === null) {
+    throw new TypeError('provideCapability needs an owner and a provider object');
+  }
+  const list = explicit_.get(key) ?? [];
+  const entry = { ownerId, provider: sealProvider_(ownerId, key, provider) };
+
+  explicit_.set(
+    key,
+    list.filter((e) => e.ownerId !== ownerId)
+  );
+  explicit_.get(key)!.push(entry);
+
+  return () => {
+    const current = explicit_.get(key);
+    const index = current?.indexOf(entry) ?? -1;
+
+    if (current && index >= 0) {
+      current.splice(index, 1);
+    }
+  };
+}
+
+export type { CommunityCapabilityKey };
 
 /** Host-only: derive a capability from what loaded plugins already declare. */
 export function defineDerivedCapability<K extends PluginCapabilityKey>(key: K, derive: Derive_<K>): void {
@@ -283,7 +402,7 @@ export function getCapabilityEntries<K extends PluginCapabilityKey>(key: K): rea
     }
   }
   for (const entry of explicit_.get(key) ?? []) {
-    if (PluginRegistry.getPluginById(entry.ownerId)) {
+    if (isOwnerLive_(entry.ownerId)) {
       result.push(Object.freeze({ ownerId: entry.ownerId, provider: entry.provider }) as CapabilityEntry<K>);
     }
   }
@@ -431,3 +550,12 @@ defineDerivedCapability('scenarioState', (plugin) => {
     restore: (state, warnings) => source.restoreScenario!(state, warnings),
   };
 });
+
+declare module '../engine/plugins/plugin-scope' {
+  interface PluginScope {
+    provideCapability<K extends PluginCapabilityKey>(key: K, provider: PluginCapabilityMap[K]): Disposable;
+    provideCapability(key: CommunityCapabilityKey, provider: object): Disposable;
+  }
+}
+
+installCapabilityRegistrar(registerCapability);

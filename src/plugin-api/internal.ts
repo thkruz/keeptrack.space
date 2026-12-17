@@ -55,7 +55,7 @@ export { type EnforceLoginGatesOptions, enforceLoginGates, enforceLoginGatesAfte
  * the enforcement; they ask `plugin.isGateOpen()` and `KeepTrackPlugin.requestSignIn()`.
  */
 export { hasLoginGateToken, installLoginGateHost, type LoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
-export { markCommunityPlugin } from '@app/engine/plugins/plugin-access';
+export { isPluginLoginRequired, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@app/engine/plugins/plugin-access';
 /** First-party plugin ids and their types for `requirePlugin_` / `optionalPlugin_`; see the augmentation note on the interface. Not public. */
 export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
@@ -67,8 +67,9 @@ export { type AnalyticsSink, setAnalyticsSink } from '@app/engine/utils/analytic
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';
-/** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
 export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
+/** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
+export { type AccountIdentity, getAccountIdentity, setAccountIdentityReader } from './account-identity';
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { defineDerivedCapability, resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */

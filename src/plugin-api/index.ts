@@ -457,7 +457,6 @@ export {
   type PersonaCapability,
   type PluginCapabilityKey,
   type PluginCapabilityMap,
-  provideCapability,
   type SavedSearchesCapability,
   type ScenarioStateCapability,
   type SelectionCapability,

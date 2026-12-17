@@ -56,7 +56,6 @@ import {
   MAX_STALE_GP_HOURS,
   MenuMode,
   MIN_STALE_GP_HOURS,
-  provideCapability,
   type RmbMenuContext,
   runSearch,
   SatLabelMode,
@@ -95,7 +94,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
   readonly id = 'WatchlistPlugin';
   /** Offers the `watchlist` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly watchlistCapability_ = provideCapability(this.id, 'watchlist', {
+  protected readonly watchlistCapability_ = this.scope_.provideCapability('watchlist', {
     addSat: (id: number) => this.addSat(id),
   });
 

@@ -106,3 +106,11 @@ export const setSelectedSatForTest = (id: number): void => {
 export const emitHostEventForTest = <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): void => {
   HostEventBus.getInstance().emit(event, ...args);
 };
+
+/** Test-only: put a real plugin instance behind (or release it from) the login gate, as the host does for a gated manifest entry. */
+export { setPluginLoginRequired as setLoginRequiredForTest } from '@app/engine/plugins/plugin-access';
+/**
+ * Test-only: register a capability provider for a stand-in owner, without the key table and the owner-from-scope rule that
+ * real registration (`this.scope_.provideCapability`) enforces. Returns a function that removes it.
+ */
+export { provideCapabilityForTest } from './capabilities';

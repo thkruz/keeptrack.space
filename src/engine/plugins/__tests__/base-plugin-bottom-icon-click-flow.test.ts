@@ -9,6 +9,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IconPlacement } from '@app/engine/plugins/core/plugin-capabilities';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { OfflineIconBehavior } from '@app/settings/core-settings';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,12 @@ const makeBare = (extra: Record<string, unknown> = {}): AnyPlugin => {
 
   plugin.id = 'ClickFlow';
   plugin.bottomIconElementName = 'click-flow-icon';
-  Object.assign(plugin, extra);
+  const { isLoginRequired, ...rest } = extra;
+
+  Object.assign(plugin, rest);
+  if (isLoginRequired) {
+    setLoginRequiredForTest(plugin, true);
+  }
 
   return plugin;
 };

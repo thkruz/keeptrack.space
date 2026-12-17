@@ -5,7 +5,6 @@ import {
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
-  provideCapability,
   saveSettings,
   settingsManager,
   t7e,
@@ -40,8 +39,7 @@ declare module '@keeptrack/plugin-api/internal' {
 export class ThemeSwitcher extends KeepTrackPlugin {
   readonly id = 'ThemeSwitcher';
   /** Offers the `theme` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly themeCapability_ = provideCapability(
-    this.id,
+  protected readonly themeCapability_ = this.scope_.provideCapability(
     'theme',
     ((p) => ({
       get theme(): string {

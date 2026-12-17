@@ -136,7 +136,7 @@ describe('CustomSensorPlugin.showFovLayerForLimitedSensor_', () => {
   it('turns the Sensor FOV layer on for a narrow az/el window', async () => {
     const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
     const fov = { id: 'SensorFov', bottomIconElementName: 'sensor-fov-icon', isIconDisabled: false, isMenuButtonActive: false, enableFovView: vi.fn() };
-    const { provideCapability } = await import('@keeptrack/plugin-api');
+    const { provideCapabilityForTest: provideCapability } = await import('@keeptrack/plugin-api/testing');
 
     PluginRegistry.unregisterAllPlugins();
     PluginRegistry.addPlugin(fov as never);

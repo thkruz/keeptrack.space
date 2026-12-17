@@ -17,7 +17,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  provideCapability,
   SatSelection,
   type SetScreeningCapability,
   setSearchBoxSize,
@@ -87,8 +86,7 @@ export interface DebrisScreeningRun {
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
   /** Offers the `setScreening` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly setScreeningCapability_ = provideCapability(
-    this.id,
+  protected readonly setScreeningCapability_ = this.scope_.provideCapability(
     'setScreening',
     ((p) => ({
       get setScreening() {

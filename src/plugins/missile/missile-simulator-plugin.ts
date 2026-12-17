@@ -14,7 +14,6 @@ import {
   keepTrackApi,
   type MaterialSelectItem,
   MenuMode,
-  provideCapability,
   setMaterialSelectItems,
   settingsManager,
   showLoading,
@@ -75,7 +74,7 @@ const DEFAULT_WARHEADS = 3;
 export class MissileSimulatorPlugin extends KeepTrackPlugin {
   readonly id = 'MissileSimulatorPlugin';
   /** Offers the `missiles` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly missilesCapability_ = provideCapability(this.id, 'missiles', {
+  protected readonly missilesCapability_ = this.scope_.provideCapability('missiles', {
     captureMissiles: () => this.captureMissiles(),
     restoreMissiles: (saved: readonly object[]) => this.restoreMissiles(saved as readonly SavedMissile[]),
   });

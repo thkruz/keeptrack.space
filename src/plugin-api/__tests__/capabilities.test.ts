@@ -1,6 +1,7 @@
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { getCapability, getCapabilityEntries, provideCapability } from '@keeptrack/plugin-api';
+import { getCapability, getCapabilityEntries } from '@keeptrack/plugin-api';
 import { resetCapabilitiesForTest } from '@keeptrack/plugin-api/internal';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 const load = (fake: Record<string, unknown>): void => {
@@ -40,7 +41,7 @@ describe('plugin capabilities', () => {
     }).toThrow(TypeError);
   });
 
-  it('lets a second registration by the same owner replace the first, and keeps other owners', () => {
+  it('keeps other owners when a stand-in owner is registered again (test helper only; real registration rejects a second one)', () => {
     const first = vi.fn();
     const second = vi.fn();
 

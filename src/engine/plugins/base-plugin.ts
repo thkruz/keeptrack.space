@@ -32,7 +32,7 @@ import { ContextMenuComponent } from './components/context-menu/context-menu-com
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
 import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
-import { isCommunityPlugin } from './plugin-access';
+import { isCommunityPlugin, isPluginLoginRequired } from './plugin-access';
 import type { PluginApiMap, PluginId } from './plugin-api-map';
 import { PluginScope } from './plugin-scope';
 
@@ -371,10 +371,12 @@ export abstract class KeepTrackPlugin {
   // ============================================================================
 
   /**
-   * Whether this plugin requires login to use.
-   * Set by PluginManager when loading a gated pro plugin.
+   * Whether this plugin requires login to use. Read-only: the host decides when it loads a gated first-party plugin
+   * (the manifest descriptor); plugin code cannot write it, and the gate itself reads the host record, not this member.
    */
-  isLoginRequired = false;
+  get isLoginRequired(): boolean {
+    return isPluginLoginRequired(this);
+  }
 
   /** Asks the host to show the sign-in modal. Does nothing when the build has no account plugin. */
   static requestSignIn(): void {
@@ -396,7 +398,7 @@ export abstract class KeepTrackPlugin {
 
   /** Gate check. Subclasses may add conditions and call `super`; callers outside the class use {@link isGateOpen}. */
   protected isLoginGateValid_(): boolean {
-    if (!this.isLoginRequired) {
+    if (!isPluginLoginRequired(this)) {
       return true;
     }
 
@@ -465,7 +467,7 @@ export abstract class KeepTrackPlugin {
    * other handle registered through it are released when the plugin is destroyed. Created on first use.
    */
   protected get scope_(): PluginScope {
-    this.scope__ ??= new PluginScope(this.id);
+    this.scope__ ??= new PluginScope(this.id, isCommunityPlugin(this));
 
     return this.scope__;
   }
@@ -820,8 +822,8 @@ export abstract class KeepTrackPlugin {
     this.keyboardComponent_ = new KeyboardComponent(
       this.id,
       shortcuts,
-      this.isLoginRequired ? () => this.isGateOpen() : undefined,
-      this.isLoginRequired
+      isPluginLoginRequired(this) ? () => this.isGateOpen() : undefined,
+      isPluginLoginRequired(this)
         ? () => {
             errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
             this.shakeBottomIcon();
@@ -1457,7 +1459,7 @@ export abstract class KeepTrackPlugin {
       if (isDisabled) {
         button.classList.add('bmenu-item-disabled');
       }
-      if (this.isLoginRequired) {
+      if (isPluginLoginRequired(this)) {
         button.dataset.proGated = '';
         if (!settingsManager.isDisableLoginGate) {
           button.classList.add('bmenu-item-pro');
@@ -1518,7 +1520,7 @@ export abstract class KeepTrackPlugin {
     if (isDisabled) {
       item.classList.add('bmenu-item-disabled');
     }
-    if (this.isLoginRequired) {
+    if (isPluginLoginRequired(this)) {
       item.dataset.proGated = '';
       if (!settingsManager.isDisableLoginGate) {
         item.classList.add('bmenu-item-pro');
@@ -1971,7 +1973,7 @@ export abstract class KeepTrackPlugin {
    */
   private activateFromBottomIconClick_(): boolean {
     // Check login gate before any other activation logic
-    if (this.isLoginRequired && !this.isGateOpen()) {
+    if (isPluginLoginRequired(this) && !this.isGateOpen()) {
       this.rejectLoginGate_();
 
       return false;

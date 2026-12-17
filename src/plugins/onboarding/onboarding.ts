@@ -16,7 +16,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  provideCapability,
   setDrawerDefaultOpenGroups,
   settingsManager,
   ToastMsgType,
@@ -61,7 +60,7 @@ const PERSONAS: OnboardingPersona[] = ['explorer', 'student', 'operator', 'devel
 export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPaletteCapable, ISettingsContributor {
   readonly id = 'OnboardingPlugin';
   /** Offers the `persona` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly personaCapability_ = provideCapability(this.id, 'persona', {
+  protected readonly personaCapability_ = this.scope_.provideCapability('persona', {
     getPersona: () => this.getPersona(),
     setPersona: (persona: string | null) => void this.setPersona(persona as OnboardingPersona | null),
   });

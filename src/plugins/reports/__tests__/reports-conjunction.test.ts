@@ -6,7 +6,7 @@ import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { ScreeningRunInput } from '@app/plugins/reports/screening-diff';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { provideCapability } from '@keeptrack/plugin-api';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';

@@ -18,7 +18,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  provideCapability,
   type RmbMenuContext,
   removeSelectedSensor,
   type SideMenuSettingsOptions,
@@ -68,7 +67,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
   readonly id = 'CustomSensorPlugin';
   /** Offers the `customSensors` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly customSensorsCapability_ = provideCapability(this.id, 'customSensors', {
+  protected readonly customSensorsCapability_ = this.scope_.provideCapability('customSensors', {
     listSavedSites: () => this.listSavedSites(),
     makeSavedSiteCurrent: (id: string) => void this.makeSavedSiteCurrent(id),
     holdSavesForRemote: (changed: readonly string[]) => this.holdSavesForRemote(changed as readonly StorageKey[]),

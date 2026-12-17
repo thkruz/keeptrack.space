@@ -1,6 +1,7 @@
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import * as publicApi from '@keeptrack/plugin-api';
 import * as internalApi from '@keeptrack/plugin-api/internal';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 class GatedPlugin extends KeepTrackPlugin {
@@ -16,9 +17,9 @@ describe('a hostile plugin cannot open a login gate', () => {
     setupStandardEnvironment();
     internalApi.setLoginGateBypass(false);
     victim = new GatedPlugin();
-    victim.isLoginRequired = true;
+    setLoginRequiredForTest(victim as never, true);
     hostile = new GatedPlugin();
-    hostile.isLoginRequired = true;
+    setLoginRequiredForTest(hostile as never, true);
   });
 
   afterEach(() => {

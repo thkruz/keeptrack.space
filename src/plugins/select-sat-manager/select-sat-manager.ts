@@ -10,7 +10,6 @@ import {
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
-  provideCapability,
   SatSelection,
   settingsManager,
   TOP_SEARCH_RESULT_ID,
@@ -31,8 +30,7 @@ import { Satellite } from 'ootk';
 export class SelectSatManager extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SelectSatManager';
   /** Offers the `selection` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly selectionCapability_ = provideCapability(
-    this.id,
+  protected readonly selectionCapability_ = this.scope_.provideCapability(
     'selection',
     ((p) => ({
       get selectedSat(): number {

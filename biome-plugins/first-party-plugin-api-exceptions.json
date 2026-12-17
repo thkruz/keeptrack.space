@@ -272,6 +272,30 @@
         "reason": "First-party graphics hook: tiled earth registers its map tile layer with the earth surface shader."
       },
       {
+        "file": "src/plugins-pro/user-account/user-account.ts",
+        "kind": "account-host",
+        "symbols": [
+          "setAccountIdentityReader"
+        ],
+        "reason": "First-party account host read: The account host installs the reader that first-party consumers use for the signed-in identity (id, name, organisation); the public account view carries none of it."
+      },
+      {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "account-host",
+        "symbols": [
+          "getAccountIdentity"
+        ],
+        "reason": "First-party account host read: Telemetry reads the signed-in user id from the account host; the public account view carries no identity."
+      },
+      {
+        "file": "src/plugins-pro/reports-pro/reports-pro.ts",
+        "kind": "account-host",
+        "symbols": [
+          "getAccountIdentity"
+        ],
+        "reason": "First-party account host read: The report writer reads the analyst name and organisation from the account host; the public account view carries no identity."
+      },
+      {
         "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
         "kind": "account-host",
         "symbols": [

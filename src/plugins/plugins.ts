@@ -12,7 +12,7 @@ import {
   t7e,
   toast,
 } from '@keeptrack/plugin-api';
-import { checkDeclaredPluginApi, markCommunityPlugin } from '@keeptrack/plugin-api/internal';
+import { checkDeclaredPluginApi, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
@@ -150,6 +150,10 @@ export class PluginManager {
     }
 
     const PluginClass = resolved.mod[className] as new () => KeepTrackPlugin;
+    // Mark the class before it is constructed: field initializers and the constructor already run as community code.
+    if (isCommunity) {
+      markCommunityPluginClass(PluginClass);
+    }
     const plugin = new PluginClass();
 
     if (isCommunity) {
@@ -157,7 +161,7 @@ export class PluginManager {
     }
 
     if (descriptor.isLoginRequired && resolved.usedPro) {
-      plugin.isLoginRequired = true;
+      setPluginLoginRequired(plugin, true);
     }
 
     plugin.init();

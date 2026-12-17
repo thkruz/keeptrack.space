@@ -41,7 +41,6 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  provideCapability,
   refreshMaterialSelect,
   SatSelection,
   settingsManager,
@@ -209,7 +208,7 @@ const STEP_OPTIONS_SEC = [10, 30, 60, 300];
 export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
   /** Offers the `batchReports` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly batchReportsCapability_ = provideCapability(this.id, 'batchReports', {
+  protected readonly batchReportsCapability_ = this.scope_.provideCapability('batchReports', {
     openForBatch: (source: 'watchlist') => this.openForBatch(source),
   });
 

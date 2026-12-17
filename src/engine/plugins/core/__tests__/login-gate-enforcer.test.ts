@@ -5,6 +5,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 import { installLoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // base-plugin reads the global settingsManager (not the module import), so drive that one.
@@ -28,7 +29,7 @@ const makeView = (id: string, opts: { gated?: boolean; active?: boolean } = {}):
   plugin.id = id;
   plugin.bottomIconElementName = `${id}-bottom-icon`;
   plugin.sideMenuElementName = '';
-  plugin.isLoginRequired = opts.gated ?? false;
+  setLoginRequiredForTest(plugin as never, opts.gated ?? false);
   plugin.isMenuButtonActive = opts.active ?? false;
   plugin.isRequireSatelliteSelected = false;
   plugin.isRequireSensorSelected = false;
@@ -127,7 +128,7 @@ describe('login-gate-enforcer', () => {
     plugin.id = 'Headless';
     plugin.bottomIconElementName = '';
     plugin.sideMenuElementName = '';
-    plugin.isLoginRequired = true;
+    setLoginRequiredForTest(plugin as never, true);
     plugin.isMenuButtonActive = true;
     PluginRegistry.addPlugin(plugin);
 

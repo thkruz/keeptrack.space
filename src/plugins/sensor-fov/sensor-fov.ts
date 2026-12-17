@@ -19,25 +19,14 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import {
-  EventBus,
-  EventBusEvent,
-  FeatureProviders,
-  type IBottomIconConfig,
-  IconPlacement,
-  KeepTrackPlugin,
-  MenuMode,
-  provideCapability,
-  t7e,
-  UtilityGroup,
-} from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, FeatureProviders, type IBottomIconConfig, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
 import fovPng from '@public/img/icons/fov.png';
 
 export class SensorFov extends KeepTrackPlugin {
   readonly id = 'SensorFov';
 
   /** Offers the `sensorFov` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly sensorFovCapability_ = provideCapability(this.id, 'sensorFov', { enableFovView: () => this.enableFovView() });
+  protected readonly sensorFovCapability_ = this.scope_.provideCapability('sensorFov', { enableFovView: () => this.enableFovView() });
   dependencies_: string[] = ['SensorListPlugin'];
   optionalDependencies_ = ['SensorSurvFence'];
 

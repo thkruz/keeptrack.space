@@ -9,7 +9,6 @@ import {
   type IStatusBarItemHandle,
   KeepTrackPlugin,
   keepTrackApi,
-  provideCapability,
   type StatusBarTone,
   settingsManager,
   t7e,
@@ -115,8 +114,7 @@ export class StatusBar extends KeepTrackPlugin {
 
   readonly id = 'StatusBar';
   /** Offers the `statusBar` capability to other plugins; absent while this plugin is not loaded. */
-  protected readonly statusBarCapability_ = provideCapability(
-    this.id,
+  protected readonly statusBarCapability_ = this.scope_.provideCapability(
     'statusBar',
     ((p) => ({
       get isVisible(): boolean {

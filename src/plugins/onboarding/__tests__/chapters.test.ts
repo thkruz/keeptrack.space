@@ -7,7 +7,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { settingsManager } from '@app/settings/settings';
-import { provideCapability } from '@keeptrack/plugin-api';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

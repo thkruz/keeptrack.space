@@ -428,6 +428,69 @@ export function resetCapabilitiesForTest(): void {
 
 // ---- derived capabilities ----
 
+/** A login-gated plugin whose gate is closed offers nothing through a derived capability: lists are empty, state is {}. */
+const isOffered_ = (plugin: KeepTrackPlugin): boolean => !plugin.isLoginRequired || plugin.isGateOpen();
+
+const isPlain_ = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value) as object | null;
+
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * An owned, frozen copy of what a plugin returned: plain objects and arrays are copied, functions are wrapped so they
+ * check the gate again when called (a gated plugin's callback does nothing while the gate is closed), anything else
+ * (DOM nodes, class instances) is passed through untouched.
+ */
+const gateCopy_ = (value: unknown, plugin: KeepTrackPlugin, seen = new WeakMap<object, unknown>()): unknown => {
+  if (typeof value === 'function') {
+    const fn = value as (...args: unknown[]) => unknown;
+
+    return (...args: unknown[]): unknown => (isOffered_(plugin) ? fn(...args) : undefined);
+  }
+  if (Array.isArray(value)) {
+    if (seen.has(value)) {
+      return seen.get(value);
+    }
+    const out: unknown[] = [];
+
+    seen.set(value, out);
+    for (const item of value) {
+      out.push(gateCopy_(item, plugin, seen));
+    }
+
+    return Object.freeze(out);
+  }
+  if (isPlain_(value)) {
+    if (seen.has(value)) {
+      return seen.get(value);
+    }
+    const out: Record<string, unknown> = {};
+
+    seen.set(value, out);
+    for (const key of Object.keys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+
+      if (descriptor.get || descriptor.set) {
+        Object.defineProperty(out, key, {
+          enumerable: true,
+          get: descriptor.get ? () => gateCopy_(descriptor.get!.call(value), plugin, seen) : undefined,
+          set: descriptor.set ? (v: unknown) => (isOffered_(plugin) ? descriptor.set!.call(value, v) : undefined) : undefined,
+        });
+      } else {
+        out[key] = gateCopy_(descriptor.value, plugin, seen);
+      }
+    }
+
+    return Object.freeze(out);
+  }
+
+  return value;
+};
+
 const nonEmpty_ = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 && v !== 'undefined' ? v : undefined);
 
 defineDerivedCapability('menu', (plugin) => {
@@ -489,7 +552,9 @@ defineDerivedCapability('menu', (plugin) => {
 defineDerivedCapability('statusBarItems', (plugin) => {
   const source = plugin as unknown as { getStatusBarItems?: () => readonly unknown[] };
 
-  return typeof source.getStatusBarItems === 'function' ? { getItems: () => source.getStatusBarItems!() } : undefined;
+  return typeof source.getStatusBarItems === 'function'
+    ? { getItems: () => (isOffered_(plugin) ? (gateCopy_([...source.getStatusBarItems!()], plugin) as readonly unknown[]) : []) }
+    : undefined;
 });
 
 defineDerivedCapability('settingsContributions', (plugin) => {
@@ -502,6 +567,10 @@ defineDerivedCapability('settingsContributions', (plugin) => {
   return {
     getContributions: () => {
       const own: ISettingsContribution[] = [];
+
+      if (!isOffered_(plugin)) {
+        return own;
+      }
 
       for (const [name, fn] of [
         ['getSettingsContribution', () => (source.getSettingsContribution ? [source.getSettingsContribution()] : [])],
@@ -516,7 +585,7 @@ defineDerivedCapability('settingsContributions', (plugin) => {
         }
       }
 
-      return own;
+      return gateCopy_(own, plugin) as ISettingsContribution[];
     },
   };
 });
@@ -524,7 +593,9 @@ defineDerivedCapability('settingsContributions', (plugin) => {
 defineDerivedCapability('commandPalette', (plugin) => {
   const source = plugin as unknown as { getCommandPaletteCommands?: () => ICommandPaletteCommand[] };
 
-  return typeof source.getCommandPaletteCommands === 'function' ? { getCommands: () => source.getCommandPaletteCommands!() } : undefined;
+  return typeof source.getCommandPaletteCommands === 'function'
+    ? { getCommands: () => (isOffered_(plugin) ? (gateCopy_(source.getCommandPaletteCommands!(), plugin) as ICommandPaletteCommand[]) : []) }
+    : undefined;
 });
 
 defineDerivedCapability('keyboardShortcuts', (plugin) => {
@@ -546,8 +617,36 @@ defineDerivedCapability('scenarioState', (plugin) => {
 
   return {
     scenarioKeys: Object.freeze([...source.scenarioKeys]),
-    capture: () => source.captureScenario!(),
-    restore: (state, warnings) => source.restoreScenario!(state, warnings),
+    capture: () => {
+      if (!isOffered_(plugin)) {
+        return {};
+      }
+      try {
+        return structuredClone(source.captureScenario!());
+      } catch {
+        return {};
+      }
+    },
+    restore: (state, warnings) => {
+      if (!Array.isArray(warnings) || !isPlain_(state)) {
+        return;
+      }
+      if (!isOffered_(plugin)) {
+        warnings.push(`${plugin.id}: sign in to restore this part of the scenario`);
+
+        return;
+      }
+      const own: string[] = [];
+
+      try {
+        source.restoreScenario!(structuredClone(state), own);
+      } catch {
+        own.push(`${plugin.id}: scenario state could not be applied`);
+      }
+      for (const w of own) {
+        warnings.push(String(w));
+      }
+    },
   };
 });
 

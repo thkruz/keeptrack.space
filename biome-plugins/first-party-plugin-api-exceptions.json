@@ -169,6 +169,13 @@
     "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). firstParty: permanent first-party commands, never ServiceLocator, PluginRegistry or keepTrackApi. migrationDebt: must be empty before Plugin API 2.0 ships. A pair the file no longer imports fails the gate as stale.",
     "firstParty": [
       {
+        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
+        "symbols": [
+          "setEarthCoverageOverlay"
+        ],
+        "reason": "First-party graphics hook: coverage analysis draws its coverage texture on the earth surface shader."
+      },
+      {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
         "symbols": [
           "setDebugMobilePicking",
@@ -205,6 +212,13 @@
         "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
       },
       {
+        "file": "src/plugins-pro/flat-map-view/flat-map-view.ts",
+        "symbols": [
+          "getEarthMapTextures"
+        ],
+        "reason": "First-party graphics hook: the flat map view draws the earth's own day, night and political textures and light direction on its 2D map."
+      },
+      {
         "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
         "symbols": [
           "EarthTextureKind",
@@ -221,9 +235,10 @@
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
         "symbols": [
           "HostEventBus",
-          "getHostRenderer"
+          "getHostRenderer",
+          "renderHostFrame"
         ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
+        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks. renderHostFrame draws one frame of the host scene with the main camera during an exposure."
       },
       {
         "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
@@ -254,6 +269,13 @@
         "reason": "First-party telemetry installs the one product-analytics sink; the sink sees every plugin's events, so it is not public."
       },
       {
+        "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
+        "symbols": [
+          "registerEarthSurfaceOverlay"
+        ],
+        "reason": "First-party graphics hook: tiled earth registers its map tile layer with the earth surface shader."
+      },
+      {
         "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
         "symbols": [
           "setLoginGateBypass"
@@ -266,6 +288,20 @@
           "setAccountApiKey"
         ],
         "reason": "First-party command: stores the account API key, owned by the user account feature."
+      },
+      {
+        "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
+        "symbols": [
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: restoring saved preferences re-inits the earth so the restored texture settings take effect."
+      },
+      {
+        "file": "src/plugins/earth-presets/earth-presets.ts",
+        "symbols": [
+          "setEarthTextureStyle"
+        ],
+        "reason": "First-party graphics hook: the earth look presets switch the earth texture style, which rebuilds the earth textures."
       },
       {
         "file": "src/plugins/graphics-menu/graphics-menu.ts",
@@ -307,6 +343,14 @@
           "TopMenuNavItem"
         ],
         "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
+      },
+      {
+        "file": "src/plugins/video-director/video-director.ts",
+        "symbols": [
+          "reinitEarth",
+          "reinitSkybox"
+        ],
+        "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."
       }
     ],
     "migrationDebt": []

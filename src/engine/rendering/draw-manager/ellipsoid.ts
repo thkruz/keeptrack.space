@@ -76,6 +76,10 @@ export class Ellipsoid {
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
+    // Built lazily: the bubble is created while the setting is off, and plugins only switch the setting on.
+    if (!this.isLoaded_ && this.gl_ && settingsManager.isDrawCovarianceEllipsoid) {
+      this.init(this.gl_);
+    }
     if (!this.isLoaded_ || !this.hasValidPose_ || !settingsManager.isDrawCovarianceEllipsoid) {
       return;
     }

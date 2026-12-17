@@ -27,7 +27,6 @@ import {
   TemeVec3,
 } from '@ootk/src/main';
 import { SatMath, SunStatus } from '../../engine/math/sat-math';
-import type { Sun as SunBody } from '../../engine/rendering/draw-manager/sun';
 import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
 import { refinePassEdgeMs } from './pass-edge';
@@ -582,7 +581,7 @@ export class SensorMath {
     sat: Satellite,
     sensor: DetailedSensor,
     now: Date,
-    sun: SunBody,
+    sun: { readonly eci: TemeVec3 },
     intrinsicMagOverride?: number
   ): { kind: 'notSunlit' } | { kind: 'mag'; value: number; assumed: boolean } {
     if (SensorMath.getLightingState(sat.position, sensor, now).sunlit === false) {

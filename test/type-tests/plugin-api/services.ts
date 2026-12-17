@@ -62,4 +62,23 @@ renderer.render();
 // @ts-expect-error -- read-only
 renderer.isCapturing = true;
 
+// Scene (P9d): views and commands, never the scene graph.
+const sceneService = keepTrackApi.getScene();
+export const sunX: number = sceneService.sun.eci.x;
+export const sunPos: number = sceneService.sun.position[0];
+export const moonRadius: number | undefined = sceneService.getBody('Moon')?.radiusKm;
+export const shift: number = sceneService.worldShift[0];
+// @ts-expect-error -- the earth is a first-party graphics hook (/internal), not part of the scene service
+sceneService.earth;
+// @ts-expect-error -- mesh factories are reached through setFovCone / setFovFrustum / listFovMeshes
+sceneService.coneFactory;
+// @ts-expect-error -- bodies come back as views through getBody
+sceneService.getBodyById('Moon');
+// @ts-expect-error -- read-only
+sceneService.sun.position[0] = 1;
+// @ts-expect-error -- read-only view
+sceneService.getBody('Moon')!.zoomFloorRadiusKm = 1;
+// @ts-expect-error -- the host frame loop is not a scene member
+sceneService.update(new Date());
+
 export const unused = [LineManager, lineManagerInstance];

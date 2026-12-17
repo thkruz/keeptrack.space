@@ -30,7 +30,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
 | `@keeptrack/plugin-api/catalog` | sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | WebGL building blocks (`Scene`, `CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release |
+| `@keeptrack/plugin-api/rendering` | WebGL building blocks (`CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release |
 
 `@app/*`, `@engine/*`, `@ootk/*`, `@public/*` and `@test/*` are rejected. For `ootk` use the public
 package name; it resolves to the copy inside KeepTrack, so `instanceof` works across the boundary.
@@ -56,7 +56,19 @@ Copy your icons and CSS into the plugin folder and import them with a relative p
 | `import { PersistenceManager } from '@app/engine/persistence/persistence-manager'` | `import { PersistenceManager } from '@keeptrack/plugin-api/storage'` |
 | `import { CatalogManager } from '@app/app/data/catalog-manager'` | `import { type CatalogView, getCatalog } from '@keeptrack/plugin-api'` |
 | `import { SatMath } from '@app/engine/math/sat-math'` | `import { SatMath } from '@keeptrack/plugin-api/analysis'` |
-| `import { Scene } from '@app/engine/rendering/scene'` | `import { Scene } from '@keeptrack/plugin-api/rendering'` |
+| `import { Scene } from '@app/engine/rendering/scene'`, `Scene.getInstance().worldShift` | `keepTrackApi.getScene().worldShift` from `@keeptrack/plugin-api` |
+| `getScene().sun.eci` after `sun.updateEci()` | `keepTrackApi.getScene().sun.eci` (the host updates it every frame) |
+| `getScene().getBodyById(id)` / `planets[id]` | `keepTrackApi.getScene().getBody(id)`: a `CelestialBodyView` (`position`, `radiusKm`, `parentId`) |
+| `body.isDrawOrbitPath = true; body.drawFullOrbitPath()` / `body.hideFullOrbitPath()` | `setBodyOrbitPathVisible(id, true)` / `setBodyOrbitPathVisible(id, false)` |
+| `body.useHighestQualityTexture()`, `body.planetObject.setHoverDotSize(gl, size)` | `useHighestQualityBodyTexture(id)`, `setBodyDotSize(id, size)` |
+| `getScene().moons.Moon.drawFullOrbitPathRelativeToEarth()` | `showMoonOrbitAroundEarth()` |
+| `Object.keys(getScene().deepSpaceSatellites)` | `keepTrackApi.getScene().getDeepSpaceSatelliteIds()` |
+| `getScene().searchBox.setCubeSize(u, v, w)` | `setSearchBoxSize(u, v, w)` |
+| `getScene().primaryCovBubble.setRadii(gl, radii)` (and `.init(gl)`) | `setCovarianceBubbleRadii('primary', radii)` (the host builds the bubble) |
+| `coneFactory.checkCacheForMesh_(sat)` then `editSettings` or `generateMesh` | `setFovCone(sat.id, { fieldOfView: 10, color: [1, 0, 0, 0.3] })`; read with `findFovMesh('cone', { sourceId: sat.id })` |
+| `frustumFactory.generateMesh(sat, settings)` / `removeByAttributes(...)` | `setFovFrustum(sat.id, settings)` / `removeFovMesh('frustum', { sourceId, targetId, azimuthOffset, elevationOffset })` |
+| `coneFactory.meshes`, `coneFactory.remove(i)`, `coneFactory.editSettings(s)` | `listFovMeshes('cone')`, `clearFovMeshes('cone')` or `removeFovMesh`, `setDefaultFovConeOptions(s)` |
+| `import { ConeMesh, FrustumMesh } from '@keeptrack/plugin-api/rendering'` | `type FovMeshView` from `@keeptrack/plugin-api` |
 | `import { Satellite } from '@ootk/src/main'` | `import { Satellite } from 'ootk'` |
 | `import { setupStandardEnvironment } from '@test/environment/standard-env'` | `import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing'` |
 
@@ -286,7 +298,7 @@ const time = keepTrackApi.getTimeManager(); // a read-only TimeView in 2.0
 ```
 
 Other getters include `getOrbitManager`, `getColorSchemeManager`, `getDotsManager`,
-`getLineManager`, `getMainCamera` (a read-only `CameraView` in 2.0), `getUiManager`, `getSoundManager` and `getScene`.
+`getLineManager`, `getMainCamera` (a read-only `CameraView` in 2.0), `getUiManager`, `getSoundManager` and `getScene` (a `SceneService` of views in 2.0).
 Prefer a helper (`getSimTime`, `getSensor`, `selectSat`, `toast`) when one exists, because helpers keep
 working when the manager behind them is refactored. `ServiceLocator` and `PluginRegistry` are not exported from
 `@keeptrack/plugin-api` in 2.0.0; built-in code imports them from `@keeptrack/plugin-api/internal`, which community

@@ -26,6 +26,7 @@
 
 import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
 import { type CameraView, getCamera } from './camera';
+import { type SceneService, sceneService } from './scene';
 import type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService, UiService } from './services';
 import { createHoverService, createUiService, getSoundService } from './services-runtime';
 import { getTime, type TimeView } from './time';
@@ -481,7 +482,16 @@ type EventBusInternalMember = 'events' | 'methods';
 /** Getters with no plugin use: first-party only (`@keeptrack/plugin-api/internal`). */
 export type RemovedGetter = 'getSensorMath' | 'getSatLabelManager' | 'getMeshManager' | 'getViewportManager';
 /** Getters whose return type is a service interface below instead of the manager class. */
-type ServiceGetter = 'getRenderer' | 'getUiManager' | 'getSoundManager' | 'getHoverManager' | 'getDotsManager' | 'getOrbitManager' | 'getLineManager' | 'getColorSchemeManager';
+type ServiceGetter =
+  | 'getScene'
+  | 'getRenderer'
+  | 'getUiManager'
+  | 'getSoundManager'
+  | 'getHoverManager'
+  | 'getDotsManager'
+  | 'getOrbitManager'
+  | 'getLineManager'
+  | 'getColorSchemeManager';
 export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember | RemovedGetter | ServiceGetter> & {
   /** The main camera, read-only. Same object as {@link getCamera}. */
   readonly getMainCamera: () => CameraView;
@@ -503,6 +513,8 @@ export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeMa
   readonly getColorSchemeManager: () => ColorSchemeService;
   /** The WebGL context and frame camera state. Live reference typed as the service. */
   readonly getRenderer: () => RendererService;
+  /** The sun, the celestial bodies and the frame timing, read-only; change the scene with the scene commands. Wrapped: always the same object. */
+  readonly getScene: () => SceneService;
 };
 
 /**
@@ -557,6 +569,7 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
   api.getUiManager = () => uiService;
   api.getSoundManager = () => getSoundService(() => app.getSoundManager());
   api.getHoverManager = () => hoverService;
+  api.getScene = () => sceneService;
 
   return Object.freeze(api) as unknown as KeepTrackApi;
 };
@@ -590,6 +603,8 @@ export { EventBus } from './event-bus';
 export * from './language';
 /** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */
 export * from './managers';
+/** Plugin API 2.0 scene service (sun, bodies, frame timing) and scene commands (orbit paths, search box, covariance bubbles, FOV meshes). */
+export * from './scene';
 /** Plugin API 2.0 search-box commands (v14). */
 export * from './search';
 /** Plugin API 2.0 current TEARR readout: a read-only view and the command that publishes it. */

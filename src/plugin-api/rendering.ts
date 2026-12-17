@@ -1,7 +1,7 @@
 /**
  * `@keeptrack/plugin-api/rendering`: WebGL building blocks for plugins that draw (EXPERIMENTAL).
  *
- * Re-exports of the engine's rendering modules (`Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`,
+ * Re-exports of the engine's rendering modules (`DepthManager`, `BufferAttribute`, `WebGlProgramHelper`,
  * `CustomMesh`, the line classes, celestial bodies, shaders and GLSL snippets, gl-matrix
  * `mat4` / `vec3`), so
  * `instanceof` and module state stay identical to the app's own. These APIs track the renderer and may change in
@@ -22,7 +22,6 @@ export {
 export { OrbitPreview } from '@app/app/rendering/orbit-preview';
 export { type CameraViewportRect } from '@app/engine/camera/camera';
 export { KEYBOARD_DRIVEN_CAMERA_TYPES } from '@app/engine/camera/camera-type';
-export { Scene } from '@app/engine/core/scene';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 export { addonColorSchemes } from '@app/engine/rendering/color-scheme-addons';
@@ -52,7 +51,6 @@ export {
 } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
 export { cloudEvolutionPhase } from '@app/engine/rendering/draw-manager/cloud-evolution';
 export { CLOUD_MAX_OPACITY } from '@app/engine/rendering/draw-manager/cloud-visibility';
-export { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 export { covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
@@ -72,7 +70,6 @@ export {
   EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
-export { FrustumMesh, type FrustumSettings } from '@app/engine/rendering/draw-manager/frustum-mesh';
 export { GodraySamples } from '@app/engine/rendering/draw-manager/godray-samples';
 export { NIGHT_AS_DAY_GLSL, NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 export { PAINTED_CLOUDS_GLSL, paintedCloudOpacity } from '@app/engine/rendering/draw-manager/painted-clouds-glsl';

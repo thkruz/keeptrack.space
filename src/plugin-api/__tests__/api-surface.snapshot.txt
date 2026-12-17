@@ -30,6 +30,7 @@ CameraViewSnapshot type
 CatalogExportFormat type
 CatalogExportOptions type
 CatalogView type
+CelestialBodyView type
 ChipList value
 Classification value
 ClassificationString type
@@ -37,6 +38,7 @@ ClickDragOptions type
 ColorInformation type
 ColorPick value
 ColorSchemeLegend type
+CovarianceBubbleTarget type
 DISPLAY_SETTING_KEYS value
 DRAWER_PLUGIN_ITEM_SELECTOR value
 DeepReadonly type
@@ -58,6 +60,12 @@ ExportFormat type
 FeatureProviders value
 FilterPluginSettings type
 FocusTarget value
+FovConeOptions type
+FovFrustumOptions type
+FovMeshColor type
+FovMeshKey type
+FovMeshShape type
+FovMeshView type
 GRAPHICS_SETTING_KEYS value
 GetSatType value
 GraphicsQualityLevel type
@@ -153,6 +161,8 @@ SatLabelMode value
 SatPassTimes type
 SatSelection value
 Satellite type
+ScenePositionKm type
+SceneService type
 SearchAliasSource type
 SearchService type
 SearchSettings type
@@ -175,6 +185,7 @@ StaticObjectEntry type
 StatusBarTone type
 StkEphemerisExportOptions type
 StkEphemerisRow type
+SunView type
 TOP_NAV_WRAPPER_ID value
 TOP_RIGHT_NAV_ID value
 TOP_SEARCH_RESULT_ID value
@@ -211,6 +222,7 @@ buildSideMenuTabsHtml value
 classifyAnalystSat value
 clearAnalystSats value
 clearCameraPan value
+clearFovMeshes value
 clearGroupSelection value
 clearSearch value
 clearSecondarySensors value
@@ -246,6 +258,7 @@ exportCatalog value
 extractTarEntry value
 fileExcelPng value
 filterGroupIds value
+findFovMesh value
 findObjectIdByNorad value
 focusDeepSpaceSatellite value
 formatCatalogAge value
@@ -324,6 +337,7 @@ jumpToNow value
 jumpToTime value
 keepTrackApi value
 listAnalystSats value
+listFovMeshes value
 listPlugins value
 loadSensorJson value
 lookAtLatLon value
@@ -358,6 +372,7 @@ releaseHeldKeys value
 releasePersistedValue value
 releaseSearchGroupHighlight value
 reloadPersistedSetting value
+removeFovMesh value
 removeSelectedSensor value
 removeStfSensor value
 replaceActiveSensors value
@@ -379,6 +394,7 @@ saveTable value
 saveText value
 saveVariable value
 saveXlsx value
+sceneService value
 searchForIds value
 searchStringForIds value
 seedCatalogPositions value
@@ -390,6 +406,8 @@ selectSideMenuTab value
 sendNewMissile value
 sendSatEdit value
 sendSunlightViewToggle value
+setBodyDotSize value
+setBodyOrbitPathVisible value
 setCameraAutoRotate value
 setCameraFieldOfView value
 setCameraFollowDistance value
@@ -399,10 +417,14 @@ setCameraOrientation value
 setCameraZoom value
 setCatalogReferenceTime value
 setColorThemeEntry value
+setCovarianceBubbleRadii value
 setCurrentTearr value
+setDefaultFovConeOptions value
 setDotPosition value
 setDotSensorFrame value
 setDrawerDefaultOpenGroups value
+setFovCone value
+setFovFrustum value
 setGroupColoring value
 setGroupOverlayHidden value
 setInnerHtml value
@@ -410,6 +432,7 @@ setLanguage value
 setMaterialSelectItems value
 setObjectTypeFlag value
 setResumeRate value
+setSearchBoxSize value
 setSelectedSensors value
 setStaleGpThresholdHours value
 setTimeRate value
@@ -422,6 +445,7 @@ showContextHelp value
 showEl value
 showLoading value
 showLoadingSticky value
+showMoonOrbitAroundEarth value
 showSearchResults value
 slideInRight value
 slideOutLeft value
@@ -451,6 +475,7 @@ updateSearchSettings value
 updateSensorUiStyling value
 updateSetting value
 updateSideMenuTabIndicator value
+useHighestQualityBodyTexture value
 userActionGate value
 withBrandComment value
 withDraggabilly value
@@ -728,6 +753,7 @@ validateCustomSensor value
 AnalyticsSink type
 CatalogManager value
 EarthAtmosphereProgram type
+EarthMapTextures type
 EarthSurfaceHandle type
 EarthTextureKind type
 GroupsManager value
@@ -744,6 +770,7 @@ attachSatInfoBoxHost value
 attachTopMenuNavHost value
 clearSwath value
 currentKeepTrack value
+getEarthMapTextures value
 getEarthSurface value
 getHostRenderer value
 getMainGlContext value
@@ -755,8 +782,10 @@ isMilkyWayTextureLoaded value
 isSceneryTargetUsable value
 keepTrackApi value
 refreshSwath value
+registerEarthSurfaceOverlay value
 reinitEarth value
 reinitSkybox value
+renderHostFrame value
 resetFrameTimeHistory value
 setAccountApiKey value
 setAnalyticsSink value
@@ -764,6 +793,8 @@ setDebugMobilePicking value
 setDebugPickingOverlay value
 setEarthAtmosphere value
 setEarthCloudLayerHook value
+setEarthCoverageOverlay value
+setEarthTextureStyle value
 setLoginGateBypass value
 setSceneryTargetHook value
 setSwathParams value
@@ -781,7 +812,6 @@ CelestialBody value
 ColorScheme value
 ColorSchemeManager value
 ColorSchemeService type
-ConeMesh value
 CustomMesh value
 DepthManager value
 DotStatus value
@@ -803,8 +833,6 @@ EarthSurfaceOverlay type
 EarthTextureStyle value
 FrameProfiler value
 FrameTagStat type
-FrustumMesh value
-FrustumSettings type
 GalileanMoon value
 GalileanMoonSpec type
 GenericShapeContext type
@@ -839,7 +867,6 @@ RegisteredBodyKind value
 RendererService type
 SatToRefLine value
 SatelliteModels value
-Scene value
 SceneryTargetHook type
 SceneryTargetSettings type
 SensorToMoonLine value

@@ -104,8 +104,12 @@ other member of these objects is an implementation detail (see section 3). Where
 | Search results | `showSearchResults(ids)` fills the result rows without touching the search text. Available from 2.0 |
 | `getMainCamera()` / `getCamera()` | every member of `CameraView`; all are read-only. Change the camera with `setCameraMode`, `setCameraZoom`, `setCameraOrientation`, `lookAtLatLon`, `setCameraAutoRotate` and the other camera commands |
 
-`getScene()` still returns the app's `Scene` and nothing on it is stable; treat it as experimental (it is the one
-getter not yet narrowed). The wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) are
+`getScene()` returns `SceneService` (Stable 2.0.0): `sun` (`SunView`: `eci`, `position`, `getEci(date)`),
+`averageDrawTime`, `worldShift`, `getBody(id)` (`CelestialBodyView`) and `getDeepSpaceSatelliteIds()`. The scene
+commands `setBodyOrbitPathVisible`, `showMoonOrbitAroundEarth`, `useHighestQualityBodyTexture`, `setBodyDotSize`,
+`setSearchBoxSize`, `setCovarianceBubbleRadii`, `setFovCone`, `setFovFrustum`, `findFovMesh`, `listFovMeshes`,
+`removeFovMesh`, `clearFovMeshes` and `setDefaultFovConeOptions` are stable from 2.0.0. `Scene`, `ConeMesh` and
+`FrustumMesh` left `@keeptrack/plugin-api/rendering`. The wasm loaders (`loadSgp4Wasm`, `loadSgp4XpWasm`, `isWasmPropagatorActive`) are
 experimental too. `getSensorMath`, `getSatLabelManager`, `getMeshManager` and `getViewportManager` are gone from
 `keepTrackApi` in 2.0 (no plugin used them). Removing a member from a service is a breaking change; adding one is not.
 
@@ -222,7 +226,7 @@ On `KeepTrackPlugin` (and `TopMenuPlugin`):
 These are available to community plugins but may change in a minor release. Pin a KeepTrack version if you depend on
 them.
 
-- `@keeptrack/plugin-api/rendering`: WebGL building blocks (`Scene`, `DepthManager`, `CustomMesh`, `BufferAttribute`,
+- `@keeptrack/plugin-api/rendering`: WebGL building blocks (`DepthManager`, `CustomMesh`, `BufferAttribute`,
   `WebGlProgramHelper`, the line classes, celestial bodies, shaders and GLSL snippets) and the gl-matrix `mat4` and
   `vec3` namespaces.
 - The members of built-in plugins returned by `requirePlugin_` and `optionalPlugin_`. The id is stable; the class it

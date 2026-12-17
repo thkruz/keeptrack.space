@@ -3,9 +3,12 @@
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import type { Disposable } from '@app/engine/core/disposable';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
+import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import type { SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
 import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
@@ -235,4 +238,89 @@ export function refreshSwath(): void {
 /** Stop the swath layer and drop its geometry. */
 export function clearSwath(): void {
   scene_()?.swathFactory?.clear();
+}
+
+/**
+ * Show (or clear with null) the coverage overlay texture on the earth surface shader, with an optional opacity 0..1.
+ * First-party coverage analysis only. Returns false before the earth exists. RangeError for an opacity outside 0..1.
+ */
+export function setEarthCoverageOverlay(texture: WebGLTexture | null, opacity?: number): boolean {
+  if (typeof opacity !== 'undefined' && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1)) {
+    throw new RangeError(`setEarthCoverageOverlay: opacity must be in [0, 1], got ${String(opacity)}`);
+  }
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  if (typeof opacity === 'undefined') {
+    earth.setCoverageOverlay(texture, texture !== null);
+  } else {
+    earth.setCoverageOverlay(texture, texture !== null, opacity);
+  }
+
+  return true;
+}
+
+/** Switch the earth texture style and reload the current textures (earth look presets). Returns false before the earth exists. */
+export function setEarthTextureStyle(style: EarthTextureStyle): boolean {
+  if (!Object.values(EarthTextureStyle).includes(style)) {
+    throw new TypeError(`setEarthTextureStyle: unknown style ${String(style)}`);
+  }
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  earth.changeEarthTextureStyle(style);
+
+  return true;
+}
+
+/**
+ * Add a surface overlay to the earth surface shader (replaces an overlay with the same id). Dispose the result to
+ * remove it; it is also removed when the earth is rebuilt. Returns null before the earth exists.
+ */
+export function registerEarthSurfaceOverlay(overlay: EarthSurfaceOverlay): Disposable | null {
+  return earth_()?.registerSurfaceOverlay(overlay) ?? null;
+}
+
+/** Render the host scene with the main camera into the current target (first-party offscreen capture passes). */
+export function renderHostFrame(): void {
+  const scene = scene_();
+  const renderer = ServiceLocator.getRenderer();
+  const camera = ServiceLocator.getMainCamera();
+
+  if (scene && renderer && camera) {
+    renderer.render(scene, camera);
+  }
+}
+
+/** The earth textures and light direction the earth draws with this frame, for first-party map views. */
+export interface EarthMapTextures {
+  /** Day texture for the current style and quality, or null while it loads. */
+  readonly day: WebGLTexture | null;
+  /** Night texture for the current style and quality, or null while it loads. */
+  readonly night: WebGLTexture | null;
+  /** Political boundaries texture, or null when off. */
+  readonly political: WebGLTexture | null;
+  /** Direction to the sun. Live typed-readonly reference, updated each frame. */
+  readonly lightDirection: ArrayLike<number>;
+}
+
+/** The earth's current map textures, or null before the earth exists. */
+export function getEarthMapTextures(): EarthMapTextures | null {
+  const earth = earth_();
+
+  if (!earth) {
+    return null;
+  }
+  const sm = settingsManager;
+
+  return Object.freeze({
+    day: earth.textureDay[sm.earthTextureStyle + sm.earthDayTextureQuality] ?? null,
+    night: earth.textureNight[sm.earthTextureStyle + sm.earthNightTextureQuality] ?? null,
+    political: earth.politicalTexture,
+    lightDirection: earth.lightDirection,
+  });
 }

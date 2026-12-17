@@ -62,15 +62,8 @@ describe('public facade types do not reach the app root, engine or plugin manage
   /**
    * The services the `keepTrackApi` getters return (P9b) must not reach the manager classes behind them: a member
    * typed with a manager class would freeze that class into the public API. Checked on the `keepTrackApi` object and
-   * on every exported `*Service` type.
+   * on every exported `*Service` and `*View` type.
    */
-  /** Paths still open, each owned by a named package; the list only shrinks. */
-  const PENDING_: Partial<Record<FacadeSpecifier, string[]>> = {
-    // getScene: the scene graph (sun, earth, moons, planets, mesh factories, coverage bubbles) needs nested views of
-    // seven engine classes and moves host-init calls (earth.init, covBubble.init, factory cache) to commands; not
-    // converted in P9b, owned by the follow-up package named in pkg-api-p9b.md.
-    '@keeptrack/plugin-api': ['keepTrackApi.getScene() -> Scene'],
-  };
   const MANAGER_CLASSES: readonly ForbiddenClass[] = [
     { fileSuffix: 'src/app/ui/ui-manager.ts', name: 'UiManager' },
     { fileSuffix: 'src/app/ui/search-manager.ts', name: 'SearchManager' },
@@ -82,6 +75,17 @@ describe('public facade types do not reach the app root, engine or plugin manage
     { fileSuffix: 'src/engine/rendering/line-manager.ts', name: 'LineManager' },
     { fileSuffix: 'src/engine/rendering/color-scheme-manager.ts', name: 'ColorSchemeManager' },
     { fileSuffix: 'src/engine/core/scene.ts', name: 'Scene' },
+    // The scene graph behind getScene() (P9d): the scene service hands out views, never these classes.
+    { fileSuffix: 'src/engine/rendering/draw-manager/sun.ts', name: 'Sun' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/earth.ts', name: 'Earth' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/celestial-bodies/celestial-body.ts', name: 'CelestialBody' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/cone-mesh-factory.ts', name: 'ConeMeshFactory' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/frustum-mesh-factory.ts', name: 'FrustumMeshFactory' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/cone-mesh.ts', name: 'ConeMesh' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/frustum-mesh.ts', name: 'FrustumMesh' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/ellipsoid.ts', name: 'Ellipsoid' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/cube.ts', name: 'Box' },
+    { fileSuffix: 'src/engine/rendering/draw-manager/skybox-sphere.ts', name: 'SkyBoxSphere' },
     { fileSuffix: 'src/engine/rendering/webgl-renderer.ts', name: 'WebGLRenderer' },
   ];
 
@@ -95,11 +99,11 @@ describe('public facade types do not reach the app root, engine or plugin manage
 
       if (exported.name === 'keepTrackApi') {
         hits.push(...findForbiddenMemberReach(checker, checker.getTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
-      } else if (/Service$/u.test(exported.name) && target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+      } else if (/(?:Service|View)$/u.test(exported.name) && target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
         hits.push(...findForbiddenMemberReach(checker, checker.getDeclaredTypeOfSymbol(target), exported.name, MANAGER_CLASSES));
       }
     }
 
-    expect(hits).toEqual(PENDING_[specifier] ?? []);
+    expect(hits).toEqual([]);
   });
 });

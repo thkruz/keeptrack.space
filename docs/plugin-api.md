@@ -21,7 +21,7 @@ A plugin's files may import only:
 | `@keeptrack/plugin-api` | everything app-related (below) |
 | `@keeptrack/plugin-api/catalog` | the object catalog types, the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL WebGL building blocks: `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`, `CustomMesh`, `Line`/`LineColors`, celestial bodies, GLSL snippets, `WebWorkerThreadManager`. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
 | `@keeptrack/plugin-api/testing` | unit tests only |
@@ -244,7 +244,41 @@ plugin reads it every frame; the compiler rejects other members and writes, and 
 | `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
 | `getRenderer()` | `RendererService` (7) | Live (`gl` and camera matrices per frame) | Stable member list 2.0.0 | After the renderer starts |
-| `getScene()` | the app's `Scene` | Live class | Experimental, not yet narrowed | After the renderer starts |
+| `getScene()` | `SceneService` (5: `sun`, `averageDrawTime`, `worldShift`, `getBody`, `getDeepSpaceSatelliteIds`) | Wrapped; `sun.eci`, `sun.position`, body `position` and `worldShift` are typed-readonly live references read per frame | Stable 2.0.0 | Before the scene exists `sun.eci` reads zero, `getBody` returns null, `worldShift` reads `[0, 0, 0]` |
+
+### Scene
+
+`keepTrackApi.getScene()` returns `SceneService`, a frozen object with a `null` prototype. The earth, the mesh
+factories, the covariance bubbles, the search box and the planet objects are not on it; plugins change them with
+commands. Readers:
+
+- `sun`: `SunView` with `eci` (km, TEME), `position` (draw position) and `getEci(date)` (throws `TypeError` for an
+  invalid `Date`). The host updates both positions at the start of every frame.
+- `getBody(id)`: `CelestialBodyView` (`id`, `parentId`, `radiusKm`, `zoomFloorRadiusKm`, `position`,
+  `isOrbitPathVisible`) for a planet, moon, dwarf planet, asteroid or deep-space probe; null for Earth, the sun and
+  bodies that are not loaded. `getDeepSpaceSatelliteIds()` lists the loaded probes.
+- `worldShift`: the offset the current camera pass subtracts from world positions. Read it each frame.
+- `averageDrawTime`: mean draw time of the recent frames, ms.
+
+Commands (all from `@keeptrack/plugin-api`):
+
+| Command | Does | Errors |
+| --- | --- | --- |
+| `setBodyOrbitPathVisible(id, isVisible)` | Shows or hides a body's full orbit path; false when the body is not loaded | `TypeError` for a non-string id |
+| `showMoonOrbitAroundEarth()` | Draws the Moon's orbit relative to Earth | none |
+| `useHighestQualityBodyTexture(id)` | Loads the body's best texture (Earth included) | `TypeError` for a non-string id |
+| `setBodyDotSize(id, size)` | Size of the dot that marks a far body (Earth included) | `RangeError` for a negative or non-finite size |
+| `setSearchBoxSize(u, v, w)` | Search box around the primary object, km (all 0 hides it) | `RangeError` for a negative or non-finite size |
+| `setCovarianceBubbleRadii(target, radii)` | Radii of the `'primary'` or `'secondary'` covariance bubble, km; the host builds the bubble when it first draws | `TypeError`, `RangeError`, `PluginApiUnavailableError` before the renderer |
+| `setFovCone(sourceId, options?)` | Adds a field-of-view cone to an object, or changes the one it has for the same target; no options uses the defaults | `RangeError` for an unknown object or an angle outside (0, 180] |
+| `setFovFrustum(sourceId, options)` | Same for a frustum, keyed on target and `azimuthOffset` / `elevationOffset` | `RangeError` (also when `farDistance <= nearDistance`) |
+| `findFovMesh(shape, key)`, `listFovMeshes(shape?)` | Frozen `FovMeshView` copies | `TypeError` for a bad shape |
+| `removeFovMesh(shape, key)`, `clearFovMeshes(shape?)` | Removes one mesh (true when found) or all of them (returns the count) | `RangeError` for a bad id |
+| `setDefaultFovConeOptions(options)` | Field of view and colour new cones get when created without options | `RangeError` |
+
+First-party graphics hooks on the earth and skybox (`reinitEarth`, `reinitSkybox`, `setEarthTextureStyle`,
+`setEarthCoverageOverlay`, `registerEarthSurfaceOverlay`, `getEarthMapTextures`, `renderHostFrame`) are in
+`@keeptrack/plugin-api/internal`, listed pair by pair in `biome-plugins/first-party-plugin-api-exceptions.json`.
 
 `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` replaces
 `getDotsManager().registerShaderProvider`; it throws `TypeError` for a provider missing a hook and

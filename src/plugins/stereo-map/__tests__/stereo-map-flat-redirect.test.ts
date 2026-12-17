@@ -64,19 +64,21 @@ describe('StereoMap redirect keeps the flat map login gate', () => {
   let plugin: StereoMap;
 
   beforeEach(() => {
+    PluginRegistry.unregisterAllPlugins();
     setupStandardEnvironment([SelectSatManager]);
     plugin = new StereoMap();
     websiteInit(plugin);
   });
 
   afterEach(() => {
+    PluginRegistry.unregisterAllPlugins();
     vi.restoreAllMocks();
   });
 
   it('M and the palette command do not open a gated flat map for a signed-out user', () => {
     const gatedFlatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn(), enforceLoginGate: vi.fn(() => false) };
 
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(gatedFlatMap as never);
+    PluginRegistry.addPlugin({ ...gatedFlatMap, bottomIconElementName: 'flat-map-icon' } as never);
 
     plugin.getKeyboardShortcuts()[0].callback();
     plugin
@@ -91,7 +93,7 @@ describe('StereoMap redirect keeps the flat map login gate', () => {
   it('opens the flat map once the gate allows it', () => {
     const openFlatMap = { id: 'FlatMapView', bottomIconCallback: vi.fn(), enforceLoginGate: vi.fn(() => true) };
 
-    vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(openFlatMap as never);
+    PluginRegistry.addPlugin({ ...openFlatMap, bottomIconElementName: 'flat-map-icon' } as never);
 
     plugin.bottomMenuClicked();
 

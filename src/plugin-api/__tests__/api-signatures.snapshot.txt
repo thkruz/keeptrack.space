@@ -649,6 +649,7 @@
 @keeptrack/plugin-api EngineEventMap.satInfoBoxFinal :: []
 @keeptrack/plugin-api EngineEventMap.satInfoBoxInit :: []
 @keeptrack/plugin-api EngineEventMap.satInfoBoxShown :: []
+@keeptrack/plugin-api EngineEventMap.satellitesDeactivated :: []
 @keeptrack/plugin-api EngineEventMap.saveSettings :: []
 @keeptrack/plugin-api EngineEventMap.scenarioBoundsChanged :: []
 @keeptrack/plugin-api EngineEventMap.scenarioUpdated :: []
@@ -693,7 +694,7 @@
 @keeptrack/plugin-api EventBus.on :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api EventBus.once :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api EventBus.unregister :: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void) => void
-@keeptrack/plugin-api EventBusEvent :: enum {onHelpMenuClick = 'onHelpMenuClick', helpMenuShown = 'helpMenuShown', selectSatData = 'selectSatData', setSecondarySat = 'setSecondarySat', focusChanged = 'focusChanged', planetSelected = 'planetSelected', earthCenteredForSelection = 'earthCenteredForSelection', earthLookApplied = 'earthLookApplied', selectionCleared = 'selectionCleared', onKeepTrackReady = 'onKeepTrackReady', updateSelectBox = 'updateSelectBox', onCruncherReady = 'onCruncherReady', onCruncherMessage = 'onCruncherMessage', uiManagerInit = 'uiManagerInit', uiManagerOnReady = 'uiManagerOnReady', bottomMenuClick = 'bottomMenuClick', hideSideMenus = 'hideSideMenus', orbitManagerInit = 'orbitManagerInit', orbitPathUpdated = 'orbitPathUpdated', drawManagerLoadScene = 'drawManagerLoadScene', drawOptionalScenery = 'drawOptionalScenery', drawOverlay = 'drawOverlay', updateLoop = 'updateLoop', rmbMenuActions = 'rmbMenuActions', rightBtnMenuAdd = 'rightBtnMenuAdd', updateDateTime = 'updateDateTime', propRateChanged = 'propRateChanged', uiManagerFinal = 'uiManagerFinal', resetSensor = 'resetSensor', setSensor = 'setSensor', resize = 'resize', altCanvasResize = 'altCanvasResize', endOfDraw = 'endOfDraw', captureStart = 'captureStart', captureEnd = 'captureEnd', onWatchlistUpdated = 'onWatchlistUpdated', onWatchlistAdd = 'onWatchlistAdd', onWatchlistRemove = 'onWatchlistRemove', staticOffsetChange = 'staticOffsetChange', onLineAdded = 'onLineAdded', sensorDotSelected = 'sensorDotSelected', canvasMouseDown = 'canvasMouseDown', touchStart = 'touchStart', ConeMeshUpdate = 'ConeMeshUpdate', FrustumMeshUpdate = 'FrustumMeshUpdate', bottomMenuModeChange = 'bottomMenuModeChange', saveSettings = 'saveSettings', remoteSettingsApplied = 'remoteSettingsApplied', filterChanged = 'filterChanged', loadSettings = 'loadSettings', update = 'update', parseGetVariables = 'parseGetVariables', rightBtnMenuOpen = 'rightBtnMenuOpen', searchUpdated = 'searchUpdated', layerUpdated = 'legendUpdated', satInfoBoxAddListeners = 'satInfoBoxAddListeners', satInfoBoxInit = 'satInfoBoxInit', satInfoBoxFinal = 'satInfoBoxFinal', satInfoBoxShown = 'satInfoBoxShown', error = 'error', userAccountChange = 'userAccountChange', userLogin = 'userSignedIn', userLogout = 'userLogout', KeyUp = 'inputEvent:keyup', KeyDown = 'inputEvent:keydown', KeyPress = 'inputEvent:keypress', SceneReady = 'SceneReady', highPerformanceRender = 'highPerformanceRender', onLinesCleared = 'onLinesCleared', selectedDateChange = 'selectedDateChange', calculateSimulationTime = 'calculateSimulationTime', soundMuteChanged = 'audio:muteChanged', renderCustomBackground = 'renderCustomBackground', shouldSkipEarthDraw = 'shouldSkipEarthDraw', shouldSkipSatelliteModels = 'shouldSkipSatelliteModels', shouldSkipTransparentObjects = 'shouldSkipTransparentObjects', screenshotComposite = 'screenshotComposite', screenshotShouldCropSquare = 'screenshotShouldCropSquare', catalogReloaded = 'catalogReloaded', beforeFilterTLEDatabase = 'beforeFilterTLEDatabase', connectivityChange = 'connectivityChange', loginGateStateChange = 'loginGateStateChange', colorSchemeChanged = 'colorSchemeChanged', urlUpdateRequested = 'urlUpdateRequested', scenarioBoundsChanged = 'scenarioBoundsChanged', scenarioUpdated = 'scenarioUpdated', cameraTypeChanged = 'cameraTypeChanged', viewportLayoutChanged = 'viewportLayoutChanged', onColorBufferReady = 'onColorBufferReady', onFovPredictionReady = 'onFovPredictionReady', textureStatusChanged = 'textureStatusChanged', settingsMenuRefresh = 'settingsMenuRefresh', userPreferencesApplied = 'userPreferencesApplied', splashScreenHidden = 'splashScreenHidden', loadingStatus = 'loadingStatus', colorSchemeLayerChange = 'colorSchemeLayerChange', keyboardShortcutUsed = 'keyboardShortcutUsed', pluginFormSubmitted = 'pluginFormSubmitted', pluginActionUsed = 'pluginActionUsed', commandPaletteAction = 'commandPaletteAction', performanceDowngrade = 'performanceDowngrade', celestialBodySelected = 'celestialBodySelected', languageChanged = 'languageChanged', shareAction = 'shareAction', settingsChanged = 'settingsChanged', settingsUpdated = 'settingsUpdated', cameraModeActivated = 'cameraModeActivated', cameraModeDeactivated = 'cameraModeDeactivated'}
+@keeptrack/plugin-api EventBusEvent :: enum {onHelpMenuClick = 'onHelpMenuClick', helpMenuShown = 'helpMenuShown', selectSatData = 'selectSatData', setSecondarySat = 'setSecondarySat', focusChanged = 'focusChanged', planetSelected = 'planetSelected', earthCenteredForSelection = 'earthCenteredForSelection', earthLookApplied = 'earthLookApplied', selectionCleared = 'selectionCleared', onKeepTrackReady = 'onKeepTrackReady', updateSelectBox = 'updateSelectBox', onCruncherReady = 'onCruncherReady', onCruncherMessage = 'onCruncherMessage', uiManagerInit = 'uiManagerInit', uiManagerOnReady = 'uiManagerOnReady', bottomMenuClick = 'bottomMenuClick', hideSideMenus = 'hideSideMenus', orbitManagerInit = 'orbitManagerInit', orbitPathUpdated = 'orbitPathUpdated', drawManagerLoadScene = 'drawManagerLoadScene', drawOptionalScenery = 'drawOptionalScenery', drawOverlay = 'drawOverlay', updateLoop = 'updateLoop', rmbMenuActions = 'rmbMenuActions', rightBtnMenuAdd = 'rightBtnMenuAdd', updateDateTime = 'updateDateTime', propRateChanged = 'propRateChanged', uiManagerFinal = 'uiManagerFinal', resetSensor = 'resetSensor', setSensor = 'setSensor', resize = 'resize', altCanvasResize = 'altCanvasResize', endOfDraw = 'endOfDraw', captureStart = 'captureStart', captureEnd = 'captureEnd', onWatchlistUpdated = 'onWatchlistUpdated', onWatchlistAdd = 'onWatchlistAdd', onWatchlistRemove = 'onWatchlistRemove', staticOffsetChange = 'staticOffsetChange', onLineAdded = 'onLineAdded', sensorDotSelected = 'sensorDotSelected', canvasMouseDown = 'canvasMouseDown', touchStart = 'touchStart', ConeMeshUpdate = 'ConeMeshUpdate', FrustumMeshUpdate = 'FrustumMeshUpdate', bottomMenuModeChange = 'bottomMenuModeChange', saveSettings = 'saveSettings', remoteSettingsApplied = 'remoteSettingsApplied', filterChanged = 'filterChanged', loadSettings = 'loadSettings', update = 'update', parseGetVariables = 'parseGetVariables', rightBtnMenuOpen = 'rightBtnMenuOpen', searchUpdated = 'searchUpdated', layerUpdated = 'legendUpdated', satInfoBoxAddListeners = 'satInfoBoxAddListeners', satInfoBoxInit = 'satInfoBoxInit', satInfoBoxFinal = 'satInfoBoxFinal', satInfoBoxShown = 'satInfoBoxShown', error = 'error', userAccountChange = 'userAccountChange', userLogin = 'userSignedIn', userLogout = 'userLogout', KeyUp = 'inputEvent:keyup', KeyDown = 'inputEvent:keydown', KeyPress = 'inputEvent:keypress', SceneReady = 'SceneReady', highPerformanceRender = 'highPerformanceRender', onLinesCleared = 'onLinesCleared', selectedDateChange = 'selectedDateChange', calculateSimulationTime = 'calculateSimulationTime', soundMuteChanged = 'audio:muteChanged', renderCustomBackground = 'renderCustomBackground', shouldSkipEarthDraw = 'shouldSkipEarthDraw', shouldSkipSatelliteModels = 'shouldSkipSatelliteModels', shouldSkipTransparentObjects = 'shouldSkipTransparentObjects', screenshotComposite = 'screenshotComposite', screenshotShouldCropSquare = 'screenshotShouldCropSquare', catalogReloaded = 'catalogReloaded', satellitesDeactivated = 'satellitesDeactivated', beforeFilterTLEDatabase = 'beforeFilterTLEDatabase', connectivityChange = 'connectivityChange', loginGateStateChange = 'loginGateStateChange', colorSchemeChanged = 'colorSchemeChanged', urlUpdateRequested = 'urlUpdateRequested', scenarioBoundsChanged = 'scenarioBoundsChanged', scenarioUpdated = 'scenarioUpdated', cameraTypeChanged = 'cameraTypeChanged', viewportLayoutChanged = 'viewportLayoutChanged', onColorBufferReady = 'onColorBufferReady', onFovPredictionReady = 'onFovPredictionReady', textureStatusChanged = 'textureStatusChanged', settingsMenuRefresh = 'settingsMenuRefresh', userPreferencesApplied = 'userPreferencesApplied', splashScreenHidden = 'splashScreenHidden', loadingStatus = 'loadingStatus', colorSchemeLayerChange = 'colorSchemeLayerChange', keyboardShortcutUsed = 'keyboardShortcutUsed', pluginFormSubmitted = 'pluginFormSubmitted', pluginActionUsed = 'pluginActionUsed', commandPaletteAction = 'commandPaletteAction', performanceDowngrade = 'performanceDowngrade', celestialBodySelected = 'celestialBodySelected', languageChanged = 'languageChanged', shareAction = 'shareAction', settingsChanged = 'settingsChanged', settingsUpdated = 'settingsUpdated', cameraModeActivated = 'cameraModeActivated', cameraModeDeactivated = 'cameraModeDeactivated'}
 @keeptrack/plugin-api ExportFormat :: type 'csv' | 'xlsx'
 @keeptrack/plugin-api FavoritesCapability :: interface
 @keeptrack/plugin-api FavoritesCapability.handleExternalFavoritesChange :: () => void
@@ -1150,6 +1151,7 @@
 @keeptrack/plugin-api KeepTrackPlugin.dragOptions :: ClickDragOptions
 @keeptrack/plugin-api KeepTrackPlugin.dragOptionsSecondary :: ClickDragOptions
 @keeptrack/plugin-api KeepTrackPlugin.drawerGroupKey :: string
+@keeptrack/plugin-api KeepTrackPlugin.enforceLoginGate :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.explainDisabledIcon :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.explainDisabledReason :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.getDisabledReason :: () => string | null
@@ -1441,6 +1443,7 @@
 @keeptrack/plugin-api MenuCapability :: interface
 @keeptrack/plugin-api MenuCapability.click :: () => void
 @keeptrack/plugin-api MenuCapability.close :: () => void
+@keeptrack/plugin-api MenuCapability.enforceLoginGate :: () => boolean
 @keeptrack/plugin-api MenuCapability.iconElementId :: readonly string
 @keeptrack/plugin-api MenuCapability.iconImage :: readonly string
 @keeptrack/plugin-api MenuCapability.iconLabel :: readonly string
@@ -1701,6 +1704,7 @@
 @keeptrack/plugin-api PluginEventMap.satInfoBoxFinal :: []
 @keeptrack/plugin-api PluginEventMap.satInfoBoxInit :: []
 @keeptrack/plugin-api PluginEventMap.satInfoBoxShown :: []
+@keeptrack/plugin-api PluginEventMap.satellitesDeactivated :: []
 @keeptrack/plugin-api PluginEventMap.saveSettings :: []
 @keeptrack/plugin-api PluginEventMap.scenarioBoundsChanged :: []
 @keeptrack/plugin-api PluginEventMap.scenarioUpdated :: []
@@ -2407,6 +2411,7 @@
 @keeptrack/plugin-api TopMenuPlugin.dragOptions :: ClickDragOptions
 @keeptrack/plugin-api TopMenuPlugin.dragOptionsSecondary :: ClickDragOptions
 @keeptrack/plugin-api TopMenuPlugin.drawerGroupKey :: string
+@keeptrack/plugin-api TopMenuPlugin.enforceLoginGate :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.explainDisabledIcon :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.explainDisabledReason :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.getDisabledReason :: () => string | null
@@ -3157,6 +3162,9 @@
 @keeptrack/plugin-api/analysis PcInputs.primaryHardBodyRadiusKm :: number
 @keeptrack/plugin-api/analysis PcInputs.secondaryHardBodyRadiusKm :: number
 @keeptrack/plugin-api/analysis PcInputs.sigmaCapsKm :: [number, number, number]
+@keeptrack/plugin-api/analysis PlausibilityState :: interface
+@keeptrack/plugin-api/analysis PlausibilityState.position :: { x: number; y: number; z: number; }
+@keeptrack/plugin-api/analysis PlausibilityState.velocity :: { x: number; y: number; z: number; }
 @keeptrack/plugin-api/analysis PositionCruncherOutgoingMsg :: object type
 @keeptrack/plugin-api/analysis PositionCruncherOutgoingMsg.gmst :: number
 @keeptrack/plugin-api/analysis PositionCruncherOutgoingMsg.satInSun :: Int8Array<ArrayBufferLike>
@@ -3322,7 +3330,9 @@
 @keeptrack/plugin-api/analysis findTca :: value (distFn: DistanceFn, startMs: number, endMs: number, coarseStepMs: number, tolMs?: number) => TcaResult | null
 @keeptrack/plugin-api/analysis getCatalogReferenceDate :: value () => Date
 @keeptrack/plugin-api/analysis getGeoRegionName :: value (hit: GeoRegionHit, language: string) => string
+@keeptrack/plugin-api/analysis isBoundOrbitState :: value (state: PlausibilityState) => boolean
 @keeptrack/plugin-api/analysis isPlaceholderIntlDes :: value (sat: Satellite) => boolean
+@keeptrack/plugin-api/analysis isPlausibleConjunction :: value (event: { primaryState?: PlausibilityState; secondaryState?: PlausibilityState; }) => boolean
 @keeptrack/plugin-api/analysis jday :: value (year: number, month: number, day: number, hour: number, minute: number, second: number) => number
 @keeptrack/plugin-api/analysis jumpToTca :: value (tcaMs: number, leadMs?: number) => void
 @keeptrack/plugin-api/analysis lat2pitch :: value (lat: Degrees) => Radians

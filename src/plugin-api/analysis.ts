@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import { isBoundOrbitState as isBoundOrbitState_, isPlausibleConjunction as isPlausibleConjunction_ } from '@app/app/analysis/conjunction-plausibility';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { waitForCruncher as waitOnCruncher_ } from '@app/engine/utils/waitForCruncher';
 
@@ -28,7 +29,6 @@ export {
   scorePass,
   trackRaeFailure,
 } from '@app/app/analysis/best-pass-calculator';
-export { isBoundOrbitState, isPlausibleConjunction } from '@app/app/analysis/conjunction-plausibility';
 export { buildGeoRegionIndex, findGeoRegion, type GeoRegionFeature, type GeoRegionIndex, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
 export { isPlaceholderIntlDes } from '@app/app/analysis/placeholder-intl-des';
 export { PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, screeningSigmasKm } from '@app/app/analysis/screening-sigmas';
@@ -112,3 +112,15 @@ export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 /** Eclipse cylinder radius. */
 export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 export { computeTearr } from './tearr';
+
+/** A propagated two-body state, in km and km/s, as the plausibility checks read it. */
+export interface PlausibilityState {
+  position: { x: number; y: number; z: number };
+  velocity: { x: number; y: number; z: number };
+}
+
+/** True when a propagated state can belong to an object bound to the Earth (finite, outside the Earth, slower than escape speed). */
+export const isBoundOrbitState: (state: PlausibilityState) => boolean = isBoundOrbitState_;
+
+/** True when both states of a conjunction event are bound orbits; a decayed or garbage element set is not a real conjunction. */
+export const isPlausibleConjunction: (event: { primaryState?: PlausibilityState; secondaryState?: PlausibilityState }) => boolean = isPlausibleConjunction_;

@@ -1,4 +1,4 @@
-# closure files: 602 (facade 43, ootk 259, app 300); third-party packages: 3
+# closure files: 584 (facade 43, ootk 259, app 282); third-party packages: 3
 # App modules and third-party packages still in the public type closure. This list can only shrink.
 # Regenerate after removing one: UPDATE_API_CLOSURE=1 npx vitest run scripts/plugin/__tests__/api-closure.test.ts
 package:draggabilly
@@ -29,7 +29,6 @@ src/app/data/catalogs/sensors.d.ts
 src/app/data/catalogs/sensors/types.d.ts
 src/app/data/catalogs/stars.d.ts
 src/app/data/fetch-json.d.ts
-src/app/data/groups-manager.d.ts
 src/app/data/object-group.d.ts
 src/app/data/operators/operator-resolver.d.ts
 src/app/data/operators/operator-rules.d.ts
@@ -40,7 +39,6 @@ src/app/objects/oem-satellite.d.ts
 src/app/objects/oem-slot-allocator.d.ts
 src/app/objects/phased-orbit-satellite.d.ts
 src/app/rendering/mesh/model-resolver.d.ts
-src/app/rendering/orbit-manager.d.ts
 src/app/rendering/orbit-preview.d.ts
 src/app/sensors/custom-sensor-core.d.ts
 src/app/sensors/custom-sensor-identity.d.ts
@@ -50,28 +48,23 @@ src/app/sensors/display-time-zone.d.ts
 src/app/sensors/pass-edge.d.ts
 src/app/sensors/pass-peak.d.ts
 src/app/sensors/sensor-math.d.ts
-src/app/sensors/sensorManager.d.ts
 src/app/sensors/site-time-zone.d.ts
-src/app/threads/orbit-cruncher-thread-manager.d.ts
 src/app/threads/sat-cruncher-thread-manager.d.ts
 src/app/ui/classification.d.ts
 src/app/ui/deep-space-focus.d.ts
 src/app/ui/drawer-presets.d.ts
-src/app/ui/hover-manager.d.ts
 src/app/ui/info-value.d.ts
 src/app/ui/layers-manager.d.ts
 src/app/ui/layers-popup-box.d.ts
 src/app/ui/offline-banner.d.ts
 src/app/ui/plugin-drawer-helpers.d.ts
 src/app/ui/plugin-drawer.d.ts
-src/app/ui/sat-selection.d.ts
 src/app/ui/search-manager.d.ts
 src/app/ui/search-query.d.ts
 src/app/ui/string-extractor.d.ts
 src/app/ui/tooltips.d.ts
 src/app/ui/ui-manager-geolocation.d.ts
 src/app/ui/ui-manager.d.ts
-src/engine/audio/sound-manager.d.ts
 src/engine/audio/sounds.d.ts
 src/engine/camera/camera-input-handler.d.ts
 src/engine/camera/camera-transition.d.ts
@@ -133,7 +126,6 @@ src/engine/rendering/body-glyph.d.ts
 src/engine/rendering/buffer-attribute.d.ts
 src/engine/rendering/buffer-geometry.d.ts
 src/engine/rendering/color-scheme-addons.d.ts
-src/engine/rendering/color-scheme-manager.d.ts
 src/engine/rendering/color-schemes/celestrak-color-scheme.d.ts
 src/engine/rendering/color-schemes/color-scheme.d.ts
 src/engine/rendering/color-schemes/confidence-color-scheme.d.ts
@@ -151,8 +143,6 @@ src/engine/rendering/color-schemes/starlink-color-scheme.d.ts
 src/engine/rendering/color-schemes/sunlight-color-scheme.d.ts
 src/engine/rendering/color-schemes/velocity-color-scheme.d.ts
 src/engine/rendering/color-schemes/visual-magnitude-color-scheme.d.ts
-src/engine/rendering/dots-manager.d.ts
-src/engine/rendering/dots-shader-provider.d.ts
 src/engine/rendering/dots-shaders-base.d.ts
 src/engine/rendering/draw-manager/celestial-bodies/analytic-moon.d.ts
 src/engine/rendering/draw-manager/celestial-bodies/asteroid.d.ts
@@ -213,7 +203,6 @@ src/engine/rendering/mesh.d.ts
 src/engine/rendering/mesh/decal-math.d.ts
 src/engine/rendering/mesh/earthshine.d.ts
 src/engine/rendering/mesh/mesh-bounds.d.ts
-src/engine/rendering/sat-label-manager.d.ts
 src/engine/rendering/scenery-target.d.ts
 src/engine/rendering/shaders/wgs84-glsl.d.ts
 src/engine/rendering/sphere-geometry.d.ts
@@ -276,7 +265,6 @@ src/engine/utils/transforms.d.ts
 src/engine/utils/trigger-submit.d.ts
 src/engine/utils/truncate-string.d.ts
 src/engine/utils/waitForCruncher.d.ts
-src/keepTrackApi.d.ts
 src/locales/locales.d.ts
 src/plugins/catalog-browser/catalog-browser-settings.d.ts
 src/plugins/keeptrack-plugins-configuration.d.ts
@@ -292,13 +280,7 @@ src/settings/performance-settings.d.ts
 src/settings/persisted-settings-table.d.ts
 src/settings/settings.d.ts
 src/settings/ui-settings.d.ts
-src/webworker/az-range-heatmap-messages.d.ts
-src/webworker/best-pass-messages.d.ts
-src/webworker/close-objects-messages.d.ts
 src/webworker/constants.d.ts
-src/webworker/debris-screening-messages.d.ts
-src/webworker/fov-prediction-messages.d.ts
-src/webworker/orbit-cruncher-messages.d.ts
 src/webworker/orbit-eclipse.d.ts
 src/webworker/shared/pass-worker-helpers.d.ts
 src/webworker/shared/sgp4-wasm-backend-handler.d.ts

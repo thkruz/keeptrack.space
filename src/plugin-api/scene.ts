@@ -13,8 +13,8 @@ import type { CelestialBody } from '@app/engine/rendering/draw-manager/celestial
 import type { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 import type { FrustumMesh } from '@app/engine/rendering/draw-manager/frustum-mesh';
 import type { BaseObject, Degrees, Kilometers, TemeVec3 } from '@ootk/src/main';
-import type { ReadonlyVec3 } from 'gl-matrix';
 import { PluginApiUnavailableError } from './catalog-commands';
+import type { ReadonlyVec3Value } from './math-types';
 
 // ---------------------------------------------------------------------------
 // Views
@@ -35,7 +35,7 @@ export interface SunView {
    * Sun draw position: ECI plus the scene's world shift, updated once per frame. Live typed-readonly reference,
    * safe to read every frame; copy it to keep a value.
    */
-  readonly position: ReadonlyVec3;
+  readonly position: ReadonlyVec3Value;
   /** Sun position at `date`, TEME ECI km, as a new array. */
   getEci(date: Date): readonly [number, number, number];
 }
@@ -51,7 +51,7 @@ export interface CelestialBodyView {
   readonly radiusKm: number;
   readonly zoomFloorRadiusKm: number;
   /** Draw position, updated each frame. Live typed-readonly reference, safe to read every frame. */
-  readonly position: ReadonlyVec3;
+  readonly position: ReadonlyVec3Value;
   /** Whether the full orbit path is drawn. */
   readonly isOrbitPathVisible: boolean;
 }
@@ -90,7 +90,7 @@ const requireScene_ = (fn: string): Scene => {
   return scene;
 };
 
-const ZERO_: ReadonlyVec3 = Object.freeze([0, 0, 0]) as unknown as ReadonlyVec3;
+const ZERO_: ReadonlyVec3Value = Object.freeze([0, 0, 0]) as unknown as ReadonlyVec3Value;
 const ZERO_ECI_: ScenePositionKm = Object.freeze({ x: 0 as Kilometers, y: 0 as Kilometers, z: 0 as Kilometers });
 
 const bodyOf_ = (id: unknown): CelestialBody | null => {
@@ -114,7 +114,7 @@ const bodyView_ = (id: string, body: CelestialBody): CelestialBodyView => {
         parentId: { enumerable: true, get: () => (body.parentBody as string | undefined) ?? null },
         radiusKm: { enumerable: true, value: body.RADIUS },
         zoomFloorRadiusKm: { enumerable: true, get: () => body.zoomFloorRadiusKm },
-        position: { enumerable: true, get: () => body.position as unknown as ReadonlyVec3 },
+        position: { enumerable: true, get: () => body.position as unknown as ReadonlyVec3Value },
         isOrbitPathVisible: { enumerable: true, get: () => body.isDrawOrbitPath === true },
       }) as CelestialBodyView
     );
@@ -133,7 +133,7 @@ const sunView_: SunView = Object.freeze(
         return scene_()?.sun?.eci ?? ZERO_ECI_;
       },
     },
-    position: { enumerable: true, get: (): ReadonlyVec3 => scene_()?.sun?.position ?? ZERO_ },
+    position: { enumerable: true, get: (): ReadonlyVec3Value => scene_()?.sun?.position ?? ZERO_ },
     getEci: {
       enumerable: true,
       value: (date: Date): readonly [number, number, number] => {
@@ -267,7 +267,7 @@ export type CovarianceBubbleTarget = 'primary' | 'secondary';
  * The bubble shows while `isDrawCovarianceEllipsoid` is on; the host builds its buffers when needed.
  * TypeError for a bad target, RangeError for a radius that is negative or not finite.
  */
-export function setCovarianceBubbleRadii(target: CovarianceBubbleTarget, radii: ReadonlyVec3): void {
+export function setCovarianceBubbleRadii(target: CovarianceBubbleTarget, radii: ReadonlyVec3Value): void {
   const fn = 'setCovarianceBubbleRadii';
 
   if (target !== 'primary' && target !== 'secondary') {

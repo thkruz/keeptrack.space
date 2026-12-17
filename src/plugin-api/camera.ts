@@ -3,7 +3,7 @@
  *
  * The view keeps the Camera member names plugins already read (`cameraType`, `state.mouseX`, `state.zoomTarget`),
  * so migrating a read is a receiver swap: `keepTrackApi.getMainCamera().state.mouseX` becomes
- * `getCamera().state.mouseX`. Values are primitives, fresh copies, or gl-matrix `ReadonlyMat4` views of the live
+ * `getCamera().state.mouseX`. Values are primitives, fresh copies, or `ReadonlyMat4Value` views of the live
  * matrices (no copy per frame; the type forbids writes).
  *
  * Commands delegate to the Camera methods the app uses (`setCameraType`, `changeZoom`, `camSnap`, `lookAtLatLon`,
@@ -18,8 +18,8 @@ import type { Camera } from '@app/engine/camera/camera';
 import type { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
-import type { ReadonlyMat4, ReadonlyVec3, vec3 } from 'gl-matrix';
 import { PluginApiUnavailableError } from './catalog-commands';
+import type { ReadonlyMat4Value, ReadonlyVec3Value, Vec3Value } from './math-types';
 import { requireFinite, requireInRange, requireValidDate } from './validate';
 
 /** Read-only camera motion state (the `state` member of the main camera). */
@@ -58,9 +58,9 @@ export interface CameraView {
   readonly fov: Radians;
   readonly state: CameraStateView;
   /** Live projection matrix of the frame being drawn. Do not keep it across frames; copy it with `mat4.clone`. */
-  readonly projectionMatrix: ReadonlyMat4;
+  readonly projectionMatrix: ReadonlyMat4Value;
   /** Live view matrix of the frame being drawn. */
-  readonly matrixWorldInverse: ReadonlyMat4;
+  readonly matrixWorldInverse: ReadonlyMat4Value;
   /** Flat-map pan east-west, km (0 when the flat map is not in use). */
   readonly flatMapPanX: number;
   /** Flat-map pan north-south, km. */
@@ -68,9 +68,9 @@ export interface CameraView {
   /** Flat-map zoom: 1 shows the whole Earth. */
   readonly flatMapZoom: number;
   /** Camera position relative to `origin` (default the world origin), km, as a new vector. */
-  readonly getCamPos: (origin?: ReadonlyVec3) => vec3;
+  readonly getCamPos: (origin?: ReadonlyVec3Value) => Vec3Value;
   /** Camera position in Earth-centred coordinates (+Z north), km, as a new vector. */
-  readonly getCamPosEarthCentered: () => vec3;
+  readonly getCamPosEarthCentered: () => Vec3Value;
   /** Distance from the Earth's centre, km. */
   readonly getDistFromEarth: () => Kilometers;
   /** Distance from the centre at zoom level `zoom` (default the current zoom), km. */
@@ -163,10 +163,10 @@ const cameraView_: CameraView = Object.freeze({
     return manager_().fov;
   },
   state: stateView_,
-  get projectionMatrix(): ReadonlyMat4 {
+  get projectionMatrix(): ReadonlyMat4Value {
     return manager_().projectionMatrix;
   },
-  get matrixWorldInverse(): ReadonlyMat4 {
+  get matrixWorldInverse(): ReadonlyMat4Value {
     return manager_().matrixWorldInverse;
   },
   get flatMapPanX() {
@@ -178,7 +178,7 @@ const cameraView_: CameraView = Object.freeze({
   get flatMapZoom() {
     return manager_().flatMapZoom;
   },
-  getCamPos: (origin?: ReadonlyVec3) => (origin ? manager_().getCamPos(origin as number[]) : manager_().getCamPos()),
+  getCamPos: (origin?: ReadonlyVec3Value) => (origin ? manager_().getCamPos(origin as unknown as number[]) : manager_().getCamPos()),
   getCamPosEarthCentered: () => manager_().getCamPosEarthCentered(),
   getDistFromEarth: () => manager_().getDistFromEarth(),
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),

@@ -4,11 +4,17 @@
  * plugin can neither replace nor clear what the host or other plugins own. The real classes are on
  * `@keeptrack/plugin-api/internal` for the built-in plugins that run the host side of the feature.
  */
+import type { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SatSelection as HostSatSelection } from '@app/app/ui/sat-selection';
 import { Tooltips as HostTooltips } from '@app/app/ui/tooltips';
+import type { CameraType } from '@app/engine/camera/camera-type';
+import type { GetSatType } from '@app/engine/core/interfaces';
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { NotificationHistoryStore as HostNotificationHistoryStore } from '@app/engine/ui/notification-history-store';
+import type { Satellite } from '@ootk/src/main';
+import type { Vec3Value } from './math-types';
 
 /** A frozen, getter-only object whose members forward to `resolve()` on every access. */
 export function memberView<T extends object, K extends keyof T>(resolve: () => T, keys: readonly K[]): Readonly<Pick<T, K>> {
@@ -36,27 +42,24 @@ const assertId_ = (name: string, id: number): void => {
 };
 
 /** What a plugin may do with the selection: read it and ask for a change. The host resets and re-initialises it. */
-export type SatSelectionView = Readonly<
-  Pick<
-    HostSatSelection,
-    | 'getSelectedSat'
-    | 'lastSatCameraType'
-    | 'lastSelected'
-    | 'primarySatCovMatrix'
-    | 'primarySatObj'
-    | 'recalculateCovarianceBubbles'
-    | 'secondarySat'
-    | 'secondarySatCovMatrix'
-    | 'secondarySatObj'
-    | 'selectedSat'
-    | 'selectNext'
-    | 'selectPrev'
-    | 'switchPrimarySecondary'
-  >
-> & {
-  select: HostSatSelection['select'];
-  setSecondary: HostSatSelection['setSecondary'];
-};
+export interface SatSelectionView {
+  readonly getSelectedSat: (type?: GetSatType) => Satellite | MissileObject;
+  readonly lastSatCameraType: CameraType;
+  readonly lastSelected: (id?: number) => number;
+  /** Covariance radii of the primary object (radial, in-track, cross-track), km, or null. */
+  readonly primarySatCovMatrix: Vec3Value | null;
+  readonly primarySatObj: Satellite | MissileObject | OemSatellite;
+  readonly recalculateCovarianceBubbles: () => void;
+  readonly secondarySat: number;
+  readonly secondarySatCovMatrix: Vec3Value;
+  readonly secondarySatObj: Satellite | null;
+  readonly selectedSat: number;
+  readonly selectNext: () => void;
+  readonly selectPrev: () => void;
+  readonly switchPrimarySecondary: () => void;
+  select: (satId: number, opts?: { recenter?: boolean }) => void;
+  setSecondary: (id: number, opts?: { silent?: boolean }) => void;
+}
 
 const satSelectionKeys_ = [
   'getSelectedSat',

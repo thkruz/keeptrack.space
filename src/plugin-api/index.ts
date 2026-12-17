@@ -24,7 +24,9 @@
  * @packageDocumentation
  */
 
+import type { ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
+import type { Sgp4Wasm, Sgp4XpWasm } from '@ootk/src/main';
 import { type CameraView, getCamera } from './camera';
 import { EventBus as PluginEventBus } from './event-bus';
 import { type SceneService, sceneService } from './scene';
@@ -498,26 +500,38 @@ export { PLUGIN_API_VERSION } from './version';
  */
 /** Raw manager getters: first-party only (`@keeptrack/plugin-api/internal`); plugins use `getCatalog()`, `getSensors()`, `getGroups()` and `getInput()`. */
 export type RawManagerGetter = 'getCatalogManager' | 'getSensorManager' | 'getGroupsManager' | 'getInputManager';
-/** Event-bus internals: first-party only (`HostEventBus` from `@keeptrack/plugin-api/internal`). Plugins subscribe with `EventBus.getInstance().on` / `.once`. */
-type EventBusInternalMember = 'events' | 'methods';
 /** Getters with no plugin use: first-party only (`@keeptrack/plugin-api/internal`). */
 export type RemovedGetter = 'getSensorMath' | 'getSatLabelManager' | 'getMeshManager' | 'getViewportManager';
-/** Getters whose return type is a service interface below instead of the manager class. */
-type ServiceGetter =
-  | 'getScene'
-  | 'getRenderer'
-  | 'getUiManager'
-  | 'getSoundManager'
-  | 'getHoverManager'
-  | 'getDotsManager'
-  | 'getOrbitManager'
-  | 'getLineManager'
-  | 'getColorSchemeManager';
-type TypedBusMember = 'on' | 'once' | 'emit' | 'emitAsync' | 'unregister' | 'checkIfLoaded';
-export type KeepTrackApi = Omit<
-  PublicKeepTrackApi,
-  'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember | RemovedGetter | ServiceGetter | TypedBusMember
-> & {
+/**
+ * The members of the host object that the public `keepTrackApi` passes through unchanged, written out so the public
+ * declarations do not name the app class (and the managers it holds). A compile-time check below keeps them equal to the
+ * app's own members.
+ */
+interface PassThroughMembers {
+  /** Show a toast. Before the UI is built the text goes to the warning log. */
+  toast(toastText: string, type: ToastMsgType, isLong?: boolean, action?: ToastAction): void;
+  /** Save rows as a CSV file download. */
+  readonly saveCsv: <T extends Record<string, unknown>>(items: T[], name?: string) => void;
+  /** Save rows as an Excel file download. */
+  readonly saveXlsx: <T extends Record<string, unknown>>(items: T[], name?: string) => Promise<void>;
+  /** Copy rows to the clipboard as tab-separated text. */
+  readonly copyTsvToClipboard: <T extends Record<string, unknown>>(items: T[]) => Promise<void>;
+  /** Save a value as a JSON file download. */
+  readonly saveVariable: <T>(variable: T, filename?: string) => void;
+  /** Load the SGP4 WebAssembly module. */
+  readonly loadSgp4Wasm: () => Promise<Sgp4Wasm>;
+  /** Load the SGP4-XP WebAssembly module. */
+  readonly loadSgp4XpWasm: () => Promise<Sgp4XpWasm>;
+  /** Whether main-thread SGP4 propagation is routed through the wasm backend. */
+  readonly isWasmPropagatorActive: () => Promise<boolean>;
+}
+/** Compile-time check: the app object still has every pass-through member with the same type. */
+const PASS_THROUGH_MATCHES_APP_: [PublicKeepTrackApi] extends [PassThroughMembers]
+  ? [PassThroughMembers] extends [Pick<PublicKeepTrackApi, keyof PassThroughMembers>]
+    ? true
+    : never
+  : never = true;
+export type KeepTrackApi = PassThroughMembers & {
   /** Subscribe to an event; same as `EventBus.getInstance().on`. Dispose the result to unsubscribe. */
   readonly on: PluginEventBus['on'];
   /** Subscribe for the next emission only. */
@@ -637,7 +651,7 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
  * A frozen object with a `null` prototype that holds exactly the members of {@link KeepTrackApi}; `getMainCamera()` and
  * `getTimeManager()` return the read-only views of {@link getCamera} and {@link getTime}.
  */
-export const keepTrackApi: KeepTrackApi = MEMBERS_COVER_TYPE_ && buildPublicKeepTrackApi_();
+export const keepTrackApi: KeepTrackApi = MEMBERS_COVER_TYPE_ && PASS_THROUGH_MATCHES_APP_ && buildPublicKeepTrackApi_();
 export type { AccountUserInfo } from '@app/engine/events/account-user';
 /** Plugin API 2.0 boot state (`isAppInitialized()`, `isAppReady()`); replaces `currentKeepTrack`. */
 export * from './app-state';

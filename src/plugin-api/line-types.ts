@@ -22,7 +22,9 @@ import type { PluginVec3, PluginVec4 } from './math-types';
 export type PluginLineColor = [number, number, number, number];
 
 /** Named line colours. */
-export const LineColors = HostLineColors as unknown as Readonly<Record<keyof typeof HostLineColors, PluginLineColor>>;
+export const LineColors = HostLineColors as unknown as Readonly<
+  Record<'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'BLUE' | 'CYAN' | 'PURPLE' | 'WHITE' | 'GRAY' | 'BROWN', PluginLineColor>
+>;
 
 /** What the line-management UI shows for a line. */
 export type PluginLineDescription = LineHandleDescription;

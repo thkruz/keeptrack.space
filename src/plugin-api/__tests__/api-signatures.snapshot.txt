@@ -91,7 +91,7 @@
 @keeptrack/plugin-api CameraModeFrame.panX :: number
 @keeptrack/plugin-api CameraModeFrame.panY :: number
 @keeptrack/plugin-api CameraModeFrame.pitchRate :: number
-@keeptrack/plugin-api CameraModeFrame.projectionMatrix :: readonly mat4
+@keeptrack/plugin-api CameraModeFrame.projectionMatrix :: readonly import("src/plugin-api/math-types").PluginMat4
 @keeptrack/plugin-api CameraModeFrame.viewportHeight :: readonly number
 @keeptrack/plugin-api CameraModeFrame.viewportWidth :: readonly number
 @keeptrack/plugin-api CameraModeFrame.viewportX :: readonly number
@@ -224,12 +224,12 @@
 @keeptrack/plugin-api CameraView.flatMapZoom :: readonly number
 @keeptrack/plugin-api CameraView.fov :: readonly Radians
 @keeptrack/plugin-api CameraView.getAspectRatio :: readonly (gl: WebGL2RenderingContext) => number
-@keeptrack/plugin-api CameraView.getCamPos :: readonly (origin?: ReadonlyVec3) => vec3
-@keeptrack/plugin-api CameraView.getCamPosEarthCentered :: readonly () => vec3
+@keeptrack/plugin-api CameraView.getCamPos :: readonly (origin?: ReadonlyVec3Value) => Vec3Value
+@keeptrack/plugin-api CameraView.getCamPosEarthCentered :: readonly () => Vec3Value
 @keeptrack/plugin-api CameraView.getDistFromEarth :: readonly () => Kilometers
 @keeptrack/plugin-api CameraView.hasModeDelegate :: readonly (type: CameraType) => boolean
-@keeptrack/plugin-api CameraView.matrixWorldInverse :: readonly ReadonlyMat4
-@keeptrack/plugin-api CameraView.projectionMatrix :: readonly ReadonlyMat4
+@keeptrack/plugin-api CameraView.matrixWorldInverse :: readonly ReadonlyMat4Value
+@keeptrack/plugin-api CameraView.projectionMatrix :: readonly ReadonlyMat4Value
 @keeptrack/plugin-api CameraView.state :: readonly CameraStateView
 @keeptrack/plugin-api CameraViewSnapshot :: interface
 @keeptrack/plugin-api CameraViewSnapshot.camPitchTarget :: readonly Radians
@@ -267,7 +267,7 @@
 @keeptrack/plugin-api CelestialBodyView.id :: readonly string
 @keeptrack/plugin-api CelestialBodyView.isOrbitPathVisible :: readonly boolean
 @keeptrack/plugin-api CelestialBodyView.parentId :: readonly string
-@keeptrack/plugin-api CelestialBodyView.position :: readonly ReadonlyVec3
+@keeptrack/plugin-api CelestialBodyView.position :: readonly ReadonlyVec3Value
 @keeptrack/plugin-api CelestialBodyView.radiusKm :: readonly number
 @keeptrack/plugin-api CelestialBodyView.zoomFloorRadiusKm :: readonly number
 @keeptrack/plugin-api ChipList :: class
@@ -1103,7 +1103,7 @@
 @keeptrack/plugin-api InputView.mouse :: readonly MouseView
 @keeptrack/plugin-api KeepTrackApi :: object type
 @keeptrack/plugin-api KeepTrackApi.checkIfLoaded :: readonly (pluginId: string) => boolean
-@keeptrack/plugin-api KeepTrackApi.copyTsvToClipboard :: <T extends Record<string, unknown>>(items: Array<T>) => Promise<void>
+@keeptrack/plugin-api KeepTrackApi.copyTsvToClipboard :: readonly <T extends Record<string, unknown>>(items: T[]) => Promise<void>
 @keeptrack/plugin-api KeepTrackApi.emit :: readonly <T extends import("src/plugin-api/event-bus").PluginEmittableEvent>(event: T, ...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void
 @keeptrack/plugin-api KeepTrackApi.emitAsync :: readonly <T extends import("src/plugin-api/event-bus").PluginEmittableEvent>(event: T, ...args: import("src/plugin-api/event-map").PluginEventMap[T]) => Promise<void>
 @keeptrack/plugin-api KeepTrackApi.getColorSchemeManager :: readonly () => ColorSchemeService
@@ -1117,14 +1117,14 @@
 @keeptrack/plugin-api KeepTrackApi.getSoundManager :: readonly () => SoundService | null
 @keeptrack/plugin-api KeepTrackApi.getTimeManager :: readonly () => TimeView
 @keeptrack/plugin-api KeepTrackApi.getUiManager :: readonly () => UiService
-@keeptrack/plugin-api KeepTrackApi.isWasmPropagatorActive :: () => Promise<boolean>
-@keeptrack/plugin-api KeepTrackApi.loadSgp4Wasm :: () => Promise<Sgp4Wasm>
-@keeptrack/plugin-api KeepTrackApi.loadSgp4XpWasm :: () => Promise<Sgp4XpWasm>
+@keeptrack/plugin-api KeepTrackApi.isWasmPropagatorActive :: readonly () => Promise<boolean>
+@keeptrack/plugin-api KeepTrackApi.loadSgp4Wasm :: readonly () => Promise<Sgp4Wasm>
+@keeptrack/plugin-api KeepTrackApi.loadSgp4XpWasm :: readonly () => Promise<Sgp4XpWasm>
 @keeptrack/plugin-api KeepTrackApi.on :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => import("src/plugin-api/index").Disposable
 @keeptrack/plugin-api KeepTrackApi.once :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => import("src/plugin-api/index").Disposable
-@keeptrack/plugin-api KeepTrackApi.saveCsv :: <T extends Record<string, unknown>>(items: Array<T>, name?: string) => void
-@keeptrack/plugin-api KeepTrackApi.saveVariable :: <T>(variable: T, filename?: string) => void
-@keeptrack/plugin-api KeepTrackApi.saveXlsx :: <T extends Record<string, unknown>>(items: Array<T>, name?: string) => Promise<void>
+@keeptrack/plugin-api KeepTrackApi.saveCsv :: readonly <T extends Record<string, unknown>>(items: T[], name?: string) => void
+@keeptrack/plugin-api KeepTrackApi.saveVariable :: readonly <T>(variable: T, filename?: string) => void
+@keeptrack/plugin-api KeepTrackApi.saveXlsx :: readonly <T extends Record<string, unknown>>(items: T[], name?: string) => Promise<void>
 @keeptrack/plugin-api KeepTrackApi.toast :: (toastText: string, type: ToastMsgType, isLong?: boolean, action?: ToastAction) => void
 @keeptrack/plugin-api KeepTrackApi.unregister :: readonly <T extends import("src/plugin-api/index").EventBusEvent>(event: T, cb: (...args: import("src/plugin-api/event-map").PluginEventMap[T]) => void) => void
 @keeptrack/plugin-api KeepTrackPlugin :: class
@@ -1845,37 +1845,37 @@
 @keeptrack/plugin-api SatPassTimes.sat :: Satellite
 @keeptrack/plugin-api SatPassTimes.time :: Date
 @keeptrack/plugin-api SatSelection :: object type & value Readonly<{ getInstance(): SatSelectionView; }>
-@keeptrack/plugin-api SatSelection.getSelectedSat :: (type?: GetSatType) => Satellite | MissileObject
-@keeptrack/plugin-api SatSelection.lastSatCameraType :: CameraType
-@keeptrack/plugin-api SatSelection.lastSelected :: (id?: number) => number
-@keeptrack/plugin-api SatSelection.primarySatCovMatrix :: vec3
-@keeptrack/plugin-api SatSelection.primarySatObj :: Satellite | MissileObject | OemSatellite
-@keeptrack/plugin-api SatSelection.recalculateCovarianceBubbles :: () => void
-@keeptrack/plugin-api SatSelection.secondarySat :: number
-@keeptrack/plugin-api SatSelection.secondarySatCovMatrix :: vec3
-@keeptrack/plugin-api SatSelection.secondarySatObj :: Satellite
-@keeptrack/plugin-api SatSelection.select :: (satId: number, opts?: import("src/app/ui/sat-selection").SelectOptions) => void
-@keeptrack/plugin-api SatSelection.selectNext :: () => void
-@keeptrack/plugin-api SatSelection.selectPrev :: () => void
-@keeptrack/plugin-api SatSelection.selectedSat :: number
-@keeptrack/plugin-api SatSelection.setSecondary :: (id: number, opts?: import("src/app/ui/sat-selection").SecondaryOptions) => void
-@keeptrack/plugin-api SatSelection.switchPrimarySecondary :: () => void
-@keeptrack/plugin-api SatSelectionView :: object type
-@keeptrack/plugin-api SatSelectionView.getSelectedSat :: (type?: GetSatType) => Satellite | MissileObject
-@keeptrack/plugin-api SatSelectionView.lastSatCameraType :: CameraType
-@keeptrack/plugin-api SatSelectionView.lastSelected :: (id?: number) => number
-@keeptrack/plugin-api SatSelectionView.primarySatCovMatrix :: vec3
-@keeptrack/plugin-api SatSelectionView.primarySatObj :: Satellite | MissileObject | OemSatellite
-@keeptrack/plugin-api SatSelectionView.recalculateCovarianceBubbles :: () => void
-@keeptrack/plugin-api SatSelectionView.secondarySat :: number
-@keeptrack/plugin-api SatSelectionView.secondarySatCovMatrix :: vec3
-@keeptrack/plugin-api SatSelectionView.secondarySatObj :: Satellite
-@keeptrack/plugin-api SatSelectionView.select :: (satId: number, opts?: import("src/app/ui/sat-selection").SelectOptions) => void
-@keeptrack/plugin-api SatSelectionView.selectNext :: () => void
-@keeptrack/plugin-api SatSelectionView.selectPrev :: () => void
-@keeptrack/plugin-api SatSelectionView.selectedSat :: number
-@keeptrack/plugin-api SatSelectionView.setSecondary :: (id: number, opts?: import("src/app/ui/sat-selection").SecondaryOptions) => void
-@keeptrack/plugin-api SatSelectionView.switchPrimarySecondary :: () => void
+@keeptrack/plugin-api SatSelection.getSelectedSat :: readonly (type?: GetSatType) => Satellite | MissileObject
+@keeptrack/plugin-api SatSelection.lastSatCameraType :: readonly CameraType
+@keeptrack/plugin-api SatSelection.lastSelected :: readonly (id?: number) => number
+@keeptrack/plugin-api SatSelection.primarySatCovMatrix :: readonly import("src/plugin-api/math-types").PluginVec3
+@keeptrack/plugin-api SatSelection.primarySatObj :: readonly Satellite | MissileObject | OemSatellite
+@keeptrack/plugin-api SatSelection.recalculateCovarianceBubbles :: readonly () => void
+@keeptrack/plugin-api SatSelection.secondarySat :: readonly number
+@keeptrack/plugin-api SatSelection.secondarySatCovMatrix :: readonly import("src/plugin-api/math-types").PluginVec3
+@keeptrack/plugin-api SatSelection.secondarySatObj :: readonly Satellite
+@keeptrack/plugin-api SatSelection.select :: (satId: number, opts?: { recenter?: boolean; }) => void
+@keeptrack/plugin-api SatSelection.selectNext :: readonly () => void
+@keeptrack/plugin-api SatSelection.selectPrev :: readonly () => void
+@keeptrack/plugin-api SatSelection.selectedSat :: readonly number
+@keeptrack/plugin-api SatSelection.setSecondary :: (id: number, opts?: { silent?: boolean; }) => void
+@keeptrack/plugin-api SatSelection.switchPrimarySecondary :: readonly () => void
+@keeptrack/plugin-api SatSelectionView :: interface
+@keeptrack/plugin-api SatSelectionView.getSelectedSat :: readonly (type?: GetSatType) => Satellite | MissileObject
+@keeptrack/plugin-api SatSelectionView.lastSatCameraType :: readonly CameraType
+@keeptrack/plugin-api SatSelectionView.lastSelected :: readonly (id?: number) => number
+@keeptrack/plugin-api SatSelectionView.primarySatCovMatrix :: readonly import("src/plugin-api/math-types").PluginVec3
+@keeptrack/plugin-api SatSelectionView.primarySatObj :: readonly Satellite | MissileObject | OemSatellite
+@keeptrack/plugin-api SatSelectionView.recalculateCovarianceBubbles :: readonly () => void
+@keeptrack/plugin-api SatSelectionView.secondarySat :: readonly number
+@keeptrack/plugin-api SatSelectionView.secondarySatCovMatrix :: readonly import("src/plugin-api/math-types").PluginVec3
+@keeptrack/plugin-api SatSelectionView.secondarySatObj :: readonly Satellite
+@keeptrack/plugin-api SatSelectionView.select :: (satId: number, opts?: { recenter?: boolean; }) => void
+@keeptrack/plugin-api SatSelectionView.selectNext :: readonly () => void
+@keeptrack/plugin-api SatSelectionView.selectPrev :: readonly () => void
+@keeptrack/plugin-api SatSelectionView.selectedSat :: readonly number
+@keeptrack/plugin-api SatSelectionView.setSecondary :: (id: number, opts?: { silent?: boolean; }) => void
+@keeptrack/plugin-api SatSelectionView.switchPrimarySecondary :: readonly () => void
 @keeptrack/plugin-api Satellite :: class
 @keeptrack/plugin-api Satellite.active :: boolean
 @keeptrack/plugin-api Satellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -2344,7 +2344,7 @@
 @keeptrack/plugin-api SunView :: interface
 @keeptrack/plugin-api SunView.eci :: readonly Readonly<TemeVec3>
 @keeptrack/plugin-api SunView.getEci :: (date: Date) => readonly [number, number, number]
-@keeptrack/plugin-api SunView.position :: readonly ReadonlyVec3
+@keeptrack/plugin-api SunView.position :: readonly ReadonlyVec3Value
 @keeptrack/plugin-api TOP_NAV_WRAPPER_ID :: value "nav-wrapper"
 @keeptrack/plugin-api TOP_RIGHT_NAV_ID :: value "nav-top-right"
 @keeptrack/plugin-api TOP_SEARCH_RESULT_ID :: value "search-results"
@@ -2844,7 +2844,7 @@
 @keeptrack/plugin-api setCameraZoom :: value (zoom: number) => void
 @keeptrack/plugin-api setCatalogReferenceTime :: value (time: Date | number | null) => void
 @keeptrack/plugin-api setColorThemeEntry :: value (key: string, color: RgbaColor, options?: { scheme?: { colorTheme: Record<string, unknown>; }; }) => void
-@keeptrack/plugin-api setCovarianceBubbleRadii :: value (target: CovarianceBubbleTarget, radii: ReadonlyVec3) => void
+@keeptrack/plugin-api setCovarianceBubbleRadii :: value (target: CovarianceBubbleTarget, radii: ReadonlyVec3Value) => void
 @keeptrack/plugin-api setCurrentTearr :: value (tearr: TearrData) => boolean
 @keeptrack/plugin-api setDefaultFovConeOptions :: value (options: Omit<FovConeOptions, "targetId">) => void
 @keeptrack/plugin-api setDotPosition :: value (id: number, position: { readonly x: number; readonly y: number; readonly z: number; }) => boolean
@@ -2933,57 +2933,6 @@
 @keeptrack/plugin-api/analysis AnalystInfo :: interface
 @keeptrack/plugin-api/analysis AnalystInfo.name :: string
 @keeptrack/plugin-api/analysis AnalystInfo.organization :: string
-@keeptrack/plugin-api/analysis AzRangeMsgCancel :: interface
-@keeptrack/plugin-api/analysis AzRangeMsgCancel.runId :: number
-@keeptrack/plugin-api/analysis AzRangeMsgCancel.typ :: AzRangeMsgType.CANCEL
-@keeptrack/plugin-api/analysis AzRangeMsgStart :: interface
-@keeptrack/plugin-api/analysis AzRangeMsgStart.durationSec :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.elevationDeg :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.fovMaxAz :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.fovMaxAz2 :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.fovMinAz :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.fovMinAz2 :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.marginDeg :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.numAzBins :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.numRngBins :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.runId :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.sensorAlt :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.sensorLat :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.sensorLon :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.sensorMaxRng :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.startTimeMs :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.stepSec :: number
-@keeptrack/plugin-api/analysis AzRangeMsgStart.tleData :: Array<AzRangeTleEntry>
-@keeptrack/plugin-api/analysis AzRangeMsgStart.typ :: AzRangeMsgType.START
-@keeptrack/plugin-api/analysis AzRangeMsgType :: enum {START = 0, CANCEL = 1}
-@keeptrack/plugin-api/analysis AzRangeOutError :: interface
-@keeptrack/plugin-api/analysis AzRangeOutError.message :: string
-@keeptrack/plugin-api/analysis AzRangeOutError.runId :: number
-@keeptrack/plugin-api/analysis AzRangeOutError.typ :: AzRangeOutMsgType.ERROR
-@keeptrack/plugin-api/analysis AzRangeOutMsgType :: enum {PARTIAL = 0, RESULT = 1, ERROR = 2}
-@keeptrack/plugin-api/analysis AzRangeOutPartial :: interface
-@keeptrack/plugin-api/analysis AzRangeOutPartial.bins :: Array<Array<number>>
-@keeptrack/plugin-api/analysis AzRangeOutPartial.maxRng :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.numAzBins :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.numRngBins :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.runId :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.stepsProcessed :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.stepsTotal :: number
-@keeptrack/plugin-api/analysis AzRangeOutPartial.typ :: AzRangeOutMsgType.PARTIAL
-@keeptrack/plugin-api/analysis AzRangeOutResult :: interface
-@keeptrack/plugin-api/analysis AzRangeOutResult.binSatNums :: Array<Array<Array<string>>>
-@keeptrack/plugin-api/analysis AzRangeOutResult.bins :: Array<Array<number>>
-@keeptrack/plugin-api/analysis AzRangeOutResult.maxRng :: number
-@keeptrack/plugin-api/analysis AzRangeOutResult.numAzBins :: number
-@keeptrack/plugin-api/analysis AzRangeOutResult.numRngBins :: number
-@keeptrack/plugin-api/analysis AzRangeOutResult.runId :: number
-@keeptrack/plugin-api/analysis AzRangeOutResult.typ :: AzRangeOutMsgType.RESULT
-@keeptrack/plugin-api/analysis AzRangeTleEntry :: interface
-@keeptrack/plugin-api/analysis AzRangeTleEntry.sccNum :: string
-@keeptrack/plugin-api/analysis AzRangeTleEntry.tle1 :: string
-@keeptrack/plugin-api/analysis AzRangeTleEntry.tle2 :: string
-@keeptrack/plugin-api/analysis AzRangeWorkerInMsg :: type AzRangeMsgStart | AzRangeMsgCancel
-@keeptrack/plugin-api/analysis AzRangeWorkerOutMsg :: type AzRangeOutPartial | AzRangeOutResult | AzRangeOutError
 @keeptrack/plugin-api/analysis BestPassDeps :: interface
 @keeptrack/plugin-api/analysis BestPassDeps.baseTimeMs :: number
 @keeptrack/plugin-api/analysis BestPassDeps.checkIsInView :: CheckInViewFn
@@ -2998,52 +2947,6 @@
 @keeptrack/plugin-api/analysis BestPassResult :: interface
 @keeptrack/plugin-api/analysis BestPassResult.passes :: Array<lookanglesRow>
 @keeptrack/plugin-api/analysis BestPassResult.truncated :: boolean
-@keeptrack/plugin-api/analysis BpMsgCancel :: interface
-@keeptrack/plugin-api/analysis BpMsgCancel.runId :: number
-@keeptrack/plugin-api/analysis BpMsgCancel.typ :: BpWorkerMsgType.CANCEL
-@keeptrack/plugin-api/analysis BpMsgStart :: interface
-@keeptrack/plugin-api/analysis BpMsgStart.baseTimeMs :: number
-@keeptrack/plugin-api/analysis BpMsgStart.includeClippedPasses :: boolean
-@keeptrack/plugin-api/analysis BpMsgStart.intervalSec :: number
-@keeptrack/plugin-api/analysis BpMsgStart.lengthDays :: number
-@keeptrack/plugin-api/analysis BpMsgStart.maxResults :: number
-@keeptrack/plugin-api/analysis BpMsgStart.runId :: number
-@keeptrack/plugin-api/analysis BpMsgStart.sats :: Array<BpSatData>
-@keeptrack/plugin-api/analysis BpMsgStart.sensorNames :: Array<string>
-@keeptrack/plugin-api/analysis BpMsgStart.sensors :: Array<SensorObjectCruncher>
-@keeptrack/plugin-api/analysis BpMsgStart.sunEci :: { x: number; y: number; z: number; }
-@keeptrack/plugin-api/analysis BpMsgStart.typ :: BpWorkerMsgType.START
-@keeptrack/plugin-api/analysis BpOutChunk :: interface
-@keeptrack/plugin-api/analysis BpOutChunk.failed :: boolean
-@keeptrack/plugin-api/analysis BpOutChunk.passes :: Array<lookanglesRow>
-@keeptrack/plugin-api/analysis BpOutChunk.peakElDeg :: Array<number>
-@keeptrack/plugin-api/analysis BpOutChunk.runId :: number
-@keeptrack/plugin-api/analysis BpOutChunk.satId :: string
-@keeptrack/plugin-api/analysis BpOutChunk.truncated :: boolean
-@keeptrack/plugin-api/analysis BpOutChunk.typ :: BpWorkerOutMsgType.CHUNK
-@keeptrack/plugin-api/analysis BpOutComplete :: interface
-@keeptrack/plugin-api/analysis BpOutComplete.failedIds :: Array<string>
-@keeptrack/plugin-api/analysis BpOutComplete.runId :: number
-@keeptrack/plugin-api/analysis BpOutComplete.truncated :: boolean
-@keeptrack/plugin-api/analysis BpOutComplete.truncatedIds :: Array<string>
-@keeptrack/plugin-api/analysis BpOutComplete.typ :: BpWorkerOutMsgType.COMPLETE
-@keeptrack/plugin-api/analysis BpOutError :: interface
-@keeptrack/plugin-api/analysis BpOutError.message :: string
-@keeptrack/plugin-api/analysis BpOutError.runId :: number
-@keeptrack/plugin-api/analysis BpOutError.typ :: BpWorkerOutMsgType.ERROR
-@keeptrack/plugin-api/analysis BpOutProgress :: interface
-@keeptrack/plugin-api/analysis BpOutProgress.processed :: number
-@keeptrack/plugin-api/analysis BpOutProgress.runId :: number
-@keeptrack/plugin-api/analysis BpOutProgress.total :: number
-@keeptrack/plugin-api/analysis BpOutProgress.typ :: BpWorkerOutMsgType.PROGRESS
-@keeptrack/plugin-api/analysis BpSatData :: interface
-@keeptrack/plugin-api/analysis BpSatData.sccNum :: string
-@keeptrack/plugin-api/analysis BpSatData.tle1 :: string
-@keeptrack/plugin-api/analysis BpSatData.tle2 :: string
-@keeptrack/plugin-api/analysis BpWorkerInMsg :: type BpMsgStart | BpMsgCancel
-@keeptrack/plugin-api/analysis BpWorkerMsgType :: enum {START = 0, CANCEL = 1}
-@keeptrack/plugin-api/analysis BpWorkerOutMsg :: type BpOutChunk | BpOutProgress | BpOutComplete | BpOutError
-@keeptrack/plugin-api/analysis BpWorkerOutMsgType :: enum {CHUNK = 0, PROGRESS = 1, COMPLETE = 2, ERROR = 3}
 @keeptrack/plugin-api/analysis BurnSummary :: interface
 @keeptrack/plugin-api/analysis BurnSummary.epochIso :: string
 @keeptrack/plugin-api/analysis BurnSummary.frame :: "unknown" | "eci" | "ric"
@@ -3053,79 +2956,6 @@
 @keeptrack/plugin-api/analysis BurnSummary.source :: string
 @keeptrack/plugin-api/analysis CONJUNCTION_ANALYSIS_SCHEMA_VERSION :: value 2
 @keeptrack/plugin-api/analysis CheckInViewFn :: object type
-@keeptrack/plugin-api/analysis CoMsgCancel :: interface
-@keeptrack/plugin-api/analysis CoMsgCancel.runId :: number
-@keeptrack/plugin-api/analysis CoMsgCancel.typ :: CoWorkerMsgType.CANCEL
-@keeptrack/plugin-api/analysis CoMsgStartSearch :: interface
-@keeptrack/plugin-api/analysis CoMsgStartSearch.coarseStepMs :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.maxTcaPairs :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.minMissDistanceKm :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.pairs :: Array<[number, number]>
-@keeptrack/plugin-api/analysis CoMsgStartSearch.runId :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.sats :: Array<CoSatelliteData>
-@keeptrack/plugin-api/analysis CoMsgStartSearch.searchRadiusKm :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.simEpochMs :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.tcaWindowMs :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.tolMs :: number
-@keeptrack/plugin-api/analysis CoMsgStartSearch.typ :: CoWorkerMsgType.START_SEARCH
-@keeptrack/plugin-api/analysis CoMsgStartSearch.verifyOffsetMs :: number
-@keeptrack/plugin-api/analysis CoOutComplete :: interface
-@keeptrack/plugin-api/analysis CoOutComplete.runId :: number
-@keeptrack/plugin-api/analysis CoOutComplete.tcaCount :: number
-@keeptrack/plugin-api/analysis CoOutComplete.typ :: CoWorkerOutMsgType.COMPLETE
-@keeptrack/plugin-api/analysis CoOutError :: interface
-@keeptrack/plugin-api/analysis CoOutError.message :: string
-@keeptrack/plugin-api/analysis CoOutError.runId :: number
-@keeptrack/plugin-api/analysis CoOutError.typ :: CoWorkerOutMsgType.ERROR
-@keeptrack/plugin-api/analysis CoOutTcaChunk :: interface
-@keeptrack/plugin-api/analysis CoOutTcaChunk.processed :: number
-@keeptrack/plugin-api/analysis CoOutTcaChunk.runId :: number
-@keeptrack/plugin-api/analysis CoOutTcaChunk.total :: number
-@keeptrack/plugin-api/analysis CoOutTcaChunk.typ :: CoWorkerOutMsgType.TCA_CHUNK
-@keeptrack/plugin-api/analysis CoOutTcaChunk.updates :: Array<CoTcaUpdate>
-@keeptrack/plugin-api/analysis CoOutVerified :: interface
-@keeptrack/plugin-api/analysis CoOutVerified.results :: Array<CoResultRow>
-@keeptrack/plugin-api/analysis CoOutVerified.runId :: number
-@keeptrack/plugin-api/analysis CoOutVerified.typ :: CoWorkerOutMsgType.VERIFIED
-@keeptrack/plugin-api/analysis CoResultRow :: interface
-@keeptrack/plugin-api/analysis CoResultRow.avgAltitudeKm :: number
-@keeptrack/plugin-api/analysis CoResultRow.missAtTcaKm :: number
-@keeptrack/plugin-api/analysis CoResultRow.missDistanceKm :: number
-@keeptrack/plugin-api/analysis CoResultRow.sat1Apogee :: number
-@keeptrack/plugin-api/analysis CoResultRow.sat1Name :: string
-@keeptrack/plugin-api/analysis CoResultRow.sat1Perigee :: number
-@keeptrack/plugin-api/analysis CoResultRow.sat1Scc :: string
-@keeptrack/plugin-api/analysis CoResultRow.sat2Apogee :: number
-@keeptrack/plugin-api/analysis CoResultRow.sat2Name :: string
-@keeptrack/plugin-api/analysis CoResultRow.sat2Perigee :: number
-@keeptrack/plugin-api/analysis CoResultRow.sat2Scc :: string
-@keeptrack/plugin-api/analysis CoResultRow.tcaEpochMs :: number
-@keeptrack/plugin-api/analysis CoSatelliteData :: interface
-@keeptrack/plugin-api/analysis CoSatelliteData.apogee :: number
-@keeptrack/plugin-api/analysis CoSatelliteData.name :: string
-@keeptrack/plugin-api/analysis CoSatelliteData.perigee :: number
-@keeptrack/plugin-api/analysis CoSatelliteData.sccNum :: string
-@keeptrack/plugin-api/analysis CoSatelliteData.tle1 :: string
-@keeptrack/plugin-api/analysis CoSatelliteData.tle2 :: string
-@keeptrack/plugin-api/analysis CoSearchParams :: interface
-@keeptrack/plugin-api/analysis CoSearchParams.coarseStepMs :: number
-@keeptrack/plugin-api/analysis CoSearchParams.maxTcaPairs :: number
-@keeptrack/plugin-api/analysis CoSearchParams.minMissDistanceKm :: number
-@keeptrack/plugin-api/analysis CoSearchParams.pairs :: Array<[number, number]>
-@keeptrack/plugin-api/analysis CoSearchParams.sats :: Array<CoSatelliteData>
-@keeptrack/plugin-api/analysis CoSearchParams.searchRadiusKm :: number
-@keeptrack/plugin-api/analysis CoSearchParams.simEpochMs :: number
-@keeptrack/plugin-api/analysis CoSearchParams.tcaWindowMs :: number
-@keeptrack/plugin-api/analysis CoSearchParams.tolMs :: number
-@keeptrack/plugin-api/analysis CoSearchParams.verifyOffsetMs :: number
-@keeptrack/plugin-api/analysis CoTcaUpdate :: interface
-@keeptrack/plugin-api/analysis CoTcaUpdate.i :: number
-@keeptrack/plugin-api/analysis CoTcaUpdate.missAtTcaKm :: number
-@keeptrack/plugin-api/analysis CoTcaUpdate.tcaEpochMs :: number
-@keeptrack/plugin-api/analysis CoWorkerInMsg :: type CoMsgStartSearch | CoMsgCancel
-@keeptrack/plugin-api/analysis CoWorkerMsgType :: enum {START_SEARCH = 0, CANCEL = 1}
-@keeptrack/plugin-api/analysis CoWorkerOutMsg :: type CoOutVerified | CoOutTcaChunk | CoOutComplete | CoOutError
-@keeptrack/plugin-api/analysis CoWorkerOutMsgType :: enum {VERIFIED = 1, COMPLETE = 2, ERROR = 3, TCA_CHUNK = 4}
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState :: interface
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analysisEpochIso :: string
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analyst :: AnalystInfo
@@ -3215,72 +3045,6 @@
 @keeptrack/plugin-api/analysis DopValues.pdop :: string
 @keeptrack/plugin-api/analysis DopValues.tdop :: string
 @keeptrack/plugin-api/analysis DopValues.vdop :: string
-@keeptrack/plugin-api/analysis DsMsgCancel :: interface
-@keeptrack/plugin-api/analysis DsMsgCancel.runId :: number
-@keeptrack/plugin-api/analysis DsMsgCancel.typ :: DsWorkerMsgType.CANCEL
-@keeptrack/plugin-api/analysis DsMsgStartScreening :: interface
-@keeptrack/plugin-api/analysis DsMsgStartScreening.batchSize :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.covarianceConfidenceLevel :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.endTimeMs :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.primary :: DsSatelliteData
-@keeptrack/plugin-api/analysis DsMsgStartScreening.runId :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.searchStepSize :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.secondaries :: Array<DsSatelliteData>
-@keeptrack/plugin-api/analysis DsMsgStartScreening.startTimeMs :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.typ :: DsWorkerMsgType.START_SCREENING
-@keeptrack/plugin-api/analysis DsMsgStartScreening.uVal :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.vVal :: number
-@keeptrack/plugin-api/analysis DsMsgStartScreening.wVal :: number
-@keeptrack/plugin-api/analysis DsOutChunk :: interface
-@keeptrack/plugin-api/analysis DsOutChunk.processedCount :: number
-@keeptrack/plugin-api/analysis DsOutChunk.results :: Array<DsResultRow>
-@keeptrack/plugin-api/analysis DsOutChunk.runId :: number
-@keeptrack/plugin-api/analysis DsOutChunk.totalCandidates :: number
-@keeptrack/plugin-api/analysis DsOutChunk.typ :: DsWorkerOutMsgType.CHUNK
-@keeptrack/plugin-api/analysis DsOutComplete :: interface
-@keeptrack/plugin-api/analysis DsOutComplete.runId :: number
-@keeptrack/plugin-api/analysis DsOutComplete.totalCandidates :: number
-@keeptrack/plugin-api/analysis DsOutComplete.totalResults :: number
-@keeptrack/plugin-api/analysis DsOutComplete.typ :: DsWorkerOutMsgType.COMPLETE
-@keeptrack/plugin-api/analysis DsOutError :: interface
-@keeptrack/plugin-api/analysis DsOutError.message :: string
-@keeptrack/plugin-api/analysis DsOutError.runId :: number
-@keeptrack/plugin-api/analysis DsOutError.typ :: DsWorkerOutMsgType.ERROR
-@keeptrack/plugin-api/analysis DsOutProgress :: interface
-@keeptrack/plugin-api/analysis DsOutProgress.candidateCount :: number
-@keeptrack/plugin-api/analysis DsOutProgress.phase :: "coarse_filter" | "assessment"
-@keeptrack/plugin-api/analysis DsOutProgress.runId :: number
-@keeptrack/plugin-api/analysis DsOutProgress.typ :: DsWorkerOutMsgType.PROGRESS
-@keeptrack/plugin-api/analysis DsResultRow :: interface
-@keeptrack/plugin-api/analysis DsResultRow.crosstrackDistance :: number
-@keeptrack/plugin-api/analysis DsResultRow.intrackDistance :: number
-@keeptrack/plugin-api/analysis DsResultRow.missDistance :: number
-@keeptrack/plugin-api/analysis DsResultRow.probabilityOfCollision :: number
-@keeptrack/plugin-api/analysis DsResultRow.radialDistance :: number
-@keeptrack/plugin-api/analysis DsResultRow.relativeVelocity :: number
-@keeptrack/plugin-api/analysis DsResultRow.riskScore :: number
-@keeptrack/plugin-api/analysis DsResultRow.secondaryId :: string
-@keeptrack/plugin-api/analysis DsResultRow.tcaMs :: number
-@keeptrack/plugin-api/analysis DsSatelliteData :: interface
-@keeptrack/plugin-api/analysis DsSatelliteData.covarianceTle1 :: string
-@keeptrack/plugin-api/analysis DsSatelliteData.covarianceTle2 :: string
-@keeptrack/plugin-api/analysis DsSatelliteData.name :: string
-@keeptrack/plugin-api/analysis DsSatelliteData.radius :: number
-@keeptrack/plugin-api/analysis DsSatelliteData.tle1 :: string
-@keeptrack/plugin-api/analysis DsSatelliteData.tle2 :: string
-@keeptrack/plugin-api/analysis DsSecondaryData :: interface
-@keeptrack/plugin-api/analysis DsSecondaryData.covarianceTle1 :: string
-@keeptrack/plugin-api/analysis DsSecondaryData.covarianceTle2 :: string
-@keeptrack/plugin-api/analysis DsSecondaryData.name :: string
-@keeptrack/plugin-api/analysis DsSecondaryData.radius :: number
-@keeptrack/plugin-api/analysis DsSecondaryData.tle1 :: string
-@keeptrack/plugin-api/analysis DsSecondaryData.tle2 :: string
-@keeptrack/plugin-api/analysis DsSecondaryData.windowEndMs :: number
-@keeptrack/plugin-api/analysis DsSecondaryData.windowStartMs :: number
-@keeptrack/plugin-api/analysis DsWorkerInMsg :: type DsMsgStartScreening | DsMsgCancel
-@keeptrack/plugin-api/analysis DsWorkerMsgType :: enum {START_SCREENING = 0, CANCEL = 1}
-@keeptrack/plugin-api/analysis DsWorkerOutMsg :: type DsOutChunk | DsOutComplete | DsOutError | DsOutProgress
-@keeptrack/plugin-api/analysis DsWorkerOutMsgType :: enum {CHUNK = 1, COMPLETE = 2, ERROR = 3, PROGRESS = 4}
 @keeptrack/plugin-api/analysis EARTHS_GRAV_CONST :: value 6.6725985e-11
 @keeptrack/plugin-api/analysis ECLIPSE_CYLINDER_RADIUS_KM :: value 6378.137
 @keeptrack/plugin-api/analysis EDGE_REFINE_MS :: value 1000
@@ -3299,29 +3063,6 @@
 @keeptrack/plugin-api/analysis ExternalMessageComparison.primaryDesignator :: string
 @keeptrack/plugin-api/analysis ExternalMessageComparison.secondaryDesignator :: string
 @keeptrack/plugin-api/analysis ExternalMessageComparison.source :: ExternalMessageSource
-@keeptrack/plugin-api/analysis FovPredCancelMsg :: interface
-@keeptrack/plugin-api/analysis FovPredCancelMsg.typ :: FovPredMsgType.CANCEL
-@keeptrack/plugin-api/analysis FovPredInMsg :: type FovPredInitMsg | FovPredTimeMsg | FovPredCancelMsg
-@keeptrack/plugin-api/analysis FovPredInitMsg :: interface
-@keeptrack/plugin-api/analysis FovPredInitMsg.catalogJson :: string
-@keeptrack/plugin-api/analysis FovPredInitMsg.maxLookaheadMin :: number
-@keeptrack/plugin-api/analysis FovPredInitMsg.priorityIndices :: Array<number>
-@keeptrack/plugin-api/analysis FovPredInitMsg.sensors :: Array<SensorObjectCruncher>
-@keeptrack/plugin-api/analysis FovPredInitMsg.simTimeMs :: number
-@keeptrack/plugin-api/analysis FovPredInitMsg.sweepStepMin :: number
-@keeptrack/plugin-api/analysis FovPredInitMsg.typ :: FovPredMsgType.INIT
-@keeptrack/plugin-api/analysis FovPredMsgType :: enum {INIT = 0, UPDATE_TIME = 1, CANCEL = 2}
-@keeptrack/plugin-api/analysis FovPredOutMsg :: type FovPredOutSweepMsg | FovPredOutProgressMsg
-@keeptrack/plugin-api/analysis FovPredOutMsgType :: enum {FULL_SWEEP_COMPLETE = 0, INCREMENTAL_UPDATE = 1, PROGRESS = 2, PRIORITY_SWEEP_COMPLETE = 3}
-@keeptrack/plugin-api/analysis FovPredOutProgressMsg :: interface
-@keeptrack/plugin-api/analysis FovPredOutProgressMsg.progress :: number
-@keeptrack/plugin-api/analysis FovPredOutProgressMsg.typ :: FovPredOutMsgType.PROGRESS
-@keeptrack/plugin-api/analysis FovPredOutSweepMsg :: interface
-@keeptrack/plugin-api/analysis FovPredOutSweepMsg.minutesToEntry :: Float32Array<ArrayBufferLike>
-@keeptrack/plugin-api/analysis FovPredOutSweepMsg.typ :: FovPredOutMsgType.FULL_SWEEP_COMPLETE | FovPredOutMsgType.INCREMENTAL_UPDATE | FovPredOutMsgType.PRIORITY_SWEEP_COMPLETE
-@keeptrack/plugin-api/analysis FovPredTimeMsg :: interface
-@keeptrack/plugin-api/analysis FovPredTimeMsg.simTimeMs :: number
-@keeptrack/plugin-api/analysis FovPredTimeMsg.typ :: FovPredMsgType.UPDATE_TIME
 @keeptrack/plugin-api/analysis GNSS_CONSTELLATION_PATTERNS :: value Record<GnssConstellation, RegExp>
 @keeptrack/plugin-api/analysis GeoRegionFeature :: interface
 @keeptrack/plugin-api/analysis GeoRegionFeature.geometry :: { type: string; coordinates: unknown; }

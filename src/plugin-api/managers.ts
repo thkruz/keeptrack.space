@@ -164,7 +164,13 @@ export function getCatalog(): CatalogView {
   return catalogView_;
 }
 
-type CruncherArgs<K extends 'sendSatEdit' | 'sendNewMissile' | 'sendSunlightViewToggle'> = Parameters<CatalogManager['satCruncherThread'][K]>;
+/** Arguments of the propagation worker commands, written out so the public declarations do not name the catalog manager. */
+interface CruncherCommands {
+  sendSatEdit: [id: number, tle1: string, tle2: string, active?: boolean];
+  sendNewMissile: [data: { id: number; active: boolean; type?: number; latList: Degrees[]; lonList: Degrees[]; altList: Kilometers[]; startTime: number }];
+  sendSunlightViewToggle: [enabled: boolean];
+}
+type CruncherArgs<K extends keyof CruncherCommands> = CruncherCommands[K];
 
 /** Send a TLE edit for catalog index `id` to the propagation worker. Replaces `satCruncherThread.sendSatEdit`. */
 export function sendSatEdit(...args: CruncherArgs<'sendSatEdit'>): void {

@@ -1,5 +1,6 @@
 /**
- * Account session commands (Plugin API 2.0). The account plugin (Pro user-account, or a community sign-in plugin in
+ * Account session commands, first-party only: exported from `@keeptrack/plugin-api/internal`, never from the public entry
+ * (a community plugin must not be able to switch off the login gate or replace the account key). The account plugin (Pro user-account, or a community sign-in plugin in
  * an OSS build) owns the signed-in session; these are the two session values it hands to the host. Both are
  * session-only: nothing is persisted, and the next start begins from the configured values.
  *

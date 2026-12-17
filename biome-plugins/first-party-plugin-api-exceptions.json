@@ -267,6 +267,22 @@
         "reason": "First-party graphics hook: tiled earth registers its map tile layer with the earth surface shader."
       },
       {
+        "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
+        "kind": "account-host",
+        "symbols": [
+          "setLoginGateBypass"
+        ],
+        "reason": "First-party account host command: the unlock code toggles the login-gate bypass for the session; never public, a third-party plugin must not be able to switch the gate off."
+      },
+      {
+        "file": "src/plugins-pro/user-account/modal-profile.ts",
+        "kind": "account-host",
+        "symbols": [
+          "setAccountApiKey"
+        ],
+        "reason": "First-party account host command: the signed-in profile hands the user's personal API key to the host; never public, a third-party plugin must not be able to replace the account key."
+      },
+      {
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
         "kind": "earth-shader",
         "symbols": [

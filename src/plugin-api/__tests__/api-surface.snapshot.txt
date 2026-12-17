@@ -1,5 +1,4 @@
 # @keeptrack/plugin-api
-ACCOUNT_API_KEY_MAX_LENGTH value
 ANALYST_START_ID value
 AnalystObjectInit type
 AnalystSatKind type
@@ -410,7 +409,6 @@ selectSideMenuTab value
 sendNewMissile value
 sendSatEdit value
 sendSunlightViewToggle value
-setAccountApiKey value
 setBodyDotSize value
 setBodyOrbitPathVisible value
 setCameraAutoRotate value
@@ -434,7 +432,6 @@ setGroupColoring value
 setGroupOverlayHidden value
 setInnerHtml value
 setLanguage value
-setLoginGateBypass value
 setMaterialSelectItems value
 setObjectTypeFlag value
 setResumeRate value

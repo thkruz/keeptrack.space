@@ -161,17 +161,15 @@ and `.screenshotShouldCropSquare()`, which were first-party only (`/internal`).
 ### Event bus subscription check (2.0.0, stable)
 
 `EventBus.getInstance().isSubscribed(event, cb)` is true while `cb` (the reference passed to `on`) is subscribed to
-`event`. It reads the live listener table, so it is false after the host clears listeners. It never throws. It replaces
+`event`. It reads the live listener table, so it is false after the host clears listeners. It never throws. It can only test a function reference the caller already holds, so it cannot list or probe other plugins' or the host's listeners. It replaces
 reading `HostEventBus.getInstance().events` (first-party only).
 
-### Account session commands (2.0.0, stable)
+### Account session commands (host-only)
 
-`setLoginGateBypass(isBypassed)` and `setAccountApiKey(apiKey)` hand the account plugin's session values to the host.
-Always available; session-only (not persisted); read back through `settingsManager.isDisableLoginGate` and
-`settingsManager.apiKey`. `setLoginGateBypass` throws `TypeError` for a non-boolean. `setAccountApiKey` throws
-`TypeError` for a non-string and `RangeError` for a key over `ACCOUNT_API_KEY_MAX_LENGTH` (256) characters or with
-whitespace or control characters; `''` clears the key. The login gate only hides menus; it is not access control.
-Both moved from `/internal` (first-party only) to the public entry.
+`setLoginGateBypass` and `setAccountApiKey` are not part of the plugin contract. They are first-party host commands on
+`@keeptrack/plugin-api/internal` (kind `account-host` in `biome-plugins/first-party-plugin-api-exceptions.json`): a
+public command would let any third-party plugin switch off the login gate or replace the account API key. A public
+import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-public-import`) and the surface test.
 
 ### Search, drawer and language commands (2.0.0, stable)
 

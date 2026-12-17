@@ -36,7 +36,26 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
  * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these (migrationDebt, which must be empty, has none) as `kind`; an entry with a
  * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
  */
-export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root']);
+export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root', 'account-host']);
+
+/** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
+export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'ACCOUNT_API_KEY_MAX_LENGTH']);
+
+/** Names from HOST_ONLY_SYMBOLS imported or re-exported from the public entry or a public subpath (anything but `/internal`). */
+export function findHostOnlyPublicImports(source) {
+  const blanked = source.replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' ')).replace(/^\s*\/\/.*$/gmu, '');
+  const out = [];
+
+  for (const m of blanked.matchAll(/\b(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]@keeptrack\/plugin-api(?:\/(?!internal['"])[\w-]+)?['"]/gu)) {
+    const names = m[1].split(',').map((p) => p.trim().replace(/^type\s+/u, '').split(/\s+as\s+/u)[0].trim());
+
+    for (const sym of names.filter((n) => HOST_ONLY_SYMBOLS.includes(n))) {
+      out.push({ line: blanked.slice(0, m.index).split('\n').length, sym });
+    }
+  }
+
+  return out;
+}
 
 /** Host services that are never a first-party command: listing one under internalImports.firstParty is invalid. */
 export const NEVER_FIRST_PARTY = ['ServiceLocator', 'PluginRegistry', 'keepTrackApi', 'KeepTrackApi', '*'];
@@ -387,6 +406,9 @@ function main() {
 
       for (const v of checkInternalUses(f, internalUses, ex.internal)) {
         violations.push({ ...v, repo: root.endsWith('-pro') ? 'pro' : 'oss' });
+      }
+      for (const { line, sym } of isPathExempt ? [] : findHostOnlyPublicImports(source)) {
+        violations.push({ file: f, line, spec: `@keeptrack/plugin-api { ${sym} }`, reason: 'host-only-public-import', repo: root.endsWith('-pro') ? 'pro' : 'oss' });
       }
       internalSeen.set(f, new Set(internalUses.flatMap((u) => u.symbols)));
       for (const { spec, line } of extractImports(source)) {

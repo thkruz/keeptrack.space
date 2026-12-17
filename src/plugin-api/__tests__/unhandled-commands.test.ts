@@ -14,17 +14,15 @@ import {
   restoreCameraState,
   restorePluginSettings,
   saveCameraState,
-  setAccountApiKey,
   setCameraFollowDistance,
   setCameraLookDirection,
   setCatalogReferenceTime,
-  setLoginGateBypass,
   snapCameraView,
   syncSimulationClock,
   updateObjectSizeSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import { setDebugMobilePicking, setDebugPickingOverlay } from '@keeptrack/plugin-api/internal';
+import { setAccountApiKey, setDebugMobilePicking, setDebugPickingOverlay, setLoginGateBypass } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import type { Degrees, Kilometers, Radians } from 'ootk';
 import { vi } from 'vitest';

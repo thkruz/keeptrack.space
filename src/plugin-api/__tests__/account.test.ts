@@ -1,5 +1,6 @@
 import { settingsManager as liveSettings } from '@app/settings/settings';
-import { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass, settingsManager } from '@keeptrack/plugin-api';
+import { settingsManager } from '@keeptrack/plugin-api';
+import { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from '@keeptrack/plugin-api/internal';
 import { afterEach, describe, expect, it } from 'vitest';
 
 describe('account session commands', () => {

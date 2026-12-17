@@ -50,6 +50,8 @@ export { type AnalyticsSink, setAnalyticsSink } from '@app/engine/utils/analytic
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';
+/** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
+export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
   clearSwath,

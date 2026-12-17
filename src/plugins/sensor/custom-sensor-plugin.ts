@@ -60,7 +60,7 @@ import viewListPng from '@public/img/icons/view-list.png';
 import { renderCustomSensorList } from './custom-sensor-list-renderer';
 import { getSavedSiteRows, makeSavedSiteCurrent, type SavedSiteRow } from './saved-site-activation';
 import './custom-sensor.css';
-import { getInput, getPropagationWorker, getSensors, sendSunlightViewToggle } from '@keeptrack/plugin-api';
+import { getInput, getSensors, sendSunlightViewToggle } from '@keeptrack/plugin-api';
 
 export class CustomSensorPlugin extends KeepTrackPlugin {
   protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
@@ -293,7 +293,6 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
         triggerSubmit(<HTMLFormElement>getEl('custom-sensor-menu-form'));
         sendSunlightViewToggle(true);
         waitForCruncher({
-          cruncher: getPropagationWorker() as Worker,
           cb: () => {
             colorSchemeManagerInstance.setColorScheme(colorSchemeManagerInstance.colorSchemeInstances.SunlightColorScheme, true);
           },

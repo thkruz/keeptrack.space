@@ -187,11 +187,6 @@ export function sendSunlightViewToggle(...args: CruncherArgs<'sendSunlightViewTo
   catalog_().satCruncherThread.sendSunlightViewToggle(...args);
 }
 
-/** The position propagation worker, or undefined when workers are disabled. Replaces `satCruncherThread.worker`. */
-export function getPropagationWorker(): Worker | undefined {
-  return ServiceLocator.getCatalogManager()?.satCruncherThread?.worker as Worker | undefined;
-}
-
 // ---------------------------------------------------------------------------------------------------- sensors
 
 /** Read-only view of the selected sensors. Live: each read reflects the selection at that moment. */

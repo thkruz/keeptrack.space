@@ -58,7 +58,7 @@ import {
   // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 } from 'ootk';
 import './new-launch.css';
-import { getCatalog, getPropagationWorker, sendSatEdit } from '@keeptrack/plugin-api';
+import { getCatalog, sendSatEdit } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -679,7 +679,6 @@ export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<Launc
     const uiManagerInstance = keepTrackApi.getUiManager();
 
     waitForCruncher({
-      cruncher: getPropagationWorker() as Worker,
       cb: () => {
         this.isDoingCalculations_ = false;
         hideLoading();

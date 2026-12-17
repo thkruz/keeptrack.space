@@ -76,7 +76,7 @@ export interface CameraView {
   /** Distance from the centre at zoom level `zoom` (default the current zoom), km. */
   readonly calcDistanceBasedOnZoom: (zoom?: number) => Kilometers;
   /** Width over height of the camera's viewport. */
-  readonly getAspectRatio: (gl: WebGL2RenderingContext) => number;
+  readonly getAspectRatio: () => number;
   /** True when a camera mode (built-in or registered with `registerCameraMode`) drives `type`. */
   readonly hasModeDelegate: (type: CameraType) => boolean;
 }
@@ -182,7 +182,15 @@ const cameraView_: CameraView = Object.freeze({
   getCamPosEarthCentered: () => manager_().getCamPosEarthCentered(),
   getDistFromEarth: () => manager_().getDistFromEarth(),
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
-  getAspectRatio: (gl: WebGL2RenderingContext) => manager_().getAspectRatio(gl),
+  getAspectRatio: () => {
+    const gl = ServiceLocator.getRenderer()?.gl;
+
+    if (!gl) {
+      throw new PluginApiUnavailableError('The renderer is not ready, so the camera has no viewport yet.');
+    }
+
+    return manager_().getAspectRatio(gl);
+  },
   hasModeDelegate: (type: CameraType) => manager_().hasModeDelegate(type),
 });
 

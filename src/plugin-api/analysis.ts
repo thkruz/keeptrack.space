@@ -8,6 +8,9 @@
  * @packageDocumentation
  */
 
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { waitForCruncher as waitOnCruncher_ } from '@app/engine/utils/waitForCruncher';
+
 /** Best-pass search: pure pass finding and scoring (also the engine behind the Best Pass and Polar plots). */
 export {
   type BestPassDeps,
@@ -86,8 +89,23 @@ export { evalArithmetic } from '@app/engine/utils/safe-arithmetic';
 export { smoothstep } from '@app/engine/utils/smoothstep';
 /** Coordinate and date transforms. */
 export { jday, lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-/** Wait for the position cruncher. */
-export { waitForCruncher } from '@app/engine/utils/waitForCruncher';
+/** Options of {@link waitForCruncher}: the host picks the worker, so there is no `cruncher` field. */
+export type WaitForCruncherOptions = Omit<Parameters<typeof waitOnCruncher_>[0], 'cruncher'>;
+
+/**
+ * Waits for the position cruncher to send a message that passes `validationFunc`, then calls `cb`. The worker stays
+ * with the host; when there is no worker (workers disabled) `error` is called at once.
+ */
+export const waitForCruncher = (options: WaitForCruncherOptions): void => {
+  const cruncher = ServiceLocator.getCatalogManager()?.satCruncherThread?.worker as Worker | undefined;
+
+  if (!cruncher) {
+    options.error?.();
+
+    return;
+  }
+  waitOnCruncher_({ ...options, cruncher });
+};
 /** Position cruncher message ids. */
 export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 /** Eclipse cylinder radius. */

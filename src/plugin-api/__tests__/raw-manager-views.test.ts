@@ -10,7 +10,6 @@ const {
   getCatalog,
   getGroups,
   getInput,
-  getPropagationWorker,
   getSensors,
   PluginApiUnavailableError,
   selectGroup,
@@ -92,7 +91,6 @@ describe('catalog, sensor, group and input views', () => {
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(cm as never);
     sendSatEdit(1, 'a', 'b', true);
     expect(cm.satCruncherThread.sendSatEdit).toHaveBeenCalledWith(1, 'a', 'b', true);
-    expect(getPropagationWorker()).toBe(worker);
   });
 
   it('showSearchResults reports false without a catalog or search UI', () => {

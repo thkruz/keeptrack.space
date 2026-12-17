@@ -1,4 +1,5 @@
-import { errorManagerInstance, getCatalog, getEl, LogLevel, OfflineIconBehavior, SatSelection } from '@keeptrack/plugin-api';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { errorManagerInstance, getCatalog, getEl, LogLevel, OfflineIconBehavior } from '@keeptrack/plugin-api';
 import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';

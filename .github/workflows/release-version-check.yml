@@ -1,0 +1,52 @@
+---
+name: Release Version Check
+
+# Production deploys from the merge commit on main, and the release commit that
+# semantic-release adds afterwards carries [skip ci], so the deployed build gets
+# the version that is in package.json AT MERGE TIME. This check fails the pull
+# request unless package.json already holds the version the release workflow
+# will compute, and that version is newer than the latest release tag and the
+# version the live site reports. Fix a failure with:
+#   npx tsx ./build/release-prep.ts
+# See "Releasing" in CONTRIBUTING.md. Mark the job "Release version is new" as a
+# required status check on main to make it block the merge.
+
+"on":
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    name: Release version is new
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the version is new
+        run: >
+          pnpm exec tsx ./build/release-prep.ts --check
+          --live-url https://keeptrack.space/version.json

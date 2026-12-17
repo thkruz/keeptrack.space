@@ -315,10 +315,15 @@ including a patch:
 
 The public declarations reach other host files, and each one is a file a host change can break for a plugin author. The
 ratchet is `scripts/plugin/__tests__/api-declaration-closure.allowlist.txt`: the list can only shrink, and a new file
-fails the test. Now: 602 files (43 facade, 259 `ootk`, 300 app) and three third-party packages (`gl-matrix`,
-`draggabilly`, `webgl-obj-loader`), down from 606 files and 307 app files before the drawing types left the public
-entry. Plan, in order of cost: (1) give `PluginEventMap` its own payload types for the camera, scene and dots events so
-the engine event map stops pulling `gl-matrix` in; (2) replace the `DraggableBox` and mesh-manager types in the facade
-with narrow views, which removes `draggabilly` and `webgl-obj-loader`; (3) replace the remaining celestial-body
-classes with `CelestialBodyView`. After each step regenerate the list with `UPDATE_API_CLOSURE=1` and keep the file
-count in this paragraph current.
+fails the test. Now: 552 files (44 facade, 259 `ootk`, 249 app), down from 584 files and 282 app files when the
+viewport, planet colour, swath and pane rectangle types moved into the plugin API. Only snapshotted members are covered
+by the compatibility promise; a file that is in the closure only because a named type mentions it is not.
+
+Named-stable classes that still reach host files: `OemSatellite` (and the orbit-path types it names), `DraggableBox`
+and `DraggableModal`. Their snapshotted members are covered; the classes may gain members in a minor release.
+
+Third-party packages in the closure are a closed list in `scripts/plugin/__tests__/api-closure.test.ts`
+(`THIRD_PARTY_EXCEPTIONS`): `draggabilly` (the draggable classes) and `gl-matrix` (`OemSatellite` and the camera types it
+reaches). A package outside that list fails the test, and so does a listed one that has left the closure. Plan: replace
+the camera and `OemSatellite` vector types with owned shapes, then the draggable classes with a facade interface, and
+remove the two lines.

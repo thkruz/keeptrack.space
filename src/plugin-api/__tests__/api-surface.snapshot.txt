@@ -379,6 +379,7 @@ lookanglesRow type
 migrateLegacyBottomIconId value
 normalizePluginSearch value
 notifyCatalogChanged value
+notifyObjectFilterChanged value
 onLanguageChange value
 openColorbox value
 openDrawer value
@@ -489,6 +490,7 @@ startPluginWorker value
 stepTime value
 stopCameraAutoPan value
 stripUtf8Bom value
+switchCameraMode value
 syncMaterialSelect value
 syncSimulationClock value
 t7e value

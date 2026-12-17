@@ -25,6 +25,7 @@ export {
   scorePass,
   trackRaeFailure,
 } from '@app/app/analysis/best-pass-calculator';
+export { isBoundOrbitState, isPlausibleConjunction } from '@app/app/analysis/conjunction-plausibility';
 export { buildGeoRegionIndex, findGeoRegion, type GeoRegionFeature, type GeoRegionIndex, getGeoRegionName } from '@app/app/analysis/geo-region-lookup';
 export { isPlaceholderIntlDes } from '@app/app/analysis/placeholder-intl-des';
 export { PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, screeningSigmasKm } from '@app/app/analysis/screening-sigmas';

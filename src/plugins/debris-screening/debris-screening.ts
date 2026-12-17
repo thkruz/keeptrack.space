@@ -22,7 +22,15 @@ import {
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
-import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import {
+  covarianceSourceOf,
+  type DsResultRow,
+  isPlausibleConjunction,
+  jumpToTca,
+  PRIMARY_HARD_BODY_RADIUS_KM,
+  SECONDARY_HARD_BODY_RADIUS_KM,
+  uncertaintyParentOf,
+} from '@keeptrack/plugin-api/analysis';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -99,6 +107,8 @@ export class DebrisScreening extends KeepTrackPlugin {
   // source of truth for both the results table and the CSV export. The sync
   // and Pro worker paths both populate this same shape.
   protected rows_: DsResultRow[] = [];
+  /** Window and RIC box of the run that produced rows_, written into the CSV export (null until a run completes). */
+  protected exportedRun_: Pick<DebrisScreeningRun, 'startTimeMs' | 'endTimeMs' | 'boxKm'> | null = null;
 
   /**
    * Screening key (the row's `secondaryId`) to catalog id, recorded when the
@@ -557,6 +567,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     const isSameKey = (other: DebrisScreeningRun): boolean =>
       other.primaryId === run.primaryId && other.startTimeMs === run.startTimeMs && other.endTimeMs === run.endTimeMs && sameBox(other.boxKm, run.boxKm);
 
+    this.exportedRun_ = { startTimeMs, endTimeMs, boxKm };
     this.recentRuns_ = [run, ...this.recentRuns_.filter((other) => !isSameKey(other))].slice(0, DebrisScreening.MAX_RETAINED_RUNS);
 
     // Achievement signal: a screening run completed on this primary
@@ -816,7 +827,11 @@ export class DebrisScreening extends KeepTrackPlugin {
 
         // Filter by individual RIC components (box filter, not spherical)
         const inBox = allResults.filter(
-          (result) => Math.abs(result.event.radialDistance) <= uVal && Math.abs(result.event.intrackDistance) <= vVal && Math.abs(result.event.crosstrackDistance) <= wVal
+          (result) =>
+            isPlausibleConjunction(result.event) &&
+            Math.abs(result.event.radialDistance) <= uVal &&
+            Math.abs(result.event.intrackDistance) <= vVal &&
+            Math.abs(result.event.crosstrackDistance) <= wVal
         );
 
         this.rows_ = inBox
@@ -928,7 +943,7 @@ export class DebrisScreening extends KeepTrackPlugin {
         ].join(',');
       });
 
-    const csv = [headers.join(','), ...rows].join('\n');
+    const csv = [headers.join(','), ...rows, ...this.provenanceLines_()].join('\n');
     const blob = createBrandedCsvBlob(csv);
     const link = document.createElement('a');
 
@@ -937,6 +952,24 @@ export class DebrisScreening extends KeepTrackPlugin {
 
     link.download = `debris-screening-${primaryScc}-${new Date().toISOString().slice(0, 19)}.csv`;
     link.click();
+  }
+
+  /**
+   * CSV comment rows (after the data rows) stating the screened window and the RIC search box, so the
+   * file says what was screened. Empty when the run's inputs were not recorded.
+   */
+  protected provenanceLines_(): string[] {
+    const run = this.exportedRun_;
+    const lines: string[] = [];
+
+    if (typeof run?.startTimeMs === 'number' && typeof run.endTimeMs === 'number') {
+      lines.push(`# Screening window (UTC): ${this.formatTcaMs_(run.startTimeMs)} to ${this.formatTcaMs_(run.endTimeMs)}`);
+    }
+    if (run?.boxKm) {
+      lines.push(`# RIC search box half-widths (km): radial ${run.boxKm.radial}, intrack ${run.boxKm.intrack}, crosstrack ${run.boxKm.crosstrack}`);
+    }
+
+    return lines;
   }
 
   // =========================================================================

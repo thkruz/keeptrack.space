@@ -7,6 +7,7 @@
  * and sends results back progressively as chunks.
  */
 
+import { isPlausibleConjunction } from '@app/app/analysis/conjunction-plausibility';
 import type { DsSecondaryData } from '@app/app/threads/debris-screening-thread-manager';
 import {
   ConjunctionAssessment,
@@ -144,6 +145,11 @@ function assessCandidate_(
   });
 
   if (!event) {
+    return null;
+  }
+
+  // A decayed element set propagates to a non-physical state; never report it as a conjunction.
+  if (!isPlausibleConjunction(event)) {
     return null;
   }
 

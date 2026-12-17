@@ -446,7 +446,9 @@ findPassesForSat value
 findTca value
 getCatalogReferenceDate value
 getGeoRegionName value
+isBoundOrbitState value
 isPlaceholderIntlDes value
+isPlausibleConjunction value
 jday value
 jumpToTca value
 lat2pitch value

@@ -88,6 +88,15 @@ describe('DebrisScreening.recordScreeningRun_', () => {
     expect(emit).toHaveBeenCalledWith(EventBusEvent.pluginActionUsed, plugin.id, { satId: 7 });
   });
 
+  it('states the screened window and the RIC box in the CSV provenance lines', () => {
+    const lines = () => (plugin as unknown as { provenanceLines_: () => string[] }).provenanceLines_();
+
+    expect(lines()).toEqual([]);
+    rec(sat('25544'), Date.UTC(2026, 9, 22, 12), Date.UTC(2026, 9, 23, 12), [], box);
+
+    expect(lines()).toEqual(['# Screening window (UTC): 2026-10-22 12:00:00 to 2026-10-23 12:00:00', '# RIC search box half-widths (km): radial 1, intrack 2, crosstrack 3']);
+  });
+
   it('replaces a re-run of the same object, window and box', () => {
     rec(sat('1'), 10, 20, [{ n: 1 }], box);
     rec(sat('1'), 10, 20, [{ n: 2 }], { ...box });

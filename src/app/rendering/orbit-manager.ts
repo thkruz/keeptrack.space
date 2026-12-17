@@ -146,6 +146,17 @@ export class OrbitManager {
     this.reRequestActiveOrbits_();
   }
 
+  /**
+   * Tell the orbit worker how many ECF orbits to draw (it keeps its own copy of the count). Throws RangeError unless
+   * `count` is a whole number of at least 0.
+   */
+  setEcfOrbitCount(count: number): void {
+    if (!Number.isInteger(count) || count < 0) {
+      throw new RangeError(`setEcfOrbitCount: count must be a whole number >= 0, got ${String(count)}`);
+    }
+    this.orbitThreadMgr.sendSettingsUpdate(count);
+  }
+
   orbitThreadMgr = new OrbitCruncherThreadManager(getAppThreads());
   playNextSatellite = null;
   tempTransColor: [number, number, number, number] = [0, 0, 0, 0];

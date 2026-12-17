@@ -3,8 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DEG2RAD, ellipsoidRadiusAlong, Kilometers, liftToEllipsoid, llaRad2ecef, Radians } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-import { LineManager } from '../line-manager';
-import { Line } from './line';
+import { Line, type LineDrawContext } from './line';
 
 /** One vertex of a surface line, degrees. */
 export interface SurfacePoint {
@@ -218,7 +217,7 @@ export class SurfaceLine extends Line {
     // Static in ECEF; the shader applies Earth rotation.
   }
 
-  draw(gl: WebGL2RenderingContext, lineManager: LineManager): void {
+  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
     if (!this.isDraw_ || (this.drawCalls_.length === 0 && this.fillCount_ === 0)) {
       return;
     }

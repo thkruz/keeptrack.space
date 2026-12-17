@@ -3,7 +3,17 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-import { LineManager } from '../line-manager';
+
+/**
+ * The draw state a line reads from the line pass (the line manager provides it). Lines draw only inside that pass, so
+ * a custom line subclass types its `draw` parameter with this instead of the line manager.
+ */
+export interface LineDrawContext {
+  readonly uniforms_: Readonly<Record<'u_color' | 'worldOffset' | 'u_ecfMode' | 'u_anchorMode', WebGLUniformLocation>>;
+  readonly attribs: { readonly a_position: { readonly location: number } };
+  readonly passWorldOffset: readonly [number, number, number];
+  readonly cameraAnchorWorldOffset: readonly [number, number, number];
+}
 
 export type LineColor = (typeof LineColors)[keyof typeof LineColors] | vec4;
 
@@ -65,7 +75,7 @@ export abstract class Line {
   /**
    * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
    */
-  draw(gl: WebGL2RenderingContext, lineManager: LineManager): void {
+  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
     if (!this.isDraw_) {
       return;
     }

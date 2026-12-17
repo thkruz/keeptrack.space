@@ -25,7 +25,6 @@ export { KEYBOARD_DRIVEN_CAMERA_TYPES } from '@app/engine/camera/camera-type';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 export { addonColorSchemes } from '@app/engine/rendering/color-scheme-addons';
-export { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 export { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 export { DepthManager } from '@app/engine/rendering/depth-manager';
 export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
@@ -35,10 +34,9 @@ export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/as
 export {
   isBodyRegistered,
   RegisteredBodyKind,
-  registerBodyProvider,
   registerDustField,
 } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
-export { CelestialBody, PlanetColors } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
+export { PlanetColors } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 export { GalileanMoon, type GalileanMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export { type MoonElements } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-elements';
@@ -54,7 +52,6 @@ export { CLOUD_MAX_OPACITY } from '@app/engine/rendering/draw-manager/cloud-visi
 export { covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
-  Earth,
   type EarthAtmosphereBindContext,
   type EarthAtmosphereRenderHook,
   type EarthCloudLayerContext,
@@ -100,7 +97,8 @@ export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
  * `BufferGeometry.lookAt()`). `mat4` and `vec3` are both the function namespaces and the array types.
  */
 export { mat4, vec3 } from 'gl-matrix';
-export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService } from './services';
 /** Register a dots shader provider; returns a Disposable. */
+export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from './body-provider';
+export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService } from './services';
 export { registerDotsShaderProvider } from './services-runtime';
 export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

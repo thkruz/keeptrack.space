@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { FACADE_ENTRIES, type FacadeSpecifier, publicProgram } from '../lib/api-surface';
-import { type ForbiddenClass, findForbiddenMemberReach, findForbiddenTypeReach } from '../lib/api-type-reach';
+import { APP_ROOT_CLASSES, type ForbiddenClass, findForbiddenMemberReach, findForbiddenTypeReach } from '../lib/api-type-reach';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -105,5 +105,31 @@ describe('public facade types do not reach the app root, engine or plugin manage
     }
 
     expect(hits).toEqual([]);
+  });
+
+  /**
+   * The full sweep (P9e): every export of the main entry and of every supported subpath, values and types, against
+   * the app root and every manager and scene-graph class. No pending entries and no ignore list.
+   */
+  it.each(SUPPORTED)('%s: no export reaches the app root or a manager or scene-graph class', (specifier) => {
+    const { program, checker } = built;
+    const source = program.getSourceFile(resolve(REPO_ROOT, FACADE_ENTRIES[specifier])) as ts.SourceFile;
+
+    expect(findForbiddenTypeReach(checker, source, [...APP_ROOT_CLASSES, ...MANAGER_CLASSES])).toEqual([]);
+  });
+
+  it('checks a library alias by its resolved members, not its type arguments', () => {
+    const files = {
+      '/fx/src/engine/engine.ts': 'export class Engine { tick() {} }',
+      '/fx/src/plugin-api/index.ts': [
+        "import type { Engine } from '../engine/engine';",
+        'interface Full { engine: Engine; count: number }',
+        "export type Narrow = Omit<Full, 'engine'>;",
+        "export type Leaky = Pick<Full, 'engine'>;",
+      ].join('\n'),
+    };
+    const { checker, source } = fixtureProgram(files);
+
+    expect(findForbiddenTypeReach(checker, source)).toEqual(['Leaky.engine -> Engine']);
   });
 });

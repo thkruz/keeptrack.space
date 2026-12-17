@@ -15,12 +15,12 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { type LineService, SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
+import { SensorToMoonLine, SensorToSunLine } from '@keeptrack/plugin-api/rendering';
 import sensorInfoPng from '@public/img/icons/sensor-info.png';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { SpaceObjectType } from 'ootk';
 import './sensor-info.css';
-import { getSensors } from '@keeptrack/plugin-api';
+import { getSensors, type LineOverlayState } from '@keeptrack/plugin-api';
 
 const l = (key: string): string => t7e(`plugins.SensorInfoPlugin.labels.${key}` as Parameters<typeof t7e>[0]);
 const b = (key: string): string => t7e(`plugins.SensorInfoPlugin.buttons.${key}` as Parameters<typeof t7e>[0]);
@@ -170,8 +170,8 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       this.addSensorToMoonBtnListener();
     });
 
-    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineManager: LineService) => {
-      this.checkIfLinesVisible_(lineManager);
+    EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineOverlay: LineOverlayState) => {
+      this.checkIfLinesVisible_(lineOverlay);
     });
   }
 
@@ -187,8 +187,8 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     }
   }
 
-  private checkIfLinesVisible_(lineManager: LineService) {
-    this.isSunLineVisible_ = lineManager.lines.some((line) => {
+  private checkIfLinesVisible_(lineOverlay: LineOverlayState) {
+    this.isSunLineVisible_ = lineOverlay.lines.some((line) => {
       if (line instanceof SensorToSunLine) {
         return true;
       }
@@ -209,7 +209,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
       }
     }
 
-    this.isMoonLineVisible_ = lineManager.lines.some((line) => {
+    this.isMoonLineVisible_ = lineOverlay.lines.some((line) => {
       if (line instanceof SensorToMoonLine) {
         return true;
       }

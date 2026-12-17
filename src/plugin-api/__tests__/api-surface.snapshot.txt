@@ -109,6 +109,7 @@ KeepTrackPlugin value
 KeepTrackPluginsConfiguration type
 KeyboardShortcutRegistry value
 LaunchSiteInfo type
+LineOverlayState type
 LinkConstellation type
 LogLevel value
 MAX_STALE_GP_HOURS value
@@ -805,12 +806,11 @@ AnalyticMoon value
 Asteroid value
 AtmosphereSettings value
 BodyGlyph value
+BodyProviderBuild type
 BufferAttribute value
 CLOUD_MAX_OPACITY value
 CameraViewportRect type
-CelestialBody value
 ColorScheme value
-ColorSchemeManager value
 ColorSchemeService type
 CustomMesh value
 DepthManager value
@@ -818,7 +818,6 @@ DotStatus value
 DotsService type
 DotsShaderProviderConfig type
 DotsShaderSettings type
-Earth value
 EarthAtmosphereBindContext type
 EarthAtmosphereRenderHook type
 EarthBumpTextureQuality value
@@ -862,6 +861,7 @@ PlanetMoon value
 PlanetMoonSpec type
 PoliticalMap value
 ProfilerSnapshot type
+ProvidedBody type
 RefToRefLine value
 RegisteredBodyKind value
 RendererService type

@@ -113,7 +113,7 @@ export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
 /** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
-export type { EngineEventMap } from '@app/engine/events/event-bus';
+export type { EngineEventMap, LineOverlayState } from '@app/engine/events/event-bus';
 export type { PluginActionSubject } from '@app/engine/events/event-bus-events';
 /** Event names. */
 export {

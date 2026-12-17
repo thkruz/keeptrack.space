@@ -76,18 +76,27 @@ function createReachWalker_(checker: ts.TypeChecker, forbidden: readonly Forbidd
 
       return;
     }
-    if (isOutsideSources(symbol) && !(type.aliasTypeArguments?.length || (type.flags & ts.TypeFlags.Object && (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference))) {
+    const isReference = (type.flags & ts.TypeFlags.Object) !== 0 && ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) !== 0;
+    /*
+     * A library type alias over a type (Omit<App, 'x'>, Pick, Partial, Readonly, Record) is checked by what it
+     * resolves to: its members, not its type arguments. Walking the arguments reported the members Omit removes.
+     */
+    const isResolvedLibAlias = !isReference && (type.aliasTypeArguments?.length ?? 0) > 0 && isOutsideSources(type.aliasSymbol);
+
+    if (isOutsideSources(symbol) && !isResolvedLibAlias && !(type.aliasTypeArguments?.length || isReference)) {
       return;
     }
-    for (const arg of type.aliasTypeArguments ?? []) {
-      walk(arg, `${path}<>`);
+    if (!isResolvedLibAlias) {
+      for (const arg of type.aliasTypeArguments ?? []) {
+        walk(arg, `${path}<>`);
+      }
     }
-    if (type.flags & ts.TypeFlags.Object && (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) {
+    if (isReference) {
       for (const arg of checker.getTypeArguments(type as ts.TypeReference)) {
         walk(arg, `${path}<>`);
       }
     }
-    if (isOutsideSources(symbol)) {
+    if (isOutsideSources(symbol) && !isResolvedLibAlias) {
       return;
     }
     for (const member of checker.getPropertiesOfType(type)) {

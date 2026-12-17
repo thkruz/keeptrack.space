@@ -229,6 +229,11 @@ them.
 - `@keeptrack/plugin-api/rendering`: WebGL building blocks (`DepthManager`, `CustomMesh`, `BufferAttribute`,
   `WebGlProgramHelper`, the line classes, celestial bodies, shaders and GLSL snippets) and the gl-matrix `mat4` and
   `vec3` namespaces.
+  The celestial bodies are the extendable classes (`Asteroid`, `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`) and
+  `registerBodyProvider`, whose `build` returns one of them (`ProvidedBody`). The scene-graph base class
+  (`CelestialBody`), `Earth` and `ColorSchemeManager` are not exported (2.0.0): use `CelestialBodyView`, the scene
+  commands and `ColorSchemeService`. No export of any supported subpath reaches a manager or scene-graph class; the
+  type-reach test in `scripts/plugin/__tests__/facade-type-reach.test.ts` fails the build if one does.
 - The members of built-in plugins returned by `requirePlugin_` and `optionalPlugin_`. The id is stable; the class it
   returns tracks the plugin's code. Use the helpers in `@keeptrack/plugin-api` where one exists.
 - The manager getters without a supported-member row above, and every member of the listed managers that is not in

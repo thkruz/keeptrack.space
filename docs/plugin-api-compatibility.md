@@ -184,7 +184,7 @@ Availability and errors for each function are in
 | `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
 | `LineDrawContext` | `@keeptrack/plugin-api/rendering` | Experimental, with `Line` |
 | `startPluginWorker(scope, script, options?)`, `PluginWorker`, `PluginWorkerOptions`, `PluginWorkerError`, `isPluginWorkerAvailable()` | `@keeptrack/plugin-api` | Stable (2.0.0). Same-origin or `blob:` scripts only; `PluginApiUnavailableError` without `Worker` or after the scope is disposed |
-| Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/analysis` | Stable (2.0.0), additive: new message kinds may be added |
+| Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/internal`, types only, first-party worker drivers (kind `worker-protocol`) | Not public. The worker scripts keep their message layout private to the app build |
 | `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
 | `getHostRenderer()` | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party render passes only |
 | Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |

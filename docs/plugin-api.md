@@ -66,7 +66,7 @@ These rules are permanent; none has a review date.
    `composition-root` (host wiring a first-party feature owns, such as the one analytics sink or the QA snapshot
    `main.ts` installs), `account-host` (the login gate and account host) or `host-control` (first-party debug,
    performance-counter and login-gate switches that change host behaviour for every plugin; the closed symbol list is
-   `setDebugMobilePicking`, `setDebugPickingOverlay`, `resetFrameTimeHistory`, `enforceLoginGatesAfterNextUpdate`). An entry with no kind or any other kind fails
+   `setDebugMobilePicking`, `setDebugPickingOverlay`, `resetFrameTimeHistory`, `enforceLoginGatesAfterNextUpdate`) or `worker-protocol` (the type-only import of the message protocol of a host web worker by the first-party plugin that drives that worker; a closed list of protocol type names, and a value import under this kind fails). An entry with no kind or any other kind fails
    the gate. `ServiceLocator`, `PluginRegistry` and `keepTrackApi` are never first-party. There is no debt list: a
    `migrationDebt` key in the exceptions file is rejected. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
 3. Pro `shared/` is a library: it never imports a plugin folder and holds no plugin state. No exception can cover a
@@ -468,10 +468,6 @@ either serves the file from the same origin as the app (a relative path or same-
 `Blob` and passes `URL.createObjectURL(blob)`. A worker on another origin is not supported: browsers block it, and
 `startPluginWorker` refuses it up front. Worker code may import the pure helpers in `@keeptrack/plugin-api/worker`
 (pass finding, TCA search, `DetailedSensor`) when the plugin's bundler includes them.
-
-`@keeptrack/plugin-api/analysis` also exports the message protocols of the analysis workers the app ships (az-range
-heatmap, best pass, close objects, debris screening and FOV prediction: the `*MsgType` and `*OutMsgType` enums and
-their message types). A plugin can start one of those scripts with `startPluginWorker` and speak its protocol.
 
 ## Versioning
 

@@ -27,9 +27,9 @@ describe('account session commands', () => {
 
   it('setAccountApiKey sets and clears the key', () => {
     setAccountApiKey('abc123-DEF_456');
-    expect(settingsManager.apiKey).toBe('abc123-DEF_456');
+    expect(liveSettings.apiKey).toBe('abc123-DEF_456');
     setAccountApiKey('');
-    expect(settingsManager.apiKey).toBe('');
+    expect(liveSettings.apiKey).toBe('');
   });
 
   it('setAccountApiKey rejects a non-string, an over-long key and header-unsafe characters', () => {
@@ -38,7 +38,7 @@ describe('account session commands', () => {
     expect(() => setAccountApiKey('x'.repeat(ACCOUNT_API_KEY_MAX_LENGTH + 1))).toThrow(RangeError);
     expect(() => setAccountApiKey('a b')).toThrow(RangeError);
     expect(() => setAccountApiKey('a\nb')).toThrow(RangeError);
-    expect(settingsManager.apiKey).toBe('good');
+    expect(liveSettings.apiKey).toBe('good');
     expect(() => setAccountApiKey('x'.repeat(ACCOUNT_API_KEY_MAX_LENGTH))).not.toThrow();
   });
 });

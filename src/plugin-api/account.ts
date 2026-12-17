@@ -7,6 +7,7 @@
  * Availability: always available, from plugin construction on (they write the live settings, which exist before any
  * plugin loads). Read the current values from the read-only `settingsManager` view.
  */
+import { bumpApiKeyRevision } from '@app/app/data/api-fetch';
 import { settingsManager } from '@app/settings/settings';
 
 /** Longest personal API key the host accepts. */
@@ -45,4 +46,5 @@ export function setAccountApiKey(apiKey: string): void {
     throw new RangeError('setAccountApiKey: key contains whitespace or control characters');
   }
   settingsManager.apiKey = apiKey;
+  bumpApiKeyRevision();
 }

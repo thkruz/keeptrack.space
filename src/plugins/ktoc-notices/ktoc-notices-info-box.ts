@@ -1,4 +1,5 @@
-import { addSatInfoBoxSection, type BaseObject, createTooltip, EventBus, EventBusEvent, getEl, html, isCurrentSelection, pluginT7e, settingsManager } from '@keeptrack/plugin-api';
+import { addSatInfoBoxSection, type BaseObject, createTooltip, EventBus, EventBusEvent, getEl, html, isCurrentSelection, pluginT7e } from '@keeptrack/plugin-api';
+import { getApiKeyRevision } from '@keeptrack/plugin-api/catalog';
 import { CatalogSource, Satellite } from 'ootk';
 import {
   escapeKtocHtml,
@@ -45,7 +46,7 @@ export class KtocNoticesInfoBoxSection {
   private selectionRevision_ = 0;
   private readonly cache_ = new Map<number, KtocNotice[]>();
   /** The API key value the server rejected; a new key (e.g. after login) retries. */
-  private rejectedApiKey_: string | null = null;
+  private rejectedKeyRevision_: number | null = null;
   private currentNorad_: number | null = null;
 
   constructor(
@@ -102,12 +103,12 @@ export class KtocNoticesInfoBoxSection {
       return;
     }
 
-    const requestKey = settingsManager.apiKey;
+    const requestRevision = getApiKeyRevision();
 
     this.fetcher_({ norad, limit: INFO_BOX_FETCH_LIMIT }).then((result) => {
       if (isKtocFetchError(result)) {
         if (result.failure === 'auth') {
-          this.rejectedApiKey_ = requestKey;
+          this.rejectedKeyRevision_ = requestRevision;
         }
 
         return;
@@ -122,7 +123,7 @@ export class KtocNoticesInfoBoxSection {
   }
 
   private isKeyRejected_(): boolean {
-    return this.rejectedApiKey_ !== null && this.rejectedApiKey_ === settingsManager.apiKey;
+    return this.rejectedKeyRevision_ !== null && this.rejectedKeyRevision_ === getApiKeyRevision();
   }
 
   private hide_(): void {

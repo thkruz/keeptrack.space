@@ -9,7 +9,7 @@
  */
 
 export { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-export { apiFetch } from '@app/app/data/api-fetch';
+export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
 export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';

@@ -79,8 +79,6 @@ export interface SettingsView {
   readonly drawCameraWidget: boolean;
   /** Read by plugins. */
   readonly activeMenuMode: MenuMode;
-  /** Read by plugins (read and written). */
-  readonly apiKey: string;
   /** Read by plugins. */
   readonly apiServer: string;
   /** Read by plugins. */
@@ -805,7 +803,6 @@ const VIEW_KEYS_ = new Set<string>([
   'isDrawBumpMap',
   'drawCameraWidget',
   'activeMenuMode',
-  'apiKey',
   'apiServer',
   'asteroidBeltObjectCount',
   'autoRotateSpeed',

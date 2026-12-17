@@ -1,4 +1,5 @@
 import { pluginT7e, settingsManager } from '@keeptrack/plugin-api';
+import { apiFetch } from '@keeptrack/plugin-api/catalog';
 
 /**
  * Client for the public KTOC (KeepTrack Operations Center) notice index,
@@ -121,17 +122,10 @@ export const buildKtocNoticesUrl = (query: KtocNoticeQuery = {}): string => {
  * so a missing key is reported by the server (401), not guessed here.
  */
 export const fetchKtocNotices = async (query: KtocNoticeQuery = {}, signal?: AbortSignal): Promise<KtocFetchResult> => {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  const apiKey = settingsManager.apiKey;
-
-  if (apiKey) {
-    headers['X-API-Key'] = apiKey;
-  }
-
   let response: Response;
 
   try {
-    response = await fetch(buildKtocNoticesUrl(query), { method: 'GET', headers, signal });
+    response = await apiFetch(buildKtocNoticesUrl(query), { method: 'GET', headers: { Accept: 'application/json' }, signal });
   } catch {
     return { ok: false, failure: 'network' };
   }

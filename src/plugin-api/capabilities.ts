@@ -20,7 +20,7 @@ import type { Disposable } from '@app/engine/core/disposable';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { ICommandPaletteCommand, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { isTestLegacyOriginMode } from '@app/engine/plugins/plugin-access';
+import { isCommunityPlugin, isFirstPartyPluginId, isTestLegacyOriginMode } from '@app/engine/plugins/plugin-access';
 import { installCapabilityRegistrar, installOwnerVerifier } from '@app/engine/plugins/plugin-scope';
 import { assertMayProvide, type CommunityCapabilityKey } from './capability-keys';
 import { PluginApiUnavailableError } from './catalog-commands';
@@ -265,10 +265,16 @@ const deepFreeze_ = <T>(value: T, seen = new WeakSet<object>()): T => {
   return Object.freeze(value);
 };
 
-/** The registry holds no other instance under `ownerId`: a plugin cannot act under the id of one that is already loaded. */
+/**
+ * A plugin cannot act under the id of one that is already loaded, and a community instance can never act under a
+ * first-party id at all (loaded or not, enabled or not): that id belongs to the first-party plugin table.
+ */
 const isRegisteredOwner_ = (plugin: object | undefined, ownerId: string): boolean => {
   if (isTestLegacyOriginMode()) {
     return true;
+  }
+  if (plugin && isCommunityPlugin(plugin) && isFirstPartyPluginId(ownerId)) {
+    return false;
   }
   const loaded = PluginRegistry.getPluginById(ownerId);
 

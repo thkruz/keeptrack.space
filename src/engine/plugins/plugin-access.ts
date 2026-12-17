@@ -12,6 +12,9 @@ const communityClasses_ = new WeakSet<object>();
 const community_ = new WeakSet<object>();
 const loginRequired_ = new WeakSet<object>();
 const firstPartyClasses_ = new WeakSet<object>();
+const testGrantedClasses_ = new WeakSet<object>();
+const firstPartyIds_ = new Set<string>();
+let constructing_: object | null = null;
 const firstPartyInstances_ = new WeakSet<object>();
 let isUnregisteredFirstParty_ = false;
 
@@ -32,14 +35,45 @@ export const markCommunityPlugin = (plugin: object): void => {
  */
 export const markFirstPartyPluginClass = (pluginClass: object): void => {
   firstPartyClasses_.add(pluginClass);
+  // Unit tests build and construct their own classes; they are granted at construction. Production grants only through
+  // constructFirstPartyPlugin, so a held constructor does not mint a first-party instance.
+  if (typeof process !== 'undefined' && process.env?.VITEST !== undefined) {
+    testGrantedClasses_.add(pluginClass);
+  }
 };
+
+/**
+ * Host loader only: registers the exact class and constructs it inside the construction window. First-party status is
+ * granted to an instance only while this function runs its constructor; a later `new` of the same class is community.
+ */
+export const constructFirstPartyPlugin = <T extends object>(PluginClass: new () => T): T => {
+  const previous = constructing_;
+
+  firstPartyClasses_.add(PluginClass);
+  constructing_ = PluginClass;
+  try {
+    return new PluginClass();
+  } finally {
+    constructing_ = previous;
+  }
+};
+
+/** Host loader only: ids of every first-party plugin, enabled or not, loaded or not. */
+export const registerFirstPartyPluginIds = (ids: Iterable<string>): void => {
+  for (const id of ids) {
+    firstPartyIds_.add(id);
+  }
+};
+
+/** True when `id` belongs to a first-party plugin (loaded or not). */
+export const isFirstPartyPluginId = (id: string): boolean => firstPartyIds_.has(id);
 
 /** True when the host loader registered this exact class as first-party. */
 export const isFirstPartyPluginClass = (pluginClass: object): boolean => firstPartyClasses_.has(pluginClass);
 
 /** Called by the `KeepTrackPlugin` constructor with `new.target`; records the origin of the instance once, at birth. */
 export const recordPluginOrigin = (plugin: object, constructed: unknown): void => {
-  if (typeof constructed === 'function' && firstPartyClasses_.has(constructed)) {
+  if (typeof constructed === 'function' && firstPartyClasses_.has(constructed) && (constructed === constructing_ || testGrantedClasses_.has(constructed))) {
     firstPartyInstances_.add(plugin);
   }
 };

@@ -305,7 +305,7 @@ describe('PlanetsMenuPlugin', () => {
       }
       plugin.isMenuButtonActive = true;
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(plugin);
+      expect(PluginRegistry.plugins.find((p) => (p as unknown as { isHelpTarget_(): boolean }).isHelpTarget_()) ?? null).toBe(plugin);
       plugin.isMenuButtonActive = false;
     });
   });

@@ -1,3 +1,5 @@
+import { constructFirstPartyPlugin, isFirstPartyPluginId, registerFirstPartyPluginIds } from '@app/engine/plugins/plugin-access';
+import { CAPABILITY_KEY_TABLE } from '@app/plugin-api/capability-keys';
 import { PLUGIN_API_VERSION } from '@app/plugin-api/version';
 import {
   EventBus,
@@ -18,12 +20,21 @@ import {
   isFirstPartyPluginClass,
   markCommunityPlugin,
   markCommunityPluginClass,
-  markFirstPartyPluginClass,
   setPluginLoginRequired,
 } from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
+
+/** First-party plugin ids that differ from the exported class name. */
+const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-profile'];
+
+/** Every first-party plugin id, enabled or not, loaded or not: from the first-party table, not from what is loaded. */
+registerFirstPartyPluginIds([
+  ...FIRST_PARTY_IDS_BY_OTHER_NAME,
+  ...pluginManifest.flatMap((d) => [d.configKey, d.ossClassName, d.proClassName].filter((n): n is string => typeof n === 'string')),
+  ...Object.values(CAPABILITY_KEY_TABLE).flatMap((owners) => (Array.isArray(owners) ? (owners as string[]) : [])),
+]);
 
 interface ResolvedPlugin {
   mod: Record<string, unknown>;
@@ -188,13 +199,16 @@ export class PluginManager {
         return;
       }
       markCommunityPluginClass(PluginClass);
-    } else {
-      markFirstPartyPluginClass(PluginClass);
     }
-    const plugin = new PluginClass();
+    const plugin = isCommunity ? new PluginClass() : constructFirstPartyPlugin(PluginClass);
 
     if (isCommunity) {
       markCommunityPlugin(plugin);
+      if (isFirstPartyPluginId(plugin.id)) {
+        errorManagerInstance.warn(`Community plugin ${descriptor.configKey} declares the first-party id ${plugin.id} and was not loaded.`);
+
+        return;
+      }
     }
 
     if (descriptor.isLoginRequired && resolved.usedPro) {

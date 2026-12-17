@@ -81,6 +81,46 @@ export interface SideMenuSettingsOptions {
   zIndex: number;
 }
 
+/** The members the help resolver reads; the class keeps them private or protected. */
+interface HelpCandidate_ {
+  isMenuButtonActive: boolean;
+  hasHelp_: boolean;
+  helpRole: KeepTrackPlugin['helpRole'];
+  sideMenuElementName: string;
+  utilityGroup: UtilityGroup | null;
+}
+
+/**
+ * Module-private (never on the public class): picks the single plugin that answers a help request (Shift+F1), or null
+ * when the general KeepTrack help should be shown instead (see AdviceManager). Only active plugins that registered help
+ * are candidates, in this order:
+ * 1. a plugin whose side menu is open;
+ * 2. an active overlay (`helpRole: 'view'`, or a plain toggle with no utility group);
+ * 3. an active camera/view mode (Flat Map, Polar View, Astronomy, Planetarium, ...).
+ *
+ * Layer and settings toggles stay "active" for as long as the layer is on, so they never answer by default.
+ */
+const resolveHelpTarget_ = (): KeepTrackPlugin | null => {
+  const candidates = PluginRegistry.plugins.filter((p) => {
+    const c = p as unknown as HelpCandidate_;
+
+    return c.isMenuButtonActive && c.hasHelp_ && c.helpRole !== 'none';
+  });
+  const as_ = (p: KeepTrackPlugin): HelpCandidate_ => p as unknown as HelpCandidate_;
+  const isOverlay = (p: KeepTrackPlugin): boolean => {
+    const c = as_(p);
+
+    return c.helpRole === 'view' || (c.helpRole === 'auto' && !c.sideMenuElementName && c.utilityGroup === null);
+  };
+
+  return (
+    candidates.find((p) => as_(p).helpRole === 'auto' && Boolean(as_(p).sideMenuElementName)) ??
+    candidates.find(isOverlay) ??
+    candidates.find((p) => as_(p).helpRole === 'auto' && !as_(p).sideMenuElementName && as_(p).utilityGroup === UtilityGroup.CAMERA_MODE) ??
+    null
+  );
+};
+
 /**
  * Represents a plugin for KeepTrack.
  */
@@ -195,7 +235,7 @@ export abstract class KeepTrackPlugin {
 
   /**
    * How this plugin takes part in answering a help request (Shift+F1). See
-   * {@link KeepTrackPlugin.resolveHelpTarget}.
+   * the help resolution (the single plugin whose menu or view is active).
    *
    * - `'auto'` (default): a side-menu plugin answers while its menu is open. A camera/view mode
    *   (or a plain toggle with its own UI) answers while active and no side menu is open. Layer and
@@ -637,6 +677,11 @@ export abstract class KeepTrackPlugin {
       throw new Error(`${this.id} is already initialized.`);
     }
 
+    // A second plugin under a registered id is refused before it registers anything (DOM, listeners, shortcuts, capabilities).
+    if (PluginRegistry.getPluginById(this.id)) {
+      throw new Error(`Plugin with id ${this.id} is already registered.`);
+    }
+
     const pluginConfig = settingsManager.plugins[this.id];
 
     if (pluginConfig === false || pluginConfig?.enabled === false) {
@@ -667,6 +712,8 @@ export abstract class KeepTrackPlugin {
       PluginRegistry.addPlugin(this);
     } catch (e) {
       FeatureProviders.restore(providersBefore);
+      // Whatever this instance registered through its scope (listeners, capabilities, timers) goes with the failed init.
+      this.scope__?.dispose();
       throw e;
     }
 
@@ -2188,44 +2235,11 @@ export abstract class KeepTrackPlugin {
   }
 
   /**
-   * Picks the single plugin that answers a help request (Shift+F1), or null when the general
-   * KeepTrack help should be shown instead (see AdviceManager).
-   *
-   * Only active plugins that registered help are candidates, in this order:
-   * 1. a plugin whose side menu is open;
-   * 2. an active overlay (`helpRole: 'view'`, or a plain toggle with no utility group);
-   * 3. an active camera/view mode (Flat Map, Polar View, Astronomy, Planetarium, ...).
-   *
-   * Layer and settings toggles (Covariance Ellipsoids and the like) stay "active" for as long as
-   * the layer is on, so they never answer by default: otherwise they would hijack Shift+F1 from
-   * whatever the user is actually looking at.
-   */
-  static resolveHelpTarget(): KeepTrackPlugin | null {
-    const candidates = PluginRegistry.plugins.filter((plugin) => plugin.isMenuButtonActive && plugin.hasHelp_ && plugin.helpRole !== 'none');
-
-    return (
-      candidates.find((plugin) => plugin.helpRole === 'auto' && Boolean(plugin.sideMenuElementName)) ??
-      candidates.find((plugin) => plugin.isHelpOverlay_()) ??
-      candidates.find((plugin) => plugin.helpRole === 'auto' && !plugin.sideMenuElementName && plugin.utilityGroup === UtilityGroup.CAMERA_MODE) ??
-      null
-    );
-  }
-
-  /** An active surface without a side menu that is not a camera mode or a layer/settings toggle. */
-  private isHelpOverlay_(): boolean {
-    if (this.helpRole === 'view') {
-      return true;
-    }
-
-    return this.helpRole === 'auto' && !this.sideMenuElementName && this.utilityGroup === null;
-  }
-
-  /**
    * Whether this plugin should answer a help request (Shift+F1). Exactly one plugin (or none)
-   * answers; see {@link KeepTrackPlugin.resolveHelpTarget}.
+   * answers; see the help resolution (the single plugin whose menu or view is active).
    */
   protected isHelpTarget_(): boolean {
-    return KeepTrackPlugin.resolveHelpTarget() === this;
+    return resolveHelpTarget_() === this;
   }
 
   /**

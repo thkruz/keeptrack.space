@@ -1,4 +1,10 @@
 @keeptrack/plugin-api ANALYST_START_ID :: value number
+@keeptrack/plugin-api AccountCapability :: interface
+@keeptrack/plugin-api AccountCapability.isSignedIn :: readonly boolean
+@keeptrack/plugin-api AccountCapability.openLogin :: () => void
+@keeptrack/plugin-api AccountCapability.userId :: readonly string
+@keeptrack/plugin-api AccountCapability.userName :: readonly string
+@keeptrack/plugin-api AccountCapability.userOrganisation :: readonly string
 @keeptrack/plugin-api AccountUserInfo :: interface
 @keeptrack/plugin-api AccountUserInfo.email :: readonly string
 @keeptrack/plugin-api AccountUserInfo.id :: readonly string
@@ -43,6 +49,8 @@
 @keeptrack/plugin-api BaseObject.serialize :: () => SerializedObject
 @keeptrack/plugin-api BaseObject.type :: SpaceObjectType
 @keeptrack/plugin-api BaseObject.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
+@keeptrack/plugin-api BatchReportsCapability :: interface
+@keeptrack/plugin-api BatchReportsCapability.openForBatch :: (source: "watchlist") => void
 @keeptrack/plugin-api BehaviorSettings :: object type
 @keeptrack/plugin-api BehaviorSettings.isAutoStart :: readonly boolean
 @keeptrack/plugin-api BehaviorSettings.isDemoModeOn :: readonly boolean
@@ -53,6 +61,8 @@
 @keeptrack/plugin-api BehaviorSettings.isFreezePropRateOnDrag :: readonly boolean
 @keeptrack/plugin-api BehaviorSettings.isPreventColorboxClose :: readonly boolean
 @keeptrack/plugin-api BehaviorSettings.isShowAds :: readonly boolean
+@keeptrack/plugin-api BurnHistoryCapability :: interface
+@keeptrack/plugin-api BurnHistoryCapability.getBurnChain :: (sccNum: string) => { readonly records: readonly object[]; } | null | undefined
 @keeptrack/plugin-api CAMERA_SETTING_KEYS :: value readonly ["cameraMovementSpeed", "cameraMovementSpeedMin", "centerBody", "isAutoRotateD", "isAutoRotateL", "isAutoRotateR", "isAutoRotateU", "isCompensateForEarthRotation", "isFocusOnSatelliteWhenSelected", "maxZoomDistance", "minZoomDistance", "autoPanSpeed", "autoRotateSpeed", "autoZoomSpeed", "isAutoPanD", "isAutoPanL", "isAutoPanR", "isAutoPanU", "isAutoZoomIn", "isAutoZoomOut"]
 @keeptrack/plugin-api CameraInputSource :: interface
 @keeptrack/plugin-api CameraInputSource.name :: readonly string
@@ -188,7 +198,7 @@
 @keeptrack/plugin-api CameraSettingsPatch.maxZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraSettingsPatch.minZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraStateToken :: interface
-@keeptrack/plugin-api CameraStateToken.__@cameraStateTokenBrand_@12371 :: readonly true
+@keeptrack/plugin-api CameraStateToken.__@cameraStateTokenBrand_@11041 :: readonly true
 @keeptrack/plugin-api CameraStateView :: interface
 @keeptrack/plugin-api CameraStateView.camDistBuffer :: readonly Kilometers
 @keeptrack/plugin-api CameraStateView.camPitch :: readonly Radians
@@ -228,6 +238,9 @@
 @keeptrack/plugin-api CameraViewSnapshot.camYawTarget :: readonly Radians
 @keeptrack/plugin-api CameraViewSnapshot.cameraType :: readonly CameraType
 @keeptrack/plugin-api CameraViewSnapshot.zoomTarget :: readonly number
+@keeptrack/plugin-api CapabilityEntry :: interface
+@keeptrack/plugin-api CapabilityEntry.ownerId :: readonly string
+@keeptrack/plugin-api CapabilityEntry.provider :: readonly Readonly<PluginCapabilityMap[K]>
 @keeptrack/plugin-api CatalogExportFormat :: type 'tle-csv' | 'tle-txt' | 'tce' | 'fov-csv'
 @keeptrack/plugin-api CatalogExportOptions :: interface
 @keeptrack/plugin-api CatalogExportOptions.includeAnalysts :: readonly boolean
@@ -301,7 +314,13 @@
 @keeptrack/plugin-api ColorSchemeLegend.flags :: readonly ReadonlyArray<string>
 @keeptrack/plugin-api ColorSchemeLegend.html :: readonly string | (() => string)
 @keeptrack/plugin-api ColorSchemeLegend.schemeId :: readonly string
+@keeptrack/plugin-api CommandPaletteCapability :: interface
+@keeptrack/plugin-api CommandPaletteCapability.getCommands :: () => readonly ICommandPaletteCommand[]
 @keeptrack/plugin-api CovarianceBubbleTarget :: type 'primary' | 'secondary'
+@keeptrack/plugin-api CustomSensorsCapability :: interface
+@keeptrack/plugin-api CustomSensorsCapability.holdSavesForRemote :: (changed: readonly string[]) => void
+@keeptrack/plugin-api CustomSensorsCapability.listSavedSites :: () => readonly { readonly id: string; readonly name: string; readonly location: string; }[]
+@keeptrack/plugin-api CustomSensorsCapability.makeSavedSiteCurrent :: (id: string) => void
 @keeptrack/plugin-api DISPLAY_SETTING_KEYS :: value readonly ["enableHoverOrbits", "enableHoverOverlay", "isBlackEarth", "isDisableLaunchSites", "isDisablePlanets", "isDisableSensors", "isDisableStars", "isDisableTimeMachineToasts", "isDrawAsteroidBelt", "isDrawAtmosphere", "isDrawAurora", "isDrawCloudsMap", "isDrawCovarianceEllipsoid", "isDrawEarth", "isDrawFlagDecals", "isDrawFlatMapTerminator", "isDrawGraticule", "isDrawInCoverageLines", "isDrawMilkyWay", "isDrawNightAsDay", "isDrawOrbits", "isDrawPoliticalLabels", "isDrawPoliticalMap", "isDrawSun", "isDrawSwath", "isDrawSwathFieldOfRegard", "isGraySkybox", "isOrbitCruncherInEcf", "isSatLabelModeOn", "isShowEpochAge", "isShowObjectLabels", "isShowSensorLabels", "isSkipTleInterpolation", "isUseSunTexture", "covarianceConfidenceLevel", "flagDecalScale", "numberOfEcfOrbitsToDraw", "orbitEclipseAlpha", "orbitFadeFactor", "satLabelMode", "sizeOfSun", "theme", "themeNightLightsGain", "drawCameraWidget", "isDrawBumpMap", "isDrawOrbitEclipse", "isDrawSpecMap", "isDrawTrailingOrbits", "isEarthAmbientLighting", "isEarthGrayScale", "isEciOnHover", "isShowConfidenceLevels", "isShowNextPass", "showOrbitThroughEarth", "orbitGroupAlpha", "orbitSegments"]
 @keeptrack/plugin-api DRAWER_PLUGIN_ITEM_SELECTOR :: value string
 @keeptrack/plugin-api DeepReadonly :: type T extends string | number | boolean | bigint | symbol | null | undefined ? T // primitives, including branded numbers such as Degrees : T extends (...args: never[]) => unknown ? T : T extends ReadonlySet<infer U> ? ReadonlySet<DeepReadonly<U>> : T extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<K, DeepReadonly<V>> : T extends object ? { readonly [P in keyof T]: DeepReadonly<T[P]> } : T
@@ -651,6 +670,8 @@
 @keeptrack/plugin-api EventBus.unregister :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => void
 @keeptrack/plugin-api EventBusEvent :: enum {onHelpMenuClick = 'onHelpMenuClick', helpMenuShown = 'helpMenuShown', selectSatData = 'selectSatData', setSecondarySat = 'setSecondarySat', focusChanged = 'focusChanged', planetSelected = 'planetSelected', earthCenteredForSelection = 'earthCenteredForSelection', earthLookApplied = 'earthLookApplied', selectionCleared = 'selectionCleared', onKeepTrackReady = 'onKeepTrackReady', updateSelectBox = 'updateSelectBox', onCruncherReady = 'onCruncherReady', onCruncherMessage = 'onCruncherMessage', uiManagerInit = 'uiManagerInit', uiManagerOnReady = 'uiManagerOnReady', bottomMenuClick = 'bottomMenuClick', hideSideMenus = 'hideSideMenus', orbitManagerInit = 'orbitManagerInit', orbitPathUpdated = 'orbitPathUpdated', drawManagerLoadScene = 'drawManagerLoadScene', drawOptionalScenery = 'drawOptionalScenery', drawOverlay = 'drawOverlay', updateLoop = 'updateLoop', rmbMenuActions = 'rmbMenuActions', rightBtnMenuAdd = 'rightBtnMenuAdd', updateDateTime = 'updateDateTime', propRateChanged = 'propRateChanged', uiManagerFinal = 'uiManagerFinal', resetSensor = 'resetSensor', setSensor = 'setSensor', changeSensorMarkers = 'changeSensorMarkers', resize = 'resize', altCanvasResize = 'altCanvasResize', endOfDraw = 'endOfDraw', captureStart = 'captureStart', captureEnd = 'captureEnd', onWatchlistUpdated = 'onWatchlistUpdated', onWatchlistAdd = 'onWatchlistAdd', onWatchlistRemove = 'onWatchlistRemove', staticOffsetChange = 'staticOffsetChange', onLineAdded = 'onLineAdded', sensorDotSelected = 'sensorDotSelected', canvasMouseDown = 'canvasMouseDown', touchStart = 'touchStart', ConeMeshUpdate = 'ConeMeshUpdate', FrustumMeshUpdate = 'FrustumMeshUpdate', bottomMenuModeChange = 'bottomMenuModeChange', saveSettings = 'saveSettings', remoteSettingsApplied = 'remoteSettingsApplied', filterChanged = 'filterChanged', loadSettings = 'loadSettings', update = 'update', parseGetVariables = 'parseGetVariables', rightBtnMenuOpen = 'rightBtnMenuOpen', searchUpdated = 'searchUpdated', layerUpdated = 'legendUpdated', satInfoBoxAddListeners = 'satInfoBoxAddListeners', satInfoBoxInit = 'satInfoBoxInit', satInfoBoxFinal = 'satInfoBoxFinal', satInfoBoxShown = 'satInfoBoxShown', error = 'error', userAccountChange = 'userAccountChange', userLogin = 'userSignedIn', userLogout = 'userLogout', KeyUp = 'inputEvent:keyup', KeyDown = 'inputEvent:keydown', KeyPress = 'inputEvent:keypress', SceneReady = 'SceneReady', highPerformanceRender = 'highPerformanceRender', onLinesCleared = 'onLinesCleared', selectedDateChange = 'selectedDateChange', calculateSimulationTime = 'calculateSimulationTime', soundMuteChanged = 'audio:muteChanged', renderCustomBackground = 'renderCustomBackground', shouldSkipEarthDraw = 'shouldSkipEarthDraw', shouldSkipSatelliteModels = 'shouldSkipSatelliteModels', shouldSkipTransparentObjects = 'shouldSkipTransparentObjects', screenshotComposite = 'screenshotComposite', screenshotShouldCropSquare = 'screenshotShouldCropSquare', catalogReloaded = 'catalogReloaded', beforeFilterTLEDatabase = 'beforeFilterTLEDatabase', connectivityChange = 'connectivityChange', loginGateStateChange = 'loginGateStateChange', colorSchemeChanged = 'colorSchemeChanged', urlUpdateRequested = 'urlUpdateRequested', scenarioBoundsChanged = 'scenarioBoundsChanged', scenarioUpdated = 'scenarioUpdated', cameraTypeChanged = 'cameraTypeChanged', viewportLayoutChanged = 'viewportLayoutChanged', onColorBufferReady = 'onColorBufferReady', onFovPredictionReady = 'onFovPredictionReady', textureStatusChanged = 'textureStatusChanged', settingsMenuRefresh = 'settingsMenuRefresh', userPreferencesApplied = 'userPreferencesApplied', splashScreenHidden = 'splashScreenHidden', loadingStatus = 'loadingStatus', colorSchemeLayerChange = 'colorSchemeLayerChange', keyboardShortcutUsed = 'keyboardShortcutUsed', pluginFormSubmitted = 'pluginFormSubmitted', pluginActionUsed = 'pluginActionUsed', commandPaletteAction = 'commandPaletteAction', performanceDowngrade = 'performanceDowngrade', celestialBodySelected = 'celestialBodySelected', languageChanged = 'languageChanged', shareAction = 'shareAction', settingsChanged = 'settingsChanged', settingsUpdated = 'settingsUpdated', cameraModeActivated = 'cameraModeActivated', cameraModeDeactivated = 'cameraModeDeactivated'}
 @keeptrack/plugin-api ExportFormat :: type 'csv' | 'xlsx'
+@keeptrack/plugin-api FavoritesCapability :: interface
+@keeptrack/plugin-api FavoritesCapability.handleExternalFavoritesChange :: () => void
 @keeptrack/plugin-api FeatureProviders :: value Readonly<{ readonly timeReplay: import("src/engine/core/feature-providers").TimeReplayProvider; readonly watchedObjects: import("src/engine/core/feature-providers").WatchedObjectsProvider; readonly fieldOfView: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly surveillanceFence: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly propRateControl: import("src/engine/core/feature-providers").PropRateControlProvider; readonly nightToggle: import("src/engine/core/feature-providers").NightToggleProvider; readonly meshModel: import("src/engine/core/feature-providers").MeshModelProvider; setTimeReplay: (provider: import("src/engine/core/feature-providers").TimeReplayProvider & object) => void; setWatchedObjects: (provider: import("src/engine/core/feature-providers").WatchedObjectsProvider & object) => void; setFieldOfView: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setSurveillanceFence: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setPropRateControl: (provider: import("src/engine/core/feature-providers").PropRateControlProvider & object) => void; setNightToggle: (provider: import("src/engine/core/feature-providers").NightToggleProvider & object) => void; setMeshModel: (provider: import("src/engine/core/feature-providers").MeshModelProvider & object) => void; isAnySensorOverlayActive: () => boolean; }>
 @keeptrack/plugin-api FilterPluginSettings :: interface
 @keeptrack/plugin-api FilterPluginSettings.australia :: boolean
@@ -1350,6 +1371,8 @@
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.WatchlistPlugin :: PluginConfiguration
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.transponderChannelData :: PluginConfiguration
 @keeptrack/plugin-api KeyboardShortcutRegistry :: value Pick<typeof HostKeyboardShortcutRegistry, "register" | "registerInfo" | "shortcutsConflict" | "resolveModifiers" | "getAll" | "getEffective" | "findOwner" | "getAllForDisplay" | "getForPlugin" | "getConflicts" | "formatShortcutKeys" | "formatShortcut">
+@keeptrack/plugin-api KeyboardShortcutsCapability :: interface
+@keeptrack/plugin-api KeyboardShortcutsCapability.getShortcuts :: () => readonly IKeyboardShortcut[]
 @keeptrack/plugin-api LaunchSiteInfo :: interface
 @keeptrack/plugin-api LaunchSiteInfo.lat :: readonly Degrees
 @keeptrack/plugin-api LaunchSiteInfo.lon :: readonly Degrees
@@ -1372,6 +1395,22 @@
 @keeptrack/plugin-api MaterialSelectItem.group :: string
 @keeptrack/plugin-api MaterialSelectItem.label :: string
 @keeptrack/plugin-api MaterialSelectItem.value :: string
+@keeptrack/plugin-api MenuCapability :: interface
+@keeptrack/plugin-api MenuCapability.click :: () => void
+@keeptrack/plugin-api MenuCapability.close :: () => void
+@keeptrack/plugin-api MenuCapability.iconElementId :: readonly string
+@keeptrack/plugin-api MenuCapability.iconImage :: readonly string
+@keeptrack/plugin-api MenuCapability.iconLabel :: readonly string
+@keeptrack/plugin-api MenuCapability.isIconDisabled :: readonly boolean
+@keeptrack/plugin-api MenuCapability.isLoginRequired :: readonly boolean
+@keeptrack/plugin-api MenuCapability.isOpen :: readonly boolean
+@keeptrack/plugin-api MenuCapability.open :: () => void
+@keeptrack/plugin-api MenuCapability.requiresSatellite :: readonly boolean
+@keeptrack/plugin-api MenuCapability.requiresSensor :: readonly boolean
+@keeptrack/plugin-api MenuCapability.shortcutKeys :: readonly ReadonlyArray<string>
+@keeptrack/plugin-api MenuCapability.sideMenuElementId :: readonly string
+@keeptrack/plugin-api MenuCapability.sideMenuTitle :: readonly string
+@keeptrack/plugin-api MenuCapability.toggle :: () => void
 @keeptrack/plugin-api MenuMode :: enum {CATALOG, SENSORS, EVENTS, CREATE, ANALYSIS, CONJUNCTIONS, DISPLAY, TOOLS, SETTINGS, EXPERIMENTAL, ALL}
 @keeptrack/plugin-api MissileParams :: object type
 @keeptrack/plugin-api MissileParams.active :: boolean
@@ -1384,6 +1423,9 @@
 @keeptrack/plugin-api MissileParams.maxAlt :: number
 @keeptrack/plugin-api MissileParams.startTime :: number
 @keeptrack/plugin-api MissileParams.timeList :: Array<number>
+@keeptrack/plugin-api MissilesCapability :: interface
+@keeptrack/plugin-api MissilesCapability.captureMissiles :: () => object[]
+@keeptrack/plugin-api MissilesCapability.restoreMissiles :: (saved: readonly object[]) => string[]
 @keeptrack/plugin-api ModalConfirm :: class
 @keeptrack/plugin-api ModalConfirm.close :: () => void
 @keeptrack/plugin-api ModalConfirm.dock :: (cb?: () => void) => void
@@ -1460,6 +1502,9 @@
 @keeptrack/plugin-api OrbitalSettings.swathLiftKm :: Kilometers
 @keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.0.0"
 @keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.bottomMenuClick, EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.loadSettings, EventBusEvent.onFovPredictionReady, EventBusEvent.onWatchlistUpdated, EventBusEvent.pluginActionUsed, EventBusEvent.pluginFormSubmitted, EventBusEvent.remoteSettingsApplied, EventBusEvent.satInfoBoxAddListeners, EventBusEvent.satInfoBoxFinal, EventBusEvent.satInfoBoxInit, EventBusEvent.satInfoBoxShown, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.settingsMenuRefresh, EventBusEvent.shareAction, EventBusEvent.updateDateTime, EventBusEvent.userPreferencesApplied]
+@keeptrack/plugin-api PersonaCapability :: interface
+@keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
+@keeptrack/plugin-api PersonaCapability.setPersona :: (persona: string | null) => void
 @keeptrack/plugin-api Pickable :: enum {Yes = 1, No = 0}
 @keeptrack/plugin-api PluginActionSubject :: interface
 @keeptrack/plugin-api PluginActionSubject.eventId :: string
@@ -1475,43 +1520,6 @@
 @keeptrack/plugin-api PluginApiHostEventError.static captureStackTrace :: (targetObject: object, constructorOpt?: Function) => void
 @keeptrack/plugin-api PluginApiHostEventError.static prepareStackTrace :: (err: Error, stackTraces: NodeJS.CallSite[]) => any
 @keeptrack/plugin-api PluginApiHostEventError.static stackTraceLimit :: number
-@keeptrack/plugin-api PluginApiMap :: interface
-@keeptrack/plugin-api PluginApiMap.Breakup :: Breakup
-@keeptrack/plugin-api PluginApiMap.CovariancePlugin :: CovariancePlugin
-@keeptrack/plugin-api PluginApiMap.CustomSensorPlugin :: CustomSensorPlugin
-@keeptrack/plugin-api PluginApiMap.DebrisScreening :: DebrisScreening
-@keeptrack/plugin-api PluginApiMap.EarthAtmosphere :: EarthAtmosphere
-@keeptrack/plugin-api PluginApiMap.EarthPresetsPlugin :: EarthPresetsPlugin
-@keeptrack/plugin-api PluginApiMap.FavoritesMenuPlugin :: FavoritesMenuPlugin
-@keeptrack/plugin-api PluginApiMap.FindSatPlugin :: FindSatPro
-@keeptrack/plugin-api PluginApiMap.GraticuleToggle :: GraticuleToggle
-@keeptrack/plugin-api PluginApiMap.HistoricCatalogPlugin :: HistoricCatalogPlugin
-@keeptrack/plugin-api PluginApiMap.ManeuverPlugin :: ManeuverPlugin
-@keeptrack/plugin-api PluginApiMap.MissileSimulatorPlugin :: MissileSimulatorPlugin
-@keeptrack/plugin-api PluginApiMap.NightToggle :: NightToggle
-@keeptrack/plugin-api PluginApiMap.OnboardingPlugin :: OnboardingPlugin
-@keeptrack/plugin-api PluginApiMap.PlanetsMenuPlugin :: PlanetsMenuPlugin
-@keeptrack/plugin-api PluginApiMap.PoliticalMapToggle :: PoliticalMapToggle
-@keeptrack/plugin-api PluginApiMap.SatConstellations :: SatConstellations
-@keeptrack/plugin-api PluginApiMap.SatInfoBox :: SatInfoBox
-@keeptrack/plugin-api PluginApiMap.SatInfoBoxSensor :: SatInfoBoxSensor
-@keeptrack/plugin-api PluginApiMap.SatelliteSwath :: SatelliteSwath
-@keeptrack/plugin-api PluginApiMap.ScenarioManagementMenu :: ScenarioManagementMenuPro
-@keeptrack/plugin-api PluginApiMap.ScenarioManagementPlugin :: ScenarioManagementPlugin
-@keeptrack/plugin-api PluginApiMap.SelectSatManager :: SelectSatManager
-@keeptrack/plugin-api PluginApiMap.SensorFov :: SensorFov
-@keeptrack/plugin-api PluginApiMap.SensorInfoPlugin :: SensorInfoPlugin
-@keeptrack/plugin-api PluginApiMap.SensorSurvFence :: SensorSurvFence
-@keeptrack/plugin-api PluginApiMap.SettingsMenuPlugin :: SettingsMenuPlugin
-@keeptrack/plugin-api PluginApiMap.StarsPlugin :: StarsPlugin
-@keeptrack/plugin-api PluginApiMap.StatusBar :: StatusBar
-@keeptrack/plugin-api PluginApiMap.ThemeSwitcher :: ThemeSwitcher
-@keeptrack/plugin-api PluginApiMap.TimeMachine :: TimeMachine
-@keeptrack/plugin-api PluginApiMap.TimeSlider :: TimeSlider
-@keeptrack/plugin-api PluginApiMap.TooltipsPlugin :: TooltipsPlugin
-@keeptrack/plugin-api PluginApiMap.TopMenu :: TopMenu
-@keeptrack/plugin-api PluginApiMap.UserAccountPlugin :: UserAccountPlugin
-@keeptrack/plugin-api PluginApiMap.WatchlistPlugin :: WatchlistPlugin
 @keeptrack/plugin-api PluginApiUnavailableError :: class
 @keeptrack/plugin-api PluginApiUnavailableError.cause :: unknown
 @keeptrack/plugin-api PluginApiUnavailableError.message :: string
@@ -1520,6 +1528,30 @@
 @keeptrack/plugin-api PluginApiUnavailableError.static captureStackTrace :: (targetObject: object, constructorOpt?: Function) => void
 @keeptrack/plugin-api PluginApiUnavailableError.static prepareStackTrace :: (err: Error, stackTraces: NodeJS.CallSite[]) => any
 @keeptrack/plugin-api PluginApiUnavailableError.static stackTraceLimit :: number
+@keeptrack/plugin-api PluginCapabilityKey :: type keyof PluginCapabilityMap
+@keeptrack/plugin-api PluginCapabilityMap :: interface
+@keeptrack/plugin-api PluginCapabilityMap.account :: AccountCapability
+@keeptrack/plugin-api PluginCapabilityMap.batchReports :: BatchReportsCapability
+@keeptrack/plugin-api PluginCapabilityMap.burnHistory :: BurnHistoryCapability
+@keeptrack/plugin-api PluginCapabilityMap.commandPalette :: CommandPaletteCapability
+@keeptrack/plugin-api PluginCapabilityMap.customSensors :: CustomSensorsCapability
+@keeptrack/plugin-api PluginCapabilityMap.favorites :: FavoritesCapability
+@keeptrack/plugin-api PluginCapabilityMap.keyboardShortcuts :: KeyboardShortcutsCapability
+@keeptrack/plugin-api PluginCapabilityMap.menu :: MenuCapability
+@keeptrack/plugin-api PluginCapabilityMap.missiles :: MissilesCapability
+@keeptrack/plugin-api PluginCapabilityMap.persona :: PersonaCapability
+@keeptrack/plugin-api PluginCapabilityMap.savedSearches :: SavedSearchesCapability
+@keeptrack/plugin-api PluginCapabilityMap.scenarioState :: ScenarioStateCapability
+@keeptrack/plugin-api PluginCapabilityMap.selection :: SelectionCapability
+@keeptrack/plugin-api PluginCapabilityMap.sensorFov :: SensorFovCapability
+@keeptrack/plugin-api PluginCapabilityMap.setScreening :: SetScreeningCapability
+@keeptrack/plugin-api PluginCapabilityMap.settingsContributions :: SettingsContributionsCapability
+@keeptrack/plugin-api PluginCapabilityMap.stars :: StarsCapability
+@keeptrack/plugin-api PluginCapabilityMap.statusBar :: StatusBarCapability
+@keeptrack/plugin-api PluginCapabilityMap.statusBarItems :: StatusBarItemsCapability
+@keeptrack/plugin-api PluginCapabilityMap.theme :: ThemeCapability
+@keeptrack/plugin-api PluginCapabilityMap.watchlist :: WatchlistCapability
+@keeptrack/plugin-api PluginCapabilityMap.workspace :: WorkspaceCapability
 @keeptrack/plugin-api PluginConfiguration :: object type
 @keeptrack/plugin-api PluginConfiguration.enabled :: boolean
 @keeptrack/plugin-api PluginConfiguration.hideBottomIcon :: boolean
@@ -1531,7 +1563,6 @@
 @keeptrack/plugin-api PluginDescriptorInfo.name :: readonly string
 @keeptrack/plugin-api PluginDescriptorInfo.state :: readonly PluginState
 @keeptrack/plugin-api PluginEmittableEvent :: type (typeof PLUGIN_EMITTABLE_EVENTS)[number]
-@keeptrack/plugin-api PluginId :: type keyof PluginApiMap & string
 @keeptrack/plugin-api PluginInfo :: interface
 @keeptrack/plugin-api PluginInfo.id :: readonly string
 @keeptrack/plugin-api PluginInfo.name :: readonly string
@@ -1783,6 +1814,14 @@
 @keeptrack/plugin-api Satellite.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
 @keeptrack/plugin-api Satellite.velocity :: TemeVec3<KilometersPerSecond>
 @keeptrack/plugin-api Satellite.vmag :: number
+@keeptrack/plugin-api SavedSearchesCapability :: interface
+@keeptrack/plugin-api SavedSearchesCapability.hasSavedSearch :: (name: string) => boolean
+@keeptrack/plugin-api SavedSearchesCapability.listSavedSearchNames :: () => readonly string[]
+@keeptrack/plugin-api SavedSearchesCapability.runSavedSearch :: (name: string) => unknown[]
+@keeptrack/plugin-api ScenarioStateCapability :: interface
+@keeptrack/plugin-api ScenarioStateCapability.capture :: () => object
+@keeptrack/plugin-api ScenarioStateCapability.restore :: (state: object, warnings: string[]) => void
+@keeptrack/plugin-api ScenarioStateCapability.scenarioKeys :: readonly ReadonlyArray<string>
 @keeptrack/plugin-api ScenePositionKm :: object type
 @keeptrack/plugin-api ScenePositionKm.__frame :: readonly "TEME"
 @keeptrack/plugin-api ScenePositionKm.x :: Kilometers
@@ -1822,6 +1861,11 @@
 @keeptrack/plugin-api SearchableTypes.satellite :: boolean
 @keeptrack/plugin-api SearchableTypes.sensor :: boolean
 @keeptrack/plugin-api SearchableTypes.star :: boolean
+@keeptrack/plugin-api SelectionCapability :: interface
+@keeptrack/plugin-api SelectionCapability.secondarySat :: readonly number
+@keeptrack/plugin-api SelectionCapability.selectedSat :: readonly number
+@keeptrack/plugin-api SensorFovCapability :: interface
+@keeptrack/plugin-api SensorFovCapability.enableFovView :: () => void
 @keeptrack/plugin-api SensorObjectCruncher :: interface
 @keeptrack/plugin-api SensorObjectCruncher.alt :: Kilometers
 @keeptrack/plugin-api SensorObjectCruncher.beamwidth :: Degrees
@@ -1869,6 +1913,10 @@
 @keeptrack/plugin-api SensorView.sensorTitle :: readonly string
 @keeptrack/plugin-api SensorView.stfSensors :: readonly ReadonlyArray<DetailedSensor>
 @keeptrack/plugin-api SensorView.whichRadar :: readonly string
+@keeptrack/plugin-api SetScreeningCapability :: interface
+@keeptrack/plugin-api SetScreeningCapability.setScreening :: readonly { readonly events?: readonly object[]; readonly status?: "complete" | "cancelled" | "capped" | null; readonly windowsAssessed?: number | null; readonly windowsTotal?: number | null; readonly lastStats?: { readonly windows?: number; } | null; }
+@keeptrack/plugin-api SettingsContributionsCapability :: interface
+@keeptrack/plugin-api SettingsContributionsCapability.getContributions :: () => readonly ISettingsContribution[]
 @keeptrack/plugin-api SettingsGroup :: type 'display' | 'graphics' | 'search' | 'camera' | 'observer' | 'behavior' | 'colors' | 'filter' | 'plugin'
 @keeptrack/plugin-api SettingsKey :: type keyof SettingsView
 @keeptrack/plugin-api SettingsMenuTarget :: type 'general' | 'graphics'
@@ -2083,7 +2131,24 @@
 @keeptrack/plugin-api SimulationCleaners.static unregister :: (id: string) => void
 @keeptrack/plugin-api SolarBody :: enum {Sun = 'Sun', Mercury = 'Mercury', Venus = 'Venus', Earth = 'Earth', Moon = 'Moon', Mars = 'Mars', Phobos = 'Phobos', Deimos = 'Deimos', Jupiter = 'Jupiter', Saturn = 'Saturn', Uranus = 'Uranus', Neptune = 'Neptune', Pluto = 'Pluto', Makemake = 'Makemake', Eris = 'Eris', Haumea = 'Haumea', Ceres = 'Ceres', Sedna = 'Sedna', Quaoar = 'Quaoar', Orcus = 'Orcus', Gonggong = 'Gonggong', Charon = 'Charon', Vesta = 'Vesta', Pallas = 'Pallas', Juno = 'Juno', Hygiea = 'Hygiea', Io = 'Io', Europa = 'Europa', Ganymede = 'Ganymede', Callisto = 'Callisto', Mimas = 'Mimas', Enceladus = 'Enceladus', Tethys = 'Tethys', Dione = 'Dione', Rhea = 'Rhea', Titan = 'Titan', Iapetus = 'Iapetus', Miranda = 'Miranda', Ariel = 'Ariel', Umbriel = 'Umbriel', Titania = 'Titania', Oberon = 'Oberon', Triton = 'Triton'}
 @keeptrack/plugin-api SoundNames :: enum {BEEP = 'beep', WHOOSH = 'whoosh', ERROR = 'error', CLICK = 'click', CHATTER = 'chatter', TOGGLE_ON = 'toggleOn', TOGGLE_OFF = 'toggleOff', LIFT_OFF = 'liftoff', BUTTON_CLICK = 'button', WARNING = 'standby', MENU_BUTTON = 'menuButton', LOADING = 'loading', EXPORT = 'export'}
+@keeptrack/plugin-api StarsCapability :: interface
+@keeptrack/plugin-api StarsCapability.highlightConstellation :: (query: string) => string | null
+@keeptrack/plugin-api StarsCapability.isConstellationsShown :: readonly boolean
+@keeptrack/plugin-api StarsCapability.isShowLabels :: readonly boolean
+@keeptrack/plugin-api StarsCapability.loadedConstellationCount :: readonly number
+@keeptrack/plugin-api StarsCapability.loadedStarCount :: readonly number
+@keeptrack/plugin-api StarsCapability.setShowLabels :: (value: boolean) => void
+@keeptrack/plugin-api StarsCapability.setVmagLimit :: (value: number) => void
+@keeptrack/plugin-api StarsCapability.toggleConstellations :: () => void
+@keeptrack/plugin-api StarsCapability.vmagLimit :: readonly number
 @keeptrack/plugin-api StaticObjectEntry :: type StaticSetEntry | (Partial<StaticSetEntry> & { readonly name: string; readonly type: SpaceObjectType })
+@keeptrack/plugin-api StatusBarCapability :: interface
+@keeptrack/plugin-api StatusBarCapability.hiddenItemIds :: readonly ReadonlyArray<string>
+@keeptrack/plugin-api StatusBarCapability.isVisible :: readonly boolean
+@keeptrack/plugin-api StatusBarCapability.setItemHidden :: (id: string, hidden: boolean) => void
+@keeptrack/plugin-api StatusBarCapability.setVisible :: (visible: boolean) => void
+@keeptrack/plugin-api StatusBarItemsCapability :: interface
+@keeptrack/plugin-api StatusBarItemsCapability.getItems :: () => readonly unknown[]
 @keeptrack/plugin-api StatusBarTone :: type 'default' | 'accent' | 'warn' | 'ok'
 @keeptrack/plugin-api StkEphemerisExportOptions :: interface
 @keeptrack/plugin-api StkEphemerisExportOptions.centralBody :: string
@@ -2104,6 +2169,9 @@
 @keeptrack/plugin-api TOP_NAV_WRAPPER_ID :: value "nav-wrapper"
 @keeptrack/plugin-api TOP_RIGHT_NAV_ID :: value "nav-top-right"
 @keeptrack/plugin-api TOP_SEARCH_RESULT_ID :: value "search-results"
+@keeptrack/plugin-api ThemeCapability :: interface
+@keeptrack/plugin-api ThemeCapability.setTheme :: (theme: string) => void
+@keeptrack/plugin-api ThemeCapability.theme :: readonly string
 @keeptrack/plugin-api TimeView :: interface
 @keeptrack/plugin-api TimeView.getOffsetTimeObj :: readonly (offsetMs: number) => Date
 @keeptrack/plugin-api TimeView.getUTCDateFromDayOfYear :: readonly (year: number, dayOfYear: number) => Date
@@ -2289,6 +2357,11 @@
 @keeptrack/plugin-api UpdatableSettings.isShowConfidenceLevels :: readonly boolean
 @keeptrack/plugin-api UpdatableSettings.isShowNextPass :: readonly boolean
 @keeptrack/plugin-api UtilityGroup :: enum {CAMERA_MODE = 'camera-mode', LAYER_TOGGLE = 'layer-toggle', SETTINGS_TOGGLE = 'settings-toggle'}
+@keeptrack/plugin-api WatchlistCapability :: interface
+@keeptrack/plugin-api WatchlistCapability.addSat :: (id: number) => void
+@keeptrack/plugin-api WorkspaceCapability :: interface
+@keeptrack/plugin-api WorkspaceCapability.captureWorkspace :: (flags: Readonly<Record<string, boolean>>) => object
+@keeptrack/plugin-api WorkspaceCapability.restoreWorkspace :: (workspace: object) => string[]
 @keeptrack/plugin-api activateCameraMode :: value (name: string) => void
 @keeptrack/plugin-api addAnalystObject :: value (init: AnalystObjectInit) => Satellite | null
 @keeptrack/plugin-api addSatInfoBoxSection :: value (options: SatInfoBoxSectionOptions) => void
@@ -2360,6 +2433,8 @@
 @keeptrack/plugin-api getBrandLogo :: value () => HTMLImageElement | null
 @keeptrack/plugin-api getCamera :: value () => CameraView
 @keeptrack/plugin-api getCameraViewSnapshot :: value () => CameraViewSnapshot
+@keeptrack/plugin-api getCapability :: value <K extends PluginCapabilityKey>(key: K, ownerId?: string) => Readonly<PluginCapabilityMap[K]> | undefined
+@keeptrack/plugin-api getCapabilityEntries :: value <K extends PluginCapabilityKey>(key: K) => readonly CapabilityEntry<K>[]
 @keeptrack/plugin-api getCatalog :: value () => CatalogView
 @keeptrack/plugin-api getClass :: value (id: string) => HTMLElement[]
 @keeptrack/plugin-api getContainerRoot :: value () => HTMLDivElement | undefined
@@ -2471,6 +2546,7 @@
 @keeptrack/plugin-api pluginT7e :: value (configKey: string) => (key: string, options?: Record<string, unknown>) => string
 @keeptrack/plugin-api preloadBrandLogo :: value (installDirectory?: string) => void
 @keeptrack/plugin-api prepareMainViewCapture :: value () => MainViewCapture
+@keeptrack/plugin-api provideCapability :: value <K extends PluginCapabilityKey>(ownerId: string, key: K, provider: PluginCapabilityMap[K]) => () => void
 @keeptrack/plugin-api readPositiveNumberInput :: value (input: HTMLInputElement, previous: number, invalidMsg: string) => number | null
 @keeptrack/plugin-api recordRecentDrawerItem :: value (id: string) => void
 @keeptrack/plugin-api refreshColorSchemeLegend :: value () => boolean
@@ -3606,7 +3682,7 @@
 @keeptrack/plugin-api/catalog OemMetadata.USER_DEFINED :: Record<string, string>
 @keeptrack/plugin-api/catalog OemSatellite :: class
 @keeptrack/plugin-api/catalog OemSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog OemSatellite.__@OEM_OBJECT_BRAND@16879 :: readonly true
+@keeptrack/plugin-api/catalog OemSatellite.__@OEM_OBJECT_BRAND@15613 :: readonly true
 @keeptrack/plugin-api/catalog OemSatellite.active :: boolean
 @keeptrack/plugin-api/catalog OemSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog OemSatellite.addSensor :: (sensor: SensorInterface) => void
@@ -3725,7 +3801,7 @@
 @keeptrack/plugin-api/catalog ParsedOem.header :: OemHeader
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite :: class
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog PhasedOrbitSatellite.__@OEM_OBJECT_BRAND@16879 :: readonly true
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.__@OEM_OBJECT_BRAND@15613 :: readonly true
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.active :: boolean
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addSensor :: (sensor: SensorInterface) => void

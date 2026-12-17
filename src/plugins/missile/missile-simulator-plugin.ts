@@ -14,6 +14,7 @@ import {
   keepTrackApi,
   type MaterialSelectItem,
   MenuMode,
+  provideCapability,
   setMaterialSelectItems,
   settingsManager,
   showLoading,
@@ -73,6 +74,12 @@ const DEFAULT_WARHEADS = 3;
  */
 export class MissileSimulatorPlugin extends KeepTrackPlugin {
   readonly id = 'MissileSimulatorPlugin';
+  /** Offers the `missiles` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly missilesCapability_ = provideCapability(this.id, 'missiles', {
+    captureMissiles: () => this.captureMissiles(),
+    restoreMissiles: (saved: readonly object[]) => this.restoreMissiles(saved as readonly SavedMissile[]),
+  });
+
   dependencies_ = [];
 
   /** Is the currently selected launch site a submarine / mobile launcher (user supplies lat/lon). */
@@ -604,7 +611,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
   };
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     MissileSimulatorPlugin: MissileSimulatorPlugin;
   }

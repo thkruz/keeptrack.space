@@ -3,8 +3,10 @@ import {
   EventBus,
   EventBusEvent,
   FocusTarget,
+  getCapability,
   getCatalog,
   getEl,
+  getLoadedPlugins,
   getSensors,
   KeepTrackPlugin,
   openDrawer as openPluginDrawer,
@@ -13,7 +15,6 @@ import {
   settingsManager,
   trackEvent,
 } from '@keeptrack/plugin-api';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -46,7 +47,28 @@ export const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && 
 export const findPlugin = (pluginIds: string | string[]) => {
   const ids = Array.isArray(pluginIds) ? pluginIds : [pluginIds];
 
-  return getLoadedPluginInstances().find((plugin) => ids.includes(plugin.id));
+  const loaded = getLoadedPlugins().find((plugin) => ids.includes(plugin.id));
+
+  if (!loaded) {
+    return undefined;
+  }
+  const menu = getCapability('menu', loaded.id);
+
+  return Object.freeze({
+    id: loaded.id,
+    get bottomIconElementName(): string | undefined {
+      return menu?.iconElementId;
+    },
+    get sideMenuElementName(): string | undefined {
+      return menu?.sideMenuElementId;
+    },
+    get isMenuButtonActive(): boolean {
+      return menu?.isOpen ?? false;
+    },
+    get isLoginRequired(): boolean {
+      return menu?.isLoginRequired ?? false;
+    },
+  });
 };
 
 /** True when the plugin is loaded but behind the login gate for this user. */

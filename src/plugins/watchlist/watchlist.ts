@@ -34,6 +34,7 @@ import {
   FocusTarget,
   formatGpAge,
   GetSatType,
+  getCapability,
   getEl,
   getStaleGpThresholdHours,
   gpAgeHours,
@@ -55,6 +56,7 @@ import {
   MAX_STALE_GP_HOURS,
   MenuMode,
   MIN_STALE_GP_HOURS,
+  provideCapability,
   type RmbMenuContext,
   runSearch,
   SatLabelMode,
@@ -70,7 +72,6 @@ import {
   writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
-import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
@@ -93,6 +94,11 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   protected override readonly ownedElementIds_ = ['top-menu-watchlist-li', 'top-menu-watchlist-btn', 'top-menu-watchlist-btn-icon'];
 
   readonly id = 'WatchlistPlugin';
+  /** Offers the `watchlist` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly watchlistCapability_ = provideCapability(this.id, 'watchlist', {
+    addSat: (id: number) => this.addSat(id),
+  });
+
   dependencies_ = [];
   optionalDependencies_ = ['SatInfoBox'];
 
@@ -749,7 +755,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     getEl('watchlist-report')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      getFirstPartyPlugin<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
+      getCapability('batchReports')?.openForBatch('watchlist');
     });
 
     getEl('watchlist-clear')?.addEventListener('click', () => {
@@ -1208,7 +1214,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     WatchlistPlugin: WatchlistPlugin;
   }

@@ -6,6 +6,7 @@ import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { ScreeningRunInput } from '@app/plugins/reports/screening-diff';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { provideCapability } from '@keeptrack/plugin-api';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
@@ -195,6 +196,7 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
       };
 
       PluginRegistry.addPlugin(fakeManeuver as never);
+      provideCapability('ManeuverPlugin', 'burnHistory', { getBurnChain: fakeManeuver.getBurnChain });
       const burns = p().readBurnHistory_('90000');
 
       expect(burns).toEqual([{ epochIso: '2022-08-09T20:00:00.000Z', frame: 'ric', inputDeltaVMs: [0, 0.05, 0], magnitudeMs: 0.05, source: 'manual', label: null }]);

@@ -10,6 +10,7 @@ import {
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
+  provideCapability,
   SatSelection,
   settingsManager,
   TOP_SEARCH_RESULT_ID,
@@ -29,6 +30,20 @@ import { Satellite } from 'ootk';
  */
 export class SelectSatManager extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SelectSatManager';
+  /** Offers the `selection` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly selectionCapability_ = provideCapability(
+    this.id,
+    'selection',
+    ((p) => ({
+      get selectedSat(): number {
+        return p.selectedSat;
+      },
+      get secondarySat(): number {
+        return p.secondarySat;
+      },
+    }))(this)
+  );
+
   dependencies_ = [];
   optionalDependencies_ = ['TopMenu'];
 
@@ -228,7 +243,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SelectSatManager: SelectSatManager;
   }

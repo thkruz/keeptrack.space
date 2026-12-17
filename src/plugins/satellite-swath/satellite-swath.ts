@@ -590,7 +590,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SatelliteSwath: SatelliteSwath;
   }

@@ -10,6 +10,7 @@ import {
   escapeHtml,
   FocusTarget,
   GetSatType,
+  getCapability,
   getClass,
   getEl,
   hideEl,
@@ -41,7 +42,6 @@ import {
   sensorGroups,
   sensors,
 } from '@keeptrack/plugin-api/catalog';
-import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
@@ -61,7 +61,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
 
   bottomIconCallback: () => void = () => {
     if (this.isMenuButtonActive) {
-      if (getFirstPartyPlugin('Planetarium')?.isMenuButtonActive) {
+      if (getCapability('menu', 'Planetarium')?.isOpen) {
         getClass('sensor-top-link').forEach((el) => {
           el.style.display = 'none';
         });

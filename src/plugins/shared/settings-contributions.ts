@@ -23,8 +23,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { hasSettingsContribution, hasSettingsContributions, type ISettingsContribution, type SettingsMenuTarget } from '@keeptrack/plugin-api';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
+import { getCapabilityEntries, hasSettingsContribution, hasSettingsContributions, type ISettingsContribution, type SettingsMenuTarget } from '@keeptrack/plugin-api';
 
 interface CollectedContribution_ {
   contribution: ISettingsContribution;
@@ -50,6 +49,10 @@ const safeCollect_ = (plugin: NamedPlugin_, method: string, fn: () => ISettingsC
   }
 };
 
+/** The loaded plugins that contribute settings, as objects with `id` and `getSettingsContributions()`. */
+const settingsContributors_ = (): readonly unknown[] =>
+  getCapabilityEntries('settingsContributions').map(({ ownerId, provider }) => ({ id: ownerId, getSettingsContributions: () => [...provider.getContributions()] }));
+
 /**
  * Every settings section routed to `target`, from every registered plugin.
  *
@@ -58,7 +61,7 @@ const safeCollect_ = (plugin: NamedPlugin_, method: string, fn: () => ISettingsC
  * `'general'`. Ordering: ascending `order` (sections without one go last), then
  * plugin manifest order, then the plugin's own declaration order.
  */
-export const collectSettingsContributions = (target: SettingsMenuTarget, plugins: readonly unknown[] = getLoadedPluginInstances()): ISettingsContribution[] => {
+export const collectSettingsContributions = (target: SettingsMenuTarget, plugins: readonly unknown[] = settingsContributors_()): ISettingsContribution[] => {
   const collected: CollectedContribution_[] = [];
 
   plugins.forEach((plugin, manifestOrder) => {

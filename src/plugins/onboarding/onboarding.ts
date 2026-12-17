@@ -16,6 +16,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  provideCapability,
   setDrawerDefaultOpenGroups,
   settingsManager,
   ToastMsgType,
@@ -59,6 +60,12 @@ const PERSONAS: OnboardingPersona[] = ['explorer', 'student', 'operator', 'devel
  */
 export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPaletteCapable, ISettingsContributor {
   readonly id = 'OnboardingPlugin';
+  /** Offers the `persona` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly personaCapability_ = provideCapability(this.id, 'persona', {
+    getPersona: () => this.getPersona(),
+    setPersona: (persona: string | null) => void this.setPersona(persona as OnboardingPersona | null),
+  });
+
   dependencies_ = [];
   /** The Getting Started entry lives in the drawer's About group, not a mode group. */
   drawerGroupKey = 'about';
@@ -1076,7 +1083,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     OnboardingPlugin: OnboardingPlugin;
   }

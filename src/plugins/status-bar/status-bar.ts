@@ -3,17 +3,17 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  hasStatusBarItems,
+  getCapabilityEntries,
   type ICommandPaletteCommand,
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
   keepTrackApi,
+  provideCapability,
   type StatusBarTone,
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
@@ -114,6 +114,22 @@ export class StatusBar extends KeepTrackPlugin {
   protected override readonly ownedElementIds_ = ['status-bar'];
 
   readonly id = 'StatusBar';
+  /** Offers the `statusBar` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly statusBarCapability_ = provideCapability(
+    this.id,
+    'statusBar',
+    ((p) => ({
+      get isVisible(): boolean {
+        return p.isVisible;
+      },
+      get hiddenItemIds(): readonly string[] {
+        return p.hiddenItemIds;
+      },
+      setVisible: (visible: boolean) => p.setVisible(visible),
+      setItemHidden: (id: string, hidden: boolean) => p.setItemHidden(id, hidden),
+    }))(this)
+  );
+
   dependencies_: string[] = [];
 
   /** Items registered through {@link StatusBar.addItem} before the bar was built, or by any route after. */
@@ -267,11 +283,9 @@ export class StatusBar extends KeepTrackPlugin {
     StatusBar.instance_ = this;
 
     this.addCoreItems_();
-    for (const plugin of getLoadedPluginInstances()) {
-      if (hasStatusBarItems(plugin)) {
-        for (const config of plugin.getStatusBarItems()) {
-          StatusBar.addItem(config);
-        }
+    for (const { provider } of getCapabilityEntries('statusBarItems')) {
+      for (const config of provider.getItems() as IStatusBarItem[]) {
+        StatusBar.addItem(config);
       }
     }
     for (const { handle, config } of StatusBar.items_.values()) {
@@ -601,7 +615,7 @@ export class StatusBar extends KeepTrackPlugin {
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     StatusBar: StatusBar;
   }

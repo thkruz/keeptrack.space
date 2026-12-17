@@ -135,13 +135,17 @@ describe('CustomSensorPlugin.showFovLayerForLimitedSensor_', () => {
 
   it('turns the Sensor FOV layer on for a narrow az/el window', async () => {
     const { PluginRegistry } = await import('@app/engine/core/plugin-registry');
-    const fov = { isIconDisabled: false, isMenuButtonActive: false, enableFovView: vi.fn() };
-    const spy = vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue(fov as never);
+    const fov = { id: 'SensorFov', bottomIconElementName: 'sensor-fov-icon', isIconDisabled: false, isMenuButtonActive: false, enableFovView: vi.fn() };
+    const { provideCapability } = await import('@keeptrack/plugin-api');
+
+    PluginRegistry.unregisterAllPlugins();
+    PluginRegistry.addPlugin(fov as never);
+    provideCapability('SensorFov', 'sensorFov', { enableFovView: fov.enableFovView });
 
     C.showFovLayerForLimitedSensor_({ minAz: 0, maxAz: 360, minEl: 0, maxEl: 90 });
     expect(fov.enableFovView).not.toHaveBeenCalled();
     C.showFovLayerForLimitedSensor_({ minAz: 160, maxAz: 200, minEl: 30, maxEl: 60 });
     expect(fov.enableFovView).toHaveBeenCalledTimes(1);
-    spy.mockRestore();
+    PluginRegistry.unregisterAllPlugins();
   });
 });

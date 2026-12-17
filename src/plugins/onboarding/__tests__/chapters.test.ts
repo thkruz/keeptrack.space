@@ -7,6 +7,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { settingsManager } from '@app/settings/settings';
+import { provideCapability } from '@keeptrack/plugin-api';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -313,6 +314,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistProPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: 12, selectSat: select });
       w2().actionButton?.action();
       expect(select).not.toHaveBeenCalled();
@@ -325,6 +327,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistProPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: -1, selectSat: select });
       w2().actionButton?.action();
       expect(select).toHaveBeenCalledWith(7);
@@ -346,6 +349,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: -1, selectSat });
       w2().actionButton?.action();
       expect(selectSat).toHaveBeenCalledWith(7);

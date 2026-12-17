@@ -5,6 +5,7 @@ import {
   errorManagerInstance,
   FocusTarget,
   GetSatType,
+  getCapabilityEntries,
   getEl,
   html,
   type IBottomIconConfig,
@@ -16,14 +17,15 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  provideCapability,
   SatSelection,
+  type SetScreeningCapability,
   setSearchBoxSize,
   settingsManager,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
 import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -84,6 +86,17 @@ export interface DebrisScreeningRun {
 
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
+  /** Offers the `setScreening` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly setScreeningCapability_ = provideCapability(
+    this.id,
+    'setScreening',
+    ((p) => ({
+      get setScreening() {
+        return (p as unknown as { setScreening?: SetScreeningCapability['setScreening'] }).setScreening;
+      },
+    }))(this)
+  );
+
   dependencies_ = [];
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
@@ -493,9 +506,9 @@ export class DebrisScreening extends KeepTrackPlugin {
     if (iconName === this.bottomIconElementName || !this.isSideMenuSettingsOpen) {
       return;
     }
-    const other = getLoadedPluginInstances().find((plugin) => plugin.bottomIconElementName === iconName);
+    const other = getCapabilityEntries('menu').find((e) => e.provider.iconElementId === iconName);
 
-    if (other?.sideMenuElementName) {
+    if (other?.provider.sideMenuElementId) {
       this.closeSecondaryMenu();
     }
   }
@@ -1141,7 +1154,7 @@ export class DebrisScreening extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     DebrisScreening: DebrisScreening;
   }

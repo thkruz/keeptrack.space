@@ -7,6 +7,7 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
+  getCapability,
   getEl,
   hideEl,
   holdCameraOrientation,
@@ -17,7 +18,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  type PluginApiMap,
+  provideCapability,
   type RmbMenuContext,
   removeSelectedSensor,
   type SideMenuSettingsOptions,
@@ -53,7 +54,6 @@ import {
   UiGeolocation,
   validateCustomSensor,
 } from '@keeptrack/plugin-api/catalog';
-import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
@@ -67,6 +67,13 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
 
   readonly id = 'CustomSensorPlugin';
+  /** Offers the `customSensors` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly customSensorsCapability_ = provideCapability(this.id, 'customSensors', {
+    listSavedSites: () => this.listSavedSites(),
+    makeSavedSiteCurrent: (id: string) => void this.makeSavedSiteCurrent(id),
+    holdSavesForRemote: (changed: readonly string[]) => this.holdSavesForRemote(changed as readonly StorageKey[]),
+  });
+
   dependencies_ = [];
 
   private static t_(key: string): string {
@@ -813,10 +820,10 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
       return;
     }
 
-    const fovPlugin = getFirstPartyPlugin<KeepTrackPlugin & PluginApiMap['SensorFov']>('SensorFov');
+    const fovMenu = getCapability('menu', 'SensorFov');
 
-    if (fovPlugin && !fovPlugin.isIconDisabled && !fovPlugin.isMenuButtonActive) {
-      fovPlugin.enableFovView();
+    if (fovMenu && !fovMenu.isIconDisabled && !fovMenu.isOpen) {
+      getCapability('sensorFov')?.enableFovView();
     }
   }
 
@@ -922,7 +929,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     CustomSensorPlugin: CustomSensorPlugin;
   }

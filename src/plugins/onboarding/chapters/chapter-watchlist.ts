@@ -1,6 +1,5 @@
-import { clearSecondarySensors, EventBusEvent, FocusTarget, getEl, selectSensor } from '@keeptrack/plugin-api';
+import { clearSecondarySensors, EventBusEvent, FocusTarget, getCapability, getEl, getLoadedPlugins, selectSensor } from '@keeptrack/plugin-api';
 import { sensors } from '@keeptrack/plugin-api/catalog';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {
@@ -29,10 +28,10 @@ const addSelectedSatToWatchlist = (): void => {
   }
 
   const id = FocusTarget.getInstance().primaryId;
-  const watchlist = getLoadedPluginInstances().find((plugin) => WATCHLIST_IDS.includes(plugin.id)) as { addSat?: (id: number) => void } | undefined;
+  const watchlist = WATCHLIST_IDS.map((ownerId) => getCapability('watchlist', ownerId)).find(Boolean);
 
   if (id >= 0) {
-    watchlist?.addSat?.(id);
+    watchlist?.addSat(id);
   }
 };
 
@@ -56,7 +55,7 @@ export const watchlistChapter: ChapterDefinition = {
   description: () => l('chapters.watchlist.description'),
   minutes: 3,
   needsCatalog: true,
-  isAvailable: () => getLoadedPluginInstances().some((plugin) => WATCHLIST_IDS.includes(plugin.id)),
+  isAvailable: () => getLoadedPlugins().some((plugin) => WATCHLIST_IDS.includes(plugin.id)),
   buildSteps: (): TourStep[] => [
     {
       id: 'w1-pick-target',

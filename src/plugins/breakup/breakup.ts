@@ -863,7 +863,7 @@ export class Breakup extends KeepTrackPlugin implements ICommandPaletteCapable, 
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     Breakup: Breakup;
   }

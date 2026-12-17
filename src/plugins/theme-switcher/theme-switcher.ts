@@ -5,6 +5,7 @@ import {
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
+  provideCapability,
   saveSettings,
   settingsManager,
   t7e,
@@ -30,7 +31,7 @@ const l = (key: string): string => t7e(`plugins.ThemeSwitcher.${key}` as Paramet
  * The choice is `settingsManager.theme`, saved with the other settings. A status-bar item shows
  * the theme and cycles it on click; the command palette has one command per other theme.
  */
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     ThemeSwitcher: ThemeSwitcher;
   }
@@ -38,6 +39,18 @@ declare module '@keeptrack/plugin-api' {
 
 export class ThemeSwitcher extends KeepTrackPlugin {
   readonly id = 'ThemeSwitcher';
+  /** Offers the `theme` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly themeCapability_ = provideCapability(
+    this.id,
+    'theme',
+    ((p) => ({
+      get theme(): string {
+        return p.theme;
+      },
+      setTheme: (theme: string) => p.setTheme(theme as UiThemeId),
+    }))(this)
+  );
+
   dependencies_: string[] = [];
 
   private itemHandle_: IStatusBarItemHandle | null = null;

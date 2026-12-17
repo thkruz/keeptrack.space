@@ -193,8 +193,6 @@ export {
   /** Utility-strip group for icons placed with `IconPlacement.UTILITY_ONLY`. */
   UtilityGroup,
 } from '@app/engine/plugins/core/plugin-capabilities';
-/** Plugin dependencies by id: augment `PluginApiMap` to expose a plugin to `requirePlugin_` / `optionalPlugin_`. */
-export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 export { PluginScope } from '@app/engine/plugins/plugin-scope';
 /** Top-menu plugin base class. */
 export {
@@ -436,6 +434,36 @@ export type {
  */
 export { default as i18next } from 'i18next';
 export { FeatureProviders, FocusTarget, type FocusTargetView, KeyboardShortcutRegistry } from './admin-views';
+export {
+  type AccountCapability,
+  type BatchReportsCapability,
+  type BurnHistoryCapability,
+  type CapabilityEntry,
+  type CommandPaletteCapability,
+  type CustomSensorsCapability,
+  type FavoritesCapability,
+  getCapability,
+  getCapabilityEntries,
+  type KeyboardShortcutsCapability,
+  type MenuCapability,
+  type MissilesCapability,
+  type PersonaCapability,
+  type PluginCapabilityKey,
+  type PluginCapabilityMap,
+  provideCapability,
+  type SavedSearchesCapability,
+  type ScenarioStateCapability,
+  type SelectionCapability,
+  type SensorFovCapability,
+  type SetScreeningCapability,
+  type SettingsContributionsCapability,
+  type StarsCapability,
+  type StatusBarCapability,
+  type StatusBarItemsCapability,
+  type ThemeCapability,
+  type WatchlistCapability,
+  type WorkspaceCapability,
+} from './capabilities';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
   addSatInfoBoxSection,

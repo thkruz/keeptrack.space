@@ -1,5 +1,6 @@
 # @keeptrack/plugin-api
 ANALYST_START_ID value
+AccountCapability type
 AccountUserInfo type
 AnalystObjectInit type
 AnalystSatKind type
@@ -11,7 +12,9 @@ BRAND_NAME value
 BRAND_URL value
 BREAKUP_PIECE_NAME_PREFIX value
 BaseObject type
+BatchReportsCapability type
 BehaviorSettings type
+BurnHistoryCapability type
 CAMERA_SETTING_KEYS value
 CameraInputSource type
 CameraModeCameraType type
@@ -28,6 +31,7 @@ CameraStateView type
 CameraType value
 CameraView type
 CameraViewSnapshot type
+CapabilityEntry type
 CatalogExportFormat type
 CatalogExportOptions type
 CatalogView type
@@ -39,7 +43,9 @@ ClickDragOptions type
 ColorInformation type
 ColorPick value
 ColorSchemeLegend type
+CommandPaletteCapability type
 CovarianceBubbleTarget type
+CustomSensorsCapability type
 DISPLAY_SETTING_KEYS value
 DRAWER_PLUGIN_ITEM_SELECTOR value
 DeepReadonly type
@@ -58,6 +64,7 @@ EngineProjectedCameraType type
 EventBus value
 EventBusEvent value
 ExportFormat type
+FavoritesCapability type
 FeatureProviders value
 FilterPluginSettings type
 FocusTarget value
@@ -110,6 +117,7 @@ KeepTrackApi type
 KeepTrackPlugin value
 KeepTrackPluginsConfiguration type
 KeyboardShortcutRegistry value
+KeyboardShortcutsCapability type
 LaunchSiteInfo type
 LineOverlayState type
 LinkConstellation type
@@ -119,8 +127,10 @@ MIN_STALE_GP_HOURS value
 MainViewCapture type
 MainViewCaptureSize type
 MaterialSelectItem type
+MenuCapability type
 MenuMode value
 MissileParams type
+MissilesCapability type
 ModalConfirm value
 ModalInput value
 MouseView type
@@ -136,15 +146,16 @@ OfflineIconBehavior value
 OrbitalSettings value
 PLUGIN_API_VERSION value
 PLUGIN_EMITTABLE_EVENTS value
+PersonaCapability type
 Pickable value
 PluginActionSubject type
 PluginApiHostEventError value
-PluginApiMap type
 PluginApiUnavailableError value
+PluginCapabilityKey type
+PluginCapabilityMap type
 PluginConfiguration type
 PluginDescriptorInfo type
 PluginEmittableEvent type
-PluginId type
 PluginInfo type
 PluginProjectedCameraType type
 PluginScope value
@@ -168,6 +179,8 @@ SatLabelMode value
 SatPassTimes type
 SatSelection value
 Satellite type
+SavedSearchesCapability type
+ScenarioStateCapability type
 ScenePositionKm type
 SceneService type
 SearchAliasSource type
@@ -175,8 +188,12 @@ SearchService type
 SearchSettings type
 SearchableFields type
 SearchableTypes type
+SelectionCapability type
+SensorFovCapability type
 SensorObjectCruncher type
 SensorView type
+SetScreeningCapability type
+SettingsContributionsCapability type
 SettingsGroup type
 SettingsKey type
 SettingsMenuTarget type
@@ -188,7 +205,10 @@ SideTooltipRects type
 SimulationCleaners value
 SolarBody value
 SoundNames value
+StarsCapability type
 StaticObjectEntry type
+StatusBarCapability type
+StatusBarItemsCapability type
 StatusBarTone type
 StkEphemerisExportOptions type
 StkEphemerisRow type
@@ -196,6 +216,7 @@ SunView type
 TOP_NAV_WRAPPER_ID value
 TOP_RIGHT_NAV_ID value
 TOP_SEARCH_RESULT_ID value
+ThemeCapability type
 TimeView type
 ToastAction type
 ToastMsgType value
@@ -208,6 +229,8 @@ UiThemeId type
 UpdatableSettingKey type
 UpdatableSettings type
 UtilityGroup value
+WatchlistCapability type
+WorkspaceCapability type
 activateCameraMode value
 addAnalystObject value
 addSatInfoBoxSection value
@@ -279,6 +302,8 @@ getActiveTabId value
 getBrandLogo value
 getCamera value
 getCameraViewSnapshot value
+getCapability value
+getCapabilityEntries value
 getCatalog value
 getClass value
 getContainerRoot value
@@ -361,6 +386,7 @@ pluginSearchAliases value
 pluginT7e value
 preloadBrandLogo value
 prepareMainViewCapture value
+provideCapability value
 readPositiveNumberInput value
 recordRecentDrawerItem value
 refreshColorSchemeLegend value
@@ -773,6 +799,8 @@ InputManager value
 KeepTrackApi value
 KeyboardShortcutRegistry value
 LoginGateHost type
+PluginApiMap type
+PluginId type
 PluginRegistry value
 SatInfoBoxHost type
 SensorManager value
@@ -784,6 +812,7 @@ attachTopMenuNavHost value
 checkDeclaredPluginApi value
 clearSwath value
 currentKeepTrack value
+defineDerivedCapability value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
 getEarthMapTextures value
@@ -808,6 +837,7 @@ registerEarthSurfaceOverlay value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value
+resetCapabilitiesForTest value
 resetFrameTimeHistory value
 setAccountApiKey value
 setAnalyticsSink value

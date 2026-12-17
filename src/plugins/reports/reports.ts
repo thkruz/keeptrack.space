@@ -29,6 +29,7 @@ import {
   EventBusEvent,
   errorManagerInstance,
   GetSatType,
+  getCapability,
   getEl,
   getSearchResultIds,
   html,
@@ -40,6 +41,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  provideCapability,
   refreshMaterialSelect,
   SatSelection,
   settingsManager,
@@ -60,7 +62,6 @@ import {
   uncertaintyParentOf,
 } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
-import { getLoadedPluginInstances } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import analysisPng from '@public/img/icons/reports.png';
 import { saveAs } from 'file-saver';
@@ -207,6 +208,11 @@ const STEP_OPTIONS_SEC = [10, 30, 60, 300];
 
 export class ReportsPlugin extends KeepTrackPlugin {
   readonly id = 'ReportsPlugin';
+  /** Offers the `batchReports` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly batchReportsCapability_ = provideCapability(this.id, 'batchReports', {
+    openForBatch: (source: 'watchlist') => this.openForBatch(source),
+  });
+
   dependencies_ = [];
   optionalDependencies_ = ['DebrisScreening', 'WatchlistPlugin'];
 
@@ -1527,7 +1533,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
 
   /** Burns that produced an analyst object, from the Maneuver plugin, or null when unavailable. */
   protected readBurnHistory_(sccNum: string): BurnSummary[] | null {
-    const plugin = getLoadedPluginInstances().find((p) => p.id === MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
+    const plugin = getCapability('burnHistory', MANEUVER_PLUGIN_ID) as unknown as BurnHistorySource | undefined;
 
     try {
       const chain = plugin?.getBurnChain?.(sccNum);

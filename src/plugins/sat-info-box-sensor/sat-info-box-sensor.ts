@@ -1053,7 +1053,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
   }
 }
 
-declare module '@keeptrack/plugin-api' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SatInfoBoxSensor: SatInfoBoxSensor;
   }

@@ -10,7 +10,7 @@
 
 export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
-export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
+export type { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 export { CatalogSearch } from '@app/app/data/catalog-search';
 export {

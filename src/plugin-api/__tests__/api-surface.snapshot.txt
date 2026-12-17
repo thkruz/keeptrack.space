@@ -322,7 +322,6 @@ getLoadedPlugins value
 getMaterialSelectItems value
 getNextAnalystSlot value
 getPresetOpenGroups value
-getPropagationWorker value
 getRecentDrawerItems value
 getSatByNorad value
 getSearchResultIds value
@@ -588,6 +587,7 @@ TearrType value
 TrustLevel type
 WGS84_A_KM value
 WGS84_B_KM value
+WaitForCruncherOptions type
 analystParentSccNum value
 bandsToGradient value
 buildCatalogRcsStats value
@@ -632,7 +632,6 @@ waitForCruncher value
 AnalystSlotReservations value
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
-CatalogLoader value
 CatalogSearch value
 CustomSensorFormValues type
 CustomSensorRecord type
@@ -755,6 +754,7 @@ BpWorkerMsgType type
 BpWorkerOutMsg type
 BpWorkerOutMsgType type
 BufferAttribute value
+CatalogLoader value
 CoMsgCancel type
 CoMsgStartSearch type
 CoOutComplete type
@@ -830,6 +830,10 @@ WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 checkDeclaredPluginApi value
+clearAllLines value
+clearInViewOrbit value
+clearInViewOrbitColors value
+clearSelectOrbit value
 clearSwath value
 currentKeepTrack value
 enforceLoginGates value
@@ -837,7 +841,6 @@ enforceLoginGatesAfterNextUpdate value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
-getFirstPartyPlugin value
 getHostColorData value
 getHostRenderer value
 getLoadedPluginInstances value
@@ -850,12 +853,14 @@ hasLoginGateToken value
 installLoginGateHost value
 isEarthReady value
 isEarthTextureLoaded value
+isFirstPartyPluginClass value
 isMilkyWayTextureLoaded value
 isPluginLoginRequired value
 isProContentAllowed value
 isSceneryTargetUsable value
 markCommunityPlugin value
 markCommunityPluginClass value
+markFirstPartyPluginClass value
 refreshSwath value
 registerDotsShaderProvider value
 registerEarthSurfaceOverlay value
@@ -882,6 +887,7 @@ setPluginLoginRequired value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value
+setUnregisteredPluginsFirstPartyForTests value
 snapshotOptionalScenery value
 stripLateOptionalScenery value
 suspendOptionalScenery value

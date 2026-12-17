@@ -22,6 +22,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { clearAllLines } from '@keeptrack/plugin-api/internal';
 import { LineColors } from '@keeptrack/plugin-api/rendering';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
@@ -336,7 +337,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
         shift: true,
         description: t7e('keyboard.descriptions.clearLines' as Parameters<typeof t7e>[0]),
         callback: () => {
-          keepTrackApi.getLineManager().clear();
+          clearAllLines();
         },
       },
     ];
@@ -402,7 +403,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       getEl(`${action.id}-btn`, true)?.addEventListener('click', () => this.runMenuAction_(action));
     }
 
-    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => keepTrackApi.getLineManager().clear());
+    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => clearAllLines());
   }
 
   private runMenuAction_(action: DrawAction): void {

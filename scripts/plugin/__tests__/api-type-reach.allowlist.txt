@@ -1,5 +1,4 @@
 # App classes reachable through the public types (public and protected members). Only shrinks.
-src/app/data/catalog-loader.ts::CatalogLoader
 src/app/data/catalog-manager/LaunchFacility.ts::LaunchSite
 src/app/data/catalog-search.ts::CatalogSearch
 src/app/objects/oem-satellite.ts::OemSatellite

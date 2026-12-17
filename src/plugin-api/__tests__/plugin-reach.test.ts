@@ -38,11 +38,10 @@ describe('plugin instances are not reachable from the public entry', () => {
     PluginRegistry.unregisterAllPlugins();
   });
 
-  it('getPlugin is gone from the public entry and the keepTrackApi object, and lives on /internal', () => {
+  it('getPlugin is gone from the public entry and the keepTrackApi object, and is gone from /internal too (no raw plugin instance is reachable from a facade entry)', () => {
     expect('getPlugin' in publicApi).toBe(false);
     expect('getPlugin' in (publicApi.keepTrackApi as object)).toBe(false);
-    expect('getFirstPartyPlugin' in internalApi).toBe(true);
-    expect((internalApi.getFirstPartyPlugin('UserAccountPlugin') as unknown as AccountLike).accessToken).toBe('secret-token');
+    expect('getFirstPartyPlugin' in internalApi).toBe(false);
   });
 
   it('getLoadedPlugins returns frozen descriptors without instances or members', () => {

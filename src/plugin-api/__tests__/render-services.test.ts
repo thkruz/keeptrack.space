@@ -16,6 +16,7 @@ class FakeManager {
   isCapturing = false;
   dt = 16;
   clear = vi.fn(() => 'cleared');
+  removeLinesByKind = vi.fn(() => 'removed');
   getCurrentPosition = vi.fn((id: number) => ({ x: id, y: 0, z: 0 }));
 }
 
@@ -87,9 +88,9 @@ describe('render service views', () => {
   });
 
   it('getLineManager forwards a call to the live manager and throws PluginApiUnavailableError when it is missing', () => {
-    expect(keepTrackApi.getLineManager().clear()).toBe('cleared');
-    expect(manager.clear).toHaveBeenCalledTimes(1);
+    expect(keepTrackApi.getLineManager().removeLinesByKind('x')).toBe('removed');
+    expect(manager.removeLinesByKind).toHaveBeenCalledTimes(1);
     (appKeepTrackApi as unknown as Record<string, unknown>).getLineManager = () => undefined;
-    expect(() => keepTrackApi.getLineManager().clear()).toThrow(/not built yet/u);
+    expect(() => keepTrackApi.getLineManager().removeLinesByKind('x')).toThrow(/not built yet/u);
   });
 });

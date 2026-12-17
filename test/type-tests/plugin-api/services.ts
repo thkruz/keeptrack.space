@@ -21,6 +21,7 @@ ui.hideSideMenus();
 export const open: boolean = search.isResultsOpen;
 sound?.play(SoundNames.CLICK);
 export const hovered: number = hover.hoveringSat;
+// @ts-expect-error -- clearing every plugin's lines is not a public command
 lines.clear();
 colors.calculateColorBuffers();
 

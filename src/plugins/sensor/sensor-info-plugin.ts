@@ -241,7 +241,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToMoonLine) {
-            line.isGarbage = true;
+            line.remove();
 
             SensorInfoPlugin.setActionLabel_(sensorMoonBtnElement, b('addLineToMoon'));
             this.isMoonLineVisible_ = false;
@@ -283,7 +283,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
 
         for (const line of lineManager.lines) {
           if (line instanceof SensorToSunLine) {
-            line.isGarbage = true;
+            line.remove();
             SensorInfoPlugin.setActionLabel_(sensorSunBtnElement, b('addLineToSun'));
             this.isSunLineVisible_ = false;
             keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);

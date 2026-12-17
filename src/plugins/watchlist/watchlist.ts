@@ -916,7 +916,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     keepTrackApi.getLineManager().lines.forEach((line) => {
       if (line instanceof SensorToSatLine && line.sat.id === id) {
-        line.isGarbage = true;
+        line.remove();
       }
     });
 
@@ -1098,7 +1098,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     keepTrackApi.getLineManager().lines.forEach((line) => {
       if (line instanceof SensorToSatLine) {
-        line.isGarbage = true;
+        line.remove();
       }
     });
 

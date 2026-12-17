@@ -23,7 +23,8 @@ import {
   t7e,
   updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
-import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { apiFetch, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { CatalogLoader } from '@keeptrack/plugin-api/internal';
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
@@ -487,7 +488,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   /** Deselecting during a swap can close side menus; reopen this one if it was open before. */
   private restoreMenu_(wasMenuOpen: boolean): void {
     if (wasMenuOpen && !this.isMenuButtonActive && this.bottomIconElementName) {
-      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, this.bottomIconElementName);
+      keepTrackApi.getUiManager().bottomIconPress({ id: this.bottomIconElementName });
     }
   }
 

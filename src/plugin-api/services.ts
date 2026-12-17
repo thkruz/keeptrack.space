@@ -140,12 +140,9 @@ export interface OrbitService {
   updateOrbitType(): void;
   changeOrbitBufferData(id: number, tle1: string, tle2: string): void;
   setSelectOrbit(satId: number, isSecondary?: boolean): void;
-  clearSelectOrbit(isSecondary?: boolean): void;
   addInViewOrbit(satId: number): void;
   removeInViewOrbit(satId: number): void;
-  clearInViewOrbit(): void;
   setInViewOrbitColor(satId: number, color: [number, number, number, number] | null): void;
-  clearInViewOrbitColors(): void;
   drawOrbitsSettingChanged(): void;
   orbitFadeSettingChanged(): void;
   orbitEclipseSettingChanged(): void;
@@ -164,9 +161,8 @@ export interface LineService {
   add(line: Line): void;
   removeLine(line: Line): void;
   removeLinesByKind(kind: string, detail?: string): void;
-  clear(): void;
   hasSensorMarkers(detail?: string): boolean;
-  createRef2Ref(ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame): RefToRefLine;
+  createRef2Ref(ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame, isCameraAnchored?: boolean): RefToRefLine;
   createObjToObj(obj1: BaseObject | null, obj2: BaseObject | null, color?: PluginVec4): Line | null;
   createSatToRef(sat: BaseObject | null, ref: PluginVec3, color?: PluginVec4): void;
   createSatRicFrame(sat: BaseObject | null): void;

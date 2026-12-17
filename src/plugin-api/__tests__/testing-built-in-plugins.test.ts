@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { getFirstPartyPlugin } from '@app/plugin-api/plugins';
 import { isPluginLoaded } from '@keeptrack/plugin-api';
-import { getFirstPartyPlugin } from '@keeptrack/plugin-api/internal';
 import { builtInPlugin, setupStandardEnvironment, type TestableBuiltInPluginId } from '@keeptrack/plugin-api/testing';
 
 /**

@@ -175,10 +175,11 @@ export class LineManager {
     this.add(new SatToCelestialBodyLine(sat, body));
   }
 
-  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME): RefToRefLine {
+  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME, isCameraAnchored = false): RefToRefLine {
     const line = new RefToRefLine(ref1, ref2, color);
 
     line.referenceFrame = referenceFrame;
+    line.isCameraAnchored = isCameraAnchored;
     this.add(line);
 
     return line;

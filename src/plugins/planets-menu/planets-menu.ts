@@ -28,6 +28,7 @@ import {
   useHighestQualityBodyTexture,
   zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
+import { clearAllLines } from '@keeptrack/plugin-api/internal';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
@@ -334,7 +335,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBodyView | null): void {
     if (view.clearLines) {
-      keepTrackApi.getLineManager().clear();
+      clearAllLines();
     }
 
     const catalogManager = getCatalog();

@@ -223,7 +223,7 @@
 @keeptrack/plugin-api CameraView.flatMapPanY :: readonly number
 @keeptrack/plugin-api CameraView.flatMapZoom :: readonly number
 @keeptrack/plugin-api CameraView.fov :: readonly Radians
-@keeptrack/plugin-api CameraView.getAspectRatio :: readonly (gl: WebGL2RenderingContext) => number
+@keeptrack/plugin-api CameraView.getAspectRatio :: readonly () => number
 @keeptrack/plugin-api CameraView.getCamPos :: readonly (origin?: ReadonlyVec3Value) => Vec3Value
 @keeptrack/plugin-api CameraView.getCamPosEarthCentered :: readonly () => Vec3Value
 @keeptrack/plugin-api CameraView.getDistFromEarth :: readonly () => Kilometers
@@ -2652,7 +2652,6 @@
 @keeptrack/plugin-api getMaterialSelectItems :: value (select: HTMLSelectElement) => readonly MaterialSelectItem[]
 @keeptrack/plugin-api getNextAnalystSlot :: value (range?: { startOffset?: number; endOffset?: number; }) => AnalystSlot | null
 @keeptrack/plugin-api getPresetOpenGroups :: value (role: string | null | undefined) => string[]
-@keeptrack/plugin-api getPropagationWorker :: value () => Worker | undefined
 @keeptrack/plugin-api getRecentDrawerItems :: value () => readonly RecentDrawerItem[]
 @keeptrack/plugin-api getSatByNorad :: value (norad: number | string) => Satellite | null
 @keeptrack/plugin-api getSearchResultIds :: value () => number[]
@@ -3167,7 +3166,7 @@
 @keeptrack/plugin-api/analysis RelativeGeometrySample.ricKm :: RicVector
 @keeptrack/plugin-api/analysis RelativeGeometrySample.timeIso :: string
 @keeptrack/plugin-api/analysis RemovableLine :: interface
-@keeptrack/plugin-api/analysis RemovableLine.isGarbage :: boolean
+@keeptrack/plugin-api/analysis RemovableLine.remove :: () => void
 @keeptrack/plugin-api/analysis RicVector :: interface
 @keeptrack/plugin-api/analysis RicVector.crosstrack :: number
 @keeptrack/plugin-api/analysis RicVector.intrack :: number
@@ -3284,6 +3283,15 @@
 @keeptrack/plugin-api/analysis TrustLevel :: type 'ok' | 'caution' | 'low' | 'poor'
 @keeptrack/plugin-api/analysis WGS84_A_KM :: value Kilometers
 @keeptrack/plugin-api/analysis WGS84_B_KM :: value Kilometers
+@keeptrack/plugin-api/analysis WaitForCruncherOptions :: object type
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.cb :: () => void
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.error :: () => void
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.isRunCbOnFailure :: boolean
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.maxRetries :: number
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.passCount :: number
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.retryCount :: number
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.skipNumber :: number
+@keeptrack/plugin-api/analysis WaitForCruncherOptions.validationFunc :: (data: PositionCruncherOutgoingMsg) => boolean | Int8Array | undefined
 @keeptrack/plugin-api/analysis analystParentSccNum :: value (obj: unknown) => string | null
 @keeptrack/plugin-api/analysis bandsToGradient :: value (bands: Band[], rgb: string) => string
 @keeptrack/plugin-api/analysis buildCatalogRcsStats :: value (sats: readonly Satellite[]) => CatalogRcsStats
@@ -3322,24 +3330,10 @@
 @keeptrack/plugin-api/analysis trustBands :: value (epochMs: number, windowStartMs: number, windowEndMs: number) => Band[]
 @keeptrack/plugin-api/analysis trustLevel :: value (days: number) => TrustLevel
 @keeptrack/plugin-api/analysis uncertaintyParentOf :: value (sat: Satellite, lookup?: SatelliteLookup) => Satellite | null
-@keeptrack/plugin-api/analysis waitForCruncher :: value (params: WaitForCruncherParams) => void
+@keeptrack/plugin-api/analysis waitForCruncher :: value (options: WaitForCruncherOptions) => void
 @keeptrack/plugin-api/catalog AnalystSlotReservations :: value Readonly<Pick<typeof HostAnalystSlotReservations, "normalize" | "reserve" | "release" | "releaseAll" | "isReserved" | "canWrite" | "holderOf" | "reserved">>
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_DEFAULT_NAME :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_OBJNAME_PREFIX :: value "Custom Sensor"
-@keeptrack/plugin-api/catalog CatalogLoader :: class
-@keeptrack/plugin-api/catalog CatalogLoader.static VIMPEL_OVERRIDE_MIN_CATALOG_AGE_DAYS :: readonly 30
-@keeptrack/plugin-api/catalog CatalogLoader.static canonicalSccKey :: (scc: string | number) => string | null
-@keeptrack/plugin-api/catalog CatalogLoader.static filterTLEDatabase :: (resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null) => void
-@keeptrack/plugin-api/catalog CatalogLoader.static hasRealSccNum :: (sccNum?: string | null) => boolean
-@keeptrack/plugin-api/catalog CatalogLoader.static isTleContent :: (content: string) => boolean
-@keeptrack/plugin-api/catalog CatalogLoader.static load :: () => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static mergeAndReloadCatalog :: (tceContent: string) => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static parse :: ({ keepTrackTle: resp, keepTrackExtra: extraSats, keepTrackAscii: asciiCatalog, externalCatalog, vimpelCatalog: jsCatalog, }: { keepTrackTle?: KeepTrackTLEFile[]; keepTrackExtra?: Promise<ExtraSat[]> | null; keepTrackAscii?: Promise<AsciiTleSat[]> | null; externalCatalog?: Promise<AsciiTleSat[] | null> | null; vimpelCatalog?: Promise<JsSat[]> | null; }) => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static parseTceContent :: (content: string) => AsciiTleSat[]
-@keeptrack/plugin-api/catalog CatalogLoader.static reloadCatalog :: (tceContent: string, vimpelCatalog?: JsSat[]) => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static reloadCatalogFromData :: (data: KeepTrackTLEFile[], vimpelCatalog?: JsSat[]) => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static reloadVimpelCatalog :: (jsCatalog: JsSat[]) => Promise<void>
-@keeptrack/plugin-api/catalog CatalogLoader.static tryParseTceContent :: (content: string) => AsciiTleSat[] | null
 @keeptrack/plugin-api/catalog CatalogSearch :: class
 @keeptrack/plugin-api/catalog CatalogSearch.static bus :: (satData: Satellite[], text: string) => Satellite[]
 @keeptrack/plugin-api/catalog CatalogSearch.static country :: (satData: Satellite[], regex: RegExp) => Satellite[]
@@ -4212,20 +4206,20 @@
 @keeptrack/plugin-api/rendering KEYBOARD_DRIVEN_CAMERA_TYPES :: value ReadonlySet<CameraType>
 @keeptrack/plugin-api/rendering Line :: object type
 @keeptrack/plugin-api/rendering Line.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering Line.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering Line.isGarbage :: boolean
+@keeptrack/plugin-api/rendering Line.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering Line.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering Line.opacity :: number
-@keeptrack/plugin-api/rendering Line.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering Line.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering Line.remove :: () => void
 @keeptrack/plugin-api/rendering Line.update :: () => void
 @keeptrack/plugin-api/rendering LineColors :: value Readonly<Record<"RED" | "ORANGE" | "YELLOW" | "GREEN" | "BLUE" | "CYAN" | "PURPLE" | "WHITE" | "GRAY" | "BROWN", PluginLineColor>>
 @keeptrack/plugin-api/rendering LineService :: interface
 @keeptrack/plugin-api/rendering LineService.add :: (line: Line) => void
-@keeptrack/plugin-api/rendering LineService.clear :: () => void
 @keeptrack/plugin-api/rendering LineService.createGrid :: (type: "x" | "y" | "z", color: PluginVec4, scalar?: number, referenceFrame?: ReferenceFrame) => void
 @keeptrack/plugin-api/rendering LineService.createGridRadial :: (params: { color: PluginVec4; [key: string]: unknown; }) => void
 @keeptrack/plugin-api/rendering LineService.createObjToObj :: (obj1: BaseObject | null, obj2: BaseObject | null, color?: PluginVec4) => Line | null
 @keeptrack/plugin-api/rendering LineService.createOrbitPath :: (path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody) => Line | null
-@keeptrack/plugin-api/rendering LineService.createRef2Ref :: (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame) => RefToRefLine
+@keeptrack/plugin-api/rendering LineService.createRef2Ref :: (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame, isCameraAnchored?: boolean) => RefToRefLine
 @keeptrack/plugin-api/rendering LineService.createSat2CelestialBody :: (sat: BaseObject | null, body: SolarBody) => void
 @keeptrack/plugin-api/rendering LineService.createSat2Sun :: (sat: BaseObject | null) => void
 @keeptrack/plugin-api/rendering LineService.createSatRicFrame :: (sat: BaseObject | null) => void
@@ -4279,9 +4273,6 @@
 @keeptrack/plugin-api/rendering OrbitService :: interface
 @keeptrack/plugin-api/rendering OrbitService.addInViewOrbit :: (satId: number) => void
 @keeptrack/plugin-api/rendering OrbitService.changeOrbitBufferData :: (id: number, tle1: string, tle2: string) => void
-@keeptrack/plugin-api/rendering OrbitService.clearInViewOrbit :: () => void
-@keeptrack/plugin-api/rendering OrbitService.clearInViewOrbitColors :: () => void
-@keeptrack/plugin-api/rendering OrbitService.clearSelectOrbit :: (isSecondary?: boolean) => void
 @keeptrack/plugin-api/rendering OrbitService.drawOrbitsSettingChanged :: () => void
 @keeptrack/plugin-api/rendering OrbitService.orbitEclipseSettingChanged :: () => void
 @keeptrack/plugin-api/rendering OrbitService.orbitFadeSettingChanged :: () => void
@@ -4376,10 +4367,11 @@
 @keeptrack/plugin-api/rendering RefToRefLine :: interface & value { new (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4): RefToRefLine; readonly prototype: RefToRefLine; }
 @keeptrack/plugin-api/rendering RefToRefLine.color :: PluginLineColor
 @keeptrack/plugin-api/rendering RefToRefLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering RefToRefLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering RefToRefLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering RefToRefLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering RefToRefLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering RefToRefLine.opacity :: number
-@keeptrack/plugin-api/rendering RefToRefLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering RefToRefLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering RefToRefLine.remove :: () => void
 @keeptrack/plugin-api/rendering RefToRefLine.update :: () => void
 @keeptrack/plugin-api/rendering RegisteredBodyKind :: enum {Moon = 'moon', Asteroid = 'asteroid'}
 @keeptrack/plugin-api/rendering RendererService :: interface
@@ -4389,26 +4381,29 @@
 @keeptrack/plugin-api/rendering RendererService.sensorPos :: readonly { readonly x: number; readonly y: number; readonly z: number; readonly lat: number; readonly lon: number; readonly gmst: number; }
 @keeptrack/plugin-api/rendering SatToRefLine :: interface & value { new (sat: Satellite, ref2: PluginVec3, color: PluginVec4): SatToRefLine; readonly prototype: SatToRefLine; }
 @keeptrack/plugin-api/rendering SatToRefLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering SatToRefLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering SatToRefLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering SatToRefLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering SatToRefLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering SatToRefLine.opacity :: number
-@keeptrack/plugin-api/rendering SatToRefLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SatToRefLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SatToRefLine.remove :: () => void
 @keeptrack/plugin-api/rendering SatToRefLine.sat :: readonly Satellite
 @keeptrack/plugin-api/rendering SatToRefLine.update :: () => void
 @keeptrack/plugin-api/rendering SatelliteModels :: value { readonly aehf: "aehf"; readonly 'amazon-leo': "amazon-leo"; readonly debris0: "debris0"; readonly debris1: "debris1"; readonly debris2: "debris2"; readonly 'deb-panel-01': "deb-panel-01"; readonly 'deb-panel-02': "deb-panel-02"; readonly 'deb-panel-03': "deb-panel-03"; readonly 'deb-bracket-01': "deb-bracket-01"; readonly 'deb-bracket-02': "deb-bracket-02"; readonly 'deb-bracket-03': "deb-bracket-03"; readonly 'deb-skin-01': "deb-skin-01"; readonly 'deb-skin-02': "deb-skin-02"; readonly 'deb-skin-03': "deb-skin-03"; readonly 'deb-clampband-01': "deb-clampband-01"; readonly 'deb-clampband-02': "deb-clampband-02"; readonly 'deb-clampband-03': "deb-clampband-03"; readonly 'deb-mli-01': "deb-mli-01"; readonly 'deb-mli-02': "deb-mli-02"; readonly 'deb-mli-03': "deb-mli-03"; readonly 'deb-mli-04': "deb-mli-04"; readonly 'deb-strut-01': "deb-strut-01"; readonly 'deb-strut-02': "deb-strut-02"; readonly 'deb-strut-03': "deb-strut-03"; readonly 'deb-cone-01': "deb-cone-01"; readonly 'deb-cone-02': "deb-cone-02"; readonly 'deb-torus-01': "deb-torus-01"; readonly 'deb-torus-02': "deb-torus-02"; readonly 'deb-cyl-01': "deb-cyl-01"; readonly 'deb-cyl-02': "deb-cyl-02"; readonly dsp: "dsp"; readonly flock: "flock"; readonly galileo: "galileo"; readonly globalstar: "globalstar"; readonly glonass: "glonass"; readonly gps: "gps"; readonly hubble: "hubble"; readonly iridium: "iridium"; readonly iss: "iss"; readonly lemur: "lemur"; readonly misl: "misl"; readonly misl2: "misl2"; readonly misl3: "misl3"; readonly 'misl3-2': "misl3-2"; readonly 'misl3-6': "misl3-6"; readonly 'misl3-8': "misl3-8"; readonly 'misl3-10': "misl3-10"; readonly misl4: "misl4"; readonly 'misl4-2': "misl4-2"; readonly 'misl4-6': "misl4-6"; readonly 'misl4-8': "misl4-8"; readonly 'misl4-10': "misl4-10"; readonly o3b: "o3b"; readonly oneweb: "oneweb"; readonly orbcomm: "orbcomm"; readonly orion: "orion"; readonly 'rb-cyl-centaur': "rb-cyl-centaur"; readonly 'rb-cyl-china': "rb-cyl-china"; readonly 'rb-cyl-delta': "rb-cyl-delta"; readonly 'rb-cyl-electron': "rb-cyl-electron"; readonly 'rb-cyl-euro': "rb-cyl-euro"; readonly 'rb-cyl-gray-s': "rb-cyl-gray-s"; readonly 'rb-cyl-gray-m': "rb-cyl-gray-m"; readonly 'rb-cyl-gray-l': "rb-cyl-gray-l"; readonly 'rb-cyl-kerolox': "rb-cyl-kerolox"; readonly 'rb-cyl-proton': "rb-cyl-proton"; readonly 'rb-cyl-soviet': "rb-cyl-soviet"; readonly 'rb-cyl-soviet-b': "rb-cyl-soviet-b"; readonly 'rb-cyl2n-legacy': "rb-cyl2n-legacy"; readonly 'rb-cylcone-soviet': "rb-cylcone-soviet"; readonly 'rb-sphercone-kick': "rb-sphercone-kick"; readonly 'rb-stepcyl-soviet': "rb-stepcyl-soviet"; readonly 'rb-trunccone-gray': "rb-trunccone-gray"; readonly rv: "rv"; readonly 's0.5u': "s0.5u"; readonly s1u: "s1u"; readonly 's1u-b': "s1u-b"; readonly 's1.5u': "s1.5u"; readonly s2u: "s2u"; readonly s3u: "s3u"; readonly 's3u-b': "s3u-b"; readonly 's3u-w': "s3u-w"; readonly s4u: "s4u"; readonly s6u: "s6u"; readonly 's6u-b': "s6u-b"; readonly 's6u-w': "s6u-w"; readonly s8u: "s8u"; readonly s12u: "s12u"; readonly 's12u-w': "s12u-w"; readonly s16u: "s16u"; readonly 's16u-b': "s16u-b"; readonly 'gen-box-s': "gen-box-s"; readonly 'gen-box-m': "gen-box-m"; readonly 'gen-box-l': "gen-box-l"; readonly 'gen-box-xl': "gen-box-xl"; readonly 'gen-box-xl-b': "gen-box-xl-b"; readonly 'gen-box-dish': "gen-box-dish"; readonly 'gen-box-solar': "gen-box-solar"; readonly 'gen-trap-geo': "gen-trap-geo"; readonly 'gen-cyl': "gen-cyl"; readonly 'gen-cyl-dish': "gen-cyl-dish"; readonly 'gen-cyl-pan': "gen-cyl-pan"; readonly 'gen-poly': "gen-poly"; readonly 'gen-hex-pan': "gen-hex-pan"; readonly 'gen-sphere': "gen-sphere"; readonly sat2: "sat2"; readonly 'saturn-iv-b': "saturn-iv-b"; readonly sbirs: "sbirs"; readonly ses: "ses"; readonly spacebee1gen: "spacebee1gen"; readonly spacebee2gen: "spacebee2gen"; readonly spacebee3gen: "spacebee3gen"; readonly starlink: "starlink"; readonly 'starlink-v2mini': "starlink-v2mini"; readonly sateliotsat: "sateliotsat"; readonly sateliotsat2: "sateliotsat2"; readonly tiangong: "tiangong"; readonly issmodel: "issmodel"; readonly jwst: "jwst"; readonly voyager: "voyager"; readonly lucy: "lucy"; readonly 'parker-solar-probe': "parker-solar-probe"; readonly pioneer: "pioneer"; readonly 'new-horizons': "new-horizons"; }
 @keeptrack/plugin-api/rendering SensorToMoonLine :: object type & value (abstract new (...args: never[]) => SensorToMoonLine) & { readonly prototype: SensorToMoonLine; }
 @keeptrack/plugin-api/rendering SensorToMoonLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering SensorToMoonLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering SensorToMoonLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering SensorToMoonLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering SensorToMoonLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering SensorToMoonLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToMoonLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToMoonLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToMoonLine.remove :: () => void
 @keeptrack/plugin-api/rendering SensorToMoonLine.update :: () => void
 @keeptrack/plugin-api/rendering SensorToSatLine :: interface & value (abstract new (...args: never[]) => SensorToSatLine) & { readonly prototype: SensorToSatLine; }
 @keeptrack/plugin-api/rendering SensorToSatLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering SensorToSatLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering SensorToSatLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering SensorToSatLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering SensorToSatLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering SensorToSatLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToSatLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToSatLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToSatLine.remove :: () => void
 @keeptrack/plugin-api/rendering SensorToSatLine.sat :: readonly Satellite
 @keeptrack/plugin-api/rendering SensorToSatLine.sensor :: readonly DetailedSensor
 @keeptrack/plugin-api/rendering SensorToSatLine.setDrawFovOnly :: (drawFovOnly: boolean) => void
@@ -4416,10 +4411,11 @@
 @keeptrack/plugin-api/rendering SensorToSatLine.update :: () => void
 @keeptrack/plugin-api/rendering SensorToSunLine :: object type & value (abstract new (...args: never[]) => SensorToSunLine) & { readonly prototype: SensorToSunLine; }
 @keeptrack/plugin-api/rendering SensorToSunLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering SensorToSunLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering SensorToSunLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering SensorToSunLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering SensorToSunLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering SensorToSunLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToSunLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToSunLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SensorToSunLine.remove :: () => void
 @keeptrack/plugin-api/rendering SensorToSunLine.update :: () => void
 @keeptrack/plugin-api/rendering SoundService :: interface
 @keeptrack/plugin-api/rendering SoundService.play :: (soundName: SoundNames) => void
@@ -4438,10 +4434,11 @@
 @keeptrack/plugin-api/rendering SurfaceLine :: interface & value { new (strips: SurfacePoint[][], color: PluginLineColor, dashed: boolean, fill?: SurfaceFill): SurfaceLine; readonly prototype: SurfaceLine; toEcef(p: SurfacePoint, liftKm?: number): [number, number, number]; }
 @keeptrack/plugin-api/rendering SurfaceLine.fillVertexCount :: readonly number
 @keeptrack/plugin-api/rendering SurfaceLine.getDescription :: () => LineHandleDescription
-@keeptrack/plugin-api/rendering SurfaceLine.isCameraAnchored :: boolean
-@keeptrack/plugin-api/rendering SurfaceLine.isGarbage :: boolean
+@keeptrack/plugin-api/rendering SurfaceLine.isCameraAnchored :: readonly boolean
+@keeptrack/plugin-api/rendering SurfaceLine.isGarbage :: readonly boolean
 @keeptrack/plugin-api/rendering SurfaceLine.opacity :: number
-@keeptrack/plugin-api/rendering SurfaceLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SurfaceLine.referenceFrame :: readonly "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SurfaceLine.remove :: () => void
 @keeptrack/plugin-api/rendering SurfaceLine.setColor :: (color: PluginLineColor) => void
 @keeptrack/plugin-api/rendering SurfaceLine.setStrips :: (strips: SurfacePoint[][], dashed: boolean, fill?: SurfaceFill) => void
 @keeptrack/plugin-api/rendering SurfaceLine.update :: () => void

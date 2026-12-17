@@ -23,10 +23,12 @@ export interface LineHandleDescription {
 
 /** A line the host draws, as events and the plugin API show it. The renderer's `Line` class implements it. */
 export interface LineHandle {
-  isCameraAnchored: boolean;
-  isGarbage: boolean;
+  readonly isCameraAnchored: boolean;
+  readonly isGarbage: boolean;
   opacity: number;
-  referenceFrame: 'TEME' | 'J2000';
+  readonly referenceFrame: 'TEME' | 'J2000';
+  /** Takes this line off the screen; the host drops it at the next frame. Only the line's own handle does this. */
+  remove(): void;
   getDescription(): LineHandleDescription;
   update(): void;
 }
@@ -80,6 +82,11 @@ export abstract class Line implements LineHandle {
    * disturb the stored color (a proximity fade has to be able to come back exactly).
    */
   opacity = 1;
+
+  /** Takes this line off the screen; the host drops it at the next frame. */
+  remove(): void {
+    this.isGarbage = true;
+  }
 
   constructor(dataPoints = 2) {
     const gl = ServiceLocator.getRenderer().gl;

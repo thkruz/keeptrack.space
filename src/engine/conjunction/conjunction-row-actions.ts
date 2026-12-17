@@ -20,7 +20,7 @@ type LineObject = Satellite | MissileObject | OemObject | null;
 
 /** Minimal handle to a LineManager line owned by a plugin (for removal). */
 export interface RemovableLine {
-  isGarbage: boolean;
+  remove(): void;
 }
 
 /**
@@ -41,7 +41,7 @@ export const jumpToTca = (tcaMs: number, leadMs = 0): void => {
  */
 export const drawPairLine = (previous: RemovableLine | null, objA: LineObject, objB: LineObject, color = LineColors.YELLOW): RemovableLine | null => {
   if (previous) {
-    previous.isGarbage = true;
+    previous.remove();
   }
 
   if (!objA || !objB) {

@@ -36,7 +36,27 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
  * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these as `kind`; an entry with a
  * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
  */
-export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control', 'worker-protocol']);
+export const INTERNAL_PAIR_KINDS = Object.freeze([
+  'earth-shader',
+  'cloud',
+  'graphics-hook',
+  'pro-shared',
+  'pro-extends-oss',
+  'composition-root',
+  'store-owner',
+  'scene-reset',
+  'account-host',
+  'host-control',
+  'worker-protocol',
+]);
+
+/**
+ * Kind meanings. `composition-root`: host wiring a first-party feature installs (a sink, a slot, the app object), not a
+ * plugin reaching a store. `store-owner`: the first-party plugin that owns a host store or loader (watchlist, selection,
+ * shortcuts, tooltips, notification history, scenario window, the catalog loader) and reads or writes it directly.
+ * `scene-reset`: wholesale clears of the line and orbit overlays that act on every plugin.
+ */
+export const SCENE_RESET_SYMBOLS = Object.freeze(['clearAllLines', 'clearSelectOrbit', 'clearInViewOrbit', 'clearInViewOrbitColors']);
 
 /**
  * `host-control`: first-party debug, performance-counter and login-gate switches that change host behaviour for every plugin.
@@ -53,6 +73,20 @@ export const WORKER_PROTOCOL_SYMBOLS = Object.freeze(["AzRangeMsgCancel","AzRang
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
 export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'getAccountIdentity', 'setAccountIdentityReader', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
+
+/**
+ * Symbol to kind: each sensitive symbol may be listed only under the kinds named here, so a pair cannot hide a login-gate,
+ * account, host-control, worker-protocol or scene-reset symbol under a broader kind. A closed list per kind (host-control,
+ * worker-protocol, scene-reset) also limits what a row of that kind may name.
+ */
+export const SYMBOL_KINDS = Object.freeze({
+  ...Object.fromEntries(HOST_ONLY_SYMBOLS.map((x) => [x, ['account-host']])),
+  enforceLoginGatesAfterNextUpdate: ['host-control'],
+  ...Object.fromEntries(HOST_CONTROL_SYMBOLS.map((x) => [x, ['host-control']])),
+  ...Object.fromEntries(WORKER_PROTOCOL_SYMBOLS.map((x) => [x, ['worker-protocol']])),
+  ...Object.fromEntries(SCENE_RESET_SYMBOLS.map((x) => [x, ['scene-reset']])),
+  CatalogLoader: ['store-owner'],
+});
 
 /** Names from HOST_ONLY_SYMBOLS imported or re-exported from the public entry or a public subpath (anything but `/internal`). */
 export function findHostOnlyPublicImports(source) {
@@ -138,10 +172,16 @@ export function validateExceptions(config) {
       need(label, e);
       if (kind === 'firstParty' && !INTERNAL_PAIR_KINDS.includes(e.kind)) {
         problems.push(`${label} needs a "kind" from ${INTERNAL_PAIR_KINDS.join(', ')} (got ${JSON.stringify(e.kind ?? null)})`);
+      } else if (Array.isArray(e.symbols) && e.symbols.some((x) => SYMBOL_KINDS[x] && !SYMBOL_KINDS[x].includes(e.kind))) {
+        const bad = e.symbols.filter((x) => SYMBOL_KINDS[x] && !SYMBOL_KINDS[x].includes(e.kind));
+
+        problems.push(`${label}: ${bad.join(', ')} may be listed only under ${[...new Set(bad.flatMap((x) => SYMBOL_KINDS[x]))].join(' or ')}, not ${e.kind}`);
       } else if (e.kind === 'host-control' && Array.isArray(e.symbols) && e.symbols.some((x) => !HOST_CONTROL_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ')}`);
       } else if (e.kind === 'worker-protocol' && Array.isArray(e.symbols) && e.symbols.some((x) => !WORKER_PROTOCOL_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind worker-protocol covers only the worker protocol type names (WORKER_PROTOCOL_SYMBOLS)`);
+      } else if (e.kind === 'scene-reset' && Array.isArray(e.symbols) && e.symbols.some((x) => !SCENE_RESET_SYMBOLS.includes(x))) {
+        problems.push(`${label}: kind scene-reset covers only ${SCENE_RESET_SYMBOLS.join(', ')}`);
       } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
         problems.push(`${label}: kind pro-shared is only for files in the Pro shared folder`);
       }

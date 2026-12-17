@@ -232,7 +232,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('fails a listed internal pair that the file no longer imports', () => {
     const config = JSON.parse(exceptionsSrc);
 
-    config.internalImports.firstParty.push({ file: 'src/plugins/foo/foo.ts', kind: 'composition-root', symbols: ['setAccountApiKey'], reason: 'fixture' });
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/foo.ts', kind: 'composition-root', symbols: ['getLoadedPluginInstances'], reason: 'fixture' });
     writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
     const r = run();
 
@@ -263,7 +263,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-control, worker-protocol');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, store-owner, scene-reset, account-host, host-control, worker-protocol');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -273,6 +273,30 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
 
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(`src/plugins/foo/bad.ts:1 @keeptrack/plugin-api { ${name} } (host-only-public-import)`);
+  });
+
+  it.each([
+    ['setLoginGateBypass', 'graphics-hook', 'account-host'],
+    ['setAccountApiKey', 'composition-root', 'account-host'],
+    ['getAccountIdentity', 'store-owner', 'account-host'],
+    ['isProContentAllowed', 'graphics-hook', 'account-host'],
+    ['enforceLoginGatesAfterNextUpdate', 'composition-root', 'host-control'],
+    ['setDebugPickingOverlay', 'graphics-hook', 'host-control'],
+    ['resetFrameTimeHistory', 'composition-root', 'host-control'],
+    ['BpSatData', 'graphics-hook', 'worker-protocol'],
+    ['clearAllLines', 'composition-root', 'scene-reset'],
+    ['CatalogLoader', 'composition-root', 'store-owner'],
+  ])('fails a planted pair that lists the sensitive symbol %s under %s', (symbol, kind, home) => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind, symbols: [symbol], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', `import { ${symbol} } from '@keeptrack/plugin-api/internal';\n`);
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${symbol} may be listed only under `);
+    expect(r.stderr).toContain(home);
   });
 
   it('fails a planted host-control pair that names a symbol outside the closed list', () => {
@@ -328,7 +352,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-control', 'worker-protocol'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'store-owner', 'scene-reset', 'account-host', 'host-control', 'worker-protocol'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

@@ -20,6 +20,11 @@
  * @packageDocumentation
  */
 
+/**
+ * The catalog loader: replaces the catalog for every plugin, so only the first-party plugins that own a catalog source
+ * (import, browse, historic, scenario restore) reach it. Kind `store-owner`.
+ */
+export { CatalogLoader } from '@app/app/data/catalog-loader';
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
@@ -214,6 +219,8 @@ export {
   stripLateOptionalScenery,
   suspendOptionalScenery,
 } from './internal-commands';
-export { getFirstPartyPlugin, getLoadedPluginInstances } from './plugins';
+export { getLoadedPluginInstances } from './plugins';
+/** Scene resets that act on every plugin's overlays (kind `scene-reset`). */
+export { clearAllLines, clearInViewOrbit, clearInViewOrbitColors, clearSelectOrbit } from './scene-reset';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
 export { getHostRenderer, registerDotsShaderProvider } from './services-runtime';

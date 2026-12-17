@@ -7,7 +7,10 @@ import { resolve } from 'node:path';
  * exists must be listed here with the reason it is safe (an instance the caller owns, or the caller's own data). A new one
  * fails this test, so it gets a decision before it ships. Entries marked NOT scoped are known gaps, not approvals.
  */
-const ADMIN_NAME = /^(clear|reset|restore|destroy|dispose|removeAll|setAll|unregisterAll|wipe|purge|flush)/u;
+const ADMIN_NAME = /^(clear|reset|restore|destroy|dispose|removeAll|setAll|unregisterAll|wipe|purge|flush|reload|mergeAndReload)/u;
+
+/** Handle fields that change the drawing of a line: on a public handle they must be read-only (the handle has `remove()`). */
+const HANDLE_FIELD = /^\S+ (\w*Line|Line)\.(isGarbage|referenceFrame|isCameraAnchored) ::/u;
 
 const ALLOWED: Record<string, string> = {
   'AccountSyncProvider.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
@@ -16,6 +19,7 @@ const ALLOWED: Record<string, string> = {
   'ChipList.clear': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
   'ChipList.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'ColorPick.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
+  'ColorSchemeService.reloadColors': 'Recolours the host buffers for the scheme in force; it drops no state of any plugin.',
   'ColorScheme.resetObjectTypeFlags': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
   'Disposable.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'DisposableStore.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
@@ -25,14 +29,10 @@ const ALLOWED: Record<string, string> = {
   'GroupedPicker.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'IScenarioCapable.restoreScenario': "Restore half of a plugin's own capture/restore pair, called by the host with that plugin's state.",
   'KeepTrackPlugin.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
-  'LineService.clear': "NOT scoped: removes every drawn line, including other plugins' lines. Kept for the draw-lines and planets-menu features; narrowing it is open work.",
   'MainViewCapture.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'MainViewCapture.restoreCanvasSize': 'Restores the canvas size this capture itself changed.',
   'MissilesCapability.restoreMissiles': "Restore half of a plugin's own capture/restore pair, called by the host with that plugin's state.",
   'OrbitPreview.clear': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
-  'OrbitService.clearInViewOrbit': 'NOT scoped: clears the host selection orbits, which no plugin owns. Open work: a plugin-owned handle.',
-  'OrbitService.clearInViewOrbitColors': 'NOT scoped: clears the host selection orbits, which no plugin owns. Open work: a plugin-owned handle.',
-  'OrbitService.clearSelectOrbit': 'NOT scoped: clears the host selection orbits, which no plugin owns. Open work: a plugin-owned handle.',
   'PluginEventMap.resetSensor': 'Event name in the event map, not a command; raising it is checked by the event gate.',
   'PluginScope.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'PluginStorage.clear': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
@@ -65,6 +65,20 @@ describe('admin members on public classes and views', () => {
     const unlisted = adminMembers().filter((k) => !(k in ALLOWED));
 
     expect(unlisted).toEqual([]);
+  });
+
+  it('has no writable line-handle field and no global clear or catalog reload on the public surface', () => {
+    const lines = readFileSync(SNAPSHOT, 'utf8').split('\n');
+    const handleFields = lines.filter((l) => HANDLE_FIELD.test(l) && !/:: readonly /u.test(l) && !/\bReadonly\b/u.test(l));
+
+    expect(handleFields).toEqual([]);
+    expect(lines.filter((l) => /\b(LineService\.clear|OrbitService\.clear\w*|CatalogLoader)\b/u.test(l))).toEqual([]);
+  });
+
+  it('the handle-field pattern is not vacuous', () => {
+    expect(HANDLE_FIELD.test('@keeptrack/plugin-api/rendering Line.isGarbage :: boolean')).toBe(true);
+    expect(HANDLE_FIELD.test('@keeptrack/plugin-api/rendering RefToRefLine.referenceFrame :: "TEME"')).toBe(true);
+    expect(ADMIN_NAME.test('reloadCatalog')).toBe(true);
   });
 
   it('keeps no allow-list entry for a member that no longer exists', () => {

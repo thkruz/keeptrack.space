@@ -24,6 +24,7 @@ export const position = dots.getCurrentPosition(0);
 orbits.updateOrbitBuffer(0);
 orbits.drawOrbitsSettingChanged();
 orbits.setSelectOrbit(0);
+// @ts-expect-error -- clearing the host orbit overlays is not a public command
 orbits.clearSelectOrbit();
 
 // @ts-expect-error -- the service types do not replace the buffers

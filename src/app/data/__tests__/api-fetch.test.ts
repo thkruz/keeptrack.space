@@ -97,6 +97,14 @@ describe('apiFetch', () => {
       expect(errorManagerInstance.warnToast).toHaveBeenCalledWith('API key required. Get a free key at keeptrack.space and add it to settings/data-settings.ts');
     });
 
+    it('should not show toast when the caller reports the 401 itself', async () => {
+      mockFetch.mockResolvedValueOnce({ status: 401, ok: false } as Response);
+
+      await apiFetch('https://api.keeptrack.space/v4/notices', undefined, { warnOnUnauthorized: false });
+
+      expect(errorManagerInstance.warnToast).not.toHaveBeenCalled();
+    });
+
     it('should not show toast on second 401', async () => {
       mockFetch.mockResolvedValue({ status: 401, ok: false } as Response);
 

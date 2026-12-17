@@ -52,13 +52,14 @@ const fetchWithKey_ = (input: RequestInfo | URL, init: RequestInit | undefined, 
  * Wrapper around fetch() that injects the API key header for
  * requests to api.keeptrack.space when an apiKey is configured.
  *
- * Shows a one-time warning toast if the API responds with 401.
+ * Shows a one-time warning toast if the API responds with 401, unless the caller reports a rejected key in its own
+ * panel and passes `warnOnUnauthorized: false`.
  */
-export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit, options?: { warnOnUnauthorized?: boolean }): Promise<Response> => {
   const url = resolveUrl(input);
   const response = await fetchWithKey_(input, init, url);
 
-  if (!hasShown401Warning_ && response.status === 401 && isKeepTrackApiUrl(url)) {
+  if (options?.warnOnUnauthorized !== false && !hasShown401Warning_ && response.status === 401 && isKeepTrackApiUrl(url)) {
     hasShown401Warning_ = true;
     errorManagerInstance.warnToast(t7e('errorMsgs.apiKeyRequired'));
   }

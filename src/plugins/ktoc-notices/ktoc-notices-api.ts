@@ -125,7 +125,7 @@ export const fetchKtocNotices = async (query: KtocNoticeQuery = {}, signal?: Abo
   let response: Response;
 
   try {
-    response = await apiFetch(buildKtocNoticesUrl(query), { method: 'GET', headers: { Accept: 'application/json' }, signal });
+    response = await apiFetch(buildKtocNoticesUrl(query), { method: 'GET', headers: { Accept: 'application/json' }, signal }, { warnOnUnauthorized: false });
   } catch {
     return { ok: false, failure: 'network' };
   }

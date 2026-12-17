@@ -47,6 +47,10 @@ installs anyway with a warning. A missing range only warns.
 Browser globals (`window.keepTrackApi`, `window.settingsManager`, `window.KeepTrack` and anything else the app puts
 on `window` or `globalThis`) are not part of the plugin API. They can change or disappear in any release.
 
+`window.keepTrack` and `window.settingsManager` stay in production builds for the app's own tooling and for console
+debugging. They carry no stability promise and may change in any release. Plugins must not use them, and the
+repository's gate (`scripts/check-plugin-api-boundary.mjs`) rejects plugin code that does.
+
 Two checks enforce the version rules for the stable entry points:
 
 - `scripts/plugin/__tests__/public-api-contract.test.ts` records every export name and kind.

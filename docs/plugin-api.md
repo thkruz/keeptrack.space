@@ -592,6 +592,7 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `colorSchemeChanged` hands listeners a frozen `{ id, name }`; `scenarioBoundsChanged` and `scenarioUpdated` carry no payload (read the scenario through `ScenarioView`).
 - Per-frame exceptions: payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`, `orbitPathUpdated`, `screenshotComposite`'s canvas context) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
 - Plugin code must not read `window.keepTrack`, `globalThis.keepTrack` or `window.settingsManager` (also through `self`, `top`, `parent`, bracket access or a cast). `scripts/check-plugin-api-boundary.mjs` and the community plugin scanner fail on it.
+- `window.keepTrack` and `window.settingsManager` stay in production builds. They exist for the app's own tooling and for console debugging. They are unsupported and outside the plugin API: no stability promise, and they may change or disappear in any release. Plugins must not use them; the repository's boundary gate rejects plugin code that does.
 - A community plugin whose `pluginApi` range has a different major than `PLUGIN_API_VERSION` is not loaded; the console and a notice name it.
 
 ## Reaching another plugin: capabilities

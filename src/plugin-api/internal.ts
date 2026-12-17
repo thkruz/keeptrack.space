@@ -103,8 +103,9 @@ export { KeepTrackApi } from '@app/keepTrackApi';
 export { currentKeepTrack } from '@app/keeptrack-instance';
 /**
  * Message protocols of the host web workers (azimuth-range heatmap, best pass, close objects, debris screening, field-of-view
- * prediction), types only. The worker scripts import these modules; they are not a public contract. Exact pairs of kind
- * `worker-protocol` in the exceptions file list the first-party plugins that drive those workers.
+ * prediction), types only. The worker scripts import these modules; they are not a public contract. The boundary checker
+ * lets first-party plugin source import exactly these names as types (`import type`, or a per-name `type` modifier) with no
+ * row in the exceptions file; its closed name list is generated from the type exports below. A value import fails.
  */
 export type {
   AzRangeMsgCancel,
@@ -225,7 +226,5 @@ export {
   suspendOptionalScenery,
 } from './internal-commands';
 export { getLoadedPluginInstances } from './plugins';
-/** Scene resets that act on every plugin's overlays (kind `scene-reset`). */
-export { clearAllLines, clearInViewOrbit, clearInViewOrbitColors, clearSelectOrbit } from './scene-reset';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
 export { getHostRenderer, registerDotsShaderProvider } from './services-runtime';

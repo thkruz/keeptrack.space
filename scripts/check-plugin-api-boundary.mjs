@@ -20,6 +20,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path/posix';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript-api';
 
 const ROOTS = ['src/plugins', 'src/plugins-pro'];
 const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
@@ -44,21 +45,19 @@ export const INTERNAL_PAIR_KINDS = Object.freeze([
   'pro-extends-oss',
   'composition-root',
   'store-owner',
-  'scene-reset',
   'account-host',
   'host-control',
-  'worker-protocol',
 ]);
 
 /**
  * Kind meanings. `composition-root`: host wiring a first-party feature installs (a sink, a slot, the app object), not a
  * plugin reaching a store. `store-owner`: the first-party plugin that owns a host store or loader (watchlist, selection,
  * shortcuts, tooltips, notification history, scenario window, the catalog loader) and reads or writes it directly.
- * `scene-reset`: wholesale clears of the line and orbit overlays that act on every plugin.
  * `store-owner` takes only STORE_OWNER_SYMBOLS: the host stores and loaders a first-party plugin owns, not plugin-to-plugin reach.
  */
 export const STORE_OWNER_SYMBOLS = Object.freeze([
   'CatalogLoader',
+  'HostEventBus',
   'NotificationHistoryStore',
   'PersistenceManager',
   'SatSelection',
@@ -67,10 +66,7 @@ export const STORE_OWNER_SYMBOLS = Object.freeze([
   'SimulationCleaners',
   'Tooltips',
   'WatchlistStore',
-  'HostEventBus',
 ]);
-
-export const SCENE_RESET_SYMBOLS = Object.freeze(['clearAllLines', 'clearSelectOrbit', 'clearInViewOrbit', 'clearInViewOrbitColors']);
 
 /**
  * `host-control`: first-party debug, performance-counter, login-gate and persistence-purge switches that change host behaviour for every plugin.
@@ -79,27 +75,45 @@ export const SCENE_RESET_SYMBOLS = Object.freeze(['clearAllLines', 'clearSelectO
 export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate', 'PersistenceManager']);
 
 /**
- * `worker-protocol`: the type-only import of the message protocol of a host web worker by the first-party plugin that drives
- * that worker. A closed name list, enforced as type-only: a value import of one of these names under this kind fails. The
- * protocol modules stay beside the host workers that import them, so the names are exported from `/internal` as types only.
+ * Worker message-protocol rule (a rule, not rows): a first-party plugin may import the TYPE-ONLY message protocol of a host
+ * web worker from `/internal` without a row. The closed name list is generated from `src/plugin-api/internal.ts`: every name
+ * it re-exports with `export type { ... } from '@app/webworker/<worker>-messages'`. A value import (no `type` keyword, read from
+ * the TypeScript syntax tree) of one of these names still fails, and community plugin source never gets the rule.
  */
-export const WORKER_PROTOCOL_SYMBOLS = Object.freeze(["AzRangeMsgCancel","AzRangeMsgStart","AzRangeMsgType","AzRangeOutError","AzRangeOutMsgType","AzRangeOutPartial","AzRangeOutResult","AzRangeTleEntry","AzRangeWorkerInMsg","AzRangeWorkerOutMsg","BpMsgCancel","BpMsgStart","BpOutChunk","BpOutComplete","BpOutError","BpOutProgress","BpSatData","BpWorkerInMsg","BpWorkerMsgType","BpWorkerOutMsg","BpWorkerOutMsgType","CoMsgCancel","CoMsgStartSearch","CoOutComplete","CoOutError","CoOutTcaChunk","CoOutVerified","CoResultRow","CoSatelliteData","CoSearchParams","CoTcaUpdate","CoWorkerInMsg","CoWorkerMsgType","CoWorkerOutMsg","CoWorkerOutMsgType","DsMsgCancel","DsMsgStartScreening","DsOutChunk","DsOutComplete","DsOutError","DsOutProgress","DsResultRow","DsSatelliteData","DsSecondaryData","DsWorkerInMsg","DsWorkerMsgType","DsWorkerOutMsg","DsWorkerOutMsgType","FovPredCancelMsg","FovPredInitMsg","FovPredInMsg","FovPredMsgType","FovPredOutMsg","FovPredOutMsgType","FovPredOutProgressMsg","FovPredOutSweepMsg","FovPredTimeMsg"]);
+export function workerProtocolSymbolsFrom(internalSource) {
+  const sf = ts.createSourceFile('internal.ts', internalSource, ts.ScriptTarget.Latest, true);
+  const names = [];
+
+  for (const st of sf.statements) {
+    const spec = ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) ? st.moduleSpecifier.text : '';
+
+    if (st.isTypeOnly && /^@app\/webworker\/[\w-]+-messages$/u.test(spec) && st.exportClause && ts.isNamedExports(st.exportClause)) {
+      for (const el of st.exportClause.elements) {
+        names.push(el.name.text);
+      }
+    }
+  }
+
+  return names.sort();
+}
+
+export const WORKER_PROTOCOL_SYMBOLS = Object.freeze(
+  workerProtocolSymbolsFrom(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url).replaceAll('\\', '/')), '../src/plugin-api/internal.ts'), 'utf8')),
+);
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
 export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'getAccountIdentity', 'setAccountIdentityReader', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
 
 /**
  * Symbol to kind: each sensitive symbol may be listed only under the kinds named here, so a pair cannot hide a login-gate,
- * account, host-control, worker-protocol or scene-reset symbol under a broader kind. A closed list per kind (host-control,
- * worker-protocol, scene-reset, store-owner) also limits what a row of that kind may name.
+ * account, host-control symbol under a broader kind. A closed list per kind (host-control,
+ * store-owner) also limits what a row of that kind may name. Worker protocol type names are a rule, not a kind (see below).
  */
 export const SYMBOL_KINDS = Object.freeze({
   ...Object.fromEntries(HOST_ONLY_SYMBOLS.map((x) => [x, ['account-host']])),
   enforceLoginGatesAfterNextUpdate: ['host-control'],
   // PersistenceManager is also a store-owner and account-host symbol, so it is closed by kind list only, not by symbol
   ...Object.fromEntries(HOST_CONTROL_SYMBOLS.filter((x) => x !== 'PersistenceManager').map((x) => [x, ['host-control']])),
-  ...Object.fromEntries(WORKER_PROTOCOL_SYMBOLS.map((x) => [x, ['worker-protocol']])),
-  ...Object.fromEntries(SCENE_RESET_SYMBOLS.map((x) => [x, ['scene-reset']])),
   CatalogLoader: ['store-owner'],
 });
 
@@ -193,10 +207,8 @@ export function validateExceptions(config) {
         problems.push(`${label}: ${bad.join(', ')} may be listed only under ${[...new Set(bad.flatMap((x) => SYMBOL_KINDS[x]))].join(' or ')}, not ${e.kind}`);
       } else if (e.kind === 'host-control' && Array.isArray(e.symbols) && e.symbols.some((x) => !HOST_CONTROL_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ')}`);
-      } else if (e.kind === 'worker-protocol' && Array.isArray(e.symbols) && e.symbols.some((x) => !WORKER_PROTOCOL_SYMBOLS.includes(x))) {
-        problems.push(`${label}: kind worker-protocol covers only the worker protocol type names (WORKER_PROTOCOL_SYMBOLS)`);
-      } else if (e.kind === 'scene-reset' && Array.isArray(e.symbols) && e.symbols.some((x) => !SCENE_RESET_SYMBOLS.includes(x))) {
-        problems.push(`${label}: kind scene-reset covers only ${SCENE_RESET_SYMBOLS.join(', ')}`);
+      } else if (Array.isArray(e.symbols) && e.symbols.some((x) => WORKER_PROTOCOL_SYMBOLS.includes(x))) {
+        problems.push(`${label}: ${e.symbols.filter((x) => WORKER_PROTOCOL_SYMBOLS.includes(x)).join(', ')} is a worker protocol type: a type-only import needs no row, a value import is never allowed`);
       } else if (e.kind === 'store-owner' && Array.isArray(e.symbols) && e.symbols.some((x) => !STORE_OWNER_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind store-owner covers only ${STORE_OWNER_SYMBOLS.join(', ')}`);
       } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
@@ -267,45 +279,70 @@ export function internalAllowList(config) {
  * or `export *` yields the symbol '*'; a default import yields 'default'. Type-only imports count.
  */
 export function extractInternalImports(source) {
-  const blanked = source
-    .replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' '))
-    .replace(/^\s*\/\/.*$/gmu, '');
+  const sf = ts.createSourceFile('plugin.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const out = [];
-  const lineOf = (idx) => blanked.slice(0, idx).split('\n').length;
-  const staticRe = /\b(?:import|export)\s+(type\s+)?([^;'"]*?)\s*\bfrom\s*['"]@keeptrack\/plugin-api\/internal['"]/gu;
+  const lineOf = (node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+  const isInternal = (node) => node && ts.isStringLiteralLike(node) && node.text === INTERNAL_SPEC;
 
-  for (const m of blanked.matchAll(staticRe)) {
-    const clause = m[2].trim();
-    const symbols = [];
-    const valueSymbols = [];
-    const braces = /\{([^}]*)\}/u.exec(clause);
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && isInternal(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      const symbols = [];
+      const valueSymbols = [];
+      const typeOnly = Boolean(clause?.isTypeOnly);
 
-    if (braces) {
-      for (const part of braces[1].split(',')) {
-        const name = part.trim().replace(/^type\s+/u, '').split(/\s+as\s+/u)[0].trim();
+      if (clause?.name) {
+        symbols.push('default');
+        if (!typeOnly) {
+          valueSymbols.push('default');
+        }
+      }
+      if (clause?.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
+        symbols.push('*');
+        if (!typeOnly) {
+          valueSymbols.push('*');
+        }
+      } else if (clause?.namedBindings) {
+        for (const el of clause.namedBindings.elements) {
+          const name = (el.propertyName ?? el.name).text;
 
-        if (name) {
           symbols.push(name);
-          if (!m[1] && !/^type\s/u.test(part.trim())) {
+          if (!typeOnly && !el.isTypeOnly) {
             valueSymbols.push(name);
           }
         }
       }
-    }
-    const outside = clause.replace(/\{[^}]*\}/u, '').replace(/,/gu, ' ').trim();
+      out.push({ line: lineOf(node.moduleSpecifier), symbols, valueSymbols });
+    } else if (ts.isExportDeclaration(node) && isInternal(node.moduleSpecifier)) {
+      const symbols = [];
+      const valueSymbols = [];
 
-    if (/\*/u.test(outside)) {
-      symbols.push('*');
-      valueSymbols.push('*');
-    } else if (outside !== '') {
-      symbols.push('default');
-      valueSymbols.push('default');
+      if (!node.exportClause || ts.isNamespaceExport(node.exportClause)) {
+        symbols.push('*');
+        valueSymbols.push('*');
+      } else {
+        for (const el of node.exportClause.elements) {
+          const name = (el.propertyName ?? el.name).text;
+
+          symbols.push(name);
+          if (!node.isTypeOnly && !el.isTypeOnly) {
+            valueSymbols.push(name);
+          }
+        }
+      }
+      out.push({ line: lineOf(node.moduleSpecifier), symbols, valueSymbols });
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && isInternal(node.arguments[0])) {
+      out.push({ line: lineOf(node), symbols: ['*'], valueSymbols: ['*'] });
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && isInternal(node.argument.literal)) {
+      out.push({ line: lineOf(node), symbols: ['*'], valueSymbols: ['*'] });
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && isInternal(node.moduleReference.expression)) {
+      out.push({ line: lineOf(node), symbols: ['*'], valueSymbols: ['*'] });
     }
-    out.push({ line: lineOf(m.index + m[0].length - 1), symbols, valueSymbols });
-  }
-  for (const m of blanked.matchAll(/\bimport\s*\(\s*['"]@keeptrack\/plugin-api\/internal['"]/gu)) {
-    out.push({ line: lineOf(m.index), symbols: ['*'], valueSymbols: ['*'] });
-  }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sf);
+  out.sort((x, y) => x.line - y.line);
 
   return out;
 }
@@ -319,10 +356,13 @@ export function checkInternalUses(file, uses, allow) {
 
   for (const { line, symbols, valueSymbols = [] } of uses) {
     for (const sym of symbols) {
-      if (community || !listed.has(sym)) {
+      if (!community && WORKER_PROTOCOL_SYMBOLS.includes(sym) && !listed.has(sym)) {
+        // The worker-protocol rule: a first-party type-only import of a protocol name needs no row; a value import fails.
+        if (valueSymbols.includes(sym)) {
+          violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'worker-protocol-value-import' });
+        }
+      } else if (community || !listed.has(sym)) {
         violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'internal-not-listed' });
-      } else if (listed.get(sym) === 'worker-protocol' && valueSymbols.includes(sym)) {
-        violations.push({ file, line, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'worker-protocol-value-import' });
       }
     }
   }

@@ -15,6 +15,7 @@ import {
   loadExceptions,
   validateExceptions,
   WORKER_PROTOCOL_SYMBOLS,
+  workerProtocolSymbolsFrom,
 } from '../check-plugin-api-boundary.mjs';
 
 const ex = loadExceptions(JSON.parse(readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8')));
@@ -262,7 +263,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, store-owner, scene-reset, account-host, host-control, worker-protocol');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, store-owner, account-host, host-control');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -282,8 +283,6 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     ['enforceLoginGatesAfterNextUpdate', 'composition-root', 'host-control'],
     ['setDebugPickingOverlay', 'graphics-hook', 'host-control'],
     ['resetFrameTimeHistory', 'composition-root', 'host-control'],
-    ['BpSatData', 'graphics-hook', 'worker-protocol'],
-    ['clearAllLines', 'composition-root', 'scene-reset'],
     ['CatalogLoader', 'composition-root', 'store-owner'],
   ])('fails a planted pair that lists the sensitive symbol %s under %s', (symbol, kind, home) => {
     const config = JSON.parse(exceptionsSrc);
@@ -322,11 +321,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain('kind store-owner covers only CatalogLoader');
   });
 
-  it('fails a planted value import under worker-protocol and accepts the type-only form', () => {
-    const config = JSON.parse(exceptionsSrc);
-
-    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['BpSatData', 'BpWorkerMsgType'], reason: 'planted' });
-    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+  it('allows a first-party type-only import of worker protocol names with no row, and fails a value import', () => {
     writeFixture('src/plugins/foo/driver.ts', "import { BpWorkerMsgType, type BpSatData } from '@keeptrack/plugin-api/internal';\nexport const x = BpWorkerMsgType;\n");
     const r = run();
 
@@ -335,18 +330,44 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).not.toContain('{ BpSatData }');
     writeFixture('src/plugins/foo/driver.ts', "import type { BpSatData, BpWorkerMsgType } from '@keeptrack/plugin-api/internal';\nexport type X = [BpSatData, BpWorkerMsgType];\n");
     expect(run().status).toBe(0);
+    writeFixture('src/plugins/foo/driver.ts', "import { type BpSatData } from '@keeptrack/plugin-api/internal';\nexport type X = BpSatData;\n");
+    expect(run().status).toBe(0);
+    writeFixture('src/plugins/foo/driver.ts', "export { BpSatData } from '@keeptrack/plugin-api/internal';\n");
+    expect(run().status).toBe(1);
+    writeFixture('src/plugins/foo/driver.ts', "export type { BpSatData } from '@keeptrack/plugin-api/internal';\n");
+    expect(run().status).toBe(0);
   });
 
-  it('fails a planted worker-protocol pair that names a symbol outside the protocol type names', () => {
+  it('reads type-only from the syntax tree: a type keyword inside a comment or string does not make an import type-only', () => {
+    const src = "import { BpSatData } from '@keeptrack/plugin-api/internal'; // import type { BpSatData }\nconst s = \"import type { BpSatData } from '@keeptrack/plugin-api/internal'\";\n";
+
+    expect(extractInternalImports(src)).toEqual([{ line: 1, symbols: ['BpSatData'], valueSymbols: ['BpSatData'] }]);
+    expect(extractInternalImports("import type { BpSatData } from '@keeptrack/plugin-api/internal';")[0].valueSymbols).toEqual([]);
+    expect(extractInternalImports("import { type BpSatData, reinitEarth } from '@keeptrack/plugin-api/internal';")[0].valueSymbols).toEqual(['reinitEarth']);
+  });
+
+  it('never gives community plugin source the worker protocol rule', () => {
+    const uses = [{ line: 1, symbols: ['BpSatData'], valueSymbols: [] as string[] }];
+
+    expect(checkInternalUses('src/plugins-external/x/x.ts', uses, new Map())).toHaveLength(1);
+    expect(checkInternalUses('src/plugins/x/x.ts', uses, new Map())).toHaveLength(0);
+  });
+
+  it('fails a planted row that names a worker protocol type: the rule covers it', () => {
     const config = JSON.parse(exceptionsSrc);
 
-    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'worker-protocol', symbols: ['reinitEarth'], reason: 'planted' });
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/driver.ts', kind: 'graphics-hook', symbols: ['BpSatData'], reason: 'planted' });
     writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
-    writeFixture('src/plugins/foo/driver.ts', "import type { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    writeFixture('src/plugins/foo/driver.ts', "import type { BpSatData } from '@keeptrack/plugin-api/internal';\n");
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('kind worker-protocol covers only the worker protocol type names');
+    expect(r.stderr).toContain('is a worker protocol type');
+  });
+
+  it('derives the closed protocol name list from the type-only exports of /internal', () => {
+    expect(WORKER_PROTOCOL_SYMBOLS.length).toBeGreaterThan(40);
+    expect(workerProtocolSymbolsFrom("export type { A, B as C } from '@app/webworker/x-messages';\nexport { D } from '@app/webworker/x-messages';\nexport type { E } from '@app/other';\n")).toEqual(['A', 'C']);
   });
 
   it('exports the worker protocol names from /internal as types only and not from /analysis', () => {
@@ -369,7 +390,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'store-owner', 'scene-reset', 'account-host', 'host-control', 'worker-protocol'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'store-owner', 'account-host', 'host-control'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

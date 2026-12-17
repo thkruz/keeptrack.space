@@ -167,7 +167,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       this.refreshSideMenuData_();
     }
 
-    if (!this.lastlooksArray_) {
+    // An empty result (satellite never visible) has nothing to export; a header-only workbook would mislead.
+    if (!this.lastlooksArray_ || this.lastlooksArray_.length === 0) {
       errorManagerInstance.warn(l('msgs.noLookAnglesToDownload'));
 
       return;

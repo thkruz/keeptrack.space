@@ -236,6 +236,16 @@ describe('LookAnglesPlugin look-angle computation', () => {
     expect(saveXlsx).not.toHaveBeenCalled();
   });
 
+  it('downloadIconCb exports nothing when the result is empty (satellite never visible)', () => {
+    p().lastlooksArray_ = [];
+    const refresh = vi.spyOn(plugin as unknown as { refreshSideMenuData_: () => void }, 'refreshSideMenuData_').mockImplementation(() => undefined);
+
+    plugin.downloadIconCb();
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(saveXlsx).not.toHaveBeenCalled();
+  });
+
   it('downloadIconCb builds and exports the cached look angles', () => {
     const looks: (TearrData & { type: TearrType })[] = [
       { time: '2022-01-01T00:00:00.000Z', az: 100 as Degrees, el: 10 as Degrees, rng: 500 as Kilometers, objName: 'COD', type: TearrType.RISE },

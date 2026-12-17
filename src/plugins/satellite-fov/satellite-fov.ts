@@ -328,6 +328,34 @@ export class SatelliteFov extends KeepTrackPlugin {
 
     this.bindEarthCenterListeners_();
     this.bindSatToSatListeners_();
+    this.bindConeListClicks_();
+  }
+
+  /**
+   * One delegated click listener per cone list, bound once. The rows are rewritten by setInnerHtml, which defers the
+   * DOM write, so listeners bound to the icons right after the call would miss the new icons (and stack on rows the
+   * write left unchanged).
+   */
+  private bindConeListClicks_(): void {
+    const earthCenterList = getEl('sat-fov-active-cones', true);
+    const satToSatList = getEl('sat-fov-s2s-active-cones', true);
+
+    if (earthCenterList) {
+      this.scope_.listen(
+        earthCenterList,
+        'click',
+        // A targetId of -1 matches the earth-center cone exactly, so a satellite with
+        // both an earth-center and a sat-to-sat cone never loses the wrong one
+        SatelliteFov.coneListClickHandler_('.remove-sensor', '.active-cone-sensor', (id) => removeFovMesh('cone', { sourceId: id, targetId: -1 }))
+      );
+    }
+    if (satToSatList) {
+      this.scope_.listen(
+        satToSatList,
+        'click',
+        SatelliteFov.coneListClickHandler_('.remove-s2s-sensor', '.active-s2s-cone-sensor', (id, targetId) => removeFovMesh('cone', { sourceId: id, targetId }))
+      );
+    }
   }
 
   private bindEarthCenterListeners_(): void {
@@ -627,14 +655,6 @@ export class SatelliteFov extends KeepTrackPlugin {
         .map((mesh) => SatelliteFov.renderEarthCenterConeRow_(mesh))
         .join('')
     );
-
-    SatelliteFov.bindConeListEvents_(
-      '#sat-fov-earth-center-tab .remove-sensor',
-      '#sat-fov-earth-center-tab .active-cone-sensor',
-      // A targetId of -1 matches the earth-center cone exactly, so a satellite with
-      // both an earth-center and a sat-to-sat cone never loses the wrong one
-      (id) => removeFovMesh('cone', { sourceId: id, targetId: -1 })
-    );
   }
 
   private updateSatToSatConesList_() {
@@ -652,10 +672,6 @@ export class SatelliteFov extends KeepTrackPlugin {
         .sort((a, b) => a.sourceId - b.sourceId)
         .map((mesh) => SatelliteFov.renderSatToSatConeRow_(mesh))
         .join('')
-    );
-
-    SatelliteFov.bindConeListEvents_('#sat-fov-s2s-tab .remove-s2s-sensor', '#sat-fov-s2s-tab .active-s2s-cone-sensor', (id, targetId) =>
-      removeFovMesh('cone', { sourceId: id, targetId })
     );
   }
 
@@ -713,35 +729,40 @@ export class SatelliteFov extends KeepTrackPlugin {
     `;
   }
 
-  private static bindConeListEvents_(removeSelector: string, coneSelector: string, removeFn: (id: number, targetId: number) => void) {
-    document.querySelectorAll(removeSelector).forEach((icon) => {
-      icon.addEventListener('click', (e) => {
-        const el = e.target as HTMLElement;
-        const id = parseInt(el.dataset.id ?? '-1', 10);
-        const targetId = parseInt(el.dataset.targetId ?? '-1', 10);
+  /**
+   * Click handler for a cone list container: a click on a remove icon removes that row's cone, a click elsewhere in a
+   * row selects its satellite. Every icon is rendered from a scene FOV mesh, so it always carries the cone's source id
+   * (an object id, 0 or more); an element without one is not a cone row and is ignored.
+   */
+  private static coneListClickHandler_(removeSelector: string, coneSelector: string, removeFn: (id: number, targetId: number) => void): (e: MouseEvent) => void {
+    return (e: MouseEvent): void => {
+      const target = e.target as HTMLElement | null;
+      const icon = target?.closest<HTMLElement>(removeSelector);
 
-        // An icon without a source id names no cone (removeFovMesh rejects ids below 0).
+      if (icon) {
+        const id = parseInt(icon.dataset.id ?? '', 10);
+        const targetId = parseInt(icon.dataset.targetId ?? '-1', 10);
+
         if (isNaN(id) || id < 0) {
           return;
         }
 
-        removeFn(id, targetId);
+        removeFn(id, isNaN(targetId) ? -1 : targetId);
         keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-      });
-    });
 
-    document.querySelectorAll(coneSelector).forEach((cone) => {
-      cone.addEventListener('click', (e) => {
-        // closest() so a click on any nested element (badge, label span) resolves to the row's satellite.
-        const id = parseInt(((e.target as HTMLElement).closest('[data-id]') as HTMLElement | null)?.dataset.id ?? '', 10);
+        return;
+      }
 
-        // id 0 is a valid object id, so check the parse explicitly instead of truthiness
-        if (isNaN(id) || id < 0) {
-          return;
-        }
+      // closest() so a click on any nested element (badge, label span) resolves to the row's satellite.
+      const row = target?.closest<HTMLElement>(coneSelector);
+      const id = parseInt(row?.dataset.id ?? '', 10);
 
-        SatSelection.getInstance().select(id);
-      });
-    });
+      // id 0 is a valid object id, so check the parse explicitly instead of truthiness
+      if (isNaN(id) || id < 0) {
+        return;
+      }
+
+      SatSelection.getInstance().select(id);
+    };
   }
 }

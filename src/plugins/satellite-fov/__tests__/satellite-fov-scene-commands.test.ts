@@ -173,6 +173,53 @@ describe('SatelliteFov through the scene FOV commands', () => {
     });
   });
 
+  describe('remove icons in the cone lists', () => {
+    const flush = () => vi.advanceTimersByTimeAsync(1);
+    const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    it('a freshly written earth-centre remove icon works at once, after the deferred list write', async () => {
+      setFovCone(defaultSat.id);
+      setFovCone(2);
+      p().updateEarthCenterConesList_();
+      await flush();
+
+      const icons = getEl('sat-fov-active-cones')!.querySelectorAll('.remove-sensor');
+
+      expect(icons).toHaveLength(2);
+      click(icons[1]);
+
+      expect(cones()).toEqual([`${defaultSat.id}->-1`]);
+    });
+
+    it('a freshly written sat-to-sat remove icon removes only that cone', async () => {
+      setFovCone(defaultSat.id);
+      setFovCone(defaultSat.id, { fieldOfView: 3, targetId: 1 });
+      p().updateSatToSatConesList_();
+      await flush();
+
+      click(getEl('sat-fov-s2s-active-cones')!.querySelector('.remove-s2s-sensor')!);
+
+      expect(cones()).toEqual([`${defaultSat.id}->-1`]);
+    });
+
+    it('one click removes one cone however often the unchanged list was rewritten', async () => {
+      setFovCone(defaultSat.id);
+      setFovCone(2);
+      p().updateEarthCenterConesList_();
+      await flush();
+      p().updateEarthCenterConesList_();
+      await flush();
+      const removed: number[] = [];
+      const host = getEl('sat-fov-active-cones')!;
+
+      host.addEventListener('click', () => removed.push(listFovMeshes('cone').length));
+      click(host.querySelectorAll('.remove-sensor')[0]);
+
+      expect(cones()).toEqual(['2->-1']);
+      expect(removed).toEqual([1]);
+    });
+  });
+
   describe('renderSatToSatConeRow_', () => {
     const view = (sourceId: number, sourceName: string, target?: { id: number; name: string }) => {
       double.objectFor(sourceId)!.name = sourceName;

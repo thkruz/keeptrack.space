@@ -67,13 +67,13 @@ describe('SatelliteFov gates y2', () => {
       expect(play).toHaveBeenCalledTimes(1);
     });
 
-    it('passes -1 when the icon carries no ids', () => {
+    it('ignores an icon that carries no source id (no cone has id -1)', () => {
       const removeFn = vi.fn();
 
       bind(removeFn);
       document.querySelectorAll('.y2-remove')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-      expect(removeFn).toHaveBeenCalledWith(-1, -1);
+      expect(removeFn).not.toHaveBeenCalled();
     });
 
     it('selects the row satellite when a nested element is clicked, including id 0', () => {

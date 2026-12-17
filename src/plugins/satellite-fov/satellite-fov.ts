@@ -720,6 +720,11 @@ export class SatelliteFov extends KeepTrackPlugin {
         const id = parseInt(el.dataset.id ?? '-1', 10);
         const targetId = parseInt(el.dataset.targetId ?? '-1', 10);
 
+        // An icon without a source id names no cone (removeFovMesh rejects ids below 0).
+        if (isNaN(id) || id < 0) {
+          return;
+        }
+
         removeFn(id, targetId);
         keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
       });

@@ -99,6 +99,26 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
     expect(dotSize).toHaveBeenCalledWith(1);
   });
 
+  it('frames a planet: best texture, parent upgrade, orbits, zoom limits before the snap', () => {
+    // A loaded body as the scene holds it: getScene().getBody() only resolves objects that can draw an orbit path.
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
+      getBodyById: () => ({ zoomFloorRadiusKm: 3390, useHighestQualityTexture: useBest, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn() }),
+    } as unknown as ReturnType<typeof ServiceLocator.getScene>);
+    snap.mockImplementation(() => order.push(`snap:${settingsManager.minZoomDistance}:${settingsManager.maxZoomDistance}`));
+
+    plugin.changePlanet(SolarBody.Mars);
+
+    // useHighestQualityBodyTexture(Mars) reached the body's own texture loader.
+    expect(useBest).toHaveBeenCalledTimes(1);
+    expect(upgradeParent).toHaveBeenCalledTimes(1);
+    expect(drawOrbits).toHaveBeenCalledWith(SolarBody.Mars);
+    expect(clear).not.toHaveBeenCalled();
+    expect(order).toHaveLength(1);
+    expect(order[0]).toBe(`snap:${settingsManager.minZoomDistance}:${settingsManager.maxZoomDistance}`);
+    expect(settingsManager.minZoomDistance).toBeGreaterThan(0);
+    expect(settingsManager.maxZoomDistance).toBeGreaterThan(settingsManager.minZoomDistance);
+  });
+
   it('does nothing when a loaded body cannot be resolved from the scene', () => {
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ getBodyById: () => null } as unknown as ReturnType<typeof ServiceLocator.getScene>);
     const emitted = vi.spyOn(EventBus.getInstance(), 'emit');

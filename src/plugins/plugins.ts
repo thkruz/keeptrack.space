@@ -34,6 +34,11 @@ export class PluginManager {
    * Tries the pro import first when IS_PRO=true, falls back to OSS.
    */
   private static async resolveModule_(descriptor: PluginDescriptor): Promise<ResolvedPlugin | null> {
+    // A community plugin's declared Plugin API range is judged before its code is downloaded or evaluated.
+    if (externalPluginManifest.includes(descriptor) && !PluginManager.admitDeclaredApi_(descriptor)) {
+      return null;
+    }
+
     if (__IS_PRO__ && descriptor.proImport) {
       try {
         return { mod: await descriptor.proImport(), usedPro: true };
@@ -94,14 +99,23 @@ export class PluginManager {
    * Instantiate and initialize a plugin from an already-resolved module.
    */
   /**
-   * Compare the Plugin API range a community plugin declares with this host's API version. A different major refuses the
-   * plugin: it is logged and shown to the user by name, and the app carries on without it. A newer minor is accepted
-   * with a console warning. Plugins that declare nothing (every first-party one) are built for the current version.
+   * Compare the Plugin API range a community plugin declares with this host's API version. A plugin that declares
+   * none, an unreadable range or a different major is refused: it is logged and shown to the user by name, and the app
+   * carries on without it. A newer minor is accepted with a console warning. The verdict is remembered per plugin and
+   * range, so the check before download and the check at registration report once.
    */
   private static admitDeclaredApi_(descriptor: PluginDescriptor): boolean {
     const declared = externalPluginMeta[descriptor.configKey]?.pluginApi;
-    const verdict = checkDeclaredPluginApi(declared, PLUGIN_API_VERSION);
+    const cacheKey = `${descriptor.configKey}|${String(declared)}`;
+    const known = PluginManager.apiVerdicts_.get(cacheKey);
 
+    if (typeof known === 'boolean') {
+      return known;
+    }
+    const verdict = checkDeclaredPluginApi(declared, PLUGIN_API_VERSION);
+    const admitted = verdict === 'match' || verdict === 'minor-ahead';
+
+    PluginManager.apiVerdicts_.set(cacheKey, admitted);
     if (verdict === 'match') {
       return true;
     }
@@ -112,16 +126,22 @@ export class PluginManager {
 
       return true;
     }
-    const message =
-      verdict === 'invalid'
-        ? `The plugin "${descriptor.configKey}" declares an unreadable Plugin API range ("${declared}") and was not loaded.`
-        : `The plugin "${descriptor.configKey}" was built for Plugin API ${declared}; this KeepTrack provides ${PLUGIN_API_VERSION}. It was not loaded.`;
+    const key = verdict === 'missing' ? 'apiMissing' : verdict === 'invalid' ? 'apiInvalid' : 'apiMismatch';
+    const message = loaderMsg_(key)
+      .replace('{plugin}', () => descriptor.configKey)
+      .replace('{range}', () => String(declared))
+      .replace('{version}', () => PLUGIN_API_VERSION);
 
-    console.error(`KeepTrack: ${message}`);
+    // Console output stays English by design (developer diagnostics); the toast is localized.
+    console.error(
+      `KeepTrack: plugin "${descriptor.configKey}" was not loaded: ${verdict === 'missing' ? 'it declares no Plugin API range' : `Plugin API ${declared} does not match ${PLUGIN_API_VERSION}`}.`
+    );
     PluginManager.noticeRefusedPlugin_(message);
 
     return false;
   }
+
+  private static readonly apiVerdicts_ = new Map<string, boolean>();
 
   /** Show the refusal to the user once the UI exists (a toast now, or after the UI is ready). */
   private static noticeRefusedPlugin_(message: string): void {

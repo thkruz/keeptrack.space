@@ -1,9 +1,9 @@
 /**
  * Registration-time check of the Plugin API range a community plugin declares (`pluginApi` in its manifest) against
- * the API version this host provides. First-party plugins declare nothing and are built for the current version.
+ * the API version this host provides. Community plugins must declare a range; the caller decides which plugins are community.
  */
 
-export type PluginApiRangeResult = 'match' | 'minor-ahead' | 'major-mismatch' | 'invalid';
+export type PluginApiRangeResult = 'match' | 'minor-ahead' | 'major-mismatch' | 'invalid' | 'missing';
 
 interface Version {
   major: number;
@@ -31,9 +31,11 @@ function judgeComparator_(token: string, host: Version): { ok: boolean; lowerMin
 
   switch (op) {
     case '^':
+      return { ok: major === host.major, lowerMinor: major === host.major ? minor : null };
     case '~':
     case '=':
-      return { ok: major === host.major, lowerMinor: major === host.major ? minor : null };
+      // `~2.3` and `2.3` pin the minor: a newer host minor is outside the range. A bare major (`~2`) means any 2.x.
+      return { ok: major === host.major && (isWild_(m[3]) || host.minor <= minor), lowerMinor: major === host.major ? minor : null };
     case '>=':
       return { ok: host.major >= major, lowerMinor: major === host.major ? minor : null };
     case '>':
@@ -52,7 +54,7 @@ function judgeComparator_(token: string, host: Version): { ok: boolean; lowerMin
  */
 export function checkDeclaredPluginApi(range: string | undefined, hostVersion: string): PluginApiRangeResult {
   if (typeof range === 'undefined') {
-    return 'match';
+    return 'missing';
   }
   const hv = /^(\d+)\.(\d+)/u.exec(hostVersion);
 

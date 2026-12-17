@@ -48,6 +48,10 @@ export function runSync(opts: SyncOptions = {}): number {
     log.warn(`Plugin "${configKey}" declares engine ${engine}, which does not satisfy the host version — it may fail to build.`);
   }
 
+  for (const { configKey, pluginApi } of report.apiUnsatisfied) {
+    log.warn(`Plugin "${configKey}" declares Plugin API ${pluginApi}, which this host does not satisfy; the app will refuse to load it.`);
+  }
+
   // Community plugin source may import only the public facade (never /internal, `/testing` outside tests): refuse to wire it.
   let banned = 0;
 

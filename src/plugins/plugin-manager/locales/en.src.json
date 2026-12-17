@@ -80,7 +80,10 @@
         "consequenceUnavailable": "This feature will be unavailable this session.",
         "downloadFailed": "The \"{plugin}\" plugin failed to download ({error}) and will be unavailable this session. This is usually a network interruption; reloading the page will retry it.",
         "initFailed": "The \"{plugin}\" plugin failed to initialize ({error}) and will be unavailable this session.",
-        "stoppedEarly": "Plugin loading stopped early ({error}). Some features may be missing; reloading the page will retry."
+        "stoppedEarly": "Plugin loading stopped early ({error}). Some features may be missing; reloading the page will retry.",
+        "apiMissing": "The \"{plugin}\" plugin does not declare which Plugin API it was built for and was not loaded.",
+        "apiInvalid": "The \"{plugin}\" plugin declares an unreadable Plugin API range (\"{range}\") and was not loaded.",
+        "apiMismatch": "The \"{plugin}\" plugin was built for Plugin API {range}; this KeepTrack provides {version}. It was not loaded."
       }
     }
   }

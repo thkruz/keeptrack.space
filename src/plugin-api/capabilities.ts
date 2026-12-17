@@ -648,11 +648,35 @@ defineDerivedCapability('settingsContributions', (plugin) => {
   };
 });
 
+/**
+ * What a signed-out user sees for a gated plugin's palette commands: the rows stay listed (so the palette still names
+ * "Switch to Polar View") but each one only runs the login gate, which shows the sign-in prompt. The plugin's own
+ * callback and availability check are never reached while the gate is closed.
+ */
+const loginPromptCommands_ = (plugin: KeepTrackPlugin, commands: readonly ICommandPaletteCommand[]): ICommandPaletteCommand[] =>
+  commands.map((command) =>
+    Object.freeze({
+      id: String(command.id),
+      label: String(command.label),
+      ...(typeof command.category === 'string' ? { category: command.category } : {}),
+      ...(typeof command.description === 'string' ? { description: command.description } : {}),
+      ...(Array.isArray(command.keywords) ? { keywords: Object.freeze(command.keywords.map(String)) as string[] } : {}),
+      callback: () => {
+        plugin.enforceLoginGate();
+      },
+    })
+  );
+
 defineDerivedCapability('commandPalette', (plugin) => {
   const source = plugin as unknown as { getCommandPaletteCommands?: () => ICommandPaletteCommand[] };
 
   return typeof source.getCommandPaletteCommands === 'function'
-    ? { getCommands: () => (isOffered_(plugin) ? (gateCopy_(source.getCommandPaletteCommands!(), plugin) as ICommandPaletteCommand[]) : []) }
+    ? {
+        getCommands: () =>
+          isOffered_(plugin)
+            ? (gateCopy_(source.getCommandPaletteCommands!(), plugin) as ICommandPaletteCommand[])
+            : loginPromptCommands_(plugin, source.getCommandPaletteCommands!()),
+      }
     : undefined;
 });
 

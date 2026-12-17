@@ -1,6 +1,6 @@
 /**
  * Hostile-plugin tests, topic: the capabilities the host derives from a plugin (scenarioState, commandPalette,
- * settingsContributions, statusBarItems). A login-gated plugin whose gate is closed offers nothing through them; what
+ * settingsContributions, statusBarItems). A login-gated plugin whose gate is closed offers nothing through them (palette rows only prompt for sign-in); what
  * is offered is an owned frozen copy; scenario input is validated and cloned.
  */
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -46,8 +46,14 @@ describe('hostile plugin: derived capabilities', () => {
     setLoginGateBypass(false);
   });
 
-  it('gate closed: command palette offers no commands', () => {
-    expect(getCapability('commandPalette', 'GatedDerivedPlugin')?.getCommands()).toEqual([]);
+  it('gate closed: command palette lists the row but running it only prompts for sign-in', () => {
+    const commands = getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands();
+    const gate = vi.spyOn(plugin, 'enforceLoginGate').mockReturnValue(false);
+
+    expect(commands.map((command) => command.label)).toEqual(['Gated']);
+    commands[0].callback();
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('gate closed: settings contributions and status items are empty', () => {

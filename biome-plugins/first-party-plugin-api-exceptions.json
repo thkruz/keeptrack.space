@@ -151,12 +151,12 @@
       },
       {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
-        "kind": "graphics-hook",
+        "kind": "host-slot",
         "symbols": [
           "setDebugMobilePicking",
           "setDebugPickingOverlay"
         ],
-        "reason": "First-party command: debug-only mobile picking and picking-overlay toggles, owned by the debug feature."
+        "reason": "First-party host toggle: the debug feature switches the renderer's mobile-picking and picking-overlay debug draw; no public command exists and a public one would let any plugin change picking."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
@@ -185,10 +185,11 @@
         "kind": "graphics-hook",
         "symbols": [
           "getMainGlContext",
+          "isProContentAllowed",
           "isSceneryTargetUsable",
           "setSceneryTargetHook"
         ],
-        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer and scenery target (HDR) hooks, and installs them only while gated content is unlocked."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
@@ -222,8 +223,7 @@
         "kind": "graphics-hook",
         "symbols": [
           "isMilkyWayTextureLoaded",
-          "reinitSkybox",
-          "resetFrameTimeHistory"
+          "reinitSkybox"
         ],
         "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
       },
@@ -253,18 +253,21 @@
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "kind": "pro-shared",
         "symbols": [
-          "getHostRenderer",
-          "getLoadedPluginInstances"
+          "getHostRenderer"
         ],
-        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks. It also finds the other ground-view plugins (all subclasses of this shared base) to hand over the pre-entry selection."
+        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
       },
       {
         "file": "src/plugins-pro/telemetry/telemetry.ts",
         "kind": "composition-root",
         "symbols": [
+          "getMainCanvas",
+          "getMainGlContext",
+          "requireMainCanvas",
+          "requireMainGl",
           "setAnalyticsSink"
         ],
-        "reason": "First-party telemetry installs the one product-analytics sink; the sink sees every plugin's events, so it is not public."
+        "reason": "First-party telemetry installs the one product-analytics sink (it sees every plugin's events, so it is not public) and reads the GPU and canvas details its report carries."
       },
       {
         "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
@@ -344,7 +347,7 @@
       },
       {
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "attachSatInfoBoxHost",
           "HostEventBus"
@@ -365,7 +368,7 @@
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "attachTopMenuNavHost",
           "getTopMenuNavItems",
@@ -403,20 +406,19 @@
       },
       {
         "file": "src/plugins-pro/find-sat/saved-search-store.ts",
-        "kind": "account-host",
+        "kind": "host-slot",
         "symbols": [
-          "hasLoginGateToken",
           "HostEventBus"
         ],
-        "reason": "First-party account host read: the saved-search store picks the account or anonymous list from whether a gate token is held (someone is signed in)."
+        "reason": "First-party host notification: this plugin raises remote-settings events on the host bus; the public bus rejects them."
       },
       {
         "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
-        "kind": "account-host",
+        "kind": "host-slot",
         "symbols": [
           "enforceLoginGatesAfterNextUpdate"
         ],
-        "reason": "First-party account host: a scenario restore re-closes gated plugins the restored state opened; never public."
+        "reason": "First-party host re-gate: a scenario restore re-closes gated plugins the restored state opened; owned by the restore feature, never public."
       },
       {
         "file": "src/plugins-pro/user-account/account-session.ts",
@@ -557,14 +559,6 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
-        "kind": "account-host",
-        "symbols": [
-          "isProContentAllowed"
-        ],
-        "reason": "First-party account host read: the high-quality graphics controller reads whether gated content is unlocked."
-      },
-      {
         "file": "src/plugins-pro/polar-view/polar-view.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -656,17 +650,6 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/telemetry/telemetry.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "getMainCanvas",
-          "getMainGlContext",
-          "requireMainCanvas",
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
         "file": "src/plugins-pro/access-timeline/access-timeline.ts",
         "kind": "host-slot",
         "symbols": [
@@ -681,14 +664,6 @@
           "HostEventBus"
         ],
         "reason": "First-party host notification: this plugin raises settingsMenuRefresh on the host bus; the public bus rejects host events, so a third-party plugin cannot."
-      },
-      {
-        "file": "src/plugins-pro/toca-poca-plugin/toca-poca-plugin.ts",
-        "kind": "host-slot",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "First-party host notification: this plugin raises pluginActionUsed on the host bus; the public bus rejects host events, so a third-party plugin cannot."
       },
       {
         "file": "src/plugins-pro/watchlist/watchlist.ts",
@@ -757,7 +732,7 @@
       },
       {
         "file": "src/plugins-pro/covariance/covariance.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "SatSelection"
         ],
@@ -765,7 +740,7 @@
       },
       {
         "file": "src/plugins-pro/debug/debug.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "PersistenceManager"
         ],
@@ -773,7 +748,7 @@
       },
       {
         "file": "src/plugins-pro/notification-history/notification-history.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "NotificationHistoryStore"
         ],
@@ -781,7 +756,7 @@
       },
       {
         "file": "src/plugins/scenario-management/scenario-management.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "ScenarioWindow"
         ],
@@ -789,7 +764,7 @@
       },
       {
         "file": "src/plugins/select-sat-manager/select-sat-manager.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "SatSelection"
         ],
@@ -797,7 +772,7 @@
       },
       {
         "file": "src/plugins/shortcut-editor/shortcut-editor.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "ShortcutOverrides"
         ],
@@ -805,7 +780,7 @@
       },
       {
         "file": "src/plugins/simulation-cleaners/clear-all-simulations.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "SimulationCleaners"
         ],
@@ -813,7 +788,7 @@
       },
       {
         "file": "src/plugins/tooltips/tooltips.ts",
-        "kind": "host-slot",
+        "kind": "composition-root",
         "symbols": [
           "Tooltips"
         ],
@@ -1044,6 +1019,14 @@
           "DepthManager"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "kind": "host-slot",
+        "symbols": [
+          "resetFrameTimeHistory"
+        ],
+        "reason": "First-party host reset: the graphics menu clears the host performance readout's frame-time history after a quality change; it is not a draw or shader hook."
       }
     ]
   },

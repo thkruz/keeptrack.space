@@ -1,13 +1,26 @@
-import { SatSelection } from '@app/app/ui/sat-selection';
 import { errorManagerInstance, getCatalog, getEl, LogLevel, OfflineIconBehavior } from '@keeptrack/plugin-api';
 import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
 import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '../most-tracked-data';
 
+const selection = vi.hoisted(() => ({ select: vi.fn<(id: number) => void>() }));
+
+// Row selection goes through the public `SatSelection` view; this mock lets a test check which catalog index a click selects.
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@keeptrack/plugin-api')>();
+
+  return {
+    ...original,
+    SatSelection: {
+      getInstance: () => Object.create(original.SatSelection.getInstance(), { select: { value: selection.select } }),
+    },
+  };
+});
+
 /** Replaces row selection with a spy, so a test can check which catalog index a click selects. */
 const mockSelection = ({ selectSat }: { selectSat: (id: number) => void }): void => {
-  vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(((...args: [number]) => selectSat(...args)) as never);
+  selection.select.mockImplementation(selectSat);
 };
 
 // The standard test catalog holds a single object, NORAD 00005 at index 0.

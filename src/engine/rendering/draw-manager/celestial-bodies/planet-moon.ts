@@ -30,6 +30,9 @@ import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, SpaceObjectT
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
 
+/** What a moon reads from its parent body: a narrow view, so the protected accessor does not publish the body class. */
+export type MoonParent = Pick<CelestialBody, 'getJ2000' | 'position' | 'setPositionUpdateIntervalMs' | 'updatePosition'>;
+
 /** Apply a rotation given as its three column vectors. */
 function applyRotation(columns: [number, number, number][], v: readonly [number, number, number]): [number, number, number] {
   const [cx, cy, cz] = columns;
@@ -163,8 +166,8 @@ export abstract class PlanetMoon extends CelestialBody {
     });
   }
 
-  protected get parent_(): CelestialBody {
-    return ServiceLocator.getScene().getBodyById(this.parentBody) as CelestialBody;
+  protected get parent_(): MoonParent {
+    return ServiceLocator.getScene().getBodyById(this.parentBody) as unknown as MoonParent;
   }
 
   /**

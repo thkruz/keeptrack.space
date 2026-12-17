@@ -11,7 +11,6 @@ import downloadPng from '@public/img/icons/download.png';
 import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
-import Module from 'module';
 import { FeatureProviders, type FeatureProvidersSnapshot } from '../core/feature-providers';
 import { FocusTarget } from '../core/focus-target';
 import { KeyboardShortcutRegistry } from '../core/keyboard-shortcut-registry';
@@ -245,7 +244,7 @@ export abstract class KeepTrackPlugin {
   /**
    * The image to use for the bottom icon.
    */
-  bottomIconImg: Module;
+  bottomIconImg: string;
 
   /**
    * The callback to run when the bottom icon is clicked.
@@ -878,7 +877,7 @@ export abstract class KeepTrackPlugin {
     // Sync with legacy properties for backwards compatibility
     this.bottomIconElementName = config.elementName;
     this.bottomIconLabel = config.label;
-    this.bottomIconImg = config.image as unknown as Module;
+    this.bottomIconImg = config.image as unknown as string;
     this.isIconDisabledOnLoad = config.isDisabledOnLoad ?? this.isIconDisabledOnLoad;
     if (config.menuMode) {
       this.menuMode = config.menuMode;
@@ -1447,7 +1446,7 @@ export abstract class KeepTrackPlugin {
    * Registers a callback function to add the bottom icon element to the bottom menu.
    * @param icon The icon to add to the bottom menu.
    */
-  addBottomIcon(icon: Module, isDisabled = false): void {
+  addBottomIcon(icon: string, isDisabled = false): void {
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       const button = document.createElement('div');
 
@@ -1491,7 +1490,7 @@ export abstract class KeepTrackPlugin {
    * Adds a utility panel icon for this plugin.
    * The icon uses the same click flow as the bottom icon (emits bottomMenuClick).
    */
-  addUtilityIcon(icon: Module, isDisabled = false): void {
+  addUtilityIcon(icon: string, isDisabled = false): void {
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       // In drawer mode the PluginDrawer creates its own utility icons with this ID
       if (document.body.classList.contains('drawer-mode')) {
@@ -1510,7 +1509,7 @@ export abstract class KeepTrackPlugin {
   /**
    * Build the utility panel icon element for this plugin, with its click handler attached.
    */
-  private createUtilityIconItem_(icon: Module, isDisabled: boolean): HTMLDivElement {
+  private createUtilityIconItem_(icon: string, isDisabled: boolean): HTMLDivElement {
     const item = document.createElement('div');
 
     item.id = `${this.id}-utility-icon`;

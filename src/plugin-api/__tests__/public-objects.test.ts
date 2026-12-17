@@ -115,7 +115,6 @@ describe('public keepTrackApi object', () => {
 const ALLOWED_INSTANCES: Record<string, string> = {
   'public:errorManagerInstance': 'ErrorManager: logger and error reporter (log, warn, error); holds no manager or app reference',
   'public:userActionGate': 'UserActionGate: interceptor registry for user-gesture checks; returns Disposables',
-  'public:i18next': 'I18n: documented as leaving the public entry before 2.0 (docs/plugin-api.md); no app reference',
   'public:defaultCameraSettings': 'CameraSettings: default values object',
   'public:defaultCoreSettings': 'CoreSettings: default values object',
   'public:defaultOrbitalSettings': 'OrbitalSettings: default values object',

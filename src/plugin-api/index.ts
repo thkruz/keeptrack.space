@@ -26,9 +26,19 @@
 
 import { keepTrackApi as appKeepTrackApi, type PublicKeepTrackApi } from '@app/keepTrackApi';
 import { type CameraView, getCamera } from './camera';
+import { EventBus as PluginEventBus } from './event-bus';
 import { type SceneService, sceneService } from './scene';
 import type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService, UiService } from './services';
-import { createHoverService, createUiService, getSoundService } from './services-runtime';
+import {
+  createColorSchemeService,
+  createDotsService,
+  createHoverService,
+  createLineService,
+  createOrbitService,
+  createRendererService,
+  createUiService,
+  getSoundService,
+} from './services-runtime';
 import { getTime, type TimeView } from './time';
 
 /** Classification banner levels. */
@@ -102,8 +112,11 @@ export { type RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-regi
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
-/** Payload tuple for each event: `EngineEventMap[EventBusEvent.x]`. */
-export type { EngineEventMap, LineOverlayState } from '@app/engine/events/event-bus';
+export type { LineOverlayState } from '@app/engine/events/event-bus';
+/** Payload tuple for each event: `PluginEventMap[EventBusEvent.x]`. */
+export type { PluginEventMap } from './event-map';
+/** The event map under its 1.x name. */
+export type EngineEventMap = import('./event-map').PluginEventMap;
 export type { PluginActionSubject } from '@app/engine/events/event-bus-events';
 /** Event names. */
 export {
@@ -427,12 +440,6 @@ export type {
   /** A TLE-propagated catalog satellite (type only; import the class from `ootk` for `instanceof`). */
   Satellite,
 } from '@ootk/src/main';
-/**
- * The i18next instance (`i18next.t`, `i18next.language`).
- *
- * Not for new code: use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
- */
-export { default as i18next } from 'i18next';
 export { FeatureProviders, FocusTarget, type FocusTargetView, KeyboardShortcutRegistry } from './admin-views';
 export {
   type AccountCapability,
@@ -510,7 +517,23 @@ type ServiceGetter =
   | 'getOrbitManager'
   | 'getLineManager'
   | 'getColorSchemeManager';
-export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember | RemovedGetter | ServiceGetter> & {
+type TypedBusMember = 'on' | 'once' | 'emit' | 'emitAsync' | 'unregister' | 'checkIfLoaded';
+export type KeepTrackApi = Omit<
+  PublicKeepTrackApi,
+  'getMainCamera' | 'getTimeManager' | RawManagerGetter | EventBusInternalMember | RemovedGetter | ServiceGetter | TypedBusMember
+> & {
+  /** Subscribe to an event; same as `EventBus.getInstance().on`. Dispose the result to unsubscribe. */
+  readonly on: PluginEventBus['on'];
+  /** Subscribe for the next emission only. */
+  readonly once: PluginEventBus['once'];
+  /** Raise a plugin-emittable event (the host's own events are rejected). */
+  readonly emit: PluginEventBus['emit'];
+  /** Raise a plugin-emittable event and wait for async listeners. */
+  readonly emitAsync: PluginEventBus['emitAsync'];
+  /** Remove a listener added with `on`. */
+  readonly unregister: PluginEventBus['unregister'];
+  /** True when a plugin with this id is loaded. */
+  readonly checkIfLoaded: (pluginId: string) => boolean;
   /** The main camera, read-only. Same object as {@link getCamera}. */
   readonly getMainCamera: () => CameraView;
   /** The simulation clock, read-only. Same object as {@link getTime}. */
@@ -521,15 +544,15 @@ export type KeepTrackApi = Omit<PublicKeepTrackApi, 'getMainCamera' | 'getTimeMa
   readonly getSoundManager: () => SoundService | null;
   /** The object under the pointer. Wrapped. */
   readonly getHoverManager: () => HoverService;
-  /** Dot buffers. Live reference typed as the service. */
+  /** Dot buffers and position lookup. Wrapped; the typed arrays are read-only live views. */
   readonly getDotsManager: () => DotsService;
-  /** Orbit lines. Live reference typed as the service. */
+  /** Orbit lines. Wrapped. */
   readonly getOrbitManager: () => OrbitService;
-  /** The line overlay. Live reference typed as the service. */
+  /** The line overlay. Wrapped. */
   readonly getLineManager: () => LineService;
-  /** Colour-scheme state. Live reference typed as the service. */
+  /** Colour-scheme state. Wrapped. */
   readonly getColorSchemeManager: () => ColorSchemeService;
-  /** The WebGL context and frame camera state. Live reference typed as the service. */
+  /** Frame camera state (no WebGL context, no canvas). Wrapped. */
   readonly getRenderer: () => RendererService;
   /** The sun, the celestial bodies and the frame timing, read-only; change the scene with the scene commands. Wrapped: always the same object. */
   readonly getScene: () => SceneService;
@@ -578,6 +601,13 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
     // Delegates on each call, so a test spy or a later re-assignment on the app object is honoured.
     api[name] = (...args: unknown[]) => app[name](...args);
   }
+  const bus = PluginEventBus.getInstance();
+
+  api.on = bus.on;
+  api.once = bus.once;
+  api.emit = bus.emit;
+  api.emitAsync = bus.emitAsync;
+  api.unregister = bus.unregister;
   api.getMainCamera = getCamera;
   api.getTimeManager = getTime;
   const uiService = createUiService(() => app.getUiManager());
@@ -587,6 +617,17 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
   api.getSoundManager = () => getSoundService(() => app.getSoundManager());
   api.getHoverManager = () => hoverService;
   api.getScene = () => sceneService;
+  const dotsService = createDotsService(() => app.getDotsManager());
+  const orbitService = createOrbitService(() => app.getOrbitManager());
+  const lineService = createLineService(() => app.getLineManager());
+  const colorSchemeService = createColorSchemeService(() => app.getColorSchemeManager());
+  const rendererService = createRendererService(() => app.getRenderer());
+
+  api.getDotsManager = () => dotsService;
+  api.getOrbitManager = () => orbitService;
+  api.getLineManager = () => lineService;
+  api.getColorSchemeManager = () => colorSchemeService;
+  api.getRenderer = () => rendererService;
 
   return Object.freeze(api) as unknown as KeepTrackApi;
 };

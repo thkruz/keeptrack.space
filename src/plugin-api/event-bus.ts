@@ -7,8 +7,9 @@
  * owner the plugin manager stamps during `init()` and test spies on the app's bus both still apply.
  */
 import type { Disposable } from '@app/engine/core/disposable';
-import { type EngineEventMap, EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import type { PluginEventMap } from './event-map';
 
 /** The event bus as plugins see it. */
 /**
@@ -62,48 +63,50 @@ const assertEmittable_ = (event: string): void => {
   }
 };
 
+export type { PluginEventMap } from './event-map';
+
 export interface EventBus {
   /** Subscribe to an event. Dispose the returned handle (or let the plugin scope do it) to unsubscribe. */
-  on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable;
+  on<T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): Disposable;
   /** Subscribe for the next emission only. */
-  once<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable;
+  once<T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): Disposable;
   /** Remove a listener this plugin added with `on`. */
-  unregister<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): void;
+  unregister<T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): void;
   /** Call every listener of the event, in subscription order. */
-  emit<T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): void;
+  emit<T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]): void;
   /** Call every listener and wait for the promises they return. */
-  emitAsync<T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): Promise<void>;
+  emitAsync<T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]): Promise<void>;
   /**
    * True when `cb` (the same function reference passed to `on`) is currently subscribed to `event`. Membership is read
    * from the live listener table, so it turns false after the host clears listeners (a disposed owner or a bus reset)
    * and a plugin can subscribe again. Never throws; any other value for `cb` returns false.
    */
-  isSubscribed<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): boolean;
+  isSubscribed<T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): boolean;
 }
 
 const host_ = (): HostEventBus => HostEventBus.getInstance();
 
 const pluginEventBus_: EventBus = Object.freeze(
   Object.assign(Object.create(null) as object, {
-    on: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable => host_().on(event, cb),
-    once: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable => host_().once(event, cb),
-    unregister: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): void => {
-      host_().unregister(event, cb);
+    on: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): Disposable => host_().on(event, cb as never),
+    once: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): Disposable => host_().once(event, cb as never),
+    unregister: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): void => {
+      host_().unregister(event, cb as never);
     },
-    emit: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): void => {
+    emit: <T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]): void => {
       assertEmittable_(event);
-      host_().emit(event, ...args);
+      host_().emit(event, ...(args as never));
     },
-    emitAsync: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): Promise<void> => {
+    emitAsync: <T extends PluginEmittableEvent>(event: T, ...args: PluginEventMap[T]): Promise<void> => {
       try {
         assertEmittable_(event);
       } catch (e) {
         return Promise.reject(e);
       }
 
-      return host_().emitAsync(event, ...args);
+      return host_().emitAsync(event, ...(args as never));
     },
-    isSubscribed: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): boolean =>
+    isSubscribed: <T extends EventBusEvent>(event: T, cb: (...args: PluginEventMap[T]) => void): boolean =>
       typeof cb === 'function' && ((host_().events as Partial<Record<EventBusEvent, { cb: unknown }[]>>)[event] ?? []).some((l) => l.cb === cb),
   })
 );

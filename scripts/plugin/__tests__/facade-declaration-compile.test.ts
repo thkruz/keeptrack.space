@@ -8,26 +8,10 @@ import { REPO_ROOT } from '../lib/paths';
  * example plugin (docs/examples/plugin-api-tour) is compiled against ONLY those declarations: the sole KeepTrack
  * modules that resolve are the facade specifiers and `ootk`. See docs/examples/plugin-api-tour/tsconfig.facade.json.
  *
- * The declaration closure (every declaration the facade types import) is snapshotted. Each app-internal file in it
- * is a type the facade hands to plugin authors from outside `src/plugin-api`; a new one fails this test.
+ * The closure of what the facade types reach is gated in api-closure.test.ts.
  */
 const EXAMPLE_TSCONFIG = resolve(REPO_ROOT, 'docs', 'examples', 'plugin-api-tour', 'tsconfig.facade.json');
-const CLOSURE_SNAPSHOT = resolve(REPO_ROOT, 'scripts', 'plugin', '__tests__', 'api-declaration-closure.snapshot.txt');
 const PLANT_DIR = resolve(REPO_ROOT, 'build', 'plant');
-
-const closureText = (emit: EmitResult): string => {
-  const c = classifyDeclarations(emit.files);
-
-  return [
-    `# facade declarations: ${c.facade.length}`,
-    `# ootk declarations: ${c.ootk.length}`,
-    `# app-internal declarations reached by facade types (private plugin folder excluded): ${c.appInternal.filter((f) => !f.startsWith('src/plugins-pro/')).length}`,
-    'Each line below is a type from outside src/plugin-api that a public type depends on. Do not add to this list;',
-    'narrow the facade type instead. Regenerate with `npx vitest run scripts/plugin/__tests__/facade-declaration-compile.test.ts -u`.',
-    ...c.appInternal.filter((f) => !f.startsWith('src/plugins-pro/')),
-    '',
-  ].join('\n');
-};
 
 describe('facade-only compile of the example plugin', () => {
   let emit: EmitResult;
@@ -68,9 +52,7 @@ describe('facade-only compile of the example plugin', () => {
     expect(result.errors.join('\n')).toMatch(/TS2307.*@app\/engine\/engine/u);
   }, 120_000);
 
-  it('records the declaration closure and fails when a public export drags in a new app-internal type', async () => {
-    await expect(closureText(emit)).toMatchFileSnapshot(CLOSURE_SNAPSHOT);
-
+  it('fails when a public export drags in a new app-internal type', async () => {
     mkdirSync(PLANT_DIR, { recursive: true });
     writeFileSync(join(PLANT_DIR, 'leaked-app-class.ts'), 'export class PlantedAppClass { secret = 1; }\n');
     const entry = join(PLANT_DIR, 'planted-public-export.ts');
@@ -79,7 +61,6 @@ describe('facade-only compile of the example plugin', () => {
     const planted = emitFacadeDeclarations(`${DECLARATIONS_DIR}-plant`, [entry]);
 
     rmSync(`${DECLARATIONS_DIR}-plant`, { recursive: true, force: true });
-    expect(closureText(planted)).not.toEqual(closureText(emit));
     expect(classifyDeclarations(planted.files).appInternal.some((f) => f.endsWith('leaked-app-class.d.ts'))).toBe(true);
   }, 170_000);
 });

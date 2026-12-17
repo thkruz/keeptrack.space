@@ -88,7 +88,7 @@ export const rewriteAliases = (text: string, fileRel: string, rules: AliasRule[]
     return whole;
   });
 
-/** Emit the declaration closure of the supported facade entries into `outDir` (cleared first). */
+/** Emit the declaration closure of the supported facade entries into `outDir` (synced in place, never cleared). */
 export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraRoots: string[] = []): EmitResult {
   const config = ts.getParsedCommandLineOfConfigFile(
     resolve(REPO_ROOT, 'tsconfig.build.json'),
@@ -105,8 +105,14 @@ export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraR
     throw new Error('Could not read tsconfig.build.json');
   }
 
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
+  // Emit into a private staging folder, then sync into `outDir` in place. Another process (a parallel test file, an
+  // author's compile) may be reading `outDir`; clearing it first made that read fail with ENOENT/EPERM.
+  const finalDir = outDir;
+  const staging = `${outDir}.stage-${process.pid}-${Date.now()}`;
+
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  outDir = staging;
 
   const rootNames = [...SUPPORTED_SPECIFIERS.map((s) => resolve(REPO_ROOT, FACADE_ENTRIES[s])), ...extraRoots];
   const options: ts.CompilerOptions = {
@@ -133,8 +139,33 @@ export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraR
     writeFileSync(full, rewriteAliases(readFileSync(full, 'utf8'), rel, rules));
   }
 
-  return { outDir, files: files.sort(), diagnostics };
+  syncDirectory(staging, finalDir, files);
+  rmSync(staging, { recursive: true, force: true });
+
+  return { outDir: finalDir, files: files.sort(), diagnostics };
 }
+
+/** Copy `files` from `from` into `to`, rewriting only what changed, and delete files in `to` that are not in the set. */
+const syncDirectory = (from: string, to: string, files: string[]): void => {
+  mkdirSync(to, { recursive: true });
+  const keep = new Set(files);
+
+  for (const rel of files) {
+    const target = join(to, rel);
+    const next = readFileSync(join(from, rel));
+
+    if (!existsSync(target) || !readFileSync(target).equals(next)) {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, next);
+    }
+  }
+
+  for (const old of walk(to)) {
+    if (!keep.has(toPosix(relative(to, old)))) {
+      rmSync(old, { force: true });
+    }
+  }
+};
 
 export interface DeclarationClasses {
   /** `src/plugin-api/**`: the facade itself. */
@@ -191,3 +222,75 @@ export function compileAgainstDeclarations(tsconfigPath: string, extraFiles: str
 }
 
 export const declarationsExist = (dir: string = DECLARATIONS_DIR): boolean => existsSync(join(dir, 'src/plugin-api/index.d.ts'));
+
+export interface DeclarationClosure {
+  /** Emitted declaration files reachable from the supported entries by import/export/reference, repo-relative posix. */
+  files: string[];
+  /** Bare module specifiers (packages, node built-ins, assets) the closure imports, with the files that import them. */
+  external: Record<string, string[]>;
+}
+
+const SPECIFIER_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\(\s*)(['"])([^'"\n]+)\1|\/\/\/\s*<reference\s+path=(['"])([^'"\n]+)\3/gu;
+
+const ASSET_RE = /\.(?:css|png|jpe?g|svg|json|glsl|obj|wasm|mp3|ogg)$/u;
+
+const resolveDeclaration = (outDir: string, fromRel: string, spec: string): string | null => {
+  const base = toPosix(join(dirname(fromRel), spec));
+  const normalised = toPosix(relative('.', base));
+
+  for (const candidate of [`${normalised}.d.ts`, `${normalised}/index.d.ts`, normalised]) {
+    if (candidate.endsWith('.d.ts') && existsSync(join(outDir, candidate))) {
+      return candidate;
+    }
+  }
+
+  return null;
+};
+
+/**
+ * The real type closure of the supported entries: the declaration files an author's compile can load, found by following
+ * every import, re-export and reference from the entry declarations. `emitFacadeDeclarations` writes a declaration for
+ * every file in the program (the implementation import graph); only the files named here are reachable from the contract.
+ */
+export function computeDeclarationClosure(outDir: string = DECLARATIONS_DIR): DeclarationClosure {
+  const seen = new Set<string>();
+  const external: Record<string, Set<string>> = {};
+  const queue = SUPPORTED_SPECIFIERS.map((s) => toPosix(relative(REPO_ROOT, resolve(REPO_ROOT, FACADE_ENTRIES[s]))).replace(/\.tsx?$/u, '.d.ts'));
+
+  while (queue.length > 0) {
+    const file = queue.pop() as string;
+
+    if (seen.has(file) || !existsSync(join(outDir, file))) {
+      continue;
+    }
+    seen.add(file);
+    const text = readFileSync(join(outDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^(?!\s*\/\/\/).*?\/\/.*$/gmu, (line) => (/['"]\s*;?\s*\/\//u.test(line) ? line : ''));
+    const refs = readFileSync(join(outDir, file), 'utf8').match(/^\/\/\/\s*<reference\s+path=.*$/gmu) ?? [];
+
+    for (const m of `${text}\n${refs.join('\n')}`.matchAll(SPECIFIER_RE)) {
+      const spec = m[2] ?? m[4];
+
+      if (ASSET_RE.test(spec) || spec === '@keeptrack/plugin-api' || spec.startsWith('@keeptrack/plugin-api/')) {
+        continue;
+      }
+      if (spec.startsWith('.')) {
+        const next = resolveDeclaration(outDir, file, spec);
+
+        if (next) {
+          queue.push(next);
+        } else {
+          (external[spec] ??= new Set()).add(file);
+        }
+      } else {
+        const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+
+        (external[name] ??= new Set()).add(file);
+      }
+    }
+  }
+
+  return {
+    files: [...seen].sort(),
+    external: Object.fromEntries(Object.entries(external).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, [...v].sort()])),
+  };
+}

@@ -311,8 +311,8 @@ bus, and makes the manager views read-only. Each removal and its replacement:
 | A helper called before the app is ready (`getSimTime`, `jumpToTime`, `getSensor`, `findObjectIdByNorad`, `getSatByNorad`, camera commands) | Throws `PluginApiUnavailableError` (was a bare `TypeError` or `Error`) | call from `init()` hooks or later |
 | `HostEventBus.getInstance().methods.altCanvasResize()`, `.screenshotShouldCropSquare()` | `isScreenshotCanvasResizing()`, `isSquareScreenshotRequested()` | `if (isScreenshotCanvasResizing()) { return centredRect; }` |
 | `onLineAdded` / `onLinesCleared` listener typed as the line manager | The payload is a `LineOverlayState` (`lines`, read-only) | `on(EventBusEvent.onLineAdded, ({ lines }) => lines.some(isMine))` |
-| `ColorSchemeManager`, `Earth`, `CelestialBody` classes (from `/rendering`) | `getColorSchemeManager()` (`ColorSchemeService`), the scene commands and `getScene().getBody(id)` (`CelestialBodyView`); a body you build extends `Asteroid`, `PlanetMoon`, `GalileanMoon` or `AnalyticMoon` | `const built: Partial<Record<SolarBody, ProvidedBody>> = {}` |
-| `registerBodyProvider(kind, ids, build)` with `build` returning `CelestialBody` | `build` returns `ProvidedBody` (one of the four body classes); the type is `BodyProviderBuild` | `registerBodyProvider(RegisteredBodyKind.Asteroid, ids, () => ({ [SolarBody.Vesta]: new Vesta() }))` |
+| `ColorSchemeManager`, `Earth`, `CelestialBody` classes (from `/rendering`) | `getColorSchemeManager()` (`ColorSchemeService`), the scene commands and `getScene().getBody(id)` (`CelestialBodyView`); first-party code that builds a body gets the four classes and `ProvidedBody` from `/internal` | `import { type ProvidedBody } from '@keeptrack/plugin-api/internal'` |
+| `registerBodyProvider(kind, ids, build)` from `/rendering` | First-party only: `registerBodyProvider`, `BodyProviderBuild` and `ProvidedBody` moved to `/internal` (a body object holds the WebGL context); community plugins use `registerPlanetSystem` and the scene commands | `import { registerBodyProvider } from '@keeptrack/plugin-api/internal'` |
 
 ## keepTrackApi getters
 

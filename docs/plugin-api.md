@@ -561,7 +561,7 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 | Writes to `settingsManager`, `keepTrackApi.getMainCamera()` and `keepTrackApi.getTimeManager()` | The command functions (`updateDisplaySettings`, `setCameraMode`, `jumpToTime`, ...); see "Settings, camera and time" below and the table in [plugin-api-migration.md](plugin-api-migration.md) |
 | `SettingsManager`, `TimeManager` (from `@keeptrack/plugin-api`), `Camera`, `ICameraModeDelegate` (from `/rendering`) | `SettingsView`, `TimeView`, `CameraView`; `registerCameraMode(definition)` for a camera mode |
 | `applyPersistedSetting(settings, key, value)` | `reloadPersistedSetting(key)` |
-| `ColorSchemeManager`, `Earth`, `CelestialBody` (from `/rendering`) | `ColorSchemeService`, the scene commands, `CelestialBodyView`; `ProvidedBody` for a body you contribute through `registerBodyProvider` |
+| `ColorSchemeManager`, `Earth`, `CelestialBody` (from `/rendering`) | `ColorSchemeService`, the scene commands, `CelestialBodyView`; `registerBodyProvider` and `ProvidedBody` are first-party only (`/internal`) |
 | `LineManager` as the `onLineAdded` / `onLinesCleared` payload | `LineOverlayState` (`lines`) |
 | `TimeManager.currentEpoch(date)` | `getTleEpochFields(date)` |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` / `touchMomentumDamping` (the old value was already ignored) |

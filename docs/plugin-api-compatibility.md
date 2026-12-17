@@ -280,7 +280,7 @@ them.
   export gives a plugin a WebGL context, a mesh, a buffer or the line manager; the host draws only its own line classes
   (`LineManager.add` refuses a subclass or a replaced `draw`). Built-in plugins that need real GL use the
   `/internal` graphics-hook entries.
-  Celestial bodies are added with `registerPlanetSystem`, `registerDustField` and `registerBodyProvider`. The scene-graph base class
+  Celestial bodies are added with `registerPlanetSystem`; `registerBodyProvider` and `registerDustField` take objects that carry the WebGL context, so they are first-party only (`/internal`). The scene-graph base class
   (`CelestialBody`), `Earth` and `ColorSchemeManager` are not exported (2.0.0): use `CelestialBodyView`, the scene
   commands and `ColorSchemeService`. No export of any supported subpath reaches a manager or scene-graph class; the
   type-reach test in `scripts/plugin/__tests__/facade-type-reach.test.ts` fails the build if one does.

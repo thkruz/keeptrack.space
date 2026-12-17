@@ -332,6 +332,8 @@ isCurrentSelection value
 isGpStale value
 isPluginWorkerAvailable value
 isProContentAllowed value
+isScreenshotCanvasResizing value
+isSquareScreenshotRequested value
 isThisNode value
 isUpdatableSettingKey value
 jumpToNow value

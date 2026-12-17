@@ -241,13 +241,6 @@
         "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks. renderHostFrame draws one frame of the host scene with the main camera during an exposure."
       },
       {
-        "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
-      },
-      {
         "file": "src/plugins-pro/qa-state/qa-state.ts",
         "symbols": [
           "currentKeepTrack"
@@ -327,13 +320,6 @@
           "setSwathTarget"
         ],
         "reason": "First-party graphics hook: the swath plugin drives the engine swath layer (target, parameters, refresh, clear)."
-      },
-      {
-        "file": "src/plugins/screenshot/screenshot.ts",
-        "symbols": [
-          "HostEventBus"
-        ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",

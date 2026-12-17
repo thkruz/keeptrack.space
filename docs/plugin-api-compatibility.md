@@ -151,6 +151,12 @@ Availability and errors for each function are in
 | `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
 | `getHostRenderer()` | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party render passes only |
 | Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
+### Screenshot hook queries (2.0.0, stable)
+
+`isScreenshotCanvasResizing()` and `isSquareScreenshotRequested()` report whether any `altCanvasResize` or
+`screenshotShouldCropSquare` listener answers true. They replace `HostEventBus.getInstance().methods.altCanvasResize()`
+and `.screenshotShouldCropSquare()`, which were first-party only (`/internal`).
+
 ### Search, drawer and language commands (2.0.0, stable)
 
 - Search: `runSearch(query, { showResults? })`, `searchForIds(ids)`, `searchStringForIds(ids)`, `clearSearch()`,

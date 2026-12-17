@@ -115,3 +115,22 @@ export function prepareMainViewCapture(): MainViewCapture {
     },
   };
 }
+
+/**
+ * Whether a screenshot is resizing the canvas off-screen right now: true when any `altCanvasResize` listener reports
+ * it. A camera mode or overlay that frames itself around the page chrome keeps a plain centred framing while it is.
+ *
+ * Availability: always callable; false when no listener is registered. Stability: stable from Plugin API 2.0.
+ */
+export function isScreenshotCanvasResizing(): boolean {
+  return EventBus.getInstance().methods.altCanvasResize();
+}
+
+/**
+ * Whether any `screenshotShouldCropSquare` listener asks the next screenshot to be cropped to a 1:1 square.
+ *
+ * Availability: always callable; false when no listener is registered. Stability: stable from Plugin API 2.0.
+ */
+export function isSquareScreenshotRequested(): boolean {
+  return EventBus.getInstance().methods.screenshotShouldCropSquare();
+}

@@ -34,6 +34,7 @@ import {
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
+  isSquareScreenshotRequested,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -42,7 +43,6 @@ import {
   t7e,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
@@ -210,7 +210,7 @@ export class Screenshot extends KeepTrackPlugin {
     EventBus.getInstance().emit(EventBusEvent.screenshotComposite, srcCtx, srcCanvas.width, srcCanvas.height);
 
     // Stage 2: Optionally crop to 1:1 square
-    const shouldCrop = HostEventBus.getInstance().methods.screenshotShouldCropSquare();
+    const shouldCrop = isSquareScreenshotRequested();
     let outCanvas: HTMLCanvasElement;
     let outCtx: CanvasRenderingContext2D;
 

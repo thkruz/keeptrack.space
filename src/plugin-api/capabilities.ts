@@ -41,11 +41,11 @@ export interface MenuCapability {
   readonly isLoginRequired: boolean;
   /** The shortcut keys the plugin declares, as `key` strings. */
   readonly shortcutKeys: readonly string[];
-  /** Click the bottom icon as a user would (opens a closed menu, closes an open one). */
+  /** Click the bottom icon as a user would (opens a closed menu, closes an open one). A gated menu does nothing while the gate is closed. */
   toggle(): void;
   /** Runs the login gate check as a click would: false (and the sign-in prompt) when the menu is gated and the user is signed out. */
   enforceLoginGate(): boolean;
-  /** Runs the icon's own click handler (what a user click does), falling back to {@link MenuCapability.toggle}. */
+  /** Runs the icon's own click handler (what a user click does), falling back to {@link MenuCapability.toggle}. A gated menu does nothing while the gate is closed. */
   click(): void;
   open(): void;
   close(): void;
@@ -577,11 +577,25 @@ defineDerivedCapability('menu', (plugin) => {
 
       return Object.freeze((source.getKeyboardShortcuts?.() ?? []).map((s) => String(s.key ?? '')).filter(Boolean));
     },
-    toggle: () => plugin.bottomMenuClicked(),
+    // A gated plugin's menu opens only through the gate check, as a click on its icon does: a caller cannot skip the gate.
+    toggle: () => {
+      if (plugin.enforceLoginGate()) {
+        plugin.bottomMenuClicked();
+      }
+    },
     enforceLoginGate: () => plugin.enforceLoginGate(),
-    click: () => (typeof plugin.bottomIconCallback === 'function' ? plugin.bottomIconCallback() : plugin.bottomMenuClicked()),
+    click: () => {
+      if (!plugin.enforceLoginGate()) {
+        return;
+      }
+      if (typeof plugin.bottomIconCallback === 'function') {
+        plugin.bottomIconCallback();
+      } else {
+        plugin.bottomMenuClicked();
+      }
+    },
     open: () => {
-      if (!plugin.isMenuButtonActive) {
+      if (!plugin.isMenuButtonActive && plugin.enforceLoginGate()) {
         plugin.bottomMenuClicked();
       }
     },

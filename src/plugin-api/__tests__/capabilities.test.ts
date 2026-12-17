@@ -74,7 +74,15 @@ describe('plugin capabilities', () => {
   it('derives the menu capability from a loaded plugin and never exposes the plugin instance', () => {
     const bottomMenuClicked = vi.fn();
 
-    load({ id: 'MenuOwner', bottomIconElementName: 'menu-owner-icon', sideMenuElementName: 'menu-owner-menu', isMenuButtonActive: true, bottomMenuClicked, secretToken: 'x' });
+    load({
+      id: 'MenuOwner',
+      bottomIconElementName: 'menu-owner-icon',
+      sideMenuElementName: 'menu-owner-menu',
+      isMenuButtonActive: true,
+      bottomMenuClicked,
+      enforceLoginGate: () => true,
+      secretToken: 'x',
+    });
     const menu = getCapability('menu', 'MenuOwner');
 
     expect(menu?.iconElementId).toBe('menu-owner-icon');
@@ -95,7 +103,7 @@ describe('plugin capabilities', () => {
     const bottomIconCallback = vi.fn();
     const bottomMenuClicked = vi.fn();
 
-    load({ id: 'Both', bottomIconElementName: 'both-icon', bottomIconCallback, bottomMenuClicked });
+    load({ id: 'Both', bottomIconElementName: 'both-icon', bottomIconCallback, bottomMenuClicked, enforceLoginGate: () => true });
     getCapability('menu', 'Both')?.click();
     expect(bottomIconCallback).toHaveBeenCalledTimes(1);
     expect(bottomMenuClicked).not.toHaveBeenCalled();

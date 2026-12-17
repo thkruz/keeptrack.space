@@ -20,44 +20,36 @@
  * @packageDocumentation
  */
 
-export { CatalogManager } from '@app/app/data/catalog-manager';
-export { GroupsManager } from '@app/app/data/groups-manager';
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
-export { UrlManager } from '@app/app/input/url-manager';
-export { SensorManager } from '@app/app/sensors/sensorManager';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
-export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
+export { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 export { SatSelection } from '@app/app/ui/sat-selection';
 export { Tooltips } from '@app/app/ui/tooltips';
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
-export { FeatureProviders } from '@app/engine/core/feature-providers';
-export { FocusTarget } from '@app/engine/core/focus-target';
-export { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 /** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 export { ServiceLocator } from '@app/engine/core/service-locator';
 export { ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
-export { type AccountUserInfo, toAccountUserInfo } from '@app/engine/events/account-user';
+export { toAccountUserInfo } from '@app/engine/events/account-user';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
  * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
  */
 export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
-export { InputManager } from '@app/engine/input/input-manager';
 export { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-export { type EnforceLoginGatesOptions, enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
+export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /**
  * First-party login-gate host: the account plugin installs the token provider and the sign-in modal opener, hands each gated
  * plugin its token, and closes gated plugins that are locked. Plugins cannot issue, read or forge a token, and cannot run
  * the enforcement; they ask `plugin.isGateOpen()` and `KeepTrackPlugin.requestSignIn()`.
  */
-export { hasLoginGateToken, installLoginGateHost, type LoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
+export { hasLoginGateToken, installLoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
 export { isPluginLoginRequired, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@app/engine/plugins/plugin-access';
 /** First-party plugin ids and their types for `requirePlugin_` / `optionalPlugin_`; see the augmentation note on the interface. Not public. */
-export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
+export type { PluginApiMap } from '@app/engine/plugins/plugin-api-map';
 export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
 /**
  * The real stores and registries behind the public read views, for the built-in plugin that runs the host side of the
@@ -94,22 +86,19 @@ export { NotificationHistoryStore } from '@app/engine/ui/notification-history-st
  * Install (or clear with null) the one product-analytics sink. First-party telemetry only: the sink sees every
  * plugin's events, and a second caller would replace the first.
  */
-export { type AnalyticsSink, setAnalyticsSink } from '@app/engine/utils/analytics';
-export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
+export { setAnalyticsSink } from '@app/engine/utils/analytics';
+export { KeepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';
-export { mat4, vec3 } from 'gl-matrix';
 export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
 /** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
-export { type AccountIdentity, getAccountIdentity, setAccountIdentityReader } from './account-identity';
+export { getAccountIdentity, setAccountIdentityReader } from './account-identity';
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
-export { defineDerivedCapability, resetCapabilitiesForTest } from './capabilities';
+export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
   clearSwath,
   type EarthAtmosphereProgram,
-  type EarthMapTextures,
-  type EarthSurfaceHandle,
   type EarthTextureKind,
   getEarthMapTextures,
   getEarthSurface,

@@ -102,7 +102,7 @@ describe('onboarding chapters', () => {
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue(sensorManager as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
-    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ pluginDrawer: { open: vi.fn() } } as never);
+    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ pluginDrawer: { open: vi.fn() }, bottomIconPress: vi.fn() } as never);
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -287,18 +287,18 @@ describe('onboarding chapters', () => {
 
   describe('visualization chapter', () => {
     it('the flat map Do it for me emits the plugin icon click', () => {
-      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+      const press = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
       const v2 = stepById(visualizationChapter.buildSteps(null), 'v2-flat-map');
 
       v2.actionButton?.action();
-      expect(emit).toHaveBeenCalledWith(EventBusEvent.bottomMenuClick, 'FlatMapView-icon');
+      expect(press).toHaveBeenCalledWith({ id: 'FlatMapView-icon' });
     });
 
     it('the flat map Do it for me is silent when the plugin is missing', () => {
       const v2 = stepById(visualizationChapter.buildSteps(null), 'v2-flat-map');
 
       PluginRegistry.unregisterAllPlugins();
-      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+      const emit = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
 
       v2.actionButton?.action();
       expect(emit).not.toHaveBeenCalled();

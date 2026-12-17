@@ -15,11 +15,10 @@ import type { PluginEventMap } from './event-map';
 /**
  * The events a plugin may emit: the notifications plugins raise for each other and for the host's shared services.
  * Every other event is raised by the host (account sign-in, selection, lifecycle, rendering, settings and info-box init)
- * and is rejected here. The usage events `pluginActionUsed` and `pluginFormSubmitted` are raised through the plugin's own
+ * and is rejected here (this includes `bottomMenuClick`: a plugin presses its icon through `getUiManager().bottomIconPress`). The usage events `pluginActionUsed` and `pluginFormSubmitted` are raised through the plugin's own
  * scope (`scope_.reportAction`, `scope_.reportFormSubmitted`), which supplies the plugin id.
  */
 export const PLUGIN_EMITTABLE_EVENTS = Object.freeze([
-  EventBusEvent.bottomMenuClick,
   EventBusEvent.cameraTypeChanged,
   EventBusEvent.celestialBodySelected,
   EventBusEvent.changeSensorMarkers,

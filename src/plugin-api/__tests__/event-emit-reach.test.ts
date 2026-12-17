@@ -10,7 +10,14 @@ describe('plugin emit allow-list', () => {
 
   it('rejects host-only events with a typed error and never reaches the host bus', () => {
     const host = vi.spyOn(HostEventBus.getInstance(), 'emit');
-    const hostOnly = [EventBusEvent.userLogin, EventBusEvent.userLogout, EventBusEvent.userAccountChange, EventBusEvent.selectSatData, EventBusEvent.uiManagerInit];
+    const hostOnly = [
+      EventBusEvent.userLogin,
+      EventBusEvent.userLogout,
+      EventBusEvent.userAccountChange,
+      EventBusEvent.selectSatData,
+      EventBusEvent.uiManagerInit,
+      EventBusEvent.bottomMenuClick,
+    ];
 
     for (const event of hostOnly) {
       expect(PLUGIN_EMITTABLE_EVENTS).not.toContain(event);

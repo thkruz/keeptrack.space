@@ -200,6 +200,23 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain('src/plugins/foo/bad.ts:1 @keeptrack/plugin-api/internal { ServiceLocator } (internal-not-listed)');
   });
 
+  it('fails a planted worker thread manager or advice import from the internal subpath', () => {
+    writeFixture('src/plugins/foo/worker-host.ts', "import { WebWorkerThreadManager } from '@keeptrack/plugin-api/internal';\n");
+    writeFixture('src/plugins-pro/bar/bar.ts', "import { BestPassThreadManager, adviceManagerInstance } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/worker-host.ts:1 @keeptrack/plugin-api/internal { WebWorkerThreadManager } (internal-not-listed)');
+    expect(r.stderr).toContain('src/plugins-pro/bar/bar.ts:1 @keeptrack/plugin-api/internal { BestPassThreadManager } (internal-not-listed)');
+    expect(r.stderr).toContain('src/plugins-pro/bar/bar.ts:1 @keeptrack/plugin-api/internal { adviceManagerInstance } (internal-not-listed)');
+  });
+
+  it('lists no worker thread manager or advice pair in the committed exceptions', () => {
+    const symbols = (JSON.parse(exceptionsSrc).internalImports.firstParty as { symbols: string[] }[]).flatMap((e) => e.symbols);
+
+    expect(symbols.filter((n) => /ThreadManager$|^adviceManager/u.test(n))).toEqual([]);
+  });
+
   it('fails a listed internal pair that the file no longer imports', () => {
     const config = JSON.parse(exceptionsSrc);
 

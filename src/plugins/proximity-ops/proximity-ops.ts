@@ -286,7 +286,7 @@ export class ProximityOps extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    this.threadManager_ = new ProximityOpsThreadManager([]);
+    this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
     this.scope_.track(() => this.threadManager_?.terminate());
     this.threadManager_.init();
 

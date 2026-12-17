@@ -7,7 +7,6 @@
  * and sends results back progressively as chunks.
  */
 
-import type { DsSecondaryData } from '@app/app/threads/debris-screening-thread-manager';
 import {
   ConjunctionAssessment,
   cappedScreeningCovarianceFromTle,
@@ -19,7 +18,15 @@ import {
   StateCovariance,
   Tle,
 } from '@ootk/src/main';
-import { type DsMsgStartScreening, type DsResultRow, type DsSatelliteData, type DsWorkerInMsg, DsWorkerMsgType, DsWorkerOutMsgType } from './debris-screening-messages';
+import {
+  type DsMsgStartScreening,
+  type DsResultRow,
+  type DsSatelliteData,
+  type DsSecondaryData,
+  type DsWorkerInMsg,
+  DsWorkerMsgType,
+  DsWorkerOutMsgType,
+} from './debris-screening-messages';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
 
 // ─── Module-level state ─────────────────────────────────────────────────────

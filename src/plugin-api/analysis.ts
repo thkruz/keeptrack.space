@@ -39,7 +39,6 @@ export {
 export { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 export { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 export { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
-export type { CoSearchParams } from '@app/app/threads/close-objects-thread-manager';
 export {
   type AnalysisKind,
   type AnalysisObjectRole,
@@ -89,13 +88,80 @@ export { smoothstep } from '@app/engine/utils/smoothstep';
 export { jday, lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 /** Wait for the position cruncher. */
 export { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-export type { AzRangeOutPartial, AzRangeOutResult } from '@app/webworker/az-range-heatmap-messages';
-export type { BpSatData } from '@app/webworker/best-pass-messages';
-export type { CoResultRow, CoSatelliteData } from '@app/webworker/close-objects-messages';
+/**
+ * Message protocols of the analysis worker scripts the app build ships (`js/azRangeHeatmapWorker.js`,
+ * `js/bestPassWorker.js`, `js/closeObjectsWorker.js`, `js/debrisScreeningWorker.js`, `js/fovPredictionWorker.js`).
+ * Start one with `startPluginWorker(this.scope_, path)` and speak these messages. Stable, additive only.
+ */
+export {
+  type AzRangeMsgCancel,
+  type AzRangeMsgStart,
+  AzRangeMsgType,
+  type AzRangeOutError,
+  AzRangeOutMsgType,
+  type AzRangeOutPartial,
+  type AzRangeOutResult,
+  type AzRangeTleEntry,
+  type AzRangeWorkerInMsg,
+  type AzRangeWorkerOutMsg,
+} from '@app/webworker/az-range-heatmap-messages';
+export {
+  type BpMsgCancel,
+  type BpMsgStart,
+  type BpOutChunk,
+  type BpOutComplete,
+  type BpOutError,
+  type BpOutProgress,
+  type BpSatData,
+  type BpWorkerInMsg,
+  BpWorkerMsgType,
+  type BpWorkerOutMsg,
+  BpWorkerOutMsgType,
+} from '@app/webworker/best-pass-messages';
+export {
+  type CoMsgCancel,
+  type CoMsgStartSearch,
+  type CoOutComplete,
+  type CoOutError,
+  type CoOutTcaChunk,
+  type CoOutVerified,
+  type CoResultRow,
+  type CoSatelliteData,
+  type CoSearchParams,
+  type CoTcaUpdate,
+  type CoWorkerInMsg,
+  CoWorkerMsgType,
+  type CoWorkerOutMsg,
+  CoWorkerOutMsgType,
+} from '@app/webworker/close-objects-messages';
 /** Position cruncher message ids. */
 export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
-/** Debris screening result row. */
-export { type DsResultRow } from '@app/webworker/debris-screening-messages';
+export {
+  type DsMsgCancel,
+  type DsMsgStartScreening,
+  type DsOutChunk,
+  type DsOutComplete,
+  type DsOutError,
+  type DsOutProgress,
+  type DsResultRow,
+  type DsSatelliteData,
+  type DsSecondaryData,
+  type DsWorkerInMsg,
+  DsWorkerMsgType,
+  type DsWorkerOutMsg,
+  DsWorkerOutMsgType,
+} from '@app/webworker/debris-screening-messages';
+export {
+  type FovPredCancelMsg,
+  type FovPredInitMsg,
+  type FovPredInMsg,
+  FovPredMsgType,
+  type FovPredOutMsg,
+  FovPredOutMsgType,
+  type FovPredOutProgressMsg,
+  type FovPredOutSweepMsg,
+  type FovPredTimeMsg,
+} from '@app/webworker/fov-prediction-messages';
 /** Eclipse cylinder radius. */
 export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
 export { computeTearr } from './tearr';

@@ -2,7 +2,7 @@
  * `@keeptrack/plugin-api/rendering`: WebGL building blocks for plugins that draw (EXPERIMENTAL).
  *
  * Re-exports of the engine's rendering modules (`Scene`, `DepthManager`, `BufferAttribute`, `WebGlProgramHelper`,
- * `CustomMesh`, the line classes, celestial bodies, shaders and GLSL snippets, `WebWorkerThreadManager`, gl-matrix
+ * `CustomMesh`, the line classes, celestial bodies, shaders and GLSL snippets, gl-matrix
  * `mat4` / `vec3`), so
  * `instanceof` and module state stay identical to the app's own. These APIs track the renderer and may change in
  * a minor release: pin an app version if you depend on them.

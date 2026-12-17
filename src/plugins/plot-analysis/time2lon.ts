@@ -181,7 +181,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
     // Single-purpose worker; the registry array is unused (lifecycle is local).
-    this.threadManager_ = new Time2LonThreadManager([]);
+    this.threadManager_ = new Time2LonThreadManager(this.scope_);
     this.scope_.track(() => this.threadManager_?.terminate());
     this.threadManager_.init();
   }

@@ -86,8 +86,8 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
-worker keeps the worker, its messages and its thread manager in its folder, extends `WebWorkerThreadManager` from
-`@keeptrack/plugin-api/internal` (first-party only; community workers use the helpers below), and takes worker helpers, including the SGP4 backend handshake
+worker keeps the worker, its messages and its thread manager in its folder, starts the worker with `startPluginWorker(this.scope_, 'js/<name>Worker.js')`
+from `@keeptrack/plugin-api` (see "Web workers" in `docs/plugin-api.md`), and takes worker helpers, including the SGP4 backend handshake
 (`isSgp4WasmBackendMsg`, `handleSgp4WasmBackendMsg`), from `@keeptrack/plugin-api/worker`.
 
 ### Still present in v14, planned for removal in v15
@@ -243,7 +243,9 @@ Before 2.0 ships the raw manager classes, instances and getters leave the public
 | `catalog.satCruncherThread.worker` | `getPropagationWorker()` | `getPropagationWorker()` |
 | `catalog.addAnalystSat(...)` / `getNextAvailableAnalystSat()` | `addAnalystObject(...)` / `getNextAnalystSlot()` | already in the catalog commands |
 | `searchManager.fillResultBox(results, catalog)` | `showSearchResults(ids)` | `showSearchResults(group.ids)` |
-| `WebWorkerThreadManager`, `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager` | First-party only: `@keeptrack/plugin-api/internal`. Community workers use `@keeptrack/plugin-api/worker` | n/a |
+| `class X extends WebWorkerThreadManager` (`@keeptrack/plugin-api/internal`) | `startPluginWorker(scope, script, options?)` from `@keeptrack/plugin-api`; removed from `/internal` | `this.worker_ = startPluginWorker(this.scope_, 'js/myWorker.js'); this.worker_.onMessage(fn); this.worker_.post(msg)` |
+| `AzRangeHeatmapThreadManager`, `BestPassThreadManager`, `CloseObjectsThreadManager`, `DebrisScreeningThreadManager`, `FovPredictionThreadManager` (`/internal`) | Removed. Each now lives in the plugin that used it and starts its worker with `startPluginWorker`; the message protocols are exported from `@keeptrack/plugin-api/analysis` | `startPluginWorker(this.scope_, 'js/bestPassWorker.js')` with `BpWorkerMsgType` |
+| `adviceManagerInstance.init()` (`/internal`) | Nothing: the app starts the help panel. `showContextHelp()` stays public | remove the call |
 
 ## App object, event bus internals, analytics sink and view members (2.0)
 

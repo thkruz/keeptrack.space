@@ -6,7 +6,7 @@
  * from rendering out-of-order results. Mirrors the overflight thread manager.
  */
 
-import { WebWorkerThreadManager } from '@keeptrack/plugin-api/internal';
+import { type PluginScope, type PluginWorker, startPluginWorker } from '@keeptrack/plugin-api';
 import type { Time2LonSatLine } from './time2lon-core';
 import {
   type T2lMsgStart,
@@ -33,19 +33,42 @@ export interface Time2LonParams {
   maxTimeMin: number;
 }
 
-export class Time2LonThreadManager extends WebWorkerThreadManager {
+export class Time2LonThreadManager {
   readonly WEB_WORKER_CODE: string = 'js/time2lonWorker.js';
+
+  private worker_: PluginWorker | null = null;
+
+  /** @param scope_ - the owning plugin's scope; the worker is terminated when it is disposed. */
+  constructor(private readonly scope_: PluginScope) {}
+
+  /** True once the worker has started and posted 'ready'. */
+  get isReady(): boolean {
+    return this.worker_?.isReady ?? false;
+  }
+
+  /** Start the worker unless it is running. Throws PluginApiUnavailableError when the runtime has no Web Worker. */
+  init(): void {
+    if (this.worker_ && !this.worker_.isTerminated) {
+      return;
+    }
+    this.worker_ = startPluginWorker(this.scope_, this.WEB_WORKER_CODE);
+    this.worker_.onMessage((data) => this.onMessage({ data }));
+  }
+
+  /** Terminate the worker; init() starts a new one. */
+  terminate(): void {
+    this.worker_?.terminate();
+    this.worker_ = null;
+  }
+
+  protected postMessage(message: unknown, transfer: Transferable[] = []): void {
+    this.worker_?.post(message, transfer);
+  }
 
   private currentRunId_ = 0;
   private callbacks_: Time2LonCallbacks | null = null;
 
-  protected onMessage(event: MessageEvent): void {
-    if (event.data === 'ready') {
-      this.isReady_ = true;
-
-      return;
-    }
-
+  protected onMessage(event: { data: unknown }): void {
     const data = event.data as T2lWorkerOutMsg;
 
     // Discard stale messages from cancelled/superseded runs.

@@ -20,13 +20,16 @@ const {
 } = publicApi;
 
 describe('raw managers are first-party only', () => {
-  it.each(['CatalogManager', 'SensorManager', 'GroupsManager', 'InputManager', 'UrlManager', 'adviceManagerInstance', 'WebWorkerThreadManager'])(
-    '%s is not on the public entry but is on /internal',
-    (name) => {
-      expect(name in publicApi).toBe(false);
-      expect(name in internalApi).toBe(true);
-    }
-  );
+  it.each(['CatalogManager', 'SensorManager', 'GroupsManager', 'InputManager', 'UrlManager'])('%s is not on the public entry but is on /internal', (name) => {
+    expect(name in publicApi).toBe(false);
+    expect(name in internalApi).toBe(true);
+  });
+
+  // Plugins start their own workers with startPluginWorker, and the app starts the help panel (Plugin API 2.0).
+  it.each(['adviceManagerInstance', 'WebWorkerThreadManager', 'BestPassThreadManager', 'FovPredictionThreadManager'])('%s is on neither entry', (name) => {
+    expect(name in publicApi).toBe(false);
+    expect(name in internalApi).toBe(false);
+  });
 });
 
 describe('catalog, sensor, group and input views', () => {

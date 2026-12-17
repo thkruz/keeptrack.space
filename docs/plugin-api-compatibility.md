@@ -142,6 +142,9 @@ Availability and errors for each function are in
 | `SoundService`, `HoverService`, `LineService`, `ColorSchemeService`, `RendererService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0) |
 | `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
 | `LineDrawContext` | `@keeptrack/plugin-api/rendering` | Experimental, with `Line` |
+| `startPluginWorker(scope, script, options?)`, `PluginWorker`, `PluginWorkerOptions`, `PluginWorkerError`, `isPluginWorkerAvailable()` | `@keeptrack/plugin-api` | Stable (2.0.0). Same-origin or `blob:` scripts only; `PluginApiUnavailableError` without `Worker` or after the scope is disposed |
+| Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/analysis` | Stable (2.0.0), additive: new message kinds may be added |
+| `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
 | `getHostRenderer()` | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party render passes only |
 | Earth, cloud, scenery, texture and swath commands | `@keeptrack/plugin-api/internal` | Unsupported for community plugins: first-party only, may change in any release |
 ### Search, drawer and language commands (2.0.0, stable)

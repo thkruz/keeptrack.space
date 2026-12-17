@@ -169,55 +169,6 @@
     "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). firstParty: permanent first-party commands, never ServiceLocator, PluginRegistry or keepTrackApi. migrationDebt: must be empty before Plugin API 2.0 ships. A pair the file no longer imports fails the gate as stale.",
     "firstParty": [
       {
-        "file": "src/plugins-pro/az-range-heatmap/az-range-heatmap.ts",
-        "symbols": [
-          "AzRangeHeatmapThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/best-pass/best-pass.ts",
-        "symbols": [
-          "BestPassThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/close-objects/close-objects.ts",
-        "symbols": [
-          "CloseObjectsThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/coverage-analysis/coverage-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/debris-screening-pro.ts",
-        "symbols": [
-          "DebrisScreeningThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-controller.ts",
-        "symbols": [
-          "DebrisScreeningThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/set-screening/worker-fine-pass-runner.ts",
-        "symbols": [
-          "DebrisScreeningThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
         "symbols": [
           "setDebugMobilePicking",
@@ -247,26 +198,11 @@
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
       {
-        "file": "src/plugins-pro/eclipse-solar-analysis/eclipse-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
         "file": "src/plugins-pro/find-sat/saved-search-store.ts",
         "symbols": [
           "HostEventBus"
         ],
         "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
-      },
-      {
-        "file": "src/plugins-pro/fov-fade/fov-fade.ts",
-        "symbols": [
-          "FovPredictionThreadManager",
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
         "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
@@ -282,47 +218,12 @@
         "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
       },
       {
-        "file": "src/plugins-pro/imaging-opportunities/imaging-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/light-curve/light-curve-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/neighborhood-history/neighborhood-history-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/observability-planner/observability-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
         "symbols": [
           "HostEventBus",
           "getHostRenderer"
         ],
         "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
-      },
-      {
-        "file": "src/plugins-pro/overflight/overflight-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
         "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
@@ -339,13 +240,6 @@
         "reason": "First-party QA tooling: types window.keepTrack (the whole app) for the __ktQaState snapshot. Not a plugin contract; the public entry offers isAppInitialized() / isAppReady() instead (Plugin API 2.0, currentKeepTrack left the public entry)."
       },
       {
-        "file": "src/plugins-pro/satellite-interceptor/interceptor-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "symbols": [
           "getHostRenderer"
@@ -353,39 +247,11 @@
         "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
       },
       {
-        "file": "src/plugins-pro/site-access-search/site-access-search-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
         "file": "src/plugins-pro/telemetry/telemetry.ts",
         "symbols": [
           "setAnalyticsSink"
         ],
         "reason": "First-party telemetry installs the one product-analytics sink; the sink sees every plugin's events, so it is not public."
-      },
-      {
-        "file": "src/plugins-pro/tip-and-cue/tip-and-cue-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/toca-poca-plugin/toca-poca-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins-pro/transit-finder/transit-finder-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
         "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
@@ -407,20 +273,6 @@
           "reinitEarth"
         ],
         "reason": "First-party graphics hook: the graphics menu re-inits the earth after a texture or style change."
-      },
-      {
-        "file": "src/plugins/plot-analysis/time2lon-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
-      },
-      {
-        "file": "src/plugins/proximity-ops/proximity-ops-thread-manager.ts",
-        "symbols": [
-          "WebWorkerThreadManager"
-        ],
-        "reason": "First-party worker host: the feature subclasses or owns its web worker thread manager (engine thread class, not a plugin contract); community plugins start workers through the worker subpath helpers."
       },
       {
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
@@ -455,13 +307,6 @@
           "TopMenuNavItem"
         ],
         "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
-      },
-      {
-        "file": "src/plugins/top-menu/top-menu.ts",
-        "symbols": [
-          "adviceManagerInstance"
-        ],
-        "reason": "First-party host: the top menu plugin starts the advice (hint) manager at boot; no public command, lifecycle only."
       }
     ],
     "migrationDebt": []

@@ -1,4 +1,5 @@
 import { Time2LonCallbacks, Time2LonParams, Time2LonThreadManager } from '@app/plugins/plot-analysis/time2lon-thread-manager';
+import { initWithWorkerStub, sendWorkerReady, testWorkerScope } from '@test/environment/plugin-worker-stub';
 import { vi } from 'vitest';
 
 const OUT = { CHUNK: 0, PROGRESS: 1, COMPLETE: 2, ERROR: 3 } as const;
@@ -12,9 +13,9 @@ interface OnMessageable {
 const makeManager = () => {
   const postMessage = vi.fn();
   const stub = { postMessage, terminate: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as Worker;
-  const mgr = new Time2LonThreadManager([]);
+  const mgr = new Time2LonThreadManager(testWorkerScope());
 
-  mgr.init(stub);
+  initWithWorkerStub(mgr, stub);
 
   return { mgr, postMessage };
 };
@@ -90,7 +91,7 @@ describe('Time2LonThreadManager', () => {
     const { mgr } = makeManager();
     const handler = mgr as unknown as OnMessageable;
 
-    handler.onMessage({ data: 'ready' });
+    sendWorkerReady(handler);
     expect(mgr.isReady).toBe(true);
   });
 

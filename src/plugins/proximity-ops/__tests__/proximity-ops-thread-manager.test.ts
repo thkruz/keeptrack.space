@@ -1,5 +1,6 @@
 import { RpoWorkerMsgType, RpoWorkerOutMsgType } from '@app/plugins/proximity-ops/proximity-ops-messages';
 import { ProximityOpsCallbacks, ProximityOpsThreadManager, ProximityOpsThreadParams } from '@app/plugins/proximity-ops/proximity-ops-thread-manager';
+import { initWithWorkerStub, sendWorkerReady, testWorkerScope } from '@test/environment/plugin-worker-stub';
 import { describe, expect, it, vi } from 'vitest';
 
 const makeWorkerStub = () =>
@@ -12,9 +13,9 @@ const makeWorkerStub = () =>
 
 const makeMgr = () => {
   const worker = makeWorkerStub();
-  const mgr = new ProximityOpsThreadManager([]);
+  const mgr = new ProximityOpsThreadManager(testWorkerScope());
 
-  mgr.init(worker);
+  initWithWorkerStub(mgr, worker);
 
   return { mgr, worker };
 };
@@ -40,7 +41,7 @@ describe('ProximityOpsThreadManager', () => {
     it('uses the provided worker stub', () => {
       const { mgr, worker } = makeMgr();
 
-      expect(mgr.worker).toBe(worker);
+      expect(typeof worker.onmessage).toBe('function');
     });
 
     it('terminates and clears the worker', () => {
@@ -48,7 +49,7 @@ describe('ProximityOpsThreadManager', () => {
 
       mgr.terminate();
       expect(worker.terminate).toHaveBeenCalled();
-      expect(mgr.worker).toBeNull();
+      expect(mgr.isReady).toBe(false);
     });
   });
 
@@ -92,7 +93,7 @@ describe('ProximityOpsThreadManager', () => {
       const { mgr } = makeMgr();
       const handler = mgr as unknown as OnMessageable;
 
-      handler.onMessage({ data: 'ready' });
+      sendWorkerReady(handler);
       expect(mgr.isReady).toBe(true);
     });
 

@@ -839,6 +839,7 @@ clearInViewOrbit value
 clearInViewOrbitColors value
 clearSelectOrbit value
 clearSwath value
+constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
@@ -858,6 +859,7 @@ installLoginGateHost value
 isEarthReady value
 isEarthTextureLoaded value
 isFirstPartyPluginClass value
+isFirstPartyPluginId value
 isMilkyWayTextureLoaded value
 isPluginLoginRequired value
 isProContentAllowed value
@@ -868,6 +870,7 @@ markFirstPartyPluginClass value
 refreshSwath value
 registerDotsShaderProvider value
 registerEarthSurfaceOverlay value
+registerFirstPartyPluginIds value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value

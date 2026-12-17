@@ -60,8 +60,8 @@ describe('removed APIs (migration guide table)', () => {
   const refs = removedRefs();
 
   it('reads every row of the table', () => {
-    expect(refs.length).toBe(16);
-    expect(new Set(refs.map((r) => r.container))).toEqual(new Set(['KeepTrackApi', 'KeepTrackPlugin', 'SettingsManager', 'WebGLRenderer', 'BufferGeometry', 'SatMath', 'StringPad', 'CatalogManager']));
+    expect(refs.length).toBe(18);
+    expect(new Set(refs.map((r) => r.container))).toEqual(new Set(['KeepTrackApi', 'KeepTrackPlugin', 'TopMenuPlugin', 'SettingsManager', 'WebGLRenderer', 'BufferGeometry', 'SatMath', 'StringPad', 'CatalogManager']));
   });
 
   it.each(removedRefs().map((r) => [r.doc, r] as const))('%s is gone', (_doc, ref) => {

@@ -307,7 +307,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate');
+    expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate, PersistenceManager');
   });
 
   it('fails a planted store-owner pair that names a symbol outside the closed list', () => {
@@ -358,6 +358,12 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
       expect(internalSrc, name).toMatch(new RegExp(`export type \\{[^}]*\\b${name}\\b[^}]*\\} from '@app/webworker/`, 'u'));
       expect(analysisSrc, name).not.toMatch(new RegExp(`\\b${name}\\b`, 'u'));
     }
+  });
+
+  it('files the debug persistence purge under host-control, and no plugin that only purges under store-owner', () => {
+    const rows = (JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[]).filter((e) => e.file.endsWith('/debug/debug.ts'));
+
+    expect(rows.map((r) => [r.kind, r.symbols])).toEqual([['host-control', ['PersistenceManager']]]);
   });
 
   it('gives every committed internal pair a kind from the closed list', () => {

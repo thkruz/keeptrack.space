@@ -83,6 +83,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | --- | --- |
 | `keepTrackApi.analytics.track(event, params)` | `trackEvent(event, params)` from `@keeptrack/plugin-api` |
 | `KeepTrackPlugin.singletonValue` | Nothing. The field was never read; delete it. The same applies to TopMenuPlugin.singletonValue |
+| `KeepTrackPlugin.resolveHelpTarget()` (public static) | Nothing. It returned a live plugin instance to any caller. Help routing is internal to the host; a plugin shows its own help through its `helpTitle` and `helpBody` |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` or `touchMomentumDamping` |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing. The renderer reallocates its own targets |
 | `BufferGeometry.lookAt()` | Nothing public. It needs the GL mesh types, which are first-party only (`@keeptrack/plugin-api/internal`). A community plugin describes what to show with lines, FOV meshes and the scene commands |

@@ -1239,7 +1239,6 @@
 @keeptrack/plugin-api KeepTrackPlugin.static isSignInAvailable :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.static registeredMenus :: readonly { 0: string[]; 1: string[]; 2: string[]; 3: string[]; 4: string[]; 5: string[]; 6: string[]; 7: string[]; 8: string[]; 9: string[]; 10: string[]; }
 @keeptrack/plugin-api KeepTrackPlugin.static requestSignIn :: () => void
-@keeptrack/plugin-api KeepTrackPlugin.static resolveHelpTarget :: () => KeepTrackPlugin | null
 @keeptrack/plugin-api KeepTrackPlugin.static rmbMenuL1ContainerId :: readonly "right-btn-menu-ul"
 @keeptrack/plugin-api KeepTrackPlugin.static rmbMenuL2ContainerId :: readonly "rmb-wrapper"
 @keeptrack/plugin-api KeepTrackPlugin.static sideMenuContainerId :: readonly "left-menus"
@@ -2492,7 +2491,6 @@
 @keeptrack/plugin-api TopMenuPlugin.static isSignInAvailable :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.static registeredMenus :: readonly { 0: string[]; 1: string[]; 2: string[]; 3: string[]; 4: string[]; 5: string[]; 6: string[]; 7: string[]; 8: string[]; 9: string[]; 10: string[]; }
 @keeptrack/plugin-api TopMenuPlugin.static requestSignIn :: () => void
-@keeptrack/plugin-api TopMenuPlugin.static resolveHelpTarget :: () => KeepTrackPlugin | null
 @keeptrack/plugin-api TopMenuPlugin.static rmbMenuL1ContainerId :: readonly "right-btn-menu-ul"
 @keeptrack/plugin-api TopMenuPlugin.static rmbMenuL2ContainerId :: readonly "rmb-wrapper"
 @keeptrack/plugin-api TopMenuPlugin.static sideMenuContainerId :: readonly "left-menus"

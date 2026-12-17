@@ -688,11 +688,11 @@
       },
       {
         "file": "src/plugins-pro/debug/debug.ts",
-        "kind": "store-owner",
+        "kind": "host-control",
         "symbols": [
           "PersistenceManager"
         ],
-        "reason": "The debug reset clears the persisted settings store. Open: it does not own persistence; a reset command would replace this pair."
+        "reason": "The debug reset purges the persisted settings store for every plugin. It does not own persistence; a reset command would replace this pair."
       },
       {
         "file": "src/plugins-pro/notification-history/notification-history.ts",

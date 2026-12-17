@@ -73,10 +73,10 @@ export const STORE_OWNER_SYMBOLS = Object.freeze([
 export const SCENE_RESET_SYMBOLS = Object.freeze(['clearAllLines', 'clearSelectOrbit', 'clearInViewOrbit', 'clearInViewOrbitColors']);
 
 /**
- * `host-control`: first-party debug, performance-counter and login-gate switches that change host behaviour for every plugin.
+ * `host-control`: first-party debug, performance-counter, login-gate and persistence-purge switches that change host behaviour for every plugin.
  * A closed symbol list: a pair of this kind may name only these.
  */
-export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate']);
+export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate', 'PersistenceManager']);
 
 /**
  * `worker-protocol`: the type-only import of the message protocol of a host web worker by the first-party plugin that drives
@@ -96,7 +96,8 @@ export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccoun
 export const SYMBOL_KINDS = Object.freeze({
   ...Object.fromEntries(HOST_ONLY_SYMBOLS.map((x) => [x, ['account-host']])),
   enforceLoginGatesAfterNextUpdate: ['host-control'],
-  ...Object.fromEntries(HOST_CONTROL_SYMBOLS.map((x) => [x, ['host-control']])),
+  // PersistenceManager is also a store-owner and account-host symbol, so it is closed by kind list only, not by symbol
+  ...Object.fromEntries(HOST_CONTROL_SYMBOLS.filter((x) => x !== 'PersistenceManager').map((x) => [x, ['host-control']])),
   ...Object.fromEntries(WORKER_PROTOCOL_SYMBOLS.map((x) => [x, ['worker-protocol']])),
   ...Object.fromEntries(SCENE_RESET_SYMBOLS.map((x) => [x, ['scene-reset']])),
   CatalogLoader: ['store-owner'],

@@ -1,13 +1,13 @@
 {
-  "//": "IDE intellisense against the KeepTrack engine. Point the paths below at a",
-  "//2": "sibling checkout of keeptrack.space (or a gitignored .keeptrack-space/ clone).",
-  "//3": "The host build ignores this file — ts-loader uses the host's tsconfig.build.json.",
-  "//4": "Plugin code imports only @keeptrack/plugin-api(/testing) and ootk; the @app/* etc. paths",
-  "//5": "below only let the editor resolve the facade's own internals.",
+  "//": "Compiles the plugin against the emitted declaration files of the public plugin API, the same files a plugin author gets.",
+  "//2": "Point the paths at a sibling checkout of keeptrack.space (or a gitignored .keeptrack-space/ clone) where the",
+  "//3": "declarations were emitted (`npx tsx -e \"import('./scripts/plugin/lib/api-declarations').then((m) => m.emitFacadeDeclarations())\"`).",
+  "//4": "Only @keeptrack/plugin-api (and its subpaths) and ootk resolve: no app path, no window.keepTrack typing.",
+  "//5": "The host build ignores this file; it uses the host's tsconfig.build.json.",
   "compilerOptions": {
     "target": "es2022",
     "module": "ESNext",
-    "moduleResolution": "node",
+    "moduleResolution": "Bundler",
     "strict": false,
     "strictNullChecks": false,
     "noImplicitAny": false,
@@ -20,26 +20,15 @@
     "types": ["node", "vitest/globals"],
     "baseUrl": ".",
     "paths": {
-      "@keeptrack/plugin-api": ["../keeptrack.space/src/plugin-api/index.ts", ".keeptrack-space/src/plugin-api/index.ts"],
-      "@keeptrack/plugin-api/testing": ["../keeptrack.space/src/plugin-api/testing.ts", ".keeptrack-space/src/plugin-api/testing.ts"],
-      "@keeptrack/plugin-api/catalog": ["../keeptrack.space/src/plugin-api/catalog.ts", ".keeptrack-space/src/plugin-api/catalog.ts"],
-      "@keeptrack/plugin-api/analysis": ["../keeptrack.space/src/plugin-api/analysis.ts", ".keeptrack-space/src/plugin-api/analysis.ts"],
-      "@keeptrack/plugin-api/rendering": ["../keeptrack.space/src/plugin-api/rendering.ts", ".keeptrack-space/src/plugin-api/rendering.ts"],
-      "@keeptrack/plugin-api/storage": ["../keeptrack.space/src/plugin-api/storage.ts", ".keeptrack-space/src/plugin-api/storage.ts"],
-      "ootk": ["../keeptrack.space/src/engine/ootk/src/main.ts", ".keeptrack-space/src/engine/ootk/src/main.ts"],
-      "@app/*": ["../keeptrack.space/src/*", ".keeptrack-space/src/*"],
-      "@engine/*": ["../keeptrack.space/src/engine/*", ".keeptrack-space/src/engine/*"],
-      "@ootk/*": ["../keeptrack.space/src/engine/ootk/*", ".keeptrack-space/src/engine/ootk/*"],
-      "@public/*": ["../keeptrack.space/public/*", ".keeptrack-space/public/*"],
-      "@test/*": ["../keeptrack.space/test/*", ".keeptrack-space/test/*"]
+      "@keeptrack/plugin-api": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/index.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/index.d.ts"],
+      "@keeptrack/plugin-api/testing": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/testing.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/testing.d.ts"],
+      "@keeptrack/plugin-api/catalog": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/catalog.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/catalog.d.ts"],
+      "@keeptrack/plugin-api/analysis": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/analysis.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/analysis.d.ts"],
+      "@keeptrack/plugin-api/rendering": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/rendering.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/rendering.d.ts"],
+      "@keeptrack/plugin-api/storage": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/storage.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/storage.d.ts"],
+      "@keeptrack/plugin-api/worker": ["../keeptrack.space/build/plugin-api-declarations/src/plugin-api/worker.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/plugin-api/worker.d.ts"],
+      "ootk": ["../keeptrack.space/build/plugin-api-declarations/src/engine/ootk/src/main.d.ts", ".keeptrack-space/build/plugin-api-declarations/src/engine/ootk/src/main.d.ts"]
     }
   },
-  "include": [
-    "src/**/*.ts",
-    "__tests__/**/*.ts",
-    "../keeptrack.space/src/global.d.ts",
-    "../keeptrack.space/src/engine/types/declaration.d.ts",
-    ".keeptrack-space/src/global.d.ts",
-    ".keeptrack-space/src/engine/types/declaration.d.ts"
-  ]
+  "include": ["src/**/*.ts", "__tests__/**/*.ts"]
 }

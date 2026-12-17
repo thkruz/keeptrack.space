@@ -139,7 +139,7 @@
     "folder": "src/plugins/shared"
   },
   "internalImports": {
-    "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). firstParty: permanent first-party commands, never ServiceLocator, PluginRegistry or keepTrackApi. migrationDebt: must be empty before Plugin API 2.0 ships. A pair the file no longer imports fails the gate as stale. Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (earth-shader, cloud, graphics-hook, pro-shared, composition-root); a missing or unknown kind fails the gate.",
+    "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (earth-shader, cloud, graphics-hook, pro-shared, composition-root, account-host); a missing or unknown kind fails the gate. Plugins reach each other only through the public capabilities (provideCapability, getCapability). A pair the file no longer imports fails the gate as stale.",
     "firstParty": [
       {
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
@@ -247,9 +247,10 @@
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "kind": "pro-shared",
         "symbols": [
-          "getHostRenderer"
+          "getHostRenderer",
+          "getLoadedPluginInstances"
         ],
-        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
+        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks. It also finds the other ground-view plugins (all subclasses of this shared base) to hand over the pre-entry selection."
       },
       {
         "file": "src/plugins-pro/telemetry/telemetry.ts",
@@ -357,12 +358,13 @@
         "file": "src/plugins-pro/user-account/login-gate-service.ts",
         "kind": "account-host",
         "symbols": [
-          "HostEventBus",
           "enforceLoginGates",
+          "getLoadedPluginInstances",
+          "HostEventBus",
           "installLoginGateHost",
           "setLoginGateToken"
         ],
-        "reason": "First-party account host: the account plugin installs the login-gate token provider and sign-in opener, hands each gated plugin its token and closes locked plugins; never public, a third-party plugin must not be able to issue or forge a token."
+        "reason": "First-party account host: the account plugin installs the login-gate token provider and sign-in opener, hands each gated plugin its token and closes locked plugins; never public, a third-party plugin must not be able to issue or forge a token. It also walks the loaded plugins to hand each login-gated one its gate token; a plugin cannot reach another plugin to do that."
       },
       {
         "file": "src/plugins-pro/find-sat/saved-search-store.ts",
@@ -388,242 +390,14 @@
           "toAccountUserInfo"
         ],
         "reason": "First-party account host: the account plugin raises userLogin, userAccountChange and userLogout on the host bus, with the session user reduced to a frozen id and email; a plugin cannot emit them through the public bus."
-      }
-    ],
-    "migrationDebt": [
-      {
-        "file": "src/plugins/debris-screening/debris-screening.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
       },
       {
-        "file": "src/plugins/onboarding/checklist.ts",
+        "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
+        "kind": "pro-extends-oss",
         "symbols": [
-          "getLoadedPluginInstances"
+          "PluginApiMap"
         ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/onboarding/tour-steps.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/reports/reports.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/scenario-management/scenario-management.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/sensor/custom-sensor-plugin.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/sensor-list/sensor-list.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/shared/settings-contributions.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/status-bar/status-bar.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/stereo-map/stereo-map.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/watchlist/watchlist.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins/onboarding/chapters/chapter-watchlist.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/command-palette/command-palette-sources.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/command-palette/command-palette.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/launchpad/launchpad.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/layouts/layouts.ts",
-        "symbols": [
-          "getFirstPartyPlugin",
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/offline-bundle/offline-bundle-io.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/qa-state/qa-state.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/reports-pro/reports-pro.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/sat-info-box-sponsor/sat-info-box-sponsor.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
-        "symbols": [
-          "getFirstPartyPlugin",
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/scenario-management-pro/scenario-serializer.ts",
-        "symbols": [
-          "getFirstPartyPlugin",
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/stars/star-management.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/telemetry/telemetry.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/user-account/account-session.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/user-account/achievement-definitions.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/user-account/achievements.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/user-account/login-gate-service.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/user-account/modal-profile.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/debris-screening-pro/set-screening/set-screening-controller.ts",
-        "symbols": [
-          "getFirstPartyPlugin"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
-      },
-      {
-        "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
-        "symbols": [
-          "getLoadedPluginInstances"
-        ],
-        "reason": "Migration backlog: reads or drives another first-party plugin through its live instance (see the cross-plugin inventory in the package record). To become a capability view or command; never public."
+        "reason": "Type-only: the interceptor extends the Breakup plugin and types the breakup API it gets from optionalPlugin_ through the first-party id map."
       }
     ]
   },

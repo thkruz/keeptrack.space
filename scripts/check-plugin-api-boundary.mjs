@@ -9,8 +9,8 @@
 // Composition rules (decided 2026-12-16, permanent, no review date):
 // - `@keeptrack/plugin-api/internal` is first-party only and allowed solely as exact (file, symbol) pairs listed in
 //   `internalImports` of the exceptions file. `firstParty` entries are permanent first-party commands; ServiceLocator,
-//   PluginRegistry and keepTrackApi are never first-party and may appear only in `migrationDebt`, which must be empty
-//   before Plugin API 2.0 ships. A listed pair the file no longer imports is stale and fails the gate.
+//   PluginRegistry and keepTrackApi are never first-party and may not be listed at all. There is no migration list: a
+//   `migrationDebt` key in the exceptions file fails the gate. A listed pair the file no longer imports is stale and fails the gate.
 // - Pro shared/ is a library: it never imports a plugin folder (OSS or Pro); no exception can cover that.
 // - A Pro plugin may extend an OSS plugin only as an exact pair in `proToOss.sameFeature` (no implicit same-name rule).
 // - An OSS plugin never imports another OSS plugin's folder. It may import the OSS shared helper folder
@@ -33,10 +33,10 @@ const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
 /**
  * The closed list of reasons a plugin file may import `@keeptrack/plugin-api/internal` (decided 2026-12-16): earth shader,
  * cloud and graphics hooks for first-party graphics plugins, the Pro shared folder, and the composition root (the one
- * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these (migrationDebt, which must be empty, has none) as `kind`; an entry with a
+ * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these as `kind`; an entry with a
  * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
  */
-export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root', 'account-host']);
+export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host']);
 
 /** Account host commands that live only on `/internal`: a public import of one (a third-party plugin could unlock menus or swap the account key) is a violation. */
 export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccountApiKey', 'ACCOUNT_API_KEY_MAX_LENGTH', 'installLoginGateHost', 'setLoginGateToken', 'hasLoginGateToken', 'enforceLoginGates', 'enforceLoginGatesAfterNextUpdate', 'isProContentAllowed']);
@@ -115,7 +115,10 @@ export function validateExceptions(config) {
       need(key, config[key]);
     }
   }
-  for (const kind of ['firstParty', 'migrationDebt']) {
+  if (config.internalImports && 'migrationDebt' in config.internalImports) {
+    problems.push('internalImports.migrationDebt is no longer allowed: a plugin reaches another plugin through a capability, or the pair gets a kind from the closed list');
+  }
+  for (const kind of ['firstParty']) {
     (config.internalImports?.[kind] ?? []).forEach((e, i) => {
       const label = `internalImports.${kind}[${i}] (${e.file})`;
 
@@ -167,11 +170,11 @@ function sameFeature(pro, oss, listed) {
   return (listed[pro] ?? []).includes(oss);
 }
 
-/** Map of file -> Map(symbol -> kind) built from internalImports.firstParty and internalImports.migrationDebt. */
+/** Map of file -> Map(symbol -> kind) built from internalImports.firstParty. */
 export function internalAllowList(config) {
   const out = new Map();
 
-  for (const kind of ['firstParty', 'migrationDebt']) {
+  for (const kind of ['firstParty']) {
     for (const e of config.internalImports?.[kind] ?? []) {
       const syms = out.get(e.file) ?? new Map();
 
@@ -443,15 +446,10 @@ function main() {
   }
   // A listed internal pair whose file exists but no longer imports the symbol is stale: delete it from the list.
   let internalFirstParty = 0;
-  let internalDebt = 0;
 
   for (const [file, syms] of ex.internal) {
-    for (const [sym, kind] of syms) {
-      if (kind === 'firstParty') {
-        internalFirstParty++;
-      } else {
-        internalDebt++;
-      }
+    for (const [sym] of syms) {
+      internalFirstParty++;
       if (existsSync(file) && !internalSeen.get(file)?.has(sym)) {
         violations.push({ file, line: 0, spec: `${INTERNAL_SPEC} { ${sym} }`, reason: 'stale-internal-entry', repo: file.startsWith('src/plugins-pro/') ? 'pro' : 'oss' });
       }
@@ -475,9 +473,9 @@ function main() {
   const pro = violations.length - oss;
 
   if (args.includes('--json')) {
-    process.stdout.write(`${JSON.stringify({ total: violations.length, oss, pro, exempt, files, internal: { firstParty: internalFirstParty, migrationDebt: internalDebt }, violations }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ total: violations.length, oss, pro, exempt, files, internal: { firstParty: internalFirstParty }, violations }, null, 2)}\n`);
   } else {
-    process.stdout.write(`plugin api boundary: ${violations.length} violations (OSS ${oss}, Pro ${pro}), ${exempt} exempt, ${files} files; internal pairs: ${internalFirstParty} first-party, ${internalDebt} migration debt\n`);
+    process.stdout.write(`plugin api boundary: ${violations.length} violations (OSS ${oss}, Pro ${pro}), ${exempt} exempt, ${files} files; internal pairs: ${internalFirstParty} first-party\n`);
     if (args.includes('--summary')) {
       const byModule = new Map();
 

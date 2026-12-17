@@ -16,7 +16,6 @@ import { ServiceLocator } from './engine/core/service-locator';
 import type { TimeManager } from './engine/core/time-manager';
 import { EventBus } from './engine/events/event-bus';
 import type { InputManager } from './engine/input/input-manager';
-import type { SatMath } from './engine/math/sat-math';
 import { KeepTrackPlugin } from './engine/plugins/base-plugin';
 import type { ColorSchemeManager } from './engine/rendering/color-scheme-manager';
 import type { DotsManager } from './engine/rendering/dots-manager';
@@ -27,20 +26,6 @@ import type { ViewportManager } from './engine/rendering/viewport-manager';
 import type { WebGLRenderer } from './engine/rendering/webgl-renderer';
 import { errorManagerInstance } from './engine/utils/errorManager';
 import { copyTsvToClipboard, saveCsv, saveVariable, saveXlsx } from './engine/utils/saveVariable';
-import type { SettingsManager } from './settings/settings';
-
-declare global {
-  interface Window {
-    settingsManager: SettingsManager;
-    gremlins: unknown;
-    randomizer: unknown;
-    // eslint-disable-next-line no-use-before-define
-    keepTrackApi: PublicKeepTrackApi;
-    dataLayer?: unknown[]; // For Google Tag Manager / gtag
-    _numeric: unknown;
-    satellite: SatMath;
-  }
-}
 
 export class KeepTrackApi {
   // UI related methods

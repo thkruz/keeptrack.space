@@ -108,7 +108,7 @@ describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () 
   });
 
   it('allows internal symbols only as listed (file, symbol) pairs', () => {
-    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins/a/a.ts', symbols: ['setAccountApiKey'], reason: 'r' }], migrationDebt: [] } });
+    const allow = internalAllowList({ internalImports: { firstParty: [{ file: 'src/plugins/a/a.ts', symbols: ['setAccountApiKey'], reason: 'r' }] } });
     const uses = [{ line: 3, symbols: ['setAccountApiKey', 'ServiceLocator'] }];
 
     expect(checkInternalUses('src/plugins/a/a.ts', uses, allow).map((v: { spec: string }) => v.spec)).toEqual(['@keeptrack/plugin-api/internal { ServiceLocator }']);
@@ -124,8 +124,9 @@ describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () 
           { file: 'src/plugins/a/a.ts', symbols: ['ServiceLocator'], reason: 'r' },
           { file: 'src/plugins/b/*.ts', symbols: ['x'], reason: 'r' },
           { file: 'src/plugins/c/c.ts', symbols: ['*'], reason: 'r' },
+          { file: 'src/plugins/d/d.ts', symbols: [], reason: 'r' },
         ],
-        migrationDebt: [{ file: 'src/plugins/d/d.ts', symbols: [], reason: 'r' }],
+        migrationDebt: [{ file: 'src/plugins/e/e.ts', symbols: ['x'], reason: 'r' }],
       },
       proToOss: { reason: 'r', sameFeature: { foo: ['ba*'] } },
     });
@@ -134,6 +135,7 @@ describe('check-plugin-api-boundary composition rules (decided 2026-12-16)', () 
     expect(problems.join('\n')).toMatch(/b\/\*\.ts\) needs an exact file path/u);
     expect(problems.join('\n')).toMatch(/\* is never a first-party command/u);
     expect(problems.join('\n')).toMatch(/d\.ts\) needs a non-empty "symbols" list/u);
+    expect(problems.join('\n')).toMatch(/migrationDebt is no longer allowed/u);
     expect(problems.join('\n')).toMatch(/sameFeature\.foo needs an exact list/u);
   });
 });
@@ -221,7 +223,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('fails a listed internal pair that the file no longer imports', () => {
     const config = JSON.parse(exceptionsSrc);
 
-    config.internalImports.migrationDebt.push({ file: 'src/plugins/foo/foo.ts', symbols: ['ServiceLocator'], reason: 'fixture' });
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/foo.ts', kind: 'composition-root', symbols: ['setAccountApiKey'], reason: 'fixture' });
     writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
     const r = run();
 
@@ -252,7 +254,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, composition-root, account-host');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -267,7 +269,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root', 'account-host'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

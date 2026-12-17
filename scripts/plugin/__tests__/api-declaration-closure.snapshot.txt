@@ -1,4 +1,4 @@
-# facade declarations: 42
+# facade declarations: 43
 # ootk declarations: 268
 # app-internal declarations reached by facade types (private plugin folder excluded): 666
 Each line below is a type from outside src/plugin-api that a public type depends on. Do not add to this list;

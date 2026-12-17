@@ -541,9 +541,3 @@ export class PassTimelinePlugin extends KeepTrackPlugin {
     this.updateTimeline();
   }
 }
-
-declare module '@keeptrack/plugin-api' {
-  interface PluginApiMap {
-    PassTimelinePlugin: PassTimelinePlugin;
-  }
-}

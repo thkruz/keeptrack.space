@@ -178,7 +178,9 @@ describe('public EventBus', () => {
     HostEventBus.getInstance().emit(publicApi.EventBusEvent.endOfDraw, 0 as never);
     expect(cb).toHaveBeenCalledTimes(1);
     handle.dispose();
-    bus.emit(publicApi.EventBusEvent.endOfDraw, 0 as never);
+    // endOfDraw is raised by the host only: the public bus refuses it, and a disposed listener stays silent.
+    expect(() => bus.emit(publicApi.EventBusEvent.endOfDraw as never, 0 as never)).toThrow(publicApi.PluginApiHostEventError);
+    HostEventBus.getInstance().emit(publicApi.EventBusEvent.endOfDraw, 0 as never);
     expect(cb).toHaveBeenCalledTimes(1);
     expect(HostEventBus.getInstance().listenerCount()).toBe(before);
   });

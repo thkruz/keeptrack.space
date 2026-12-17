@@ -1,4 +1,4 @@
-import { markCommunityPlugin } from '@app/engine/plugins/plugin-access';
+import { PLUGIN_API_VERSION } from '@app/plugin-api/version';
 import {
   EventBus,
   EventBusEvent,
@@ -7,12 +7,15 @@ import {
   isThisNode,
   KeepTrackPlugin,
   type KeepTrackPluginsConfiguration,
+  ToastMsgType,
   type TranslationKey,
   t7e,
+  toast,
 } from '@keeptrack/plugin-api';
+import { checkDeclaredPluginApi, markCommunityPlugin } from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
-import { externalPluginManifest } from './plugin-manifest.external.generated';
+import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
 
 interface ResolvedPlugin {
   mod: Record<string, unknown>;
@@ -90,6 +93,49 @@ export class PluginManager {
   /**
    * Instantiate and initialize a plugin from an already-resolved module.
    */
+  /**
+   * Compare the Plugin API range a community plugin declares with this host's API version. A different major refuses the
+   * plugin: it is logged and shown to the user by name, and the app carries on without it. A newer minor is accepted
+   * with a console warning. Plugins that declare nothing (every first-party one) are built for the current version.
+   */
+  private static admitDeclaredApi_(descriptor: PluginDescriptor): boolean {
+    const declared = externalPluginMeta[descriptor.configKey]?.pluginApi;
+    const verdict = checkDeclaredPluginApi(declared, PLUGIN_API_VERSION);
+
+    if (verdict === 'match') {
+      return true;
+    }
+    if (verdict === 'minor-ahead') {
+      console.warn(
+        `KeepTrack: plugin "${descriptor.configKey}" declares Plugin API ${declared} and this build provides ${PLUGIN_API_VERSION}; it may use exports this build lacks.`
+      );
+
+      return true;
+    }
+    const message =
+      verdict === 'invalid'
+        ? `The plugin "${descriptor.configKey}" declares an unreadable Plugin API range ("${declared}") and was not loaded.`
+        : `The plugin "${descriptor.configKey}" was built for Plugin API ${declared}; this KeepTrack provides ${PLUGIN_API_VERSION}. It was not loaded.`;
+
+    console.error(`KeepTrack: ${message}`);
+    PluginManager.noticeRefusedPlugin_(message);
+
+    return false;
+  }
+
+  /** Show the refusal to the user once the UI exists (a toast now, or after the UI is ready). */
+  private static noticeRefusedPlugin_(message: string): void {
+    const show = (): void => {
+      try {
+        toast(message, ToastMsgType.caution, true);
+      } catch {
+        // No UI in this context; the console error already names the plugin.
+      }
+    };
+
+    EventBus.getInstance().once(EventBusEvent.uiManagerFinal, show);
+  }
+
   private static initPlugin_(descriptor: PluginDescriptor, resolved: ResolvedPlugin): void {
     const className = resolved.usedPro ? (descriptor.proClassName ?? descriptor.ossClassName) : descriptor.ossClassName;
 
@@ -97,10 +143,16 @@ export class PluginManager {
       return;
     }
 
+    const isCommunity = externalPluginManifest.includes(descriptor);
+
+    if (isCommunity && !PluginManager.admitDeclaredApi_(descriptor)) {
+      return;
+    }
+
     const PluginClass = resolved.mod[className] as new () => KeepTrackPlugin;
     const plugin = new PluginClass();
 
-    if (externalPluginManifest.includes(descriptor)) {
+    if (isCommunity) {
       markCommunityPlugin(plugin);
     }
 

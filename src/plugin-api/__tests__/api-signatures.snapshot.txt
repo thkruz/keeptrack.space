@@ -1,4 +1,7 @@
 @keeptrack/plugin-api ANALYST_START_ID :: value number
+@keeptrack/plugin-api AccountUserInfo :: interface
+@keeptrack/plugin-api AccountUserInfo.email :: readonly string
+@keeptrack/plugin-api AccountUserInfo.id :: readonly string
 @keeptrack/plugin-api AnalystObjectInit :: interface
 @keeptrack/plugin-api AnalystObjectInit.id :: readonly number
 @keeptrack/plugin-api AnalystObjectInit.sccNum :: readonly string
@@ -185,7 +188,7 @@
 @keeptrack/plugin-api CameraSettingsPatch.maxZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraSettingsPatch.minZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api CameraStateToken :: interface
-@keeptrack/plugin-api CameraStateToken.__@cameraStateTokenBrand_@12305 :: readonly true
+@keeptrack/plugin-api CameraStateToken.__@cameraStateTokenBrand_@12371 :: readonly true
 @keeptrack/plugin-api CameraStateView :: interface
 @keeptrack/plugin-api CameraStateView.camDistBuffer :: readonly Kilometers
 @keeptrack/plugin-api CameraStateView.camPitch :: readonly Radians
@@ -493,8 +496,8 @@
 @keeptrack/plugin-api DrawerItemsView.menuGroups :: readonly Readonly<Record<string, DrawerGroupView>>
 @keeptrack/plugin-api DrawerItemsView.utilityGroups :: readonly Readonly<Record<string, DrawerGroupView>>
 @keeptrack/plugin-api EChartsData :: object type
-@keeptrack/plugin-api EChartsData.__@iterator@534 :: () => ArrayIterator<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>
-@keeptrack/plugin-api EChartsData.__@unscopables@536 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api EChartsData.__@iterator@457 :: () => ArrayIterator<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>
+@keeptrack/plugin-api EChartsData.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api EChartsData.at :: (index: number) => { name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }
 @keeptrack/plugin-api EChartsData.concat :: { (...items: Array<ConcatArray<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>>): Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>; (...items: Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; } | ConcatArray<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>>): Array<{ name: string; satId?: number; country?: string; value?: [number, number, number, string?, string?][]; data?: [number, number, number?][]; }>; }
 @keeptrack/plugin-api EChartsData.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/index").EChartsData
@@ -633,41 +636,22 @@
 @keeptrack/plugin-api EngineEventMap.updateLoop :: []
 @keeptrack/plugin-api EngineEventMap.updateSelectBox :: [Satellite | MissileObject | OemObject]
 @keeptrack/plugin-api EngineEventMap.urlUpdateRequested :: [boolean]
-@keeptrack/plugin-api EngineEventMap.userAccountChange :: [User]
+@keeptrack/plugin-api EngineEventMap.userAccountChange :: [AccountUserInfo]
 @keeptrack/plugin-api EngineEventMap.userLogout :: []
 @keeptrack/plugin-api EngineEventMap.userPreferencesApplied :: []
-@keeptrack/plugin-api EngineEventMap.userSignedIn :: [User]
+@keeptrack/plugin-api EngineEventMap.userSignedIn :: [AccountUserInfo]
 @keeptrack/plugin-api EngineEventMap.viewportLayoutChanged :: [string]
 @keeptrack/plugin-api EngineProjectedCameraType :: type CameraType.PLANETARIUM | CameraType.ASTRONOMY | CameraType.FPS
 @keeptrack/plugin-api EventBus :: interface & value { readonly getInstance: () => EventBus; }
-@keeptrack/plugin-api EventBus.emit :: <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]) => void
-@keeptrack/plugin-api EventBus.emitAsync :: <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]) => Promise<void>
+@keeptrack/plugin-api EventBus.emit :: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]) => void
+@keeptrack/plugin-api EventBus.emitAsync :: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]) => Promise<void>
 @keeptrack/plugin-api EventBus.isSubscribed :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => boolean
 @keeptrack/plugin-api EventBus.on :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api EventBus.once :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => Disposable
 @keeptrack/plugin-api EventBus.unregister :: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) => void
 @keeptrack/plugin-api EventBusEvent :: enum {onHelpMenuClick = 'onHelpMenuClick', helpMenuShown = 'helpMenuShown', selectSatData = 'selectSatData', setSecondarySat = 'setSecondarySat', focusChanged = 'focusChanged', planetSelected = 'planetSelected', earthCenteredForSelection = 'earthCenteredForSelection', earthLookApplied = 'earthLookApplied', selectionCleared = 'selectionCleared', onKeepTrackReady = 'onKeepTrackReady', updateSelectBox = 'updateSelectBox', onCruncherReady = 'onCruncherReady', onCruncherMessage = 'onCruncherMessage', uiManagerInit = 'uiManagerInit', uiManagerOnReady = 'uiManagerOnReady', bottomMenuClick = 'bottomMenuClick', hideSideMenus = 'hideSideMenus', orbitManagerInit = 'orbitManagerInit', orbitPathUpdated = 'orbitPathUpdated', drawManagerLoadScene = 'drawManagerLoadScene', drawOptionalScenery = 'drawOptionalScenery', drawOverlay = 'drawOverlay', updateLoop = 'updateLoop', rmbMenuActions = 'rmbMenuActions', rightBtnMenuAdd = 'rightBtnMenuAdd', updateDateTime = 'updateDateTime', propRateChanged = 'propRateChanged', uiManagerFinal = 'uiManagerFinal', resetSensor = 'resetSensor', setSensor = 'setSensor', changeSensorMarkers = 'changeSensorMarkers', resize = 'resize', altCanvasResize = 'altCanvasResize', endOfDraw = 'endOfDraw', captureStart = 'captureStart', captureEnd = 'captureEnd', onWatchlistUpdated = 'onWatchlistUpdated', onWatchlistAdd = 'onWatchlistAdd', onWatchlistRemove = 'onWatchlistRemove', staticOffsetChange = 'staticOffsetChange', onLineAdded = 'onLineAdded', sensorDotSelected = 'sensorDotSelected', canvasMouseDown = 'canvasMouseDown', touchStart = 'touchStart', ConeMeshUpdate = 'ConeMeshUpdate', FrustumMeshUpdate = 'FrustumMeshUpdate', bottomMenuModeChange = 'bottomMenuModeChange', saveSettings = 'saveSettings', remoteSettingsApplied = 'remoteSettingsApplied', filterChanged = 'filterChanged', loadSettings = 'loadSettings', update = 'update', parseGetVariables = 'parseGetVariables', rightBtnMenuOpen = 'rightBtnMenuOpen', searchUpdated = 'searchUpdated', layerUpdated = 'legendUpdated', satInfoBoxAddListeners = 'satInfoBoxAddListeners', satInfoBoxInit = 'satInfoBoxInit', satInfoBoxFinal = 'satInfoBoxFinal', satInfoBoxShown = 'satInfoBoxShown', error = 'error', userAccountChange = 'userAccountChange', userLogin = 'userSignedIn', userLogout = 'userLogout', KeyUp = 'inputEvent:keyup', KeyDown = 'inputEvent:keydown', KeyPress = 'inputEvent:keypress', SceneReady = 'SceneReady', highPerformanceRender = 'highPerformanceRender', onLinesCleared = 'onLinesCleared', selectedDateChange = 'selectedDateChange', calculateSimulationTime = 'calculateSimulationTime', soundMuteChanged = 'audio:muteChanged', renderCustomBackground = 'renderCustomBackground', shouldSkipEarthDraw = 'shouldSkipEarthDraw', shouldSkipSatelliteModels = 'shouldSkipSatelliteModels', shouldSkipTransparentObjects = 'shouldSkipTransparentObjects', screenshotComposite = 'screenshotComposite', screenshotShouldCropSquare = 'screenshotShouldCropSquare', catalogReloaded = 'catalogReloaded', beforeFilterTLEDatabase = 'beforeFilterTLEDatabase', connectivityChange = 'connectivityChange', loginGateStateChange = 'loginGateStateChange', colorSchemeChanged = 'colorSchemeChanged', urlUpdateRequested = 'urlUpdateRequested', scenarioBoundsChanged = 'scenarioBoundsChanged', scenarioUpdated = 'scenarioUpdated', cameraTypeChanged = 'cameraTypeChanged', viewportLayoutChanged = 'viewportLayoutChanged', onColorBufferReady = 'onColorBufferReady', onFovPredictionReady = 'onFovPredictionReady', textureStatusChanged = 'textureStatusChanged', settingsMenuRefresh = 'settingsMenuRefresh', userPreferencesApplied = 'userPreferencesApplied', splashScreenHidden = 'splashScreenHidden', loadingStatus = 'loadingStatus', colorSchemeLayerChange = 'colorSchemeLayerChange', keyboardShortcutUsed = 'keyboardShortcutUsed', pluginFormSubmitted = 'pluginFormSubmitted', pluginActionUsed = 'pluginActionUsed', commandPaletteAction = 'commandPaletteAction', performanceDowngrade = 'performanceDowngrade', celestialBodySelected = 'celestialBodySelected', languageChanged = 'languageChanged', shareAction = 'shareAction', settingsChanged = 'settingsChanged', settingsUpdated = 'settingsUpdated', cameraModeActivated = 'cameraModeActivated', cameraModeDeactivated = 'cameraModeDeactivated'}
 @keeptrack/plugin-api ExportFormat :: type 'csv' | 'xlsx'
-@keeptrack/plugin-api FeatureProviders :: class
-@keeptrack/plugin-api FeatureProviders.static clear :: () => void
-@keeptrack/plugin-api FeatureProviders.static fieldOfView :: readonly SensorOverlayProvider
-@keeptrack/plugin-api FeatureProviders.static isAnySensorOverlayActive :: () => boolean
-@keeptrack/plugin-api FeatureProviders.static meshModel :: readonly MeshModelProvider
-@keeptrack/plugin-api FeatureProviders.static nightToggle :: readonly NightToggleProvider
-@keeptrack/plugin-api FeatureProviders.static propRateControl :: readonly PropRateControlProvider
-@keeptrack/plugin-api FeatureProviders.static release :: (before: FeatureProvidersSnapshot, after: FeatureProvidersSnapshot) => void
-@keeptrack/plugin-api FeatureProviders.static restore :: (snapshot: FeatureProvidersSnapshot) => void
-@keeptrack/plugin-api FeatureProviders.static setFieldOfView :: (provider: SensorOverlayProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setMeshModel :: (provider: MeshModelProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setNightToggle :: (provider: NightToggleProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setPropRateControl :: (provider: PropRateControlProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setSurveillanceFence :: (provider: SensorOverlayProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setTimeReplay :: (provider: TimeReplayProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static setWatchedObjects :: (provider: WatchedObjectsProvider | null) => void
-@keeptrack/plugin-api FeatureProviders.static snapshot :: () => FeatureProvidersSnapshot
-@keeptrack/plugin-api FeatureProviders.static surveillanceFence :: readonly SensorOverlayProvider
-@keeptrack/plugin-api FeatureProviders.static timeReplay :: readonly TimeReplayProvider
-@keeptrack/plugin-api FeatureProviders.static watchedObjects :: readonly WatchedObjectsProvider
+@keeptrack/plugin-api FeatureProviders :: value Readonly<{ readonly timeReplay: import("src/engine/core/feature-providers").TimeReplayProvider; readonly watchedObjects: import("src/engine/core/feature-providers").WatchedObjectsProvider; readonly fieldOfView: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly surveillanceFence: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly propRateControl: import("src/engine/core/feature-providers").PropRateControlProvider; readonly nightToggle: import("src/engine/core/feature-providers").NightToggleProvider; readonly meshModel: import("src/engine/core/feature-providers").MeshModelProvider; setTimeReplay: (provider: import("src/engine/core/feature-providers").TimeReplayProvider & object) => void; setWatchedObjects: (provider: import("src/engine/core/feature-providers").WatchedObjectsProvider & object) => void; setFieldOfView: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setSurveillanceFence: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setPropRateControl: (provider: import("src/engine/core/feature-providers").PropRateControlProvider & object) => void; setNightToggle: (provider: import("src/engine/core/feature-providers").NightToggleProvider & object) => void; setMeshModel: (provider: import("src/engine/core/feature-providers").MeshModelProvider & object) => void; isAnySensorOverlayActive: () => boolean; }>
 @keeptrack/plugin-api FilterPluginSettings :: interface
 @keeptrack/plugin-api FilterPluginSettings.australia :: boolean
 @keeptrack/plugin-api FilterPluginSettings.celestrakSatellites :: boolean
@@ -700,20 +684,17 @@
 @keeptrack/plugin-api FilterPluginSettings.vLEOSatellites :: boolean
 @keeptrack/plugin-api FilterPluginSettings.vimpelSatellites :: boolean
 @keeptrack/plugin-api FilterPluginSettings.xGEOSatellites :: boolean
-@keeptrack/plugin-api FocusTarget :: class
-@keeptrack/plugin-api FocusTarget.batch :: (fn: () => void) => void
-@keeptrack/plugin-api FocusTarget.getPrimaryObject :: <T extends BaseObject = BaseObject>(type?: GetSatType) => T | null
-@keeptrack/plugin-api FocusTarget.getSecondaryObject :: <T extends BaseObject = BaseObject>(type?: GetSatType) => T | null
-@keeptrack/plugin-api FocusTarget.lastSatCameraType :: CameraType
-@keeptrack/plugin-api FocusTarget.primaryId :: readonly number
-@keeptrack/plugin-api FocusTarget.requestSecondary :: (id: number, isPreventToast?: boolean) => void
-@keeptrack/plugin-api FocusTarget.requestSelect :: (id: number) => void
-@keeptrack/plugin-api FocusTarget.reset :: () => void
-@keeptrack/plugin-api FocusTarget.secondaryId :: readonly number
-@keeptrack/plugin-api FocusTarget.setPrimaryId :: (id: number) => void
-@keeptrack/plugin-api FocusTarget.setSecondaryId :: (id: number) => void
-@keeptrack/plugin-api FocusTarget.setSelectionHandler :: (handler: SelectionHandler | null) => void
-@keeptrack/plugin-api FocusTarget.static getInstance :: () => FocusTarget
+@keeptrack/plugin-api FocusTarget :: value { readonly getInstance: () => FocusTargetView; }
+@keeptrack/plugin-api FocusTargetView :: object type
+@keeptrack/plugin-api FocusTargetView.batch :: (fn: () => void) => void
+@keeptrack/plugin-api FocusTargetView.getPrimaryObject :: <T extends BaseObject = BaseObject>(type?: GetSatType) => T | null
+@keeptrack/plugin-api FocusTargetView.getSecondaryObject :: <T extends BaseObject = BaseObject>(type?: GetSatType) => T | null
+@keeptrack/plugin-api FocusTargetView.lastSatCameraType :: CameraType
+@keeptrack/plugin-api FocusTargetView.primaryId :: readonly number
+@keeptrack/plugin-api FocusTargetView.requestSecondary :: (id: number, isPreventToast?: boolean) => void
+@keeptrack/plugin-api FocusTargetView.requestSelect :: (id: number) => void
+@keeptrack/plugin-api FocusTargetView.secondaryId :: readonly number
+@keeptrack/plugin-api FocusTargetView.setSecondaryId :: (id: number) => void
 @keeptrack/plugin-api FovConeOptions :: interface
 @keeptrack/plugin-api FovConeOptions.color :: readonly FovMeshColor
 @keeptrack/plugin-api FovConeOptions.fieldOfView :: readonly number
@@ -729,8 +710,8 @@
 @keeptrack/plugin-api FovFrustumOptions.targetId :: readonly number
 @keeptrack/plugin-api FovFrustumOptions.verticalFov :: readonly number
 @keeptrack/plugin-api FovMeshColor :: object type
-@keeptrack/plugin-api FovMeshColor.__@iterator@534 :: () => ArrayIterator<number>
-@keeptrack/plugin-api FovMeshColor.__@unscopables@536 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api FovMeshColor.__@iterator@457 :: () => ArrayIterator<number>
+@keeptrack/plugin-api FovMeshColor.__@unscopables@459 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api FovMeshColor.at :: (index: number) => number
 @keeptrack/plugin-api FovMeshColor.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api FovMeshColor.entries :: () => ArrayIterator<[number, number]>
@@ -1085,7 +1066,6 @@
 @keeptrack/plugin-api KeepTrackApi.getLineManager :: readonly () => LineService
 @keeptrack/plugin-api KeepTrackApi.getMainCamera :: readonly () => CameraView
 @keeptrack/plugin-api KeepTrackApi.getOrbitManager :: readonly () => OrbitService
-@keeptrack/plugin-api KeepTrackApi.getPlugin :: <T extends KeepTrackPlugin>(pluginClass: new (...args: unknown[]) => T) => T | null
 @keeptrack/plugin-api KeepTrackApi.getRenderer :: readonly () => RendererService
 @keeptrack/plugin-api KeepTrackApi.getScene :: readonly () => SceneService
 @keeptrack/plugin-api KeepTrackApi.getSoundManager :: readonly () => SoundService | null
@@ -1139,11 +1119,11 @@
 @keeptrack/plugin-api KeepTrackPlugin.isDestroyed :: readonly boolean
 @keeptrack/plugin-api KeepTrackPlugin.isExcludedFromDrawerRecent :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isForceHideSideMenus :: boolean
+@keeptrack/plugin-api KeepTrackPlugin.isGateOpen :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.isHtmlAdded :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isIconDisabled :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isIconDisabledOnLoad :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isJsAdded :: boolean
-@keeptrack/plugin-api KeepTrackPlugin.isLoginGateValid_ :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.isLoginRequired :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isMenuButtonActive :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isRenderPausedOnOpen :: boolean
@@ -1191,13 +1171,12 @@
 @keeptrack/plugin-api KeepTrackPlugin.static hideUnusedMenuModes :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.static iconDisabledClassString :: readonly "bmenu-item-disabled"
 @keeptrack/plugin-api KeepTrackPlugin.static iconSelectedClassString :: readonly "bmenu-item-selected"
-@keeptrack/plugin-api KeepTrackPlugin.static loginGateOpenModal :: () => void
-@keeptrack/plugin-api KeepTrackPlugin.static loginGateTokenProvider :: () => string | null
+@keeptrack/plugin-api KeepTrackPlugin.static isSignInAvailable :: () => boolean
 @keeptrack/plugin-api KeepTrackPlugin.static registeredMenus :: readonly { 0: string[]; 1: string[]; 2: string[]; 3: string[]; 4: string[]; 5: string[]; 6: string[]; 7: string[]; 8: string[]; 9: string[]; 10: string[]; }
+@keeptrack/plugin-api KeepTrackPlugin.static requestSignIn :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.static resolveHelpTarget :: () => KeepTrackPlugin | null
 @keeptrack/plugin-api KeepTrackPlugin.static rmbMenuL1ContainerId :: readonly "right-btn-menu-ul"
 @keeptrack/plugin-api KeepTrackPlugin.static rmbMenuL2ContainerId :: readonly "rmb-wrapper"
-@keeptrack/plugin-api KeepTrackPlugin.static setLoginGateToken :: (plugin: KeepTrackPlugin, token: string | null) => void
 @keeptrack/plugin-api KeepTrackPlugin.static sideMenuContainerId :: readonly "left-menus"
 @keeptrack/plugin-api KeepTrackPlugin.static utilityCameraContainerId :: readonly "utility-camera-icons"
 @keeptrack/plugin-api KeepTrackPlugin.static utilityLayerContainerId :: readonly "utility-layer-icons"
@@ -1370,21 +1349,7 @@
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.WatchlistOverlay :: PluginConfiguration
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.WatchlistPlugin :: PluginConfiguration
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.transponderChannelData :: PluginConfiguration
-@keeptrack/plugin-api KeyboardShortcutRegistry :: class
-@keeptrack/plugin-api KeyboardShortcutRegistry.static clear :: () => void
-@keeptrack/plugin-api KeyboardShortcutRegistry.static findOwner :: (candidate: IKeyboardShortcut, selfId?: string) => RegisteredShortcut | null
-@keeptrack/plugin-api KeyboardShortcutRegistry.static formatShortcut :: (shortcut: IKeyboardShortcut) => string
-@keeptrack/plugin-api KeyboardShortcutRegistry.static formatShortcutKeys :: (shortcut: IKeyboardShortcut) => string[]
-@keeptrack/plugin-api KeyboardShortcutRegistry.static getAll :: () => readonly RegisteredShortcut[]
-@keeptrack/plugin-api KeyboardShortcutRegistry.static getAllForDisplay :: () => readonly RegisteredShortcut[]
-@keeptrack/plugin-api KeyboardShortcutRegistry.static getConflicts :: () => readonly ShortcutConflict[]
-@keeptrack/plugin-api KeyboardShortcutRegistry.static getEffective :: (pluginId: string, shortcut: IKeyboardShortcut) => IKeyboardShortcut
-@keeptrack/plugin-api KeyboardShortcutRegistry.static getForPlugin :: (pluginId: string) => RegisteredShortcut[]
-@keeptrack/plugin-api KeyboardShortcutRegistry.static register :: (pluginId: string, shortcuts: IKeyboardShortcut[]) => IKeyboardShortcut[] & Disposable
-@keeptrack/plugin-api KeyboardShortcutRegistry.static registerInfo :: (pluginId: string, shortcuts: IKeyboardShortcut[]) => void
-@keeptrack/plugin-api KeyboardShortcutRegistry.static resolveModifiers :: (shortcut: IKeyboardShortcut) => ResolvedModifiers
-@keeptrack/plugin-api KeyboardShortcutRegistry.static shortcutsConflict :: (a: IKeyboardShortcut, b: IKeyboardShortcut) => boolean
-@keeptrack/plugin-api KeyboardShortcutRegistry.static unregisterPlugin :: (pluginId: string) => void
+@keeptrack/plugin-api KeyboardShortcutRegistry :: value Pick<typeof HostKeyboardShortcutRegistry, "register" | "registerInfo" | "shortcutsConflict" | "resolveModifiers" | "getAll" | "getEffective" | "findOwner" | "getAllForDisplay" | "getForPlugin" | "getConflicts" | "formatShortcutKeys" | "formatShortcut">
 @keeptrack/plugin-api LaunchSiteInfo :: interface
 @keeptrack/plugin-api LaunchSiteInfo.lat :: readonly Degrees
 @keeptrack/plugin-api LaunchSiteInfo.lon :: readonly Degrees
@@ -1494,12 +1459,22 @@
 @keeptrack/plugin-api OrbitalSettings.startWithOrbitsDisplayed :: boolean
 @keeptrack/plugin-api OrbitalSettings.swathLiftKm :: Kilometers
 @keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.0.0"
+@keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.bottomMenuClick, EventBusEvent.cameraTypeChanged, EventBusEvent.celestialBodySelected, EventBusEvent.changeSensorMarkers, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.filterChanged, EventBusEvent.loadSettings, EventBusEvent.onFovPredictionReady, EventBusEvent.onWatchlistUpdated, EventBusEvent.pluginActionUsed, EventBusEvent.pluginFormSubmitted, EventBusEvent.remoteSettingsApplied, EventBusEvent.satInfoBoxAddListeners, EventBusEvent.satInfoBoxFinal, EventBusEvent.satInfoBoxInit, EventBusEvent.satInfoBoxShown, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.settingsMenuRefresh, EventBusEvent.shareAction, EventBusEvent.updateDateTime, EventBusEvent.userPreferencesApplied]
 @keeptrack/plugin-api Pickable :: enum {Yes = 1, No = 0}
 @keeptrack/plugin-api PluginActionSubject :: interface
 @keeptrack/plugin-api PluginActionSubject.eventId :: string
 @keeptrack/plugin-api PluginActionSubject.satId :: number
 @keeptrack/plugin-api PluginActionSubject.secondaryId :: number
 @keeptrack/plugin-api PluginActionSubject.sensorId :: string
+@keeptrack/plugin-api PluginApiHostEventError :: class
+@keeptrack/plugin-api PluginApiHostEventError.cause :: unknown
+@keeptrack/plugin-api PluginApiHostEventError.event :: readonly string
+@keeptrack/plugin-api PluginApiHostEventError.message :: string
+@keeptrack/plugin-api PluginApiHostEventError.name :: string
+@keeptrack/plugin-api PluginApiHostEventError.stack :: string
+@keeptrack/plugin-api PluginApiHostEventError.static captureStackTrace :: (targetObject: object, constructorOpt?: Function) => void
+@keeptrack/plugin-api PluginApiHostEventError.static prepareStackTrace :: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+@keeptrack/plugin-api PluginApiHostEventError.static stackTraceLimit :: number
 @keeptrack/plugin-api PluginApiMap :: interface
 @keeptrack/plugin-api PluginApiMap.Breakup :: Breakup
 @keeptrack/plugin-api PluginApiMap.CovariancePlugin :: CovariancePlugin
@@ -1550,6 +1525,12 @@
 @keeptrack/plugin-api PluginConfiguration.hideBottomIcon :: boolean
 @keeptrack/plugin-api PluginConfiguration.menuMode :: Array<number>
 @keeptrack/plugin-api PluginConfiguration.order :: number
+@keeptrack/plugin-api PluginDescriptorInfo :: interface
+@keeptrack/plugin-api PluginDescriptorInfo.enabled :: readonly boolean
+@keeptrack/plugin-api PluginDescriptorInfo.id :: readonly string
+@keeptrack/plugin-api PluginDescriptorInfo.name :: readonly string
+@keeptrack/plugin-api PluginDescriptorInfo.state :: readonly PluginState
+@keeptrack/plugin-api PluginEmittableEvent :: type (typeof PLUGIN_EMITTABLE_EVENTS)[number]
 @keeptrack/plugin-api PluginId :: type keyof PluginApiMap & string
 @keeptrack/plugin-api PluginInfo :: interface
 @keeptrack/plugin-api PluginInfo.id :: readonly string
@@ -1610,8 +1591,8 @@
 @keeptrack/plugin-api ReplaceCatalogObjectOptions.active :: readonly boolean
 @keeptrack/plugin-api ReplaceCatalogObjectOptions.sync :: readonly boolean
 @keeptrack/plugin-api RgbaColor :: object type
-@keeptrack/plugin-api RgbaColor.__@iterator@534 :: () => ArrayIterator<number>
-@keeptrack/plugin-api RgbaColor.__@unscopables@536 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api RgbaColor.__@iterator@457 :: () => ArrayIterator<number>
+@keeptrack/plugin-api RgbaColor.__@unscopables@459 :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api RgbaColor.at :: (index: number) => number
 @keeptrack/plugin-api RgbaColor.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api RgbaColor.entries :: () => ArrayIterator<[number, number]>
@@ -2190,11 +2171,11 @@
 @keeptrack/plugin-api TopMenuPlugin.isDestroyed :: readonly boolean
 @keeptrack/plugin-api TopMenuPlugin.isExcludedFromDrawerRecent :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isForceHideSideMenus :: boolean
+@keeptrack/plugin-api TopMenuPlugin.isGateOpen :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.isHtmlAdded :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isIconDisabled :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isIconDisabledOnLoad :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isJsAdded :: boolean
-@keeptrack/plugin-api TopMenuPlugin.isLoginGateValid_ :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.isLoginRequired :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isMenuButtonActive :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isRenderPausedOnOpen :: boolean
@@ -2242,13 +2223,12 @@
 @keeptrack/plugin-api TopMenuPlugin.static hideUnusedMenuModes :: () => void
 @keeptrack/plugin-api TopMenuPlugin.static iconDisabledClassString :: readonly "bmenu-item-disabled"
 @keeptrack/plugin-api TopMenuPlugin.static iconSelectedClassString :: readonly "bmenu-item-selected"
-@keeptrack/plugin-api TopMenuPlugin.static loginGateOpenModal :: () => void
-@keeptrack/plugin-api TopMenuPlugin.static loginGateTokenProvider :: () => string | null
+@keeptrack/plugin-api TopMenuPlugin.static isSignInAvailable :: () => boolean
 @keeptrack/plugin-api TopMenuPlugin.static registeredMenus :: readonly { 0: string[]; 1: string[]; 2: string[]; 3: string[]; 4: string[]; 5: string[]; 6: string[]; 7: string[]; 8: string[]; 9: string[]; 10: string[]; }
+@keeptrack/plugin-api TopMenuPlugin.static requestSignIn :: () => void
 @keeptrack/plugin-api TopMenuPlugin.static resolveHelpTarget :: () => KeepTrackPlugin | null
 @keeptrack/plugin-api TopMenuPlugin.static rmbMenuL1ContainerId :: readonly "right-btn-menu-ul"
 @keeptrack/plugin-api TopMenuPlugin.static rmbMenuL2ContainerId :: readonly "rmb-wrapper"
-@keeptrack/plugin-api TopMenuPlugin.static setLoginGateToken :: (plugin: KeepTrackPlugin, token: string | null) => void
 @keeptrack/plugin-api TopMenuPlugin.static sideMenuContainerId :: readonly "left-menus"
 @keeptrack/plugin-api TopMenuPlugin.static utilityCameraContainerId :: readonly "utility-camera-icons"
 @keeptrack/plugin-api TopMenuPlugin.static utilityLayerContainerId :: readonly "utility-layer-icons"
@@ -2358,8 +2338,6 @@
 @keeptrack/plugin-api drawBrandMark :: value (ctx: CanvasRenderingContext2D, width: number, height: number, logo?: HTMLImageElement | null) => void
 @keeptrack/plugin-api drawBrandUrl :: value (ctx: CanvasRenderingContext2D, width: number, height: number, scale?: number, position?: "bottom-right" | "top-right") => void
 @keeptrack/plugin-api dropWeakFuzzyHits :: value <T>(hits: T[], getScore: (hit: T) => number) => T[]
-@keeptrack/plugin-api enforceLoginGates :: value (options?: EnforceLoginGatesOptions) => KeepTrackPlugin[]
-@keeptrack/plugin-api enforceLoginGatesAfterNextUpdate :: value (options?: EnforceLoginGatesOptions) => void
 @keeptrack/plugin-api errorManagerInstance :: value ErrorManager
 @keeptrack/plugin-api escapeHtml :: value (text: string) => string
 @keeptrack/plugin-api exportCatalog :: value (format: CatalogExportFormat, ids?: readonly number[], options?: CatalogExportOptions) => Promise<void>
@@ -2393,10 +2371,9 @@
 @keeptrack/plugin-api getGroups :: value () => GroupsView
 @keeptrack/plugin-api getInput :: value () => InputView
 @keeptrack/plugin-api getLanguage :: value () => string
-@keeptrack/plugin-api getLoadedPlugins :: value () => readonly KeepTrackPlugin[]
+@keeptrack/plugin-api getLoadedPlugins :: value () => readonly PluginDescriptorInfo[]
 @keeptrack/plugin-api getMaterialSelectItems :: value (select: HTMLSelectElement) => readonly MaterialSelectItem[]
 @keeptrack/plugin-api getNextAnalystSlot :: value (range?: { startOffset?: number; endOffset?: number; }) => AnalystSlot | null
-@keeptrack/plugin-api getPlugin :: value { <K extends PluginId>(id: K): PluginApiMap[K] | undefined; <T extends KeepTrackPlugin = KeepTrackPlugin>(id: string): T | undefined; }
 @keeptrack/plugin-api getPresetOpenGroups :: value (role: string | null | undefined) => string[]
 @keeptrack/plugin-api getPropagationWorker :: value () => Worker | undefined
 @keeptrack/plugin-api getRecentDrawerItems :: value () => readonly RecentDrawerItem[]
@@ -2437,8 +2414,8 @@
 @keeptrack/plugin-api isAppReady :: value () => boolean
 @keeptrack/plugin-api isCurrentSelection :: value (obj?: BaseObject) => boolean
 @keeptrack/plugin-api isGpStale :: value (ageHours: number | null, thresholdHours?: number) => boolean
+@keeptrack/plugin-api isPluginLoaded :: value (id: string) => boolean
 @keeptrack/plugin-api isPluginWorkerAvailable :: value () => boolean
-@keeptrack/plugin-api isProContentAllowed :: value () => boolean
 @keeptrack/plugin-api isScreenshotCanvasResizing :: value () => boolean
 @keeptrack/plugin-api isSquareScreenshotRequested :: value () => boolean
 @keeptrack/plugin-api isThisNode :: value () => boolean
@@ -2525,8 +2502,8 @@
 @keeptrack/plugin-api restorePluginSettings :: value (configKey: keyof KeepTrackPluginsConfiguration & string, block: boolean | Readonly<Record<string, unknown>>) => void
 @keeptrack/plugin-api resumeTime :: value (options?: { rate?: number; showToast?: boolean; }) => void
 @keeptrack/plugin-api rgbaArray :: object type
-@keeptrack/plugin-api rgbaArray.__@iterator@534 :: () => ArrayIterator<number>
-@keeptrack/plugin-api rgbaArray.__@unscopables@536 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api rgbaArray.__@iterator@457 :: () => ArrayIterator<number>
+@keeptrack/plugin-api rgbaArray.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api rgbaArray.at :: (index: number) => number
 @keeptrack/plugin-api rgbaArray.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
 @keeptrack/plugin-api rgbaArray.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/index").rgbaArray
@@ -2914,8 +2891,8 @@
 @keeptrack/plugin-api/analysis ConjunctionEncounter.tcaMs :: number
 @keeptrack/plugin-api/analysis DEFAULT_MAX_RESULTS :: value 5000
 @keeptrack/plugin-api/analysis DopList :: object type
-@keeptrack/plugin-api/analysis DopList.__@iterator@534 :: () => ArrayIterator<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>
-@keeptrack/plugin-api/analysis DopList.__@unscopables@536 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api/analysis DopList.__@iterator@457 :: () => ArrayIterator<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>
+@keeptrack/plugin-api/analysis DopList.__@unscopables@459 :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
 @keeptrack/plugin-api/analysis DopList.at :: (index: number) => { time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }
 @keeptrack/plugin-api/analysis DopList.concat :: { (...items: Array<ConcatArray<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>>): Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>; (...items: Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; } | ConcatArray<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>>): Array<{ time: Date; dops: import("src/plugin-api/analysis").DopValues; visibleSats: number; }>; }
 @keeptrack/plugin-api/analysis DopList.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/analysis").DopList
@@ -3629,7 +3606,7 @@
 @keeptrack/plugin-api/catalog OemMetadata.USER_DEFINED :: Record<string, string>
 @keeptrack/plugin-api/catalog OemSatellite :: class
 @keeptrack/plugin-api/catalog OemSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog OemSatellite.__@OEM_OBJECT_BRAND@16832 :: readonly true
+@keeptrack/plugin-api/catalog OemSatellite.__@OEM_OBJECT_BRAND@16879 :: readonly true
 @keeptrack/plugin-api/catalog OemSatellite.active :: boolean
 @keeptrack/plugin-api/catalog OemSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog OemSatellite.addSensor :: (sensor: SensorInterface) => void
@@ -3748,7 +3725,7 @@
 @keeptrack/plugin-api/catalog ParsedOem.header :: OemHeader
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite :: class
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.OemDataBlocks :: Array<OemDataBlock>
-@keeptrack/plugin-api/catalog PhasedOrbitSatellite.__@OEM_OBJECT_BRAND@16832 :: readonly true
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.__@OEM_OBJECT_BRAND@16879 :: readonly true
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.active :: boolean
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.addSensor :: (sensor: SensorInterface) => void
@@ -4990,6 +4967,8 @@
 @keeptrack/plugin-api/testing BuiltInPluginClass :: object type
 @keeptrack/plugin-api/testing TestableBuiltInPluginId :: type 'SelectSatManager' | 'WatchlistPlugin'
 @keeptrack/plugin-api/testing builtInPlugin :: value <K extends TestableBuiltInPluginId>(id: K) => BuiltInPluginClass<K>
+@keeptrack/plugin-api/testing emitHostEventForTest :: value <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]) => void
+@keeptrack/plugin-api/testing setSelectedSatForTest :: value (id: number) => void
 @keeptrack/plugin-api/testing setTestSettings :: value (initial: { [K in SettingsKey]?: SettingsView[K]; }) => void
 @keeptrack/plugin-api/testing setupDefaultHtml :: value () => void
 @keeptrack/plugin-api/testing setupStandardEnvironment :: value (dependencies?: Constructor<KeepTrackPlugin>[]) => void

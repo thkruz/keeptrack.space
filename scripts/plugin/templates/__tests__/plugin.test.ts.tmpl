@@ -1,5 +1,5 @@
-import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
-import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
+import { EventBusEvent } from '@keeptrack/plugin-api';
+import { emitHostEventForTest, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { __CLASS_NAME__ } from '../src/plugin';
 
@@ -23,8 +23,8 @@ describe('__CLASS_NAME__ behavior', () => {
     setupStandardEnvironment();
     plugin = new __CLASS_NAME__();
     plugin.init();
-    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
-    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+    emitHostEventForTest(EventBusEvent.uiManagerInit);
+    emitHostEventForTest(EventBusEvent.uiManagerFinal);
   });
 
   afterEach(() => {

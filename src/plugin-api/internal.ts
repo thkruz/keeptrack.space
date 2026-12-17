@@ -34,10 +34,14 @@ export { SensorManager } from '@app/app/sensors/sensorManager';
 export { attachSatInfoBoxHost, type SatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
+export { FeatureProviders } from '@app/engine/core/feature-providers';
+export { FocusTarget } from '@app/engine/core/focus-target';
+export { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 /** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';
 export { ServiceLocator } from '@app/engine/core/service-locator';
+export { type AccountUserInfo, toAccountUserInfo } from '@app/engine/events/account-user';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
  * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
@@ -51,6 +55,8 @@ export { type EnforceLoginGatesOptions, enforceLoginGates, enforceLoginGatesAfte
  * the enforcement; they ask `plugin.isGateOpen()` and `KeepTrackPlugin.requestSignIn()`.
  */
 export { hasLoginGateToken, installLoginGateHost, type LoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
+export { markCommunityPlugin } from '@app/engine/plugins/plugin-access';
+export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
 /**
  * Install (or clear with null) the one product-analytics sink. First-party telemetry only: the sink sees every
  * plugin's events, and a second caller would replace the first.

@@ -8,6 +8,7 @@ import {
   classify,
   extractImports,
   extractInternalImports,
+  findAppGlobalUses,
   findGlobalSettingsUses,
   internalAllowList,
   isSharedImportingPlugin,
@@ -322,5 +323,13 @@ describe('check-plugin-api-boundary manager implementations (Plugin API 2.0)', (
     expect(findGlobalSettingsUses("import { settingsManager } from '@keeptrack/plugin-api';\nconst a = settingsManager.isDrawOrbits;\n")).toEqual([]);
     expect(findGlobalSettingsUses("import { settingsManager } from '@keeptrack/plugin-api';\nconst a = window.settingsManager.x;\n")).toEqual([2]);
     expect(findGlobalSettingsUses("// settingsManager in a comment\nconst s = 'settingsManager';\n")).toEqual([]);
+  });
+
+  it('finds window, globalThis, self and top reads of keepTrack and settingsManager, including bracket and cast forms', () => {
+    expect(findAppGlobalUses('const k = window.keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses("const k = globalThis['keepTrack'];\nconst s = self.settingsManager;\n")).toEqual([1, 2]);
+    expect(findAppGlobalUses('const k = (window as any).keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses('const k = top?.keepTrack;\n')).toEqual([1]);
+    expect(findAppGlobalUses('// window.keepTrack in a comment\nconst a = { keepTrack: 1 };\n')).toEqual([]);
   });
 });

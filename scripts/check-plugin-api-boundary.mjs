@@ -336,6 +336,25 @@ export function isManagerModule(target) {
 }
 
 /**
+ * Lines (1-based) where plugin code reaches the app object or the settings object through a window-like root:
+ * `window.keepTrack`, `globalThis.keepTrack`, `self.keepTrack`, `top.keepTrack`, `parent.keepTrack`, the same for
+ * `settingsManager`, bracket access (`window['keepTrack']`) and a cast root (`(window as any).keepTrack`).
+ * Keep in sync with APP_GLOBAL_PATTERN in scripts/plugin/lib/import-policy.ts. Comments are ignored.
+ */
+export const APP_GLOBAL_PATTERN = /\b(?:window|globalThis|self|top|parent)\b(?:\s+as\s+[^)\n]*\))?\)?\s*(?:\?\.\s*|\.\s*|\??\.?\s*\[\s*['"`])(?:keepTrack|settingsManager)\b/gu;
+
+export function findAppGlobalUses(source) {
+  const blanked = source.replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' ')).replace(/\/\/.*$/gmu, '');
+  const lines = new Set();
+
+  for (const m of blanked.matchAll(APP_GLOBAL_PATTERN)) {
+    lines.add(blanked.slice(0, m.index).split('\n').length);
+  }
+
+  return [...lines].sort((a, b) => a - b);
+}
+
+/**
  * Lines (1-based) where plugin code uses the ambient `settingsManager` global: `window.settingsManager` or
  * `globalThis.settingsManager` anywhere, or a bare `settingsManager` in a file that does not import the read-only
  * view from '@keeptrack/plugin-api'. Comments and string literals are ignored.
@@ -442,6 +461,13 @@ function main() {
     for (const f of walk(root).filter((g) => !GLOBAL_SKIP.test(g))) {
       for (const line of findGlobalSettingsUses(readFileSync(f, 'utf8'))) {
         violations.push({ file: f, line, spec: 'settingsManager (global)', reason: 'global-settings', repo: root.endsWith('-pro') ? 'pro' : 'oss' });
+      }
+    }
+  }
+  for (const root of GLOBAL_ROOTS) {
+    for (const f of walk(root).filter((g) => !GLOBAL_SKIP.test(g))) {
+      for (const line of findAppGlobalUses(readFileSync(f, 'utf8'))) {
+        violations.push({ file: f, line, spec: 'window.keepTrack / window.settingsManager (global)', reason: 'app-global', repo: root.endsWith('-pro') ? 'pro' : 'oss' });
       }
     }
   }

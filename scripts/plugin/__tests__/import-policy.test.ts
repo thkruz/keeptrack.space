@@ -102,3 +102,43 @@ describe('checkPluginImports', () => {
     expect(summary(dir)).toEqual(SUBPATH_EXPECTED);
   });
 });
+
+describe('host globals in community plugin code', () => {
+  const planted = [
+    'window.keepTrack',
+    'globalThis.keepTrack',
+    'self.keepTrack',
+    'top.keepTrack',
+    "window['keepTrack']",
+    '(window as any).keepTrack',
+    'window.settingsManager',
+    "globalThis['settingsManager']",
+    '(globalThis as unknown as { settingsManager: object }).settingsManager',
+    'window?.keepTrack',
+  ];
+
+  it.each(planted)('reports %s', (expr) => {
+    const dir = mkdtempSync(join(tmpdir(), 'kt-global-'));
+
+    try {
+      writeFileSync(join(dir, 'index.ts'), `import { toast } from '@keeptrack/plugin-api';\nexport const a = [toast, ${expr}];\n`);
+      const result = checkPluginImports(dir);
+
+      expect(result.violations.map((v) => v.reason)).toContain('app-global');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores comments and unrelated names', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kt-global-'));
+
+    try {
+      writeFileSync(join(dir, 'index.ts'), "// window.keepTrack in a comment\nexport const a = { keepTrack: 1, windowSize: 2 };\n");
+
+      expect(checkPluginImports(dir).violations).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

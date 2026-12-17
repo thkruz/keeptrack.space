@@ -106,7 +106,7 @@ These members of `keepTrackApi` are stable:
 - `toast(text, type, isLong?, action?)`
 - Event bus shortcuts: `on`, `once`, `emit`, `emitAsync`, `unregister`. `events` and `methods` are first-party only
   (`HostEventBus` on `/internal`)
-- `getPlugin(PluginClass)` for your own plugin class, and `checkIfLoaded(id)` (true when a plugin with that id is
+- `isPluginLoaded(id)` and `checkIfLoaded(id)` (true when a plugin with that id is
   loaded)
 - File helpers: `saveCsv`, `saveXlsx`, `saveVariable`, `saveText`, `copyTsvToClipboard`
 - STK `.e` writer: `formatStkEphemeris`, `formatStkEpoch`, `StkEphemerisRow`, `StkEphemerisExportOptions` (Stable, 2.0.0)

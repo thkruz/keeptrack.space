@@ -14,6 +14,9 @@
  * @packageDocumentation
  */
 
+import type { EngineEventMap } from '@app/engine/events/event-bus';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import type { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 import { builtInTestPluginIds, findBuiltInTestPluginClass } from '@test/environment/built-in-test-plugins';
@@ -94,4 +97,12 @@ export const setSelectedSatForTest = (id: number): void => {
   if (manager) {
     manager.selectedSat = id;
   }
+};
+
+/**
+ * Test-only: raise a host event (for example `uiManagerInit`, `uiManagerFinal` or `selectSatData`) the way the app
+ * does, so a plugin's handlers run. The public `EventBus.emit` refuses these events.
+ */
+export const emitHostEventForTest = <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): void => {
+  HostEventBus.getInstance().emit(event, ...args);
 };

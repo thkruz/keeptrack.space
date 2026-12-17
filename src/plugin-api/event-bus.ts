@@ -8,9 +8,60 @@
  */
 import type { Disposable } from '@app/engine/core/disposable';
 import { type EngineEventMap, EventBus as HostEventBus } from '@app/engine/events/event-bus';
-import type { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 
 /** The event bus as plugins see it. */
+/**
+ * The events a plugin may emit: the notifications plugins raise for each other and for the host's shared services.
+ * Every other event is raised by the host (account sign-in, selection, lifecycle, rendering) and is rejected here.
+ */
+export const PLUGIN_EMITTABLE_EVENTS = Object.freeze([
+  EventBusEvent.bottomMenuClick,
+  EventBusEvent.cameraTypeChanged,
+  EventBusEvent.celestialBodySelected,
+  EventBusEvent.changeSensorMarkers,
+  EventBusEvent.commandPaletteAction,
+  EventBusEvent.earthLookApplied,
+  EventBusEvent.filterChanged,
+  EventBusEvent.loadSettings,
+  EventBusEvent.onFovPredictionReady,
+  EventBusEvent.onWatchlistUpdated,
+  EventBusEvent.pluginActionUsed,
+  EventBusEvent.pluginFormSubmitted,
+  EventBusEvent.remoteSettingsApplied,
+  EventBusEvent.satInfoBoxAddListeners,
+  EventBusEvent.satInfoBoxFinal,
+  EventBusEvent.satInfoBoxInit,
+  EventBusEvent.satInfoBoxShown,
+  EventBusEvent.screenshotComposite,
+  EventBusEvent.settingsChanged,
+  EventBusEvent.settingsMenuRefresh,
+  EventBusEvent.shareAction,
+  EventBusEvent.updateDateTime,
+  EventBusEvent.userPreferencesApplied,
+] as const);
+
+/** The events {@link EventBus.emit} accepts. */
+export type PluginEmittableEvent = (typeof PLUGIN_EMITTABLE_EVENTS)[number];
+
+/** Thrown (or returned as a rejection) when a plugin emits an event only the host may raise. */
+export class PluginApiHostEventError extends Error {
+  readonly event: string;
+
+  constructor(event: string) {
+    super(`Plugin API: "${event}" is raised by the host and cannot be emitted by a plugin.`);
+    this.name = 'PluginApiHostEventError';
+    this.event = event;
+  }
+}
+
+const emittable_: ReadonlySet<string> = new Set(PLUGIN_EMITTABLE_EVENTS);
+const assertEmittable_ = (event: string): void => {
+  if (!emittable_.has(event)) {
+    throw new PluginApiHostEventError(event);
+  }
+};
+
 export interface EventBus {
   /** Subscribe to an event. Dispose the returned handle (or let the plugin scope do it) to unsubscribe. */
   on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable;
@@ -19,9 +70,9 @@ export interface EventBus {
   /** Remove a listener this plugin added with `on`. */
   unregister<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): void;
   /** Call every listener of the event, in subscription order. */
-  emit<T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): void;
+  emit<T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): void;
   /** Call every listener and wait for the promises they return. */
-  emitAsync<T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): Promise<void>;
+  emitAsync<T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): Promise<void>;
   /**
    * True when `cb` (the same function reference passed to `on`) is currently subscribed to `event`. Membership is read
    * from the live listener table, so it turns false after the host clears listeners (a disposed owner or a bus reset)
@@ -39,10 +90,19 @@ const pluginEventBus_: EventBus = Object.freeze(
     unregister: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): void => {
       host_().unregister(event, cb);
     },
-    emit: <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): void => {
+    emit: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): void => {
+      assertEmittable_(event);
       host_().emit(event, ...args);
     },
-    emitAsync: <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): Promise<void> => host_().emitAsync(event, ...args),
+    emitAsync: <T extends PluginEmittableEvent>(event: T, ...args: EngineEventMap[T]): Promise<void> => {
+      try {
+        assertEmittable_(event);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+
+      return host_().emitAsync(event, ...args);
+    },
     isSubscribed: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): boolean =>
       typeof cb === 'function' && ((host_().events as Partial<Record<EventBusEvent, { cb: unknown }[]>>)[event] ?? []).some((l) => l.cb === cb),
   })

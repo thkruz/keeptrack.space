@@ -368,8 +368,9 @@ export class MyPlugin extends KeepTrackPlugin {
   `builtInPlugin(id)` from `@keeptrack/plugin-api/testing`, for example
   `setupStandardEnvironment([builtInPlugin('SelectSatManager'), builtInPlugin('WatchlistPlugin')])`; leave an optional one
   out of the list to test its absence. See "Testing kit" in [plugin-api.md](plugin-api.md).
-- Reach a registered built-in plugin in a test by id: `getPlugin('WatchlistPlugin')` from `@keeptrack/plugin-api`
-  (`undefined` when it was left out). In 2.0 pre-releases `builtInPlugin(id)` was typed as the plugin class itself and
+- Check that a built-in plugin is registered in a test with `isPluginLoaded('WatchlistPlugin')` from `@keeptrack/plugin-api`
+  (`false` when it was left out). Use `WatchlistStore` from `@keeptrack/plugin-api/catalog` and `setSelectedSatForTest(id)` from
+  `@keeptrack/plugin-api/testing` to drive them. In 2.0 pre-releases `builtInPlugin(id)` was typed as the plugin class itself and
   tests wrote `keepTrackApi.getPlugin(builtInPlugin(id))`. It now returns `BuiltInPluginClass<K>`, whose instances are
   typed through `PluginApiMap`, and throws a `RangeError` for an id outside `TestableBuiltInPluginId`.
 - To try the absent case in the app, turn the built-in plugin off with a settings override, either
@@ -395,7 +396,7 @@ menus, removes their UI, shortcuts and `EventBus` listeners, and drops them from
 | `setInterval` / `setTimeout` / `requestAnimationFrame` that outlive one call | `this.scope_.setInterval(cb, ms)` (and the other two) |
 | A `destroy()`, `dispose()` or `cleanup()` method nothing called | `protected override onDestroy(): void { ... }` (workers, charts, meshes, overlays) |
 | `registerBodyProvider(...)`, `registerContextMenuGroup(...)` and other `register*` calls | `this.scope_.track(registerX(...))`; each now returns a `Disposable` |
-| `PluginRegistry.plugins`, `keepTrackApi.getPluginByName(name)` | `listPlugins()`, `getPlugin(id)` (`undefined` when absent) |
+| `PluginRegistry.plugins`, `keepTrackApi.getPluginByName(name)` | `listPlugins()`, `isPluginLoaded(id)` |
 
 Do not override `destroy()` itself; it is the host's entry point and runs `onDestroy()` for you.
 
@@ -407,3 +408,31 @@ written against this API. It uses `@keeptrack/plugin-api` and `@keeptrack/plugin
 [Most Tracked](../src/plugins/most-tracked/) is the reference community plugin: a side menu with a bottom icon, network data,
 locale keys and tests, its source and unit tests import only from `@keeptrack/plugin-api` (and its `catalog` and `testing` subpaths) and its own files. Its Playwright spec imports the host's `@test/e2e/*` fixtures, which community plugins do not have. Read the [plugin style guide](plugin-style-guide.md) for the
 conventions it follows.
+
+## Login gate, other plugins, events, host globals and registration (2.0)
+
+The last runtime-reach closures. Each removal and its replacement:
+
+| Removed or changed | Replacement | Example |
+| --- | --- | --- |
+| `KeepTrackPlugin.loginGateTokenProvider`, `loginGateOpenModal`, `setLoginGateToken` (static members) | None for plugins. The account host installs them through `/internal` (`installLoginGateHost`, `setLoginGateToken`). Ask `this.isGateOpen()`; to prompt sign-in call `KeepTrackPlugin.requestSignIn()` after `KeepTrackPlugin.isSignInAvailable()` | `KeepTrackPlugin.loginGateOpenModal = () => {}` |
+| `isLoginGateValid_()` as a public method | `isGateOpen()` (read-only); `isLoginGateValid_()` is `protected` for subclasses that tighten the gate | `if (!plugin.isLoginGateValid_()) { ... }` |
+| `isProContentAllowed`, `enforceLoginGates`, `enforceLoginGatesAfterNextUpdate` from `@keeptrack/plugin-api` | None for plugins; host code imports them from `/internal` | `import { isProContentAllowed } from '@keeptrack/plugin-api'` |
+| `getPlugin(id)`, `keepTrackApi.getPlugin(...)` | `isPluginLoaded(id)` to test for a plugin; capability helpers (`getSelectedSat`, `selectSat`, `WatchlistStore`, ...) to use one. First-party code uses `getFirstPartyPlugin` from `/internal` | `getPlugin('WatchlistPlugin')?.addSat(id)` |
+| `getLoadedPlugins()` returning instances | `getLoadedPlugins()` returns a frozen list of `{ id, name, enabled, state }`; first-party code uses `getLoadedPluginInstances` from `/internal` | `getLoadedPlugins().filter((p) => p.getCommandPaletteCommands)` |
+| `requirePlugin_` / `optionalPlugin_` in a community plugin | They throw for a community plugin: another plugin's instance is first-party only. Use the public helpers and views | `this.requirePlugin_('SelectSatManager').selectSat(id)` |
+| `EventBus.emit` / `emitAsync` of a host-raised event (`userLogin`, `userLogout`, `userAccountChange`, `selectSatData`, `uiManagerInit`, `endOfDraw`, ...) | None: they throw `PluginApiHostEventError` and the type excludes them. `PLUGIN_EMITTABLE_EVENTS` lists what a plugin may emit. In tests use `emitHostEventForTest` from `@keeptrack/plugin-api/testing` | `EventBus.getInstance().emit(EventBusEvent.uiManagerInit)` |
+| `userLogin` and `userAccountChange` payload `User` | `AccountUserInfo`: a frozen `{ id, email? }` | `(user) => user.access_token` |
+| `KeyboardShortcutRegistry.clear`, `unregisterPlugin` | None: the host unregisters a plugin's shortcuts when it is destroyed. The rest of the registry is unchanged | `KeyboardShortcutRegistry.clear()` |
+| `FeatureProviders.clear`, `snapshot`, `release`, `restore`, `set*(null)` | None: the host releases providers on destroy. `set*` takes a provider object and throws `TypeError` for `null` | `FeatureProviders.setNightToggle(null)` |
+| `FocusTarget.getInstance().reset`, `setSelectionHandler`, `setPrimaryId` | `FocusTarget.getInstance().requestSelect(id)` or `selectSat(id)` | `FocusTarget.getInstance().setPrimaryId(id)` |
+| `window.keepTrack`, `globalThis.keepTrack`, `window.settingsManager` (also through `self`, `top`, brackets, casts) | The helpers, read-only views and commands in `@keeptrack/plugin-api`. The boundary gate and `npm run plugin -- add` / `doctor` reject the access | `(window as any).keepTrack.api` |
+| `@keeptrack/plugin-api/internal` path in a scaffolded `tsconfig.json` | Removed: a plugin cannot resolve it | `"@keeptrack/plugin-api/internal": [...]` |
+| Plugin registered without a `pluginApi` match | A community plugin whose declared `pluginApi` range has another major than `PLUGIN_API_VERSION` is not loaded: the console names it and a notice is shown. A newer minor loads with a console warning. First-party plugins declare nothing | `"pluginApi": "^1.0.0"` on a 2.x host |
+
+Subclass members, by owner:
+
+| Removed or changed | Replacement | Example |
+| --- | --- | --- |
+| `KeepTrackPlugin.isLoginGateValid_` and `TopMenuPlugin.isLoginGateValid_` (public methods) | `isGateOpen()`; `isLoginGateValid_` is `protected` | `plugin.isLoginGateValid_()` |
+| `TopMenuPlugin.loginGateOpenModal`, `TopMenuPlugin.loginGateTokenProvider`, `TopMenuPlugin.setLoginGateToken` (inherited statics of `KeepTrackPlugin`) | Host-only (`installLoginGateHost`, `setLoginGateToken` on `/internal`); `KeepTrackPlugin.requestSignIn()` | `TopMenuPlugin.setLoginGateToken(p, token)` |

@@ -1,3 +1,4 @@
+import type { AccountUserInfo } from '@keeptrack/plugin-api';
 import {
   closeDrawer,
   EventBus,
@@ -23,7 +24,6 @@ import {
   updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
 import checkCirclePng from '@public/img/icons/check-circle.png';
-import type { User } from '@supabase/supabase-js';
 import { buildBasicsRecapHtml } from './basics-recap';
 import { buildMissions, type ChecklistMission, MISSION_POWER_TOUR, sortMissionsForPersona, wireMissionAutoChecks } from './checklist';
 import { GetStartedCard } from './get-started-card';
@@ -69,7 +69,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   private engine_: TourEngine | null = null;
   private card_: GetStartedCard | null = null;
   private missions_: ChecklistMission[] = [];
-  private accountLoginCb_: ((user: User | null) => void) | null = null;
+  private accountLoginCb_: ((user: AccountUserInfo | null) => void) | null = null;
   /** Resumes a mission after the user signs in from its sign-in card. */
   private missionLoginCb_: (() => void) | null = null;
 

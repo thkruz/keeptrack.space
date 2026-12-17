@@ -241,7 +241,7 @@
         "symbols": [
           "currentKeepTrack"
         ],
-        "reason": "Composition root, not a plugin: main.ts installs window.__ktQaState() (Pro builds, never in an embed) for automated playtesters. No plugin class, no scope, nothing registered; a type-only import of the app object it snapshots read-only."
+        "reason": "Composition root, not a plugin: main.ts installs window.__ktQaState() (Pro builds, never in an embed) for automated playtesters. No plugin class, no scope, nothing registered; a read-only import of the app object it snapshots."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
@@ -357,6 +357,7 @@
         "file": "src/plugins-pro/user-account/login-gate-service.ts",
         "kind": "account-host",
         "symbols": [
+          "HostEventBus",
           "enforceLoginGates",
           "installLoginGateHost",
           "setLoginGateToken"
@@ -378,6 +379,15 @@
           "enforceLoginGatesAfterNextUpdate"
         ],
         "reason": "First-party account host: a scenario restore re-closes gated plugins the restored state opened; never public."
+      },
+      {
+        "file": "src/plugins-pro/user-account/account-session.ts",
+        "kind": "account-host",
+        "symbols": [
+          "HostEventBus",
+          "toAccountUserInfo"
+        ],
+        "reason": "First-party account host: the account plugin raises userLogin, userAccountChange and userLogout on the host bus, with the session user reduced to a frozen id and email; a plugin cannot emit them through the public bus."
       }
     ],
     "migrationDebt": [

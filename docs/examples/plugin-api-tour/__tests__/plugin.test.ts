@@ -1,5 +1,5 @@
-import { EventBus, EventBusEvent } from '@keeptrack/plugin-api';
-import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
+import { EventBusEvent } from '@keeptrack/plugin-api';
+import { emitHostEventForTest, setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiTour } from '../src/plugin';
 
@@ -60,7 +60,7 @@ describe('ApiTour', () => {
   });
 
   it('counts selection events through its scope', () => {
-    EventBus.getInstance().emit(EventBusEvent.selectSatData, null as never, 0);
+    emitHostEventForTest(EventBusEvent.selectSatData, null as never, 0);
     expect(plugin.state.selections).toBe(1);
   });
 
@@ -71,7 +71,7 @@ describe('ApiTour', () => {
     plugin.destroy();
     expect(FakeWorker.instances.every((w) => w.terminated)).toBe(true);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/tour');
-    EventBus.getInstance().emit(EventBusEvent.selectSatData, null as never, 0);
+    emitHostEventForTest(EventBusEvent.selectSatData, null as never, 0);
     expect(plugin.state.selections).toBe(0);
     expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
   });

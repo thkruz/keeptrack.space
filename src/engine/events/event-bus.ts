@@ -2,7 +2,6 @@ import type { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
-import type { User } from '@supabase/supabase-js';
 import type { CameraType } from '../camera/camera-type';
 import { type Disposable, toDisposable } from '../core/disposable';
 import type { SolarBody } from '../core/interfaces';
@@ -12,6 +11,7 @@ import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
 import type { Line } from '../rendering/line-manager/line';
 import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
+import type { AccountUserInfo } from './account-user';
 import { EventBusEvent, PluginActionSubject } from './event-bus-events';
 
 /** Engine boot steps the splash screen can announce; the app maps each to its own text. */
@@ -90,8 +90,8 @@ export interface EngineEventMap {
   [EventBusEvent.satInfoBoxFinal]: [];
   [EventBusEvent.satInfoBoxShown]: [];
   [EventBusEvent.error]: [Error, string]; // error, function name
-  [EventBusEvent.userAccountChange]: [User | null]; // user
-  [EventBusEvent.userLogin]: [User | null]; // user
+  [EventBusEvent.userAccountChange]: [AccountUserInfo | null]; // frozen id and email only
+  [EventBusEvent.userLogin]: [AccountUserInfo | null]; // frozen id and email only
   [EventBusEvent.userLogout]: []; // no arguments
   [EventBusEvent.SceneReady]: []; // no arguments
   [EventBusEvent.highPerformanceRender]: [Milliseconds]; // delta time

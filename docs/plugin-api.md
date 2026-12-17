@@ -109,7 +109,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 
 **Boot state:** `isAppInitialized()`, `isAppReady()`.
 
-**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (a frozen object built from a fixed member list: toast, event shortcuts, `getPlugin`, `checkIfLoaded`, renderer and UI getters), its type
+**Services and settings:** `trackEvent` (product analytics), `keepTrackApi` (a frozen object built from a fixed member list: toast, event shortcuts, `isPluginLoaded`, `checkIfLoaded`, renderer and UI getters), its type
 `KeepTrackApi`, and `settingsManager` (read-only, see "Settings, camera and time"). Which manager members are a contract: [plugin-api-compatibility.md](plugin-api-compatibility.md).
 
 **Helpers** (thin wrappers over the managers; same behaviour as the built-in plugins get):
@@ -154,10 +154,10 @@ are logged as warnings. A destroyed plugin cannot be initialised again (`isDestr
 
 **Reading the plugin list:** `listPlugins(): readonly PluginInfo[]` returns `{ id, name, version?, state }` for each
 loaded plugin, in load order (`state` is `'loaded'` or `'destroyed'` and stays current on an entry you keep).
-`getPlugin(id)` returns the plugin typed through `PluginApiMap`, or `undefined` when it is not loaded; with an id not in
-the map, pass the type: `getPlugin<MyPlugin>('MyPlugin')`. Prefer `requirePlugin_` / `optionalPlugin_` for your declared
-dependencies; use these for capability scans and diagnostics. `getLoadedPlugins()` returns the instances themselves
-(read-only array) for first-party scans such as "every plugin with `getCommandPaletteCommands`".
+`isPluginLoaded(id)` says whether a plugin with that id is loaded. There is no way to obtain another plugin's instance from
+the public entry: use the capability helpers and views (`getSelectedSat`, `selectSat`, `WatchlistStore`, ...). Community
+plugins cannot call `requirePlugin_` / `optionalPlugin_` (they throw); first-party plugins use them for their declared
+dependencies. `getLoadedPlugins()` returns a frozen list of `{ id, name, enabled, state }` descriptors, never instances.
 
 **Errors/logging:** `errorManagerInstance`, `LogLevel`.
 
@@ -509,8 +509,8 @@ never import `@test/*`:
 - `builtInPlugin(id)`: the class of a built-in plugin your plugin depends on, looked up by plugin id, so the test
   can register it without importing host internals: `setupStandardEnvironment([builtInPlugin('SelectSatManager')])`.
   The class is typed `BuiltInPluginClass<K>`, whose instances are typed through `PluginApiMap`; the testing entry never
-  names a plugin class. Reach the registered instance by id with `getPlugin('WatchlistPlugin')` from
-  `@keeptrack/plugin-api`, which returns `undefined` when the plugin was left out. Ids available
+  names a plugin class. Check the registered plugin with `isPluginLoaded('WatchlistPlugin')` from
+  `@keeptrack/plugin-api`, which is `false` when the plugin was left out. Ids available
   (`TestableBuiltInPluginId`): `SelectSatManager`, `WatchlistPlugin` (more on request). Any other id throws a
   `RangeError`. A plugin with a required dependency must register it, or `init()` throws "depends on SelectSatManager".
 - `setTestSettings(initial)`: test-only. Sets boot settings a plugin cannot change at runtime (`isEmbedMode`, `offlineMode`,
@@ -582,3 +582,11 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
+
+## Events plugins emit, payloads and host globals
+
+- `EventBus.emit` and `emitAsync` accept only the events in `PLUGIN_EMITTABLE_EVENTS` (the notifications plugins raise for each other). Every other event is raised by the host; emitting one throws `PluginApiHostEventError` (a rejected promise for `emitAsync`).
+- `userLogin` and `userAccountChange` hand listeners an `AccountUserInfo` (frozen `{ id, email? }`), never the sign-in session user.
+- Payload objects of per-frame and selection events (`selectSatData`, `updateLoop`, `endOfDraw`, `highPerformanceRender`) stay live host objects: copying or freezing them every frame costs allocation in the draw loop, and plugins read them while the host updates them. Treat them as read-only.
+- Plugin code must not read `window.keepTrack`, `globalThis.keepTrack` or `window.settingsManager` (also through `self`, `top`, `parent`, bracket access or a cast). `scripts/check-plugin-api-boundary.mjs` and the community plugin scanner fail on it.
+- A community plugin whose `pluginApi` range has a different major than `PLUGIN_API_VERSION` is not loaded; the console and a notice name it.

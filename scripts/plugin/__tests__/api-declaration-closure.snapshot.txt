@@ -1,6 +1,6 @@
-# facade declarations: 41
+# facade declarations: 42
 # ootk declarations: 268
-# app-internal declarations reached by facade types (private plugin folder excluded): 662
+# app-internal declarations reached by facade types (private plugin folder excluded): 666
 Each line below is a type from outside src/plugin-api that a public type depends on. Do not add to this list;
 narrow the facade type instead. Regenerate with `npx vitest run scripts/plugin/__tests__/facade-declaration-compile.test.ts -u`.
 src/app/analysis/best-pass-calculator.d.ts
@@ -132,6 +132,7 @@ src/engine/data/deep-space-designators.d.ts
 src/engine/data/docked-vehicles.d.ts
 src/engine/data/station-modules.d.ts
 src/engine/engine.d.ts
+src/engine/events/account-user.d.ts
 src/engine/events/event-bus-events.d.ts
 src/engine/events/event-bus.d.ts
 src/engine/input/input-manager.d.ts
@@ -171,7 +172,10 @@ src/engine/plugins/components/help/help-html.d.ts
 src/engine/plugins/components/keyboard/keyboard-component.d.ts
 src/engine/plugins/core/login-gate-enforcer.d.ts
 src/engine/plugins/core/plugin-capabilities.d.ts
+src/engine/plugins/login-gate-host.d.ts
+src/engine/plugins/plugin-access.d.ts
 src/engine/plugins/plugin-api-map.d.ts
+src/engine/plugins/plugin-api-range.d.ts
 src/engine/plugins/plugin-scope.d.ts
 src/engine/plugins/top-menu-plugin.d.ts
 src/engine/rendering/body-glyph.d.ts

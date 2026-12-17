@@ -68,14 +68,9 @@ export type {
   /** Which object categories the filter menu shows (`settingsManager.filter`). */
   FilterPluginSettings,
 } from '@app/engine/core/engine-settings';
-export { FeatureProviders } from '@app/engine/core/feature-providers';
 /** Selection and camera targets. */
 /** Id meaning no focus. */
-export {
-  /** The engine's primary and secondary focus ids (written by `SatSelection`). */
-  FocusTarget,
-  NO_FOCUS_ID,
-} from '@app/engine/core/focus-target';
+export { NO_FOCUS_ID } from '@app/engine/core/focus-target';
 /** The element the app renders into (the old `KeepTrack.getInstance().containerRoot`). */
 export { getContainerRoot } from '@app/engine/core/host';
 /** Menu groups and toast types. */
@@ -102,11 +97,7 @@ export {
   ToastMsgType,
 } from '@app/engine/core/interfaces';
 /** Registered shortcut type. */
-export {
-  /** Registry of keyboard shortcuts across plugins. */
-  KeyboardShortcutRegistry,
-  type RegisteredShortcut,
-} from '@app/engine/core/keyboard-shortcut-registry';
+export { type RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
 /** Shortcut override helpers. */
 export { applyOverride, overrideFromEvent, ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 /** Gate for actions that need a user gesture. */
@@ -444,6 +435,7 @@ export type {
  * Not for new code: use `getLanguage`, `onLanguageChange` and `setLanguage`, and `t7e` or `pluginT7e` for strings. Leaves the public entry before 2.0.0 ships.
  */
 export { default as i18next } from 'i18next';
+export { FeatureProviders, FocusTarget, type FocusTargetView, KeyboardShortcutRegistry } from './admin-views';
 /** Selection, time, sensor, toast, tooltip, info-box, and locale helpers (documented in ./helpers). */
 export {
   addSatInfoBoxSection,
@@ -581,6 +573,7 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
  * `getTimeManager()` return the read-only views of {@link getCamera} and {@link getTime}.
  */
 export const keepTrackApi: KeepTrackApi = MEMBERS_COVER_TYPE_ && buildPublicKeepTrackApi_();
+export type { AccountUserInfo } from '@app/engine/events/account-user';
 /** Plugin API 2.0 boot state (`isAppInitialized()`, `isAppReady()`); replaces `currentKeepTrack`. */
 export * from './app-state';
 /** Plugin API 2.0 read-only views and command functions for settings, camera and simulation time (v14 decision 2). */
@@ -595,7 +588,7 @@ export * from './catalog-commands';
 /** Plugin API 2.0 colour scheme commands: switch, register (with a Disposable), theme entries, layer flags. */
 export * from './color-scheme-commands';
 /** The event bus as plugins see it: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. Host operations are first-party only. */
-export { EventBus } from './event-bus';
+export { EventBus, PLUGIN_EMITTABLE_EVENTS, PluginApiHostEventError, type PluginEmittableEvent } from './event-bus';
 /** Plugin API 2.0 current-language view and switch (v14). */
 export * from './language';
 /** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */

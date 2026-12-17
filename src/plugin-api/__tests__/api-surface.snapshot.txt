@@ -753,6 +753,7 @@ unwrapApiDetail value
 validateCustomSensor value
 
 # @keeptrack/plugin-api/internal
+ACCOUNT_API_KEY_MAX_LENGTH value
 AnalyticsSink type
 CatalogManager value
 EarthAtmosphereProgram type
@@ -790,6 +791,7 @@ reinitEarth value
 reinitSkybox value
 renderHostFrame value
 resetFrameTimeHistory value
+setAccountApiKey value
 setAnalyticsSink value
 setDebugMobilePicking value
 setDebugPickingOverlay value
@@ -797,6 +799,7 @@ setEarthAtmosphere value
 setEarthCloudLayerHook value
 setEarthCoverageOverlay value
 setEarthTextureStyle value
+setLoginGateBypass value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value

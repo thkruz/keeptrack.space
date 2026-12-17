@@ -758,6 +758,12 @@ export interface ICommandPaletteCommand {
   keywords?: string[];
 
   /**
+   * First-party plugins only: keep this row working while a login-gated plugin's gate is closed, for a command that
+   * only undoes or leaves a gated state (for example "Single View"). Ignored for community plugins.
+   */
+  runsSignedOut?: boolean;
+
+  /**
    * Marks a command that discards user data (e.g. Purge Local Settings). The
    * palette asks for confirmation before running it.
    */

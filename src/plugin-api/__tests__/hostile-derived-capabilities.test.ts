@@ -3,8 +3,10 @@
  * settingsContributions, statusBarItems). A login-gated plugin whose gate is closed offers nothing through them (palette rows only prompt for sign-in); what
  * is offered is an owned frozen copy; scenario input is validated and cloned.
  */
+
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { markCommunityPlugin } from '@app/engine/plugins/plugin-access';
 import { getCapability } from '@keeptrack/plugin-api';
 import { setLoginGateBypass } from '@keeptrack/plugin-api/internal';
 import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
@@ -12,6 +14,7 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 const run = vi.fn();
 const restored = vi.fn();
+const opened = vi.fn();
 const writes = vi.fn();
 
 class Gated extends KeepTrackPlugin {
@@ -23,7 +26,11 @@ class Gated extends KeepTrackPlugin {
     restored(state);
     warnings.push('restored');
   };
-  getCommandPaletteCommands = () => [{ id: 'gated-cmd', label: 'Gated', callback: run }] as never;
+  getCommandPaletteCommands = () =>
+    [
+      { id: 'gated-cmd', label: 'Gated', callback: run },
+      { id: 'open-cmd', label: 'Open to all', runsSignedOut: true, callback: opened },
+    ] as never;
   getSettingsContribution = () => ({ id: 'gated-setting', get: () => 1, set: (v: unknown) => writes(v), nested: { list: [1] } }) as never;
   getStatusBarItems = () => [{ id: 'gated-item', label: 'x' }] as never;
 }
@@ -50,10 +57,22 @@ describe('hostile plugin: derived capabilities', () => {
     const commands = getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands();
     const gate = vi.spyOn(plugin, 'enforceLoginGate').mockReturnValue(false);
 
-    expect(commands.map((command) => command.label)).toEqual(['Gated']);
+    expect(commands.map((command) => command.label)).toEqual(['Gated', 'Open to all']);
     commands[0].callback();
     expect(gate).toHaveBeenCalledTimes(1);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("gate closed: a first-party row marked runsSignedOut runs its own callback, a community plugin's does not", () => {
+    const gate = vi.spyOn(plugin, 'enforceLoginGate').mockReturnValue(false);
+
+    getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()[1].callback();
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(gate).not.toHaveBeenCalled();
+    markCommunityPlugin(plugin);
+    getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()[1].callback();
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(gate).toHaveBeenCalledTimes(1);
   });
 
   it('gate closed: settings contributions and status items are empty', () => {
@@ -142,6 +161,6 @@ describe('hostile plugin: derived capabilities', () => {
 
   it('an ungated plugin offers its commands without sign-in', () => {
     setLoginRequiredForTest(plugin, false);
-    expect(getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()).toHaveLength(1);
+    expect(getCapability('commandPalette', 'GatedDerivedPlugin')!.getCommands()).toHaveLength(2);
   });
 });

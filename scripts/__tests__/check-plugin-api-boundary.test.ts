@@ -311,6 +311,18 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate');
   });
 
+  it('fails a planted store-owner pair that names a symbol outside the closed list', () => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind: 'store-owner', symbols: ['requireMainGl'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { requireMainGl } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('kind store-owner covers only CatalogLoader');
+  });
+
   it('fails a planted value import under worker-protocol and accepts the type-only form', () => {
     const config = JSON.parse(exceptionsSrc);
 

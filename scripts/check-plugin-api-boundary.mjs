@@ -55,7 +55,21 @@ export const INTERNAL_PAIR_KINDS = Object.freeze([
  * plugin reaching a store. `store-owner`: the first-party plugin that owns a host store or loader (watchlist, selection,
  * shortcuts, tooltips, notification history, scenario window, the catalog loader) and reads or writes it directly.
  * `scene-reset`: wholesale clears of the line and orbit overlays that act on every plugin.
+ * `store-owner` takes only STORE_OWNER_SYMBOLS: the host stores and loaders a first-party plugin owns, not plugin-to-plugin reach.
  */
+export const STORE_OWNER_SYMBOLS = Object.freeze([
+  'CatalogLoader',
+  'NotificationHistoryStore',
+  'PersistenceManager',
+  'SatSelection',
+  'ScenarioWindow',
+  'ShortcutOverrides',
+  'SimulationCleaners',
+  'Tooltips',
+  'WatchlistStore',
+  'HostEventBus',
+]);
+
 export const SCENE_RESET_SYMBOLS = Object.freeze(['clearAllLines', 'clearSelectOrbit', 'clearInViewOrbit', 'clearInViewOrbitColors']);
 
 /**
@@ -77,7 +91,7 @@ export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccoun
 /**
  * Symbol to kind: each sensitive symbol may be listed only under the kinds named here, so a pair cannot hide a login-gate,
  * account, host-control, worker-protocol or scene-reset symbol under a broader kind. A closed list per kind (host-control,
- * worker-protocol, scene-reset) also limits what a row of that kind may name.
+ * worker-protocol, scene-reset, store-owner) also limits what a row of that kind may name.
  */
 export const SYMBOL_KINDS = Object.freeze({
   ...Object.fromEntries(HOST_ONLY_SYMBOLS.map((x) => [x, ['account-host']])),
@@ -182,6 +196,8 @@ export function validateExceptions(config) {
         problems.push(`${label}: kind worker-protocol covers only the worker protocol type names (WORKER_PROTOCOL_SYMBOLS)`);
       } else if (e.kind === 'scene-reset' && Array.isArray(e.symbols) && e.symbols.some((x) => !SCENE_RESET_SYMBOLS.includes(x))) {
         problems.push(`${label}: kind scene-reset covers only ${SCENE_RESET_SYMBOLS.join(', ')}`);
+      } else if (e.kind === 'store-owner' && Array.isArray(e.symbols) && e.symbols.some((x) => !STORE_OWNER_SYMBOLS.includes(x))) {
+        problems.push(`${label}: kind store-owner covers only ${STORE_OWNER_SYMBOLS.join(', ')}`);
       } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
         problems.push(`${label}: kind pro-shared is only for files in the Pro shared folder`);
       }

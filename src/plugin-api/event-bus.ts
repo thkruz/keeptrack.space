@@ -22,6 +22,12 @@ export interface EventBus {
   emit<T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): void;
   /** Call every listener and wait for the promises they return. */
   emitAsync<T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): Promise<void>;
+  /**
+   * True when `cb` (the same function reference passed to `on`) is currently subscribed to `event`. Membership is read
+   * from the live listener table, so it turns false after the host clears listeners (a disposed owner or a bus reset)
+   * and a plugin can subscribe again. Never throws; any other value for `cb` returns false.
+   */
+  isSubscribed<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): boolean;
 }
 
 const host_ = (): HostEventBus => HostEventBus.getInstance();
@@ -37,6 +43,8 @@ const pluginEventBus_: EventBus = Object.freeze(
       host_().emit(event, ...args);
     },
     emitAsync: <T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): Promise<void> => host_().emitAsync(event, ...args),
+    isSubscribed: <T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): boolean =>
+      typeof cb === 'function' && ((host_().events as Partial<Record<EventBusEvent, { cb: unknown }[]>>)[event] ?? []).some((l) => l.cb === cb),
   })
 );
 

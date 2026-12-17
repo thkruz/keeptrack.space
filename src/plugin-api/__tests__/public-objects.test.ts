@@ -152,10 +152,10 @@ describe('objects exported from the public entry and supported subpaths', () => 
 });
 
 describe('public EventBus', () => {
-  const PLUGIN_MEMBERS = ['emit', 'emitAsync', 'on', 'once', 'unregister'];
+  const PLUGIN_MEMBERS = ['emit', 'emitAsync', 'isSubscribed', 'on', 'once', 'unregister'];
   const HOST_MEMBERS = ['unregisterAllEvents', 'disposeOwner', 'runAs', 'init', 'events', 'methods', 'listenerCount'];
 
-  it('is a frozen entry point whose instance carries only subscribe, unsubscribe and emit', () => {
+  it('is a frozen entry point whose instance carries only subscribe, unsubscribe, emit and the subscription check', () => {
     const bus = publicApi.EventBus.getInstance();
 
     expect(Object.isFrozen(publicApi.EventBus)).toBe(true);

@@ -14,15 +14,17 @@ import {
   restoreCameraState,
   restorePluginSettings,
   saveCameraState,
+  setAccountApiKey,
   setCameraFollowDistance,
   setCameraLookDirection,
   setCatalogReferenceTime,
+  setLoginGateBypass,
   snapCameraView,
   syncSimulationClock,
   updateObjectSizeSettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import { setAccountApiKey, setDebugMobilePicking, setDebugPickingOverlay, setLoginGateBypass } from '@keeptrack/plugin-api/internal';
+import { setDebugMobilePicking, setDebugPickingOverlay } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import type { Degrees, Kilometers, Radians } from 'ootk';
 import { vi } from 'vitest';
@@ -172,7 +174,7 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       expect(() => setDebugPickingOverlay('yes' as unknown as boolean)).toThrow(TypeError);
     });
 
-    it('internal commands set account, security and debug settings', () => {
+    it('account and debug commands set their settings', () => {
       setLoginGateBypass(true);
       setAccountApiKey('k');
       setDebugMobilePicking(true);

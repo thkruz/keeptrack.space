@@ -584,6 +584,8 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
  * `getTimeManager()` return the read-only views of {@link getCamera} and {@link getTime}.
  */
 export const keepTrackApi: KeepTrackApi = MEMBERS_COVER_TYPE_ && buildPublicKeepTrackApi_();
+/** Plugin API 2.0 account session commands: the login-gate bypass and the personal API key (v14). */
+export * from './account';
 /** Plugin API 2.0 boot state (`isAppInitialized()`, `isAppReady()`); replaces `currentKeepTrack`. */
 export * from './app-state';
 /** Plugin API 2.0 read-only views and command functions for settings, camera and simulation time (v14 decision 2). */

@@ -1,4 +1,5 @@
 # @keeptrack/plugin-api
+ACCOUNT_API_KEY_MAX_LENGTH value
 ANALYST_START_ID value
 AnalystObjectInit type
 AnalystSatKind type
@@ -409,6 +410,7 @@ selectSideMenuTab value
 sendNewMissile value
 sendSatEdit value
 sendSunlightViewToggle value
+setAccountApiKey value
 setBodyDotSize value
 setBodyOrbitPathVisible value
 setCameraAutoRotate value
@@ -432,6 +434,7 @@ setGroupColoring value
 setGroupOverlayHidden value
 setInnerHtml value
 setLanguage value
+setLoginGateBypass value
 setMaterialSelectItems value
 setObjectTypeFlag value
 setResumeRate value
@@ -790,7 +793,6 @@ reinitEarth value
 reinitSkybox value
 renderHostFrame value
 resetFrameTimeHistory value
-setAccountApiKey value
 setAnalyticsSink value
 setDebugMobilePicking value
 setDebugPickingOverlay value
@@ -798,7 +800,6 @@ setEarthAtmosphere value
 setEarthCloudLayerHook value
 setEarthCoverageOverlay value
 setEarthTextureStyle value
-setLoginGateBypass value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value

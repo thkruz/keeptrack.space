@@ -159,6 +159,7 @@ PluginDescriptorInfo type
 PluginEmittableEvent type
 PluginEventMap type
 PluginInfo type
+PluginLogger type
 PluginProjectedCameraType type
 PluginScope value
 PluginState type
@@ -746,6 +747,7 @@ AzRangeOutResult type
 AzRangeTleEntry type
 AzRangeWorkerInMsg type
 AzRangeWorkerOutMsg type
+BodyProviderBuild type
 BpMsgCancel type
 BpMsgStart type
 BpOutChunk type
@@ -819,6 +821,7 @@ PlanetMoon value
 PluginApiMap type
 PluginRegistry value
 PoliticalMap value
+ProvidedBody type
 SatSelection value
 ScenarioWindow value
 SceneryTargetHook type
@@ -868,7 +871,9 @@ markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value
 refreshSwath value
+registerBodyProvider value
 registerDotsShaderProvider value
+registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value
 reinitEarth value
@@ -903,7 +908,6 @@ toAccountUserInfo value
 # @keeptrack/plugin-api/rendering
 AtmosphereSettings value
 BodyGlyph value
-BodyProviderBuild type
 CLOUD_MAX_OPACITY value
 CameraViewportRect type
 ColorScheme value
@@ -947,7 +951,6 @@ PluginMat4 type
 PluginVec3 type
 PluginVec4 type
 ProfilerSnapshot type
-ProvidedBody type
 ReadonlyFloat32Array type
 ReadonlyInt8Array type
 RefToRefLine value
@@ -982,8 +985,6 @@ isBodyRegistered value
 isInPlanetSystem value
 paintedCloudOpacity value
 parentPlanetOf value
-registerBodyProvider value
-registerDustField value
 registerPlanetSystem value
 ricSigmasFromCovarianceMatrix value
 

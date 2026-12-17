@@ -315,10 +315,7 @@ export {
   /** Template tag for HTML strings (whitespace-normalizing; interpolated values are NOT escaped). */
   html,
 } from '@app/engine/utils/development/formatter';
-/** Logging and error reporting. */
 export {
-  /** The app's logger/error reporter: `.debug()`, `.log()`, `.info()`, `.warn()`, `.error(err, funcName)`. */
-  errorManagerInstance,
   /** Log verbosity levels for `errorManagerInstance.setLogLevel()` (mainly for tests). */
   LogLevel,
 } from '@app/engine/utils/errorManager';
@@ -487,6 +484,12 @@ export {
   selectSatByNorad,
   toast,
 } from './helpers';
+/** Logging and error reporting. */
+export {
+  /** The app's logger/error reporter: `.debug()`, `.log()`, `.info()`, `.warn()`, `.error(err, funcName)`. */
+  errorManagerInstance,
+  type PluginLogger,
+} from './logger';
 /** Simulation cleaner registry. */
 export { NotificationHistoryStore, SimulationCleaners } from './member-views';
 /** Namespaced per-plugin storage (documented in ./plugin-storage). */

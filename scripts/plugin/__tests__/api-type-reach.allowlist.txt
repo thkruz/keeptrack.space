@@ -16,7 +16,6 @@ src/engine/math/dop-math.ts::DopMath
 src/engine/math/sat-math-api.ts::SatMathApi
 src/engine/math/sat-math.ts::SatMath
 src/engine/objects/MissileObject.ts::MissileObject
-src/engine/objects/planet.ts::Planet
 src/engine/plugins/base-plugin.ts::KeepTrackPlugin
 src/engine/plugins/components/bottom-icon/bottom-icon-component.ts::BottomIconComponent
 src/engine/plugins/components/context-menu/context-menu-component.ts::ContextMenuComponent
@@ -24,8 +23,6 @@ src/engine/plugins/components/help/help-component.ts::HelpComponent
 src/engine/plugins/components/keyboard/keyboard-component.ts::KeyboardComponent
 src/engine/plugins/plugin-scope.ts::PluginScope
 src/engine/plugins/top-menu-plugin.ts::TopMenuPlugin
-src/engine/rendering/buffer-attribute.ts::BufferAttribute
-src/engine/rendering/buffer-geometry.ts::BufferGeometry
 src/engine/rendering/color-schemes/celestrak-color-scheme.ts::CelestrakColorScheme
 src/engine/rendering/color-schemes/color-scheme.ts::ColorScheme
 src/engine/rendering/color-schemes/confidence-color-scheme.ts::ConfidenceColorScheme
@@ -43,15 +40,6 @@ src/engine/rendering/color-schemes/starlink-color-scheme.ts::StarlinkColorScheme
 src/engine/rendering/color-schemes/sunlight-color-scheme.ts::SunlightColorScheme
 src/engine/rendering/color-schemes/velocity-color-scheme.ts::VelocityColorScheme
 src/engine/rendering/color-schemes/visual-magnitude-color-scheme.ts::VisualMagnitudeColorScheme
-src/engine/rendering/draw-manager/celestial-bodies/analytic-moon.ts::AnalyticMoon
-src/engine/rendering/draw-manager/celestial-bodies/asteroid.ts::Asteroid
-src/engine/rendering/draw-manager/celestial-bodies/galilean-moon.ts::GalileanMoon
-src/engine/rendering/draw-manager/celestial-bodies/planet-moon.ts::PlanetMoon
-src/engine/rendering/flat-geometry.ts::FlatGeometry
-src/engine/rendering/line-manager/orbit-path.ts::OrbitPathLine
-src/engine/rendering/material.ts::Material
-src/engine/rendering/mesh.ts::Mesh
-src/engine/rendering/webgl-program.ts::WebGlProgramHelper
 src/engine/sensors/DetailedSensor.ts::DetailedSensor
 src/engine/sensors/DetailedSensor.ts::RfSensor
 src/engine/ui/chip-list.ts::ChipList
@@ -61,7 +49,6 @@ src/engine/ui/grouped-picker.ts::GroupedPicker
 src/engine/ui/modal-confirm.ts::ModalConfirm
 src/engine/ui/modal-input.ts::ModalInput
 src/engine/utils/color-pick.ts::ColorPick
-src/engine/utils/errorManager.ts::ErrorManager
 src/engine/utils/frame-profiler.ts::FrameProfiler
 src/settings/camera-settings.ts::CameraSettings
 src/settings/core-settings.ts::CoreSettings

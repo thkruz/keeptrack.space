@@ -865,6 +865,15 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-catalog.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "ProvidedBody",
+          "registerBodyProvider"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
         "file": "src/plugins-pro/solar-system-pack/asteroids/hygiea.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -902,7 +911,8 @@
         "symbols": [
           "AnalyticMoon",
           "GalileanMoon",
-          "PlanetMoon"
+          "PlanetMoon",
+          "registerBodyProvider"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
@@ -1207,6 +1217,14 @@
           "clearInViewOrbitColors"
         ],
         "reason": "Replaces the line or orbit overlays wholesale for a view this feature owns (changing planet, a new simulation, a mode that draws its own orbits); acts on every plugin, so it is not public."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/solar-system-pack.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "registerDustField"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       }
     ]
   },

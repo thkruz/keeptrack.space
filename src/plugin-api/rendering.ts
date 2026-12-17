@@ -23,7 +23,7 @@ export { addonColorSchemes } from '@app/engine/rendering/color-scheme-addons';
 export { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 export { createBodyGlyphLookupGlsl, createDotStyleGlsl, DotStatus } from '@app/engine/rendering/dots-shaders-base';
 export { type PlanetMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
-export { isBodyRegistered, RegisteredBodyKind, registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
+export { isBodyRegistered, RegisteredBodyKind } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 export { type GalileanMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { type MoonElements } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-elements';
 export {
@@ -55,7 +55,6 @@ export { getTextureStatuses, type TextureStatus } from '@app/engine/rendering/te
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
 export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
 /** Register a dots shader provider; returns a Disposable. */
-export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from './body-provider';
 export {
   type Line,
   LineColors,

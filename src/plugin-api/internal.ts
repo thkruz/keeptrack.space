@@ -78,14 +78,9 @@ export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 export { DepthManager } from '@app/engine/rendering/depth-manager';
 export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
-/**
- * Raw manager classes and instances. Moved off the public entry before 2.0: a plugin reads through `getCatalog()`,
- * `getSensors()`, `getGroups()`, `getInput()` and changes state with the command functions
- * (docs/plugin-api-migration.md). First-party code lists each use as an exact pair in
- * biome-plugins/first-party-plugin-api-exceptions.json.
- */
 export { AnalyticMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/asteroid';
+export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
@@ -181,6 +176,13 @@ export type {
 export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
 /** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
 export { getAccountIdentity, setAccountIdentityReader } from './account-identity';
+/**
+ * Raw manager classes and instances. Moved off the public entry before 2.0: a plugin reads through `getCatalog()`,
+ * `getSensors()`, `getGroups()`, `getInput()` and changes state with the command functions
+ * (docs/plugin-api-migration.md). First-party code lists each use as an exact pair in
+ * biome-plugins/first-party-plugin-api-exceptions.json.
+ */
+export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from './body-provider';
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */

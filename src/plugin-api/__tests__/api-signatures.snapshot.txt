@@ -1742,6 +1742,15 @@
 @keeptrack/plugin-api PluginInfo.name :: readonly string
 @keeptrack/plugin-api PluginInfo.state :: readonly PluginState
 @keeptrack/plugin-api PluginInfo.version :: readonly string
+@keeptrack/plugin-api PluginLogger :: object type
+@keeptrack/plugin-api PluginLogger.debug :: (msg: string, ...optionalParams: unknown[]) => void
+@keeptrack/plugin-api PluginLogger.error :: (e: Error, funcName: string, toastMsg?: string, opts?: ErrorOptions) => void
+@keeptrack/plugin-api PluginLogger.info :: (msg: string, ...optionalParams: unknown[]) => void
+@keeptrack/plugin-api PluginLogger.log :: (msg: string, ...optionalParams: unknown[]) => void
+@keeptrack/plugin-api PluginLogger.reportEvent :: (ctx: ErrorContext) => void
+@keeptrack/plugin-api PluginLogger.setLogLevel :: (level: LogLevel) => void
+@keeptrack/plugin-api PluginLogger.warn :: (msg: string, ...optionalParams: unknown[]) => void
+@keeptrack/plugin-api PluginLogger.warnToast :: (msg: string) => void
 @keeptrack/plugin-api PluginProjectedCameraType :: type CameraType.FLAT_MAP | CameraType.POLAR_VIEW
 @keeptrack/plugin-api PluginScope :: class & interface
 @keeptrack/plugin-api PluginScope.dispose :: () => void
@@ -2610,7 +2619,7 @@
 @keeptrack/plugin-api drawBrandMark :: value (ctx: CanvasRenderingContext2D, width: number, height: number, logo?: HTMLImageElement | null) => void
 @keeptrack/plugin-api drawBrandUrl :: value (ctx: CanvasRenderingContext2D, width: number, height: number, scale?: number, position?: "bottom-right" | "top-right") => void
 @keeptrack/plugin-api dropWeakFuzzyHits :: value <T>(hits: T[], getScore: (hit: T) => number) => T[]
-@keeptrack/plugin-api errorManagerInstance :: value ErrorManager
+@keeptrack/plugin-api errorManagerInstance :: value PluginLogger
 @keeptrack/plugin-api escapeHtml :: value (text: string) => string
 @keeptrack/plugin-api exportCatalog :: value (format: CatalogExportFormat, ids?: readonly number[], options?: CatalogExportOptions) => Promise<void>
 @keeptrack/plugin-api extractTarEntry :: value (tar: Uint8Array, matches: (name: string) => boolean) => Uint8Array | null
@@ -3675,8 +3684,8 @@
 @keeptrack/plugin-api/catalog OemSatellite.orbitColor :: vec4
 @keeptrack/plugin-api/catalog OemSatellite.orbitFullPathCache_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/catalog OemSatellite.orbitFullPathColor :: vec4
-@keeptrack/plugin-api/catalog OemSatellite.orbitFullPathLine :: OrbitPathLine
-@keeptrack/plugin-api/catalog OemSatellite.orbitHistoryLine :: OrbitPathLine
+@keeptrack/plugin-api/catalog OemSatellite.orbitFullPathLine :: Pick<OrbitPathLine, "isGarbage">
+@keeptrack/plugin-api/catalog OemSatellite.orbitHistoryLine :: Pick<OrbitPathLine, "isGarbage" | "updateData">
 @keeptrack/plugin-api/catalog OemSatellite.orbitPathAnchor_ :: [number, number, number]
 @keeptrack/plugin-api/catalog OemSatellite.orbitPathCache_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/catalog OemSatellite.owner :: string
@@ -3798,8 +3807,8 @@
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitColor :: vec4
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitFullPathCache_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitFullPathColor :: vec4
-@keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitFullPathLine :: OrbitPathLine
-@keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitHistoryLine :: OrbitPathLine
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitFullPathLine :: Pick<OrbitPathLine, "isGarbage">
+@keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitHistoryLine :: Pick<OrbitPathLine, "isGarbage" | "updateData">
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitPathAnchor_ :: [number, number, number]
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.orbitPathCache_ :: Float32Array<ArrayBufferLike>
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.owner :: string
@@ -4087,7 +4096,6 @@
 @keeptrack/plugin-api/catalog validateCustomSensor :: value (values: CustomSensorFormValues) => string | null
 @keeptrack/plugin-api/rendering AtmosphereSettings :: enum {OFF = 0, ON = 1}
 @keeptrack/plugin-api/rendering BodyGlyph :: enum {None = 0, Terrestrial = 1, GasGiant = 2, IceGiant = 3, Ringed = 4, DwarfPlanet = 5, Moon = 6, Asteroid = 7, Spacecraft = 8}
-@keeptrack/plugin-api/rendering BodyProviderBuild :: object type
 @keeptrack/plugin-api/rendering CLOUD_MAX_OPACITY :: value { readonly default: 0.95; readonly min: 0.3; readonly max: 1; readonly step: 0.05; }
 @keeptrack/plugin-api/rendering CameraViewportRect :: interface
 @keeptrack/plugin-api/rendering CameraViewportRect.height :: number
@@ -4351,7 +4359,6 @@
 @keeptrack/plugin-api/rendering ProfilerSnapshot.gpuSupported :: boolean
 @keeptrack/plugin-api/rendering ProfilerSnapshot.gpuTotalAvgMs :: number
 @keeptrack/plugin-api/rendering ProfilerSnapshot.longFrames :: number
-@keeptrack/plugin-api/rendering ProvidedBody :: type Asteroid | PlanetMoon | GalileanMoon | AnalyticMoon
 @keeptrack/plugin-api/rendering ReadonlyFloat32Array :: interface
 @keeptrack/plugin-api/rendering ReadonlyFloat32Array.[Symbol.iterator] :: () => Iterator<number, any, any>
 @keeptrack/plugin-api/rendering ReadonlyFloat32Array.at :: (index: number) => number | undefined
@@ -4497,8 +4504,6 @@
 @keeptrack/plugin-api/rendering isInPlanetSystem :: value (centerBody: SolarBody, planet: SolarBody) => boolean
 @keeptrack/plugin-api/rendering paintedCloudOpacity :: value (density: number) => number
 @keeptrack/plugin-api/rendering parentPlanetOf :: value (body: SolarBody) => SolarBody | null
-@keeptrack/plugin-api/rendering registerBodyProvider :: value (kind: RegisteredBodyKind, ids: readonly SolarBody[], build: BodyProviderBuild) => Disposable
-@keeptrack/plugin-api/rendering registerDustField :: value (field: SolarSystemDustField) => Disposable
 @keeptrack/plugin-api/rendering registerPlanetSystem :: value (parent: SolarBody, moons: readonly SolarBody[]) => Disposable
 @keeptrack/plugin-api/rendering ricSigmasFromCovarianceMatrix :: value (elements: number[][]) => RicSigmas
 @keeptrack/plugin-api/storage AccountKvEntry :: interface

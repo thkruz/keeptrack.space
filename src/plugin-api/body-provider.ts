@@ -1,8 +1,9 @@
 /**
- * Contributing celestial bodies to the scene, typed on the body classes a plugin may build.
+ * Contributing celestial bodies to the scene, typed on the body classes a first-party plugin builds.
  *
- * The host registry accepts any `CelestialBody`; the facade narrows that to the subclasses `/rendering` exports
- * (`Asteroid`, `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`), so the scene-graph base class stays out of the API.
+ * The host registry accepts any `CelestialBody`; this narrows that to the subclasses `/internal` exports
+ * (`Asteroid`, `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`). The bodies are engine objects that carry the
+ * WebGL context, so registration lives on `/internal` (graphics-hook pairs), not on the public `/rendering` entry.
  */
 import type { Disposable } from '@app/engine/core/disposable';
 import type { SolarBody } from '@app/engine/core/interfaces';

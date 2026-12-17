@@ -181,7 +181,9 @@ const requireBodyId_ = (fn: string, id: unknown): void => {
 /** Show or hide a body's full orbit path. Returns false when the body is not loaded. Throws TypeError for a bad id. */
 export function setBodyOrbitPathVisible(id: SolarBody | string, isVisible: boolean): boolean {
   requireBodyId_('setBodyOrbitPathVisible', id);
-  const body = bodyOf_(id);
+  // Earth's heliocentric path lives on the Earth object (drawn with the planets from a Sun-centred view).
+  const body =
+    id === 'Earth' ? ((scene_()?.earth as unknown as Pick<CelestialBody, 'isDrawOrbitPath' | 'drawFullOrbitPath' | 'hideFullOrbitPath'> | undefined) ?? null) : bodyOf_(id);
 
   if (!body) {
     return false;

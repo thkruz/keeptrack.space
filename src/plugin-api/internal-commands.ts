@@ -6,6 +6,8 @@
 import type { Disposable } from '@app/engine/core/disposable';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
@@ -121,6 +123,80 @@ export function isSceneryTargetUsable(): boolean {
 /** The main view's WebGL2 context, or null before the renderer exists. */
 export function getMainGlContext(): WebGL2RenderingContext | null {
   return ServiceLocator.getRenderer()?.gl ?? null;
+}
+
+/** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
+export function requireMainGl(): WebGL2RenderingContext {
+  const gl = getMainGlContext();
+
+  if (!gl) {
+    throw new Error('The WebGL renderer is not built yet');
+  }
+
+  return gl;
+}
+
+/** The main view's canvas element, or null before the renderer exists. */
+export function getMainCanvas(): HTMLCanvasElement | null {
+  return ServiceLocator.getRenderer()?.domElement ?? null;
+}
+
+/** The main view's canvas element. Throws when the renderer is not built. */
+export function requireMainCanvas(): HTMLCanvasElement {
+  const canvas = getMainCanvas();
+
+  if (!canvas) {
+    throw new Error('The WebGL renderer is not built yet');
+  }
+
+  return canvas;
+}
+
+/** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
+export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
+  return ServiceLocator.getRenderer()?.postProcessingManager?.curBuffer ?? null;
+}
+
+/** The writable per-object RGBA colour buffer the dots shader reads. First-party offscreen passes that repaint dots (the exposure simulator); everything else uses the colour commands. */
+export function getHostColorData(): Float32Array {
+  return ServiceLocator.getColorSchemeManager().colorData;
+}
+
+/** Opaque snapshot of the `drawOptionalScenery` listeners (see {@link snapshotOptionalScenery}). */
+export interface OptionalScenerySnapshot {
+  readonly callbacks: ReadonlySet<unknown>;
+  /** @internal */
+  readonly handlers: readonly unknown[];
+}
+
+/** Snapshot the optional-scenery draw listeners so an offscreen capture can suspend and restore them. */
+export function snapshotOptionalScenery(): OptionalScenerySnapshot {
+  const handlers = [...(HostEventBus.getInstance().events[EventBusEvent.drawOptionalScenery] ?? [])];
+
+  return { callbacks: new Set(handlers.map((h) => h.cb)), handlers };
+}
+
+/** Remove every optional-scenery draw listener (ground mesh, cardinal labels) for the duration of a capture. */
+export function suspendOptionalScenery(): void {
+  HostEventBus.getInstance().events[EventBusEvent.drawOptionalScenery] = [];
+}
+
+/** Drop optional-scenery listeners registered after `snapshot` was taken (a plugin re-registered itself mid-capture). */
+export function stripLateOptionalScenery(snapshot: OptionalScenerySnapshot): void {
+  const bus = HostEventBus.getInstance();
+  const current = bus.events[EventBusEvent.drawOptionalScenery];
+
+  if (current?.length) {
+    bus.events[EventBusEvent.drawOptionalScenery] = current.filter((h) => snapshot.callbacks.has(h.cb));
+  }
+}
+
+/** Restore the snapshot, keeping listeners other code registered during the capture. */
+export function restoreOptionalScenery(snapshot: OptionalScenerySnapshot): void {
+  const bus = HostEventBus.getInstance();
+  const current = bus.events[EventBusEvent.drawOptionalScenery] ?? [];
+
+  bus.events[EventBusEvent.drawOptionalScenery] = [...(snapshot.handlers as typeof current), ...current.filter((h) => !snapshot.callbacks.has(h.cb))];
 }
 
 let surfaceEarth_: Earth | null = null;

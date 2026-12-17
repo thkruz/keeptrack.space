@@ -56,7 +56,11 @@ keepTrackApi.getSatLabelManager();
 keepTrackApi.getViewportManager();
 
 const renderer = keepTrackApi.getRenderer();
-export const gl: WebGL2RenderingContext = renderer.gl;
+// @ts-expect-error -- no WebGL context on the public renderer (first-party draw code uses requireMainGl from /internal)
+renderer.gl;
+// @ts-expect-error -- no canvas on the public renderer
+renderer.domElement;
+export const frameMs: number = renderer.dt;
 // @ts-expect-error -- the frame loop is the host's (first-party render passes use getHostRenderer from /internal)
 renderer.render();
 // @ts-expect-error -- read-only

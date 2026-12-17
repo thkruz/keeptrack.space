@@ -7,14 +7,18 @@ import type { DotsService, OrbitService } from '@keeptrack/plugin-api/rendering'
 // @ts-expect-error -- the DotsManager class is internal
 import { DotsManager } from '@keeptrack/plugin-api/rendering';
 // @ts-expect-error -- the OrbitManager class is internal
-import { OrbitManager } from '@keeptrack/plugin-api/rendering';
+import { OrbitManager, type ReadonlyFloat32Array, type ReadonlyInt8Array } from '@keeptrack/plugin-api/rendering';
 
 // The getters' results satisfy the service types, so a plugin can annotate a parameter with them.
 const dots: DotsService = keepTrackApi.getDotsManager();
 const orbits: OrbitService = keepTrackApi.getOrbitManager();
 
-export const positions: Float32Array = dots.positionData;
-export const inView: Int8Array = dots.inViewData;
+export const positions: ReadonlyFloat32Array = dots.positionData;
+export const inView: ReadonlyInt8Array = dots.inViewData;
+// @ts-expect-error -- the per-frame arrays are read-only views; changes go through commands
+dots.positionData.fill(0);
+// @ts-expect-error -- read-only member
+dots.positionData = new Float32Array(1);
 export const position = dots.getCurrentPosition(0);
 
 orbits.updateOrbitBuffer(0);

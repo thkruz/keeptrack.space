@@ -254,7 +254,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host');
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, pro-extends-oss, composition-root, account-host, host-slot, qa-harness');
   });
 
   it.each(['setLoginGateBypass', 'setAccountApiKey'])('fails a planted public import of the host-only %s', (name) => {
@@ -269,7 +269,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
   it('gives every committed internal pair a kind from the closed list', () => {
     const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
 
-    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host'].includes(k))).toEqual([]);
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'pro-extends-oss', 'composition-root', 'account-host', 'host-slot', 'qa-harness'].includes(k))).toEqual([]);
   });
 
   it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {

@@ -137,12 +137,13 @@ describe('plugin API services (P9b)', () => {
   });
 
   describe('live services', () => {
-    it('return the manager itself (typed as the service; documented as live)', () => {
-      expect(keepTrackApi.getDotsManager()).toBe(ServiceLocator.getDotsManager());
-      expect(keepTrackApi.getOrbitManager()).toBe(ServiceLocator.getOrbitManager());
-      expect(keepTrackApi.getLineManager()).toBe(ServiceLocator.getLineManager());
-      expect(keepTrackApi.getColorSchemeManager()).toBe(ServiceLocator.getColorSchemeManager());
-      expect(keepTrackApi.getRenderer()).toBe(ServiceLocator.getRenderer());
+    it('return views over the managers, never the managers (see render-services.test.ts)', () => {
+      expect(keepTrackApi.getDotsManager()).not.toBe(ServiceLocator.getDotsManager());
+      expect(keepTrackApi.getOrbitManager()).not.toBe(ServiceLocator.getOrbitManager());
+      expect(keepTrackApi.getLineManager()).not.toBe(ServiceLocator.getLineManager());
+      expect(keepTrackApi.getColorSchemeManager()).not.toBe(ServiceLocator.getColorSchemeManager());
+      expect(keepTrackApi.getRenderer()).not.toBe(ServiceLocator.getRenderer());
+      expect(keepTrackApi.getDotsManager().positionData).toBe(ServiceLocator.getDotsManager().positionData);
     });
 
     it('getHostRenderer (/internal) returns the host renderer for first-party render passes', () => {

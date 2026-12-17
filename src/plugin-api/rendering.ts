@@ -99,6 +99,7 @@ export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
 export { mat4, vec3 } from 'gl-matrix';
 /** Register a dots shader provider; returns a Disposable. */
 export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from './body-provider';
-export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, RendererService, SoundService } from './services';
+export type { IndexedNumbers, PluginMat4, PluginVec3, PluginVec4 } from './math-types';
+export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, ReadonlyFloat32Array, ReadonlyInt8Array, RendererService, SoundService } from './services';
 export { registerDotsShaderProvider } from './services-runtime';
 export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

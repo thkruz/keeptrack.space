@@ -183,8 +183,7 @@
         "symbols": [
           "getMainGlContext",
           "isSceneryTargetUsable",
-          "setSceneryTargetHook",
-          "isProContentAllowed"
+          "setSceneryTargetHook"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
@@ -229,15 +228,19 @@
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "HostEventBus",
+          "OptionalScenerySnapshot",
           "getHostRenderer",
-          "renderHostFrame"
+          "renderHostFrame",
+          "restoreOptionalScenery",
+          "snapshotOptionalScenery",
+          "stripLateOptionalScenery",
+          "suspendOptionalScenery"
         ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose. First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks. renderHostFrame draws one frame of the host scene with the main camera during an exposure."
+        "reason": "First-party graphics hook: the exposure simulator runs its own offscreen render pass, so it takes the host renderer, repaints the dot colour buffer and suspends the optional scenery draw listeners for the capture."
       },
       {
         "file": "src/plugins-pro/qa-state/qa-state.ts",
-        "kind": "composition-root",
+        "kind": "qa-harness",
         "symbols": [
           "currentKeepTrack"
         ],
@@ -310,7 +313,7 @@
       },
       {
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
-        "kind": "composition-root",
+        "kind": "host-slot",
         "symbols": [
           "attachSatInfoBoxHost"
         ],
@@ -330,7 +333,7 @@
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",
-        "kind": "composition-root",
+        "kind": "host-slot",
         "symbols": [
           "attachTopMenuNavHost",
           "getTopMenuNavItems",
@@ -398,6 +401,220 @@
           "PluginApiMap"
         ],
         "reason": "Type-only: the interceptor extends the Breakup plugin and types the breakup API it gets from optionalPlugin_ through the first-party id map."
+      },
+      {
+        "file": "src/plugins-pro/aurora/aurora-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/aurora/aurora.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/debug/debug-environment.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/debug/debug-performance.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/flat-map-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainCanvas",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/multi-view/multi-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainCanvas"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/natural-events/natural-events-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/natural-events/natural-events.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/optical-simulation/capture-scene.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getHostColorData"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/overflight/overflight-zone-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/overflight/overflight.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins/screenshot/screenshot.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainCanvas"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "account-host",
+        "symbols": [
+          "isProContentAllowed"
+        ],
+        "reason": "First-party account host read: the high-quality graphics controller reads whether gated content is unlocked."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/reentries/reentries-pro.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/reentries/reentry-impact-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/santa-tracker/santa-tracker.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/seismic-activity/seismic-activity-felt-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/seismic-activity/seismic-activity.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-plane.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/stars/stars-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/symbology/symbology-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainCanvas",
+          "getMainGlContext",
+          "requireMainCanvas",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       }
     ]
   },

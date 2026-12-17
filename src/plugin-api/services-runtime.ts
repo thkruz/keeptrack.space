@@ -5,16 +5,12 @@
  * `resolve` is the app object's getter, so a test that stubs `ServiceLocator` or the app `keepTrackApi` is honoured
  * on every call.
  */
-import type { OrbitManager } from '@app/app/rendering/orbit-manager';
 import type { SoundManager } from '@app/engine/audio/sound-manager';
 import type { SoundNames } from '@app/engine/audio/sounds';
 import type { Disposable } from '@app/engine/core/disposable';
 import type { ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
-import type { DotsManager } from '@app/engine/rendering/dots-manager';
 import type { IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
-import type { LineManager } from '@app/engine/rendering/line-manager';
 import type { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PluginApiUnavailableError } from './catalog-commands';
@@ -141,15 +137,110 @@ export function registerDotsShaderProvider(provider: IDotsShaderProvider): Dispo
   return dots.registerShaderProvider(provider);
 }
 
-/** Compile-time check that each manager returned as a live reference satisfies its service interface. */
-type Satisfies_<T, S> = T extends S ? true : never;
-export const LIVE_SERVICES_MATCH_: readonly [
-  Satisfies_<DotsManager, DotsService>,
-  Satisfies_<OrbitManager, OrbitService>,
-  Satisfies_<LineManager, LineService>,
-  Satisfies_<ColorSchemeManager, ColorSchemeService>,
-  Satisfies_<WebGLRenderer, RendererService>,
-] = [true, true, true, true, true];
+/**
+ * A frozen, null-prototype object with exactly `getters` (read from the live target each time) and `methods` (bound to
+ * the live target each call). `resolve` runs on every access, so a stub installed on the app object in a test is
+ * honoured, and the object is valid before the manager is built: it throws PluginApiUnavailableError on use.
+ * Nothing on the result links to the manager: no instance, no class prototype, no setters.
+ */
+const createManagerView_ = <S extends object>(label: string, resolve: () => unknown, getters: readonly string[], methods: readonly string[]): S => {
+  const target = (): Record<string, unknown> => {
+    const manager = resolve() as Record<string, unknown> | null | undefined;
+
+    if (!manager) {
+      throw new PluginApiUnavailableError(`${label} is not built yet`);
+    }
+
+    return manager;
+  };
+  const props: PropertyDescriptorMap = {};
+
+  for (const name of getters) {
+    props[name] = { enumerable: true, get: () => target()[name] };
+  }
+  for (const name of methods) {
+    props[name] = { enumerable: true, value: (...args: unknown[]): unknown => (target()[name] as (...a: unknown[]) => unknown)(...args) };
+  }
+
+  return Object.freeze(Object.create(null, props)) as S;
+};
+
+/** Dot buffers and position lookup (see {@link DotsService}). */
+export const createDotsService = (resolve: () => unknown): DotsService =>
+  createManagerView_<DotsService>(
+    'The dots manager',
+    resolve,
+    ['positionData', 'velocityData', 'inViewData', 'inSunData', 'debugShowPicking'],
+    ['getCurrentPosition', 'updateSizeBuffer']
+  );
+
+/** Orbit line commands (see {@link OrbitService}). */
+export const createOrbitService = (resolve: () => unknown): OrbitService =>
+  createManagerView_<OrbitService>(
+    'The orbit manager',
+    resolve,
+    ['tempTransColor'],
+    [
+      'updateOrbitBuffer',
+      'updateOrbitType',
+      'changeOrbitBufferData',
+      'setSelectOrbit',
+      'clearSelectOrbit',
+      'addInViewOrbit',
+      'removeInViewOrbit',
+      'clearInViewOrbit',
+      'setInViewOrbitColor',
+      'clearInViewOrbitColors',
+      'drawOrbitsSettingChanged',
+      'orbitFadeSettingChanged',
+      'orbitEclipseSettingChanged',
+      'setEcfOrbitCount',
+    ]
+  );
+
+/** The line overlay (see {@link LineService}). */
+export const createLineService = (resolve: () => unknown): LineService =>
+  createManagerView_<LineService>(
+    'The line manager',
+    resolve,
+    ['lines'],
+    [
+      'add',
+      'removeLine',
+      'removeLinesByKind',
+      'clear',
+      'hasSensorMarkers',
+      'createRef2Ref',
+      'createObjToObj',
+      'createSatToRef',
+      'createSatRicFrame',
+      'createSat2Sun',
+      'createSat2CelestialBody',
+      'createSensorToSat',
+      'createSensorToSatFovOnly',
+      'createSensorsToSatFovOnly',
+      'createSensorToRae',
+      'createSensorToSun',
+      'createSensorToMoon',
+      'createSensorMarkers',
+      'createOrbitPath',
+      'createGrid',
+      'createGridRadial',
+    ]
+  );
+
+/** Colour-scheme state and recolour commands (see {@link ColorSchemeService}). */
+export const createColorSchemeService = (resolve: () => unknown): ColorSchemeService =>
+  createManagerView_<ColorSchemeService>(
+    'The colour scheme manager',
+    resolve,
+    ['isReady', 'currentColorScheme', 'colorSchemeInstances', 'isUseGroupColorScheme', 'objectTypeFlags', 'colorData'],
+    ['setColorScheme', 'calculateColorBuffers', 'notifyObjectsChanged', 'reloadColors', 'uploadColorDataToGpu', 'setFovFadeAlpha']
+  );
+
+/** Frame camera state (see {@link RendererService}); no WebGL context and no canvas. */
+export const createRendererService = (resolve: () => unknown): RendererService =>
+  createManagerView_<RendererService>('The renderer', resolve, ['sensorPos', 'projectionCameraMatrix', 'isCapturing', 'dt'], []);
 
 /**
  * The host renderer with its frame-loop members (update, render, updatePMatrix, glInit). First-party only, from

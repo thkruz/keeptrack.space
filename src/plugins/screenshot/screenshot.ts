@@ -43,6 +43,7 @@ import {
   t7e,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
@@ -189,7 +190,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private watermarkedDataUrl_() {
-    const canvas = keepTrackApi.getRenderer().domElement;
+    const canvas = requireMainCanvas();
 
     // Stage 1: Composite WebGL + plugin overlays onto a source canvas
     const srcCanvas = document.createElement('canvas');

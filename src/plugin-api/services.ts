@@ -5,17 +5,10 @@
  * Each interface lists only the members plugins use. None of them names a manager class, so a refactor of the app
  * does not change the public signatures.
  *
- * - Wrapped (UI, sound, hover): the getter returns a frozen object with a `null` prototype that holds exactly the
- *   interface members; each member delegates to the live manager when it is called or read.
- * - Live (dots, orbits, lines, colour schemes): the getter returns the manager itself, typed as the interface. These
- *   are read or called in draw and update loops, so no wrapper sits in between. Members outside the interface still
- *   exist at run time; they are not part of the contract and TypeScript rejects them.
- *
- * Availability: `getSoundManager()` returns `null` when sound is not built (a host without the sound plugin). The UI
- * service always exists: `toast` logs a warning and the other members do nothing before the UI is built, and
- * `searchManager.isResultsOpen` reads `false`. `getHoverManager().hoveringSat` reads `-1` and `getHoverId()` returns
- * `-1` before the hover manager exists. The live services are built during engine start-up, before any plugin's
- * `init`.
+ * Every getter returns a frozen object with a `null` prototype that holds exactly the interface members; each member
+ * delegates to the live manager when it is called or read, so no manager instance, WebGL context, canvas or class
+ * prototype is reachable from it. The only live references are the per-frame typed arrays of {@link DotsService} and
+ * {@link ColorSchemeService}, typed read-only (see there for the reason).
  */
 
 import type { SoundNames } from '@app/engine/audio/sounds';
@@ -26,7 +19,7 @@ import type { Line, LineColor } from '@app/engine/rendering/line-manager/line';
 import type { RefToRefLine } from '@app/engine/rendering/line-manager/ref-to-ref-line';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Degrees, Kilometers, RaeVec3 } from '@ootk/src/main';
-import type { mat4, vec3, vec4 } from 'gl-matrix';
+import type { PluginMat4, PluginVec3, PluginVec4 } from './math-types';
 
 // ---------------------------------------------------------------------------
 // UI and search (wrapped)
@@ -91,8 +84,30 @@ export interface HoverService {
   getHoverId(): number;
 }
 
+/**
+ * A read-only window onto a live typed array. The buffers are read every frame and their layout is part of the
+ * contract, so the live array is returned instead of a copy: copying thousands of ids per frame costs more than the
+ * wrapper saves. Writing through it is unsupported; use the commands (colour, orbit and catalog commands) to change state.
+ */
+export interface ReadonlyFloat32Array extends Iterable<number> {
+  readonly length: number;
+  readonly [index: number]: number;
+  at(index: number): number | undefined;
+  slice(start?: number, end?: number): Float32Array;
+  subarray(begin?: number, end?: number): ReadonlyFloat32Array;
+}
+
+/** See {@link ReadonlyFloat32Array}. */
+export interface ReadonlyInt8Array extends Iterable<number> {
+  readonly length: number;
+  readonly [index: number]: number;
+  at(index: number): number | undefined;
+  slice(start?: number, end?: number): Int8Array;
+  subarray(begin?: number, end?: number): ReadonlyInt8Array;
+}
+
 // ---------------------------------------------------------------------------
-// Dots (live)
+// Dots (wrapped)
 // ---------------------------------------------------------------------------
 
 /**
@@ -101,10 +116,10 @@ export interface HoverService {
  * The buffers are shared with the GPU upload: read them, and write positions only for objects your plugin propagates.
  */
 export interface DotsService {
-  readonly positionData: Float32Array;
-  readonly velocityData: Float32Array;
-  readonly inViewData: Int8Array;
-  readonly inSunData: Int8Array;
+  readonly positionData: ReadonlyFloat32Array;
+  readonly velocityData: ReadonlyFloat32Array;
+  readonly inViewData: ReadonlyInt8Array;
+  readonly inSunData: ReadonlyInt8Array;
   /** Whether the picking-buffer debug overlay is on (set it with `setDebugPickingOverlay`). */
   readonly debugShowPicking: boolean;
   /** ECI position of one object in km; the origin while the catalog is being replaced. */
@@ -114,7 +129,7 @@ export interface DotsService {
 }
 
 // ---------------------------------------------------------------------------
-// Orbits (live)
+// Orbits (wrapped)
 // ---------------------------------------------------------------------------
 
 /** The orbit line operations, what `keepTrackApi.getOrbitManager()` returns. */
@@ -140,7 +155,7 @@ export interface OrbitService {
 }
 
 // ---------------------------------------------------------------------------
-// Lines (live)
+// Lines (wrapped)
 // ---------------------------------------------------------------------------
 
 /** The line overlay, what `keepTrackApi.getLineManager()` returns. Line classes and colours come from `/rendering`. */
@@ -152,26 +167,26 @@ export interface LineService {
   removeLinesByKind(kind: string, detail?: string): void;
   clear(): void;
   hasSensorMarkers(detail?: string): boolean;
-  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame?: ReferenceFrame): RefToRefLine;
-  createObjToObj(obj1: BaseObject | null, obj2: BaseObject | null, color?: vec4): Line | null;
-  createSatToRef(sat: BaseObject | null, ref: vec3, color?: vec4): void;
+  createRef2Ref(ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame): RefToRefLine;
+  createObjToObj(obj1: BaseObject | null, obj2: BaseObject | null, color?: PluginVec4): Line | null;
+  createSatToRef(sat: BaseObject | null, ref: PluginVec3, color?: PluginVec4): void;
   createSatRicFrame(sat: BaseObject | null): void;
   createSat2Sun(sat: BaseObject | null): void;
   createSat2CelestialBody(sat: BaseObject | null, body: SolarBody): void;
-  createSensorToSat(sensor: DetailedSensor | null, sat: BaseObject | null, color?: vec4): void;
-  createSensorToSatFovOnly(sensor: DetailedSensor | null, sat: BaseObject | null, color?: vec4): void;
-  createSensorsToSatFovOnly(sat: BaseObject, color?: vec4): void;
-  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: vec4): void;
+  createSensorToSat(sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4): void;
+  createSensorToSatFovOnly(sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4): void;
+  createSensorsToSatFovOnly(sat: BaseObject, color?: PluginVec4): void;
+  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4): void;
   createSensorToSun(sensor: DetailedSensor | null): void;
   createSensorToMoon(sensor: DetailedSensor | null): void;
-  createSensorMarkers(sensors: DetailedSensor[], detail?: string, color?: vec4): void;
-  createOrbitPath(path: vec3[] | vec4[], color: vec4, solarBody?: SolarBody): Line | null;
+  createSensorMarkers(sensors: DetailedSensor[], detail?: string, color?: PluginVec4): void;
+  createOrbitPath(path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody): Line | null;
   createGrid(type: 'x' | 'y' | 'z', color: LineColor, scalar?: number, referenceFrame?: ReferenceFrame): void;
   createGridRadial(params: { color: LineColor; [key: string]: unknown }): void;
 }
 
 // ---------------------------------------------------------------------------
-// Colour schemes (live)
+// Colour schemes (wrapped)
 // ---------------------------------------------------------------------------
 
 /**
@@ -191,7 +206,7 @@ export interface ColorSchemeService {
   /** Per-type visibility flags (read; change them with `setObjectTypeFlag`). */
   readonly objectTypeFlags: Readonly<Record<string, boolean>>;
   /** RGBA per catalog id, four floats each. */
-  readonly colorData: Float32Array;
+  readonly colorData: ReadonlyFloat32Array;
   setColorScheme(scheme: ColorScheme, isForceRecolor?: boolean): void;
   calculateColorBuffers(isForceRecolor?: boolean): void;
   notifyObjectsChanged(): void;
@@ -201,7 +216,7 @@ export interface ColorSchemeService {
 }
 
 // ---------------------------------------------------------------------------
-// Renderer (live)
+// Renderer (wrapped)
 // ---------------------------------------------------------------------------
 
 /**
@@ -210,17 +225,12 @@ export interface ColorSchemeService {
  * re-init) is the host's.
  */
 export interface RendererService {
-  readonly gl: WebGL2RenderingContext;
-  /** The main canvas. */
-  readonly domElement: HTMLCanvasElement;
-  /** Position of the ground observer in ground view (ECI km, geodetic radians, GMST), or null when not in it. */
+  /** The sensor position in the current frame (ECF km, geodetic degrees, GMST), or null without a sensor. */
   readonly sensorPos: { readonly x: number; readonly y: number; readonly z: number; readonly lat: number; readonly lon: number; readonly gmst: number } | null;
-  /** Projection times camera matrix of the current frame. */
-  readonly projectionCameraMatrix: mat4;
-  /** Whether a capture (screenshot, video, exposure) is drawing the frame. */
+  /** The frame's projection-camera matrix. Read-only view of the live per-frame matrix. */
+  readonly projectionCameraMatrix: Readonly<PluginMat4>;
+  /** True while the main view is being rendered for an image capture. */
   readonly isCapturing: boolean;
-  /** Duration of the last frame in ms. */
+  /** Milliseconds since the previous frame. */
   readonly dt: number;
-  /** The post-processing pass: the framebuffer the current frame draws into. */
-  readonly postProcessingManager: { readonly curBuffer: WebGLFramebuffer | null };
 }

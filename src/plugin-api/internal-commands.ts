@@ -11,10 +11,10 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
-import type { SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
 import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { settingsManager } from '@app/settings/settings';
+import type { SwathParams } from './rendering-types';
 
 /** Draw the mobile picking debug overlay. */
 export function setDebugMobilePicking(isOn: boolean): void {

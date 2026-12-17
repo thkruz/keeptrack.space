@@ -17,7 +17,6 @@ import '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 
 export { type GenericShapeContext, type MeshVariantPack, ModelResolver, type NamedSpacecraftPattern, SatelliteModels } from '@app/app/rendering/mesh/model-resolver';
 export { OrbitPreview } from '@app/app/rendering/orbit-preview';
-export { type CameraViewportRect } from '@app/engine/camera/camera';
 export { KEYBOARD_DRIVEN_CAMERA_TYPES } from '@app/engine/camera/camera-type';
 export { BodyGlyph } from '@app/engine/rendering/body-glyph';
 export { addonColorSchemes } from '@app/engine/rendering/color-scheme-addons';
@@ -25,7 +24,6 @@ export { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 export { createBodyGlyphLookupGlsl, createDotStyleGlsl, DotStatus } from '@app/engine/rendering/dots-shaders-base';
 export { type PlanetMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 export { isBodyRegistered, RegisteredBodyKind, registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
-export { PlanetColors } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 export { type GalileanMoonSpec } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { type MoonElements } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-elements';
 export {
@@ -51,11 +49,9 @@ export { GodraySamples } from '@app/engine/rendering/draw-manager/godray-samples
 export { NIGHT_AS_DAY_GLSL, NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 export { PAINTED_CLOUDS_GLSL, paintedCloudOpacity } from '@app/engine/rendering/draw-manager/painted-clouds-glsl';
 export { MilkyWayTextureQuality } from '@app/engine/rendering/draw-manager/skybox-sphere';
-export { type SwathParams } from '@app/engine/rendering/draw-manager/swath-mesh-factory';
 export { type IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 export { WGS84_GLSL } from '@app/engine/rendering/shaders/wgs84-glsl';
 export { getTextureStatuses, type TextureStatus } from '@app/engine/rendering/texture-load-registry';
-export { ViewportLayout } from '@app/engine/rendering/viewport-manager';
 export { FrameProfiler, type FrameTagStat, type ProfilerSnapshot, type StageStat } from '@app/engine/utils/frame-profiler';
 export { getTopChromeBottom } from '@app/engine/utils/top-chrome';
 /** Register a dots shader provider; returns a Disposable. */
@@ -75,5 +71,6 @@ export {
   type SurfacePoint,
 } from './line-types';
 export type { IndexedNumbers, PluginMat4, PluginVec3, PluginVec4 } from './math-types';
+export { type CameraViewportRect, PlanetColors, type SwathParams, ViewportLayout } from './rendering-types';
 export type { ColorSchemeService, DotsService, HoverService, LineService, OrbitService, ReadonlyFloat32Array, ReadonlyInt8Array, RendererService, SoundService } from './services';
 export { type ViewportControl, ViewportManager, type ViewportPaneView } from './viewports';

@@ -27,7 +27,17 @@ const thirdParty = (c: DeclarationClosure): string[] =>
     .map(([name]) => `package:${name}`)
     .sort();
 
-const render = (c: DeclarationClosure): string[] => [...thirdParty(c), ...appModules(c)];
+/**
+ * The only third-party packages (besides ootk) a plugin author's compile may load types from, each with the named-stable
+ * type that pulls it. A package outside this list fails; a package listed here that left the closure also fails, so the
+ * list cannot go stale. Remove a line when the type stops naming the package.
+ */
+const THIRD_PARTY_EXCEPTIONS: Readonly<Record<string, string>> = {
+  'package:draggabilly': 'DraggableBox and DraggableModal (named-stable classes)',
+  'package:gl-matrix': 'OemSatellite and the camera types it reaches (named-stable)',
+};
+
+const render = (c: DeclarationClosure): string[] => appModules(c);
 
 const readList = (): string[] =>
   existsSync(ALLOWLIST)
@@ -38,7 +48,7 @@ const readList = (): string[] =>
 
 const header = (c: DeclarationClosure): string =>
   [
-    `# closure files: ${c.files.length} (facade ${classifyDeclarations(c.files).facade.length}, ootk ${classifyDeclarations(c.files).ootk.length}, app ${appModules(c).length}); third-party packages: ${thirdParty(c).length}`,
+    `# closure files: ${c.files.length} (facade ${classifyDeclarations(c.files).facade.length}, ootk ${classifyDeclarations(c.files).ootk.length}, app ${appModules(c).length}); third-party exceptions: ${thirdParty(c).length}`,
     '# App modules and third-party packages still in the public type closure. This list can only shrink.',
     '# Regenerate after removing one: UPDATE_API_CLOSURE=1 npx vitest run scripts/plugin/__tests__/api-closure.test.ts',
     '',
@@ -74,11 +84,23 @@ describe('public declaration closure', () => {
     expect(stale, 'left the closure: regenerate with UPDATE_API_CLOSURE=1').toEqual([]);
   });
 
-  it('keeps ootk as the only third-party package a plugin needs to install types for', () => {
-    const packages = thirdParty(closure).filter((p) => !readList().includes(p));
+  it('loads types from no third-party package beyond ootk and the named exceptions', () => {
+    const packages = thirdParty(closure).filter((p) => !(p in THIRD_PARTY_EXCEPTIONS));
 
-    expect(packages).toEqual([]);
+    expect(packages, 'new third-party package in the public type closure; narrow the facade type instead of adding an exception').toEqual([]);
     expect(Object.keys(closure.external).filter((n) => ['@supabase/supabase-js', 'i18next', 'module'].includes(n))).toEqual([]);
+  });
+
+  it('lists no third-party exception that left the closure', () => {
+    const current = new Set(thirdParty(closure));
+
+    expect(Object.keys(THIRD_PARTY_EXCEPTIONS).filter((p) => !current.has(p))).toEqual([]);
+  });
+
+  it('keeps the viewport manager, swath factory and mesh manager out of the closure', () => {
+    const gone = ['src/engine/rendering/viewport-manager.d.ts', 'src/engine/rendering/draw-manager/swath-mesh-factory.d.ts', 'src/engine/rendering/mesh-manager.d.ts'];
+
+    expect(closure.files.filter((f) => gone.includes(f))).toEqual([]);
   });
 
   it('follows imports from the entries and reports third-party packages (planted declarations)', () => {

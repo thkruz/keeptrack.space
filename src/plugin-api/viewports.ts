@@ -6,9 +6,9 @@
  * and the commands that change the layout. No camera instance is reachable through it.
  */
 
-import type { CameraViewportRect } from '@app/engine/camera/camera';
 import type { CameraType } from '@app/engine/camera/camera-type';
-import { type LayoutInsets, type ViewportLayout, ViewportManager as ViewportManagerImpl } from '@app/engine/rendering/viewport-manager';
+import { ViewportManager as ViewportManagerImpl } from '@app/engine/rendering/viewport-manager';
+import type { CameraViewportRect, LayoutInsets, ViewportLayout } from './rendering-types';
 
 /** One render pane, without its camera. */
 export interface ViewportPaneView {

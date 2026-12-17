@@ -601,16 +601,16 @@ commands and read-only views that the owning plugin provides while it is loaded:
 ```ts
 import { getCapability } from '@keeptrack/plugin-api';
 
-// owner: inside a plugin class; the owner is this plugin's own scope, there is no owner argument
-this.scope_.provideCapability('MyPlugin/stats', { count: () => 3 });
-// consumer
-const stats = getCapability('MyPlugin/stats');
-stats?.count();
+// consumer: absent until the owning plugin has loaded
+const watchlist = getCapability('watchlist');
+
+watchlist?.addSat(25544);
+
+// owner (first-party plugin): this.scope_.provideCapability('watchlist', { addSat: (id) => this.add_(id) });
 ```
 
 `getCapability(key)` returns `undefined` until the owner has loaded, so a consumer treats absence as "feature not
-installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); a community plugin may register only
-keys that start with its own id and a slash (`MyPlugin/stats`). A second registration of a key throws. The provider is deep-frozen,
+installed". `getCapabilityEntries(key)` lists every provider. Host keys are declared once with the one plugin that may provide them (`CAPABILITY_KEY_TABLE`); keys are the closed set of `PluginCapabilityKey` names, so a community plugin reads capabilities and does not register new ones. A second registration of a key throws. The provider is deep-frozen,
 and once its owner is destroyed the key is absent and a reference a consumer kept throws `PluginApiUnavailableError`. The returned
 handle removes the registration. The `account` capability offers only `isSignedIn` and `openLogin()`; it has no user id, name or
 organisation, and the settings view has no `apiKey`.

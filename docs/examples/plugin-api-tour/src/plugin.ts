@@ -30,7 +30,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import { CatalogSearch } from '@keeptrack/plugin-api/catalog';
-import { BufferAttribute } from '@keeptrack/plugin-api/rendering';
+import { LineColors } from '@keeptrack/plugin-api/rendering';
 import type { AccountKvEntry } from '@keeptrack/plugin-api/storage';
 import icon from './icon.png';
 
@@ -113,7 +113,7 @@ export class ApiTour extends KeepTrackPlugin {
       this.state.unavailable = true;
     }
     // Values from the other subpaths, referenced so the example imports resolve against the declarations.
-    void [SatMath, CatalogSearch, BufferAttribute];
+    void [SatMath, CatalogSearch, LineColors];
   }
 
   private runCommands_(): void {

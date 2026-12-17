@@ -12,7 +12,6 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [],
-    "skipLibCheck": true,
     "esModuleInterop": true,
     "paths": {
       "@keeptrack/plugin-api": ["../../../build/plugin-api-declarations/src/plugin-api/index.d.ts"],

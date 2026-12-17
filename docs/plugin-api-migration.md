@@ -9,7 +9,7 @@ what you have to change and in what order.
 1. Move every import to `@keeptrack/plugin-api` or one of its subpaths (next section).
 2. Replace the removed APIs (table below), and every write to settings, camera or time with its command
    ("Settings, camera and time are read-only").
-3. Replace imports of other plugins with `dependencies_` and `requirePlugin_`.
+3. Replace imports of other plugins with `getCapability(key)` ("Using another plugin" below).
 4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
    If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
    handler moves into `onBottomIconClick()`, which runs only through that bridge.
@@ -30,7 +30,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
 | `@keeptrack/plugin-api/catalog` | sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | WebGL building blocks (`CustomMesh`, `Line`, GLSL snippets). Experimental: it follows the renderer and can change in a minor release |
+| `@keeptrack/plugin-api/rendering` | Line handles and line classes the host draws (`SurfaceLine`, `SatToRefLine`, `LineColors`), GLSL snippets and enums. No GL context, mesh or buffer types; those are first-party only. Experimental: it follows the renderer and can change in a minor release |
 
 `@app/*`, `@engine/*`, `@ootk/*`, `@public/*` and `@test/*` are rejected. For `ootk` use the public
 package name; it resolves to the copy inside KeepTrack, so `instanceof` works across the boundary.
@@ -85,7 +85,7 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `KeepTrackPlugin.singletonValue` | Nothing. The field was never read; delete it. The same applies to TopMenuPlugin.singletonValue |
 | `settingsManager.touchCameraDecayFactor` | `settingsManager.momentumDamping` or `touchMomentumDamping` |
 | `WebGLRenderer.resizePostProcessingTexture()` | Nothing. The renderer reallocates its own targets |
-| `BufferGeometry.lookAt()` | `mat4.lookAt(mesh.geometry.localMvMatrix, eye, center, up)` with `mat4` (and `vec3`) from `@keeptrack/plugin-api/rendering` (experimental). `Mesh` and `CustomMesh` are on that subpath; do not import `gl-matrix` directly |
+| `BufferGeometry.lookAt()` | Nothing public. It needs the GL mesh types, which are first-party only (`@keeptrack/plugin-api/internal`). A community plugin describes what to show with lines, FOV meshes and the scene commands |
 | `SatMath.pow2db(power)` | `pow2db(power)` from `ootk`. It throws for `power <= 0`; the old version returned `NaN` |
 | `SatMath.distance(a, b)` | `linearDistance(a, b)` from `ootk` |
 | `SatMath.findClosestApproachTime(sat1, sat2, propLength)` | `sat1.findClosestApproach(sat2, startDate, duration, stepSize)`; `duration` and `stepSize` are in seconds, and the result is `{ offset, distance, ric, date }` (the old field `dist` is now `distance`) |
@@ -95,6 +95,16 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
 | `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
+| `import { Mesh, CustomMesh, BufferAttribute, ShaderMaterial, DepthManager, WebGlProgramHelper } from '@keeptrack/plugin-api/rendering'` | Nothing public. A community plugin cannot create GL meshes, buffers, shaders or depth passes; draw with the line classes, `setFovCone` / `setFovFrustum` and the scene commands. Built-in plugins import them from `@keeptrack/plugin-api/internal` |
+| `mat4`, `vec3` from `@keeptrack/plugin-api/rendering` | Plain `[x, y, z]` tuples (`PluginVec3`, `PluginVec4`) in the API; do the maths with `ootk` or your own code |
+| `registerDotsShaderProvider`, `IDotsShaderProvider`, `DotsShaderProviderConfig` | Nothing public (first-party graphics hook) |
+| `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`, `Asteroid` classes; `EarthAtmosphereRenderHook`, `EarthCloudLayerHook`, `EarthSurfaceOverlay`, `SceneryTargetHook`, `PoliticalMap` | Nothing public (first-party graphics hooks). Register a moon system or a dust field with `registerPlanetSystem` / `registerDustField` |
+| `class MyLine extends Line`, `line.draw(gl, lineManager)`, `LineDrawContext` | Nothing. The host draws its own line classes only; a subclass or a `draw` override is refused by `LineManager.add`. Build lines with `SurfaceLine`, `SatToRefLine`, `RefToRefLine` and `LineService` |
+| `SatSelection` fields and `reset` / `init`; `Tooltips.reset` / `install` / `initTooltips` | Read-only views: `select`, `setSecondary` and the readers remain |
+| `WatchlistStore.attach` / `clear` / `load` / `persist` / `setEntries` / `reset` / `emit*`; `ScenarioWindow.attach` / `reset`; `AnalystSlotReservations.clear`; `DeepSpaceDesignators.reset` | Nothing public. The views keep `entries`, `add`, `remove` and `subscribe` style readers and commands |
+| `PersistenceManager.clear` / `attachAccountSyncProvider` / `detachAccountSyncProvider` / `initialize` / `resetInstance` | Nothing public. Use `createPluginStorage(configKey)` |
+| `SimulationCleaners.clearAll` / `reset` / `unregister`; `ShortcutOverrides.set` / `reset` / `resetAll`; `NotificationHistoryStore.clear` / `markAllRead` / `resetForTests` | Nothing public. The views keep `register`, `has`, `getActive`, `getAll`, `get`, `record`, `subscribe` and the counters |
+| `@keeptrack/plugin-api/testing` imported from a plugin source file | Import it from `__tests__/` and `*.test.ts` files only; the import policy rejects it elsewhere |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own
@@ -329,31 +339,27 @@ from the public `keepTrackApi` for the same reason. Which manager members you ca
 
 ## Using another plugin
 
-Do not import another plugin's class to look it up. Declare the dependency by id
-and ask for it through the base class:
+Do not import another plugin's class to look it up, and do not ask for its instance. Ask the registry for a capability: a
+frozen object of validated commands and read-only views that the owning plugin provides while it is loaded.
 
 ```ts
-import { KeepTrackPlugin } from '@keeptrack/plugin-api';
+import { getCapability, KeepTrackPlugin } from '@keeptrack/plugin-api';
 
 export class MyPlugin extends KeepTrackPlugin {
   readonly id = 'MyPlugin';
-  dependencies_ = ['SelectSatManager'] as const;           // must be loaded
-  optionalDependencies_ = ['WatchlistPlugin'] as const;    // used when present
 
   private doWork_(): void {
-    const ssm = this.requirePlugin_('SelectSatManager');   // throws if undeclared or missing
-    const wl = this.optionalPlugin_('WatchlistPlugin');    // null when not loaded
+    const selection = getCapability('selection');   // undefined when the owner is not loaded
+    const watchlist = getCapability('watchlist');
 
-    if (wl) {
-      // use the watchlist
+    if (selection && watchlist && selection.selectedSat >= 0) {
+      watchlist.addSat(selection.selectedSat);
     }
-    ssm.selectSat(0);
   }
 }
 ```
 
-- `PluginApiMap` is no longer exported from `@keeptrack/plugin-api`. A community plugin replaces `requirePlugin_('Id')` and `optionalPlugin_('Id')` with `getCapability(key)` (`selection`, `watchlist`, `savedSearches`, `favorites`, `customSensors`, `account`, `theme`, `statusBar`, `menu` and the others in `docs/plugin-api.md`), and treats `undefined` as "not installed". A plugin that offers something to others calls `provideCapability(this.id, key, provider)`. The scaffold `tsconfig.json` no longer includes the app's global typings, so `window.keepTrack` and `window.settingsManager` are type errors in a plugin; use `keepTrackApi` and `settingsManager` from the facade.
-
+- `requirePlugin_` and `optionalPlugin_` (with `dependencies_`) are first-party only; they throw for a community plugin.
 - Import another plugin's types with `import type` only. A value import bundles that plugin into yours.
 - Look up optional plugins when you use them. Do not cache the result in `init()`.
 - Test your plugin with each optional dependency absent and present. In tests, register built-in dependencies with

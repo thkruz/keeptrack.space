@@ -5,7 +5,11 @@ import { alwaysEnabledConfigKeys } from '@app/plugins/plugin-manifest';
 import { defaultPlugins } from '@app/settings/default-plugins';
 import { registerPluginSettings } from '@app/settings/plugin-settings-registry';
 import { settingsManager } from '@app/settings/settings';
+import { setUnregisteredPluginsFirstPartyForTests } from '@app/engine/plugins/plugin-access';
 import { vi } from 'vitest';
+
+// Unit tests build plugin classes by hand; the origin tests (hostile-*) switch this off.
+setUnregisteredPluginsFirstPartyForTests(true);
 
 // The test composition root: register the plugin defaults the way src/keeptrack.ts does before settings init.
 registerPluginSettings({ defaults: defaultPlugins, alwaysEnabled: alwaysEnabledConfigKeys() });

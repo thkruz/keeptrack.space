@@ -47,7 +47,15 @@ export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine
  * the enforcement; they ask `plugin.isGateOpen()` and `KeepTrackPlugin.requestSignIn()`.
  */
 export { hasLoginGateToken, installLoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
-export { isPluginLoginRequired, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@app/engine/plugins/plugin-access';
+export {
+  isFirstPartyPluginClass,
+  isPluginLoginRequired,
+  markCommunityPlugin,
+  markCommunityPluginClass,
+  markFirstPartyPluginClass,
+  setPluginLoginRequired,
+  setUnregisteredPluginsFirstPartyForTests,
+} from '@app/engine/plugins/plugin-access';
 /** First-party plugin ids and their types for `requirePlugin_` / `optionalPlugin_`; see the augmentation note on the interface. Not public. */
 export type { PluginApiMap } from '@app/engine/plugins/plugin-api-map';
 export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';

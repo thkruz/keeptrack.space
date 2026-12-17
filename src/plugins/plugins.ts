@@ -12,7 +12,15 @@ import {
   t7e,
   toast,
 } from '@keeptrack/plugin-api';
-import { checkDeclaredPluginApi, HostEventBus, markCommunityPlugin, markCommunityPluginClass, setPluginLoginRequired } from '@keeptrack/plugin-api/internal';
+import {
+  checkDeclaredPluginApi,
+  HostEventBus,
+  isFirstPartyPluginClass,
+  markCommunityPlugin,
+  markCommunityPluginClass,
+  markFirstPartyPluginClass,
+  setPluginLoginRequired,
+} from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
@@ -170,9 +178,18 @@ export class PluginManager {
     }
 
     const PluginClass = resolved.mod[className] as new () => KeepTrackPlugin;
-    // Mark the class before it is constructed: field initializers and the constructor already run as community code.
+
+    // Origin comes from the table the module was loaded from, never from the class name: only a class resolved from the
+    // first-party table is first-party, and a community module that exports one is refused.
     if (isCommunity) {
+      if (isFirstPartyPluginClass(PluginClass)) {
+        errorManagerInstance.warn(`Community plugin ${descriptor.configKey} names a first-party class and was not loaded.`);
+
+        return;
+      }
       markCommunityPluginClass(PluginClass);
+    } else {
+      markFirstPartyPluginClass(PluginClass);
     }
     const plugin = new PluginClass();
 

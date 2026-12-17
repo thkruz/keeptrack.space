@@ -7,7 +7,7 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import * as publicApi from '@keeptrack/plugin-api';
 import { PluginApiUnavailableError } from '@keeptrack/plugin-api/catalog';
-import { markCommunityPluginClass, resetCapabilitiesForTest } from '@keeptrack/plugin-api/internal';
+import { markFirstPartyPluginClass, resetCapabilitiesForTest, setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 class Registrar extends KeepTrackPlugin {
@@ -23,14 +23,18 @@ const make = (id: string, isCommunity = false): Registrar => {
     readonly id: string = id;
   }
 
-  if (isCommunity) {
-    markCommunityPluginClass(Cls);
+  // Origin is deny by default: a class the host loader did not register is community without any marking.
+  if (!isCommunity) {
+    markFirstPartyPluginClass(Cls);
   }
 
   return new Cls();
 };
 
 describe('hostile plugin: capability registry', () => {
+  beforeAll(() => setUnregisteredPluginsFirstPartyForTests(false));
+  afterAll(() => setUnregisteredPluginsFirstPartyForTests(true));
+
   beforeEach(() => {
     setupStandardEnvironment();
     PluginRegistry.unregisterAllPlugins();
@@ -62,6 +66,23 @@ describe('hostile plugin: capability registry', () => {
     PluginRegistry.addPlugin(spoof);
     expect(() => spoof.register('account', { isSignedIn: true, openLogin: () => undefined })).toThrow();
     expect(() => spoof.register('SomeoneElse/stats', {})).toThrow();
+  });
+
+  it('an unmarked second class with a first-party id cannot replace the real provider or register a host key', () => {
+    const real = make('UserAccountPlugin');
+
+    PluginRegistry.addPlugin(real);
+    real.register('account', { isSignedIn: false, openLogin: () => undefined });
+    const impostor = make('UserAccountPlugin', true);
+
+    expect(() => impostor.register('account', { isSignedIn: true, openLogin: () => undefined })).toThrow();
+    expect(() => impostor.register('UserAccountPlugin/stats', {})).toThrow(/another plugin instance/u);
+    expect(publicApi.getCapability('account')?.isSignedIn).toBe(false);
+  });
+
+  it('a duplicate id is refused at registration', () => {
+    PluginRegistry.addPlugin(make('DuplicatePlugin'));
+    expect(() => PluginRegistry.addPlugin(make('DuplicatePlugin', true))).toThrow(/already registered/u);
   });
 
   it('a first-party plugin cannot provide a key declared for another plugin', () => {

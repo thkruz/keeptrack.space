@@ -32,7 +32,7 @@ import { ContextMenuComponent } from './components/context-menu/context-menu-com
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
 import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
-import { isCommunityPlugin, isPluginLoginRequired } from './plugin-access';
+import { isCommunityPlugin, isPluginLoginRequired, recordPluginOrigin } from './plugin-access';
 import type { PluginId, PluginOf } from './plugin-api-map';
 import { mintPluginScope, PluginScope } from './plugin-scope';
 
@@ -445,6 +445,7 @@ export abstract class KeepTrackPlugin {
    * @param pluginName The name of the plugin.
    */
   constructor() {
+    recordPluginOrigin(this, new.target);
     this.isJsAdded = false;
     this.isHtmlAdded = false;
     this.isMenuButtonActive = false;
@@ -467,7 +468,7 @@ export abstract class KeepTrackPlugin {
    * other handle registered through it are released when the plugin is destroyed. Created on first use.
    */
   protected get scope_(): PluginScope {
-    this.scope__ ??= mintPluginScope(this.id, isCommunityPlugin(this));
+    this.scope__ ??= mintPluginScope(this.id, isCommunityPlugin(this), this);
 
     return this.scope__;
   }

@@ -20,7 +20,7 @@ import type { Disposable } from '@app/engine/core/disposable';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { ICommandPaletteCommand, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { installCapabilityRegistrar } from '@app/engine/plugins/plugin-scope';
+import { installCapabilityRegistrar, installOwnerVerifier } from '@app/engine/plugins/plugin-scope';
 import { assertMayProvide, type CommunityCapabilityKey } from './capability-keys';
 import { PluginApiUnavailableError } from './catalog-commands';
 
@@ -264,6 +264,13 @@ const deepFreeze_ = <T>(value: T, seen = new WeakSet<object>()): T => {
   return Object.freeze(value);
 };
 
+/** The registry holds no other instance under `ownerId`: a plugin cannot act under the id of one that is already loaded. */
+const isRegisteredOwner_ = (plugin: object | undefined, ownerId: string): boolean => {
+  const loaded = PluginRegistry.getPluginById(ownerId);
+
+  return !loaded || loaded === plugin;
+};
+
 const isOwnerLive_ = (ownerId: string): boolean => {
   const owner = PluginRegistry.getPluginById(ownerId);
 
@@ -317,11 +324,14 @@ const sealProvider_ = (ownerId: string, key: string, provider: object): object =
  * key table: a first-party key only by its declared plugin, one registration per key and owner, community keys only
  * under the community plugin's own id. Returns a function that removes the provider.
  */
-export function registerCapability(registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object): () => void {
+export function registerCapability(registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object, plugin?: object): () => void {
   if (!ownerId || typeof provider !== 'object' || provider === null) {
     throw new TypeError('provideCapability needs an owner and a provider object');
   }
   assertMayProvide(key, ownerId, isCommunity);
+  if (!isRegisteredOwner_(plugin, ownerId)) {
+    throw new Error(`Capability '${key}': another plugin instance is registered under the id ${ownerId}.`);
+  }
   if ((explicit_.get(key) ?? []).some((e) => e.registrant === registrant)) {
     throw new Error(`Capability '${key}' is already registered by ${ownerId}.`);
   }
@@ -665,3 +675,4 @@ declare module '../engine/plugins/plugin-scope' {
 }
 
 installCapabilityRegistrar(registerCapability);
+installOwnerVerifier(isRegisteredOwner_);

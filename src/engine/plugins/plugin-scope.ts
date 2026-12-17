@@ -2,7 +2,8 @@ import { type Disposable, DisposableStore, NOOP_DISPOSABLE, toDisposable } from 
 import { type EngineEventMap, EventBus } from '../events/event-bus';
 import { EventBusEvent, type PluginActionSubject } from '../events/event-bus-events';
 
-type CapabilityRegistrar = (registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object) => () => void;
+type CapabilityRegistrar = (registrant: object, ownerId: string, isCommunity: boolean, key: string, provider: object, plugin?: object) => () => void;
+type OwnerVerifier = (plugin: object | undefined, ownerId: string) => boolean;
 
 let capabilityRegistrar_: CapabilityRegistrar | null = null;
 
@@ -11,10 +12,17 @@ export const installCapabilityRegistrar = (registrar: CapabilityRegistrar): void
   capabilityRegistrar_ = registrar;
 };
 
+let ownerVerifier_: OwnerVerifier | null = null;
+
+/** Called once by the capability registry: true when the plugin registry holds no other instance under `ownerId`. */
+export const installOwnerVerifier = (verifier: OwnerVerifier): void => {
+  ownerVerifier_ = verifier;
+};
+
 const MINT_ = Symbol('pluginScopeMint');
 
 /** Host only: the scope of one plugin instance. Not exported from the public entry. */
-export const mintPluginScope = (ownerId: string, isCommunity: boolean): PluginScope => new PluginScope(ownerId, isCommunity, MINT_);
+export const mintPluginScope = (ownerId: string, isCommunity: boolean, plugin?: object): PluginScope => new PluginScope(ownerId, isCommunity, MINT_, plugin);
 
 /**
  * A plugin's disposal scope: everything registered through it is released when the plugin is destroyed
@@ -39,9 +47,15 @@ export class PluginScope implements Disposable {
   constructor(
     readonly ownerId: string,
     private readonly isCommunity = false,
-    mint?: symbol
+    mint?: symbol,
+    private readonly plugin_?: object
   ) {
     this.mayRegister_ = mint === MINT_;
+  }
+
+  /** True unless the plugin registry holds a different instance under this scope's id (an impostor of a loaded plugin). */
+  private isRegisteredOwner_(): boolean {
+    return ownerVerifier_ ? ownerVerifier_(this.plugin_, this.ownerId) : true;
   }
 
   /** Only a scope the host minted for a plugin may register capabilities; `new PluginScope('UserAccountPlugin')` cannot. */
@@ -83,12 +97,12 @@ export class PluginScope implements Disposable {
       throw new Error('The capability registry is not installed');
     }
 
-    return this.track(capabilityRegistrar_(this, this.ownerId, this.isCommunity, key as string, provider));
+    return this.track(capabilityRegistrar_(this, this.ownerId, this.isCommunity, key as string, provider, this.plugin_));
   }
 
   /** Records that a user used this plugin (telemetry). The plugin id is this scope's owner; a plugin cannot report for another. */
   reportAction(subject?: PluginActionSubject): void {
-    if (this.store_.isDisposed) {
+    if (this.store_.isDisposed || !this.isRegisteredOwner_()) {
       return;
     }
     if (subject === undefined) {
@@ -100,7 +114,7 @@ export class PluginScope implements Disposable {
 
   /** Records that a form of this plugin was submitted. The plugin id is this scope's owner. */
   reportFormSubmitted(): void {
-    if (!this.store_.isDisposed) {
+    if (!this.store_.isDisposed && this.isRegisteredOwner_()) {
       EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.ownerId);
     }
   }

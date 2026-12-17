@@ -5,12 +5,15 @@
  * members) and refuse a community caller at any time, field initializers and the constructor included. Nothing here is
  * exported through the public plugin API.
  *
- * The class is marked before it is constructed, so an instance is community from its first line of code. An instance
- * counts as community when its class or any class it extends was marked.
+ * Origin is deny by default: an instance is first-party only when the host loader registered the exact class it was
+ * constructed from (see markFirstPartyPluginClass). Everything else, wherever it is constructed, is community.
  */
 const communityClasses_ = new WeakSet<object>();
 const community_ = new WeakSet<object>();
 const loginRequired_ = new WeakSet<object>();
+const firstPartyClasses_ = new WeakSet<object>();
+const firstPartyInstances_ = new WeakSet<object>();
+let isUnregisteredFirstParty_ = false;
 
 /** Mark a plugin class as community code. Called by the plugin manager before the class is constructed. */
 export const markCommunityPluginClass = (pluginClass: object): void => {
@@ -22,9 +25,48 @@ export const markCommunityPlugin = (plugin: object): void => {
   community_.add(plugin);
 };
 
-/** True when the instance, or the class it was constructed from, came from a community install. */
+/**
+ * Host only: the exact constructor the host loader resolved from the first-party plugin table. First-party status is
+ * granted only to instances constructed from such a class (`new.target` is the class that was constructed, so a
+ * subclass, a second class in the same module and a hand-made object do not inherit it).
+ */
+export const markFirstPartyPluginClass = (pluginClass: object): void => {
+  firstPartyClasses_.add(pluginClass);
+};
+
+/** True when the host loader registered this exact class as first-party. */
+export const isFirstPartyPluginClass = (pluginClass: object): boolean => firstPartyClasses_.has(pluginClass);
+
+/** Called by the `KeepTrackPlugin` constructor with `new.target`; records the origin of the instance once, at birth. */
+export const recordPluginOrigin = (plugin: object, constructed: unknown): void => {
+  if (typeof constructed === 'function' && firstPartyClasses_.has(constructed)) {
+    firstPartyInstances_.add(plugin);
+  }
+};
+
+/**
+ * Unit tests only: instances of classes a test builds by hand count as first-party unless marked community, the way
+ * they did before the loader registered first-party classes. Refuses to run outside a test runner. Hostile tests turn
+ * it off again with `false`.
+ */
+export const setUnregisteredPluginsFirstPartyForTests = (value: boolean): void => {
+  const isTestRunner = typeof process !== 'undefined' && process.env?.VITEST !== undefined;
+
+  if (!isTestRunner) {
+    throw new Error('setUnregisteredPluginsFirstPartyForTests is available only in a test runner');
+  }
+  isUnregisteredFirstParty_ = value;
+};
+
+/** True unless the host loader registered the exact class this instance was constructed from. Deny by default. */
 export const isCommunityPlugin = (plugin: object): boolean => {
   if (community_.has(plugin)) {
+    return true;
+  }
+  if (firstPartyInstances_.has(plugin)) {
+    return false;
+  }
+  if (!isUnregisteredFirstParty_) {
     return true;
   }
   for (let proto = Object.getPrototypeOf(plugin) as object | null; proto; proto = Object.getPrototypeOf(proto) as object | null) {

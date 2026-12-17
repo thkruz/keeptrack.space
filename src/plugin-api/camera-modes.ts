@@ -19,6 +19,7 @@
 import { Camera, type ICameraModeDelegate } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { Container } from '@app/engine/core/container';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { Singletons } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -130,6 +131,16 @@ export interface CameraModeDefinition {
   /** Checked on every activation; return false to leave the camera type without the mode (e.g. during a capture). */
   shouldActivate?(): boolean;
   readonly overrides?: CameraModeOverrides;
+  /**
+   * The mode draws its own view, so the orbits drawn for the previous view are dropped when the main camera enters it:
+   * the host clears the in-view orbit overlay on entry. A property of the view, not a command a plugin can call at any time.
+   */
+  readonly clearsInViewOrbits?: boolean;
+  /**
+   * The orbit data of the selected objects depends on the mode's coordinate system (polar view draws Earth-fixed tracks).
+   * The host re-requests the primary and secondary selected-object orbits when the main camera enters and when it leaves the mode.
+   */
+  readonly rebuildsSelectedOrbits?: boolean;
   /** Called once per camera that enters the mode, so each split-view camera keeps its own handler state. */
   createHandler(): CameraModeHandler;
 }
@@ -202,6 +213,34 @@ class FrameImpl_ implements CameraModeFrame {
 }
 
 /** Bridges one registered camera type to the engine's mode-delegate hooks for one camera. */
+/** The orbit-overlay properties a mode declares, applied by the host when the main camera enters or leaves the mode. */
+const applyOrbitDeclarations_ = (def: CameraModeDefinition | undefined, phase: 'enter' | 'leave'): void => {
+  if (!def) {
+    return;
+  }
+  const orbitManager = ServiceLocator.getOrbitManager();
+
+  if (!orbitManager) {
+    return;
+  }
+  if (phase === 'enter' && def.clearsInViewOrbits) {
+    orbitManager.clearInViewOrbit();
+  }
+  if (def.rebuildsSelectedOrbits) {
+    const focus = FocusTarget.getInstance();
+
+    for (const [satId, isSecondary] of [
+      [focus.primaryId, false],
+      [focus.secondaryId, true],
+    ] as const) {
+      if (satId !== -1) {
+        orbitManager.clearSelectOrbit(isSecondary);
+        orbitManager.setSelectOrbit(satId, isSecondary);
+      }
+    }
+  }
+};
+
 class ModeAdapter_ implements ICameraModeDelegate {
   private camera_: Camera | null = null;
   private activeName_: string | null = null;
@@ -361,6 +400,9 @@ class ModeAdapter_ implements ICameraModeDelegate {
     this.call_(camera, handler, 'onActivate', 0);
     this.call_(camera, handler, 'onFrame', 0);
     if (this.isMain_(camera)) {
+      applyOrbitDeclarations_(entry.def, 'enter');
+    }
+    if (this.isMain_(camera)) {
       EventBus.getInstance().emit(EventBusEvent.cameraModeActivated, name, this.type_);
     }
   }
@@ -374,6 +416,9 @@ class ModeAdapter_ implements ICameraModeDelegate {
     const handler = this.handlers_.get(name);
 
     this.call_(camera, handler, 'onDeactivate', 0);
+    if (this.isMain_(camera)) {
+      applyOrbitDeclarations_(modes_.get(name)?.def, 'leave');
+    }
     const o = this.activeOverrides_;
 
     if (o?.worldShift) {

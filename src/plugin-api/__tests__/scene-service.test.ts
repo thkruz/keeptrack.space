@@ -1,3 +1,4 @@
+import { SatSelection as HostSatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import {
   clearFovMeshes,
@@ -172,6 +173,7 @@ describe('scene commands', () => {
     expect(() => setSearchBoxSize(1, Number.NaN, 3)).toThrow(RangeError);
     setCovarianceBubbleRadii('secondary', [4, 5, 6]);
     expect(scene.secondaryCovBubble.setRadii).toHaveBeenCalledWith({}, [4, 5, 6]);
+    expect(HostSatSelection.getInstance().secondarySatCovMatrix).toEqual([4, 5, 6]);
     expect(() => setCovarianceBubbleRadii('tertiary' as never, [1, 1, 1])).toThrow(TypeError);
     expect(() => setCovarianceBubbleRadii('primary', [1, -1, 1])).toThrow(RangeError);
   });

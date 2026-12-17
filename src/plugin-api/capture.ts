@@ -28,14 +28,14 @@ export interface MainViewCapture extends Disposable {
   /**
    * Enters capture mode: sets the capture flag (the game loop and position worker messages stand down), emits
    * `captureStart` once, resizes the canvas and viewport, and pins the world shift to the origin so dots stay in
-   * ECI coordinates. Throws if already begun or disposed, or for a size that is not a positive integer.
+   * ECI coordinates. The line overlay is taken off the view for the capture (the lines are put back by `dispose`). Throws if already begun or disposed, or for a size that is not a positive integer.
    */
   begin(size: MainViewCaptureSize): void;
   /** Puts the canvas size and viewport back early (before the camera projection is rebuilt). Safe to repeat. */
   restoreCanvasSize(): void;
   /**
    * Restores everything the capture changed, in order: canvas, world shift, dot buffers, then leaves capture mode
-   * and emits `captureEnd` once. Safe to call twice. Without `begin` it still restores the snapshot (a capture that failed half-way) but emits no `captureEnd`.
+   * puts back the lines `begin` took off the view (ahead of any line drawn meanwhile), and emits `captureEnd` once. Safe to call twice. Without `begin` it still restores the snapshot (a capture that failed half-way) but emits no `captureEnd`.
    */
   dispose(): void;
 }
@@ -62,6 +62,7 @@ export function prepareMainViewCapture(): MainViewCapture {
   const savedPositions = dotsManager.positionData ? new Float32Array(dotsManager.positionData) : null;
   let state: 'prepared' | 'capturing' | 'disposed' = 'prepared';
   let canvasRestored = true;
+  let hiddenLines: ReturnType<typeof ServiceLocator.getLineManager>['lines'] = [];
 
   const restoreCanvasSize = (): void => {
     if (canvasRestored) {
@@ -89,6 +90,13 @@ export function prepareMainViewCapture(): MainViewCapture {
       renderer.gl.viewport(0, 0, size.width, size.height);
       canvasRestored = false;
       scene.worldShiftOverride = [0, 0, 0];
+      // The capture frames show no line overlay. The host keeps the lines, so they are back when the capture ends.
+      const lineManager = ServiceLocator.getLineManager();
+
+      if (lineManager && lineManager.lines.length > 0) {
+        hiddenLines = [...lineManager.lines];
+        lineManager.clear();
+      }
     },
     restoreCanvasSize,
     dispose(): void {
@@ -106,6 +114,17 @@ export function prepareMainViewCapture(): MainViewCapture {
       // Dots hidden or hand-propagated during the capture come back now, not on the next worker message.
       if (savedPositions && dotsManager.positionData?.length === savedPositions.length) {
         dotsManager.positionData.set(savedPositions);
+      }
+      const lineManager = ServiceLocator.getLineManager();
+
+      if (wasCapturing && lineManager && hiddenLines.length > 0) {
+        const drawnMeanwhile = [...lineManager.lines];
+
+        lineManager.clear();
+        for (const line of [...hiddenLines, ...drawnMeanwhile]) {
+          lineManager.add(line);
+        }
+        hiddenLines = [];
       }
       // Leave capture mode last so the game loop and worker messages resume with every piece of state back.
       renderer.isCapturing = false;

@@ -18,7 +18,7 @@ export interface BodyViewConfig {
   dotSize: number;
   /** Whether to draw the full heliocentric orbit paths for this body. */
   drawOrbits: boolean;
-  /** Whether to clear the line manager (used for Earth/Moon to drop deep-space lines). */
+  /** Whether to drop the heliocentric orbit paths (used for Earth/Moon). */
   clearLines: boolean;
   /** Whether to swap the body to its highest quality texture on selection. */
   useHighestQualityTexture: boolean;

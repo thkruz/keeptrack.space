@@ -145,6 +145,7 @@ ObjectSizeSettings type
 ObserverSettings type
 OfflineIconBehavior value
 OrbitalSettings value
+OwnedLines type
 PLUGIN_API_VERSION value
 PLUGIN_EMITTABLE_EVENTS value
 PersonaCapability type
@@ -271,6 +272,7 @@ computeSideTooltipPlacement value
 copyTsvToClipboard value
 createBrandedCsvBlob value
 createGroup value
+createOwnedLines value
 createPluginStorage value
 createTooltip value
 dateFormat value
@@ -840,10 +842,6 @@ WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 checkDeclaredPluginApi value
-clearAllLines value
-clearInViewOrbit value
-clearInViewOrbitColors value
-clearSelectOrbit value
 clearSwath value
 constructFirstPartyPlugin value
 currentKeepTrack value

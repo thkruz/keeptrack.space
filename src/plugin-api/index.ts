@@ -677,6 +677,8 @@ export { EventBus, PLUGIN_EMITTABLE_EVENTS, PluginApiHostEventError, type Plugin
 export * from './language';
 /** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */
 export * from './managers';
+/** Plugin API 2.0 owned lines: a set of the lines a plugin drew, cleared without touching anyone else's lines. */
+export * from './owned-lines';
 /** Plugin API 2.0 scene service (sun, bodies, frame timing) and scene commands (orbit paths, search box, covariance bubbles, FOV meshes). */
 export * from './scene';
 /** Plugin API 2.0 search-box commands (v14). */

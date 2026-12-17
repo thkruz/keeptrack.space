@@ -72,13 +72,13 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
     settingsManager.maxZoomDistance = savedMax;
   });
 
-  it('frames Earth without a body object: clears lines, no orbits, no texture upgrade, dots hidden', () => {
+  it('frames Earth without a body object: drops heliocentric orbits only, no orbits drawn, no texture upgrade, dots hidden', () => {
     const emitted = vi.spyOn(EventBus.getInstance(), 'emit');
 
     plugin.changePlanet(SolarBody.Earth);
 
     expect(emitted).toHaveBeenCalledWith(EventBusEvent.celestialBodySelected, SolarBody.Earth);
-    expect(clear).toHaveBeenCalledTimes(1);
+    expect(clear).not.toHaveBeenCalled();
     expect(begin).toHaveBeenCalledTimes(1);
     expect(hideSideMenus).toHaveBeenCalledTimes(1);
     expect(recolor).toHaveBeenCalledWith(true);

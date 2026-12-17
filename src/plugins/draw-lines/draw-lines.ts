@@ -1,4 +1,5 @@
 import {
+  createOwnedLines,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -13,6 +14,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  type OwnedLines,
   type RmbMenuContext,
   SatSelection,
   SolarBody,
@@ -22,7 +24,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
-import { clearAllLines } from '@keeptrack/plugin-api/internal';
 import { LineColors } from '@keeptrack/plugin-api/rendering';
 import drawLinesPng from '@public/img/icons/background-grid-small.png';
 import { vec4 } from 'gl-matrix';
@@ -63,6 +64,15 @@ const tDraw = (key: string): string => t7e(`plugins.DrawLinesPlugin.${key}` as P
 
 export class DrawLinesPlugin extends KeepTrackPlugin {
   readonly id = 'DrawLinesPlugin';
+  private ownedLinesSet_: OwnedLines | null = null;
+
+  /** Every line this plugin drew, so its clear buttons remove only those. */
+  private get ownedLines_(): OwnedLines {
+    this.ownedLinesSet_ ??= createOwnedLines();
+
+    return this.ownedLinesSet_;
+  }
+
   dependencies_ = [];
   optionalDependencies_ = [];
 
@@ -277,7 +287,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    action.run(this.buildRmbContext_(clickedSat));
+    this.ownedLines_.capture(() => action.run(this.buildRmbContext_(clickedSat)));
   }
 
   // ===========================================================================
@@ -337,7 +347,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
         shift: true,
         description: t7e('keyboard.descriptions.clearLines' as Parameters<typeof t7e>[0]),
         callback: () => {
-          clearAllLines();
+          this.ownedLines_.clear();
         },
       },
     ];
@@ -403,7 +413,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       getEl(`${action.id}-btn`, true)?.addEventListener('click', () => this.runMenuAction_(action));
     }
 
-    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => clearAllLines());
+    getEl('draw-lines-clear-all', true)?.addEventListener('click', () => this.ownedLines_.clear());
   }
 
   private runMenuAction_(action: DrawAction): void {
@@ -421,7 +431,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       return;
     }
 
-    action.run(ctx);
+    this.ownedLines_.capture(() => action.run(ctx));
   }
 
   // ===========================================================================

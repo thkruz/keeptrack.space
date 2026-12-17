@@ -6,6 +6,7 @@
  * body, the search box, the covariance bubbles and the sensor field-of-view meshes. No engine class appears in any
  * signature here; the app's `Scene` stays first-party.
  */
+import { SatSelection as HostSatSelection } from '@app/app/ui/sat-selection';
 import type { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -264,7 +265,8 @@ export type CovarianceBubbleTarget = 'primary' | 'secondary';
 
 /**
  * Radii of the covariance bubble drawn around the primary or secondary object, km (radial, in-track, cross-track).
- * The bubble shows while `isDrawCovarianceEllipsoid` is on; the host builds its buffers when needed.
+ * The bubble shows while `isDrawCovarianceEllipsoid` is on; the host builds its buffers when needed. The radii are also kept on the
+ * selection (`SatSelection.getInstance().primarySatCovMatrix` or `secondarySatCovMatrix`), the values a reselect rebuilds the bubble from.
  * TypeError for a bad target, RangeError for a radius that is negative or not finite.
  */
 export function setCovarianceBubbleRadii(target: CovarianceBubbleTarget, radii: ReadonlyVec3Value): void {
@@ -284,6 +286,12 @@ export function setCovarianceBubbleRadii(target: CovarianceBubbleTarget, radii: 
     throw new PluginApiUnavailableError(`${fn}: the renderer is not built yet`);
   }
   (target === 'primary' ? scene.primaryCovBubble : scene.secondaryCovBubble).setRadii(gl, value);
+  // The selection keeps the same radii, so the bubble can be rebuilt after a reselect (`SatSelection.primarySatCovMatrix`).
+  if (target === 'primary') {
+    HostSatSelection.getInstance().primarySatCovMatrix = value;
+  } else {
+    HostSatSelection.getInstance().secondarySatCovMatrix = value;
+  }
 }
 
 // ---------------------------------------------------------------------------

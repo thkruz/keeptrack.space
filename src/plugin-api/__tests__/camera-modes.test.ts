@@ -1,6 +1,8 @@
 import { Camera } from '@app/engine/camera/camera';
 import { Container } from '@app/engine/core/container';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { Singletons } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
@@ -86,6 +88,40 @@ describe('Plugin API 2.0 camera modes', () => {
     expect(ColorSchemeManager.selectedColorOverride).toEqual([1, 0, 0, 1]);
     (camera as unknown as { getModeDelegate_(t: CameraType): { draw(c: Camera): void } }).getModeDelegate_(CameraType.FLAT_MAP).draw(camera);
     expect(camera.projectionMatrix[0]).toBe(7);
+  });
+
+  it('runs the host orbit declarations: clears in-view orbits on entry and rebuilds selected orbits on entry and exit', () => {
+    const orbitManager = { clearInViewOrbit: vi.fn(), clearSelectOrbit: vi.fn(), setSelectOrbit: vi.fn() };
+
+    vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue(orbitManager as never);
+    const focus = FocusTarget.getInstance();
+
+    vi.spyOn(focus, 'primaryId', 'get').mockReturnValue(5);
+    vi.spyOn(focus, 'secondaryId', 'get').mockReturnValue(-1);
+    register({ name: 'test-decl', cameraType: CameraType.POLAR_VIEW, clearsInViewOrbits: true, rebuildsSelectedOrbits: true, createHandler: () => ({}) });
+    camera.cameraType = CameraType.POLAR_VIEW;
+    frame(camera);
+    expect(orbitManager.clearInViewOrbit).toHaveBeenCalledTimes(1);
+    expect(orbitManager.clearSelectOrbit).toHaveBeenCalledWith(false);
+    expect(orbitManager.setSelectOrbit).toHaveBeenCalledWith(5, false);
+    expect(orbitManager.setSelectOrbit).toHaveBeenCalledTimes(1);
+    camera.cameraType = CameraType.FIXED_TO_EARTH;
+    frame(camera);
+    expect(orbitManager.clearInViewOrbit).toHaveBeenCalledTimes(1);
+    expect(orbitManager.setSelectOrbit).toHaveBeenCalledTimes(2);
+  });
+
+  it('touches no orbits for a mode that declares nothing', () => {
+    const orbitManager = { clearInViewOrbit: vi.fn(), clearSelectOrbit: vi.fn(), setSelectOrbit: vi.fn() };
+
+    vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue(orbitManager as never);
+    register({ name: 'test-none', cameraType: CameraType.POLAR_VIEW, createHandler: () => ({}) });
+    camera.cameraType = CameraType.POLAR_VIEW;
+    frame(camera);
+    camera.cameraType = CameraType.FIXED_TO_EARTH;
+    frame(camera);
+    expect(orbitManager.clearInViewOrbit).not.toHaveBeenCalled();
+    expect(orbitManager.setSelectOrbit).not.toHaveBeenCalled();
   });
 
   it('clears overrides, restores the perspective projection and emits on exit', () => {

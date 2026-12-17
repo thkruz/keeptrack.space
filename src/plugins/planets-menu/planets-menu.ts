@@ -28,7 +28,6 @@ import {
   useHighestQualityBodyTexture,
   zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
-import { clearAllLines } from '@keeptrack/plugin-api/internal';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
 import { Kilometers, WGS84_A } from 'ootk';
@@ -335,7 +334,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBodyView | null): void {
     if (view.clearLines) {
-      clearAllLines();
+      // Earth and Moon views drop the heliocentric orbit paths. Lines other plugins drew (sensor fields of view, user lines) stay.
+      this.clearHeliocentricOrbits();
     }
 
     const catalogManager = getCatalog();

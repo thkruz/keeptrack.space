@@ -11,7 +11,7 @@
  * Options: --base <ref> (default origin/main), --live-url <url> (compare with the live site; a 404 or an
  * unreadable answer skips that comparison with a warning).
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,6 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 const argv = process.argv.slice(2);
 const option = (name: string): string | undefined => {
@@ -123,8 +122,8 @@ async function main(): Promise<void> {
 
   writeFileSync(packagePath, setPackageVersion(readFileSync(packagePath, 'utf8'), nextVersion));
   // The same two commands .releaserc.json runs in prepareCmd.
-  execFileSync(npx, ['auto-changelog', '--latest-version', `v${nextVersion}`], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
-  execFileSync(npx, ['tsx', './build/update-version-references.ts'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+  execSync(`npx auto-changelog --latest-version v${nextVersion}`, { cwd: root, stdio: 'inherit' });
+  execSync('npx tsx ./build/update-version-references.ts', { cwd: root, stdio: 'inherit' });
   console.log(`Prepared ${nextVersion}. Commit package.json, docs/CHANGELOG.md, README.md and CITATION.cff.`);
 }
 

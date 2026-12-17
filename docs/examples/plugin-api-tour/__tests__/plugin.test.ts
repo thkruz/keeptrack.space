@@ -47,7 +47,7 @@ describe('ApiTour', () => {
 
   it('offers a capability under its own id that another plugin reads, and withdraws it on destroy', () => {
     expect(ApiTour.readStats()).toBe(0);
-    emitHostEventForTest(EventBusEvent.selectSatData);
+    emitHostEventForTest(EventBusEvent.selectSatData, null as never, 0);
     expect(ApiTour.readStats()).toBe(1);
     plugin.destroy();
     expect(ApiTour.readStats()).toBeUndefined();

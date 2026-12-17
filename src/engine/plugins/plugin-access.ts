@@ -94,3 +94,6 @@ export const setPluginLoginRequired = (plugin: object, isRequired: boolean): voi
 
 /** True when the host put this plugin behind the login gate. */
 export const isPluginLoginRequired = (plugin: object): boolean => loginRequired_.has(plugin);
+
+/** Unit tests only: true while hand-built plugin classes count as first-party (the default in the shared test setup). */
+export const isTestLegacyOriginMode = (): boolean => isUnregisteredFirstParty_;

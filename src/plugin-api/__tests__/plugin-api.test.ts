@@ -26,7 +26,7 @@ import {
   ToastMsgType,
   toast,
 } from '@keeptrack/plugin-api';
-import { HostEventBus } from '@keeptrack/plugin-api/internal';
+import { HostEventBus, markFirstPartyPluginClass } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import semver from 'semver';
 import { vi } from 'vitest';
@@ -34,6 +34,7 @@ import { ALLOWED_SPECIFIER, isTestFile, TESTING_SPECIFIER } from '../../../scrip
 
 describe('@keeptrack/plugin-api', () => {
   beforeEach(() => {
+    markFirstPartyPluginClass(SelectSatManager);
     setupStandardEnvironment([SelectSatManager]);
   });
 

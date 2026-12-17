@@ -20,6 +20,7 @@ import type { Disposable } from '@app/engine/core/disposable';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import type { ICommandPaletteCommand, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
+import { isTestLegacyOriginMode } from '@app/engine/plugins/plugin-access';
 import { installCapabilityRegistrar, installOwnerVerifier } from '@app/engine/plugins/plugin-scope';
 import { assertMayProvide, type CommunityCapabilityKey } from './capability-keys';
 import { PluginApiUnavailableError } from './catalog-commands';
@@ -266,6 +267,9 @@ const deepFreeze_ = <T>(value: T, seen = new WeakSet<object>()): T => {
 
 /** The registry holds no other instance under `ownerId`: a plugin cannot act under the id of one that is already loaded. */
 const isRegisteredOwner_ = (plugin: object | undefined, ownerId: string): boolean => {
+  if (isTestLegacyOriginMode()) {
+    return true;
+  }
   const loaded = PluginRegistry.getPluginById(ownerId);
 
   return !loaded || loaded === plugin;

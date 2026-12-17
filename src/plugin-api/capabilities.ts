@@ -627,6 +627,13 @@ defineDerivedCapability('settingsContributions', (plugin) => {
       const own: ISettingsContribution[] = [];
 
       if (!isOffered_(plugin)) {
+        // Display settings that never touch the gated feature stay available signed out (first-party sections only).
+        if (!isCommunityPlugin(plugin)) {
+          const all = [...(source.getSettingsContribution ? [source.getSettingsContribution()] : []), ...(source.getSettingsContributions?.() ?? [])];
+
+          return all.filter((section) => section.runsSignedOut === true).map((section) => Object.freeze({ ...section }) as ISettingsContribution);
+        }
+
         return own;
       }
 

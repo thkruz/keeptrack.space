@@ -1060,6 +1060,12 @@ export type ISettingControl = ISettingToggleControl | ISettingNumberControl | IS
  */
 export interface ISettingsContribution {
   /**
+   * First-party plugins only: keep this section, with working controls, while a login-gated plugin's gate is closed.
+   * For display settings that do not run the gated feature. Ignored for community plugins.
+   */
+  runsSignedOut?: boolean;
+
+  /**
    * Identifier for this section, unique across plugins.
    * Convention: the plugin's `id`.
    */

@@ -189,6 +189,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     const l = (key: string) => t7e(`plugins.WatchlistPlugin.settings.satLabelMode.${key}` as Parameters<typeof t7e>[0]);
 
     return {
+      runsSignedOut: true,
       sectionId: this.id,
       sectionLabel: this.bottomIconLabel,
       controls: [

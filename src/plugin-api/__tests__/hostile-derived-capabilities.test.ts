@@ -80,6 +80,17 @@ describe('hostile plugin: derived capabilities', () => {
     expect(getCapability('statusBarItems', 'GatedDerivedPlugin')?.getItems()).toEqual([]);
   });
 
+  it("gate closed: a first-party section marked runsSignedOut stays, with working controls; a community plugin's does not", () => {
+    plugin.getSettingsContribution = () => ({ id: 'open-setting', runsSignedOut: true, get: () => 1, set: (v: unknown) => writes(v) }) as never;
+    const cap = getCapability('settingsContributions', 'GatedDerivedPlugin')!;
+    const [section] = cap.getContributions() as unknown as { set(v: unknown): void }[];
+
+    section.set(3);
+    expect(writes).toHaveBeenCalledWith(3);
+    markCommunityPlugin(plugin);
+    expect(cap.getContributions()).toEqual([]);
+  });
+
   it('gate closed: scenario capture is empty and restore does not reach the plugin, and says so', () => {
     const cap = getCapability('scenarioState', 'GatedDerivedPlugin')!;
     const warnings: string[] = [];

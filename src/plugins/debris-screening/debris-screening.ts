@@ -18,6 +18,7 @@ import {
   keepTrackApi,
   MenuMode,
   SatSelection,
+  setSearchBoxSize,
   settingsManager,
   showLoading,
   t7e,
@@ -1127,19 +1128,15 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private drawSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
     const uVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-u`)).value) as Kilometers;
     const vVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-v`)).value) as Kilometers;
     const wVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-w`)).value) as Kilometers;
 
-    scene.searchBox.setCubeSize(uVal, vVal, wVal);
+    setSearchBoxSize(uVal, vVal, wVal);
   }
 
   private clearSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
-    scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
+    setSearchBoxSize(0, 0, 0);
   }
 }
 

@@ -18,7 +18,7 @@ import {
   updateObjectColors,
   updateSetting,
 } from '@keeptrack/plugin-api';
-import type { Scene } from '@keeptrack/plugin-api/rendering';
+import { reinitEarth, reinitSkybox } from '@keeptrack/plugin-api/internal';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
 import './video-director.css';
 import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS, SPEED_CONFIGS, speedDefault } from './video-director-core';
@@ -277,20 +277,18 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
   /** Apply Black Earth / Milky Way scene toggles, re-initializing only the affected renderer. */
   private applySceneToggle_(elementId: string): void {
-    const scene = keepTrackApi.getScene();
-
     if (elementId === 'video-director-blackEarth') {
       updateDisplaySettings({ isBlackEarth: (getEl('video-director-blackEarth') as HTMLInputElement).checked });
-      scene?.earth?.init?.();
+      reinitEarth();
     }
 
-    this.applyMilkyWay_(elementId, scene);
+    this.applyMilkyWay_(elementId);
   }
 
-  private applyMilkyWay_(elementId: string, scene: Scene): void {
+  private applyMilkyWay_(elementId: string): void {
     if (elementId === 'video-director-milkyWay') {
       updateDisplaySettings({ isDrawMilkyWay: (getEl('video-director-milkyWay') as HTMLInputElement).checked });
-      scene?.skybox?.init?.(keepTrackApi.getRenderer()?.gl);
+      reinitSkybox();
     }
   }
 

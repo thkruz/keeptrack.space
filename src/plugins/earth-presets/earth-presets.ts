@@ -6,13 +6,13 @@ import {
   type ICommandPaletteCommand,
   type IContextMenuConfig,
   KeepTrackPlugin,
-  keepTrackApi,
   type RmbMenuContext,
   settingsManager,
   t7e,
   updateDisplaySettings,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { setEarthTextureStyle } from '@keeptrack/plugin-api/internal';
 import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 
@@ -43,7 +43,7 @@ interface EarthPresetDef {
 function applyLook_(look: EarthPresetLook): void {
   // A texture that fails to start loading must not abort the rest of the switch (flags, night, saved id).
   try {
-    keepTrackApi.getScene().earth.changeEarthTextureStyle(look.texture);
+    setEarthTextureStyle(look.texture);
   } catch (e) {
     errorManagerInstance.log('EarthPresets: texture change failed, applying the rest of the look', e);
     updateGraphicsSettings({ earthTextureStyle: look.texture });

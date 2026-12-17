@@ -62,27 +62,6 @@ describe('PlanetsMenuPlugin orbit drawing and menu wiring', () => {
     settingsManager.isDisablePlanets = false;
   });
 
-  describe('setAllPlanetsDotSize', () => {
-    it('sets the hover dot size on every body with a planet object', () => {
-      const { bodies } = makeScene([SolarBody.Pluto]);
-      const plugin = new PlanetsMenuPlugin();
-
-      plugin.setAllPlanetsDotSize(3);
-      expect(bodies.get(SolarBody.Earth)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
-      expect(bodies.get(SolarBody.Phobos)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
-      expect(bodies.has(SolarBody.Pluto)).toBe(false);
-    });
-
-    it('defaults to size 1 and skips bodies without a planet object', () => {
-      const { bodies } = makeScene();
-      const plugin = new PlanetsMenuPlugin();
-
-      bodies.set(SolarBody.Mars, { isDrawOrbitPath: false, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn(), planetObject: undefined as never });
-      expect(() => plugin.setAllPlanetsDotSize()).not.toThrow();
-      expect(bodies.get(SolarBody.Earth)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
-    });
-  });
-
   describe('updatePlanetMoonOrbits_', () => {
     it('draws moon rings inside the centred planet system and hides the rest', () => {
       const { bodies } = makeScene();

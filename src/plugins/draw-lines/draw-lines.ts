@@ -17,6 +17,7 @@ import {
   SatSelection,
   SolarBody,
   showEl,
+  showMoonOrbitAroundEarth,
   t7e,
 } from '@keeptrack/plugin-api';
 import { ReferenceFrame } from '@keeptrack/plugin-api/analysis';
@@ -221,7 +222,7 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
       section: 'object',
       inSideMenu: true,
       requires: [],
-      run: () => keepTrackApi.getScene().moons?.Moon?.drawFullOrbitPathRelativeToEarth(),
+      run: () => showMoonOrbitAroundEarth(),
     },
   ];
 

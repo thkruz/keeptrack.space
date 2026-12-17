@@ -26,6 +26,8 @@ import {
   EventBusEvent,
   escapeHtml,
   FocusTarget,
+  type FovMeshView,
+  findFovMesh,
   GetSatType,
   getEl,
   html,
@@ -34,15 +36,18 @@ import {
   initSideMenuTabs,
   KeepTrackPlugin,
   keepTrackApi,
+  listFovMeshes,
   MenuMode,
+  removeFovMesh,
   SatSelection,
   SoundNames,
+  setDefaultFovConeOptions,
+  setFovCone,
   setInnerHtml,
   ToastMsgType,
   t7e,
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
-import { ConeMesh } from '@keeptrack/plugin-api/rendering';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
 import { BaseObject, Degrees } from 'ootk';
@@ -360,20 +365,16 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private resetEarthCenterCones_(): void {
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-
-    coneFactory.earthCenterMeshes.forEach((mesh) => {
-      coneFactory.removeBySourceAndTarget(mesh.obj.id, -1);
-    });
+    for (const mesh of SatelliteFov.earthCenterCones_()) {
+      removeFovMesh('cone', { sourceId: mesh.sourceId, targetId: -1 });
+    }
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
   private resetSatToSatCones_(): void {
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-
-    coneFactory.satToSatMeshes.forEach((mesh) => {
-      coneFactory.removeBySourceAndTarget(mesh.obj.id, mesh.targetObj!.id);
-    });
+    for (const mesh of SatelliteFov.satToSatCones_()) {
+      removeFovMesh('cone', { sourceId: mesh.sourceId, targetId: mesh.targetId });
+    }
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
@@ -408,17 +409,16 @@ export class SatelliteFov extends KeepTrackPlugin {
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (currentSat) {
-      const coneFactory = keepTrackApi.getScene().coneFactory;
-      const cone = coneFactory.checkCacheForMesh_(currentSat);
+      const cone = findFovMesh('cone', { sourceId: currentSat.id });
 
       if (cone) {
         keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
         // Remove by source (+ no target) rather than cone.id: the id is the array index at creation and goes
         // stale once an earlier cone is removed.
-        coneFactory.removeBySourceAndTarget(currentSat.id, -1);
+        removeFovMesh('cone', { sourceId: currentSat.id, targetId: -1 });
       } else {
         keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-        coneFactory.generateMesh(currentSat);
+        setFovCone(currentSat.id);
         EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id });
       }
     }
@@ -432,17 +432,16 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-    const existing = coneFactory.checkCacheForMesh_(currentSat, secondarySat);
+    const key = { sourceId: currentSat.id, targetId: secondarySat.id };
 
-    if (existing) {
-      coneFactory.removeBySourceAndTarget(currentSat.id, secondarySat.id);
+    if (findFovMesh('cone', key)) {
+      removeFovMesh('cone', key);
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     } else {
-      coneFactory.generateMesh(currentSat, {
+      setFovCone(currentSat.id, {
         fieldOfView: this.readS2sFov_(),
         color: this.readS2sColor_(),
-        targetObj: secondarySat,
+        targetId: secondarySat.id,
       });
       keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: secondarySat.id });
@@ -533,12 +532,10 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-
-    coneFactory.generateMesh(currentSat, {
-      fieldOfView: fovAngle as Degrees,
+    setFovCone(currentSat.id, {
+      fieldOfView: fovAngle,
       color: this.readS2sColor_(),
-      targetObj,
+      targetId: targetObj.id,
     });
 
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
@@ -566,14 +563,8 @@ export class SatelliteFov extends KeepTrackPlugin {
     };
 
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-
-    if (currentSat) {
-      const cone = coneFactory.checkCacheForMesh_(currentSat);
-
-      if (cone) {
-        cone.editSettings(coneSettings);
-      }
+    if (currentSat && findFovMesh('cone', { sourceId: currentSat.id })) {
+      setFovCone(currentSat.id, coneSettings);
     }
   }
 
@@ -612,7 +603,7 @@ export class SatelliteFov extends KeepTrackPlugin {
       color: [red, green, blue, opacity] as [number, number, number, number],
     };
 
-    keepTrackApi.getScene().coneFactory.editSettings(coneSettings);
+    setDefaultFovConeOptions(coneSettings);
   }
 
   private updateListOfFovMeshes_() {
@@ -621,8 +612,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private updateEarthCenterConesList_() {
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-    const meshes = coneFactory.earthCenterMeshes;
+    const meshes = SatelliteFov.earthCenterCones_();
 
     if (meshes.length === 0) {
       getEl('reset-sat-fov-cones-button')!.setAttribute('disabled', 'true');
@@ -633,7 +623,7 @@ export class SatelliteFov extends KeepTrackPlugin {
     setInnerHtml(
       'sat-fov-active-cones',
       meshes
-        .sort((a, b) => a.obj.id - b.obj.id)
+        .sort((a, b) => a.sourceId - b.sourceId)
         .map((mesh) => SatelliteFov.renderEarthCenterConeRow_(mesh))
         .join('')
     );
@@ -643,13 +633,12 @@ export class SatelliteFov extends KeepTrackPlugin {
       '#sat-fov-earth-center-tab .active-cone-sensor',
       // A targetId of -1 matches the earth-center cone exactly, so a satellite with
       // both an earth-center and a sat-to-sat cone never loses the wrong one
-      (id) => coneFactory.removeBySourceAndTarget(id, -1)
+      (id) => removeFovMesh('cone', { sourceId: id, targetId: -1 })
     );
   }
 
   private updateSatToSatConesList_() {
-    const coneFactory = keepTrackApi.getScene().coneFactory;
-    const meshes = coneFactory.satToSatMeshes;
+    const meshes = SatelliteFov.satToSatCones_();
 
     if (meshes.length === 0) {
       getEl('reset-sat-fov-s2s-cones-button')!.setAttribute('disabled', 'true');
@@ -660,51 +649,63 @@ export class SatelliteFov extends KeepTrackPlugin {
     setInnerHtml(
       'sat-fov-s2s-active-cones',
       meshes
-        .sort((a, b) => a.obj.id - b.obj.id)
+        .sort((a, b) => a.sourceId - b.sourceId)
         .map((mesh) => SatelliteFov.renderSatToSatConeRow_(mesh))
         .join('')
     );
 
     SatelliteFov.bindConeListEvents_('#sat-fov-s2s-tab .remove-s2s-sensor', '#sat-fov-s2s-tab .active-s2s-cone-sensor', (id, targetId) =>
-      coneFactory.removeBySourceAndTarget(id, targetId)
+      removeFovMesh('cone', { sourceId: id, targetId })
     );
   }
 
-  private static renderEarthCenterConeRow_(mesh: ConeMesh): string {
+  /** Cones from the Earth's center to a satellite, in the order the host keeps them. */
+  private static earthCenterCones_(): FovMeshView[] {
+    return listFovMeshes('cone').filter((mesh) => mesh.targetId === -1);
+  }
+
+  /** Cones from one satellite to another. */
+  private static satToSatCones_(): FovMeshView[] {
+    return listFovMeshes('cone').filter((mesh) => mesh.targetId !== -1);
+  }
+
+  private static renderEarthCenterConeRow_(mesh: FovMeshView): string {
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
-    const isSelected = currentSat && mesh.obj.id === currentSat.id;
-    const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${escapeHtml(mesh.obj.name)}</span>` : html`<span>${escapeHtml(mesh.obj.name)}</span>`;
+    const isSelected = currentSat && mesh.sourceId === currentSat.id;
+    const nameSpan = isSelected
+      ? html`<span style="color: var(--color-dark-text-accent);">${escapeHtml(mesh.sourceName)}</span>`
+      : html`<span>${escapeHtml(mesh.sourceName)}</span>`;
 
     return html`
     <div class="link" style="display: flex; align-items: center;margin: 0rem 1rem;justify-content: space-around;">
-        <div class="active-cone-sensor col s10 m10 l10" data-id="${mesh.obj.id.toString()}">
+        <div class="active-cone-sensor col s10 m10 l10" data-id="${mesh.sourceId.toString()}">
           ${nameSpan}
         </div>
         <div class="col s2 m2 l2 center-align remove-icon" style="display: flex; align-items: center; height: 100%;">
-          <img class="remove-sensor" data-id="${mesh.obj.id.toString()}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
+          <img class="remove-sensor" data-id="${mesh.sourceId.toString()}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
         </div>
     </div>
     `;
   }
 
-  private static renderSatToSatConeRow_(mesh: ConeMesh): string {
+  private static renderSatToSatConeRow_(mesh: FovMeshView): string {
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
-    const isSelected = currentSat && mesh.obj.id === currentSat.id;
-    const sourceName = mesh.obj.name;
-    const targetName = mesh.targetObj?.name ?? t7e('Common.unknown');
-    const targetId = (mesh.targetObj?.id ?? -1).toString();
+    const isSelected = currentSat && mesh.sourceId === currentSat.id;
+    const sourceName = mesh.sourceName;
+    const targetName = mesh.targetName ?? t7e('Common.unknown');
+    const targetId = mesh.targetId.toString();
     const label = `${escapeHtml(sourceName)} → ${escapeHtml(targetName)}`;
     const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${label}</span>` : html`<span>${label}</span>`;
 
     return html`
     <div class="link" style="display: flex; align-items: center;margin: 0rem 1rem;justify-content: space-around;">
         <div class="active-s2s-cone-sensor col s10 m10 l10"
-          data-id="${mesh.obj.id.toString()}"
+          data-id="${mesh.sourceId.toString()}"
           data-target-id="${targetId}">
           ${nameSpan}
         </div>
         <div class="col s2 m2 l2 center-align remove-icon" style="display: flex; align-items: center; height: 100%;">
-          <img class="remove-s2s-sensor" data-id="${mesh.obj.id.toString()}"
+          <img class="remove-s2s-sensor" data-id="${mesh.sourceId.toString()}"
             data-target-id="${targetId}"
             src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
         </div>

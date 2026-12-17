@@ -22,6 +22,7 @@ import {
   requestIdleWrite,
   SatSelection,
   type SensorView,
+  type SunView,
   setCurrentTearr,
   showEl,
   type TimeView,
@@ -33,7 +34,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/catalog';
-import type { Scene } from '@keeptrack/plugin-api/rendering';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
 import { missileManager } from '../missile/missile-manager';
 
@@ -1016,7 +1016,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
   }
 
-  private static writeVisMag_(vmagEl: HTMLElement, obj: BaseObject, sensorManagerInstance: SensorView, timeManagerInstance: TimeView, sun: Scene['sun']): void {
+  private static writeVisMag_(vmagEl: HTMLElement, obj: BaseObject, sensorManagerInstance: SensorView, timeManagerInstance: TimeView, sun: SunView): void {
     if (obj.isMissile() || obj instanceof OemSatellite) {
       writeHtmlIfChanged(vmagEl, l('values.notApplicable'));
 

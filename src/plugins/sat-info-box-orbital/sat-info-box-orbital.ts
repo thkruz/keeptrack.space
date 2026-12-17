@@ -24,7 +24,6 @@ import {
 } from '@keeptrack/plugin-api';
 import { findGeoRegion, getGeoRegionName, SatMath, screeningSigmasKm } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, PhasedOrbitSatellite } from '@keeptrack/plugin-api/catalog';
-import { CelestialBody } from '@keeptrack/plugin-api/rendering';
 import { BaseObject, eci2lla, Kilometers, MINUTES_PER_DAY, Satellite, Tle, TleLine1 } from 'ootk';
 import { classifyOrbitRegime } from './orbit-regime';
 import { getMarineIndex, getRegionIndex, loadMarineIndex, loadRegionIndex } from './region-data';
@@ -624,7 +623,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
     let speedKmS = obj.totalVelocity;
 
     if (((obj as OemSatellite).centerBody ?? SolarBody.Earth) !== SolarBody.Earth) {
-      const centerBody = keepTrackApi.getScene().getBodyById((obj as OemSatellite).centerBody) as CelestialBody | null;
+      const centerBody = keepTrackApi.getScene().getBody((obj as OemSatellite).centerBody);
 
       if (!centerBody) {
         errorManagerInstance.debug(`Error calculating altitude for non-Earth centered object ${obj.name}: center body not found.`);
@@ -640,7 +639,7 @@ export class SatInfoBoxOrbital extends KeepTrackPlugin {
         z: (obj.position.z - centerBody.position[2]) as Kilometers,
       };
 
-      setElHtml(satAltitudeElement, `${SatMath.getAlt(position, gmst, centerBody.RADIUS as Kilometers).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
+      setElHtml(satAltitudeElement, `${SatMath.getAlt(position, gmst, centerBody.radiusKm as Kilometers).toFixed(2)} ${t7e('SatInfoBoxOrbital.kilometer')}`);
     } else {
       const state = obj instanceof Satellite ? SatInfoBoxOrbital.currentState_(obj) : { position: obj.position, speed: obj.totalVelocity };
 

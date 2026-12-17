@@ -3,7 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SearchableFields } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { getModulesOfHost, StationModule } from '../../engine/data/station-modules';
+import { getModulesOfHost, getStationModule, isHostOfModule, StationModule } from '../../engine/data/station-modules';
 import { MissileObject } from '../../engine/objects/MissileObject';
 import { OemSatellite } from '../objects/oem-satellite';
 import { SearchResult, SearchResultType } from './search-manager';
@@ -603,10 +603,15 @@ function searchNumTerm_(state: NumSearchState, term: string, satsByKey: Map<stri
 
 /** A merged module number ("26400") finds the host row (the ISS) with a hint that it is a module. */
 function addModuleHostResults_(state: NumSearchState, satData: Satellite[], exactKey: string): void {
-  for (const sat of satData) {
-    const module = getModulesOfHost(sat.sccNum).find((m) => m.sccNum.padStart(6, '0') === exactKey);
+  // Resolve the module once per term; scanning the module table for every catalog object cost terms x objects lookups.
+  const module = getStationModule(exactKey);
 
-    if (module && !state.seenIds.has(sat.id)) {
+  if (!module) {
+    return;
+  }
+
+  for (const sat of satData) {
+    if (isHostOfModule(sat.sccNum, module) && !state.seenIds.has(sat.id)) {
       state.seenIds.add(sat.id);
       state.totalFound++;
       if (state.results.length < state.limit) {

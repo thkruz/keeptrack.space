@@ -55,6 +55,11 @@ export function resolveStationHost(sccNum: string | number): string {
   return BY_SCC.get(normalize(sccNum))?.host ?? String(sccNum);
 }
 
+/** True when the NORAD id is the host a module is merged into. Allocation-free, for per-object loops. */
+export function isHostOfModule(hostSccNum: string | number | null | undefined, module: StationModule): boolean {
+  return normalize(hostSccNum) === module.host;
+}
+
 /** Modules merged into a host NORAD id (empty for every other object). */
 export function getModulesOfHost(hostSccNum: string | number | null | undefined): readonly StationModule[] {
   const host = normalize(hostSccNum);

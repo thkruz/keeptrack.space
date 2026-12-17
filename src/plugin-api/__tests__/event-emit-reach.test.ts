@@ -1,5 +1,7 @@
+import { CameraType } from '@app/engine/camera/camera-type';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
-import { EventBus, EventBusEvent, PLUGIN_EMITTABLE_EVENTS, PluginApiHostEventError } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, notifyObjectFilterChanged, PLUGIN_EMITTABLE_EVENTS, PluginApiHostEventError, switchCameraMode } from '@keeptrack/plugin-api';
 import { toAccountUserInfo } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 
@@ -17,6 +19,8 @@ describe('plugin emit allow-list', () => {
       EventBusEvent.selectSatData,
       EventBusEvent.uiManagerInit,
       EventBusEvent.bottomMenuClick,
+      EventBusEvent.cameraTypeChanged,
+      EventBusEvent.filterChanged,
     ];
 
     for (const event of hostOnly) {
@@ -25,6 +29,38 @@ describe('plugin emit allow-list', () => {
       expect(() => EventBus.getInstance().emit(event)).toThrow(PluginApiHostEventError);
     }
     expect(host).not.toHaveBeenCalled();
+  });
+
+  it('lists exactly the seven notices plugins raise for each other', () => {
+    expect([...PLUGIN_EMITTABLE_EVENTS].sort()).toEqual(
+      [
+        EventBusEvent.celestialBodySelected,
+        EventBusEvent.commandPaletteAction,
+        EventBusEvent.earthLookApplied,
+        EventBusEvent.onFovPredictionReady,
+        EventBusEvent.screenshotComposite,
+        EventBusEvent.settingsChanged,
+        EventBusEvent.shareAction,
+      ].sort()
+    );
+    expect(Object.values(EventBusEvent)).not.toContain('changeSensorMarkers');
+  });
+
+  it('notifyObjectFilterChanged raises filterChanged on the host bus', () => {
+    const host = vi.spyOn(HostEventBus.getInstance(), 'emit');
+
+    notifyObjectFilterChanged();
+    expect(host).toHaveBeenCalledWith(EventBusEvent.filterChanged);
+  });
+
+  it('switchCameraMode changes the mode and raises cameraTypeChanged with the mode name', () => {
+    const host = vi.spyOn(HostEventBus.getInstance(), 'emit');
+    const setCameraType = vi.fn();
+
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ setCameraType } as never);
+    switchCameraMode(CameraType.FIXED_TO_SAT_ECI);
+    expect(setCameraType).toHaveBeenCalledWith(CameraType.FIXED_TO_SAT_ECI);
+    expect(host).toHaveBeenCalledWith(EventBusEvent.cameraTypeChanged, 'FIXED_TO_SAT_ECI');
   });
 
   it('rejects host-only events on emitAsync as a rejected promise', async () => {

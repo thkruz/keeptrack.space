@@ -15,8 +15,10 @@
  */
 
 import type { Camera } from '@app/engine/camera/camera';
-import type { CameraType } from '@app/engine/camera/camera-type';
+import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
 import { PluginApiUnavailableError } from './catalog-commands';
 import type { ReadonlyMat4Value, ReadonlyVec3Value, Vec3Value } from './math-types';
@@ -205,6 +207,15 @@ export function getCamera(): CameraView {
 /** Switch camera mode. Validates the type (throws RangeError) and resets the first-person position, as the app does. */
 export function setCameraMode(type: CameraType): void {
   manager_().setCameraType(type);
+}
+
+/**
+ * Switch camera mode and tell listeners (the command palette, usage reports, onboarding) that the mode changed, as the
+ * view picker does. `setCameraMode` changes the mode without the notice. Throws like `setCameraMode`.
+ */
+export function switchCameraMode(type: CameraType): void {
+  manager_().setCameraType(type);
+  HostEventBus.getInstance().emit(EventBusEvent.cameraTypeChanged, CameraType[type]);
 }
 
 /**

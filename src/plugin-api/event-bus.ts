@@ -19,12 +19,9 @@ import type { PluginEventMap } from './event-map';
  * scope (`scope_.reportAction`, `scope_.reportFormSubmitted`), which supplies the plugin id.
  */
 export const PLUGIN_EMITTABLE_EVENTS = Object.freeze([
-  EventBusEvent.cameraTypeChanged,
   EventBusEvent.celestialBodySelected,
-  EventBusEvent.changeSensorMarkers,
   EventBusEvent.commandPaletteAction,
   EventBusEvent.earthLookApplied,
-  EventBusEvent.filterChanged,
   EventBusEvent.onFovPredictionReady,
   EventBusEvent.screenshotComposite,
   EventBusEvent.settingsChanged,

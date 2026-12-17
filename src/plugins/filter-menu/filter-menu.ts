@@ -13,6 +13,7 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  notifyObjectFilterChanged,
   SoundNames,
   settingsManager,
   showEl,
@@ -595,7 +596,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       showEl('top-menu-filter-li');
     }
 
-    EventBus.getInstance().emit(EventBusEvent.filterChanged);
+    notifyObjectFilterChanged();
   }
 
   checkIfDefaults(): boolean {

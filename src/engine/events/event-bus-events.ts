@@ -85,7 +85,6 @@ export enum EventBusEvent {
    * Run in the setSensor method of SensorManager instance with parameters (sensor: DetailedSensor | string, staticId: number)
    */
   setSensor = 'setSensor',
-  changeSensorMarkers = 'changeSensorMarkers',
   resize = 'resize',
   altCanvasResize = 'altCanvasResize',
   endOfDraw = 'endOfDraw',

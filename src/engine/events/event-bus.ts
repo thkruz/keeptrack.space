@@ -42,7 +42,6 @@ export interface EngineEventMap {
   [EventBusEvent.uiManagerFinal]: [];
   [EventBusEvent.resetSensor]: [];
   [EventBusEvent.setSensor]: [DetailedSensor | string | null, number | null];
-  [EventBusEvent.changeSensorMarkers]: [string];
   [EventBusEvent.resize]: [];
   [EventBusEvent.altCanvasResize]: [];
   [EventBusEvent.endOfDraw]: [Milliseconds];

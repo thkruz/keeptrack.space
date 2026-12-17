@@ -12,6 +12,8 @@ import { type SearchResult, SearchResultType } from '@app/app/ui/search-manager'
 import { addSearchAliasSource as addAliasSource_, type SearchAliasSource } from '@app/app/ui/search-query';
 import type { Disposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { requireIdList, requireString } from './validate';
 
 export type { SearchAliasSource } from '@app/app/ui/search-query';
@@ -148,4 +150,12 @@ export function showSearchResults(ids: readonly number[]): boolean {
   );
 
   return true;
+}
+
+/**
+ * Tell the host that the object filters (payload, debris, country and similar visibility settings) changed, so the
+ * search results and the colour scheme refresh. Call it after changing a filter setting.
+ */
+export function notifyObjectFilterChanged(): void {
+  HostEventBus.getInstance().emit(EventBusEvent.filterChanged);
 }

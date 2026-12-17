@@ -82,7 +82,6 @@ export class SensorFov extends KeepTrackPlugin {
   }
 
   disableFovView() {
-    EventBus.getInstance().emit(EventBusEvent.changeSensorMarkers, this.id);
     this.setBottomIconToUnselected(false);
   }
 

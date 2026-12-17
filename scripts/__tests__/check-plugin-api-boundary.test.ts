@@ -238,6 +238,49 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('non-empty "reason"');
   });
+
+  it.each([
+    ['an unknown kind', 'other'],
+    ['no kind', undefined],
+  ])('fails a planted internal pair with %s', (_label, kind) => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind, symbols: ['reinitEarth'], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', "import { reinitEarth } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts) needs a "kind" from earth-shader, cloud, graphics-hook, pro-shared, composition-root');
+  });
+
+  it('gives every committed internal pair a kind from the closed list', () => {
+    const kinds = (JSON.parse(exceptionsSrc).internalImports.firstParty as { kind: string }[]).map((e) => e.kind);
+
+    expect(kinds.filter((k) => !['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root'].includes(k))).toEqual([]);
+  });
+
+  it('fails a planted OSS plugin importing another OSS plugin folder, and has no ossPairs category', () => {
+    expect(JSON.parse(exceptionsSrc).ossPairs).toBeUndefined();
+    writeFixture('src/plugins/foo/bad.ts', "import { missileManager } from '../missile/missile-manager';\nimport { wireInlineValidation } from '@app/plugins/create-sat/create-sat-validation';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:1');
+    expect(r.stderr).toContain('src/plugins/foo/bad.ts:2');
+  });
+
+  it('allows the OSS shared folder and a public-api index, and fails OSS shared importing a plugin', () => {
+    writeFixture('src/plugins/foo/ok.ts', "import { a } from '@app/plugins/shared/helper';\nimport { missileManager } from '../missile/public-api';\nimport { b } from '@app/plugins/sensor/public-api.ts';\n");
+    expect(run().status).toBe(0);
+
+    writeFixture('src/plugins/shared/helper.ts', "import { missileManager } from '@app/plugins/missile/public-api';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/shared/helper.ts:1');
+    expect(r.stderr).toContain('shared-imports-plugin');
+  });
 });
 
 describe('check-plugin-api-boundary validateExceptions', () => {

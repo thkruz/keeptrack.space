@@ -198,7 +198,7 @@
   "src/plugins/sensor/__tests__/custom-sensor-timezone.test.ts",
   "src/plugins/sensor/__tests__/custom-site-registry.test.ts",
   "src/plugins/sensor/__tests__/look-angles-framing.test.ts",
-  "src/plugins/settings-menu/__tests__/settings-contributions.test.ts",
+  "src/plugins/shared/__tests__/settings-contributions.test.ts",
   "src/plugins/short-term-fences/__tests__/short-term-fences-core.test.ts",
   "src/plugins/short-term-fences/__tests__/short-term-fences-list-renderer.test.ts",
   "src/plugins/time-slider/__tests__/slider-bands-core.test.ts",

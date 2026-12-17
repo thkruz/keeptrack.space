@@ -21,8 +21,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import rocketPng from '@public/img/icons/rocket.png';
-import { registerBuiltInSimulationCleaners } from '../simulation-cleaners/builtin-cleaners';
-import { confirmAndClearAllSimulations } from '../simulation-cleaners/clear-all-simulations';
+import { confirmAndClearAllSimulations, registerBuiltInSimulationCleaners } from '../simulation-cleaners/public-api';
 import {
   ATTACKER_SITES,
   AttackerSite,

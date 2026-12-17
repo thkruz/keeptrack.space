@@ -60,13 +60,21 @@ These rules are permanent; none has a review date.
    `host-never-imports-plugins`, an error); the remaining edges are listed in `scripts/gates/deps-tracked-edges.json`
    and are removed before Plugin API 2.0 ships.
 2. `@keeptrack/plugin-api/internal` is allowed only as exact (file, symbol) pairs under `internalImports` in the
-   exceptions file. `firstParty` holds permanent first-party commands (for example `setAccountApiKey`); `ServiceLocator`,
+   exceptions file. `firstParty` holds permanent first-party commands (for example `reinitEarth`), each with a `kind` from a closed
+   list: `earth-shader`, `cloud`, `graphics-hook`, `pro-shared` (files in Pro `shared/` only) or `composition-root` (host
+   wiring a first-party feature owns, such as the one analytics sink or the QA snapshot `main.ts` installs). An entry with
+   no kind or any other kind fails the gate. `ServiceLocator`,
    `PluginRegistry` and `keepTrackApi` are never first-party and may only appear in `migrationDebt`, which is emptied
    before Plugin API 2.0 ships. A listed pair that the file no longer imports fails the gate, so the list only shrinks.
 3. Pro `shared/` is a library: it never imports a plugin folder and holds no plugin state. No exception can cover a
    shared-to-plugin import.
 4. A Pro plugin extends an OSS plugin only as an exact pair in `proToOss.sameFeature`; a matching folder name alone is
    not enough. Any other plugin-to-plugin import must also be a declared plugin dependency.
+5. An OSS plugin never imports another OSS plugin's folder. Helpers two OSS plugins share live in `src/plugins/shared/`
+   (`ossShared` in the exceptions file), a library that holds no plugin state and never imports a plugin folder. A plugin
+   that offers modules to other plugins declares them in its public index `src/plugins/<plugin>/public-api.ts`, the only
+   file of another plugin the gate accepts (today: `sensor` saved-site activation, `missile` missile manager,
+   `simulation-cleaners` cleaner registration).
 
 ### Add a facade export
 
@@ -292,7 +300,9 @@ compiles, and `src/plugin-api/__tests__/read-only-views.test.ts` checks the run-
 
 ### Event bus
 
-`EventBus.getInstance()` returns a frozen object with `on`, `once`, `unregister`, `emit` and `emitAsync`. Each call
+`EventBus.getInstance()` returns a frozen object with `on`, `once`, `unregister`, `emit`, `emitAsync` and
+`isSubscribed(event, cb)` (true while that function is subscribed; it turns false after the host clears listeners, so a
+module that subscribes lazily can subscribe again). Each call
 goes to the app's bus, so a listener added during `init()` belongs to the plugin and is removed when the plugin is
 destroyed. The host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw `events` table, the
 hook queries in `methods` and `listenerCount`) are first-party only, on `HostEventBus` from

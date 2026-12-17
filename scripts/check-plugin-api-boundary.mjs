@@ -13,6 +13,9 @@
 //   before Plugin API 2.0 ships. A listed pair the file no longer imports is stale and fails the gate.
 // - Pro shared/ is a library: it never imports a plugin folder (OSS or Pro); no exception can cover that.
 // - A Pro plugin may extend an OSS plugin only as an exact pair in `proToOss.sameFeature` (no implicit same-name rule).
+// - An OSS plugin never imports another OSS plugin's folder. It may import the OSS shared helper folder
+//   (`ossShared.folder`, a library like Pro shared/ that never imports a plugin folder) or the other plugin's public
+//   index `src/plugins/<plugin>/public-api.ts`, the one file where a plugin declares what other plugins may use.
 // usage: node scripts/check-plugin-api-boundary.mjs [--summary] [--json] [--max N]
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path/posix';
@@ -27,6 +30,14 @@ const MANAGER_MODULES = ['src/settings/settings', 'src/engine/camera/camera', 's
 const GLOBAL_ROOTS = [...['src/plugins', 'src/plugins-pro'], 'src/plugins-external'];
 const GLOBAL_SKIP = /^src\/plugins-pro\/(?:scripts|docs)\//u;
 const INTERNAL_SPEC = '@keeptrack/plugin-api/internal';
+/**
+ * The closed list of reasons a plugin file may import `@keeptrack/plugin-api/internal` (decided 2026-12-16): earth shader,
+ * cloud and graphics hooks for first-party graphics plugins, the Pro shared folder, and the composition root (the one
+ * host wiring a first-party feature owns). Every internalImports.firstParty entry carries one of these (migrationDebt, which must be empty, has none) as `kind`; an entry with a
+ * missing or unknown kind fails the gate, so a new pair cannot hide under "other".
+ */
+export const INTERNAL_PAIR_KINDS = Object.freeze(['earth-shader', 'cloud', 'graphics-hook', 'pro-shared', 'composition-root']);
+
 /** Host services that are never a first-party command: listing one under internalImports.firstParty is invalid. */
 export const NEVER_FIRST_PARTY = ['ServiceLocator', 'PluginRegistry', 'keepTrackApi', 'KeepTrackApi', '*'];
 const FACADE_SETTINGS_IMPORT = /import\s*\{[^}]*\bsettingsManager\b[^}]*\}\s*from\s*['"]@keeptrack\/plugin-api['"]/u;
@@ -80,7 +91,7 @@ export function validateExceptions(config) {
   (config.exemptPaths ?? []).forEach((e, i) => need(`exemptPaths[${i}] (${e.glob})`, e));
   (config.exemptSpecifiers ?? []).forEach((e, i) => need(`exemptSpecifiers[${i}] (${e.pattern})`, e));
   (config.exemptImports ?? []).forEach((e, i) => need(`exemptImports[${i}] (${e.file} ${e.pattern})`, e));
-  for (const key of ['ossPairs', 'proToOss', 'proShared']) {
+  for (const key of ['ossShared', 'proToOss', 'proShared']) {
     if (config[key]) {
       need(key, config[key]);
     }
@@ -90,6 +101,11 @@ export function validateExceptions(config) {
       const label = `internalImports.${kind}[${i}] (${e.file})`;
 
       need(label, e);
+      if (kind === 'firstParty' && !INTERNAL_PAIR_KINDS.includes(e.kind)) {
+        problems.push(`${label} needs a "kind" from ${INTERNAL_PAIR_KINDS.join(', ')} (got ${JSON.stringify(e.kind ?? null)})`);
+      } else if (e.kind === 'pro-shared' && !String(e.file).startsWith(`${config.proShared?.folder ?? 'src/plugins-pro/shared'}/`)) {
+        problems.push(`${label}: kind pro-shared is only for files in the Pro shared folder`);
+      }
       if (typeof e.file !== 'string' || /[*?]/u.test(e.file)) {
         problems.push(`${label} needs an exact file path, no globs`);
       }
@@ -117,8 +133,8 @@ export function loadExceptions(config) {
     paths: config.exemptPaths.map((e) => ({ re: globToRegExp(e.glob), reason: e.reason })),
     specifiers: config.exemptSpecifiers.map((e) => ({ re: new RegExp(e.pattern, 'u'), reason: e.reason })),
     imports: (config.exemptImports ?? []).map((e) => ({ file: globToRegExp(e.file), re: new RegExp(e.pattern, 'u'), reason: e.reason })),
-    ossPairs: config.ossPairs?.pairs ?? {},
-    ossPairsReason: config.ossPairs?.reason ?? 'OSS plugin pair',
+    ossSharedFolder: config.ossShared?.folder ?? 'src/plugins/shared',
+    ossSharedReason: config.ossShared?.reason ?? 'OSS shared',
     sameFeature: config.proToOss?.sameFeature ?? {},
     proToOssReason: config.proToOss?.reason ?? 'Pro to OSS same feature',
     sharedFolder: config.proShared?.folder ?? 'src/plugins-pro/shared',
@@ -222,7 +238,7 @@ export function classify(file, spec, ex) {
     return { status: 'exempt', reason: pathExempt.reason };
   }
   // Pro shared/ is a library: it never reaches into a plugin folder, exception or not.
-  if (isSharedImportingPlugin(file, resolveSpecifier(file, spec), ex.sharedFolder)) {
+  if (isSharedImportingPlugin(file, resolveSpecifier(file, spec), ex.sharedFolder) || isSharedImportingPlugin(file, resolveSpecifier(file, spec), ex.ossSharedFolder)) {
     return { status: 'violation', reason: 'shared-imports-plugin' };
   }
   // Plugin code (not the exempt scripts/docs/e2e paths) never reaches a manager implementation, exception or not.
@@ -250,10 +266,11 @@ export function classify(file, spec, ex) {
     return { status: 'ok', reason: 'own-folder' };
   }
   if (own?.startsWith('src/plugins/')) {
-    const sibling = /^src\/plugins\/([^/]+)/u.exec(target);
-
-    if (sibling && (ex.ossPairs[own.split('/')[2]] ?? []).includes(sibling[1])) {
-      return { status: 'exempt', reason: ex.ossPairsReason };
+    if (target === ex.ossSharedFolder || target.startsWith(`${ex.ossSharedFolder}/`)) {
+      return { status: 'exempt', reason: ex.ossSharedReason };
+    }
+    if (isPublicIndex(target)) {
+      return { status: 'ok', reason: 'public-index' };
     }
   }
   if (own?.startsWith('src/plugins-pro/')) {
@@ -268,6 +285,11 @@ export function classify(file, spec, ex) {
   }
 
   return { status: 'violation', reason: spec.startsWith('.') ? 'escapes-plugin' : 'not-allowed' };
+}
+
+/** True when a resolved target is an OSS plugin's public index, `src/plugins/<plugin>/public-api` (with or without .ts/.js). */
+export function isPublicIndex(target) {
+  return target !== null && /^src\/plugins\/[^/]+\/public-api(?:\.(?:ts|js))?$/u.test(path.normalize(target));
 }
 
 /** True when a file in the Pro shared folder imports an OSS or Pro plugin folder (anything but shared itself). */

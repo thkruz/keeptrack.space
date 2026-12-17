@@ -19,8 +19,8 @@ import {
 } from '@keeptrack/plugin-api';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { collectSettingsContributions } from './settings-contributions';
-import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, renderSettingsSection } from '../shared/settings-control-renderer';
 import './settings-menu.css';
 import { getOwnSettingsSections, resetOwnSettings } from './settings-menu-controls';
 

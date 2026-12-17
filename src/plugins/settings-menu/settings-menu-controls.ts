@@ -19,6 +19,7 @@ import {
   updateDisplaySettings,
   updateSetting,
 } from '@keeptrack/plugin-api';
+
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -52,7 +53,7 @@ import {
  */
 
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
-import { collectSettingsContributions } from './settings-contributions';
+import { collectSettingsContributions } from '../shared/settings-contributions';
 
 /** Section ids for the Settings menu's own contributions. */
 export const SETTINGS_OWN_GENERAL_SECTION = 'general';

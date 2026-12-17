@@ -37,7 +37,8 @@ needs a version bump under these rules.
 - Catalog changes, colour schemes, main-view capture, held-key release and the current language become public read-only
   views and command functions. Earth shader, cloud and graphics timing hooks stay first-party commands in
   `@keeptrack/plugin-api/internal`.
-- Pro `shared/` and the Pro-extends-OSS pairs are a permanent rule with an exact allow-list checked by the gate.
+- Pro `shared/` and the Pro-extends-OSS pairs are a permanent rule with an exact allow-list checked by the gate. OSS
+  plugins share helpers through `src/plugins/shared/` or a plugin's `public-api.ts` index; there are no OSS-to-OSS pairs.
 - Deprecated APIs get a replacement before 2.0.0 ships: `fetchSensorGroups` on `/catalog` and `computeTearr` on
   `/analysis`. `CatalogManager.starName2Id` is removed (the camera keeps an internal lookup).
 - Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
@@ -78,7 +79,7 @@ These members of `keepTrackApi` are stable:
 
 `keepTrackApi` is a frozen object with no prototype, built from that fixed list; any other name reads as `undefined`.
 `isAppInitialized()` and `isAppReady()` report the boot state (they replace `currentKeepTrack`, now first-party only).
-The public `EventBus.getInstance()` has `on`, `once`, `unregister`, `emit` and `emitAsync` only.
+The public `EventBus.getInstance()` has `on`, `once`, `unregister`, `emit`, `emitAsync` and `isSubscribed` only.
 
 ### Manager operations you may rely on
 
@@ -156,6 +157,21 @@ Availability and errors for each function are in
 `isScreenshotCanvasResizing()` and `isSquareScreenshotRequested()` report whether any `altCanvasResize` or
 `screenshotShouldCropSquare` listener answers true. They replace `HostEventBus.getInstance().methods.altCanvasResize()`
 and `.screenshotShouldCropSquare()`, which were first-party only (`/internal`).
+
+### Event bus subscription check (2.0.0, stable)
+
+`EventBus.getInstance().isSubscribed(event, cb)` is true while `cb` (the reference passed to `on`) is subscribed to
+`event`. It reads the live listener table, so it is false after the host clears listeners. It never throws. It replaces
+reading `HostEventBus.getInstance().events` (first-party only).
+
+### Account session commands (2.0.0, stable)
+
+`setLoginGateBypass(isBypassed)` and `setAccountApiKey(apiKey)` hand the account plugin's session values to the host.
+Always available; session-only (not persisted); read back through `settingsManager.isDisableLoginGate` and
+`settingsManager.apiKey`. `setLoginGateBypass` throws `TypeError` for a non-boolean. `setAccountApiKey` throws
+`TypeError` for a non-string and `RangeError` for a key over `ACCOUNT_API_KEY_MAX_LENGTH` (256) characters or with
+whitespace or control characters; `''` clears the key. The login gate only hides menus; it is not access control.
+Both moved from `/internal` (first-party only) to the public entry.
 
 ### Search, drawer and language commands (2.0.0, stable)
 

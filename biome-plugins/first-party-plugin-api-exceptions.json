@@ -134,42 +134,16 @@
       "category": "composition-root"
     }
   ],
-  "ossPairs": {
-    "reason": "Permanent rule (decided 2026-12-16): two OSS plugins that are halves of one feature may import each other's helper modules (a settings renderer, a validator, a manager singleton), never the other plugin's class, and only as an exact pair listed here. No implicit sibling rule and no globs. Any other OSS-to-OSS import is a violation or must be a declared plugin dependency. Each pair names the helper module in `why`.",
-    "pairs": {
-      "graphics-menu": [
-        "settings-menu"
-      ],
-      "edit-sat": [
-        "create-sat"
-      ],
-      "sensor-list": [
-        "sensor"
-      ],
-      "sat-info-box-sensor": [
-        "missile"
-      ],
-      "missile": [
-        "simulation-cleaners"
-      ],
-      "simulation-cleaners": [
-        "missile"
-      ]
-    },
-    "why": {
-      "graphics-menu -> settings-menu": "graphics-menu renders its toggles with settings-menu's settings-contributions and settings-control-renderer modules, the same renderer the Settings menu uses.",
-      "edit-sat -> create-sat": "edit-sat reuses create-sat's wireInlineValidation so both satellite forms validate the same way.",
-      "sensor-list -> sensor": "sensor-list drives the saved-site rows through sensor's saved-site-activation module, the one place that activates a saved site.",
-      "sat-info-box-sensor -> missile": "sat-info-box-sensor reads missile's missileManager singleton to show launch data.",
-      "missile -> simulation-cleaners": "missile registers its built-in cleaners and the confirm-and-clear command from simulation-cleaners.",
-      "simulation-cleaners -> missile": "simulation-cleaners' built-in cleaner clears missileManager, so the pair is mutual."
-    }
+  "ossShared": {
+    "reason": "Permanent rule (decided 2026-12-17, replaces the ossPairs list): an OSS plugin never imports another OSS plugin folder. Helpers two OSS plugins share live in this folder, a library that holds no plugin state and never imports a plugin folder (the gate fails that, no exception can cover it). A plugin that offers a symbol to other plugins declares it in its public index src/plugins/<plugin>/public-api.ts, the only plugin file another plugin may import.",
+    "folder": "src/plugins/shared"
   },
   "internalImports": {
-    "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). firstParty: permanent first-party commands, never ServiceLocator, PluginRegistry or keepTrackApi. migrationDebt: must be empty before Plugin API 2.0 ships. A pair the file no longer imports fails the gate as stale.",
+    "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). firstParty: permanent first-party commands, never ServiceLocator, PluginRegistry or keepTrackApi. migrationDebt: must be empty before Plugin API 2.0 ships. A pair the file no longer imports fails the gate as stale. Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (earth-shader, cloud, graphics-hook, pro-shared, composition-root); a missing or unknown kind fails the gate.",
     "firstParty": [
       {
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
+        "kind": "earth-shader",
         "symbols": [
           "setEarthCoverageOverlay"
         ],
@@ -177,6 +151,7 @@
       },
       {
         "file": "src/plugins-pro/debug/debug-toggles.ts",
+        "kind": "graphics-hook",
         "symbols": [
           "setDebugMobilePicking",
           "setDebugPickingOverlay"
@@ -185,6 +160,7 @@
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
+        "kind": "earth-shader",
         "symbols": [
           "EarthAtmosphereProgram",
           "isEarthReady",
@@ -194,25 +170,34 @@
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "earth-shader",
         "symbols": [
           "getEarthSurface",
+          "isEarthReady"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "graphics-hook",
+        "symbols": [
           "getMainGlContext",
-          "isEarthReady",
           "isSceneryTargetUsable",
-          "setEarthCloudLayerHook",
           "setSceneryTargetHook"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
       {
-        "file": "src/plugins-pro/find-sat/saved-search-store.ts",
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "cloud",
         "symbols": [
-          "HostEventBus"
+          "setEarthCloudLayerHook"
         ],
-        "reason": "Host-side event bus access: reads the raw listener table or asks a hook query (methods), which the plugin EventBus does not expose."
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
       },
       {
         "file": "src/plugins-pro/flat-map-view/flat-map-view.ts",
+        "kind": "earth-shader",
         "symbols": [
           "getEarthMapTextures"
         ],
@@ -220,12 +205,20 @@
       },
       {
         "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "kind": "earth-shader",
         "symbols": [
           "EarthTextureKind",
           "isEarthReady",
           "isEarthTextureLoaded",
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
+      },
+      {
+        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "kind": "graphics-hook",
+        "symbols": [
           "isMilkyWayTextureLoaded",
-          "reinitEarth",
           "reinitSkybox",
           "resetFrameTimeHistory"
         ],
@@ -233,6 +226,7 @@
       },
       {
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
+        "kind": "graphics-hook",
         "symbols": [
           "HostEventBus",
           "getHostRenderer",
@@ -242,13 +236,15 @@
       },
       {
         "file": "src/plugins-pro/qa-state/qa-state.ts",
+        "kind": "composition-root",
         "symbols": [
           "currentKeepTrack"
         ],
-        "reason": "First-party QA tooling: types window.keepTrack (the whole app) for the __ktQaState snapshot. Not a plugin contract; the public entry offers isAppInitialized() / isAppReady() instead (Plugin API 2.0, currentKeepTrack left the public entry)."
+        "reason": "Composition root, not a plugin: main.ts installs window.__ktQaState() (Pro builds, never in an embed) for automated playtesters. No plugin class, no scope, nothing registered; a type-only import of the app object it snapshots read-only."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
+        "kind": "pro-shared",
         "symbols": [
           "getHostRenderer"
         ],
@@ -256,6 +252,7 @@
       },
       {
         "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "composition-root",
         "symbols": [
           "setAnalyticsSink"
         ],
@@ -263,27 +260,15 @@
       },
       {
         "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
+        "kind": "earth-shader",
         "symbols": [
           "registerEarthSurfaceOverlay"
         ],
         "reason": "First-party graphics hook: tiled earth registers its map tile layer with the earth surface shader."
       },
       {
-        "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
-        "symbols": [
-          "setLoginGateBypass"
-        ],
-        "reason": "First-party command: cheat-code login gate bypass, owned by the user account feature."
-      },
-      {
-        "file": "src/plugins-pro/user-account/modal-profile.ts",
-        "symbols": [
-          "setAccountApiKey"
-        ],
-        "reason": "First-party command: stores the account API key, owned by the user account feature."
-      },
-      {
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
+        "kind": "earth-shader",
         "symbols": [
           "reinitEarth"
         ],
@@ -291,6 +276,7 @@
       },
       {
         "file": "src/plugins/earth-presets/earth-presets.ts",
+        "kind": "earth-shader",
         "symbols": [
           "setEarthTextureStyle"
         ],
@@ -298,6 +284,7 @@
       },
       {
         "file": "src/plugins/graphics-menu/graphics-menu.ts",
+        "kind": "earth-shader",
         "symbols": [
           "reinitEarth"
         ],
@@ -305,6 +292,7 @@
       },
       {
         "file": "src/plugins/sat-info-box/sat-info-box.ts",
+        "kind": "composition-root",
         "symbols": [
           "attachSatInfoBoxHost"
         ],
@@ -312,6 +300,7 @@
       },
       {
         "file": "src/plugins/satellite-swath/satellite-swath.ts",
+        "kind": "graphics-hook",
         "symbols": [
           "clearSwath",
           "getSwathTargetId",
@@ -323,6 +312,7 @@
       },
       {
         "file": "src/plugins/top-menu/top-menu.ts",
+        "kind": "composition-root",
         "symbols": [
           "attachTopMenuNavHost",
           "getTopMenuNavItems",
@@ -332,8 +322,16 @@
       },
       {
         "file": "src/plugins/video-director/video-director.ts",
+        "kind": "earth-shader",
         "symbols": [
-          "reinitEarth",
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."
+      },
+      {
+        "file": "src/plugins/video-director/video-director.ts",
+        "kind": "graphics-hook",
+        "symbols": [
           "reinitSkybox"
         ],
         "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."

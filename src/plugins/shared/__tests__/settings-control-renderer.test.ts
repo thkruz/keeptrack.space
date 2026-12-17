@@ -2,7 +2,7 @@ import { SoundNames } from '@app/engine/audio/sounds';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
 import { ISettingButtonControl, ISettingNumberControl, ISettingSelectControl, ISettingsContribution, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
-import { attachSettingControlListeners, domIdForControl, renderSettingControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
+import { attachSettingControlListeners, domIdForControl, renderSettingControl, renderSettingsSection } from '@app/plugins/shared/settings-control-renderer';
 import { vi } from 'vitest';
 
 type SoundManagerStub = { play: (name: string) => void };

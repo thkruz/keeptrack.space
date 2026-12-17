@@ -45,7 +45,7 @@ import {
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
-import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
+import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/public-api';
 import './sensor-list.css';
 import { getCatalog, getSensors, type SensorView } from '@keeptrack/plugin-api';
 

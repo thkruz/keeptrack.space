@@ -144,8 +144,9 @@ Each old write and the command that replaces it (generated from the codemod rule
 | `settingsManager.<key> = v` for 3 keys (`geolocation`, `geolocationUsed`, `gpsElevationMask`, ...) | `updateObserverSettings({ <key>: v })` |
 | `settingsManager.<key> = v` for 9 keys (`isAutoStart`, `isDemoModeOn`, `isDisableOnboarding`, ...) | `updateBehaviorSettings({ <key>: v })` |
 | `settingsManager.satShader.<minSize/maxSize/...> = v` | `updateObjectSizeSettings({ ... })` |
-| `settingsManager.isDisableLoginGate = v` | `setLoginGateBypass(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
-| `settingsManager.apiKey = v` | `setAccountApiKey(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
+| `settingsManager.isDisableLoginGate = v` | `setLoginGateBypass(v)` (`@keeptrack/plugin-api`) |
+| `settingsManager.apiKey = v` | `setAccountApiKey(v)` (`@keeptrack/plugin-api`, validated) |
+| `HostEventBus.getInstance().events[event].some((l) => l.cb === cb)` | `EventBus.getInstance().isSubscribed(event, cb)` |
 | `settingsManager.debugMobilePicking = v` | `setDebugMobilePicking(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
 | `getDotsManager().debugShowPicking = v` | `setDebugPickingOverlay(v)` (`@keeptrack/plugin-api/internal`, first-party only) |
 | `getMainCamera().changeZoom(...)` | `setCameraZoom(...)` |

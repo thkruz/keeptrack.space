@@ -1,5 +1,5 @@
 import { ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
+import { collectSettingsContributions } from '@app/plugins/shared/settings-contributions';
 import { vi } from 'vitest';
 
 /*

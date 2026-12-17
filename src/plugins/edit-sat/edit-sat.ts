@@ -30,7 +30,7 @@ import editSatellitePng from '@public/img/icons/edit-satellite.png';
 import { saveAs } from 'file-saver';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, Satellite, TleLine1, TleLine2 } from 'ootk';
-import { wireInlineValidation } from '../create-sat/create-sat-validation';
+import { wireInlineValidation } from '../shared/orbit-field-validation';
 import { applyTleToSat, buildEditedTle, buildPreviewTleFromForm, buildSaveBlob, calculateDerivedParams, parseLoadedTle, pickZoomForApogee, reEpochToNow } from './edit-sat-actions';
 import { bindEditSatFieldLimits } from './edit-sat-field-limits';
 import { buildEditSatHelp } from './edit-sat-help';

@@ -1,7 +1,3 @@
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
 import {
   EventBus,
   EventBusEvent,
@@ -29,6 +25,8 @@ import {
 } from '@keeptrack/plugin-api';
 import { reinitEarth } from '@keeptrack/plugin-api/internal';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '../shared/settings-control-renderer';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
 

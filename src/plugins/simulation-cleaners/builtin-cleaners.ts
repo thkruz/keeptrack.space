@@ -1,6 +1,5 @@
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { missileManager } from '@app/plugins/missile/missile-manager';
 import { clearAnalystSats, listAnalystSats, SimulationCleaners, t7e } from '@keeptrack/plugin-api';
+import { missileManager } from '../missile/public-api';
 
 export const MISSILE_CLEANER_ID = 'missiles';
 export const BREAKUP_CLEANER_ID = 'breakup-debris';

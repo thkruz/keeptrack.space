@@ -35,7 +35,7 @@ import {
 import { estimateStdMag, SatMath, SensorMath, SunStatus, type TearrData } from '@keeptrack/plugin-api/analysis';
 import { MissileObject, OemSatellite, RfSensor } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, cKmPerMs, DEG2RAD, Degrees, eci2lla, Kilometers, RadecTopocentric, Satellite, SpaceObjectType, Sun, SunTime } from 'ootk';
-import { missileManager } from '../missile/missile-manager';
+import { missileManager } from '../missile/public-api';
 
 const SECTIONS = {
   SENSOR: 'sensor-sat-info',

@@ -26,6 +26,39 @@ Only install plugins you trust.
 with `src/plugin-api/__tests__/api-surface.snapshot.txt`; a changed snapshot in a pull request is a contract change and
 needs a version bump under these rules.
 
+### Version, stability per entry point and the checks that enforce them
+
+The plugin API version is `PLUGIN_API_VERSION` (`2.0.0`). A plugin reads it at runtime:
+`import { PLUGIN_API_VERSION } from '@keeptrack/plugin-api'`. A plugin states the range it was written for in
+`keeptrack-plugin.json` (`"pluginApi": "^2.0.0"`). `npm run plugin -- add`, `update` and `doctor` refuse a range the
+host does not satisfy (for example `^1.0.0` against 2.0.0) with a message that names both versions; `--force`
+installs anyway with a warning. A missing range only warns.
+
+| Entry point | Stability |
+| --- | --- |
+| `@keeptrack/plugin-api` | Stable. Semver as above. |
+| `@keeptrack/plugin-api/analysis`, `/catalog`, `/rendering`, `/storage` | Stable. Semver as above. |
+| `@keeptrack/plugin-api/worker` | Stable. For code that runs inside a worker script; do not import the main entry there. |
+| `@keeptrack/plugin-api/testing` | Stable for plugin unit tests. Do not import it from plugin runtime code. |
+| `ootk` | The astrodynamics package, versioned by its own releases. |
+| `@keeptrack/plugin-api/internal` | First-party only. Not supported for community plugins and may change in any release, including a patch, without a version bump. The import policy rejects it outside built-in plugins. |
+
+Browser globals (`window.keepTrackApi`, `window.settingsManager`, `window.KeepTrack` and anything else the app puts
+on `window` or `globalThis`) are not part of the plugin API. They can change or disappear in any release.
+
+Two checks enforce the version rules for the stable entry points:
+
+- `scripts/plugin/__tests__/public-api-contract.test.ts` records every export name and kind.
+- `scripts/plugin/__tests__/public-api-signatures.test.ts` records the full signature of every export and of the public
+  members of exported classes and object types in `src/plugin-api/__tests__/api-signatures.snapshot.txt`. A test
+  failure means a signature changed. Regenerate with
+  `npx vitest run scripts/plugin/__tests__/public-api-signatures.test.ts -u` and review the diff. Removing or
+  changing an export needs a major version and a row in [plugin-api-migration.md](plugin-api-migration.md); adding an
+  export, or an optional parameter or field, needs a minor version.
+
+The example plugin in `docs/examples/plugin-api-tour` compiles against emitted declaration files of the stable entry
+points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
+
 ### Decisions for 2.0.0 (2026-12-16)
 
 2.0.0 has not shipped yet, so these changes are made before it ships rather than as a later major version:
@@ -55,6 +88,8 @@ You can rely on these for every 2.x release.
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey`, account sync types |
 | `@keeptrack/plugin-api/catalog` | Catalog objects and data |
 | `@keeptrack/plugin-api/analysis` | Orbital maths, sensor passes and conjunction analysis |
+| `@keeptrack/plugin-api/rendering` | Rendering classes, shaders and buffers |
+| `@keeptrack/plugin-api/worker` | Worker-side helpers: pass and conjunction maths, `jday`, `DetailedSensor` |
 | `@keeptrack/plugin-api/testing` | The unit-test kit (tests only), including `setTestSettings(initial)` and `builtInPlugin(id)` (lookup by plugin id, typed `BuiltInPluginClass<K>`) for registering a built-in dependency |
 | `ootk` | The public astrodynamics package |
 

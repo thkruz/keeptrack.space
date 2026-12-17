@@ -95,6 +95,9 @@ These were removed in v14 (the deprecated-API removal PR). Each was marked depre
 | `SatMath.getNodalPrecessionRate(sat)` | `sat.getNodalPrecessionRate()` |
 | `StringPad.pad`, `padEmpty`, `trail0` | `String.prototype.padStart` and `padEnd` |
 | `CatalogManager.starName2Id(name, start, end)` | Nothing. Stars are not currently working; the lookup is now internal to the camera |
+| `keepTrackApi.getPluginList()` | `listPlugins()` from `@keeptrack/plugin-api` (read-only plugin views) |
+| `keepTrackApi.unregisterAllPlugins()` | Nothing. Only the host unregisters plugins; a plugin releases its own handles in `onDestroy` through its scope |
+| `TopMenuPlugin.singletonValue` | Nothing. The field was never read; delete it |
 
 `@keeptrack/plugin-api/analysis` no longer exports `ProximityOpsThreadManager`, `Time2LonThreadManager` or `T2lSatData`.
 They belonged to the Proximity Ops and Time vs Longitude plugins and now live in those plugins. A plugin with its own

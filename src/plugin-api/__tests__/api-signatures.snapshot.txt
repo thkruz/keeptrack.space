@@ -1196,9 +1196,9 @@
 @keeptrack/plugin-api KeepTrackPlugin.protected keyboardComponent_ :: KeyboardComponent
 @keeptrack/plugin-api KeepTrackPlugin.protected onDestroy :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.protected optionalDependencies_ :: ReadonlyArray<string>
-@keeptrack/plugin-api KeepTrackPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K] | null
+@keeptrack/plugin-api KeepTrackPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginOf<K> | null
 @keeptrack/plugin-api KeepTrackPlugin.protected ownedElementIds_ :: readonly ReadonlyArray<string>
-@keeptrack/plugin-api KeepTrackPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K]
+@keeptrack/plugin-api KeepTrackPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginOf<K>
 @keeptrack/plugin-api KeepTrackPlugin.protected scope_ :: readonly PluginScope
 @keeptrack/plugin-api KeepTrackPlugin.protected static genH5Title_ :: (title: string) => string
 @keeptrack/plugin-api KeepTrackPlugin.protected usesCompositionPattern_ :: boolean
@@ -2448,9 +2448,9 @@
 @keeptrack/plugin-api TopMenuPlugin.protected onClick_ :: () => void
 @keeptrack/plugin-api TopMenuPlugin.protected onDestroy :: () => void
 @keeptrack/plugin-api TopMenuPlugin.protected optionalDependencies_ :: ReadonlyArray<string>
-@keeptrack/plugin-api TopMenuPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K] | null
+@keeptrack/plugin-api TopMenuPlugin.protected optionalPlugin_ :: <K extends PluginId>(id: K) => PluginOf<K> | null
 @keeptrack/plugin-api TopMenuPlugin.protected ownedElementIds_ :: readonly ReadonlyArray<string>
-@keeptrack/plugin-api TopMenuPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginApiMap[K]
+@keeptrack/plugin-api TopMenuPlugin.protected requirePlugin_ :: <K extends PluginId>(id: K) => PluginOf<K>
 @keeptrack/plugin-api TopMenuPlugin.protected scope_ :: readonly PluginScope
 @keeptrack/plugin-api TopMenuPlugin.protected static genH5Title_ :: (title: string) => string
 @keeptrack/plugin-api TopMenuPlugin.protected tooltipText :: string
@@ -2558,6 +2558,9 @@
 @keeptrack/plugin-api UtilityGroup :: enum {CAMERA_MODE = 'camera-mode', LAYER_TOGGLE = 'layer-toggle', SETTINGS_TOGGLE = 'settings-toggle'}
 @keeptrack/plugin-api WatchlistCapability :: interface
 @keeptrack/plugin-api WatchlistCapability.addSat :: (id: number) => void
+@keeptrack/plugin-api WatchlistCapability.getSatelliteIds :: () => readonly number[]
+@keeptrack/plugin-api WatchlistCapability.hasSat :: (id: number) => boolean
+@keeptrack/plugin-api WatchlistCapability.removeSat :: (id: number) => void
 @keeptrack/plugin-api WorkspaceCapability :: interface
 @keeptrack/plugin-api WorkspaceCapability.captureWorkspace :: (flags: Readonly<Record<string, boolean>>) => object
 @keeptrack/plugin-api WorkspaceCapability.restoreWorkspace :: (workspace: object) => string[]
@@ -2768,6 +2771,7 @@
 @keeptrack/plugin-api replaceCatalogObject :: value (id: number, next: BaseObject, options?: ReplaceCatalogObjectOptions) => Disposable
 @keeptrack/plugin-api replaceStaticObjects :: value (remove: ((entry: Readonly<StaticObjectEntry>) => boolean) | null, add?: readonly StaticObjectEntry[]) => Disposable
 @keeptrack/plugin-api requestIdleWrite :: value (cb: () => void) => void
+@keeptrack/plugin-api requestSettingsMenuRefresh :: value () => void
 @keeptrack/plugin-api resetCameraRotation :: value () => void
 @keeptrack/plugin-api restoreCameraMode :: value (type: CameraType) => void
 @keeptrack/plugin-api restoreCameraState :: value (token: CameraStateToken) => void

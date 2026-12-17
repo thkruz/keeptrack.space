@@ -19,7 +19,7 @@ import type { EngineEventMap } from '@app/engine/events/event-bus';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import type { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
+import type { PluginId, PluginOf } from '@app/engine/plugins/plugin-api-map';
 import { builtInTestPluginIds, findBuiltInTestPluginClass } from '@test/environment/built-in-test-plugins';
 import { getFirstPartyPlugin } from './plugins';
 import type { SettingsKey, SettingsView } from './settings';
@@ -61,7 +61,7 @@ export type TestableBuiltInPluginId = 'SelectSatManager' | 'WatchlistPlugin';
  * plugin augments with its own id, so this entry never names a plugin class. Falls back to `KeepTrackPlugin` when the
  * plugin's `PluginApiMap` entry is not part of the program.
  */
-export type BuiltInPluginClass<K extends TestableBuiltInPluginId> = new () => K extends PluginId ? PluginApiMap[K] : KeepTrackPlugin;
+export type BuiltInPluginClass<K extends TestableBuiltInPluginId> = new () => PluginOf<K> extends KeepTrackPlugin ? PluginOf<K> : KeepTrackPlugin;
 
 /**
  * The class of a built-in plugin, looked up by plugin id, for registering a dependency in a test without importing

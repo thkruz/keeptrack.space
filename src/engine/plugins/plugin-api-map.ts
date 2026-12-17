@@ -20,4 +20,10 @@
 export interface PluginApiMap {}
 
 /** Id of a plugin registered in {@link PluginApiMap}. */
-export type PluginId = keyof PluginApiMap & string;
+export type PluginId = [keyof PluginApiMap] extends [never] ? string : keyof PluginApiMap & string;
+
+/**
+ * The type behind a plugin id: the mapped class for a first-party id, `unknown` for any other string. Against the public
+ * declarations, where no first-party plugin is mapped, every id is a plain string and the result is `unknown`.
+ */
+export type PluginOf<K extends string> = K extends keyof PluginApiMap ? PluginApiMap[K] : unknown;

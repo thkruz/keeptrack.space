@@ -6,7 +6,7 @@
  */
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
+import type { PluginId, PluginOf } from '@app/engine/plugins/plugin-api-map';
 
 /** Frozen descriptor of a loaded plugin: no instance, no members. */
 export interface PluginDescriptorInfo {
@@ -91,7 +91,7 @@ export function getLoadedPlugins(): readonly PluginDescriptorInfo[] {
  * Host-only: the live plugin with `id`, typed through `PluginApiMap`. First-party plugins that drive each other use it
  * through `@keeptrack/plugin-api/internal`; it is not on the public entry.
  */
-export function getFirstPartyPlugin<K extends PluginId>(id: K): PluginApiMap[K] | undefined;
+export function getFirstPartyPlugin<K extends PluginId>(id: K): PluginOf<K> | undefined;
 export function getFirstPartyPlugin<T extends KeepTrackPlugin = KeepTrackPlugin>(id: string): T | undefined;
 export function getFirstPartyPlugin(id: string): KeepTrackPlugin | undefined {
   return PluginRegistry.getPluginById(id) ?? undefined;

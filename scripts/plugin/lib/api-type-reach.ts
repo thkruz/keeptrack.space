@@ -86,12 +86,19 @@ function createReachWalker_(
   checker: ts.TypeChecker,
   forbidden: readonly ForbiddenClass[],
   hits: string[],
-  options: { includeHidden?: boolean; unlisted?: ReadonlySet<string> } = {},
+  options: { includeHidden?: boolean; unlisted?: ReadonlySet<string>; matches?: (type: ts.Type) => string | undefined } = {},
 ): (type: ts.Type, path: string) => void {
   const seen = new Set<ts.Type>();
 
   const walk = (type: ts.Type, path: string): void => {
     if (seen.has(type)) {
+      // A match is reported at every edge that reaches it, so a second route to the same type is not hidden.
+      const again = options.matches?.(type);
+
+      if (again) {
+        hits.push(`${path} -> ${again}`);
+      }
+
       return;
     }
     seen.add(type);
@@ -104,11 +111,24 @@ function createReachWalker_(
 
       return;
     }
+    const matched = options.matches?.(type);
+
+    if (matched) {
+      hits.push(`${path} -> ${matched}`);
+    }
     if (options.unlisted) {
       const key = appClassKey(type.getSymbol());
 
       if (key && !options.unlisted.has(key)) {
         hits.push(`${path} -> ${key}`);
+      }
+    }
+    if (options.matches && type.flags & (ts.TypeFlags.TypeParameter | ts.TypeFlags.IndexedAccess | ts.TypeFlags.Conditional | ts.TypeFlags.Substitution)) {
+      // A generic return such as PluginOf<K> is judged by what its constraint can be.
+      const base = checker.getBaseConstraintOfType(type);
+
+      if (base && base !== type) {
+        walk(base, path);
       }
     }
     if (type.isUnionOrIntersection()) {
@@ -243,4 +263,32 @@ export function findUnlistedClassReach(checker: ts.TypeChecker, source: ts.Sourc
 /** Every app class key reachable from the module (the same walk with an empty allow-list), de-duplicated. */
 export function listReachableClasses(checker: ts.TypeChecker, source: ts.SourceFile): string[] {
   return [...new Set(findUnlistedClassReach(checker, source, new Set()).map((h) => h.split(' -> ')[1]))].sort();
+}
+
+/**
+ * Paths from each export of the module (static and instance members of exported classes, protected ones included,
+ * functions, object types, event payload tuples) to a type for which `matches` returns a label. Used by the instance
+ * reach sweep: a plugin class instance, a manager, a Worker, a WebGL context or the app object.
+ */
+export function findMatchingTypeReach(checker: ts.TypeChecker, source: ts.SourceFile, matches: (type: ts.Type) => string | undefined): string[] {
+  const moduleSymbol = checker.getSymbolAtLocation(source);
+
+  if (!moduleSymbol) {
+    throw new Error(`No module symbol for ${source.fileName}`);
+  }
+  const hits: string[] = [];
+  const walk = createReachWalker_(checker, [], hits, { includeHidden: true, matches });
+
+  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+    const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+
+    if (target.flags & ts.SymbolFlags.Value) {
+      walk(checker.getTypeOfSymbol(target), exported.name);
+    }
+    if (target.flags & (ts.SymbolFlags.Type | ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+      walk(checker.getDeclaredTypeOfSymbol(target), exported.name);
+    }
+  }
+
+  return hits;
 }

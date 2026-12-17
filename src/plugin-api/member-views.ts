@@ -79,16 +79,16 @@ const satSelectionView_: SatSelectionView = Object.freeze(
   Object.create(satSelectionBase_, {
     select: {
       enumerable: true,
-      value: (satId: number, opts?: Parameters<HostSatSelection['select']>[1]): void => {
-        assertId_('SatSelection.select', satId);
-        HostSatSelection.getInstance().select(satId, opts);
+      value: (...args: Parameters<HostSatSelection['select']>): void => {
+        assertId_('SatSelection.select', args[0]);
+        HostSatSelection.getInstance().select(...args);
       },
     },
     setSecondary: {
       enumerable: true,
-      value: (id: number, opts?: Parameters<HostSatSelection['setSecondary']>[1]): void => {
-        assertId_('SatSelection.setSecondary', id);
-        HostSatSelection.getInstance().setSecondary(id, opts);
+      value: (...args: Parameters<HostSatSelection['setSecondary']>): void => {
+        assertId_('SatSelection.setSecondary', args[0]);
+        HostSatSelection.getInstance().setSecondary(...args);
       },
     },
   })

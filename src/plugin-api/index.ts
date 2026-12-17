@@ -628,8 +628,8 @@ const buildPublicKeepTrackApi_ = (): KeepTrackApi => {
 };
 
 /**
- * The service entry point: toast, event-bus shortcuts (`on`, `once`, `emit`, `unregister`), plugin lookup
- * (`getPlugin`, `checkIfLoaded`), file export and the remaining manager getters. Prefer the narrow helpers and views
+ * The service entry point: toast, event-bus shortcuts (`on`, `once`, `emit`, `unregister`), plugin presence
+ * (`checkIfLoaded`), file export and the remaining manager getters. Prefer the narrow helpers and views
  * in this module when one fits (`getCatalog()`, `getSensors()`, `getSimTime()`, `toast()`): only the manager members
  * listed in docs/plugin-api-compatibility.md are part of the contract.
  *

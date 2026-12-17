@@ -1,5 +1,6 @@
 import type { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
+import type { LineHandle } from '@app/engine/rendering/line-manager/line';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
 import type { CameraType } from '../camera/camera-type';
@@ -8,7 +9,6 @@ import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
 import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
-import type { Line } from '../rendering/line-manager/line';
 import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
 import type { AccountUserInfo } from './account-user';
@@ -19,7 +19,7 @@ export type LoadingStatus = 'painting' | 'models';
 
 /** What an {@link EventBusEvent.onLineAdded} or {@link EventBusEvent.onLinesCleared} listener receives: the lines drawn after the change. */
 export interface LineOverlayState {
-  readonly lines: readonly Line[];
+  readonly lines: readonly LineHandle[];
 }
 
 export interface EngineEventMap {

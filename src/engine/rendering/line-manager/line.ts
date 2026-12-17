@@ -15,6 +15,22 @@ export interface LineDrawContext {
   readonly cameraAnchorWorldOffset: readonly [number, number, number];
 }
 
+/** What the line overlay exposes of a line outside the renderer: no drawing code, GL context or buffers. */
+export interface LineHandleDescription {
+  kind: string;
+  detail?: string;
+}
+
+/** A line the host draws, as events and the plugin API show it. The renderer's `Line` class implements it. */
+export interface LineHandle {
+  isCameraAnchored: boolean;
+  isGarbage: boolean;
+  opacity: number;
+  referenceFrame: 'TEME' | 'J2000';
+  getDescription(): LineHandleDescription;
+  update(): void;
+}
+
 export type LineColor = (typeof LineColors)[keyof typeof LineColors] | vec4;
 
 /**
@@ -46,7 +62,7 @@ export const LineColors = {
  *
  * It requires a precompiled shader program and its attributes to work.
  */
-export abstract class Line {
+export abstract class Line implements LineHandle {
   protected readonly vertBuf_: WebGLBuffer;
   protected color_: vec4;
   protected isDraw_ = true;

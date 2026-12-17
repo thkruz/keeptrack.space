@@ -1,4 +1,4 @@
-# closure files: 606 (facade 40, ootk 259, app 307); third-party packages: 3
+# closure files: 602 (facade 43, ootk 259, app 300); third-party packages: 3
 # App modules and third-party packages still in the public type closure. This list can only shrink.
 # Regenerate after removing one: UPDATE_API_CLOSURE=1 npx vitest run scripts/plugin/__tests__/api-closure.test.ts
 package:draggabilly
@@ -151,7 +151,6 @@ src/engine/rendering/color-schemes/starlink-color-scheme.d.ts
 src/engine/rendering/color-schemes/sunlight-color-scheme.d.ts
 src/engine/rendering/color-schemes/velocity-color-scheme.d.ts
 src/engine/rendering/color-schemes/visual-magnitude-color-scheme.d.ts
-src/engine/rendering/depth-manager.d.ts
 src/engine/rendering/dots-manager.d.ts
 src/engine/rendering/dots-shader-provider.d.ts
 src/engine/rendering/dots-shaders-base.d.ts
@@ -208,11 +207,6 @@ src/engine/rendering/line-manager/obj-to-obj-line.d.ts
 src/engine/rendering/line-manager/orbit-path.d.ts
 src/engine/rendering/line-manager/path.d.ts
 src/engine/rendering/line-manager/ref-to-ref-line.d.ts
-src/engine/rendering/line-manager/sat-to-ref-line.d.ts
-src/engine/rendering/line-manager/sensor-to-moon-line.d.ts
-src/engine/rendering/line-manager/sensor-to-sat-line.d.ts
-src/engine/rendering/line-manager/sensor-to-sun-line.d.ts
-src/engine/rendering/line-manager/surface-line.d.ts
 src/engine/rendering/material.d.ts
 src/engine/rendering/mesh-manager.d.ts
 src/engine/rendering/mesh.d.ts
@@ -221,7 +215,6 @@ src/engine/rendering/mesh/earthshine.d.ts
 src/engine/rendering/mesh/mesh-bounds.d.ts
 src/engine/rendering/sat-label-manager.d.ts
 src/engine/rendering/scenery-target.d.ts
-src/engine/rendering/shader-material.d.ts
 src/engine/rendering/shaders/wgs84-glsl.d.ts
 src/engine/rendering/sphere-geometry.d.ts
 src/engine/rendering/texture-load-registry.d.ts

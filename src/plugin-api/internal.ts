@@ -20,18 +20,8 @@
  * @packageDocumentation
  */
 
-/**
- * Raw manager classes and instances. Moved off the public entry before 2.0: a plugin reads through `getCatalog()`,
- * `getSensors()`, `getGroups()`, `getInput()` and changes state with the command functions
- * (docs/plugin-api-migration.md). First-party code lists each use as an exact pair in
- * biome-plugins/first-party-plugin-api-exceptions.json.
- */
 export { CatalogManager } from '@app/app/data/catalog-manager';
 export { GroupsManager } from '@app/app/data/groups-manager';
-/**
- * The real stores and registries behind the public read views, for the built-in plugin that runs the host side of the
- * feature (attach a delegate, clear, reset, persist).
- */
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
 export { UrlManager } from '@app/app/input/url-manager';
@@ -69,6 +59,35 @@ export { isPluginLoginRequired, markCommunityPlugin, markCommunityPluginClass, s
 /** First-party plugin ids and their types for `requirePlugin_` / `optionalPlugin_`; see the augmentation note on the interface. Not public. */
 export type { PluginApiMap, PluginId } from '@app/engine/plugins/plugin-api-map';
 export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
+/**
+ * The real stores and registries behind the public read views, for the built-in plugin that runs the host side of the
+ * feature (attach a delegate, clear, reset, persist).
+ */
+/**
+ * GL building blocks: meshes, buffers, programs, shader materials, bodies that draw themselves and the earth, cloud and
+ * scenery hook contexts. They hold a WebGL context in their members, so they are first-party only (graphics-hook pairs).
+ */
+export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
+export { DepthManager } from '@app/engine/rendering/depth-manager';
+export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
+/**
+ * Raw manager classes and instances. Moved off the public entry before 2.0: a plugin reads through `getCatalog()`,
+ * `getSensors()`, `getGroups()`, `getInput()` and changes state with the command functions
+ * (docs/plugin-api-migration.md). First-party code lists each use as an exact pair in
+ * biome-plugins/first-party-plugin-api-exceptions.json.
+ */
+export { AnalyticMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
+export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/asteroid';
+export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
+export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
+export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
+export { type EarthAtmosphereBindContext, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
+export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
+export { Mesh } from '@app/engine/rendering/mesh';
+export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
+export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**
@@ -79,6 +98,7 @@ export { type AnalyticsSink, setAnalyticsSink } from '@app/engine/utils/analytic
 export { KeepTrackApi, keepTrackApi } from '@app/keepTrackApi';
 /** The whole application object (first-party QA tooling only). Plugins read boot state with `isAppInitialized()` / `isAppReady()`. */
 export { currentKeepTrack } from '@app/keeptrack-instance';
+export { mat4, vec3 } from 'gl-matrix';
 export { ACCOUNT_API_KEY_MAX_LENGTH, setAccountApiKey, setLoginGateBypass } from './account';
 /** First-party account host commands (login-gate bypass, personal API key): never public, any plugin could unlock menus or swap the key. */
 export { type AccountIdentity, getAccountIdentity, setAccountIdentityReader } from './account-identity';
@@ -127,4 +147,4 @@ export {
 } from './internal-commands';
 export { getFirstPartyPlugin, getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
-export { getHostRenderer } from './services-runtime';
+export { getHostRenderer, registerDotsShaderProvider } from './services-runtime';

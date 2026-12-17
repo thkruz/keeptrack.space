@@ -15,10 +15,9 @@ import type { SoundNames } from '@app/engine/audio/sounds';
 import type { SolarBody, ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import type { ReferenceFrame } from '@app/engine/math/reference-frames';
 import type { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
-import type { Line, LineColor } from '@app/engine/rendering/line-manager/line';
-import type { RefToRefLine } from '@app/engine/rendering/line-manager/ref-to-ref-line';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Degrees, Kilometers, RaeVec3 } from '@ootk/src/main';
+import type { Line, RefToRefLine } from './line-types';
 import type { PluginMat4, PluginVec3, PluginVec4 } from './math-types';
 
 // ---------------------------------------------------------------------------
@@ -181,8 +180,8 @@ export interface LineService {
   createSensorToMoon(sensor: DetailedSensor | null): void;
   createSensorMarkers(sensors: DetailedSensor[], detail?: string, color?: PluginVec4): void;
   createOrbitPath(path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody): Line | null;
-  createGrid(type: 'x' | 'y' | 'z', color: LineColor, scalar?: number, referenceFrame?: ReferenceFrame): void;
-  createGridRadial(params: { color: LineColor; [key: string]: unknown }): void;
+  createGrid(type: 'x' | 'y' | 'z', color: PluginVec4, scalar?: number, referenceFrame?: ReferenceFrame): void;
+  createGridRadial(params: { color: PluginVec4; [key: string]: unknown }): void;
 }
 
 // ---------------------------------------------------------------------------

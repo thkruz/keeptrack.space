@@ -1414,7 +1414,7 @@
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.WatchlistOverlay :: PluginConfiguration
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.WatchlistPlugin :: PluginConfiguration
 @keeptrack/plugin-api KeepTrackPluginsConfiguration.transponderChannelData :: PluginConfiguration
-@keeptrack/plugin-api KeyboardShortcutRegistry :: value Pick<typeof HostKeyboardShortcutRegistry, "register" | "registerInfo" | "shortcutsConflict" | "resolveModifiers" | "getAll" | "getEffective" | "findOwner" | "getAllForDisplay" | "getForPlugin" | "getConflicts" | "formatShortcutKeys" | "formatShortcut">
+@keeptrack/plugin-api KeyboardShortcutRegistry :: value Pick<typeof HostKeyboardShortcutRegistry, "getAll" | "register" | "registerInfo" | "shortcutsConflict" | "resolveModifiers" | "getEffective" | "findOwner" | "getAllForDisplay" | "getForPlugin" | "getConflicts" | "formatShortcutKeys" | "formatShortcut">
 @keeptrack/plugin-api KeyboardShortcutsCapability :: interface
 @keeptrack/plugin-api KeyboardShortcutsCapability.getShortcuts :: () => readonly IKeyboardShortcut[]
 @keeptrack/plugin-api LaunchSiteInfo :: interface
@@ -1422,7 +1422,7 @@
 @keeptrack/plugin-api LaunchSiteInfo.lon :: readonly Degrees
 @keeptrack/plugin-api LaunchSiteInfo.name :: readonly string
 @keeptrack/plugin-api LineOverlayState :: interface
-@keeptrack/plugin-api LineOverlayState.lines :: readonly ReadonlyArray<Line>
+@keeptrack/plugin-api LineOverlayState.lines :: readonly ReadonlyArray<LineHandle>
 @keeptrack/plugin-api LinkConstellation :: type 'aehf' | 'dscs' | 'wgs' | 'iridium' | 'galileo' | 'sbirs' | 'dsp' | 'starlink'
 @keeptrack/plugin-api LogLevel :: enum {DEBUG = 0, LOG = 1, INFO = 2, WARN = 3, ERROR = 4, NONE = 5}
 @keeptrack/plugin-api MAX_STALE_GP_HOURS :: value 8760
@@ -1524,15 +1524,7 @@
 @keeptrack/plugin-api NOOP_DISPOSABLE :: value Disposable
 @keeptrack/plugin-api NO_FOCUS_ID :: value -1
 @keeptrack/plugin-api NULLABLE_SETTING_KEYS :: value ReadonlyArray<keyof SettingsView>
-@keeptrack/plugin-api NotificationHistoryStore :: class
-@keeptrack/plugin-api NotificationHistoryStore.static clear :: () => void
-@keeptrack/plugin-api NotificationHistoryStore.static getEntries :: () => NotificationEntry[]
-@keeptrack/plugin-api NotificationHistoryStore.static limit :: readonly number
-@keeptrack/plugin-api NotificationHistoryStore.static markAllRead :: () => void
-@keeptrack/plugin-api NotificationHistoryStore.static record :: (message: string, type: ToastMsgType, source?: string) => void
-@keeptrack/plugin-api NotificationHistoryStore.static resetForTests :: () => void
-@keeptrack/plugin-api NotificationHistoryStore.static subscribe :: (listener: Listener) => () => void
-@keeptrack/plugin-api NotificationHistoryStore.static unreadCount :: readonly number
+@keeptrack/plugin-api NotificationHistoryStore :: value Readonly<Pick<typeof HostNotificationHistoryStore, "limit" | "unreadCount" | "getEntries" | "record" | "subscribe">>
 @keeptrack/plugin-api OBSERVER_SETTING_KEYS :: value readonly ["geolocation", "geolocationUsed", "gpsElevationMask"]
 @keeptrack/plugin-api ObjectGroupView :: interface
 @keeptrack/plugin-api ObjectGroupView.hasObject :: (id: number) => boolean
@@ -1852,9 +1844,8 @@
 @keeptrack/plugin-api SatPassTimes :: object type
 @keeptrack/plugin-api SatPassTimes.sat :: Satellite
 @keeptrack/plugin-api SatPassTimes.time :: Date
-@keeptrack/plugin-api SatSelection :: class
+@keeptrack/plugin-api SatSelection :: object type & value Readonly<{ getInstance(): SatSelectionView; }>
 @keeptrack/plugin-api SatSelection.getSelectedSat :: (type?: GetSatType) => Satellite | MissileObject
-@keeptrack/plugin-api SatSelection.init :: () => void
 @keeptrack/plugin-api SatSelection.lastSatCameraType :: CameraType
 @keeptrack/plugin-api SatSelection.lastSelected :: (id?: number) => number
 @keeptrack/plugin-api SatSelection.primarySatCovMatrix :: vec3
@@ -1863,14 +1854,28 @@
 @keeptrack/plugin-api SatSelection.secondarySat :: number
 @keeptrack/plugin-api SatSelection.secondarySatCovMatrix :: vec3
 @keeptrack/plugin-api SatSelection.secondarySatObj :: Satellite
-@keeptrack/plugin-api SatSelection.select :: (satId: number, opts?: SelectOptions) => void
+@keeptrack/plugin-api SatSelection.select :: (satId: number, opts?: import("src/app/ui/sat-selection").SelectOptions) => void
 @keeptrack/plugin-api SatSelection.selectNext :: () => void
 @keeptrack/plugin-api SatSelection.selectPrev :: () => void
 @keeptrack/plugin-api SatSelection.selectedSat :: number
-@keeptrack/plugin-api SatSelection.setSecondary :: (id: number, opts?: SecondaryOptions) => void
-@keeptrack/plugin-api SatSelection.static getInstance :: () => SatSelection
-@keeptrack/plugin-api SatSelection.static reset :: () => void
+@keeptrack/plugin-api SatSelection.setSecondary :: (id: number, opts?: import("src/app/ui/sat-selection").SecondaryOptions) => void
 @keeptrack/plugin-api SatSelection.switchPrimarySecondary :: () => void
+@keeptrack/plugin-api SatSelectionView :: object type
+@keeptrack/plugin-api SatSelectionView.getSelectedSat :: (type?: GetSatType) => Satellite | MissileObject
+@keeptrack/plugin-api SatSelectionView.lastSatCameraType :: CameraType
+@keeptrack/plugin-api SatSelectionView.lastSelected :: (id?: number) => number
+@keeptrack/plugin-api SatSelectionView.primarySatCovMatrix :: vec3
+@keeptrack/plugin-api SatSelectionView.primarySatObj :: Satellite | MissileObject | OemSatellite
+@keeptrack/plugin-api SatSelectionView.recalculateCovarianceBubbles :: () => void
+@keeptrack/plugin-api SatSelectionView.secondarySat :: number
+@keeptrack/plugin-api SatSelectionView.secondarySatCovMatrix :: vec3
+@keeptrack/plugin-api SatSelectionView.secondarySatObj :: Satellite
+@keeptrack/plugin-api SatSelectionView.select :: (satId: number, opts?: import("src/app/ui/sat-selection").SelectOptions) => void
+@keeptrack/plugin-api SatSelectionView.selectNext :: () => void
+@keeptrack/plugin-api SatSelectionView.selectPrev :: () => void
+@keeptrack/plugin-api SatSelectionView.selectedSat :: number
+@keeptrack/plugin-api SatSelectionView.setSecondary :: (id: number, opts?: import("src/app/ui/sat-selection").SecondaryOptions) => void
+@keeptrack/plugin-api SatSelectionView.switchPrimarySecondary :: () => void
 @keeptrack/plugin-api Satellite :: class
 @keeptrack/plugin-api Satellite.active :: boolean
 @keeptrack/plugin-api Satellite.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -2287,13 +2292,7 @@
 @keeptrack/plugin-api SettingsView.urlOverriddenSettingKeys :: readonly ReadonlySet<StorageKey>
 @keeptrack/plugin-api SettingsView.userServer :: readonly string
 @keeptrack/plugin-api SettingsView.videoBitsPerSecond :: readonly number
-@keeptrack/plugin-api ShortcutOverrides :: class
-@keeptrack/plugin-api ShortcutOverrides.static get :: (id: string) => ShortcutOverride | undefined
-@keeptrack/plugin-api ShortcutOverrides.static getAll :: () => Readonly<ShortcutOverrideMap>
-@keeptrack/plugin-api ShortcutOverrides.static onChange :: (listener: () => void) => () => void
-@keeptrack/plugin-api ShortcutOverrides.static reset :: (id: string) => void
-@keeptrack/plugin-api ShortcutOverrides.static resetAll :: () => void
-@keeptrack/plugin-api ShortcutOverrides.static set :: (id: string, override: ShortcutOverride) => void
+@keeptrack/plugin-api ShortcutOverrides :: value Readonly<Pick<typeof HostShortcutOverrides, "onChange" | "getAll" | "get">>
 @keeptrack/plugin-api SideMenuSettingsOptions :: interface
 @keeptrack/plugin-api SideMenuSettingsOptions.leftOffset :: number
 @keeptrack/plugin-api SideMenuSettingsOptions.width :: number
@@ -2308,15 +2307,7 @@
 @keeptrack/plugin-api SideTooltipRects.target :: { top: number; bottom: number; height: number; }
 @keeptrack/plugin-api SideTooltipRects.tip :: { width: number; height: number; }
 @keeptrack/plugin-api SideTooltipRects.viewport :: { width: number; height: number; }
-@keeptrack/plugin-api SimulationCleaners :: class
-@keeptrack/plugin-api SimulationCleaners.static clearAll :: () => SimulationClearResult[]
-@keeptrack/plugin-api SimulationCleaners.static getActive :: () => SimulationClearResult[]
-@keeptrack/plugin-api SimulationCleaners.static has :: (id: string) => boolean
-@keeptrack/plugin-api SimulationCleaners.static labelOf :: (cleaner: SimulationCleaner) => string
-@keeptrack/plugin-api SimulationCleaners.static register :: (cleaner: SimulationCleaner) => Disposable
-@keeptrack/plugin-api SimulationCleaners.static reset :: () => void
-@keeptrack/plugin-api SimulationCleaners.static totalCount :: () => number
-@keeptrack/plugin-api SimulationCleaners.static unregister :: (id: string) => void
+@keeptrack/plugin-api SimulationCleaners :: value Readonly<Pick<typeof HostSimulationCleaners, "register" | "has" | "labelOf" | "getActive" | "totalCount">>
 @keeptrack/plugin-api SolarBody :: enum {Sun = 'Sun', Mercury = 'Mercury', Venus = 'Venus', Earth = 'Earth', Moon = 'Moon', Mars = 'Mars', Phobos = 'Phobos', Deimos = 'Deimos', Jupiter = 'Jupiter', Saturn = 'Saturn', Uranus = 'Uranus', Neptune = 'Neptune', Pluto = 'Pluto', Makemake = 'Makemake', Eris = 'Eris', Haumea = 'Haumea', Ceres = 'Ceres', Sedna = 'Sedna', Quaoar = 'Quaoar', Orcus = 'Orcus', Gonggong = 'Gonggong', Charon = 'Charon', Vesta = 'Vesta', Pallas = 'Pallas', Juno = 'Juno', Hygiea = 'Hygiea', Io = 'Io', Europa = 'Europa', Ganymede = 'Ganymede', Callisto = 'Callisto', Mimas = 'Mimas', Enceladus = 'Enceladus', Tethys = 'Tethys', Dione = 'Dione', Rhea = 'Rhea', Titan = 'Titan', Iapetus = 'Iapetus', Miranda = 'Miranda', Ariel = 'Ariel', Umbriel = 'Umbriel', Titania = 'Titania', Oberon = 'Oberon', Triton = 'Triton'}
 @keeptrack/plugin-api SoundNames :: enum {BEEP = 'beep', WHOOSH = 'whoosh', ERROR = 'error', CLICK = 'click', CHATTER = 'chatter', TOGGLE_ON = 'toggleOn', TOGGLE_OFF = 'toggleOff', LIFT_OFF = 'liftoff', BUTTON_CLICK = 'button', WARNING = 'standby', MENU_BUTTON = 'menuButton', LOADING = 'loading', EXPORT = 'export'}
 @keeptrack/plugin-api StarsCapability :: interface
@@ -2378,17 +2369,14 @@
 @keeptrack/plugin-api ToastAction.durationMs :: number
 @keeptrack/plugin-api ToastAction.label :: string
 @keeptrack/plugin-api ToastMsgType :: enum {standby = 'standby', normal = 'normal', caution = 'caution', serious = 'serious', critical = 'critical', error = 'error'}
-@keeptrack/plugin-api Tooltips :: class
-@keeptrack/plugin-api Tooltips.createTooltip :: (el: HTMLElement | string) => void
-@keeptrack/plugin-api Tooltips.hideTooltip :: () => void
-@keeptrack/plugin-api Tooltips.initTooltips :: () => void
-@keeptrack/plugin-api Tooltips.install :: () => void
-@keeptrack/plugin-api Tooltips.refreshTooltip :: (el: HTMLElement) => void
-@keeptrack/plugin-api Tooltips.showTooltip :: (targetEl: HTMLElement, text: string) => void
-@keeptrack/plugin-api Tooltips.static getInstance :: () => Tooltips
-@keeptrack/plugin-api Tooltips.static reset :: () => void
-@keeptrack/plugin-api Tooltips.tapAttr :: string
-@keeptrack/plugin-api Tooltips.tooltipTag :: string
+@keeptrack/plugin-api Tooltips :: value Readonly<{ getInstance(): TooltipsView; }>
+@keeptrack/plugin-api TooltipsView :: object type
+@keeptrack/plugin-api TooltipsView.createTooltip :: (el: HTMLElement | string) => void
+@keeptrack/plugin-api TooltipsView.hideTooltip :: () => void
+@keeptrack/plugin-api TooltipsView.refreshTooltip :: (el: HTMLElement) => void
+@keeptrack/plugin-api TooltipsView.showTooltip :: (targetEl: HTMLElement, text: string) => void
+@keeptrack/plugin-api TooltipsView.tapAttr :: string
+@keeptrack/plugin-api TooltipsView.tooltipTag :: string
 @keeptrack/plugin-api TopMenuPlugin :: class
 @keeptrack/plugin-api TopMenuPlugin.addBottomIcon :: (icon: string, isDisabled?: boolean) => void
 @keeptrack/plugin-api TopMenuPlugin.addContextMenuLevel1Item :: (html: string) => void
@@ -3590,16 +3578,7 @@
 @keeptrack/plugin-api/analysis trustLevel :: value (days: number) => TrustLevel
 @keeptrack/plugin-api/analysis uncertaintyParentOf :: value (sat: Satellite, lookup?: SatelliteLookup) => Satellite | null
 @keeptrack/plugin-api/analysis waitForCruncher :: value (params: WaitForCruncherParams) => void
-@keeptrack/plugin-api/catalog AnalystSlotReservations :: class
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static canWrite :: (sccNum: string | number, obj: { id: number; active?: boolean; } | null | undefined, ownIds?: ReadonlySet<number>) => boolean
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static clear :: () => void
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static holderOf :: (sccNum: string | number) => string | null
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static isReserved :: (sccNum: string | number | null | undefined) => boolean
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static normalize :: (sccNum: string | number) => string
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static release :: (sccNum: string | number, owner?: string) => void
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static releaseAll :: (owner: string) => void
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static reserve :: (sccNum: string | number, owner: string) => void
-@keeptrack/plugin-api/catalog AnalystSlotReservations.static reserved :: () => string[]
+@keeptrack/plugin-api/catalog AnalystSlotReservations :: value Readonly<Pick<typeof HostAnalystSlotReservations, "normalize" | "reserve" | "release" | "releaseAll" | "isReserved" | "canWrite" | "holderOf" | "reserved">>
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_DEFAULT_NAME :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_OBJNAME_PREFIX :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CatalogLoader :: class
@@ -3661,13 +3640,7 @@
 @keeptrack/plugin-api/catalog CustomSensorRecord.zoom :: ZoomValue
 @keeptrack/plugin-api/catalog DISPLAY_TIME_ZONE_EVENT :: value "keeptrack-display-time-zone-changed"
 @keeptrack/plugin-api/catalog DUPLICATE_SUBMIT_WINDOW_MS :: value 1000
-@keeptrack/plugin-api/catalog DeepSpaceDesignators :: class
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static lookupIntlDes :: (val: string) => DeepSpaceDesignatorEntry | null
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static lookupSccNum :: (val: string) => DeepSpaceDesignatorEntry | null
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static register :: (entry: DeepSpaceDesignatorEntry) => void
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static registerSeed :: (entry: DeepSpaceDesignatorEntry) => void
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static reset :: () => void
-@keeptrack/plugin-api/catalog DeepSpaceDesignators.static sccNumForBody :: (bodyName: string) => string | null
+@keeptrack/plugin-api/catalog DeepSpaceDesignators :: value Readonly<Pick<typeof HostDeepSpaceDesignators, "register" | "registerSeed" | "lookupSccNum" | "lookupIntlDes" | "sccNumForBody">>
 @keeptrack/plugin-api/catalog DetailedSensorParams :: interface
 @keeptrack/plugin-api/catalog DetailedSensorParams.active :: boolean
 @keeptrack/plugin-api/catalog DetailedSensorParams.alt :: Kilometers
@@ -4246,16 +4219,14 @@
 @keeptrack/plugin-api/catalog ScenarioData.endTime :: Date
 @keeptrack/plugin-api/catalog ScenarioData.name :: string
 @keeptrack/plugin-api/catalog ScenarioData.startTime :: Date
-@keeptrack/plugin-api/catalog ScenarioWindow :: class
-@keeptrack/plugin-api/catalog ScenarioWindow.attach :: (defaults: ScenarioData | null) => void
-@keeptrack/plugin-api/catalog ScenarioWindow.endTime :: readonly Date
-@keeptrack/plugin-api/catalog ScenarioWindow.isAttached :: readonly boolean
-@keeptrack/plugin-api/catalog ScenarioWindow.scenario :: readonly ScenarioData
-@keeptrack/plugin-api/catalog ScenarioWindow.setScenario :: (scenario: ScenarioData) => void
-@keeptrack/plugin-api/catalog ScenarioWindow.startTime :: readonly Date
-@keeptrack/plugin-api/catalog ScenarioWindow.static getInstance :: () => ScenarioWindow
-@keeptrack/plugin-api/catalog ScenarioWindow.static reset :: () => void
-@keeptrack/plugin-api/catalog ScenarioWindow.update :: (partialScenario: Partial<ScenarioData>) => boolean
+@keeptrack/plugin-api/catalog ScenarioWindow :: value Readonly<{ getInstance(): ScenarioWindowView; }>
+@keeptrack/plugin-api/catalog ScenarioWindowView :: object type
+@keeptrack/plugin-api/catalog ScenarioWindowView.endTime :: readonly Date
+@keeptrack/plugin-api/catalog ScenarioWindowView.isAttached :: readonly boolean
+@keeptrack/plugin-api/catalog ScenarioWindowView.scenario :: readonly ScenarioData
+@keeptrack/plugin-api/catalog ScenarioWindowView.setScenario :: (scenario: ScenarioData) => void
+@keeptrack/plugin-api/catalog ScenarioWindowView.startTime :: readonly Date
+@keeptrack/plugin-api/catalog ScenarioWindowView.update :: (partialScenario: Partial<ScenarioData>) => boolean
 @keeptrack/plugin-api/catalog SearchResult :: interface
 @keeptrack/plugin-api/catalog SearchResult.id :: number
 @keeptrack/plugin-api/catalog SearchResult.moduleName :: string
@@ -4295,26 +4266,28 @@
 @keeptrack/plugin-api/catalog WatchlistEntry :: interface
 @keeptrack/plugin-api/catalog WatchlistEntry.id :: number
 @keeptrack/plugin-api/catalog WatchlistEntry.inView :: boolean
-@keeptrack/plugin-api/catalog WatchlistStore :: class
+@keeptrack/plugin-api/catalog WatchlistStore :: object type & value Readonly<{ getInstance(): WatchlistStoreView; }>
 @keeptrack/plugin-api/catalog WatchlistStore.add :: (id: number) => void
-@keeptrack/plugin-api/catalog WatchlistStore.attach :: (delegate: WatchlistDelegate | null) => void
-@keeptrack/plugin-api/catalog WatchlistStore.clear :: () => void
 @keeptrack/plugin-api/catalog WatchlistStore.count :: () => number
-@keeptrack/plugin-api/catalog WatchlistStore.emitAdded :: () => void
-@keeptrack/plugin-api/catalog WatchlistStore.emitRemoved :: () => void
-@keeptrack/plugin-api/catalog WatchlistStore.entries :: readonly Array<WatchlistEntry>
+@keeptrack/plugin-api/catalog WatchlistStore.entries :: readonly ReadonlyArray<Readonly<WatchlistEntry>>
 @keeptrack/plugin-api/catalog WatchlistStore.has :: (id: number) => boolean
 @keeptrack/plugin-api/catalog WatchlistStore.hasAnyInView :: () => boolean
 @keeptrack/plugin-api/catalog WatchlistStore.ids :: () => number[]
-@keeptrack/plugin-api/catalog WatchlistStore.load :: (serialized: string) => void
-@keeptrack/plugin-api/catalog WatchlistStore.persist :: () => void
 @keeptrack/plugin-api/catalog WatchlistStore.remove :: (id: number) => void
 @keeptrack/plugin-api/catalog WatchlistStore.serialize :: () => string
 @keeptrack/plugin-api/catalog WatchlistStore.serializeEntries :: () => string
 @keeptrack/plugin-api/catalog WatchlistStore.set :: (ids: number[], isSkipSearch?: boolean) => void
-@keeptrack/plugin-api/catalog WatchlistStore.setEntries :: (entries: WatchlistEntry[]) => void
-@keeptrack/plugin-api/catalog WatchlistStore.static getInstance :: () => WatchlistStore
-@keeptrack/plugin-api/catalog WatchlistStore.static reset :: () => void
+@keeptrack/plugin-api/catalog WatchlistStoreView :: object type
+@keeptrack/plugin-api/catalog WatchlistStoreView.add :: (id: number) => void
+@keeptrack/plugin-api/catalog WatchlistStoreView.count :: () => number
+@keeptrack/plugin-api/catalog WatchlistStoreView.entries :: readonly ReadonlyArray<Readonly<WatchlistEntry>>
+@keeptrack/plugin-api/catalog WatchlistStoreView.has :: (id: number) => boolean
+@keeptrack/plugin-api/catalog WatchlistStoreView.hasAnyInView :: () => boolean
+@keeptrack/plugin-api/catalog WatchlistStoreView.ids :: () => number[]
+@keeptrack/plugin-api/catalog WatchlistStoreView.remove :: (id: number) => void
+@keeptrack/plugin-api/catalog WatchlistStoreView.serialize :: () => string
+@keeptrack/plugin-api/catalog WatchlistStoreView.serializeEntries :: () => string
+@keeptrack/plugin-api/catalog WatchlistStoreView.set :: (ids: number[], isSkipSearch?: boolean) => void
 @keeptrack/plugin-api/catalog apiFetch :: value (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 @keeptrack/plugin-api/catalog buildCountryCodeGroups :: value () => { label: string; codes: string[]; }[]
 @keeptrack/plugin-api/catalog buildCustomSensorParams :: value (values: CustomSensorFormValues, objNameSuffix: string) => DetailedSensorParams
@@ -4373,163 +4346,9 @@
 @keeptrack/plugin-api/catalog toCustomSensorRecord :: value (sensor: CustomSensorSource) => CustomSensorRecord
 @keeptrack/plugin-api/catalog unwrapApiDetail :: value (data: unknown) => unknown
 @keeptrack/plugin-api/catalog validateCustomSensor :: value (values: CustomSensorFormValues) => string | null
-@keeptrack/plugin-api/rendering AnalyticMoon :: class
-@keeptrack/plugin-api/rendering AnalyticMoon.RADIUS :: readonly number
-@keeptrack/plugin-api/rendering AnalyticMoon.color :: rgbaArray
-@keeptrack/plugin-api/rendering AnalyticMoon.draw :: (sunPosition: vec3, tgtBuffer?: WebGLFramebuffer | null) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.drawFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.drawFullOrbitPathRelativeToEarth :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.drawOcclusion :: (pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.elements :: readonly MoonElements
-@keeptrack/plugin-api/rendering AnalyticMoon.fullOrbitPath :: OrbitPathLine
-@keeptrack/plugin-api/rendering AnalyticMoon.fullOrbitPathEarthCentered :: OrbitPathLine
-@keeptrack/plugin-api/rendering AnalyticMoon.getJ2000 :: (simTime: Date, centerBody?: SolarBody) => J2000
-@keeptrack/plugin-api/rendering AnalyticMoon.getName :: () => SolarBody
-@keeptrack/plugin-api/rendering AnalyticMoon.getTeme :: (simTime: Date, centerBody?: SolarBody) => TEME
-@keeptrack/plugin-api/rendering AnalyticMoon.getTexturePath :: () => string
-@keeptrack/plugin-api/rendering AnalyticMoon.hideFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.init :: (gl: WebGL2RenderingContext) => Promise<void>
-@keeptrack/plugin-api/rendering AnalyticMoon.isDrawOrbitPath :: boolean
-@keeptrack/plugin-api/rendering AnalyticMoon.lastCenterBody :: SolarBody
-@keeptrack/plugin-api/rendering AnalyticMoon.lastJ2000 :: J2000
-@keeptrack/plugin-api/rendering AnalyticMoon.lastOrbitCalcTime_ :: number
-@keeptrack/plugin-api/rendering AnalyticMoon.loadTexture :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.meanDistanceToSun :: Kilometers
-@keeptrack/plugin-api/rendering AnalyticMoon.mesh :: Mesh
-@keeptrack/plugin-api/rendering AnalyticMoon.minimumUpdateIntervalSeconds :: number
-@keeptrack/plugin-api/rendering AnalyticMoon.orbitPathSegments_ :: number
-@keeptrack/plugin-api/rendering AnalyticMoon.orbitalPeriod :: Seconds
-@keeptrack/plugin-api/rendering AnalyticMoon.parentBody :: readonly SolarBody
-@keeptrack/plugin-api/rendering AnalyticMoon.planetObject :: Planet
-@keeptrack/plugin-api/rendering AnalyticMoon.position :: EciArr3
-@keeptrack/plugin-api/rendering AnalyticMoon.protected NUM_HEIGHT_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering AnalyticMoon.protected NUM_WIDTH_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering AnalyticMoon.protected bumpTexture_ :: WebGLTexture
-@keeptrack/plugin-api/rendering AnalyticMoon.protected calculateRelativeSatPos :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.protected canReusePosition_ :: (simTime: Date) => boolean
-@keeptrack/plugin-api/rendering AnalyticMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
-@keeptrack/plugin-api/rendering AnalyticMoon.protected getBumpTexturePath_ :: () => string | null
-@keeptrack/plugin-api/rendering AnalyticMoon.protected gl_ :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering AnalyticMoon.protected isDotVisible_ :: boolean
-@keeptrack/plugin-api/rendering AnalyticMoon.protected isLoaded_ :: boolean
-@keeptrack/plugin-api/rendering AnalyticMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
-@keeptrack/plugin-api/rendering AnalyticMoon.protected lastPickableGeneration_ :: number
-@keeptrack/plugin-api/rendering AnalyticMoon.protected minimumPositionUpdateIntervalMs_ :: number
-@keeptrack/plugin-api/rendering AnalyticMoon.protected modelViewMatrix_ :: mat4
-@keeptrack/plugin-api/rendering AnalyticMoon.protected normalMatrix_ :: readonly mat3
-@keeptrack/plugin-api/rendering AnalyticMoon.protected orbitPathProximityOpacity_ :: () => number
-@keeptrack/plugin-api/rendering AnalyticMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
-@keeptrack/plugin-api/rendering AnalyticMoon.protected parent_ :: readonly MoonParent
-@keeptrack/plugin-api/rendering AnalyticMoon.protected primeMeridianOffsetRad :: readonly number
-@keeptrack/plugin-api/rendering AnalyticMoon.protected reliefHeightKm_ :: readonly number
-@keeptrack/plugin-api/rendering AnalyticMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.protected shaders :: readonly { frag: string; vert: string; }
-@keeptrack/plugin-api/rendering AnalyticMoon.protected shape :: readonly IrregularBodyShape
-@keeptrack/plugin-api/rendering AnalyticMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
-@keeptrack/plugin-api/rendering AnalyticMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
-@keeptrack/plugin-api/rendering AnalyticMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
-@keeptrack/plugin-api/rendering AnalyticMoon.protected suspendFullOrbitPath_ :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.protected updateDotVisibility_ :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.protected updateOrbitPathForProximity_ :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.protected velocitySampleStepMs :: readonly number
-@keeptrack/plugin-api/rendering AnalyticMoon.relativeSatPos :: TemeVec3
-@keeptrack/plugin-api/rendering AnalyticMoon.rotation :: Array<number>
-@keeptrack/plugin-api/rendering AnalyticMoon.semiMajorAxisKm :: readonly number
-@keeptrack/plugin-api/rendering AnalyticMoon.setPositionUpdateIntervalMs :: (intervalMs: number) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.svCache :: Array<{ x: Kilometers; y: Kilometers; z: Kilometers; }>
-@keeptrack/plugin-api/rendering AnalyticMoon.tintColor :: [number, number, number]
-@keeptrack/plugin-api/rendering AnalyticMoon.type :: SpaceObjectType
-@keeptrack/plugin-api/rendering AnalyticMoon.typeToString :: () => string
-@keeptrack/plugin-api/rendering AnalyticMoon.update :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.updatePosition :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering AnalyticMoon.useHighestQualityTexture :: () => void
-@keeptrack/plugin-api/rendering AnalyticMoon.zoomFloorRadiusKm :: readonly number
-@keeptrack/plugin-api/rendering Asteroid :: class
-@keeptrack/plugin-api/rendering Asteroid.RADIUS :: readonly number
-@keeptrack/plugin-api/rendering Asteroid.color :: rgbaArray
-@keeptrack/plugin-api/rendering Asteroid.draw :: (sunPosition: vec3, tgtBuffer?: WebGLFramebuffer | null) => void
-@keeptrack/plugin-api/rendering Asteroid.drawFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering Asteroid.drawFullOrbitPathRelativeToEarth :: () => void
-@keeptrack/plugin-api/rendering Asteroid.drawOcclusion :: (pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer) => void
-@keeptrack/plugin-api/rendering Asteroid.fullOrbitPath :: OrbitPathLine
-@keeptrack/plugin-api/rendering Asteroid.fullOrbitPathEarthCentered :: OrbitPathLine
-@keeptrack/plugin-api/rendering Asteroid.getJ2000 :: (simTime: Date, centerBody?: SolarBody) => J2000 | null
-@keeptrack/plugin-api/rendering Asteroid.getName :: () => SolarBody
-@keeptrack/plugin-api/rendering Asteroid.getTeme :: (simTime: Date, centerBody?: SolarBody) => TEME | null
-@keeptrack/plugin-api/rendering Asteroid.getTexturePath :: () => string
-@keeptrack/plugin-api/rendering Asteroid.hideFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering Asteroid.init :: (gl: WebGL2RenderingContext) => Promise<void>
-@keeptrack/plugin-api/rendering Asteroid.isDrawOrbitPath :: boolean
-@keeptrack/plugin-api/rendering Asteroid.lastCenterBody :: SolarBody
-@keeptrack/plugin-api/rendering Asteroid.lastJ2000 :: J2000
-@keeptrack/plugin-api/rendering Asteroid.lastOrbitCalcTime_ :: number
-@keeptrack/plugin-api/rendering Asteroid.lastUpdateTime :: number
-@keeptrack/plugin-api/rendering Asteroid.loadTexture :: () => void
-@keeptrack/plugin-api/rendering Asteroid.meanDistanceToSun :: Kilometers
-@keeptrack/plugin-api/rendering Asteroid.mesh :: Mesh
-@keeptrack/plugin-api/rendering Asteroid.minimumUpdateInterval :: number
-@keeptrack/plugin-api/rendering Asteroid.minimumUpdateIntervalSeconds :: number
-@keeptrack/plugin-api/rendering Asteroid.orbitPathSegments_ :: number
-@keeptrack/plugin-api/rendering Asteroid.orbitalPeriod :: Seconds
-@keeptrack/plugin-api/rendering Asteroid.parentBody :: SolarBody
-@keeptrack/plugin-api/rendering Asteroid.planetObject :: Planet
-@keeptrack/plugin-api/rendering Asteroid.position :: EciArr3
-@keeptrack/plugin-api/rendering Asteroid.protected NUM_HEIGHT_SEGS :: readonly 96
-@keeptrack/plugin-api/rendering Asteroid.protected NUM_WIDTH_SEGS :: readonly 96
-@keeptrack/plugin-api/rendering Asteroid.protected bumpTexture_ :: WebGLTexture
-@keeptrack/plugin-api/rendering Asteroid.protected calculateRelativeSatPos :: () => void
-@keeptrack/plugin-api/rendering Asteroid.protected canReusePosition_ :: (simTime: Date) => boolean
-@keeptrack/plugin-api/rendering Asteroid.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
-@keeptrack/plugin-api/rendering Asteroid.protected getBumpTexturePath_ :: () => string | null
-@keeptrack/plugin-api/rendering Asteroid.protected gl_ :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering Asteroid.protected highestTextureQuality :: readonly string
-@keeptrack/plugin-api/rendering Asteroid.protected interpolator_ :: ChebyshevInterpolator
-@keeptrack/plugin-api/rendering Asteroid.protected isDotVisible_ :: boolean
-@keeptrack/plugin-api/rendering Asteroid.protected isLoaded_ :: boolean
-@keeptrack/plugin-api/rendering Asteroid.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
-@keeptrack/plugin-api/rendering Asteroid.protected lastPickableGeneration_ :: number
-@keeptrack/plugin-api/rendering Asteroid.protected minimumPositionUpdateIntervalMs_ :: number
-@keeptrack/plugin-api/rendering Asteroid.protected modelViewMatrix_ :: mat4
-@keeptrack/plugin-api/rendering Asteroid.protected normalMatrix_ :: readonly mat3
-@keeptrack/plugin-api/rendering Asteroid.protected orbitPathProximityOpacity_ :: () => number
-@keeptrack/plugin-api/rendering Asteroid.protected poleDecDeg :: readonly number
-@keeptrack/plugin-api/rendering Asteroid.protected primeMeridianAtEpochDeg :: readonly number
-@keeptrack/plugin-api/rendering Asteroid.protected reliefHeightKm_ :: readonly number
-@keeptrack/plugin-api/rendering Asteroid.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
-@keeptrack/plugin-api/rendering Asteroid.protected shaders :: readonly { frag: string; vert: string; }
-@keeptrack/plugin-api/rendering Asteroid.protected spinRateDegPerDay :: readonly number
-@keeptrack/plugin-api/rendering Asteroid.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
-@keeptrack/plugin-api/rendering Asteroid.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
-@keeptrack/plugin-api/rendering Asteroid.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
-@keeptrack/plugin-api/rendering Asteroid.protected suspendFullOrbitPath_ :: () => void
-@keeptrack/plugin-api/rendering Asteroid.protected textureSlug :: readonly string
-@keeptrack/plugin-api/rendering Asteroid.protected updateDotVisibility_ :: () => void
-@keeptrack/plugin-api/rendering Asteroid.protected updateOrbitPathForProximity_ :: () => void
-@keeptrack/plugin-api/rendering Asteroid.relativeSatPos :: TemeVec3
-@keeptrack/plugin-api/rendering Asteroid.rotation :: Array<number>
-@keeptrack/plugin-api/rendering Asteroid.semiMajorAxisKm :: number
-@keeptrack/plugin-api/rendering Asteroid.setPositionUpdateIntervalMs :: (intervalMs: number) => void
-@keeptrack/plugin-api/rendering Asteroid.shape :: readonly IrregularBodyShape
-@keeptrack/plugin-api/rendering Asteroid.svCache :: Array<{ x: Kilometers; y: Kilometers; z: Kilometers; }>
-@keeptrack/plugin-api/rendering Asteroid.textureQuality :: string
-@keeptrack/plugin-api/rendering Asteroid.tintColor :: [number, number, number]
-@keeptrack/plugin-api/rendering Asteroid.type :: SpaceObjectType
-@keeptrack/plugin-api/rendering Asteroid.typeToString :: () => string
-@keeptrack/plugin-api/rendering Asteroid.update :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering Asteroid.updatePosition :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering Asteroid.useHighestQualityTexture :: () => void
-@keeptrack/plugin-api/rendering Asteroid.zoomFloorRadiusKm :: readonly number
 @keeptrack/plugin-api/rendering AtmosphereSettings :: enum {OFF = 0, ON = 1}
 @keeptrack/plugin-api/rendering BodyGlyph :: enum {None = 0, Terrestrial = 1, GasGiant = 2, IceGiant = 3, Ringed = 4, DwarfPlanet = 5, Moon = 6, Asteroid = 7, Spacecraft = 8}
 @keeptrack/plugin-api/rendering BodyProviderBuild :: object type
-@keeptrack/plugin-api/rendering BufferAttribute :: class
-@keeptrack/plugin-api/rendering BufferAttribute.bindToArrayBuffer :: (gl: WebGL2RenderingContext) => void
-@keeptrack/plugin-api/rendering BufferAttribute.buffer :: WebGLBuffer
-@keeptrack/plugin-api/rendering BufferAttribute.location :: number
-@keeptrack/plugin-api/rendering BufferAttribute.offset :: number
-@keeptrack/plugin-api/rendering BufferAttribute.setBuffer :: (buffer: WebGLBuffer) => void
-@keeptrack/plugin-api/rendering BufferAttribute.stride :: number
-@keeptrack/plugin-api/rendering BufferAttribute.vertices :: number
 @keeptrack/plugin-api/rendering CLOUD_MAX_OPACITY :: value { readonly default: 0.95; readonly min: 0.3; readonly max: 1; readonly step: 0.05; }
 @keeptrack/plugin-api/rendering CameraViewportRect :: interface
 @keeptrack/plugin-api/rendering CameraViewportRect.height :: number
@@ -4576,31 +4395,6 @@
 @keeptrack/plugin-api/rendering ColorSchemeService.setColorScheme :: (scheme: ColorScheme, isForceRecolor?: boolean) => void
 @keeptrack/plugin-api/rendering ColorSchemeService.setFovFadeAlpha :: (alpha: Float32Array | null) => void
 @keeptrack/plugin-api/rendering ColorSchemeService.uploadColorDataToGpu :: () => void
-@keeptrack/plugin-api/rendering CustomMesh :: class
-@keeptrack/plugin-api/rendering CustomMesh.id :: number
-@keeptrack/plugin-api/rendering CustomMesh.init :: (gl: WebGL2RenderingContext) => void
-@keeptrack/plugin-api/rendering CustomMesh.initGeometry_ :: () => void
-@keeptrack/plugin-api/rendering CustomMesh.protected NUM_BUCKETS :: readonly 100
-@keeptrack/plugin-api/rendering CustomMesh.protected attribs_ :: { a_position: BufferAttribute; }
-@keeptrack/plugin-api/rendering CustomMesh.protected buffers_ :: { vertCount: number; combinedBuf: WebGLBuffer | null; vertPosBuf: WebGLBuffer | null; vertNormBuf: WebGLBuffer | null; vertIndexBuf: WebGLBuffer | null; }
-@keeptrack/plugin-api/rendering CustomMesh.protected gl_ :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering CustomMesh.protected indices_ :: Uint16Array<ArrayBufferLike>
-@keeptrack/plugin-api/rendering CustomMesh.protected initBuffers_ :: () => void
-@keeptrack/plugin-api/rendering CustomMesh.protected initVao_ :: () => void
-@keeptrack/plugin-api/rendering CustomMesh.protected isLoaded_ :: boolean
-@keeptrack/plugin-api/rendering CustomMesh.protected mvMatrix_ :: mat4
-@keeptrack/plugin-api/rendering CustomMesh.protected program_ :: WebGLProgram
-@keeptrack/plugin-api/rendering CustomMesh.protected sortedIndices :: Array<number>
-@keeptrack/plugin-api/rendering CustomMesh.protected uniforms_ :: { u_pMatrix: WebGLUniformLocation | null; u_camMatrix: WebGLUniformLocation | null; u_mvMatrix: WebGLUniformLocation | null; }
-@keeptrack/plugin-api/rendering CustomMesh.protected vao_ :: WebGLVertexArrayObject
-@keeptrack/plugin-api/rendering CustomMesh.protected vertices_ :: Float32Array<ArrayBufferLike>
-@keeptrack/plugin-api/rendering CustomMesh.shaders_ :: { vert: string; frag: string; }
-@keeptrack/plugin-api/rendering DepthManager :: class
-@keeptrack/plugin-api/rendering DepthManager.static encodeDepth :: (w: number) => number
-@keeptrack/plugin-api/rendering DepthManager.static getConfig :: () => DepthConfig
-@keeptrack/plugin-api/rendering DepthManager.static getLogDepthFragCode :: (wScale?: string) => string
-@keeptrack/plugin-api/rendering DepthManager.static getLogDepthVertCode :: () => string
-@keeptrack/plugin-api/rendering DepthManager.static setupDepthBuffer :: (gl: WebGL2RenderingContext) => void
 @keeptrack/plugin-api/rendering DotStatus :: enum {None = 0, Big = 1, Searched = 2, Selected = 3, Hover = 4}
 @keeptrack/plugin-api/rendering DotsService :: interface
 @keeptrack/plugin-api/rendering DotsService.debugShowPicking :: readonly boolean
@@ -4610,253 +4404,11 @@
 @keeptrack/plugin-api/rendering DotsService.positionData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering DotsService.updateSizeBuffer :: (bufferLen?: number) => void
 @keeptrack/plugin-api/rendering DotsService.velocityData :: readonly ReadonlyFloat32Array
-@keeptrack/plugin-api/rendering DotsShaderProviderConfig :: interface
-@keeptrack/plugin-api/rendering DotsShaderProviderConfig.extraAttribs :: Record<string, BufferAttribute>
-@keeptrack/plugin-api/rendering DotsShaderProviderConfig.extraUniforms :: Array<string>
-@keeptrack/plugin-api/rendering DotsShaderProviderConfig.fragShader :: string
-@keeptrack/plugin-api/rendering DotsShaderProviderConfig.vertShader :: string
-@keeptrack/plugin-api/rendering DotsShaderSettings :: object type
-@keeptrack/plugin-api/rendering DotsShaderSettings.activeMenuMode :: MenuMode
-@keeptrack/plugin-api/rendering DotsShaderSettings.autoPanSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.autoRotateSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.autoZoomSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.cameraMovementSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.cameraMovementSpeedMin :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.cameraTransitionDuration :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.canvasPixelRatio :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.catalogReferenceTime :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.centerBody :: SolarBody
-@keeptrack/plugin-api/rendering DotsShaderSettings.changeTimeWithKeyboardAmountBig :: Milliseconds
-@keeptrack/plugin-api/rendering DotsShaderSettings.changeTimeWithKeyboardAmountSmall :: Milliseconds
-@keeptrack/plugin-api/rendering DotsShaderSettings.cloudEvolutionStrength :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.cloudMaxOpacity :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.colors :: { readonly version: string; readonly length: number; readonly starLow: readonly [number, number, number, number]; readonly starMed: readonly [number, number, number, number]; readonly starHi: readonly [number, number, number, number]; readonly satLow: readonly [number, number, number, number]; readonly satMed: readonly [number, number, number, number]; readonly satHi: readonly [number, number, number, number]; readonly confidenceLow: readonly [number, number, number, number]; readonly confidenceMed: readonly [number, number, number, number]; readonly confidenceHi: readonly [number, number, number, number]; readonly rcsSmall: readonly [number, number, number, number]; readonly rcsMed: readonly [number, number, number, number]; readonly rcsLarge: readonly [number, number, number, number]; readonly rcsUnknown: readonly [number, number, number, number]; readonly countryUS: readonly [number, number, number, number]; readonly countryCIS: readonly [number, number, number, number]; readonly countryPRC: readonly [number, number, number, number]; readonly countryOther: readonly [number, number, number, number]; readonly satSmall: readonly [number, number, number, number]; readonly densityPayload: readonly [number, number, number, number]; readonly spatialDensityHi: readonly [number, number, number, number]; readonly spatialDensityMed: readonly [number, number, number, number]; readonly spatialDensityLow: readonly [number, number, number, number]; readonly spatialDensityOther: readonly [number, number, number, number]; readonly orbitalPlaneDensityHi?: readonly [number, number, number, number]; readonly orbitalPlaneDensityMed?: readonly [number, number, number, number]; readonly orbitalPlaneDensityLow?: readonly [number, number, number, number]; readonly orbitalPlaneDensityOther?: readonly [number, number, number, number]; readonly sunlight100: readonly [number, number, number, number]; readonly sunlight80: readonly [number, number, number, number]; readonly sunlight60: readonly [number, number, number, number]; readonly deselected: readonly [number, number, number, number]; readonly inFOVAlt: readonly [number, number, number, number]; readonly transparent: readonly [number, number, number, number]; readonly sunlightInview: readonly [number, number, number, number]; readonly penumbral: readonly [number, number, number, number]; readonly umbral: readonly [number, number, number, number]; readonly gradientAmt: number; readonly rcsXXXSmall: readonly [number, number, number, number]; readonly rcsXXSmall: readonly [number, number, number, number]; readonly rcsXSmall: readonly [number, number, number, number]; readonly rcsXLarge: readonly [number, number, number, number]; readonly lostobjects: readonly [number, number, number, number]; readonly inGroup: readonly [number, number, number, number]; readonly starlink: readonly [number, number, number, number]; readonly starlinkNot: readonly [number, number, number, number]; readonly facility: readonly [number, number, number, number]; readonly sensor: readonly [number, number, number, number]; readonly sensorAlt: readonly [number, number, number, number]; readonly marker: ReadonlyArray<readonly [number, number, number, number]>; readonly inViewAlt?: readonly [number, number, number, number]; readonly inFOV: readonly [number, number, number, number]; readonly payload: readonly [number, number, number, number]; readonly rocketBody: readonly [number, number, number, number]; readonly debris: readonly [number, number, number, number]; readonly notional: readonly [number, number, number, number]; readonly unknown: readonly [number, number, number, number]; readonly analyst: readonly [number, number, number, number]; readonly missile: readonly [number, number, number, number]; readonly missileInview: readonly [number, number, number, number]; readonly pink: readonly [number, number, number, number]; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.coneDistanceFromEarth :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.cruncherReady :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.debugMobilePicking :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.defaultColorScheme :: string
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableCameraControls :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableDefaultContextMenu :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableNormalEvents :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableUI :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableWindowScroll :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableWindowTouchMove :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.disableZoomControls :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.dotsOnScreen :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.dotsPerColor :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthBumpTextureQuality :: EarthBumpTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthCloudTextureQuality :: EarthCloudTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthDayTextureQuality :: EarthDayTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthNightBrightness :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthNightTextureQuality :: EarthNightTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthNumLatSegs :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthNumLonSegs :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthSpecTextureQuality :: EarthSpecTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.earthTextureStyle :: EarthTextureStyle
-@keeptrack/plugin-api/rendering DotsShaderSettings.fieldOfView :: Radians
-@keeptrack/plugin-api/rendering DotsShaderSettings.fieldOfViewLerpSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fieldOfViewMax :: Radians
-@keeptrack/plugin-api/rendering DotsShaderSettings.fieldOfViewMin :: Radians
-@keeptrack/plugin-api/rendering DotsShaderSettings.fieldOfViewSatellite :: Radians
-@keeptrack/plugin-api/rendering DotsShaderSettings.filter :: { readonly xGEOSatellites?: boolean; readonly vLEOSatellites?: boolean; readonly operationalPayloads?: boolean; readonly nonOperationalPayloads?: boolean; readonly rocketBodies?: boolean; readonly debris?: boolean; readonly unknownType?: boolean; readonly groundSensors?: boolean; readonly launchFacilities?: boolean; readonly starlinkSatellites?: boolean; readonly hEOSatellites?: boolean; readonly mEOSatellites?: boolean; readonly gEOSatellites?: boolean; readonly lEOSatellites?: boolean; readonly unitedStates?: boolean; readonly unitedKingdom?: boolean; readonly france?: boolean; readonly germany?: boolean; readonly japan?: boolean; readonly china?: boolean; readonly india?: boolean; readonly russia?: boolean; readonly uSSR?: boolean; readonly southKorea?: boolean; readonly australia?: boolean; readonly otherCountries?: boolean; readonly vimpelSatellites?: boolean; readonly celestrakSatellites?: boolean; readonly celestrakSupSatellites?: boolean; readonly satnogsSatellites?: boolean; readonly notionalSatellites?: boolean; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.flagDecalAlpha :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.flagDecalScale :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsForwardSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsPitchRate :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsRotateRate :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsSideSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsVertSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.fpsYawRate :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.hiResHeight :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.hiResWidth :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.hoverColor :: readonly [number, number, number, number]
-@keeptrack/plugin-api/rendering DotsShaderSettings.initZoomLevel :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.installDirectory :: string
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAllowRightClick :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAlwaysHidePropRate :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAsyncHoverPickEnabled :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoPanD :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoPanL :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoPanR :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoPanU :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoResizeCanvas :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoRotateD :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoRotateL :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoRotateR :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoRotateU :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoZoomIn :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isAutoZoomOut :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isBlackEarth :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isCompensateForEarthRotation :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDemoModeOn :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableAsyncReadPixels :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableBottomMenu :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableClearLinesRmb :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableGodrays :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableGpuPicking :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableKeyboard :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableLaunchSites :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableLoginGate :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisablePerformanceDowngrade :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisablePlanets :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisablePropagationWorkers :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableSearchBox :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableSensors :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableSkybox :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDisableSounds :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDragging :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawAtmosphere :: AtmosphereSettings
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawAurora :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawBumpMap :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawCloudsMap :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawCovarianceEllipsoid :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawEarth :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawFlagDecals :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawGraticule :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawLess :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawMilkyWay :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawNightAsDay :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawPoliticalLabels :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawPoliticalMap :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawSelectionGlow :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawSpecMap :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawSun :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawSwath :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isDrawSwathFieldOfRegard :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isEarthAmbientLighting :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isEarthGrayScale :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isEmbedMode :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isFlagDecalsFeatureEnabled :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isFreezePropRateOnDrag :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isGlobalErrorTrapOn :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isGraySkybox :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isLocalRotateEnabled :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isMobileModeEnabled :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isOrbitCruncherInEcf :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isOrbitOverlayVisible :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isPreserveDrawingBuffer :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isPreventColorboxClose :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowDebris :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowObjectLabels :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowPayloads :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowRocketBodies :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowSatNameNotOrbit :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isShowSensorLabels :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isSkipTleInterpolation :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isSmoothCameraTransitions :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isUseSunTexture :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isZoomStopsRotation :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.isZoomStopsSnappedOnSat :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.lastInteractionTime :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.lastSearchResults :: ReadonlyArray<number>
-@keeptrack/plugin-api/rendering DotsShaderSettings.lineScanMinEl :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.lineScanSpeedRadar :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.lineScanSpeedSat :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.lowPerf :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.maxLabels :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.maxZoomDistance :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.meshEarthshineStrength :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.meshOverride :: string
-@keeptrack/plugin-api/rendering DotsShaderSettings.meshRotation :: { readonly x: number; readonly y: number; readonly z: number; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.milkyWayTextureQuality :: MilkyWayTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.minDistanceFromSatellite :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.minTimeBetweenSatLabels :: Milliseconds
-@keeptrack/plugin-api/rendering DotsShaderSettings.minZoomDistance :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.minimumDrawDt :: Milliseconds
-@keeptrack/plugin-api/rendering DotsShaderSettings.modelsOnSatelliteViewOverride :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.momentumDamping :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.nearZoomLevel :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.noCatalogOnLoad :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.noMeshManager :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.notificationHistoryLimit :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.observerMarkerLla :: { readonly lat: number; readonly lon: number; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.offlineIconBehavior :: OfflineIconBehavior
-@keeptrack/plugin-api/rendering DotsShaderSettings.offlineMode :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.orbitFadeFactor :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.orbitSegments :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.orbitSelectColor2 :: readonly [number, number, number, number]
-@keeptrack/plugin-api/rendering DotsShaderSettings.pickingDotSize :: string
-@keeptrack/plugin-api/rendering DotsShaderSettings.plugins :: { readonly [x: string]: false | { readonly enabled: boolean; readonly menuMode?: ReadonlyArray<number>; readonly order?: number; readonly hideBottomIcon?: boolean; }; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.propRate :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.propagatorBackend :: "sgp4" | "sgp4-wasm" | "sgp4-xp-wasm"
-@keeptrack/plugin-api/rendering DotsShaderSettings.satLabelMode :: SatLabelMode
-@keeptrack/plugin-api/rendering DotsShaderSettings.satShader :: { readonly largeObjectMinZoom: number; readonly largeObjectMaxZoom: number; readonly minSize: number; readonly maxSize: number; readonly minSizePlanetarium: number; readonly maxSizePlanetarium: number; readonly starMinSize: number; readonly maxAllowedSize: number; readonly isUseDynamicSizing: boolean; readonly dynamicSizeScalar: number; readonly starSize: string; readonly distanceBeforeGrow: string; readonly blurFactor1: string; readonly blurFactor2: string; readonly blurFactor3: string; readonly blurFactor4: string; readonly depthPullFactor: string; readonly depthPullMaxKm: string; readonly dotStyle: number; readonly isStatusMarkers: boolean; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.selectedColor :: readonly [number, number, number, number]
-@keeptrack/plugin-api/rendering DotsShaderSettings.selectedColorFallback :: readonly [number, number, number, number]
-@keeptrack/plugin-api/rendering DotsShaderSettings.simulationTime :: { readonly toString: () => string; readonly toDateString: () => string; readonly toTimeString: () => string; readonly toLocaleString: { (): string; (locales?: string | string[], options?: Intl.DateTimeFormatOptions): string; (locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string; }; readonly toLocaleDateString: { (): string; (locales?: string | string[], options?: Intl.DateTimeFormatOptions): string; (locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string; }; readonly toLocaleTimeString: { (): string; (locales?: string | string[], options?: Intl.DateTimeFormatOptions): string; (locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string; }; readonly valueOf: () => number; readonly getTime: () => number; readonly getFullYear: () => number; readonly getUTCFullYear: () => number; readonly getMonth: () => number; readonly getUTCMonth: () => number; readonly getDate: () => number; readonly getUTCDate: () => number; readonly getDay: () => number; readonly getUTCDay: () => number; readonly getHours: () => number; readonly getUTCHours: () => number; readonly getMinutes: () => number; readonly getUTCMinutes: () => number; readonly getSeconds: () => number; readonly getUTCSeconds: () => number; readonly getMilliseconds: () => number; readonly getUTCMilliseconds: () => number; readonly getTimezoneOffset: () => number; readonly setTime: (time: number) => number; readonly setMilliseconds: (ms: number) => number; readonly setUTCMilliseconds: (ms: number) => number; readonly setSeconds: (sec: number, ms?: number) => number; readonly setUTCSeconds: (sec: number, ms?: number) => number; readonly setMinutes: (min: number, sec?: number, ms?: number) => number; readonly setUTCMinutes: (min: number, sec?: number, ms?: number) => number; readonly setHours: (hours: number, min?: number, sec?: number, ms?: number) => number; readonly setUTCHours: (hours: number, min?: number, sec?: number, ms?: number) => number; readonly setDate: (date: number) => number; readonly setUTCDate: (date: number) => number; readonly setMonth: (month: number, date?: number) => number; readonly setUTCMonth: (month: number, date?: number) => number; readonly setFullYear: (year: number, month?: number, date?: number) => number; readonly setUTCFullYear: (year: number, month?: number, date?: number) => number; readonly toUTCString: () => string; readonly toISOString: () => string; readonly toJSON: (key?: any) => string; readonly getVarDate: () => VarDate; readonly [Symbol.toPrimitive]: { (hint: "default"): string; (hint: "string"): string; (hint: "number"): number; (hint: string): string | number; }; }
-@keeptrack/plugin-api/rendering DotsShaderSettings.sizeOfSun :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.staleGpThresholdHours :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.startWithFocus :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.startWithOrbitsDisplayed :: boolean
-@keeptrack/plugin-api/rendering DotsShaderSettings.sunTextureQuality :: SunTextureQuality
-@keeptrack/plugin-api/rendering DotsShaderSettings.swathLiftKm :: Kilometers
-@keeptrack/plugin-api/rendering DotsShaderSettings.terrainReliefExaggeration :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.themeNightLightsGain :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.touchCameraMovementSpeed :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.touchMomentumDamping :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.touchPinchSensitivity :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.updateHoverDelayLimitBig :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.updateHoverDelayLimitSmall :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.zFar :: number
-@keeptrack/plugin-api/rendering DotsShaderSettings.zoomSpeed :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext :: interface
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.cameraAltitudeKm :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.cameraPosition :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.earthCenter :: [number, number, number]
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.equatorialRadiusKm :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.isHdrTarget :: boolean
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.lightDirection :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.minSunCosine :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereBindContext.polarRadiusKm :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook :: interface
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook.bind :: (gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation>, ctx: EarthAtmosphereBindContext) => void
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook.disabledUniforms :: { normalMatrix?: boolean; cameraPosition?: boolean; worldOffset?: boolean; }
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook.shellHeightKm :: number
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook.unbind :: (gl: WebGL2RenderingContext) => void
-@keeptrack/plugin-api/rendering EarthAtmosphereRenderHook.uniformNames :: Array<string>
 @keeptrack/plugin-api/rendering EarthBumpTextureQuality :: enum {OFF = 'off', LOW = '256', MEDIUM = '4k', HIGH = '8k'}
-@keeptrack/plugin-api/rendering EarthCloudLayerContext :: interface
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cameraAltitudeKm :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cameraPosition :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cloudEvolutionStrength :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cloudOpacity :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cloudPosition :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cloudTexture :: WebGLTexture
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.cloudTimeDays :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.gl :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.isHdrTarget :: boolean
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.lightDirection :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.logDepthBufFC :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.modelMatrix :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.politicalFade :: number
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.politicalTexture :: WebGLTexture
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.projectionMatrix :: ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthCloudLayerContext.targetFramebuffer :: WebGLFramebuffer
-@keeptrack/plugin-api/rendering EarthCloudLayerHook :: interface
-@keeptrack/plugin-api/rendering EarthCloudLayerHook.draw :: (ctx: EarthCloudLayerContext) => void
-@keeptrack/plugin-api/rendering EarthCloudLayerHook.isActive :: () => boolean
 @keeptrack/plugin-api/rendering EarthCloudTextureQuality :: enum {OFF = 'off', POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '8k'}
 @keeptrack/plugin-api/rendering EarthDayTextureQuality :: enum {POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '16k'}
 @keeptrack/plugin-api/rendering EarthNightTextureQuality :: enum {POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '16k'}
 @keeptrack/plugin-api/rendering EarthSpecTextureQuality :: enum {OFF = 'off', POTATO = '256', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '8k'}
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext :: interface
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.cameraPosition :: readonly readonly [number, number, number]
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.cameraType :: readonly number
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.drawingBufferHeight :: readonly number
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.drawingBufferWidth :: readonly number
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.gl :: readonly WebGL2RenderingContext
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.gmst :: readonly number
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.lighting :: readonly EarthSurfaceLighting
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.logDepthBufFC :: readonly number
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.modelMatrix :: readonly ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.projectionMatrix :: readonly ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.projectionViewMatrix :: readonly ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.targetFramebuffer :: readonly WebGLFramebuffer
-@keeptrack/plugin-api/rendering EarthSurfaceDrawContext.viewMatrix :: readonly ArrayLike<number>
-@keeptrack/plugin-api/rendering EarthSurfaceOverlay :: interface
-@keeptrack/plugin-api/rendering EarthSurfaceOverlay.draw :: (context: EarthSurfaceDrawContext) => void
-@keeptrack/plugin-api/rendering EarthSurfaceOverlay.id :: readonly string
-@keeptrack/plugin-api/rendering EarthSurfaceOverlay.isReady :: () => boolean
 @keeptrack/plugin-api/rendering EarthTextureStyle :: enum {BLUE_MARBLE = 'earthmap', NADIR = 'earthmapalt', FLAT = 'flat'}
 @keeptrack/plugin-api/rendering FrameProfiler :: class
 @keeptrack/plugin-api/rendering FrameProfiler.addCounter :: (stage: string, value: number) => void
@@ -4884,76 +4436,6 @@
 @keeptrack/plugin-api/rendering FrameTagStat.max :: number
 @keeptrack/plugin-api/rendering FrameTagStat.samples :: number
 @keeptrack/plugin-api/rendering FrameTagStat.tag :: string
-@keeptrack/plugin-api/rendering GalileanMoon :: class
-@keeptrack/plugin-api/rendering GalileanMoon.RADIUS :: readonly number
-@keeptrack/plugin-api/rendering GalileanMoon.color :: rgbaArray
-@keeptrack/plugin-api/rendering GalileanMoon.draw :: (sunPosition: vec3, tgtBuffer?: WebGLFramebuffer | null) => void
-@keeptrack/plugin-api/rendering GalileanMoon.drawFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.drawFullOrbitPathRelativeToEarth :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.drawOcclusion :: (pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer) => void
-@keeptrack/plugin-api/rendering GalileanMoon.fullOrbitPath :: OrbitPathLine
-@keeptrack/plugin-api/rendering GalileanMoon.fullOrbitPathEarthCentered :: OrbitPathLine
-@keeptrack/plugin-api/rendering GalileanMoon.getJ2000 :: (simTime: Date, centerBody?: SolarBody) => J2000
-@keeptrack/plugin-api/rendering GalileanMoon.getName :: () => SolarBody
-@keeptrack/plugin-api/rendering GalileanMoon.getTeme :: (simTime: Date, centerBody?: SolarBody) => TEME
-@keeptrack/plugin-api/rendering GalileanMoon.getTexturePath :: () => string
-@keeptrack/plugin-api/rendering GalileanMoon.hideFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.init :: (gl: WebGL2RenderingContext) => Promise<void>
-@keeptrack/plugin-api/rendering GalileanMoon.isDrawOrbitPath :: boolean
-@keeptrack/plugin-api/rendering GalileanMoon.lastCenterBody :: SolarBody
-@keeptrack/plugin-api/rendering GalileanMoon.lastJ2000 :: J2000
-@keeptrack/plugin-api/rendering GalileanMoon.lastOrbitCalcTime_ :: number
-@keeptrack/plugin-api/rendering GalileanMoon.loadTexture :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.meanDistanceToSun :: Kilometers
-@keeptrack/plugin-api/rendering GalileanMoon.mesh :: Mesh
-@keeptrack/plugin-api/rendering GalileanMoon.minimumUpdateIntervalSeconds :: number
-@keeptrack/plugin-api/rendering GalileanMoon.orbitPathSegments_ :: number
-@keeptrack/plugin-api/rendering GalileanMoon.orbitalPeriod :: Seconds
-@keeptrack/plugin-api/rendering GalileanMoon.parentBody :: readonly SolarBody.Jupiter
-@keeptrack/plugin-api/rendering GalileanMoon.planetObject :: Planet
-@keeptrack/plugin-api/rendering GalileanMoon.position :: EciArr3
-@keeptrack/plugin-api/rendering GalileanMoon.protected NUM_HEIGHT_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering GalileanMoon.protected NUM_WIDTH_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering GalileanMoon.protected bumpTexture_ :: WebGLTexture
-@keeptrack/plugin-api/rendering GalileanMoon.protected calculateRelativeSatPos :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.protected canReusePosition_ :: (simTime: Date) => boolean
-@keeptrack/plugin-api/rendering GalileanMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
-@keeptrack/plugin-api/rendering GalileanMoon.protected getBumpTexturePath_ :: () => string | null
-@keeptrack/plugin-api/rendering GalileanMoon.protected gl_ :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering GalileanMoon.protected isDotVisible_ :: boolean
-@keeptrack/plugin-api/rendering GalileanMoon.protected isLoaded_ :: boolean
-@keeptrack/plugin-api/rendering GalileanMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
-@keeptrack/plugin-api/rendering GalileanMoon.protected lastPickableGeneration_ :: number
-@keeptrack/plugin-api/rendering GalileanMoon.protected minimumPositionUpdateIntervalMs_ :: number
-@keeptrack/plugin-api/rendering GalileanMoon.protected modelViewMatrix_ :: mat4
-@keeptrack/plugin-api/rendering GalileanMoon.protected normalMatrix_ :: readonly mat3
-@keeptrack/plugin-api/rendering GalileanMoon.protected orbitPathProximityOpacity_ :: () => number
-@keeptrack/plugin-api/rendering GalileanMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
-@keeptrack/plugin-api/rendering GalileanMoon.protected parent_ :: readonly MoonParent
-@keeptrack/plugin-api/rendering GalileanMoon.protected primeMeridianOffsetRad :: readonly number
-@keeptrack/plugin-api/rendering GalileanMoon.protected reliefHeightKm_ :: readonly number
-@keeptrack/plugin-api/rendering GalileanMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
-@keeptrack/plugin-api/rendering GalileanMoon.protected shaders :: readonly { frag: string; vert: string; }
-@keeptrack/plugin-api/rendering GalileanMoon.protected shape :: readonly IrregularBodyShape
-@keeptrack/plugin-api/rendering GalileanMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
-@keeptrack/plugin-api/rendering GalileanMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
-@keeptrack/plugin-api/rendering GalileanMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
-@keeptrack/plugin-api/rendering GalileanMoon.protected suspendFullOrbitPath_ :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.protected updateDotVisibility_ :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.protected updateOrbitPathForProximity_ :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.protected velocitySampleStepMs :: readonly number
-@keeptrack/plugin-api/rendering GalileanMoon.relativeSatPos :: TemeVec3
-@keeptrack/plugin-api/rendering GalileanMoon.rotation :: Array<number>
-@keeptrack/plugin-api/rendering GalileanMoon.semiMajorAxisKm :: readonly number
-@keeptrack/plugin-api/rendering GalileanMoon.setPositionUpdateIntervalMs :: (intervalMs: number) => void
-@keeptrack/plugin-api/rendering GalileanMoon.svCache :: Array<{ x: Kilometers; y: Kilometers; z: Kilometers; }>
-@keeptrack/plugin-api/rendering GalileanMoon.tintColor :: [number, number, number]
-@keeptrack/plugin-api/rendering GalileanMoon.type :: SpaceObjectType
-@keeptrack/plugin-api/rendering GalileanMoon.typeToString :: () => string
-@keeptrack/plugin-api/rendering GalileanMoon.update :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering GalileanMoon.updatePosition :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering GalileanMoon.useHighestQualityTexture :: () => void
-@keeptrack/plugin-api/rendering GalileanMoon.zoomFloorRadiusKm :: readonly number
 @keeptrack/plugin-api/rendering GalileanMoonSpec :: interface
 @keeptrack/plugin-api/rendering GalileanMoonSpec.color :: rgbaArray
 @keeptrack/plugin-api/rendering GalileanMoonSpec.highQualityTier :: string
@@ -4973,13 +4455,6 @@
 @keeptrack/plugin-api/rendering HoverService :: interface
 @keeptrack/plugin-api/rendering HoverService.getHoverId :: () => number
 @keeptrack/plugin-api/rendering HoverService.hoveringSat :: readonly number
-@keeptrack/plugin-api/rendering IDotsShaderProvider :: interface
-@keeptrack/plugin-api/rendering IDotsShaderProvider.getShaderConfig :: (settings: DotsShaderSettings) => DotsShaderProviderConfig
-@keeptrack/plugin-api/rendering IDotsShaderProvider.initExtraBuffers :: (gl: WebGL2RenderingContext) => Record<string, WebGLBuffer>
-@keeptrack/plugin-api/rendering IDotsShaderProvider.resetBufferState :: () => void
-@keeptrack/plugin-api/rendering IDotsShaderProvider.setExtraUniforms :: (gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation>) => void
-@keeptrack/plugin-api/rendering IDotsShaderProvider.setupExtraVao :: (gl: WebGL2RenderingContext, attribs: Record<string, BufferAttribute>, buffers: Record<string, WebGLBuffer>) => void
-@keeptrack/plugin-api/rendering IDotsShaderProvider.updateExtraBuffers :: (gl: WebGL2RenderingContext, buffers: Record<string, WebGLBuffer>) => void
 @keeptrack/plugin-api/rendering IndexedNumbers :: interface
 @keeptrack/plugin-api/rendering IndexedNumbers.[Symbol.iterator] :: () => Iterator<number, any, any>
 @keeptrack/plugin-api/rendering IndexedNumbers.length :: readonly number
@@ -4990,31 +4465,19 @@
 @keeptrack/plugin-api/rendering IrregularBodyShape.seed :: number
 @keeptrack/plugin-api/rendering IrregularBodyShape.semiAxesKm :: [number, number, number]
 @keeptrack/plugin-api/rendering KEYBOARD_DRIVEN_CAMERA_TYPES :: value ReadonlySet<CameraType>
-@keeptrack/plugin-api/rendering Line :: class
-@keeptrack/plugin-api/rendering Line.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering Line.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering Line :: object type
+@keeptrack/plugin-api/rendering Line.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering Line.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering Line.isGarbage :: boolean
 @keeptrack/plugin-api/rendering Line.opacity :: number
-@keeptrack/plugin-api/rendering Line.protected color_ :: vec4
-@keeptrack/plugin-api/rendering Line.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering Line.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering Line.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering Line.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering Line.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering Line.update :: () => void
-@keeptrack/plugin-api/rendering Line.updateVertBuf :: (points: vec3[]) => void
-@keeptrack/plugin-api/rendering LineColors :: value { RED: vec4; ORANGE: vec4; YELLOW: vec4; GREEN: vec4; BLUE: vec4; CYAN: vec4; PURPLE: vec4; WHITE: vec4; GRAY: vec4; BROWN: vec4; }
-@keeptrack/plugin-api/rendering LineDrawContext :: interface
-@keeptrack/plugin-api/rendering LineDrawContext.attribs :: readonly { readonly a_position: { readonly location: number; }; }
-@keeptrack/plugin-api/rendering LineDrawContext.cameraAnchorWorldOffset :: readonly readonly [number, number, number]
-@keeptrack/plugin-api/rendering LineDrawContext.passWorldOffset :: readonly readonly [number, number, number]
-@keeptrack/plugin-api/rendering LineDrawContext.uniforms_ :: readonly Readonly<Record<"u_color" | "worldOffset" | "u_ecfMode" | "u_anchorMode", WebGLUniformLocation>>
+@keeptrack/plugin-api/rendering LineColors :: value Readonly<Record<"RED" | "ORANGE" | "YELLOW" | "GREEN" | "BLUE" | "CYAN" | "PURPLE" | "WHITE" | "GRAY" | "BROWN", PluginLineColor>>
 @keeptrack/plugin-api/rendering LineService :: interface
 @keeptrack/plugin-api/rendering LineService.add :: (line: Line) => void
 @keeptrack/plugin-api/rendering LineService.clear :: () => void
-@keeptrack/plugin-api/rendering LineService.createGrid :: (type: "x" | "y" | "z", color: LineColor, scalar?: number, referenceFrame?: ReferenceFrame) => void
-@keeptrack/plugin-api/rendering LineService.createGridRadial :: (params: { color: LineColor; [key: string]: unknown; }) => void
+@keeptrack/plugin-api/rendering LineService.createGrid :: (type: "x" | "y" | "z", color: PluginVec4, scalar?: number, referenceFrame?: ReferenceFrame) => void
+@keeptrack/plugin-api/rendering LineService.createGridRadial :: (params: { color: PluginVec4; [key: string]: unknown; }) => void
 @keeptrack/plugin-api/rendering LineService.createObjToObj :: (obj1: BaseObject | null, obj2: BaseObject | null, color?: PluginVec4) => Line | null
 @keeptrack/plugin-api/rendering LineService.createOrbitPath :: (path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody) => Line | null
 @keeptrack/plugin-api/rendering LineService.createRef2Ref :: (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4, referenceFrame?: ReferenceFrame) => RefToRefLine
@@ -5030,16 +4493,9 @@
 @keeptrack/plugin-api/rendering LineService.createSensorToSun :: (sensor: DetailedSensor | null) => void
 @keeptrack/plugin-api/rendering LineService.createSensorsToSatFovOnly :: (sat: BaseObject, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.hasSensorMarkers :: (detail?: string) => boolean
-@keeptrack/plugin-api/rendering LineService.lines :: readonly ReadonlyArray<Line>
+@keeptrack/plugin-api/rendering LineService.lines :: readonly ReadonlyArray<import("src/engine/rendering/line-manager/line").LineHandle>
 @keeptrack/plugin-api/rendering LineService.removeLine :: (line: Line) => void
 @keeptrack/plugin-api/rendering LineService.removeLinesByKind :: (kind: string, detail?: string) => void
-@keeptrack/plugin-api/rendering Mesh :: class
-@keeptrack/plugin-api/rendering Mesh.geometry :: BufferGeometry | FlatGeometry
-@keeptrack/plugin-api/rendering Mesh.gl :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering Mesh.material :: Material
-@keeptrack/plugin-api/rendering Mesh.name :: string
-@keeptrack/plugin-api/rendering Mesh.precision :: "highp" | "mediump" | "lowp"
-@keeptrack/plugin-api/rendering Mesh.program :: WebGlProgramHelper
 @keeptrack/plugin-api/rendering MeshVariantPack :: interface
 @keeptrack/plugin-api/rendering MeshVariantPack.models :: ReadonlyArray<string>
 @keeptrack/plugin-api/rendering MeshVariantPack.poolExtensions :: Readonly<Record<string, ReadonlyArray<string>>>
@@ -5094,76 +4550,6 @@
 @keeptrack/plugin-api/rendering PAINTED_CLOUDS_GLSL :: value string
 @keeptrack/plugin-api/rendering PLANET_SYSTEM_MOONS :: value Readonly<Partial<Record<SolarBody, ReadonlyArray<SolarBody>>>>
 @keeptrack/plugin-api/rendering PlanetColors :: value { readonly MERCURY: rgbaArray; readonly VENUS: rgbaArray; readonly EARTH: rgbaArray; readonly MOON: rgbaArray; readonly MARS: rgbaArray; readonly JUPITER: rgbaArray; readonly SATURN: rgbaArray; readonly URANUS: rgbaArray; readonly NEPTUNE: rgbaArray; readonly PLUTO: rgbaArray; readonly MAKEMAKE: rgbaArray; readonly CERES: rgbaArray; readonly HAUMEA: rgbaArray; readonly ERIS: rgbaArray; readonly SEDNA: rgbaArray; readonly QUAOAR: rgbaArray; readonly ORCUS: rgbaArray; readonly GONGGONG: rgbaArray; readonly CHARON: rgbaArray; readonly VESTA: rgbaArray; readonly PALLAS: rgbaArray; readonly JUNO: rgbaArray; readonly HYGIEA: rgbaArray; readonly IO: rgbaArray; readonly EUROPA: rgbaArray; readonly GANYMEDE: rgbaArray; readonly CALLISTO: rgbaArray; readonly MIMAS: rgbaArray; readonly ENCELADUS: rgbaArray; readonly TETHYS: rgbaArray; readonly DIONE: rgbaArray; readonly RHEA: rgbaArray; readonly TITAN: rgbaArray; readonly IAPETUS: rgbaArray; readonly MIRANDA: rgbaArray; readonly ARIEL: rgbaArray; readonly UMBRIEL: rgbaArray; readonly TITANIA: rgbaArray; readonly OBERON: rgbaArray; readonly TRITON: rgbaArray; readonly VOYAGER1: rgbaArray; readonly VOYAGER2: rgbaArray; readonly PIONEER10: rgbaArray; readonly PIONEER11: rgbaArray; readonly NEWHORIZONS: rgbaArray; }
-@keeptrack/plugin-api/rendering PlanetMoon :: class
-@keeptrack/plugin-api/rendering PlanetMoon.RADIUS :: readonly number
-@keeptrack/plugin-api/rendering PlanetMoon.color :: rgbaArray
-@keeptrack/plugin-api/rendering PlanetMoon.draw :: (sunPosition: vec3, tgtBuffer?: WebGLFramebuffer | null) => void
-@keeptrack/plugin-api/rendering PlanetMoon.drawFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.drawFullOrbitPathRelativeToEarth :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.drawOcclusion :: (pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer) => void
-@keeptrack/plugin-api/rendering PlanetMoon.fullOrbitPath :: OrbitPathLine
-@keeptrack/plugin-api/rendering PlanetMoon.fullOrbitPathEarthCentered :: OrbitPathLine
-@keeptrack/plugin-api/rendering PlanetMoon.getJ2000 :: (simTime: Date, centerBody?: SolarBody) => J2000
-@keeptrack/plugin-api/rendering PlanetMoon.getName :: () => SolarBody
-@keeptrack/plugin-api/rendering PlanetMoon.getTeme :: (simTime: Date, centerBody?: SolarBody) => TEME
-@keeptrack/plugin-api/rendering PlanetMoon.getTexturePath :: () => string
-@keeptrack/plugin-api/rendering PlanetMoon.hideFullOrbitPath :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.init :: (gl: WebGL2RenderingContext) => Promise<void>
-@keeptrack/plugin-api/rendering PlanetMoon.isDrawOrbitPath :: boolean
-@keeptrack/plugin-api/rendering PlanetMoon.lastCenterBody :: SolarBody
-@keeptrack/plugin-api/rendering PlanetMoon.lastJ2000 :: J2000
-@keeptrack/plugin-api/rendering PlanetMoon.lastOrbitCalcTime_ :: number
-@keeptrack/plugin-api/rendering PlanetMoon.loadTexture :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.meanDistanceToSun :: Kilometers
-@keeptrack/plugin-api/rendering PlanetMoon.mesh :: Mesh
-@keeptrack/plugin-api/rendering PlanetMoon.minimumUpdateIntervalSeconds :: number
-@keeptrack/plugin-api/rendering PlanetMoon.orbitPathSegments_ :: number
-@keeptrack/plugin-api/rendering PlanetMoon.orbitalPeriod :: Seconds
-@keeptrack/plugin-api/rendering PlanetMoon.parentBody :: readonly SolarBody
-@keeptrack/plugin-api/rendering PlanetMoon.planetObject :: Planet
-@keeptrack/plugin-api/rendering PlanetMoon.position :: EciArr3
-@keeptrack/plugin-api/rendering PlanetMoon.protected NUM_HEIGHT_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering PlanetMoon.protected NUM_WIDTH_SEGS :: readonly 128
-@keeptrack/plugin-api/rendering PlanetMoon.protected bumpTexture_ :: WebGLTexture
-@keeptrack/plugin-api/rendering PlanetMoon.protected calculateRelativeSatPos :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.protected canReusePosition_ :: (simTime: Date) => boolean
-@keeptrack/plugin-api/rendering PlanetMoon.protected createGeometry_ :: (gl: WebGL2RenderingContext) => BufferGeometry
-@keeptrack/plugin-api/rendering PlanetMoon.protected getBumpTexturePath_ :: () => string | null
-@keeptrack/plugin-api/rendering PlanetMoon.protected gl_ :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering PlanetMoon.protected isDotVisible_ :: boolean
-@keeptrack/plugin-api/rendering PlanetMoon.protected isLoaded_ :: boolean
-@keeptrack/plugin-api/rendering PlanetMoon.protected isOrbitPathDrawnAsCenterBody_ :: readonly boolean
-@keeptrack/plugin-api/rendering PlanetMoon.protected lastPickableGeneration_ :: number
-@keeptrack/plugin-api/rendering PlanetMoon.protected minimumPositionUpdateIntervalMs_ :: number
-@keeptrack/plugin-api/rendering PlanetMoon.protected modelViewMatrix_ :: mat4
-@keeptrack/plugin-api/rendering PlanetMoon.protected normalMatrix_ :: readonly mat3
-@keeptrack/plugin-api/rendering PlanetMoon.protected orbitPathProximityOpacity_ :: () => number
-@keeptrack/plugin-api/rendering PlanetMoon.protected parentCentricPositionJ2000 :: (simTime: Date) => [number, number, number]
-@keeptrack/plugin-api/rendering PlanetMoon.protected parent_ :: readonly MoonParent
-@keeptrack/plugin-api/rendering PlanetMoon.protected primeMeridianOffsetRad :: readonly number
-@keeptrack/plugin-api/rendering PlanetMoon.protected reliefHeightKm_ :: readonly number
-@keeptrack/plugin-api/rendering PlanetMoon.protected setUniforms_ :: (gl: WebGL2RenderingContext, sunPosition: vec3) => void
-@keeptrack/plugin-api/rendering PlanetMoon.protected shaders :: readonly { frag: string; vert: string; }
-@keeptrack/plugin-api/rendering PlanetMoon.protected shape :: readonly IrregularBodyShape
-@keeptrack/plugin-api/rendering PlanetMoon.protected static DOT_MIN_SEPARATION_RAD_ :: readonly 0.02
-@keeptrack/plugin-api/rendering PlanetMoon.protected static ORBIT_PATH_FADE_IN_RADII_ :: readonly 200
-@keeptrack/plugin-api/rendering PlanetMoon.protected static ORBIT_PATH_FADE_OUT_RADII_ :: readonly 50
-@keeptrack/plugin-api/rendering PlanetMoon.protected suspendFullOrbitPath_ :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.protected updateDotVisibility_ :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.protected updateOrbitPathForProximity_ :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.protected velocitySampleStepMs :: readonly number
-@keeptrack/plugin-api/rendering PlanetMoon.relativeSatPos :: TemeVec3
-@keeptrack/plugin-api/rendering PlanetMoon.rotation :: Array<number>
-@keeptrack/plugin-api/rendering PlanetMoon.semiMajorAxisKm :: readonly number
-@keeptrack/plugin-api/rendering PlanetMoon.setPositionUpdateIntervalMs :: (intervalMs: number) => void
-@keeptrack/plugin-api/rendering PlanetMoon.svCache :: Array<{ x: Kilometers; y: Kilometers; z: Kilometers; }>
-@keeptrack/plugin-api/rendering PlanetMoon.tintColor :: [number, number, number]
-@keeptrack/plugin-api/rendering PlanetMoon.type :: SpaceObjectType
-@keeptrack/plugin-api/rendering PlanetMoon.typeToString :: () => string
-@keeptrack/plugin-api/rendering PlanetMoon.update :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering PlanetMoon.updatePosition :: (simTime: Date) => void
-@keeptrack/plugin-api/rendering PlanetMoon.useHighestQualityTexture :: () => void
-@keeptrack/plugin-api/rendering PlanetMoon.zoomFloorRadiusKm :: readonly number
 @keeptrack/plugin-api/rendering PlanetMoonSpec :: interface
 @keeptrack/plugin-api/rendering PlanetMoonSpec.color :: rgbaArray
 @keeptrack/plugin-api/rendering PlanetMoonSpec.highQualityTier :: string
@@ -5174,16 +4560,47 @@
 @keeptrack/plugin-api/rendering PlanetMoonSpec.shape :: IrregularBodyShape
 @keeptrack/plugin-api/rendering PlanetMoonSpec.texture :: string
 @keeptrack/plugin-api/rendering PlanetMoonSpec.tint :: [number, number, number]
+@keeptrack/plugin-api/rendering PluginLineColor :: object type
+@keeptrack/plugin-api/rendering PluginLineColor.[Symbol.iterator] :: () => ArrayIterator<number>
+@keeptrack/plugin-api/rendering PluginLineColor.[Symbol.unscopables] :: readonly { [x: number]: boolean; length?: boolean; toString?: boolean; toLocaleString?: boolean; pop?: boolean; push?: boolean; concat?: boolean; join?: boolean; reverse?: boolean; shift?: boolean; slice?: boolean; sort?: boolean; splice?: boolean; unshift?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; fill?: boolean; copyWithin?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api/rendering PluginLineColor.at :: (index: number) => number
+@keeptrack/plugin-api/rendering PluginLineColor.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
+@keeptrack/plugin-api/rendering PluginLineColor.copyWithin :: (target: number, start: number, end?: number) => import("src/plugin-api/line-types").PluginLineColor
+@keeptrack/plugin-api/rendering PluginLineColor.entries :: () => ArrayIterator<[number, number]>
+@keeptrack/plugin-api/rendering PluginLineColor.every :: { <S extends number>(predicate: (value: number, index: number, array: Array<number>) => value is S, thisArg?: any): this is S[]; (predicate: (value: number, index: number, array: Array<number>) => unknown, thisArg?: any): boolean; }
+@keeptrack/plugin-api/rendering PluginLineColor.fill :: (value: number, start?: number, end?: number) => import("src/plugin-api/line-types").PluginLineColor
+@keeptrack/plugin-api/rendering PluginLineColor.filter :: { <S extends number>(predicate: (value: number, index: number, array: Array<number>) => value is S, thisArg?: any): Array<S>; (predicate: (value: number, index: number, array: Array<number>) => unknown, thisArg?: any): Array<number>; }
+@keeptrack/plugin-api/rendering PluginLineColor.find :: { <S extends number>(predicate: (value: number, index: number, obj: Array<number>) => value is S, thisArg?: any): S; (predicate: (value: number, index: number, obj: Array<number>) => unknown, thisArg?: any): number; }
+@keeptrack/plugin-api/rendering PluginLineColor.findIndex :: (predicate: (value: number, index: number, obj: Array<number>) => unknown, thisArg?: any) => number
+@keeptrack/plugin-api/rendering PluginLineColor.flat :: <A, D extends number = 1>(this: A, depth?: D) => Array<FlatArray<A, D>>
+@keeptrack/plugin-api/rendering PluginLineColor.flatMap :: <U, This = undefined>(callback: (this: This, value: number, index: number, array: Array<number>) => U | ReadonlyArray<U>, thisArg?: This) => Array<U>
+@keeptrack/plugin-api/rendering PluginLineColor.forEach :: (callbackfn: (value: number, index: number, array: Array<number>) => void, thisArg?: any) => void
+@keeptrack/plugin-api/rendering PluginLineColor.includes :: (searchElement: number, fromIndex?: number) => boolean
+@keeptrack/plugin-api/rendering PluginLineColor.indexOf :: (searchElement: number, fromIndex?: number) => number
+@keeptrack/plugin-api/rendering PluginLineColor.join :: (separator?: string) => string
+@keeptrack/plugin-api/rendering PluginLineColor.keys :: () => ArrayIterator<number>
+@keeptrack/plugin-api/rendering PluginLineColor.lastIndexOf :: (searchElement: number, fromIndex?: number) => number
+@keeptrack/plugin-api/rendering PluginLineColor.map :: <U>(callbackfn: (value: number, index: number, array: Array<number>) => U, thisArg?: any) => Array<U>
+@keeptrack/plugin-api/rendering PluginLineColor.pop :: () => number
+@keeptrack/plugin-api/rendering PluginLineColor.push :: (...items: Array<number>) => number
+@keeptrack/plugin-api/rendering PluginLineColor.reduce :: { (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: Array<number>) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: Array<number>) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: Array<number>) => U, initialValue: U): U; }
+@keeptrack/plugin-api/rendering PluginLineColor.reduceRight :: { (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: Array<number>) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: Array<number>) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: Array<number>) => U, initialValue: U): U; }
+@keeptrack/plugin-api/rendering PluginLineColor.reverse :: () => Array<number>
+@keeptrack/plugin-api/rendering PluginLineColor.shift :: () => number
+@keeptrack/plugin-api/rendering PluginLineColor.slice :: (start?: number, end?: number) => Array<number>
+@keeptrack/plugin-api/rendering PluginLineColor.some :: (predicate: (value: number, index: number, array: Array<number>) => unknown, thisArg?: any) => boolean
+@keeptrack/plugin-api/rendering PluginLineColor.sort :: (compareFn?: (a: number, b: number) => number) => import("src/plugin-api/line-types").PluginLineColor
+@keeptrack/plugin-api/rendering PluginLineColor.splice :: { (start: number, deleteCount?: number): Array<number>; (start: number, deleteCount: number, ...items: Array<number>): Array<number>; }
+@keeptrack/plugin-api/rendering PluginLineColor.toLocaleString :: { (): string; (locales: string | string[], options?: Intl.NumberFormatOptions & Intl.DateTimeFormatOptions): string; }
+@keeptrack/plugin-api/rendering PluginLineColor.toString :: () => string
+@keeptrack/plugin-api/rendering PluginLineColor.unshift :: (...items: Array<number>) => number
+@keeptrack/plugin-api/rendering PluginLineColor.values :: () => ArrayIterator<number>
+@keeptrack/plugin-api/rendering PluginLineDescription :: object type
+@keeptrack/plugin-api/rendering PluginLineDescription.detail :: string
+@keeptrack/plugin-api/rendering PluginLineDescription.kind :: string
 @keeptrack/plugin-api/rendering PluginMat4 :: type [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] | IndexedNumbers
 @keeptrack/plugin-api/rendering PluginVec3 :: type [number, number, number] | IndexedNumbers
 @keeptrack/plugin-api/rendering PluginVec4 :: type [number, number, number, number] | IndexedNumbers
-@keeptrack/plugin-api/rendering PoliticalMap :: class
-@keeptrack/plugin-api/rendering PoliticalMap.getEquirectCanvas :: () => Promise<HTMLCanvasElement | OffscreenCanvas | null>
-@keeptrack/plugin-api/rendering PoliticalMap.labelCountries :: readonly Array<PoliticalCountry>
-@keeptrack/plugin-api/rendering PoliticalMap.labelRevision :: number
-@keeptrack/plugin-api/rendering PoliticalMap.static getInstance :: () => PoliticalMap
-@keeptrack/plugin-api/rendering PoliticalMap.texture :: readonly WebGLTexture
-@keeptrack/plugin-api/rendering PoliticalMap.update :: (gl: WebGL2RenderingContext) => void
 @keeptrack/plugin-api/rendering ProfilerSnapshot :: interface
 @keeptrack/plugin-api/rendering ProfilerSnapshot.counters :: Array<StageStat>
 @keeptrack/plugin-api/rendering ProfilerSnapshot.cpu :: Array<StageStat>
@@ -5211,117 +4628,54 @@
 @keeptrack/plugin-api/rendering ReadonlyInt8Array.length :: readonly number
 @keeptrack/plugin-api/rendering ReadonlyInt8Array.slice :: (start?: number, end?: number) => Int8Array
 @keeptrack/plugin-api/rendering ReadonlyInt8Array.subarray :: (begin?: number, end?: number) => ReadonlyInt8Array
-@keeptrack/plugin-api/rendering RefToRefLine :: class
-@keeptrack/plugin-api/rendering RefToRefLine.color :: vec4
-@keeptrack/plugin-api/rendering RefToRefLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering RefToRefLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering RefToRefLine :: interface & value { new (ref1: PluginVec3, ref2: PluginVec3, color: PluginVec4): RefToRefLine; readonly prototype: RefToRefLine; }
+@keeptrack/plugin-api/rendering RefToRefLine.color :: PluginLineColor
+@keeptrack/plugin-api/rendering RefToRefLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering RefToRefLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering RefToRefLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering RefToRefLine.opacity :: number
-@keeptrack/plugin-api/rendering RefToRefLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering RefToRefLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering RefToRefLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering RefToRefLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering RefToRefLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering RefToRefLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering RefToRefLine.update :: () => void
-@keeptrack/plugin-api/rendering RefToRefLine.updateVertBuf :: (points: vec3[]) => void
 @keeptrack/plugin-api/rendering RegisteredBodyKind :: enum {Moon = 'moon', Asteroid = 'asteroid'}
 @keeptrack/plugin-api/rendering RendererService :: interface
 @keeptrack/plugin-api/rendering RendererService.dt :: readonly number
 @keeptrack/plugin-api/rendering RendererService.isCapturing :: readonly boolean
 @keeptrack/plugin-api/rendering RendererService.projectionCameraMatrix :: readonly Readonly<PluginMat4>
 @keeptrack/plugin-api/rendering RendererService.sensorPos :: readonly { readonly x: number; readonly y: number; readonly z: number; readonly lat: number; readonly lon: number; readonly gmst: number; }
-@keeptrack/plugin-api/rendering SatToRefLine :: class
-@keeptrack/plugin-api/rendering SatToRefLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering SatToRefLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering SatToRefLine :: interface & value { new (sat: Satellite, ref2: PluginVec3, color: PluginVec4): SatToRefLine; readonly prototype: SatToRefLine; }
+@keeptrack/plugin-api/rendering SatToRefLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering SatToRefLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SatToRefLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SatToRefLine.opacity :: number
-@keeptrack/plugin-api/rendering SatToRefLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering SatToRefLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering SatToRefLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering SatToRefLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering SatToRefLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SatToRefLine.referenceFrame :: "TEME" | "J2000"
+@keeptrack/plugin-api/rendering SatToRefLine.sat :: readonly Satellite
 @keeptrack/plugin-api/rendering SatToRefLine.update :: () => void
-@keeptrack/plugin-api/rendering SatToRefLine.updateVertBuf :: (points: vec3[]) => void
 @keeptrack/plugin-api/rendering SatelliteModels :: value { readonly aehf: "aehf"; readonly 'amazon-leo': "amazon-leo"; readonly debris0: "debris0"; readonly debris1: "debris1"; readonly debris2: "debris2"; readonly 'deb-panel-01': "deb-panel-01"; readonly 'deb-panel-02': "deb-panel-02"; readonly 'deb-panel-03': "deb-panel-03"; readonly 'deb-bracket-01': "deb-bracket-01"; readonly 'deb-bracket-02': "deb-bracket-02"; readonly 'deb-bracket-03': "deb-bracket-03"; readonly 'deb-skin-01': "deb-skin-01"; readonly 'deb-skin-02': "deb-skin-02"; readonly 'deb-skin-03': "deb-skin-03"; readonly 'deb-clampband-01': "deb-clampband-01"; readonly 'deb-clampband-02': "deb-clampband-02"; readonly 'deb-clampband-03': "deb-clampband-03"; readonly 'deb-mli-01': "deb-mli-01"; readonly 'deb-mli-02': "deb-mli-02"; readonly 'deb-mli-03': "deb-mli-03"; readonly 'deb-mli-04': "deb-mli-04"; readonly 'deb-strut-01': "deb-strut-01"; readonly 'deb-strut-02': "deb-strut-02"; readonly 'deb-strut-03': "deb-strut-03"; readonly 'deb-cone-01': "deb-cone-01"; readonly 'deb-cone-02': "deb-cone-02"; readonly 'deb-torus-01': "deb-torus-01"; readonly 'deb-torus-02': "deb-torus-02"; readonly 'deb-cyl-01': "deb-cyl-01"; readonly 'deb-cyl-02': "deb-cyl-02"; readonly dsp: "dsp"; readonly flock: "flock"; readonly galileo: "galileo"; readonly globalstar: "globalstar"; readonly glonass: "glonass"; readonly gps: "gps"; readonly hubble: "hubble"; readonly iridium: "iridium"; readonly iss: "iss"; readonly lemur: "lemur"; readonly misl: "misl"; readonly misl2: "misl2"; readonly misl3: "misl3"; readonly 'misl3-2': "misl3-2"; readonly 'misl3-6': "misl3-6"; readonly 'misl3-8': "misl3-8"; readonly 'misl3-10': "misl3-10"; readonly misl4: "misl4"; readonly 'misl4-2': "misl4-2"; readonly 'misl4-6': "misl4-6"; readonly 'misl4-8': "misl4-8"; readonly 'misl4-10': "misl4-10"; readonly o3b: "o3b"; readonly oneweb: "oneweb"; readonly orbcomm: "orbcomm"; readonly orion: "orion"; readonly 'rb-cyl-centaur': "rb-cyl-centaur"; readonly 'rb-cyl-china': "rb-cyl-china"; readonly 'rb-cyl-delta': "rb-cyl-delta"; readonly 'rb-cyl-electron': "rb-cyl-electron"; readonly 'rb-cyl-euro': "rb-cyl-euro"; readonly 'rb-cyl-gray-s': "rb-cyl-gray-s"; readonly 'rb-cyl-gray-m': "rb-cyl-gray-m"; readonly 'rb-cyl-gray-l': "rb-cyl-gray-l"; readonly 'rb-cyl-kerolox': "rb-cyl-kerolox"; readonly 'rb-cyl-proton': "rb-cyl-proton"; readonly 'rb-cyl-soviet': "rb-cyl-soviet"; readonly 'rb-cyl-soviet-b': "rb-cyl-soviet-b"; readonly 'rb-cyl2n-legacy': "rb-cyl2n-legacy"; readonly 'rb-cylcone-soviet': "rb-cylcone-soviet"; readonly 'rb-sphercone-kick': "rb-sphercone-kick"; readonly 'rb-stepcyl-soviet': "rb-stepcyl-soviet"; readonly 'rb-trunccone-gray': "rb-trunccone-gray"; readonly rv: "rv"; readonly 's0.5u': "s0.5u"; readonly s1u: "s1u"; readonly 's1u-b': "s1u-b"; readonly 's1.5u': "s1.5u"; readonly s2u: "s2u"; readonly s3u: "s3u"; readonly 's3u-b': "s3u-b"; readonly 's3u-w': "s3u-w"; readonly s4u: "s4u"; readonly s6u: "s6u"; readonly 's6u-b': "s6u-b"; readonly 's6u-w': "s6u-w"; readonly s8u: "s8u"; readonly s12u: "s12u"; readonly 's12u-w': "s12u-w"; readonly s16u: "s16u"; readonly 's16u-b': "s16u-b"; readonly 'gen-box-s': "gen-box-s"; readonly 'gen-box-m': "gen-box-m"; readonly 'gen-box-l': "gen-box-l"; readonly 'gen-box-xl': "gen-box-xl"; readonly 'gen-box-xl-b': "gen-box-xl-b"; readonly 'gen-box-dish': "gen-box-dish"; readonly 'gen-box-solar': "gen-box-solar"; readonly 'gen-trap-geo': "gen-trap-geo"; readonly 'gen-cyl': "gen-cyl"; readonly 'gen-cyl-dish': "gen-cyl-dish"; readonly 'gen-cyl-pan': "gen-cyl-pan"; readonly 'gen-poly': "gen-poly"; readonly 'gen-hex-pan': "gen-hex-pan"; readonly 'gen-sphere': "gen-sphere"; readonly sat2: "sat2"; readonly 'saturn-iv-b': "saturn-iv-b"; readonly sbirs: "sbirs"; readonly ses: "ses"; readonly spacebee1gen: "spacebee1gen"; readonly spacebee2gen: "spacebee2gen"; readonly spacebee3gen: "spacebee3gen"; readonly starlink: "starlink"; readonly 'starlink-v2mini': "starlink-v2mini"; readonly sateliotsat: "sateliotsat"; readonly sateliotsat2: "sateliotsat2"; readonly tiangong: "tiangong"; readonly issmodel: "issmodel"; readonly jwst: "jwst"; readonly voyager: "voyager"; readonly lucy: "lucy"; readonly 'parker-solar-probe': "parker-solar-probe"; readonly pioneer: "pioneer"; readonly 'new-horizons': "new-horizons"; }
-@keeptrack/plugin-api/rendering SceneryTargetHook :: interface
-@keeptrack/plugin-api/rendering SceneryTargetHook.bind :: (gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation | null>, ctx: SceneryResolveContext) => void
-@keeptrack/plugin-api/rendering SceneryTargetHook.getSettings :: () => SceneryTargetSettings
-@keeptrack/plugin-api/rendering SceneryTargetHook.isEnabled :: () => boolean
-@keeptrack/plugin-api/rendering SceneryTargetHook.resolveSource :: string
-@keeptrack/plugin-api/rendering SceneryTargetHook.uniformNames :: Array<string>
-@keeptrack/plugin-api/rendering SceneryTargetSettings :: interface
-@keeptrack/plugin-api/rendering SceneryTargetSettings.bloomIntensity :: number
-@keeptrack/plugin-api/rendering SceneryTargetSettings.bloomRadius :: number
-@keeptrack/plugin-api/rendering SceneryTargetSettings.bloomThreshold :: number
-@keeptrack/plugin-api/rendering SceneryTargetSettings.gamma :: number
-@keeptrack/plugin-api/rendering SceneryTargetSettings.sunBoost :: number
-@keeptrack/plugin-api/rendering SensorToMoonLine :: class
-@keeptrack/plugin-api/rendering SensorToMoonLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering SensorToMoonLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering SensorToMoonLine :: object type & value (abstract new (...args: never[]) => SensorToMoonLine) & { readonly prototype: SensorToMoonLine; }
+@keeptrack/plugin-api/rendering SensorToMoonLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering SensorToMoonLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToMoonLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToMoonLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToMoonLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering SensorToMoonLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering SensorToMoonLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering SensorToMoonLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering SensorToMoonLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToMoonLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SensorToMoonLine.update :: () => void
-@keeptrack/plugin-api/rendering SensorToMoonLine.updateVertBuf :: (points: vec3[]) => void
-@keeptrack/plugin-api/rendering SensorToSatLine :: class
-@keeptrack/plugin-api/rendering SensorToSatLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering SensorToSatLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering SensorToSatLine :: interface & value (abstract new (...args: never[]) => SensorToSatLine) & { readonly prototype: SensorToSatLine; }
+@keeptrack/plugin-api/rendering SensorToSatLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering SensorToSatLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToSatLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToSatLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToSatLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering SensorToSatLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering SensorToSatLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering SensorToSatLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering SensorToSatLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToSatLine.referenceFrame :: "TEME" | "J2000"
-@keeptrack/plugin-api/rendering SensorToSatLine.sat :: Satellite | OemObject
-@keeptrack/plugin-api/rendering SensorToSatLine.sensor :: DetailedSensor
+@keeptrack/plugin-api/rendering SensorToSatLine.sat :: readonly Satellite
+@keeptrack/plugin-api/rendering SensorToSatLine.sensor :: readonly DetailedSensor
 @keeptrack/plugin-api/rendering SensorToSatLine.setDrawFovOnly :: (drawFovOnly: boolean) => void
 @keeptrack/plugin-api/rendering SensorToSatLine.setDrawSelectedOnly :: (drawSelectedOnly: boolean) => void
 @keeptrack/plugin-api/rendering SensorToSatLine.update :: () => void
-@keeptrack/plugin-api/rendering SensorToSatLine.updateVertBuf :: (points: vec3[]) => void
-@keeptrack/plugin-api/rendering SensorToSunLine :: class
-@keeptrack/plugin-api/rendering SensorToSunLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
-@keeptrack/plugin-api/rendering SensorToSunLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering SensorToSunLine :: object type & value (abstract new (...args: never[]) => SensorToSunLine) & { readonly prototype: SensorToSunLine; }
+@keeptrack/plugin-api/rendering SensorToSunLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering SensorToSunLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SensorToSunLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SensorToSunLine.opacity :: number
-@keeptrack/plugin-api/rendering SensorToSunLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering SensorToSunLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering SensorToSunLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering SensorToSunLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering SensorToSunLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SensorToSunLine.referenceFrame :: "TEME" | "J2000"
 @keeptrack/plugin-api/rendering SensorToSunLine.update :: () => void
-@keeptrack/plugin-api/rendering SensorToSunLine.updateVertBuf :: (points: vec3[]) => void
-@keeptrack/plugin-api/rendering ShaderMaterial :: class
-@keeptrack/plugin-api/rendering ShaderMaterial.alphaMap :: WebGLTexture
-@keeptrack/plugin-api/rendering ShaderMaterial.ambient :: vec3
-@keeptrack/plugin-api/rendering ShaderMaterial.diffuse :: vec3
-@keeptrack/plugin-api/rendering ShaderMaterial.fragmentShader :: string
-@keeptrack/plugin-api/rendering ShaderMaterial.gl :: WebGL2RenderingContext
-@keeptrack/plugin-api/rendering ShaderMaterial.glslVersion :: GLSLVersion
-@keeptrack/plugin-api/rendering ShaderMaterial.id :: number
-@keeptrack/plugin-api/rendering ShaderMaterial.initFlatTexture :: (texture: WebGLTexture) => void
-@keeptrack/plugin-api/rendering ShaderMaterial.map :: WebGLTexture
-@keeptrack/plugin-api/rendering ShaderMaterial.specular :: vec3
-@keeptrack/plugin-api/rendering ShaderMaterial.specularExponent :: number
-@keeptrack/plugin-api/rendering ShaderMaterial.static id :: number
-@keeptrack/plugin-api/rendering ShaderMaterial.type :: string
-@keeptrack/plugin-api/rendering ShaderMaterial.uniforms :: Record<string, WebGLUniformLocation>
-@keeptrack/plugin-api/rendering ShaderMaterial.uuid :: string
-@keeptrack/plugin-api/rendering ShaderMaterial.vertexShader :: string
 @keeptrack/plugin-api/rendering SoundService :: interface
 @keeptrack/plugin-api/rendering SoundService.play :: (soundName: SoundNames) => void
 @keeptrack/plugin-api/rendering SoundService.toggleMute :: () => boolean
@@ -5333,24 +4687,22 @@
 @keeptrack/plugin-api/rendering StageStat.min :: number
 @keeptrack/plugin-api/rendering StageStat.p95 :: number
 @keeptrack/plugin-api/rendering StageStat.samples :: number
-@keeptrack/plugin-api/rendering SurfaceLine :: class
-@keeptrack/plugin-api/rendering SurfaceLine.draw :: (gl: WebGL2RenderingContext, lineManager: LineDrawContext) => void
+@keeptrack/plugin-api/rendering SurfaceFill :: interface
+@keeptrack/plugin-api/rendering SurfaceFill.alphaScale :: number
+@keeptrack/plugin-api/rendering SurfaceFill.center :: SurfacePoint
+@keeptrack/plugin-api/rendering SurfaceLine :: interface & value { new (strips: SurfacePoint[][], color: PluginLineColor, dashed: boolean, fill?: SurfaceFill): SurfaceLine; readonly prototype: SurfaceLine; toEcef(p: SurfacePoint, liftKm?: number): [number, number, number]; }
 @keeptrack/plugin-api/rendering SurfaceLine.fillVertexCount :: readonly number
-@keeptrack/plugin-api/rendering SurfaceLine.getDescription :: () => LineDescription
+@keeptrack/plugin-api/rendering SurfaceLine.getDescription :: () => LineHandleDescription
 @keeptrack/plugin-api/rendering SurfaceLine.isCameraAnchored :: boolean
 @keeptrack/plugin-api/rendering SurfaceLine.isGarbage :: boolean
 @keeptrack/plugin-api/rendering SurfaceLine.opacity :: number
-@keeptrack/plugin-api/rendering SurfaceLine.protected color_ :: vec4
-@keeptrack/plugin-api/rendering SurfaceLine.protected getDrawColor_ :: () => vec4
-@keeptrack/plugin-api/rendering SurfaceLine.protected isDraw_ :: boolean
-@keeptrack/plugin-api/rendering SurfaceLine.protected validateColor :: (color: vec4) => void
-@keeptrack/plugin-api/rendering SurfaceLine.protected vertBuf_ :: readonly WebGLBuffer
 @keeptrack/plugin-api/rendering SurfaceLine.referenceFrame :: "TEME" | "J2000"
-@keeptrack/plugin-api/rendering SurfaceLine.setColor :: (color: vec4) => void
+@keeptrack/plugin-api/rendering SurfaceLine.setColor :: (color: PluginLineColor) => void
 @keeptrack/plugin-api/rendering SurfaceLine.setStrips :: (strips: SurfacePoint[][], dashed: boolean, fill?: SurfaceFill) => void
-@keeptrack/plugin-api/rendering SurfaceLine.static toEcef :: (p: SurfacePoint, liftKm?: number) => [number, number, number]
 @keeptrack/plugin-api/rendering SurfaceLine.update :: () => void
-@keeptrack/plugin-api/rendering SurfaceLine.updateVertBuf :: (points: vec3[]) => void
+@keeptrack/plugin-api/rendering SurfacePoint :: interface
+@keeptrack/plugin-api/rendering SurfacePoint.lat :: number
+@keeptrack/plugin-api/rendering SurfacePoint.lon :: number
 @keeptrack/plugin-api/rendering SwathParams :: interface
 @keeptrack/plugin-api/rendering SwathParams.fovDeg :: number
 @keeptrack/plugin-api/rendering SwathParams.isDaylightOnly :: boolean
@@ -5391,15 +4743,6 @@
 @keeptrack/plugin-api/rendering ViewportPaneView.isVisible :: readonly boolean
 @keeptrack/plugin-api/rendering ViewportPaneView.rect :: readonly Readonly<CameraViewportRect>
 @keeptrack/plugin-api/rendering WGS84_GLSL :: value "\n const float WGS84_A = 6378.137;\n const float WGS84_B = 6356.7523142;\n const float WGS84_E2 = 0.00669437999014;\n const float WGS84_EP2 = 0.00673949674228;\n\n float geodeticLatitude(vec3 ecef) {\n float p = length(ecef.xy);\n float theta = atan(ecef.z * WGS84_A, p * WGS84_B);\n float sinTheta = sin(theta);\n float cosTheta = cos(theta);\n float num = ecef.z + WGS84_EP2 * WGS84_B * sinTheta * sinTheta * sinTheta;\n float den = p - WGS84_E2 * WGS84_A * cosTheta * cosTheta * cosTheta;\n return atan(num, den);\n }\n "
-@keeptrack/plugin-api/rendering WebGlProgramHelper :: class
-@keeptrack/plugin-api/rendering WebGlProgramHelper.createProgram :: (gl: WebGL2RenderingContext, vertShader: WebGLShader, fragShader: WebGLShader, attribs?: Record<string, BufferAttribute> | undefined, uniforms?: Record<string, WebGLUniformLocation | null> | undefined) => WebGLProgram
-@keeptrack/plugin-api/rendering WebGlProgramHelper.fragmentShader :: WebGLShader
-@keeptrack/plugin-api/rendering WebGlProgramHelper.fragmentShaderCode :: string
-@keeptrack/plugin-api/rendering WebGlProgramHelper.name :: string
-@keeptrack/plugin-api/rendering WebGlProgramHelper.program :: WebGLProgram
-@keeptrack/plugin-api/rendering WebGlProgramHelper.use :: () => void
-@keeptrack/plugin-api/rendering WebGlProgramHelper.vertexShader :: WebGLShader
-@keeptrack/plugin-api/rendering WebGlProgramHelper.vertexShaderCode :: string
 @keeptrack/plugin-api/rendering addonColorSchemes :: value Array<typeof ObjectTypeColorScheme | typeof CelestrakColorScheme | typeof CountryColorScheme | typeof ReentryRiskColorScheme | typeof RcsColorScheme | typeof MissionColorScheme | typeof ConfidenceColorScheme | typeof OrbitalPlaneDensityColorScheme | typeof SpatialDensityColorScheme | typeof SunlightColorScheme | typeof GpAgeColorScheme | typeof SourceColorScheme | typeof VelocityColorScheme | typeof StarlinkColorScheme | typeof SmallSatColorScheme | typeof VisualMagnitudeColorScheme>
 @keeptrack/plugin-api/rendering allPlanetMoons :: value () => readonly SolarBody[]
 @keeptrack/plugin-api/rendering cloudEvolutionPhase :: value (tDays: number) => [number, number, number, number]
@@ -5410,15 +4753,12 @@
 @keeptrack/plugin-api/rendering getTopChromeBottom :: value () => number
 @keeptrack/plugin-api/rendering isBodyRegistered :: value (body: SolarBody) => boolean
 @keeptrack/plugin-api/rendering isInPlanetSystem :: value (centerBody: SolarBody, planet: SolarBody) => boolean
-@keeptrack/plugin-api/rendering mat4 :: type | [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] | IndexedCollection & namespace
 @keeptrack/plugin-api/rendering paintedCloudOpacity :: value (density: number) => number
 @keeptrack/plugin-api/rendering parentPlanetOf :: value (body: SolarBody) => SolarBody | null
 @keeptrack/plugin-api/rendering registerBodyProvider :: value (kind: RegisteredBodyKind, ids: readonly SolarBody[], build: BodyProviderBuild) => Disposable
-@keeptrack/plugin-api/rendering registerDotsShaderProvider :: value (provider: IDotsShaderProvider) => Disposable
 @keeptrack/plugin-api/rendering registerDustField :: value (field: SolarSystemDustField) => Disposable
 @keeptrack/plugin-api/rendering registerPlanetSystem :: value (parent: SolarBody, moons: readonly SolarBody[]) => Disposable
 @keeptrack/plugin-api/rendering ricSigmasFromCovarianceMatrix :: value (elements: number[][]) => RicSigmas
-@keeptrack/plugin-api/rendering vec3 :: type [number, number, number] | IndexedCollection & namespace
 @keeptrack/plugin-api/storage AccountKvEntry :: interface
 @keeptrack/plugin-api/storage AccountKvEntry.t :: number
 @keeptrack/plugin-api/storage AccountKvEntry.v :: string
@@ -5426,23 +4766,18 @@
 @keeptrack/plugin-api/storage AccountSyncProvider.dispose :: () => Promise<void>
 @keeptrack/plugin-api/storage AccountSyncProvider.pull :: () => Promise<Map<StorageKey, AccountKvEntry>>
 @keeptrack/plugin-api/storage AccountSyncProvider.push :: (entries: Map<StorageKey, AccountKvEntry>) => Promise<void>
-@keeptrack/plugin-api/storage PersistenceManager :: class
-@keeptrack/plugin-api/storage PersistenceManager.attachAccountSyncProvider :: (provider: AccountSyncProvider) => Promise<StorageKey[]>
-@keeptrack/plugin-api/storage PersistenceManager.checkIfEnabled :: (key: string, fallback: boolean | undefined) => boolean | undefined
-@keeptrack/plugin-api/storage PersistenceManager.clear :: () => void
-@keeptrack/plugin-api/storage PersistenceManager.detachAccountSyncProvider :: (options?: { flushPending?: boolean; }) => Promise<void>
-@keeptrack/plugin-api/storage PersistenceManager.getItem :: (key: string) => string | null
-@keeptrack/plugin-api/storage PersistenceManager.getSyncTimestamp :: (key: StorageKey) => number
-@keeptrack/plugin-api/storage PersistenceManager.hasAccountSyncProvider :: () => boolean
-@keeptrack/plugin-api/storage PersistenceManager.initialize :: () => Promise<void>
-@keeptrack/plugin-api/storage PersistenceManager.removeItem :: (key: string) => void
-@keeptrack/plugin-api/storage PersistenceManager.saveItem :: (key: string, value: string) => void
-@keeptrack/plugin-api/storage PersistenceManager.static getInstance :: () => PersistenceManager
-@keeptrack/plugin-api/storage PersistenceManager.static resetInstance :: () => void
-@keeptrack/plugin-api/storage PersistenceManager.storage :: readonly Storage
-@keeptrack/plugin-api/storage PersistenceManager.syncAccountNow :: () => Promise<StorageKey[] | null>
-@keeptrack/plugin-api/storage PersistenceManager.validateStorage :: () => void
-@keeptrack/plugin-api/storage PersistenceManager.verifyStorage :: () => void
+@keeptrack/plugin-api/storage PersistenceManager :: value Readonly<{ getInstance(): PersistenceManagerView; }>
+@keeptrack/plugin-api/storage PersistenceManagerView :: object type
+@keeptrack/plugin-api/storage PersistenceManagerView.checkIfEnabled :: (key: string, fallback: boolean | undefined) => boolean | undefined
+@keeptrack/plugin-api/storage PersistenceManagerView.getItem :: (key: string) => string | null
+@keeptrack/plugin-api/storage PersistenceManagerView.getSyncTimestamp :: (key: StorageKey) => number
+@keeptrack/plugin-api/storage PersistenceManagerView.hasAccountSyncProvider :: () => boolean
+@keeptrack/plugin-api/storage PersistenceManagerView.removeItem :: (key: string) => void
+@keeptrack/plugin-api/storage PersistenceManagerView.saveItem :: (key: string, value: string) => void
+@keeptrack/plugin-api/storage PersistenceManagerView.storage :: readonly Storage
+@keeptrack/plugin-api/storage PersistenceManagerView.syncAccountNow :: () => Promise<StorageKey[] | null>
+@keeptrack/plugin-api/storage PersistenceManagerView.validateStorage :: () => void
+@keeptrack/plugin-api/storage PersistenceManagerView.verifyStorage :: () => void
 @keeptrack/plugin-api/storage StorageKey :: enum {CURRENT_SENSOR = 'v2-keepTrack-currentSensor', WATCHLIST_LIST = 'v2-keepTrack-watchlistList', SATELLITE_LISTS = 'v2-keepTrack-satelliteLists', SETTINGS_DOT_COLORS = 'v2-keepTrack-settings-dotColors', IS_ADVICE_ENABLED = 'v2-isAdviceEnabled', LAST_MAP = 'v2-keepTrack-earthTexture', EARTH_PRESET = 'v2-keepTrack-earthPreset', COLOR_SCHEME = 'v2-keepTrack-colorScheme', SETTINGS_DRAW_CAMERA_WIDGET = 'v2-keepTrack-settings-drawCameraWidget', SETTINGS_DRAW_ORBITS = 'v2-keepTrack-settings-drawOrbits', SETTINGS_DRAW_ECF = 'v2-keepTrack-settings-drawECF', SETTINGS_ECF_ORBIT_COUNT = 'v2-keepTrack-settings-ecfOrbitCount', SETTINGS_SHOW_INFO_ON_HOVER = 'v2-keepTrack-settings-showInfoOnHover', SETTINGS_COMPENSATE_EARTH_ROTATION = 'v2-keepTrack-settings-compensateEarthRotation', SETTINGS_SHOW_NEXT_PASS = 'v2-keepTrack-settings-showNextPass', SETTINGS_DRAW_IN_COVERAGE_LINES = 'v2-keepTrack-settings-drawInCoverageLines', SETTINGS_THEME = 'v2-keepTrack-settings-theme', SETTINGS_DRAW_BLACK_EARTH = 'v2-keepTrack-settings-drawBlackEarth', SETTINGS_DRAW_ATMOSPHERE = 'v2-keepTrack-settings-drawAtmosphere', SETTINGS_DRAW_MILKY_WAY = 'v2-keepTrack-settings-drawMilkyWay', SETTINGS_DRAW_ASTEROID_BELT = 'v2-keepTrack-settings-drawAsteroidBelt', SETTINGS_GRAY_SKYBOX = 'v2-keepTrack-settings-graySkybox', SETTINGS_ECI_ON_HOVER = 'v2-keepTrack-settings-eciOnHover', SETTINGS_HIDE_OTHER_SATS = 'v2-keepTrack-settings-hideOtherSats', SETTINGS_DEMO_MODE = 'v2-keepTrack-settings-demoMode', SETTINGS_SAT_LABEL_MODE = 'v2-keepTrack-settings-satLabelMode', SETTINGS_SAT_LABEL_MODE_V2 = 'v2-keepTrack-settings-satLabelModeV2', SETTINGS_SHOW_SENSOR_LABELS = 'v2-keepTrack-settings-showSensorLabels', SETTINGS_SHOW_OBJECT_LABELS = 'v2-keepTrack-settings-showObjectLabels', SETTINGS_FREEZE_PROP_RATE_ON_DRAG = 'v2-keepTrack-settings-freezePropRateOnDrag', SETTINGS_DISABLE_TIME_MACHINE_TOASTS = 'v2-keepTrack-settings-disableTimeMachineToasts', SETTINGS_DISABLE_TOASTS = 'v2-keepTrack-settings-disableToasts', SETTINGS_FOCUS_ON_SAT_WHEN_SELECTED = 'v2-keepTrack-settings-focusOnSatWhenSelected', SETTINGS_SEARCH_LIMIT = 'v2-keepTrack-settings-searchLimit', SETTINGS_SHOW_DECAYED_IN_SEARCH = 'v2-keepTrack-settings-showDecayedInSearch', SETTINGS_MINIMUM_SEARCH_CHARACTERS = 'v2-keepTrack-settings-minimumSearchCharacters', SETTINGS_SHOW_VIMPEL_IN_SEARCH = 'v2-keepTrack-settings-showVimpelInSearch', SETTINGS_SEARCHABLE_FIELDS = 'v2-keepTrack-settings-searchableFields', SETTINGS_SEARCHABLE_TYPES = 'v2-keepTrack-settings-searchableTypes', SETTINGS_DRAW_TRAILING_ORBITS = 'v2-keepTrack-settings-drawTrailingOrbits', SETTINGS_DRAW_AURORA = 'v2-keepTrack-settings-drawAurora', SETTINGS_DRAW_GRATICULE = 'v2-keepTrack-settings-drawGraticule', SETTINGS_DRAW_NIGHT_AS_DAY = 'v2-keepTrack-settings-drawNightAsDay', SETTINGS_DRAW_FLAT_MAP_TERMINATOR = 'v2-keepTrack-settings-drawFlatMapTerminator', SETTINGS_DRAW_SUN = 'v2-keepTrack-settings-drawSun', SETTINGS_DRAW_ORBIT_ECLIPSE = 'v2-keepTrack-settings-drawOrbitEclipse', SETTINGS_DRAW_SWATH_FIELD_OF_REGARD = 'v2-keepTrack-settings-drawSwathFieldOfRegard', SETTINGS_HQ_GRAPHICS = 'v2-keepTrack-settings-hqGraphics', SETTINGS_DRAW_FLAG_DECALS = 'v2-keepTrack-settings-drawFlagDecals', SETTINGS_FLAG_DECAL_SCALE = 'v2-keepTrack-settings-flagDecalScale', SETTINGS_SHOW_EPOCH_AGE = 'v2-keepTrack-settings-showEpochAge', SETTINGS_CONFIDENCE_LEVELS = 'v2-keepTrack-settings-confidenceLevels', SETTINGS_DRAW_COVARIANCE_ELLIPSOID = 'v2-keepTrack-settings-drawCovarianceEllipsoid', SETTINGS_COVARIANCE_CONFIDENCE_LEVEL = 'v2-keepTrack-settings-covarianceConfidenceLevel', GRAPHICS_SETTINGS_QUALITY_LEVEL = 'v2-keepTrack-graphicsSettings-qualityLevel', GRAPHICS_SETTINGS_GODRAYS_SAMPLES = 'v2-keepTrack-graphicsSettings-godraysSamples', GRAPHICS_SETTINGS_GODRAYS_DECAY = 'v2-keepTrack-graphicsSettings-godraysDecay', GRAPHICS_SETTINGS_GODRAYS_EXPOSURE = 'v2-keepTrack-graphicsSettings-godraysExposure', GRAPHICS_SETTINGS_GODRAYS_DENSITY = 'v2-keepTrack-graphicsSettings-godraysDensity', GRAPHICS_SETTINGS_GODRAYS_WEIGHT = 'v2-keepTrack-graphicsSettings-godraysWeight', GRAPHICS_SETTINGS_GODRAYS_ILLUMINATION_DECAY = 'v2-keepTrack-graphicsSettings-godraysIlluminationDecay', GRAPHICS_SETTINGS_EARTH_DAY_RESOLUTION = 'v2-keepTrack-graphicsSettings-earthDayResolution', GRAPHICS_SETTINGS_EARTH_NIGHT_RESOLUTION = 'v2-keepTrack-graphicsSettings-earthNightResolution', STALE_GP_THRESHOLD_HOURS = 'v2-keepTrack-staleGpThresholdHours', GRAPHICS_SETTINGS_TERRAIN_RELIEF_EXAGGERATION = 'v2-keepTrack-graphicsSettings-terrainReliefExaggeration', FILTER_SETTINGS_OPERATIONAL_PAYLOADS = 'v2-filter-settings-operational-payloads', FILTER_SETTINGS_NON_OPERATIONAL_PAYLOADS = 'v2-filter-settings-non-operational-payloads', FILTER_SETTINGS_ROCKET_BODIES = 'v2-filter-settings-rocket-bodies', FILTER_SETTINGS_DEBRIS = 'v2-filter-settings-debris', FILTER_SETTINGS_UNKNOWN_TYPE = 'v2-filter-settings-unknown-type', FILTER_SETTINGS_VLEO = 'v2-filter-settings-vleo', FILTER_SETTINGS_LEO = 'v2-filter-settings-leo', FILTER_SETTINGS_HEO = 'v2-filter-settings-heo', FILTER_SETTINGS_MEO = 'v2-filter-settings-meo', FILTER_SETTINGS_GEO = 'v2-filter-settings-geo', FILTER_SETTINGS_X_GEO = 'v2-filter-settings-x-geo', FILTER_SETTINGS_VIMPEL = 'v2-filter-settings-vimpel', FILTER_SETTINGS_CELESTRAK = 'v2-filter-settings-celestrak', FILTER_SETTINGS_CELESTRAK_SUP = 'v2-filter-settings-celestrak-sup', FILTER_SETTINGS_SATNOGS = 'v2-filter-settings-satnogs', FILTER_SETTINGS_NOTIONAL = 'v2-filter-settings-notional', FILTER_SETTINGS_UNITED_STATES = 'v2-filter-settings-united-states', FILTER_SETTINGS_UNITED_KINGDOM = 'v2-filter-settings-united-kingdom', FILTER_SETTINGS_FRANCE = 'v2-filter-settings-france', FILTER_SETTINGS_GERMANY = 'v2-filter-settings-germany', FILTER_SETTINGS_JAPAN = 'v2-filter-settings-japan', FILTER_SETTINGS_CHINA = 'v2-filter-settings-china', FILTER_SETTINGS_INDIA = 'v2-filter-settings-india', FILTER_SETTINGS_RUSSIA = 'v2-filter-settings-russia', FILTER_SETTINGS_USSR = 'v2-filter-settings-ussr', FILTER_SETTINGS_SOUTH_KOREA = 'v2-filter-settings-south-korea', FILTER_SETTINGS_AUSTRALIA = 'v2-filter-settings-australia', FILTER_SETTINGS_OTHER_COUNTRIES = 'v2-filter-settings-other-countries', FILTER_SETTINGS_STARLINK = 'v2-filter-settings-starlink', FILTER_SETTINGS_GROUND_SENSORS = 'v2-filter-settings-ground-sensors', FILTER_SETTINGS_LAUNCH_FACILITIES = 'v2-filter-settings-launch-facilities', SENSOR_TIMELINE_ENABLED_SENSORS = 'v2-sensor-timeline-enabled-sensors', SYMBOLOGY_CONFIG = 'v2-symbology-config', SYMBOLOGY_ENABLED = 'v2-symbology-enabled', COMMAND_PALETTE_RECENT = 'v2-command-palette-recent', NEIGHBORHOOD_WATCH_LIST = 'v2-keepTrack-neighborhoodWatchList', FIND_SAT_PRO_SAVED_SEARCHES = 'v2-find-sat-pro-saved-searches', DOPS_TERRAIN_STORE = 'v2-keepTrack-dopsTerrainStore', FAVORITES_LIST = 'v2-keepTrack-favoritesList', OBSERVATION_STATIONS = 'v2-keepTrack-observationStations', LAST_CONSTELLATION = 'v2-keepTrack-lastConstellation', DRAWER_GROUP_STATES = 'v2-keepTrack-drawerGroupStates', DRAWER_RECENT_PLUGINS = 'v2-keepTrack-drawerRecentPlugins', DRAWER_RAIL_MODE = 'v2-keepTrack-drawerRailMode', STATUS_BAR_VISIBLE = 'v2-keepTrack-statusBarVisible', STATUS_BAR_HIDDEN_ITEMS = 'v2-keepTrack-statusBarHiddenItems', SAVED_LAYOUTS = 'v2-keepTrack-savedLayouts', ACTIVE_LAYOUT = 'v2-keepTrack-activeLayout', VERSION = 'v2-version', DOPPLER_REF_FREQUENCY = 'v2-keepTrack-dopplerRefFrequency', COLOR_SCHEME_OVERRIDES = 'v2-keepTrack-colorSchemeOverrides', LEGEND_HIDDEN_FLAGS = 'v2-keepTrack-legendHiddenFlags', ACHIEVEMENT_COUNTERS = 'v2-keepTrack-achievementCounters', ACHIEVEMENT_WORKFLOW_PROGRESS = 'v2-keepTrack-achievementWorkflowProgress', ACHIEVEMENT_TOAST_STYLE = 'v2-keepTrack-achievementToastStyle', DISPLAY_TIME_ZONE = 'v2-keepTrack-displayTimeZone', BEST_PASS_SETTINGS = 'v2-keepTrack-bestPassSettings', SPONSOR_AD_DISMISSED_UNTIL = 'v2-keepTrack-sponsorAdDismissedUntil', BOTTOM_BANNER_AD_DISMISSED_UNTIL = 'v2-keepTrack-bottomBannerAdDismissedUntil', STEREO_MAP_SETTINGS = 'v2-keepTrack-stereoMapSettings', AURORA_AUTO_REFRESH = 'v2-keepTrack-auroraAutoRefresh', AURORA_AUTO_HIGH_ACCURACY = 'v2-keepTrack-auroraAutoHighAccuracy', SCENARIO_LIBRARY = 'v2-keepTrack-scenarioLibrary', SHORTCUT_OVERRIDES = 'v2-keepTrack-shortcutOverrides', STARS_SETTINGS = 'v2-keepTrack-starsSettings', SEISMIC_ACTIVITY_SETTINGS = 'v2-keepTrack-seismicActivitySettings', USER_LAST_SYNCED = 'v2-keepTrack-userLastSynced', PROXIMITY_OPS_SETTINGS = 'v2-keepTrack-proximityOpsSettings', BREAKUP_SETTINGS = 'v2-keepTrack-breakupSettings', SATELLITE_SWATH_SETTINGS = 'v2-keepTrack-satelliteSwathSettings', REPORTS_SETTINGS = 'v2-keepTrack-reportsSettings', CALCULATOR_SETTINGS = 'v2-keepTrack-calculatorSettings', MULTI_VIEW_SETTINGS = 'v2-keepTrack-multiViewSettings', ONBOARDING_STATE = 'v2-keepTrack-onboardingState', ACCESS_TIMELINE_ENABLED_SENSORS = 'v2-keepTrack-accessTimelineEnabledSensors', PLUGIN_ENABLE_OVERRIDES = 'v2-keepTrack-pluginEnableOverrides', CUSTOM_SENSORS = 'v2-keepTrack-customSensors', CUSTOM_SITE_REGISTRY = 'v2-keepTrack-customSiteRegistry', START_POINT = 'v2-keepTrack-startPoint', FPS_VIEW_HINT_SEEN = 'v2-keepTrack-fpsViewHintSeen', PLUGIN_STORAGE = 'v2-keepTrack-pluginStorage', SYNC_META = 'v2-keepTrack-syncMeta'}
 @keeptrack/plugin-api/storage registerAccountMergeHook :: value (key: StorageKey, merge: AccountMergeFn) => Disposable
 @keeptrack/plugin-api/testing BuiltInPluginClass :: object type

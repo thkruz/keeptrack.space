@@ -4552,6 +4552,7 @@
 @keeptrack/plugin-api/rendering registerPlanetSystem :: value (parent: SolarBody, moons: readonly SolarBody[]) => Disposable
 @keeptrack/plugin-api/rendering ricSigmasFromCovarianceMatrix :: value (elements: number[][]) => RicSigmas
 @keeptrack/plugin-api/storage AccountKvEntry :: interface
+@keeptrack/plugin-api/storage AccountKvEntry.seeded :: boolean
 @keeptrack/plugin-api/storage AccountKvEntry.t :: number
 @keeptrack/plugin-api/storage AccountKvEntry.v :: string
 @keeptrack/plugin-api/storage AccountSyncProvider :: interface

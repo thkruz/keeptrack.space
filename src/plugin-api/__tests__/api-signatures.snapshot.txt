@@ -2328,6 +2328,10 @@
 @keeptrack/plugin-api SideTooltipRects.tip :: { width: number; height: number; }
 @keeptrack/plugin-api SideTooltipRects.viewport :: { width: number; height: number; }
 @keeptrack/plugin-api SimulationCleaners :: value Readonly<Pick<typeof HostSimulationCleaners, "register" | "has" | "labelOf" | "getActive" | "totalCount">>
+@keeptrack/plugin-api SimulationClearCount :: interface
+@keeptrack/plugin-api SimulationClearCount.count :: readonly number
+@keeptrack/plugin-api SimulationClearCount.id :: readonly string
+@keeptrack/plugin-api SimulationClearCount.label :: readonly string
 @keeptrack/plugin-api SolarBody :: enum {Sun = 'Sun', Mercury = 'Mercury', Venus = 'Venus', Earth = 'Earth', Moon = 'Moon', Mars = 'Mars', Phobos = 'Phobos', Deimos = 'Deimos', Jupiter = 'Jupiter', Saturn = 'Saturn', Uranus = 'Uranus', Neptune = 'Neptune', Pluto = 'Pluto', Makemake = 'Makemake', Eris = 'Eris', Haumea = 'Haumea', Ceres = 'Ceres', Sedna = 'Sedna', Quaoar = 'Quaoar', Orcus = 'Orcus', Gonggong = 'Gonggong', Charon = 'Charon', Vesta = 'Vesta', Pallas = 'Pallas', Juno = 'Juno', Hygiea = 'Hygiea', Io = 'Io', Europa = 'Europa', Ganymede = 'Ganymede', Callisto = 'Callisto', Mimas = 'Mimas', Enceladus = 'Enceladus', Tethys = 'Tethys', Dione = 'Dione', Rhea = 'Rhea', Titan = 'Titan', Iapetus = 'Iapetus', Miranda = 'Miranda', Ariel = 'Ariel', Umbriel = 'Umbriel', Titania = 'Titania', Oberon = 'Oberon', Triton = 'Triton'}
 @keeptrack/plugin-api SoundNames :: enum {BEEP = 'beep', WHOOSH = 'whoosh', ERROR = 'error', CLICK = 'click', CHATTER = 'chatter', TOGGLE_ON = 'toggleOn', TOGGLE_OFF = 'toggleOff', LIFT_OFF = 'liftoff', BUTTON_CLICK = 'button', WARNING = 'standby', MENU_BUTTON = 'menuButton', LOADING = 'loading', EXPORT = 'export'}
 @keeptrack/plugin-api StarsCapability :: interface
@@ -2603,10 +2607,13 @@
 @keeptrack/plugin-api brandedCanvasDataUrl :: value (source: HTMLCanvasElement, type?: string) => string
 @keeptrack/plugin-api buildSideMenuTabsHtml :: value (tabsId: string, tabs: SideMenuTabDef[]) => string
 @keeptrack/plugin-api classifyAnalystSat :: value (sat: Satellite) => AnalystSatKind
+@keeptrack/plugin-api clearAllPersistedSettings :: value (scope: PluginScope) => void
+@keeptrack/plugin-api clearAllSimulations :: value (scope: PluginScope) => readonly SimulationClearCount[]
 @keeptrack/plugin-api clearAnalystSats :: value (ids: readonly number[]) => void
 @keeptrack/plugin-api clearCameraPan :: value () => void
 @keeptrack/plugin-api clearFovMeshes :: value (shape?: FovMeshShape) => number
 @keeptrack/plugin-api clearGroupSelection :: value () => void
+@keeptrack/plugin-api clearNotificationHistory :: value (scope: PluginScope) => void
 @keeptrack/plugin-api clearSearch :: value () => boolean
 @keeptrack/plugin-api clearSecondarySensors :: value () => void
 @keeptrack/plugin-api clearSelectedSensors :: value () => void
@@ -2755,6 +2762,7 @@
 @keeptrack/plugin-api lookanglesRow.STOP_TIME :: string | Date
 @keeptrack/plugin-api lookanglesRow.STOP_TIME_LOCAL :: string
 @keeptrack/plugin-api lookanglesRow.TIME_IN_COVERAGE_SECONDS :: number
+@keeptrack/plugin-api markAllNotificationsRead :: value (scope: PluginScope) => void
 @keeptrack/plugin-api migrateLegacyBottomIconId :: value (id: string) => string
 @keeptrack/plugin-api normalizePluginSearch :: value (value: string) => string
 @keeptrack/plugin-api notifyCatalogChanged :: value () => void
@@ -2794,7 +2802,9 @@
 @keeptrack/plugin-api replaceStaticObjects :: value (remove: ((entry: Readonly<StaticObjectEntry>) => boolean) | null, add?: readonly StaticObjectEntry[]) => Disposable
 @keeptrack/plugin-api requestIdleWrite :: value (cb: () => void) => void
 @keeptrack/plugin-api requestSettingsMenuRefresh :: value () => void
+@keeptrack/plugin-api resetAllShortcutOverrides :: value (scope: PluginScope) => void
 @keeptrack/plugin-api resetCameraRotation :: value () => void
+@keeptrack/plugin-api resetShortcutOverride :: value (scope: PluginScope, id: string) => void
 @keeptrack/plugin-api restoreCameraMode :: value (type: CameraType) => void
 @keeptrack/plugin-api restoreCameraState :: value (token: CameraStateToken) => void
 @keeptrack/plugin-api restoreCameraView :: value (snapshot: CameraViewSnapshot) => void
@@ -2883,6 +2893,7 @@
 @keeptrack/plugin-api setResumeRate :: value (rate: number) => void
 @keeptrack/plugin-api setSearchBoxSize :: value (u: number, v: number, w: number) => void
 @keeptrack/plugin-api setSelectedSensors :: value (sensors: DetailedSensor[] | null) => void
+@keeptrack/plugin-api setShortcutOverride :: value (scope: PluginScope, id: string, binding: Readonly<{ key: string; code?: string; ctrl: boolean; shift: boolean; alt: boolean; }>) => void
 @keeptrack/plugin-api setStaleGpThresholdHours :: value (hours: unknown) => number
 @keeptrack/plugin-api setTimeRate :: value (rate: number, options?: { showToast?: boolean; }) => void
 @keeptrack/plugin-api setValueWithInfo :: value (id: string, shortText: string, explanation?: string) => void

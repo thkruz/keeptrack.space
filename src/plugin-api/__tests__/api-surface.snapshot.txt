@@ -208,6 +208,7 @@ SideMenuSettingsOptions type
 SideMenuTabDef type
 SideTooltipRects type
 SimulationCleaners value
+SimulationClearCount type
 SolarBody value
 SoundNames value
 StarsCapability type
@@ -256,10 +257,13 @@ brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
 classifyAnalystSat value
+clearAllPersistedSettings value
+clearAllSimulations value
 clearAnalystSats value
 clearCameraPan value
 clearFovMeshes value
 clearGroupSelection value
+clearNotificationHistory value
 clearSearch value
 clearSecondarySensors value
 clearSelectedSensors value
@@ -379,6 +383,7 @@ listPlugins value
 loadSensorJson value
 lookAtLatLon value
 lookanglesRow type
+markAllNotificationsRead value
 migrateLegacyBottomIconId value
 normalizePluginSearch value
 notifyCatalogChanged value
@@ -418,7 +423,9 @@ replaceCatalogObject value
 replaceStaticObjects value
 requestIdleWrite value
 requestSettingsMenuRefresh value
+resetAllShortcutOverrides value
 resetCameraRotation value
+resetShortcutOverride value
 restoreCameraMode value
 restoreCameraState value
 restoreCameraView value
@@ -473,6 +480,7 @@ setObjectTypeFlag value
 setResumeRate value
 setSearchBoxSize value
 setSelectedSensors value
+setShortcutOverride value
 setStaleGpThresholdHours value
 setTimeRate value
 setValueWithInfo value

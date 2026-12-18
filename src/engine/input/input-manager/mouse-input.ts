@@ -135,6 +135,18 @@ export class MouseInput {
       canvasDOM.addEventListener('mouseup', (e: MouseEvent) => {
         this.canvasMouseUp_(e);
       });
+      // A drag that leaves the canvas and is released over a side menu never reaches the canvas
+      // mouseup, which left the camera dragging (and turning) until the next press on the canvas.
+      // Capture phase, because menus may stop the event before it bubbles to the window.
+      window.addEventListener(
+        'mouseup',
+        (e: MouseEvent) => {
+          if (e.target !== canvasDOM) {
+            this.releaseOffCanvas_();
+          }
+        },
+        true
+      );
     }
 
     // Escape dismisses the right-click menu
@@ -544,6 +556,19 @@ export class MouseInput {
     EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, true);
 
     this.endDragRelease_(timeManagerInstance);
+  }
+
+  /** Ends a press that began on the canvas but was released elsewhere: the drag stops, and it is not a click. */
+  private releaseOffCanvas_(): void {
+    if (!this.isStartedOnCanvas) {
+      return;
+    }
+    this.isStartedOnCanvas = false;
+    this.isClickConsumedByRmbDismiss_ = false;
+
+    EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, true);
+
+    this.endDragRelease_(ServiceLocator.getTimeManager());
   }
 
   private endDragRelease_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {

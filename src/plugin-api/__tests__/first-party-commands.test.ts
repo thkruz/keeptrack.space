@@ -9,8 +9,10 @@ import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/sho
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { constructFirstPartyPlugin } from '@app/engine/plugins/plugin-access';
 import { PluginScope } from '@app/engine/plugins/plugin-scope';
+import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { NotificationHistoryStore as HostNotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import {
+  clearAllSimulations,
   clearNotificationHistory,
   markAllNotificationsRead,
   NotificationHistoryStore,
@@ -18,6 +20,7 @@ import {
   resetAllShortcutOverrides,
   resetShortcutOverride,
   ShortcutOverrides,
+  SimulationCleaners,
   setShortcutOverride,
 } from '@keeptrack/plugin-api';
 import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
@@ -83,6 +86,16 @@ describe('first-party commands', () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
+  it('a first-party scope runs every simulation cleaner and gets a frozen copy of the counts', () => {
+    const results = [{ id: 'a', label: 'A', count: 2 }];
+    vi.spyOn(HostSimulationCleaners, 'clearAll').mockReturnValue(results);
+    const cleared = clearAllSimulations(constructFirstPartyPlugin(Owner).scope);
+
+    expect(cleared).toEqual(results);
+    expect(cleared[0]).not.toBe(results[0]);
+    expect(Object.isFrozen(cleared) && Object.isFrozen(cleared[0])).toBe(true);
+  });
+
   describe('hostile', () => {
     it('community, hand-made and destroyed scopes change nothing', () => {
       const spies = [
@@ -91,6 +104,7 @@ describe('first-party commands', () => {
         vi.spyOn(HostShortcutOverrides, 'resetAll').mockImplementation(() => undefined),
         vi.spyOn(HostNotificationHistoryStore, 'markAllRead').mockImplementation(() => undefined),
         vi.spyOn(HostNotificationHistoryStore, 'clear').mockImplementation(() => undefined),
+        vi.spyOn(HostSimulationCleaners, 'clearAll').mockReturnValue([]),
       ];
       const kept = constructFirstPartyPlugin(Owner).scope;
 
@@ -101,6 +115,7 @@ describe('first-party commands', () => {
         expect(() => resetAllShortcutOverrides(scope)).toThrow(PluginApiUnavailableError);
         expect(() => markAllNotificationsRead(scope)).toThrow(PluginApiUnavailableError);
         expect(() => clearNotificationHistory(scope)).toThrow(PluginApiUnavailableError);
+        expect(() => clearAllSimulations(scope)).toThrow(PluginApiUnavailableError);
       }
       for (const spy of spies) {
         expect(spy).not.toHaveBeenCalled();
@@ -110,6 +125,9 @@ describe('first-party commands', () => {
     it('the public store views still have no write members', () => {
       for (const name of ['set', 'reset', 'resetAll']) {
         expect((ShortcutOverrides as unknown as Record<string, unknown>)[name]).toBeUndefined();
+      }
+      for (const name of ['clearAll', 'unregister', 'reset']) {
+        expect((SimulationCleaners as unknown as Record<string, unknown>)[name]).toBeUndefined();
       }
       for (const name of ['clear', 'markAllRead', 'resetForTests']) {
         expect((NotificationHistoryStore as unknown as Record<string, unknown>)[name]).toBeUndefined();

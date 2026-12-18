@@ -8,6 +8,7 @@
  */
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { isLiveFirstPartyScope, type PluginScope } from '@app/engine/plugins/plugin-scope';
+import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { NotificationHistoryStore as HostNotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 import { PluginApiUnavailableError } from './catalog-commands';
 
@@ -95,4 +96,23 @@ export function markAllNotificationsRead(scope: PluginScope): void {
 export function clearNotificationHistory(scope: PluginScope): void {
   requireFirstParty_(scope, 'clearNotificationHistory');
   HostNotificationHistoryStore.clear();
+}
+
+/** What one simulation cleaner removed during {@link clearAllSimulations}. */
+export interface SimulationClearCount {
+  readonly id: string;
+  readonly label: string;
+  readonly count: number;
+}
+
+/**
+ * Runs every registered simulation cleaner (`SimulationCleaners.register`): the user's "Clear all simulations" action,
+ * which removes state other plugins created. Returns a frozen list of what each cleaner removed.
+ *
+ * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope; no cleaner runs.
+ */
+export function clearAllSimulations(scope: PluginScope): readonly SimulationClearCount[] {
+  requireFirstParty_(scope, 'clearAllSimulations');
+
+  return Object.freeze(HostSimulationCleaners.clearAll().map((r) => Object.freeze({ id: r.id, label: r.label, count: r.count })));
 }

@@ -695,14 +695,6 @@
         "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
       },
       {
-        "file": "src/plugins/simulation-cleaners/clear-all-simulations.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "SimulationCleaners"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
         "file": "src/plugins/tooltips/tooltips.ts",
         "kind": "store-owner",
         "symbols": [

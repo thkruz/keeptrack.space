@@ -307,7 +307,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
         id: 'MissileSimulatorPlugin.clearAllSimulations',
         label: t7e('simulationCleaners.commandLabel'),
         category: 'Simulation',
-        callback: () => confirmAndClearAllSimulations(),
+        callback: () => confirmAndClearAllSimulations(this.scope_),
       },
     ];
   }
@@ -519,7 +519,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     getEl(`${this.id}-menu-form`)!.addEventListener('change', this.missileChange_);
     getEl('searchRvBtn')!.addEventListener('click', this.searchForRvs_);
     getEl('clearMissilesBtn')!.addEventListener('click', this.clearMissiles_);
-    getEl('clearAllSimulationsBtn')?.addEventListener('click', () => confirmAndClearAllSimulations());
+    getEl('clearAllSimulationsBtn')?.addEventListener('click', () => confirmAndClearAllSimulations(this.scope_));
 
     const scenario = getSessionDefaultScenario();
 

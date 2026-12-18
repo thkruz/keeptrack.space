@@ -5,11 +5,13 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
+import { STORAGE_KEY_SCOPES, StorageScope } from '@app/engine/persistence/storage-scope';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
 import { EarthPresetsPlugin } from '@app/plugins/earth-presets/earth-presets';
 import { StatusBar } from '@app/plugins/status-bar/status-bar';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
+import { PERSISTED_SETTINGS_TABLE, serializeForSave } from '@app/settings/persisted-settings-table';
 import { settingsManager } from '@app/settings/settings';
 import { mergeAccountValues } from '@test/environment/account-sync-merge';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -73,6 +75,33 @@ describe('account sync applies display settings live', () => {
       await mergeAccountValues({ [StorageKey.EARTH_PRESET]: 'nadir' });
 
       expect(apply).toHaveBeenCalledWith('nadir');
+    });
+
+    it('writes no device-only key (graphics stay per device) when it applies the account preset', async () => {
+      const plugin = new EarthPresetsPlugin();
+
+      plugin.init();
+      EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
+      const pm = PersistenceManager.getInstance();
+      const save = vi.spyOn(pm, 'saveItem');
+      const apply = vi.spyOn(EarthPresetsPlugin, 'applyPreset');
+      // What the next settings save would write for each device-only key
+      const deviceSnapshot = (): Record<string, string | null> =>
+        Object.fromEntries(
+          PERSISTED_SETTINGS_TABLE.filter((entry) => STORAGE_KEY_SCOPES[entry.key] !== StorageScope.Account).map((entry) => [entry.key, serializeForSave(entry, settingsManager)])
+        );
+      const before = deviceSnapshot();
+
+      // Start away from the look so the apply really changes the live settings
+      settingsManager.isDrawCloudsMap = !EarthPresetsPlugin.PRESETS.find((p) => p.id === 'nadir')?.look.isDrawCloudsMap;
+      await mergeAccountValues({ [StorageKey.EARTH_PRESET]: 'nadir' });
+
+      expect(apply).toHaveBeenCalledWith('nadir');
+      expect(save).toHaveBeenCalled();
+      const deviceWrites = save.mock.calls.map(([key]) => key).filter((key) => STORAGE_KEY_SCOPES[key] !== StorageScope.Account);
+
+      expect(deviceWrites).toEqual([]);
+      expect(deviceSnapshot()).toEqual(before);
     });
   });
 

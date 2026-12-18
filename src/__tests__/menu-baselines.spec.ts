@@ -50,7 +50,12 @@ interface FlakyEntry {
   name: string;
   reason: string;
 }
-type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[] }>;
+/**
+ * `replaced` (Pro manifest only): shots the OSS manifest expects that a Pro build does not take because a Pro plugin
+ * replaces the menu (SatelliteTimeline and SensorTimeline give way to AccessTimeline). A Pro build drops them from the
+ * expected set; an OSS build ignores the key.
+ */
+type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[]; replaced?: string[] }>;
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OSS_MANIFEST = join(ROOT, 'test/e2e/menu-baselines.json');
@@ -79,13 +84,19 @@ const flakyFor = (project: string): Map<string, string> => {
   return new Map(list.map((f) => [f.name, f.reason]));
 };
 
-const expectedShots = (project: string): Set<string> =>
-  new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.shots ?? []) : [])]);
+const expectedShots = (project: string): Set<string> => {
+  const pro = proBuild() ? readManifest(PRO_MANIFEST)[project] : undefined;
+  const replaced = new Set(pro?.replaced ?? []);
+
+  return new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(pro?.shots ?? [])].filter((s) => !replaced.has(s)));
+};
 
 /** Replaces this project's shots with the given prefix in the manifest files, keeping the flaky list. */
 function updateManifest(project: string, prefix: string, taken: string[]): void {
   const proIds = proOnlyPluginIds();
-  const isProShot = (name: string): boolean => name.startsWith('menu-') && proIds.has(name.slice('menu-'.length));
+  // A name the Pro manifest already lists stays a Pro shot even when an OSS stub declares the same plugin id (NaturalEventsPlugin).
+  const listedPro = new Set(readManifest(PRO_MANIFEST)[project]?.shots ?? []);
+  const isProShot = (name: string): boolean => listedPro.has(name) || (name.startsWith('menu-') && proIds.has(name.slice('menu-'.length)));
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
   if (proBuild()) {
@@ -97,7 +108,7 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
     const kept = entry.shots.filter((s) => !s.startsWith(prefix));
     const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
-    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky };
+    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky, ...(entry.replaced ? { replaced: entry.replaced } : {}) };
     writeManifest(path, all);
   }
 }

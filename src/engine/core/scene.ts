@@ -183,6 +183,7 @@ export class Scene {
 
   init(params: SceneParams): void {
     this.gl_ = params.gl;
+    EventBus.getInstance().on(EventBusEvent.settingsUpdated, this.onSettingsUpdated_);
     this.background = params.background ?? null;
 
     this.skybox = new SkyBoxSphere();
@@ -452,6 +453,22 @@ export class Scene {
 
   averageDrawTime = 0;
   drawTimeArray: number[] = new Array(150).fill(16);
+
+  /** Starts the frame-time history over at 16 ms per frame (60 fps). */
+  resetFrameTimeHistory(): void {
+    this.drawTimeArray = new Array(150).fill(16);
+  }
+
+  /**
+   * A graphics or display settings change makes the frame times measured under the old settings stale, so the history
+   * starts over. Without this the downgrade cascade would act on those old frames and could switch off a visual the user
+   * has just turned on (the Sun, god rays, planets) before any frame of the new settings was measured.
+   */
+  private readonly onSettingsUpdated_ = (group: string): void => {
+    if (group === 'graphics' || group === 'display') {
+      this.resetFrameTimeHistory();
+    }
+  };
 
   /**
    * Set when renderBackground rendered the earth surface for the current pass, so

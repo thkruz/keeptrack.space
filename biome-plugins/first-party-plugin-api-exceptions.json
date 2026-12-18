@@ -971,14 +971,6 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
-        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
-        "kind": "host-control",
-        "symbols": [
-          "resetFrameTimeHistory"
-        ],
-        "reason": "First-party host reset: the graphics menu clears the host performance readout's frame-time history after a quality change; it is not a draw or shader hook."
-      },
-      {
         "file": "src/plugins-pro/solar-system-pack/solar-system-pack.ts",
         "kind": "graphics-hook",
         "symbols": [

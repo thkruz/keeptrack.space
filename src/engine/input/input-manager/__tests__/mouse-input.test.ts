@@ -368,6 +368,67 @@ describe('MouseInput handlers', () => {
     });
   });
 
+  describe('a drag released off the canvas', () => {
+    let canvas: HTMLCanvasElement;
+    let menu: HTMLDivElement;
+    let rmbMenu: HTMLDivElement;
+
+    beforeEach(() => {
+      canvas = document.createElement('canvas');
+      menu = document.createElement('div');
+      rmbMenu = document.createElement('div');
+      document.body.append(canvas, menu, rmbMenu);
+      m().bindUiEvents_(canvas, rmbMenu, []);
+    });
+
+    afterEach(() => {
+      canvas.remove();
+      menu.remove();
+      rmbMenu.remove();
+    });
+
+    it('ends the drag when the button is released over a side menu that stops the event', () => {
+      // A side menu covering part of the canvas swallows the release, as the sensor list does.
+      menu.addEventListener('mouseup', (e) => e.stopPropagation());
+      mouse.isStartedOnCanvas = true;
+      m().dragHasMoved = true;
+      camera.state.isDragging = true;
+      const urlSpy = vi.spyOn(EventBus.getInstance(), 'emit');
+
+      menu.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+
+      expect(camera.state.isDragging).toBe(false);
+      expect(mouse.isStartedOnCanvas).toBe(false);
+      expect(m().dragHasMoved).toBe(false);
+      expect(urlSpy).toHaveBeenCalledWith(EventBusEvent.urlUpdateRequested, true);
+      // A release off the canvas is not a click on the scene.
+      expect(selectSat).not.toHaveBeenCalled();
+      expect(inputManager.openRmbMenu).not.toHaveBeenCalled();
+    });
+
+    it('leaves a release over a menu alone when the press did not start on the canvas', () => {
+      mouse.isStartedOnCanvas = false;
+      camera.state.isDragging = true;
+
+      menu.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+
+      expect(camera.state.isDragging).toBe(true);
+    });
+
+    it('still treats a release on the canvas as one click', () => {
+      mouse.isStartedOnCanvas = true;
+      m().dragHasMoved = false;
+      mouse.mouseSat = 42;
+      camera.state.isDragging = true;
+
+      canvas.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+
+      expect(selectSat).toHaveBeenCalledTimes(1);
+      expect(selectSat).toHaveBeenCalledWith(42);
+      expect(camera.state.isDragging).toBe(false);
+    });
+  });
+
   describe('getCanvasCoords layout caching', () => {
     it('reads container layout once, not per mouse event, and again after invalidation', () => {
       const container = KeepTrack.getInstance().containerRoot;

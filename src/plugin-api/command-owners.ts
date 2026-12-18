@@ -26,6 +26,9 @@ export const COMMAND_OWNER_TABLE = Object.freeze({
   resetAllShortcutOverrides: Object.freeze(['ShortcutEditor']),
   markAllNotificationsRead: Object.freeze(['NotificationHistory']),
   clearNotificationHistory: Object.freeze(['NotificationHistory']),
+  setDebugPicking: Object.freeze(['DebugMenuPlugin']),
+  startTooltips: Object.freeze(['TooltipsPlugin']),
+  reapplyLoginGates: Object.freeze(['ScenarioManagementMenu']),
 } as const);
 
 export type OwnedCommand = keyof typeof COMMAND_OWNER_TABLE;

@@ -7,8 +7,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
+import { Tooltips as HostTooltips } from '@app/app/ui/tooltips';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { constructFirstPartyPlugin, markCommunityPlugin } from '@app/engine/plugins/plugin-access';
 import { PluginScope } from '@app/engine/plugins/plugin-scope';
@@ -21,9 +25,12 @@ import {
   clearNotificationHistory,
   markAllNotificationsRead,
   PluginApiUnavailableError,
+  reapplyLoginGates,
   resetAllShortcutOverrides,
   resetShortcutOverride,
+  setDebugPicking,
   setShortcutOverride,
+  startTooltips,
 } from '@keeptrack/plugin-api';
 import { replaceCatalog } from '@keeptrack/plugin-api/catalog';
 import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
@@ -60,6 +67,9 @@ const CALLS: Record<OwnedCommand, (scope: PluginScope) => unknown> = {
   resetAllShortcutOverrides: (s) => resetAllShortcutOverrides(s),
   markAllNotificationsRead: (s) => markAllNotificationsRead(s),
   clearNotificationHistory: (s) => clearNotificationHistory(s),
+  setDebugPicking: (s) => setDebugPicking(s, { overlay: true }),
+  startTooltips: (s) => startTooltips(s),
+  reapplyLoginGates: (s) => reapplyLoginGates(s, { notify: false }),
 };
 
 const spyHostWrites_ = () => [
@@ -71,7 +81,16 @@ const spyHostWrites_ = () => [
   vi.spyOn(HostShortcutOverrides, 'resetAll').mockImplementation(() => undefined),
   vi.spyOn(HostNotificationHistoryStore, 'markAllRead').mockImplementation(() => undefined),
   vi.spyOn(HostNotificationHistoryStore, 'clear').mockImplementation(() => undefined),
+  vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ debugShowPicking: false } as never),
+  vi.spyOn(HostTooltips.getInstance(), 'install').mockImplementation(() => undefined),
 ];
+
+/** The login-gate re-check registers one updateLoop listener; a refused call registers none. */
+const spyLoginGateRecheck_ = () => {
+  const on = vi.spyOn(EventBus.getInstance(), 'on');
+
+  return () => on.mock.calls.filter(([event]) => event === EventBusEvent.updateLoop).length;
+};
 
 /** Runs `call` and reports whether it was refused with PluginApiUnavailableError (sync throw or rejected promise). */
 const isRefused = async (call: () => unknown): Promise<boolean> => {
@@ -154,6 +173,48 @@ describe('owner-bound first-party commands', () => {
       }
     });
 
+    it('reapplyLoginGates registers no re-check for any refused scope', async () => {
+      const ownerId = COMMAND_OWNER_TABLE.reapplyLoginGates[0];
+      const community = new (pluginWithId(ownerId))();
+
+      markCommunityPlugin(community);
+      const other = loadFirstParty('SensorListPlugin');
+      const impostor = constructFirstPartyPlugin(pluginWithId(ownerId)).scope;
+      const recheckCount = spyLoginGateRecheck_();
+
+      for (const scope of [other, impostor, community.scope, new PluginScope(ownerId), undefined]) {
+        expect(await isRefused(() => reapplyLoginGates(scope as PluginScope, { notify: true }))).toBe(true);
+      }
+      expect(recheckCount()).toBe(0);
+      reapplyLoginGates(loadFirstParty(ownerId), { notify: false });
+      expect(recheckCount()).toBe(1);
+    });
+
+    it('setDebugPicking and reapplyLoginGates validate their options before acting', () => {
+      const debug = loadFirstParty('DebugMenuPlugin');
+      const dots = { debugShowPicking: false };
+
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dots as never);
+      for (const bad of [null, 'on', { overlay: 'yes' }, { mobile: 1 }]) {
+        expect(() => setDebugPicking(debug, bad as never)).toThrow(TypeError);
+      }
+      expect(dots.debugShowPicking).toBe(false);
+      setDebugPicking(debug, { overlay: true });
+      expect(dots.debugShowPicking).toBe(true);
+      PluginRegistry.unregisterAllPlugins();
+      expect(() => reapplyLoginGates(loadFirstParty('ScenarioManagementMenu'), { notify: 'yes' } as never)).toThrow(TypeError);
+    });
+
+    it('startTooltips removes the tooltip layer when the owner scope is disposed', () => {
+      const owner = loadFirstParty('TooltipsPlugin');
+      const reset = vi.spyOn(HostTooltips, 'reset');
+
+      startTooltips(owner);
+      expect(reset).not.toHaveBeenCalled();
+      owner.dispose();
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
+
     it('the owner table is frozen at every level', () => {
       expect(Object.isFrozen(COMMAND_OWNER_TABLE)).toBe(true);
       for (const owners of Object.values(COMMAND_OWNER_TABLE)) {
@@ -173,6 +234,9 @@ describe('owner-bound first-party commands', () => {
         resetAllShortcutOverrides: ['ShortcutEditor'],
         markAllNotificationsRead: ['NotificationHistory'],
         clearNotificationHistory: ['NotificationHistory'],
+        setDebugPicking: ['DebugMenuPlugin'],
+        startTooltips: ['TooltipsPlugin'],
+        reapplyLoginGates: ['ScenarioManagementMenu'],
       });
     });
 

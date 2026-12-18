@@ -190,6 +190,9 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
     return EarthPresetsPlugin.t_(`rmbMenu.${preset.labelKey}`);
   }
 
+  /** True once the app finished starting; earlier, the onKeepTrackReady handler restores the saved preset. */
+  private static isAppReady_ = false;
+
   /** Applies a preset by id. Shared by the RMB menu, palette, and graphics menu. */
   static applyPreset(presetId: EarthPresetId): void {
     const preset = EarthPresetsPlugin.findPreset_(presetId);
@@ -232,7 +235,16 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => EarthPresetsPlugin.restoreSavedPreset());
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      EarthPresetsPlugin.isAppReady_ = true;
+      EarthPresetsPlugin.restoreSavedPreset();
+    });
+    // An account sync replaced the saved preset: apply the whole look now (before start-up, the ready handler does it)
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
+      if (EarthPresetsPlugin.isAppReady_ && changedKeys.includes(StorageKey.EARTH_PRESET)) {
+        EarthPresetsPlugin.restoreSavedPreset();
+      }
+    });
     // Settings writes and page exit are the moments a hand-made change must clear the saved id.
     EventBus.getInstance().on(EventBusEvent.saveSettings, () => EarthPresetsPlugin.forgetPresetIfChanged());
     this.scope_.listen(window, 'pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());

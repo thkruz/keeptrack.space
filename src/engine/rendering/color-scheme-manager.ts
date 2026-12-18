@@ -362,6 +362,9 @@ export class ColorSchemeManager {
       this.initColorWorker_(threadsRegistry);
     }
 
+    // An account sync replaced the stored scheme or legend hides: show them now, not on the next load
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
+
     // Create the color buffers as soon as the position cruncher is ready
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, (): void => {
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
@@ -665,6 +668,59 @@ export class ColorSchemeManager {
     }
 
     PersistenceManager.getInstance().saveItem(StorageKey.LEGEND_HIDDEN_FLAGS, JSON.stringify([...this.hiddenLegendFlags_]));
+  }
+
+  /**
+   * Apply an account-synced colour scheme, dot colours and legend hides to the running app through the same path a
+   * menu pick takes (setColorScheme). Before the catalog is ready nothing is drawn yet, and the
+   * onCruncherReady handler reads the stored scheme itself.
+   */
+  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
+    const isSchemeChanged = changedKeys.includes(StorageKey.COLOR_SCHEME);
+    const isLegendChanged = changedKeys.includes(StorageKey.LEGEND_HIDDEN_FLAGS);
+    const isDotColorsChanged = changedKeys.includes(StorageKey.SETTINGS_DOT_COLORS) && this.loadSyncedDotColors_();
+
+    if (isLegendChanged) {
+      this.loadHiddenLegendFlags_();
+      this.resetObjectTypeFlags();
+    }
+
+    if (!this.isReady || (!isSchemeChanged && !isLegendChanged && !isDotColorsChanged)) {
+      return;
+    }
+
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+    const target = isSchemeChanged
+      ? ((storedId ? this.colorSchemeInstances[storedId] : null) ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme)
+      : this.currentColorScheme;
+
+    if (target) {
+      this.setColorScheme(target as ColorScheme, true);
+    }
+  }
+
+  /**
+   * Adopt account-synced dot colours (SETTINGS_DOT_COLORS) as the live colour theme. A value from a
+   * different colour-table version is ignored, as at start-up. Returns true when the theme changed.
+   */
+  private loadSyncedDotColors_(): boolean {
+    const raw = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DOT_COLORS);
+    let parsed: unknown = null;
+
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      return false;
+    }
+
+    if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== settingsManager.colors?.version) {
+      return false;
+    }
+
+    settingsManager.colors = parsed as typeof settingsManager.colors;
+    this.reloadColors();
+
+    return true;
   }
 
   private loadHiddenLegendFlags_(): void {

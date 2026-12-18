@@ -206,6 +206,7 @@ export const getEarthNightTextureBase = (style: string): string | null => {
 };
 
 export class Earth {
+  private isListeningForRemoteMap_ = false;
   private gl_: WebGL2RenderingContext;
   /** Plugin layers drawn over the surface mesh, before atmosphere and aurora (see earth-surface-layers.ts). */
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
@@ -441,6 +442,27 @@ export class Earth {
     gl.depthMask(true);
   }
 
+  /**
+   * An account sync replaced the saved map texture: switch to it now through changeEarthTextureStyle,
+   * gated like the start-up LAST_MAP restore. Registered once, on the first init with a context.
+   */
+  private listenForRemoteMap_(): void {
+    if (this.isListeningForRemoteMap_) {
+      return;
+    }
+    this.isListeningForRemoteMap_ = true;
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
+      if (!changedKeys.includes(StorageKey.LAST_MAP) || !settingsManager.isLoadLastMap || settingsManager.isDrawLess || settingsManager.disableUI) {
+        return;
+      }
+      const style = PersistenceManager.getInstance().getItem(StorageKey.LAST_MAP) as EarthTextureStyle | null;
+
+      if (style && style !== settingsManager.earthTextureStyle && Object.values(EarthTextureStyle).includes(style)) {
+        this.changeEarthTextureStyle(style);
+      }
+    });
+  }
+
   changeEarthTextureStyle(style: EarthTextureStyle) {
     settingsManager.earthTextureStyle = style;
     // Reinit the current textures
@@ -506,6 +528,7 @@ export class Earth {
         throw new Error('No WebGL context found');
       }
       this.gl_ ??= gl!;
+      this.listenForRemoteMap_();
 
       this.applyDefaultTextureQualities_();
 

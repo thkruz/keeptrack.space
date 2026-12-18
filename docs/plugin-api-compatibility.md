@@ -87,6 +87,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   local value or a local removal always wins), it is never uploaded itself, and it does not count as an account
   change for edits held before the first merge. Providers that set the flag for per-key writes lose those values to
   any local value, so set it only for values that cannot tell a chosen setting from a default.
+- `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
+  expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
+  that changed. Plugins that already re-read their keys on this event need no change.
 
 ## 1. Stable public contract
 

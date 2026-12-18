@@ -90,6 +90,15 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
   expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
   that changed. Plugins that already re-read their keys on this event need no change.
+- `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
+  The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
+  "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every
+  profile switch and every account sync that changes the key, and never for device-scoped keys. A function returned
+  from an applier runs once after the whole batch (for example one menu re-render). Plugins that listened to
+  `remoteSettingsApplied` and read the key themselves must move to an applier, because a listener cannot tell "restore
+  the default" from "nothing changed". Also added: `getAccountSettingKeys()` and an optional `raw` argument on
+  `reloadPersistedSetting(key, raw)` (`null` restores the default), and `refreshDisplayTimeZone()` on `/catalog`
+  (re-reads the stored zone and notifies listeners without writing it).
 
 ## 1. Stable public contract
 

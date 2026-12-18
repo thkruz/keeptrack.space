@@ -83,6 +83,7 @@ export {
   getDisplayTimeZone,
   getDisplayZoneChoices,
   isUtcZone,
+  refreshDisplayTimeZone,
   setDisplayTimeZone,
 } from '@app/app/sensors/display-time-zone';
 export { formatInTimeZone, isValidTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@app/app/sensors/site-time-zone';

@@ -1,6 +1,6 @@
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { PERSISTED_SETTINGS_TABLE } from '@app/settings/persisted-settings-table';
+import { captureSettingDefaults, PERSISTED_SETTINGS_TABLE } from '@app/settings/persisted-settings-table';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
 
@@ -14,6 +14,8 @@ describe('SettingsManager persistence', () => {
     originalOffline = sm().offlineMode;
     // preserveSettings drops writes until the app signals boot completion
     SettingsManager.armPersistence();
+    // Whatever an earlier test left on the singleton is this test's starting point (its defaults)
+    captureSettingDefaults(sm());
   });
 
   afterEach(() => {

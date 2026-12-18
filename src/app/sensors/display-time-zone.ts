@@ -48,6 +48,21 @@ export const getDisplayTimeZone = (): string => {
   }
 };
 
+/**
+ * Drops this page load's own choice and tells every zone listener the zone now stored for the shown profile ("UTC" when it
+ * stores none). Unlike setDisplayTimeZone it writes nothing, so showing a profile without a zone does not give it one.
+ */
+export const refreshDisplayTimeZone = (): string => {
+  sessionZone_ = null;
+  const zone = getDisplayTimeZone();
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DISPLAY_TIME_ZONE_EVENT, { detail: zone }));
+  }
+
+  return zone;
+};
+
 /** Saves the display zone (invalid names are stored as UTC) and returns what was stored. */
 export const setDisplayTimeZone = (zone: string): string => {
   const next = parseDisplayTimeZone(zone);

@@ -308,6 +308,7 @@ formatStkEphemeris value
 formatStkEpoch value
 fuzzyMatchIndices value
 fuzzyScore value
+getAccountSettingKeys value
 getActiveCameraMode value
 getActiveTabId value
 getBrandLogo value
@@ -741,6 +742,7 @@ ownerCodeMap value
 parseCustomSensorStore value
 parseMask value
 parseTleText value
+refreshDisplayTimeZone value
 removeSavedSite value
 replaceCatalog value
 resolveCustomSensorName value
@@ -1007,11 +1009,13 @@ registerPlanetSystem value
 ricSigmasFromCovarianceMatrix value
 
 # @keeptrack/plugin-api/storage
+AccountKeyApplier type
 AccountKvEntry type
 AccountSyncProvider type
 PersistenceManager value
 PersistenceManagerView type
 StorageKey value
+registerAccountKeyApplier value
 registerAccountMergeHook value
 
 # @keeptrack/plugin-api/testing

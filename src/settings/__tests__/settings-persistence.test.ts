@@ -1,5 +1,6 @@
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
+import { PERSISTED_SETTINGS_TABLE } from '@app/settings/persisted-settings-table';
 import { SettingsManager, settingsManager } from '@app/settings/settings';
 import { vi } from 'vitest';
 
@@ -39,16 +40,18 @@ describe('SettingsManager persistence', () => {
   describe('preserveSettings (static)', () => {
     it('persists draw settings regardless of offline mode', () => {
       sm().offlineMode = false;
-      sm().isDrawOrbits = true;
+      sm().isDrawOrbits = !sm().isDrawOrbits;
       const saveSpy = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
 
       SettingsManager.preserveSettings();
 
-      expect(saveSpy).toHaveBeenCalledWith(StorageKey.SETTINGS_DRAW_ORBITS, 'true');
+      expect(saveSpy).toHaveBeenCalledWith(StorageKey.SETTINGS_DRAW_ORBITS, String(sm().isDrawOrbits));
     });
 
     it('never writes keys the URL explicitly overrode this session', () => {
       sm().urlOverriddenSettingKeys.add(StorageKey.SETTINGS_DRAW_ORBITS);
+      sm().isDrawOrbits = !sm().isDrawOrbits;
+      sm().isDrawSun = !sm().isDrawSun;
       const saveSpy = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
 
       try {
@@ -61,13 +64,43 @@ describe('SettingsManager persistence', () => {
       }
     });
 
-    it('removes the confidence-levels key when the setting is off', () => {
+    it('removes the stored confidence-levels key when the setting is off', () => {
+      PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_CONFIDENCE_LEVELS, 'true');
       sm().isShowConfidenceLevels = false;
       const removeSpy = vi.spyOn(PersistenceManager.getInstance(), 'removeItem');
 
       SettingsManager.preserveSettings();
 
       expect(removeSpy).toHaveBeenCalledWith(StorageKey.SETTINGS_CONFIDENCE_LEVELS);
+    });
+
+    it('changing one setting stores only that setting, never the untouched defaults', () => {
+      localStorage.clear();
+      PersistenceManager.resetInstance();
+      SettingsManager.armPersistence();
+      sm().isDrawOrbits = !sm().isDrawOrbits;
+
+      SettingsManager.preserveSettings();
+
+      const persistence = PersistenceManager.getInstance();
+      const stored = PERSISTED_SETTINGS_TABLE.map((entry) => entry.key).filter((key) => persistence.getItem(key) !== null);
+
+      expect(stored).toEqual([StorageKey.SETTINGS_DRAW_ORBITS]);
+      expect(persistence.getSyncTimestamp(StorageKey.SETTINGS_DRAW_SUN)).toBe(0);
+    });
+
+    it('a setting that already has a stored value is still saved, also when set back to its default', () => {
+      localStorage.clear();
+      PersistenceManager.resetInstance();
+      const original = sm().isDrawSun;
+
+      SettingsManager.armPersistence();
+      sm().isDrawSun = !original;
+      SettingsManager.preserveSettings();
+      sm().isDrawSun = original;
+      SettingsManager.preserveSettings();
+
+      expect(PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DRAW_SUN)).toBe(String(original));
     });
   });
 

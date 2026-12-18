@@ -2238,6 +2238,12 @@ export class Camera {
   }
 
   private updatePan_(dt: number) {
+    // FPS View keeps its entry pose. A reset latched by the mode we came from (Astronomy and Planetarium call
+    // resetRotation() on exit, before cameraType is FPS) would otherwise glide fpsPos to the origin, inside the Earth.
+    if (this.cameraType === CameraType.FPS) {
+      this.state.isPanReset = false;
+    }
+
     if (this.state.isScreenPan || this.state.isWorldPan || this.state.isPanReset) {
       // If user is actively moving
       if (this.state.isScreenPan || this.state.isWorldPan) {

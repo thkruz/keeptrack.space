@@ -1,6 +1,7 @@
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
+import { applyHeldEdit, type HeldEdit } from './held-edits';
 import { LocalStorageProvider } from './providers/local-storage-provider';
 import { NullStorageProvider } from './providers/null-storage-provider';
 import { StorageKey } from './storage-key';
@@ -15,11 +16,21 @@ import { ACCOUNT_STORAGE_KEYS, getAccountMergeHook, isAccountKey } from './stora
  */
 type AttachMode_ = { kind: 'newest' } | { kind: 'first-guest' } | { kind: 'foreign'; guestSince: number };
 
-/** Device record of account syncs (SYNC_ACCOUNT_IDS): every account that completed a sync, the last one attached, and when it detached. */
+/**
+ * Device record of account syncs (SYNC_ACCOUNT_IDS): every account that completed a sync, the last one attached, when it
+ * detached, who owns each account key's local value, and the edits held for an account whose first merge is pending.
+ */
 interface SyncAccountMarker_ {
   ids: string[];
   last?: string;
   detachedAt?: number;
+  /**
+   * Owner of each account key's local value, written with the value: the attached account's id, or '' for data written
+   * while no account was attached (guest data). A key with no tag predates owner tags.
+   */
+  owners?: Record<string, string>;
+  /** Edits held per account id until that account's first merge on this device is saved. */
+  held?: Record<string, Record<string, HeldEdit>>;
 }
 
 /** Thrown when a pull resolves after its attach was detached or replaced; the result is discarded. */
@@ -53,8 +64,8 @@ export class PersistenceManager {
   private accountReady_ = false;
   /** Bumped on every attach and detach, so a pull that resolves for an older attach is dropped. */
   private attachGeneration_ = 0;
-  /** Account keys the user changed while the attach had not completed its first merge: they win that merge. */
-  private pendingWindowEdits_: Set<StorageKey> = new Set();
+  /** In-memory copy of the marker's owner tags (refreshed from storage before every merge). */
+  private owners_: Record<string, string> = {};
   private accountFlushTimeout_: ReturnType<typeof setTimeout> | null = null;
   private isInitialized_: boolean = false;
 
@@ -97,6 +108,7 @@ export class PersistenceManager {
     // Version validation and stray key cleanup (same as original constructor)
     this.validateStorage();
     this.loadSyncMeta_();
+    this.owners_ = { ...this.readMarker_().owners };
     this.verifyStorage();
   }
 
@@ -207,6 +219,8 @@ export class PersistenceManager {
       return;
     }
 
+    const before = this.snapshotKey_(key as StorageKey);
+
     // Update cache immediately
     this.cache_.set(key as StorageKey, value);
     this.stampSyncMeta_(key as StorageKey);
@@ -217,7 +231,7 @@ export class PersistenceManager {
     });
 
     // Schedule debounced cloud push when an account provider is attached
-    this.scheduleAccountFlush_(key as StorageKey);
+    this.afterLocalEdit_(key as StorageKey, before);
   }
 
   removeItem(key: string): void {
@@ -227,12 +241,14 @@ export class PersistenceManager {
       return;
     }
 
+    const before = this.snapshotKey_(key as StorageKey);
+
     this.cache_.delete(key as StorageKey);
     // Removals keep a stamp: they act as local tombstones so a deletion on this
     // device can win LWW against an older value on another device.
     this.stampSyncMeta_(key as StorageKey);
     (PersistenceManager.BLOCK_EXEMPT_KEYS_.includes(key) && this.exemptProvider_ ? this.exemptProvider_ : this.primary_).remove(key);
-    this.scheduleAccountFlush_(key as StorageKey);
+    this.afterLocalEdit_(key as StorageKey, before);
   }
 
   clear(): void {
@@ -402,20 +418,27 @@ export class PersistenceManager {
    *
    * Nothing is pushed for the account until one complete pull + merge + local
    * persist has succeeded in this attach: a failed, partial or superseded pull
-   * leaves the provider attached but silent, edits made meanwhile are held and
-   * win that first merge, and `syncAccountNow` returns null so the caller
-   * re-attaches.
+   * leaves the provider attached but silent and `syncAccountNow` returns null so
+   * the caller re-attaches. Edits made meanwhile are held in the device marker
+   * (with the value they replaced; they survive reloads and are never synced) and
+   * applied on top of that account's first saved merge: a scalar edit wins, a list
+   * edit re-applies its own additions and removals to the merged list. Counters
+   * are never held; they merge through their hook.
    *
    * The first merge follows the device's history (SYNC_ACCOUNT_IDS):
    * - the account completed a sync here and was the last one attached: newest wins;
    * - its first sync here, and no other account was attached before: every key the
    *   account stored per key (value or tombstone) replaces the local value; keys
    *   it never stored keep the local value and are pushed; entries the provider
-   *   seeded from an older format merge newest-wins;
-   * - another account was attached last: that account's leftovers are never
-   *   pushed; keys this account stored (seeded ones included) replace them, the
-   *   rest reset to defaults; local edits made after the other account detached
-   *   are guest data and follow the previous rule.
+   *   seeded from an older format only fill keys without a local value (in every
+   *   mode) and are never pushed;
+   * - each local write tags the key's owner in the marker: the attached account,
+   *   or guest when no account is attached (also after a sign-out or an expired
+   *   session with no detach). A key owned by another account is a leftover: never
+   *   pushed; this account's stored value replaces it, otherwise it resets to its
+   *   default. Guest keys follow the previous rule and are never deleted. Keys
+   *   without a tag (written before tags existed) count as the previous account's
+   *   when stamped no later than its recorded detach.
    * `isRestoredSession` marks a page load that restored an existing session: with
    * USER_LAST_SYNCED present and no marker yet (a device upgraded from the earlier
    * sync), the account counts as already synced here.
@@ -437,12 +460,8 @@ export class PersistenceManager {
 
     const accountId = options.accountId ?? '';
 
-    if (accountId !== this.accountId_) {
-      // Held edits belong to the account they were made under
-      this.pendingWindowEdits_.clear();
-    }
-
     this.accountProvider_ = provider;
+    this.accountRetryCount_ = 0;
     this.accountId_ = accountId;
     this.accountReady_ = false;
     this.attachGeneration_++;
@@ -525,6 +544,8 @@ export class PersistenceManager {
           ids: onlyStrings(record.ids),
           last: typeof record.last === 'string' ? record.last : undefined,
           detachedAt: typeof record.detachedAt === 'number' && Number.isFinite(record.detachedAt) ? record.detachedAt : undefined,
+          owners: PersistenceManager.parseOwners_(record.owners),
+          held: PersistenceManager.parseHeld_(record.held),
         };
       }
     } catch {
@@ -545,12 +566,50 @@ export class PersistenceManager {
     });
   }
 
-  /** Read-modify-write against the freshest copy, so an id another tab recorded is kept (ids are a union). */
-  private rememberSyncedAccount_(accountId: string): Promise<void> {
-    const current = this.readMarker_();
-    const ids = current.ids.includes(accountId) ? current.ids : [...current.ids, accountId];
+  /** Read-modify-write of the marker against the freshest copy (another tab may have written it). */
+  private updateMarker_(change: (marker: SyncAccountMarker_) => SyncAccountMarker_): Promise<void> {
+    const next = change(this.readMarker_());
 
-    return this.writeMarker_({ ids, last: accountId });
+    this.owners_ = { ...next.owners };
+
+    return this.writeMarker_(next);
+  }
+
+  /**
+   * After an account's merge is saved: record the account (ids are a union, so an id another tab recorded is kept), make
+   * it the owner of every account key that holds a value, and drop the held edits the merge applied.
+   */
+  private rememberSyncedAccount_(accountId: string, applied: Record<string, HeldEdit>): Promise<void> {
+    return this.updateMarker_((current) => {
+      const ids = current.ids.includes(accountId) ? current.ids : [...current.ids, accountId];
+      const owners: Record<string, string> = { ...current.owners };
+
+      for (const key of ACCOUNT_STORAGE_KEYS) {
+        if (this.cache_.has(key)) {
+          owners[key] = accountId;
+        } else {
+          delete owners[key];
+        }
+      }
+
+      const held = { ...current.held };
+      const remaining = { ...held[accountId] };
+
+      for (const [key, edit] of Object.entries(applied)) {
+        // An edit made again while the merge was being saved stays held: it is applied right after
+        if (remaining[key]?.t === edit.t) {
+          delete remaining[key];
+        }
+      }
+      if (Object.keys(remaining).length > 0) {
+        held[accountId] = remaining;
+      } else {
+        delete held[accountId];
+      }
+
+      // An attach without an account id records no account
+      return accountId === '' ? { ...current, owners, held } : { ids, last: accountId, owners, held };
+    });
   }
 
   /** Sign-out of the last attached account: record when, so later local edits count as guest data. */
@@ -582,7 +641,8 @@ export class PersistenceManager {
       await this.flushAccountWrites_();
     }
 
-    if (this.accountReady_ && this.accountId_ !== '') {
+    if (this.accountId_ !== '') {
+      // Recorded on every detach, also before the first merge completed; owner tags do not depend on it
       this.rememberDetach_(this.accountId_);
     }
     this.cancelAccountFlush_();
@@ -653,11 +713,17 @@ export class PersistenceManager {
     const changed: StorageKey[] = [];
     const toPush = new Map<StorageKey, AccountKvEntry>();
     const writes: Promise<void>[] = [];
+    const marker = this.readMarker_();
+    const owners: Record<string, string> = { ...marker.owners };
+    const held: Record<string, HeldEdit> = isFirstMerge ? { ...marker.held?.[this.accountId_] } : {};
+    const shown = this.restoreHeldBases_(held, owners);
     let metaDirty = false;
 
+    this.owners_ = { ...owners };
     for (const key of ACCOUNT_STORAGE_KEYS) {
-      metaDirty = this.mergeKey_(key, remote, { changed, toPush, writes, mode, isFirstMerge }) || metaDirty;
+      metaDirty = this.mergeKey_(key, remote, { changed, toPush, writes, mode, owners }) || metaDirty;
     }
+    metaDirty = this.applyHeldEdits_(held, shown, remote, { changed, toPush, writes }) || metaDirty;
 
     if (metaDirty) {
       writes.push(this.persistSyncMeta_());
@@ -673,11 +739,14 @@ export class PersistenceManager {
       if (generation !== this.attachGeneration_ || this.accountProvider_ !== provider) {
         throw new Error(SUPERSEDED_MESSAGE_);
       }
-      if (this.accountId_ !== '') {
-        await this.rememberSyncedAccount_(this.accountId_);
+      const merged = new Map(ACCOUNT_STORAGE_KEYS.map((key) => [key, this.cache_.get(key) ?? null] as const));
+
+      await this.rememberSyncedAccount_(this.accountId_, held);
+      if (generation !== this.attachGeneration_ || this.accountProvider_ !== provider) {
+        throw new Error(SUPERSEDED_MESSAGE_);
       }
       this.accountReady_ = true;
-      this.pendingWindowEdits_.clear();
+      this.releaseLateEdits_(merged);
     }
 
     if (toPush.size > 0) {
@@ -693,11 +762,142 @@ export class PersistenceManager {
     return changed;
   }
 
+  /**
+   * Before the first merge, a held key whose local value is still the held edit goes back (in memory) to the value,
+   * stamp and owner it had before the edit, so the merge rule judges what was there and the edit is applied on top.
+   * Returns the value each held key shows now (what the user sees).
+   */
+  private restoreHeldBases_(held: Record<string, HeldEdit>, owners: Record<string, string>): Map<StorageKey, string | null> {
+    const shown = new Map<StorageKey, string | null>();
+
+    for (const [rawKey, edit] of Object.entries(held)) {
+      const key = rawKey as StorageKey;
+      const current = this.cache_.get(key) ?? null;
+
+      shown.set(key, current);
+      if (owners[key] !== this.accountId_ || current !== edit.v) {
+        // Changed since by someone else: merge what is there now, then apply the edit
+        continue;
+      }
+      if (edit.baseV === null) {
+        this.cache_.delete(key);
+      } else {
+        this.cache_.set(key, edit.baseV);
+      }
+      if (edit.baseT > 0) {
+        this.syncMeta_[key] = edit.baseT;
+      } else {
+        delete this.syncMeta_[key];
+      }
+      if (typeof edit.baseOwner === 'string') {
+        owners[key] = edit.baseOwner;
+      } else {
+        delete owners[key];
+      }
+    }
+
+    return shown;
+  }
+
+  /** Applies the held edits on top of the merged values; each result is saved, stamped now and uploaded. Returns true (SYNC_META changed) when any applied. */
+  private applyHeldEdits_(
+    held: Record<string, HeldEdit>,
+    shown: Map<StorageKey, string | null>,
+    remote: Map<StorageKey, AccountKvEntry>,
+    { changed, toPush, writes }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[] }
+  ): boolean {
+    const now = Date.now();
+    let any = false;
+
+    for (const [rawKey, edit] of Object.entries(held)) {
+      const key = rawKey as StorageKey;
+      const result = applyHeldEdit(key, edit, this.cache_.get(key) ?? null);
+
+      writes.push(this.applyRemote_(key, result));
+      this.syncMeta_[key] = now;
+      any = true;
+
+      // Changed for the user only when the result differs from what they see
+      const index = changed.indexOf(key);
+
+      if (index >= 0) {
+        changed.splice(index, 1);
+      }
+      if (result !== (shown.get(key) ?? null)) {
+        changed.push(key);
+      }
+      if (result !== (remote.get(key)?.v ?? null)) {
+        toPush.set(key, { v: result, t: now });
+      } else {
+        toPush.delete(key);
+      }
+    }
+
+    return any;
+  }
+
+  /**
+   * Edits made while the merge was being saved were held with the merged value as their base (or on top of an edit the
+   * merge applied): apply them to the merged value and upload them as ordinary edits now that the attach is ready.
+   */
+  private releaseLateEdits_(merged: Map<StorageKey, string | null>): void {
+    const late = { ...this.readMarker_().held?.[this.accountId_] };
+
+    if (Object.keys(late).length === 0) {
+      return;
+    }
+
+    for (const [rawKey, edit] of Object.entries(late)) {
+      const key = rawKey as StorageKey;
+      const result = applyHeldEdit(key, edit, merged.get(key) ?? null);
+
+      if (result !== (this.cache_.get(key) ?? null)) {
+        this.applyRemote_(key, result).catch(() => undefined);
+      }
+      this.syncMeta_[key] = Date.now();
+      this.pendingAccountWrites_.add(key);
+    }
+    this.persistSyncMeta_().catch(() => undefined);
+    this.updateMarker_((current) => {
+      const held = { ...current.held };
+      const owners = { ...current.owners };
+
+      delete held[this.accountId_];
+      for (const key of Object.keys(late)) {
+        owners[key] = this.accountId_;
+      }
+
+      return { ...current, owners, held };
+    }).catch(() => undefined);
+    this.cancelAccountFlush_();
+    this.accountFlushTimeout_ = setTimeout(() => this.flushAccountWrites_(), PersistenceManager.ACCOUNT_FLUSH_DEBOUNCE_MS_);
+  }
+
+  /**
+   * Whether the local value of `key` belongs to another account and must never reach this one. The owner tag decides
+   * (written with every local write); a key without a tag predates tags and falls back to the detach time of the
+   * account attached before (no recorded detach: everything older counts as that account's).
+   */
+  private isLeftover_(key: StorageKey, localT: number, mode: AttachMode_, owners: Record<string, string>): boolean {
+    if (this.accountId_ === '') {
+      return false;
+    }
+
+    const owner = owners[key];
+
+    if (typeof owner === 'string') {
+      return owner !== '' && owner !== this.accountId_;
+    }
+
+    // A stamp in the same millisecond as the detach counts as the other account's
+    return mode.kind === 'foreign' && localT <= mode.guestSince;
+  }
+
   /** Merges one account key against the pulled remote map. Returns true when SYNC_META changed. */
   private mergeKey_(
     key: StorageKey,
     remote: Map<StorageKey, AccountKvEntry>,
-    ctx: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[]; mode: AttachMode_; isFirstMerge: boolean }
+    ctx: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[]; mode: AttachMode_; owners: Record<string, string> }
   ): boolean {
     const { changed, toPush, writes, mode } = ctx;
     const localT = this.getSyncTimestamp(key);
@@ -706,34 +906,58 @@ export class PersistenceManager {
     const remoteT = remoteEntry?.t ?? 0;
     const remoteV = remoteEntry?.v ?? null;
     const state = { localV, localT, remoteV, remoteT };
-
-    if (ctx.isFirstMerge && this.pendingWindowEdits_.has(key)) {
-      // Changed by the user while this merge was pending: their latest intent wins and is uploaded
-      if (localV !== remoteV || localT !== remoteT) {
-        toPush.set(key, { v: localV, t: localT });
-      }
-
-      return false;
-    }
-
-    // A stamp in the same millisecond as the detach counts as the other account's
-    const isLeftover = mode.kind === 'foreign' && localT <= mode.guestSince;
     const mergeHook = getAccountMergeHook(key);
 
-    if (isLeftover) {
+    if (this.isLeftover_(key, localT, mode, ctx.owners)) {
       // Another account's data: never merged into or pushed to this account
-      return remoteEntry ? this.applyAccountValue_(key, state, changed, writes) : this.resetLeftover_(key, localV, changed, writes);
+      const hasAccountValue = remoteEntry && !(remoteEntry.seeded && remoteV === null);
+
+      return hasAccountValue ? this.applyAccountValue_(key, state, changed, writes) : this.resetLeftover_(key, localV, changed, writes);
     }
 
     if (mergeHook) {
       return this.mergeKeyWithHook_(mergeHook, key, state, { changed, toPush, writes });
     }
 
-    if (mode.kind !== 'newest' && remoteEntry && !remoteEntry.seeded) {
+    if (remoteEntry?.seeded) {
+      return this.fillFromSeed_(key, state, { changed, toPush, writes });
+    }
+
+    if (mode.kind !== 'newest' && remoteEntry) {
       return this.applyAccountValue_(key, state, changed, writes);
     }
 
     return this.mergeKeyByTimestamp_(key, state, { changed, toPush, writes });
+  }
+
+  /**
+   * A value the provider rebuilt from an older whole-snapshot format (it cannot tell a chosen value from a default)
+   * only fills a key that has no local value; a local value always wins and is uploaded when it differs. A seeded
+   * value is never uploaded itself. Returns true when SYNC_META changed.
+   */
+  private fillFromSeed_(
+    key: StorageKey,
+    state: { localV: string | null; localT: number; remoteV: string | null; remoteT: number },
+    { changed, toPush, writes }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[] }
+  ): boolean {
+    const { localV, localT, remoteV, remoteT } = state;
+
+    if (localV !== null || localT > 0) {
+      // A value or a removal made on this device
+      if (localV !== remoteV) {
+        toPush.set(key, { v: localV, t: Math.max(localT, 1) });
+      }
+
+      return false;
+    }
+    if (remoteV === null) {
+      return false;
+    }
+    writes.push(this.applyRemote_(key, remoteV));
+    changed.push(key);
+    this.syncMeta_[key] = remoteT;
+
+    return true;
   }
 
   /** Last-write-wins merge for a key without a hook. Returns true when SYNC_META changed. */
@@ -870,15 +1094,88 @@ export class PersistenceManager {
     }
   }
 
-  private scheduleAccountFlush_(key: StorageKey): void {
-    if (!this.accountProvider_ || !isAccountKey(key)) {
+  /** What a key held before a local write: its value, stamp and owner tag. */
+  private snapshotKey_(key: StorageKey): { v: string | null; t: number; owner?: string } {
+    return { v: this.cache_.get(key) ?? null, t: this.syncMeta_[key] ?? 0, owner: this.owners_[key] };
+  }
+
+  /** After a local write of `key`: tag its owner, then hold it (attach not ready) or schedule the upload. */
+  private afterLocalEdit_(key: StorageKey, before: { v: string | null; t: number; owner?: string }): void {
+    if (!isAccountKey(key)) {
       return;
     }
 
-    if (!this.accountReady_) {
-      // No upload before the attach's first merge; the edit wins that merge instead
-      this.pendingWindowEdits_.add(key);
+    const isHeld = this.accountProvider_ !== null && !this.accountReady_;
+    const owner = this.accountProvider_ ? this.accountId_ : '';
+    const keepsOtherOwner = isHeld && !!getAccountMergeHook(key) && !!before.owner && before.owner !== owner;
+    const tagChanges = !keepsOtherOwner && this.owners_[key] !== owner;
 
+    if (isHeld && !getAccountMergeHook(key)) {
+      // No upload before the first merge is saved: the edit is held (with what it changed) and applied on top of it
+      this.holdEdit_(key, before, tagChanges ? owner : undefined);
+
+      return;
+    }
+    if (tagChanges) {
+      /*
+       * Counters edited before the first merge go through the merge hook; on top of another account's counters they
+       * keep that owner, so the merge resets them instead of uniting the other account's progress into this one.
+       */
+      this.updateMarker_((current) => ({ ...current, owners: { ...current.owners, [key]: owner } })).catch(() => undefined);
+    }
+    this.scheduleAccountFlush_(key);
+  }
+
+  /** Records a held edit in the device marker (with the state before the first held edit of the key) and tags its owner. */
+  private holdEdit_(key: StorageKey, before: { v: string | null; t: number; owner?: string }, owner: string | undefined): void {
+    const accountId = this.accountId_;
+    const value = this.cache_.get(key) ?? null;
+    this.updateMarker_((current) => {
+      const held = { ...current.held };
+      const forAccount = { ...held[accountId] };
+      const existing = forAccount[key];
+      // Strictly increasing per key, so an edit repeated while the merge is saved is never taken for the applied one
+      const t = existing ? Math.max(Date.now(), existing.t + 1) : Date.now();
+
+      forAccount[key] = existing ? { ...existing, v: value, t } : { baseV: before.v, baseT: before.t, baseOwner: before.owner, v: value, t };
+      held[accountId] = forAccount;
+
+      return { ...current, held, owners: typeof owner === 'string' ? { ...current.owners, [key]: owner } : current.owners };
+    }).catch(() => undefined);
+  }
+
+  private static parseOwners_(raw: unknown): Record<string, string> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  }
+
+  private static parseHeld_(raw: unknown): Record<string, Record<string, HeldEdit>> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+
+    const isValue = (v: unknown): v is string | null => v === null || typeof v === 'string';
+    const isEdit = (e: unknown): e is HeldEdit => {
+      const r = e as Partial<HeldEdit> | null;
+
+      return !!r && typeof r === 'object' && isValue(r.v) && isValue(r.baseV) && typeof r.t === 'number' && typeof r.baseT === 'number';
+    };
+    const result: Record<string, Record<string, HeldEdit>> = {};
+
+    for (const [accountId, edits] of Object.entries(raw as Record<string, unknown>)) {
+      if (edits && typeof edits === 'object') {
+        result[accountId] = Object.fromEntries(Object.entries(edits).filter((entry): entry is [string, HeldEdit] => isEdit(entry[1])));
+      }
+    }
+
+    return result;
+  }
+
+  private scheduleAccountFlush_(key: StorageKey): void {
+    if (!this.accountProvider_ || !isAccountKey(key) || !this.accountReady_) {
       return;
     }
 

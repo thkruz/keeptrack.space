@@ -9,8 +9,8 @@ export interface AccountKvEntry {
   t: number;
   /**
    * True when the provider synthesised the entry from an older storage format (a whole-snapshot field that cannot
-   * tell a chosen value from a default) instead of reading a per-key write. On an account's first sign-in a seeded
-   * entry never overrides a local value by itself: it merges newest-wins.
+   * tell a chosen value from a default) instead of reading a per-key write. A seeded entry only fills a key that has
+   * no local value (a local value, or a local removal, always wins) and is never uploaded itself.
    */
   seeded?: boolean;
 }

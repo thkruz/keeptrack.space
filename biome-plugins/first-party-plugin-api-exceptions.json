@@ -679,14 +679,6 @@
         "reason": "First-party store owner: the watchlist plugin is the one delegate of the host watchlist store (it attaches itself, persists, and raises the added, removed and updated events). Other plugins use the public watchlist view and the watchlist capability."
       },
       {
-        "file": "src/plugins-pro/notification-history/notification-history.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "NotificationHistoryStore"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
         "file": "src/plugins/scenario-management/scenario-management.ts",
         "kind": "store-owner",
         "symbols": [
@@ -699,14 +691,6 @@
         "kind": "store-owner",
         "symbols": [
           "SatSelection"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
-        "file": "src/plugins/shortcut-editor/shortcut-editor.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "ShortcutOverrides"
         ],
         "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
       },

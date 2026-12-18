@@ -13,9 +13,11 @@ import {
   MenuMode,
   overrideFromEvent,
   type RegisteredShortcut,
+  resetAllShortcutOverrides,
+  resetShortcutOverride,
+  setShortcutOverride,
   t7e,
 } from '@keeptrack/plugin-api';
-import { ShortcutOverrides } from '@keeptrack/plugin-api/internal';
 import keyboardPng from '@public/img/icons/key-visualizer.png';
 import './shortcut-editor.css';
 
@@ -201,7 +203,7 @@ export class ShortcutEditor extends KeepTrackPlugin {
       return false;
     }
 
-    ShortcutOverrides.set(id, override);
+    setShortcutOverride(this.scope_, id, override);
     this.cancelCapture_();
     this.setMessage_('');
     this.render_();
@@ -210,13 +212,13 @@ export class ShortcutEditor extends KeepTrackPlugin {
   }
 
   resetShortcut(id: string): void {
-    ShortcutOverrides.reset(id);
+    resetShortcutOverride(this.scope_, id);
     this.setMessage_('');
     this.render_();
   }
 
   resetAll(): void {
-    ShortcutOverrides.resetAll();
+    resetAllShortcutOverrides(this.scope_);
     this.setMessage_('');
     this.render_();
   }

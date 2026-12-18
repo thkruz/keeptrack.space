@@ -40,12 +40,19 @@ export interface LockManagerLike {
   request(name: string, callback: () => Promise<unknown>): Promise<unknown>;
 }
 
+type PmStorage = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
+type PmStorageListener = (event: { key: string | null; storageArea?: unknown }) => void;
+
 /** Test and tool seams; production uses localStorage, window storage events and navigator.locks. */
 export interface PersistenceManagerOptions {
-  storage?: StorageLike;
+  storage?: PmStorage;
   /** Session storage, read only for the stored sign-in session of the one-time v13 move. */
-  sessionStorage?: StorageLike | null;
-  events?: StorageEventSource;
+  sessionStorage?: PmStorage | null;
+  /** Where storage events from other tabs arrive. */
+  events?: {
+    addEventListener(type: 'storage', listener: PmStorageListener): void;
+    removeEventListener(type: 'storage', listener: PmStorageListener): void;
+  };
   /** null disables Web Locks (every tab uploads, profile moves are not serialised). */
   locks?: LockManagerLike | null;
   now?: () => number;

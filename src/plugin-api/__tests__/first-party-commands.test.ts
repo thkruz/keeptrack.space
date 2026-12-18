@@ -27,12 +27,33 @@ import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 class Owner extends KeepTrackPlugin {
-  readonly id = 'OwnerUnderTest';
+  readonly id: string = 'OwnerUnderTest';
   dependencies_: string[] = [];
   get scope(): PluginScope {
     return this.scope_;
   }
 }
+
+class ShortcutOwner extends Owner {
+  readonly id = 'ShortcutEditor';
+}
+
+class NotificationOwner extends Owner {
+  readonly id = 'NotificationHistory';
+}
+
+class MissileOwner extends Owner {
+  readonly id = 'MissileSimulatorPlugin';
+}
+
+/** Constructs and registers the plugin the way the host loader does. */
+const load = (PluginClass: new () => Owner): Owner => {
+  const plugin = constructFirstPartyPlugin(PluginClass);
+
+  PluginRegistry.addPlugin(plugin);
+
+  return plugin;
+};
 
 const BINDING = { key: 'k', code: 'KeyK', ctrl: true, shift: false, alt: false };
 
@@ -49,7 +70,7 @@ describe('first-party commands', () => {
     const set = vi.spyOn(HostShortcutOverrides, 'set').mockImplementation(() => undefined);
     const reset = vi.spyOn(HostShortcutOverrides, 'reset').mockImplementation(() => undefined);
     const resetAll = vi.spyOn(HostShortcutOverrides, 'resetAll').mockImplementation(() => undefined);
-    const { scope } = constructFirstPartyPlugin(Owner);
+    const { scope } = load(ShortcutOwner);
     const binding = { ...BINDING, extra: 'dropped' };
 
     setShortcutOverride(scope, 'search.open', binding);
@@ -64,7 +85,7 @@ describe('first-party commands', () => {
 
   it('rejects a malformed id or binding before writing', () => {
     const set = vi.spyOn(HostShortcutOverrides, 'set').mockImplementation(() => undefined);
-    const { scope } = constructFirstPartyPlugin(Owner);
+    const { scope } = load(ShortcutOwner);
 
     expect(() => setShortcutOverride(scope, '', BINDING)).toThrow(TypeError);
     expect(() => setShortcutOverride(scope, 'x'.repeat(201), BINDING)).toThrow(TypeError);
@@ -78,7 +99,7 @@ describe('first-party commands', () => {
   it('a first-party scope marks the notification history read and clears it', () => {
     const markAllRead = vi.spyOn(HostNotificationHistoryStore, 'markAllRead').mockImplementation(() => undefined);
     const clear = vi.spyOn(HostNotificationHistoryStore, 'clear').mockImplementation(() => undefined);
-    const { scope } = constructFirstPartyPlugin(Owner);
+    const { scope } = load(NotificationOwner);
 
     markAllNotificationsRead(scope);
     clearNotificationHistory(scope);
@@ -89,7 +110,7 @@ describe('first-party commands', () => {
   it('a first-party scope runs every simulation cleaner and gets a frozen copy of the counts', () => {
     const results = [{ id: 'a', label: 'A', count: 2 }];
     vi.spyOn(HostSimulationCleaners, 'clearAll').mockReturnValue(results);
-    const cleared = clearAllSimulations(constructFirstPartyPlugin(Owner).scope);
+    const cleared = clearAllSimulations(load(MissileOwner).scope);
 
     expect(cleared).toEqual(results);
     expect(cleared[0]).not.toBe(results[0]);

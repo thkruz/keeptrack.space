@@ -18,7 +18,7 @@ const TLE1 = '1 25544U 98067A   24001.00000000  .00016717  00000-0  10270-3 0  9
 const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49815383 1003';
 
 class CatalogSource extends KeepTrackPlugin {
-  readonly id = 'CatalogSourceUnderTest';
+  readonly id = 'CatalogBrowserPlugin';
   dependencies_: string[] = [];
   get scope(): PluginScope {
     return this.scope_;
@@ -61,6 +61,8 @@ describe('catalog loading', () => {
     const vimpelOnly = vi.spyOn(CatalogLoader, 'reloadVimpelCatalog').mockResolvedValue();
     const load = vi.spyOn(CatalogLoader, 'load').mockResolvedValue();
     const plugin = constructFirstPartyPlugin(CatalogSource);
+
+    PluginRegistry.addPlugin(plugin);
     const vimpel = [{ TLE1, TLE2 }] as never[];
     const records = [{ tle1: TLE1, tle2: TLE2 }] as never[];
 
@@ -82,6 +84,8 @@ describe('catalog loading', () => {
   it('rejects a malformed source without touching the loader', async () => {
     const reload = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue();
     const plugin = constructFirstPartyPlugin(CatalogSource);
+
+    PluginRegistry.addPlugin(plugin);
 
     await expect(replaceCatalog(plugin.scope, { kind: 'tle', text: '' })).rejects.toBeInstanceOf(TypeError);
     await expect(replaceCatalog(plugin.scope, { kind: 'tle', text: TLE1, merge: true, vimpel: [{}] as never[] })).rejects.toBeInstanceOf(TypeError);
@@ -115,6 +119,8 @@ describe('catalog loading', () => {
     it('a destroyed first-party plugin cannot replace the catalog with a scope it kept', async () => {
       const load = vi.spyOn(CatalogLoader, 'load').mockResolvedValue();
       const plugin = constructFirstPartyPlugin(CatalogSource);
+
+    PluginRegistry.addPlugin(plugin);
       const kept = plugin.scope;
 
       kept.dispose();

@@ -9,8 +9,9 @@
  * out the loader. Progress is observable through the public `catalogReloaded` event.
  */
 import { type AsciiTleSat, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-import { isLiveFirstPartyScope, type PluginScope } from '@app/engine/plugins/plugin-scope';
+import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { PluginApiUnavailableError } from './catalog-commands';
+import { COMMAND_OWNER_TABLE, isCommandOwnerScope } from './command-owners';
 
 export type { AsciiTleSat };
 
@@ -63,7 +64,7 @@ export type CatalogReplacement =
   | { readonly kind: 'records'; readonly records: readonly KeepTrackTLEFile[]; readonly vimpel?: readonly JsSat[] }
   | { readonly kind: 'vimpel'; readonly vimpel: readonly JsSat[] };
 
-const FN = 'replaceCatalog';
+const FN = 'replaceCatalog' as const;
 
 const copyArray_ = <T>(value: unknown, name: string): T[] => {
   if (value === undefined) {
@@ -81,12 +82,12 @@ const copyArray_ = <T>(value: unknown, name: string): T[] => {
  * positions exist) and rejects when the source holds no usable object.
  *
  * @param scope - the calling plugin's scope (`this.scope_`); only a loaded first-party plugin may replace the catalog.
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  * @throws TypeError when `source` is malformed.
  */
 export function replaceCatalog(scope: PluginScope, source: CatalogReplacement): Promise<void> {
-  if (!isLiveFirstPartyScope(scope)) {
-    return Promise.reject(new PluginApiUnavailableError(`${FN}: only a loaded first-party plugin may replace the catalog`));
+  if (!isCommandOwnerScope(scope, FN)) {
+    return Promise.reject(new PluginApiUnavailableError(`${FN}: only ${COMMAND_OWNER_TABLE[FN].join(', ')} may replace the catalog, with its own scope`));
   }
   const kind = (source as { kind?: unknown } | null | undefined)?.kind;
 

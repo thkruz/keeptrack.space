@@ -7,18 +7,12 @@
  * (`ShortcutOverrides`, `NotificationHistoryStore`) keep their read and subscribe members.
  */
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
-import { isLiveFirstPartyScope, type PluginScope } from '@app/engine/plugins/plugin-scope';
+import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { NotificationHistoryStore as HostNotificationHistoryStore } from '@app/engine/ui/notification-history-store';
-import { PluginApiUnavailableError } from './catalog-commands';
+import { requireCommandOwner } from './command-owners';
 
 const SHORTCUT_ID_MAX_LENGTH_ = 200;
-
-const requireFirstParty_ = (scope: PluginScope, fn: string): void => {
-  if (!isLiveFirstPartyScope(scope)) {
-    throw new PluginApiUnavailableError(`${fn}: only a loaded first-party plugin may call this`);
-  }
-};
 
 const requireShortcutId_ = (id: unknown, fn: string): string => {
   if (typeof id !== 'string' || id.length === 0 || id.length > SHORTCUT_ID_MAX_LENGTH_) {
@@ -32,13 +26,13 @@ const requireShortcutId_ = (id: unknown, fn: string): string => {
  * Binds the shortcut `id` to a new key combination and persists it. Conflicts are the caller's to check (the shortcut
  * editor does, against `KeyboardShortcutRegistry`).
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  * @throws TypeError when `id` or `binding` is malformed.
  */
 export function setShortcutOverride(scope: PluginScope, id: string, binding: Readonly<{ key: string; code?: string; ctrl: boolean; shift: boolean; alt: boolean }>): void {
-  const fn = 'setShortcutOverride';
+  const fn = 'setShortcutOverride' as const;
 
-  requireFirstParty_(scope, fn);
+  requireCommandOwner(scope, fn);
   const checkedId = requireShortcutId_(id, fn);
   const b = binding as Record<string, unknown> | null;
 
@@ -60,41 +54,41 @@ export function setShortcutOverride(scope: PluginScope, id: string, binding: Rea
 /**
  * Puts the shortcut `id` back on its default binding.
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  * @throws TypeError when `id` is malformed.
  */
 export function resetShortcutOverride(scope: PluginScope, id: string): void {
-  requireFirstParty_(scope, 'resetShortcutOverride');
+  requireCommandOwner(scope, 'resetShortcutOverride');
   HostShortcutOverrides.reset(requireShortcutId_(id, 'resetShortcutOverride'));
 }
 
 /**
  * Puts every shortcut back on its default binding.
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  */
 export function resetAllShortcutOverrides(scope: PluginScope): void {
-  requireFirstParty_(scope, 'resetAllShortcutOverrides');
+  requireCommandOwner(scope, 'resetAllShortcutOverrides');
   HostShortcutOverrides.resetAll();
 }
 
 /**
  * Marks every notification in the history as read (the unread badge goes to zero).
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  */
 export function markAllNotificationsRead(scope: PluginScope): void {
-  requireFirstParty_(scope, 'markAllNotificationsRead');
+  requireCommandOwner(scope, 'markAllNotificationsRead');
   HostNotificationHistoryStore.markAllRead();
 }
 
 /**
  * Empties the notification history.
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  */
 export function clearNotificationHistory(scope: PluginScope): void {
-  requireFirstParty_(scope, 'clearNotificationHistory');
+  requireCommandOwner(scope, 'clearNotificationHistory');
   HostNotificationHistoryStore.clear();
 }
 
@@ -109,10 +103,10 @@ export interface SimulationClearCount {
  * Runs every registered simulation cleaner (`SimulationCleaners.register`): the user's "Clear all simulations" action,
  * which removes state other plugins created. Returns a frozen list of what each cleaner removed.
  *
- * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope; no cleaner runs.
+ * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table); no cleaner runs.
  */
 export function clearAllSimulations(scope: PluginScope): readonly SimulationClearCount[] {
-  requireFirstParty_(scope, 'clearAllSimulations');
+  requireCommandOwner(scope, 'clearAllSimulations');
 
   return Object.freeze(HostSimulationCleaners.clearAll().map((r) => Object.freeze({ id: r.id, label: r.label, count: r.count })));
 }

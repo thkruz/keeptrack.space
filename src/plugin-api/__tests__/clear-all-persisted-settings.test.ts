@@ -12,7 +12,7 @@ import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 class Purger extends KeepTrackPlugin {
-  readonly id = 'PurgerUnderTest';
+  readonly id = 'DebugMenuPlugin';
   dependencies_: string[] = [];
   get scope(): PluginScope {
     return this.scope_;
@@ -31,7 +31,10 @@ describe('clearAllPersistedSettings', () => {
   it('a first-party plugin scope erases the persisted settings', () => {
     const clear = vi.spyOn(PersistenceManager.getInstance(), 'clear').mockImplementation(() => undefined);
 
-    clearAllPersistedSettings(constructFirstPartyPlugin(Purger).scope);
+    const purger = constructFirstPartyPlugin(Purger);
+
+    PluginRegistry.addPlugin(purger);
+    clearAllPersistedSettings(purger.scope);
     expect(clear).toHaveBeenCalledTimes(1);
   });
 

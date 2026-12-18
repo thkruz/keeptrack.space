@@ -50,6 +50,19 @@ export const isLiveFirstPartyScope = (scope: unknown): boolean => {
 };
 
 /**
+ * Host only: the owner id and plugin instance the host recorded when it minted `scope`, when `scope` is a live
+ * first-party scope ({@link isLiveFirstPartyScope}); otherwise null. The id comes from the mint record, never from the
+ * caller, so a scope cannot claim another plugin's id. Not exported from the public entry.
+ */
+export const liveFirstPartyScopeOwner = (scope: unknown): { readonly ownerId: string; readonly plugin?: object } | null => {
+  if (!isLiveFirstPartyScope(scope)) {
+    return null;
+  }
+
+  return firstPartyScopes_.get(scope as object) ?? null;
+};
+
+/**
  * A plugin's disposal scope: everything registered through it is released when the plugin is destroyed
  * (`KeepTrackPlugin.destroy()`), or earlier when the returned handle is disposed. Reach it as `this.scope_` inside a
  * plugin. Part of the Plugin API 2.0 public surface.

@@ -434,5 +434,9 @@
   "staleVersion": {
     "message": "KeepTrack 已更新，应用的一部分无法加载。请刷新页面以获取新版本。",
     "reload": "刷新"
+  },
+  "pwaUpdate": {
+    "message": "KeepTrack 的新版本已就绪。刷新页面即可使用。",
+    "reload": "刷新"
   }
 }

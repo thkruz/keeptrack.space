@@ -717,5 +717,9 @@
   "staleVersion": {
     "message": "KeepTrack wurde aktualisiert und ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die neue Version zu erhalten.",
     "reload": "Neu laden"
+  },
+  "pwaUpdate": {
+    "message": "Eine neue Version von KeepTrack ist bereit. Laden Sie die Seite neu, um sie zu verwenden.",
+    "reload": "Neu laden"
   }
 }

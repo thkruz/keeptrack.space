@@ -434,5 +434,9 @@
   "staleVersion": {
     "message": "KeepTrack が更新され、アプリの一部を読み込めませんでした。ページを再読み込みして新しいバージョンを取得してください。",
     "reload": "再読み込み"
+  },
+  "pwaUpdate": {
+    "message": "KeepTrack の新しいバージョンが利用できます。再読み込みすると使用できます。",
+    "reload": "再読み込み"
   }
 }

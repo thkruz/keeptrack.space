@@ -434,5 +434,9 @@
   "staleVersion": {
     "message": "KeepTrack가 업데이트되어 앱의 일부를 불러오지 못했습니다. 페이지를 새로고침하여 새 버전을 받으세요.",
     "reload": "새로고침"
+  },
+  "pwaUpdate": {
+    "message": "KeepTrack 새 버전이 준비되었습니다. 새로고침하여 사용하세요.",
+    "reload": "새로고침"
   }
 }

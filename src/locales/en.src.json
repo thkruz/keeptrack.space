@@ -429,5 +429,9 @@
   "staleVersion": {
     "message": "KeepTrack has been updated and part of the app could not load. Reload to get the new version.",
     "reload": "Reload"
+  },
+  "pwaUpdate": {
+    "message": "A new version of KeepTrack is ready. Reload to use it.",
+    "reload": "Reload"
   }
 }

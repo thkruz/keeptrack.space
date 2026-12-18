@@ -17,7 +17,8 @@
     display: inline;
   }
 
-  .sat-info-value {
+  /* body prefix: outranks the base .sat-info-value rule in sat-info-box.css wherever the chunks land in the page */
+  body .sat-info-value {
     width: 65%;
   }
 

@@ -45,4 +45,20 @@ describe('info box width rules do not depend on stylesheet order', () => {
 
     expect(larger).toBe(true);
   });
+
+  it('the 640 px and 1024 px .sat-info-value width rules outrank the base width: 45% rule', () => {
+    const small = readFileSync(join(root, 'public/css/responsive-sm.css'), 'utf8');
+    const baseSelectors = baseSelectorOwning(base, /float: right;[\s\S]*width: 45%/u).filter((s) => s.endsWith('.sat-info-value') && !s.includes('>'));
+    const smallSelectors = baseSelectorOwning(small, /width: 65%/u).filter((s) => /\.sat-info-value\b/u.test(s));
+    const largeSelectors = baseSelectorOwning(large, /width: 220px/u).filter((s) => /\.sat-info-value\b/u.test(s));
+
+    expect(baseSelectors).toEqual(['.sat-info-value']);
+    expect(smallSelectors).toHaveLength(1);
+    expect(largeSelectors).toHaveLength(1);
+
+    const outranks = (a: [number, number, number], b: [number, number, number]) => a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])));
+
+    expect(outranks(specificity(smallSelectors[0]), specificity(baseSelectors[0]))).toBe(true);
+    expect(outranks(specificity(largeSelectors[0]), specificity(baseSelectors[0]))).toBe(true);
+  });
 });

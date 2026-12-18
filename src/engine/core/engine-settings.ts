@@ -134,6 +134,8 @@ export interface EngineSettings {
   dotsOnScreen: number;
   dotsPerColor: number;
   isDrawLess: boolean;
+  /** Restore the saved map texture (LAST_MAP); the Earth also re-applies it when an account sync changes it. */
+  isLoadLastMap: boolean;
   lowPerf: boolean;
   maxLabels: number;
   minimumDrawDt: Milliseconds;

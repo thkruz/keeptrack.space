@@ -244,4 +244,9 @@ export enum StorageKey {
   // Maintained by PersistenceManager; wiped on version bumps so a post-wipe login
   // lets the cloud copy win. Never syncs itself.
   SYNC_META = 'v2-keepTrack-syncMeta',
+
+  // Account ids that have completed an account sync on this browser profile: JSON string[].
+  // An id missing here makes the next attach a first sign-in (the account's values win).
+  // Kept on sign-out, wiped with the rest of storage on version bumps and resets. Never syncs.
+  SYNC_ACCOUNT_IDS = 'v2-keepTrack-syncAccountIds',
 }

@@ -11,7 +11,6 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 const HOST_EFFECT_EVENTS = [
   EventBusEvent.loadSettings,
   EventBusEvent.remoteSettingsApplied,
-  EventBusEvent.userPreferencesApplied,
   EventBusEvent.satInfoBoxInit,
   EventBusEvent.satInfoBoxAddListeners,
   EventBusEvent.satInfoBoxFinal,

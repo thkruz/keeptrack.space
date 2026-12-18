@@ -80,6 +80,16 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - Deprecated APIs get a replacement before 2.0.0 ships: `fetchSensorGroups` on `/catalog` and `computeTearr` on
   `/analysis`. `CatalogManager.starName2Id` is removed (the camera keeps an internal lookup).
 - Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
+- `EventBusEvent.userPreferencesApplied` is removed: account settings sync per storage key, and an account sync that
+  changes keys raises `EventBusEvent.remoteSettingsApplied` with the changed keys instead (see
+  [plugin-api-migration.md](plugin-api-migration.md)). `AccountKvEntry` gains an optional `seeded` flag for entries a
+  provider builds from an older whole-snapshot format. A seeded entry only fills a key that has no local value (a
+  local value or a local removal always wins), it is never uploaded itself, and it does not count as an account
+  change for edits held before the first merge. Providers that set the flag for per-key writes lose those values to
+  any local value, so set it only for values that cannot tell a chosen setting from a default.
+- `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
+  expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
+  that changed. Plugins that already re-read their keys on this event need no change.
 
 ## 1. Stable public contract
 

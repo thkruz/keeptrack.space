@@ -112,7 +112,6 @@ export interface PluginEventMap {
   [EventBusEvent.onFovPredictionReady]: [];
   [EventBusEvent.textureStatusChanged]: [TextureStatus];
   [EventBusEvent.settingsMenuRefresh]: [];
-  [EventBusEvent.userPreferencesApplied]: [];
   [EventBusEvent.splashScreenHidden]: [];
   [EventBusEvent.loadingStatus]: [LoadingStatus];
   [EventBusEvent.colorSchemeLayerChange]: [string]; // scheme id

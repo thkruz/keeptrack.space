@@ -490,14 +490,25 @@ export class SettingsManager {
    */
   private static isPersistenceArmed_ = false;
 
+  /**
+   * Each persisted setting as it was when persistence armed (the stored value, or the default when nothing was
+   * stored). A setting with no stored value is written only once it differs from this, so an untouched default never
+   * counts as the user's choice: it is not stamped, not uploaded to the account and never blocks an account value.
+   */
+  private static persistedBaseline_ = new Map<StorageKey, string | null>();
+
   static armPersistence() {
     SettingsManager.isPersistenceArmed_ = true;
+    SettingsManager.persistedBaseline_ = new Map(PERSISTED_SETTINGS_TABLE.map((entry) => [entry.key, serializeForSave(entry, settingsManager)] as const));
   }
 
   /**
    * Persist the settings-menu-owned subset to local storage (always, for every
    * user; a logged-in account layers cloud sync on top of this base layer).
    * PersistenceManager's equality short-circuit makes redundant writes free.
+   * Only settings the user changed are written: a setting with a stored value is
+   * kept current, a setting without one is written once it differs from its value
+   * when persistence armed.
    *
    * Keys explicitly forced via URL params this session are skipped so a forced
    * value never overwrites the user's stored choice.
@@ -513,6 +524,10 @@ export class SettingsManager {
 
         const value = serializeForSave(entry, settingsManager);
 
+        if (persistence.getItem(entry.key) === null && value === SettingsManager.persistedBaseline_.get(entry.key)) {
+          // Untouched and never stored: stays unstored, so the default is not taken for the user's choice
+          continue;
+        }
         if (value === null) {
           persistence.removeItem(entry.key);
         } else {

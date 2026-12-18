@@ -88,6 +88,8 @@ export class ColorSchemeManager {
   private readonly DOTS_PER_CALC = 350;
   private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
+  /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
+  private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
   colorBuffer: WebGLBuffer | null = null;
@@ -361,6 +363,9 @@ export class ColorSchemeManager {
     if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
     }
+
+    // An account sync replaced the stored scheme or legend hides: show them now, not on the next load
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
 
     // Create the color buffers as soon as the position cruncher is ready
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, (): void => {
@@ -667,6 +672,70 @@ export class ColorSchemeManager {
     PersistenceManager.getInstance().saveItem(StorageKey.LEGEND_HIDDEN_FLAGS, JSON.stringify([...this.hiddenLegendFlags_]));
   }
 
+  /**
+   * Apply an account-synced colour scheme, dot colours and legend hides to the running app through the same path a
+   * menu pick takes (setColorScheme). Before the catalog is ready nothing is drawn yet, and the
+   * onCruncherReady handler reads the stored scheme itself.
+   */
+  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
+    const isSchemeChanged = changedKeys.includes(StorageKey.COLOR_SCHEME);
+    const isLegendChanged = changedKeys.includes(StorageKey.LEGEND_HIDDEN_FLAGS);
+    const isDotColorsChanged = changedKeys.includes(StorageKey.SETTINGS_DOT_COLORS) && this.loadSyncedDotColors_();
+
+    if (isLegendChanged) {
+      this.loadHiddenLegendFlags_();
+      this.resetObjectTypeFlags();
+    }
+
+    if (!this.isReady || (!isSchemeChanged && !isLegendChanged && !isDotColorsChanged)) {
+      return;
+    }
+
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+    const storedScheme = storedId ? this.colorSchemeInstances[storedId] : null;
+    const target = isSchemeChanged ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
+
+    if (isSchemeChanged && !storedScheme && target) {
+      /*
+       * The account's scheme is not registered in this build: show the fallback for display only, without writing it
+       * over the account's value (which would upload it). A later pick by the user saves as usual.
+       */
+      this.isDisplayOnlyApply_ = true;
+    }
+
+    if (target) {
+      try {
+        this.setColorScheme(target as ColorScheme, true);
+      } finally {
+        this.isDisplayOnlyApply_ = false;
+      }
+    }
+  }
+
+  /**
+   * Adopt account-synced dot colours (SETTINGS_DOT_COLORS) as the live colour theme. A value from a
+   * different colour-table version is ignored, as at start-up. Returns true when the theme changed.
+   */
+  private loadSyncedDotColors_(): boolean {
+    const raw = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DOT_COLORS);
+    let parsed: unknown = null;
+
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      return false;
+    }
+
+    if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== settingsManager.colors?.version) {
+      return false;
+    }
+
+    settingsManager.colors = parsed as typeof settingsManager.colors;
+    this.reloadColors();
+
+    return true;
+  }
+
   private loadHiddenLegendFlags_(): void {
     this.hiddenLegendFlags_.clear();
     const raw = PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS);
@@ -759,10 +828,18 @@ export class ColorSchemeManager {
         throw new Error('Color or pickable buffer is not initialized');
       }
 
-      // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
-      if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
+      /*
+       * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
+       * build does not know is shown as the fallback for display only, so applying any scheme for real (the fallback
+       * included) replaces it.
+       */
+      const isStoredUnknown = !this.isDisplayOnlyApply_ && this.isStoredSchemeUnknown_();
+
+      if (this.currentColorScheme?.id && (this.lastColorScheme?.id !== this.currentColorScheme?.id || isStoredUnknown)) {
         EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
-        PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        if (!this.isDisplayOnlyApply_) {
+          PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        }
         this.lastColorScheme = this.currentColorScheme;
       }
 
@@ -773,6 +850,13 @@ export class ColorSchemeManager {
       this.currentColorSchemeUpdate = this.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(this.colorSchemeInstances)[0].update;
       this.calculateColorBuffers(isForceRecolor);
     }
+  }
+
+  /** True when the stored scheme id is set but not registered in this build. */
+  private isStoredSchemeUnknown_(): boolean {
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+
+    return !!storedId && !this.colorSchemeInstances[storedId];
   }
 
   setToGroupColorScheme() {

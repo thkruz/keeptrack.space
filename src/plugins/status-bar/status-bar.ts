@@ -207,6 +207,7 @@ export class StatusBar extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
     // Count frames for the frame-rate item: an increment per frame, no DOM work.
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
       this.framesThisSecond_++;
@@ -290,6 +291,18 @@ export class StatusBar extends KeepTrackPlugin {
       this.mountItem_(handle, config);
     }
 
+    this.applyVisibility_();
+  }
+
+  /** An account sync replaced the saved bar or item visibility: show it now (before the bar is built, build_ reads it). */
+  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
+    if (!this.barEl_ || (!changedKeys.includes(StorageKey.STATUS_BAR_VISIBLE) && !changedKeys.includes(StorageKey.STATUS_BAR_HIDDEN_ITEMS))) {
+      return;
+    }
+    this.loadSavedState_();
+    for (const { handle, config } of StatusBar.items_.values()) {
+      handle.setUserHidden(this.hiddenItemIds_.has(config.id));
+    }
     this.applyVisibility_();
   }
 

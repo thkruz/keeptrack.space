@@ -103,6 +103,8 @@ export class PluginDrawer {
     // Rail mode is automatic on tablet+ (non-mobile)
     this.isRailMode_ = !this.isMobileMode_;
 
+    // An account sync replaced the saved group states or recents: show them now
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       this.createDrawerDom_();
       this.createHamburgerButton_();
@@ -1165,6 +1167,17 @@ export class PluginDrawer {
 
       groupEl.classList.toggle('collapsed', !expanded);
       groupEl.querySelector('.drawer-group-header')?.setAttribute('aria-expanded', String(expanded));
+    }
+  }
+
+  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
+    if (changedKeys.includes(StorageKey.DRAWER_GROUP_STATES)) {
+      this.groupStates_ = {};
+      this.loadGroupStates_();
+      this.applyDefaultsToDom_();
+    }
+    if (changedKeys.includes(StorageKey.DRAWER_RECENT_PLUGINS)) {
+      this.refreshRecentGroup_();
     }
   }
 

@@ -325,20 +325,11 @@
       },
       {
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
-        "kind": "earth-shader",
-        "symbols": [
-          "reinitEarth"
-        ],
-        "reason": "First-party graphics hook: applyPreferences re-inits the earth when a restored texture-quality setting changed. Since account settings moved to per-key sync, no production code calls applyPreferences, applyWatchlist or applySensor (only their unit tests do); removing those methods removes this row and the store-owner row for this file."
-      },
-      {
-        "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
         "kind": "store-owner",
         "symbols": [
-          "HostEventBus",
           "WatchlistStore"
         ],
-        "reason": "applyWatchlist clears and reloads the host watchlist store through its delegate (clear, load, set) and applyPreferences emits userPreferencesApplied. Since account settings moved to per-key sync, the live restore path writes the watchlist through storage and no production code calls these methods (only their unit tests do); removing them removes this row."
+        "reason": "buildPreferencesUpdate serializes the host watchlist store into the legacy flat preferences payload that already-shipped clients read during the dual-write window (read only: serialize). Restoring runs through the per-key account sync, which writes the watchlist through storage."
       },
       {
         "file": "src/plugins/earth-presets/earth-presets.ts",

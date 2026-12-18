@@ -640,8 +640,10 @@ waitForCruncher value
 
 # @keeptrack/plugin-api/catalog
 AnalystSlotReservations value
+AsciiTleSat type
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
+CatalogReplacement type
 CatalogSearch value
 CustomSensorFormValues type
 CustomSensorRecord type
@@ -683,6 +685,7 @@ apiFetch value
 buildCountryCodeGroups value
 buildCustomSensorParams value
 buildCustomSensorStore value
+canonicalSccKey value
 country2flagIcon value
 countryCodeList value
 countryFlagIconMap value
@@ -715,6 +718,7 @@ hasRealSccNum value
 isCustomSensor value
 isStepBinMask value
 isSyntheticVimpel value
+isTleText value
 isUtcZone value
 isValidTimeZone value
 launchSites value
@@ -725,7 +729,9 @@ operatorKey value
 ownerCodeMap value
 parseCustomSensorStore value
 parseMask value
+parseTleText value
 removeSavedSite value
+replaceCatalog value
 resolveCustomSensorName value
 resolveFlagKey value
 resolveSiteTimeZone value
@@ -735,6 +741,7 @@ sensors value
 setDisplayTimeZone value
 stars value
 toCustomSensorRecord value
+tryParseTleText value
 unwrapApiDetail value
 validateCustomSensor value
 

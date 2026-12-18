@@ -21,8 +21,33 @@ export const installOwnerVerifier = (verifier: OwnerVerifier): void => {
 
 const MINT_ = Symbol('pluginScopeMint');
 
+const firstPartyScopes_ = new WeakMap<object, { readonly ownerId: string; readonly plugin?: object }>();
+
 /** Host only: the scope of one plugin instance. Not exported from the public entry. */
-export const mintPluginScope = (ownerId: string, isCommunity: boolean, plugin?: object): PluginScope => new PluginScope(ownerId, isCommunity, MINT_, plugin);
+export const mintPluginScope = (ownerId: string, isCommunity: boolean, plugin?: object): PluginScope => {
+  const scope = new PluginScope(ownerId, isCommunity, MINT_, plugin);
+
+  if (!isCommunity) {
+    firstPartyScopes_.set(scope, { ownerId, plugin });
+  }
+
+  return scope;
+};
+
+/**
+ * Host only: true when `scope` is a scope the host minted for a first-party plugin instance, it is not disposed, and
+ * the plugin registry holds no other instance under its id. A hand-made `new PluginScope(...)`, a community plugin's
+ * scope and a destroyed plugin's scope are all false. Not exported from the public entry.
+ */
+export const isLiveFirstPartyScope = (scope: unknown): boolean => {
+  const minted = typeof scope === 'object' && scope !== null ? firstPartyScopes_.get(scope) : undefined;
+
+  if (!minted || (scope as PluginScope).isDisposed) {
+    return false;
+  }
+
+  return ownerVerifier_ ? ownerVerifier_(minted.plugin, minted.ownerId) : true;
+};
 
 /**
  * A plugin's disposal scope: everything registered through it is released when the plugin is destroyed

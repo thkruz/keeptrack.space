@@ -95,4 +95,6 @@ export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';
+/** Catalog loading: TLE parsers for every plugin, and whole-catalog replacement for first-party catalog sources. */
+export { type AsciiTleSat, type CatalogReplacement, canonicalSccKey, isTleText, parseTleText, replaceCatalog, tryParseTleText } from './catalog-loading';
 export { AnalystSlotReservations, DeepSpaceDesignators, ScenarioWindow, type ScenarioWindowView, WatchlistStore, type WatchlistStoreView } from './catalog-views';

@@ -98,7 +98,7 @@ export const ACCOUNT_KEY_TABLE: readonly AccountKeyEntry[] = [
   { key: StorageKey.FAVORITES_LIST, owner: 'pro', defaultSource: 'pro favourites: empty list' },
   { key: StorageKey.NEIGHBORHOOD_WATCH_LIST, owner: 'pro', defaultSource: 'pro neighborhood watch: empty list' },
   { key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES, owner: 'pro', defaultSource: 'pro find-sat: no saved searches' },
-  { key: StorageKey.OBSERVATION_STATIONS, owner: 'pro', defaultSource: 'pro observation reader: built-in station list' },
+  { key: StorageKey.OBSERVATION_STATIONS, owner: 'pro', defaultSource: 'pro observation reader: no saved stations (empty list)' },
   { key: StorageKey.SCENARIO_LIBRARY, owner: 'pro', defaultSource: 'pro scenario library: empty library' },
   { key: StorageKey.ACHIEVEMENT_COUNTERS, owner: 'pro', defaultSource: 'pro achievements: no counters' },
   { key: StorageKey.COLOR_SCHEME_OVERRIDES, owner: 'pro', defaultSource: 'pro color scheme editor: no overrides' },

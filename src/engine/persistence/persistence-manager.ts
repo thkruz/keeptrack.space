@@ -7,6 +7,24 @@ import { StorageKey } from './storage-key';
 import type { StorageProvider } from './storage-provider';
 import { ACCOUNT_STORAGE_KEYS, getAccountMergeHook, isAccountKey } from './storage-scope';
 
+/**
+ * Conflict rule for the first merge of an attach:
+ * - newest: per-key newest-wins (the account already completed a sync on this device and was the last one attached).
+ * - first-guest: the account's first sync here and no other account was attached before; stored per-key values win.
+ * - foreign: another account was attached last; only local edits stamped after it detached (`guestSince`) count as guest data.
+ */
+type AttachMode_ = { kind: 'newest' } | { kind: 'first-guest' } | { kind: 'foreign'; guestSince: number };
+
+/** Device record of account syncs (SYNC_ACCOUNT_IDS): every account that completed a sync, the last one attached, and when it detached. */
+interface SyncAccountMarker_ {
+  ids: string[];
+  last?: string;
+  detachedAt?: number;
+}
+
+/** Thrown when a pull resolves after its attach was detached or replaced; the result is discarded. */
+const SUPERSEDED_MESSAGE_ = 'Account sync superseded: the provider was detached or replaced during the pull';
+
 /*
  * Access settingsManager via the global to avoid a circular dependency with
  * settings.ts. Only the properties this file reads are typed here; the full
@@ -27,6 +45,16 @@ export class PersistenceManager {
   private exemptProvider_: StorageProvider | null = null;
   private accountProvider_: AccountSyncProvider | null = null;
   private pendingAccountWrites_: Set<StorageKey> = new Set();
+  /** Account id of the attached provider ('' when none was given). */
+  private accountId_ = '';
+  /** How the first merge of the current attach resolves conflicts (fixed when the attach starts). */
+  private attachMode_: AttachMode_ = { kind: 'newest' };
+  /** True once one complete pull + merge + local persist succeeded for the current attach; nothing is pushed before. */
+  private accountReady_ = false;
+  /** Bumped on every attach and detach, so a pull that resolves for an older attach is dropped. */
+  private attachGeneration_ = 0;
+  /** Account keys the user changed while the attach had not completed its first merge: they win that merge. */
+  private pendingWindowEdits_: Set<StorageKey> = new Set();
   private accountFlushTimeout_: ReturnType<typeof setTimeout> | null = null;
   private isInitialized_: boolean = false;
 
@@ -345,14 +373,19 @@ export class PersistenceManager {
     this.persistSyncMeta_();
   }
 
-  private persistSyncMeta_(): void {
+  /** The returned promise rejects when the local write failed; fire-and-forget callers may ignore it. */
+  private persistSyncMeta_(): Promise<void> {
     const raw = JSON.stringify(this.syncMeta_);
 
     // Written directly (not via saveItem) to avoid recursive stamping/flushing
     this.cache_.set(StorageKey.SYNC_META, raw);
-    this.primary_.write(StorageKey.SYNC_META, raw).catch((e) => {
+    const write = this.primary_.write(StorageKey.SYNC_META, raw);
+
+    write.catch((e: unknown) => {
       errorManagerInstance.debug(`Failed to persist sync meta: ${e}`);
     });
+
+    return write;
   }
 
   // ---------------------------------------------------------------------------
@@ -367,19 +400,31 @@ export class PersistenceManager {
    * pushed in a single batch. Keys with a registered merge hook (e.g. monotonic
    * achievement counters) merge by value instead of by timestamp.
    *
-   * First sign-in: when `options.accountId` has never completed a sync on this
-   * browser profile (not in SYNC_ACCOUNT_IDS), every key the account has stored
-   * (value or tombstone) replaces the local value regardless of timestamps. Keys
-   * the account never stored keep the local value and are pushed, so a new
-   * account is seeded from the guest's settings. Hook keys keep their value
-   * merge. The id is remembered after the pull succeeds; later attaches of the
-   * same account use newest-wins. Without an account id the merge is always
-   * newest-wins.
+   * Nothing is pushed for the account until one complete pull + merge + local
+   * persist has succeeded in this attach: a failed, partial or superseded pull
+   * leaves the provider attached but silent, edits made meanwhile are held and
+   * win that first merge, and `syncAccountNow` returns null so the caller
+   * re-attaches.
+   *
+   * The first merge follows the device's history (SYNC_ACCOUNT_IDS):
+   * - the account completed a sync here and was the last one attached: newest wins;
+   * - its first sync here, and no other account was attached before: every key the
+   *   account stored per key (value or tombstone) replaces the local value; keys
+   *   it never stored keep the local value and are pushed; entries the provider
+   *   seeded from an older format merge newest-wins;
+   * - another account was attached last: that account's leftovers are never
+   *   pushed; keys this account stored (seeded ones included) replace them, the
+   *   rest reset to defaults; local edits made after the other account detached
+   *   are guest data and follow the previous rule.
+   * `isRestoredSession` marks a page load that restored an existing session: with
+   * USER_LAST_SYNCED present and no marker yet (a device upgraded from the earlier
+   * sync), the account counts as already synced here.
    *
    * Returns the keys whose LOCAL value changed, so the caller can notify
-   * plugins (e.g. emit remoteSettingsApplied).
+   * plugins (e.g. emit remoteSettingsApplied). Rejects when the pull fails or the
+   * attach was replaced or detached before the merge.
    */
-  async attachAccountSyncProvider(provider: AccountSyncProvider, options: { accountId?: string } = {}): Promise<StorageKey[]> {
+  async attachAccountSyncProvider(provider: AccountSyncProvider, options: { accountId?: string; isRestoredSession?: boolean } = {}): Promise<StorageKey[]> {
     const sm = getSettingsManager_();
 
     if (sm?.isBlockPersistence) {
@@ -390,45 +435,138 @@ export class PersistenceManager {
       await this.detachAccountSyncProvider({ flushPending: true });
     }
 
+    const accountId = options.accountId ?? '';
+
+    if (accountId !== this.accountId_) {
+      // Held edits belong to the account they were made under
+      this.pendingWindowEdits_.clear();
+    }
+
     this.accountProvider_ = provider;
+    this.accountId_ = accountId;
+    this.accountReady_ = false;
+    this.attachGeneration_++;
     this.seedLocalStamps_();
 
-    const accountId = options.accountId ?? '';
-    const isFirstAttach = accountId !== '' && !this.readSyncedAccountIds_().includes(accountId);
+    if (accountId !== '' && options.isRestoredSession) {
+      this.seedUpgradeMarker_(accountId);
+    }
+    this.attachMode_ = this.resolveAttachMode_(accountId);
 
-    return this.mergeRemote_(isFirstAttach ? () => this.rememberSyncedAccount_(accountId) : null);
+    return this.mergeRemote_();
   }
 
-  /** Account ids that completed a sync on this browser profile (SYNC_ACCOUNT_IDS); corrupt data reads as none. */
-  private readSyncedAccountIds_(): string[] {
-    const raw = this.cache_.get(StorageKey.SYNC_ACCOUNT_IDS);
+  /** Conflict rule for the first merge of an attach of `accountId` (see attachAccountSyncProvider). */
+  private resolveAttachMode_(accountId: string): AttachMode_ {
+    if (accountId === '') {
+      return { kind: 'newest' };
+    }
+
+    const marker = this.readMarker_();
+
+    if (marker.last && marker.last !== accountId) {
+      // Without a recorded detach time nothing local can be told apart from the other account's data
+      return { kind: 'foreign', guestSince: marker.detachedAt ?? Number.POSITIVE_INFINITY };
+    }
+
+    return marker.ids.includes(accountId) ? { kind: 'newest' } : { kind: 'first-guest' };
+  }
+
+  /**
+   * Upgrade from the sync before SYNC_ACCOUNT_IDS existed: a restored session on a device that never wrote the marker
+   * but holds USER_LAST_SYNCED (written only after a successful sync, removed on explicit logout) already synced
+   * this account, so it is recorded as attached instead of letting the account override newer local values.
+   */
+  private seedUpgradeMarker_(accountId: string): void {
+    if (this.readRawMarker_() !== null || !this.cache_.get(StorageKey.USER_LAST_SYNCED)) {
+      return;
+    }
+
+    this.writeMarker_({ ids: [accountId], last: accountId });
+  }
+
+  /**
+   * The marker as another tab may just have written it: localStorage first (the cache only follows other tabs after
+   * initialize() subscribed to storage events), the cache when localStorage is unavailable.
+   */
+  private readRawMarker_(): string | null {
+    try {
+      const fresh = localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS);
+
+      if (fresh !== null) {
+        return fresh;
+      }
+    } catch {
+      // localStorage unavailable: fall back to the cache
+    }
+
+    return this.cache_.get(StorageKey.SYNC_ACCOUNT_IDS) ?? null;
+  }
+
+  /** SYNC_ACCOUNT_IDS parsed; the earlier plain id list still reads, corrupt data reads as empty. */
+  private readMarker_(): SyncAccountMarker_ {
+    const raw = this.readRawMarker_();
 
     if (!raw) {
-      return [];
+      return { ids: [] };
     }
 
     try {
       const parsed: unknown = JSON.parse(raw);
+      const onlyStrings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : []);
 
-      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+      if (Array.isArray(parsed)) {
+        return { ids: onlyStrings(parsed) };
+      }
+      if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+
+        return {
+          ids: onlyStrings(record.ids),
+          last: typeof record.last === 'string' ? record.last : undefined,
+          detachedAt: typeof record.detachedAt === 'number' && Number.isFinite(record.detachedAt) ? record.detachedAt : undefined,
+        };
+      }
     } catch {
-      return [];
+      // Corrupt marker: treat as no history
     }
+
+    return { ids: [] };
   }
 
-  private rememberSyncedAccount_(accountId: string): void {
-    const raw = JSON.stringify([...this.readSyncedAccountIds_(), accountId]);
+  private writeMarker_(marker: SyncAccountMarker_): Promise<void> {
+    const raw = JSON.stringify(marker);
 
     // Written directly (not via saveItem): bookkeeping, never stamped or pushed
     this.cache_.set(StorageKey.SYNC_ACCOUNT_IDS, raw);
-    this.primary_.write(StorageKey.SYNC_ACCOUNT_IDS, raw).catch((e) => {
+
+    return this.primary_.write(StorageKey.SYNC_ACCOUNT_IDS, raw).catch((e) => {
       errorManagerInstance.debug(`Failed to persist synced account ids: ${e}`);
     });
   }
 
+  /** Read-modify-write against the freshest copy, so an id another tab recorded is kept (ids are a union). */
+  private rememberSyncedAccount_(accountId: string): Promise<void> {
+    const current = this.readMarker_();
+    const ids = current.ids.includes(accountId) ? current.ids : [...current.ids, accountId];
+
+    return this.writeMarker_({ ids, last: accountId });
+  }
+
+  /** Sign-out of the last attached account: record when, so later local edits count as guest data. */
+  private rememberDetach_(accountId: string): void {
+    const current = this.readMarker_();
+
+    if (current.last !== accountId) {
+      return;
+    }
+    this.writeMarker_({ ...current, detachedAt: Date.now() }).catch(() => undefined);
+  }
+
   /**
    * Detach the cloud transport (logout). Local data remains intact; pending
-   * outbound writes are flushed first unless flushPending is false.
+   * outbound writes are flushed first unless flushPending is false. A pull still
+   * in flight is discarded.
    */
   async detachAccountSyncProvider(options?: { flushPending?: boolean }): Promise<void> {
     const provider = this.accountProvider_;
@@ -444,7 +582,13 @@ export class PersistenceManager {
       await this.flushAccountWrites_();
     }
 
+    if (this.accountReady_ && this.accountId_ !== '') {
+      this.rememberDetach_(this.accountId_);
+    }
+    this.cancelAccountFlush_();
     this.accountProvider_ = null;
+    this.accountReady_ = false;
+    this.attachGeneration_++;
     await provider.dispose?.();
   }
 
@@ -455,10 +599,12 @@ export class PersistenceManager {
 
   /**
    * Run a full pull-merge-push cycle immediately ("Sync now"). Returns the
-   * locally-changed keys, or null when no provider is attached.
+   * locally-changed keys, or null when no provider is attached or the attached
+   * one has not completed its first merge yet: the caller then attaches again,
+   * which applies the first-sign-in rule.
    */
   syncAccountNow(): Promise<StorageKey[] | null> {
-    if (!this.accountProvider_) {
+    if (!this.accountProvider_ || !this.accountReady_) {
       return Promise.resolve(null);
     }
 
@@ -483,31 +629,55 @@ export class PersistenceManager {
 
   /**
    * Full pull-merge-push cycle against the attached provider. Returns the keys
-   * whose local value changed (for plugin notification). `onFirstAttachPulled`
-   * is set only for an account's first sign-in on this profile: stored account
-   * values then win, and the callback runs once the pull succeeded.
+   * whose local value changed (for plugin notification). Until the attach has
+   * completed one merge, the attach's conflict rule applies and nothing is
+   * pushed before the merged values are persisted locally and the account is
+   * recorded in SYNC_ACCOUNT_IDS.
    */
-  private async mergeRemote_(onFirstAttachPulled: (() => void) | null = null): Promise<StorageKey[]> {
+  private async mergeRemote_(): Promise<StorageKey[]> {
     const provider = this.accountProvider_;
 
     if (!provider) {
       return [];
     }
 
+    const generation = this.attachGeneration_;
     const remote = await provider.pull();
-    const accountWins = onFirstAttachPulled !== null;
+
+    if (generation !== this.attachGeneration_ || this.accountProvider_ !== provider) {
+      throw new Error(SUPERSEDED_MESSAGE_);
+    }
+
+    const isFirstMerge = !this.accountReady_;
+    const mode: AttachMode_ = isFirstMerge ? this.attachMode_ : { kind: 'newest' };
     const changed: StorageKey[] = [];
     const toPush = new Map<StorageKey, AccountKvEntry>();
+    const writes: Promise<void>[] = [];
     let metaDirty = false;
 
-    onFirstAttachPulled?.();
-
     for (const key of ACCOUNT_STORAGE_KEYS) {
-      metaDirty = this.mergeKey_(key, remote, { changed, toPush, accountWins }) || metaDirty;
+      metaDirty = this.mergeKey_(key, remote, { changed, toPush, writes, mode, isFirstMerge }) || metaDirty;
     }
 
     if (metaDirty) {
-      this.persistSyncMeta_();
+      writes.push(this.persistSyncMeta_());
+    }
+
+    const persisted = Promise.all(writes);
+
+    if (!isFirstMerge) {
+      persisted.catch(() => undefined);
+    } else {
+      // The marker and the upload follow only a merge that is persisted locally
+      await persisted;
+      if (generation !== this.attachGeneration_ || this.accountProvider_ !== provider) {
+        throw new Error(SUPERSEDED_MESSAGE_);
+      }
+      if (this.accountId_ !== '') {
+        await this.rememberSyncedAccount_(this.accountId_);
+      }
+      this.accountReady_ = true;
+      this.pendingWindowEdits_.clear();
     }
 
     if (toPush.size > 0) {
@@ -527,38 +697,56 @@ export class PersistenceManager {
   private mergeKey_(
     key: StorageKey,
     remote: Map<StorageKey, AccountKvEntry>,
-    { changed, toPush, accountWins }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; accountWins: boolean }
+    ctx: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[]; mode: AttachMode_; isFirstMerge: boolean }
   ): boolean {
+    const { changed, toPush, writes, mode } = ctx;
     const localT = this.getSyncTimestamp(key);
     const localV = this.cache_.get(key) ?? null;
     const remoteEntry = remote.get(key);
     const remoteT = remoteEntry?.t ?? 0;
     const remoteV = remoteEntry?.v ?? null;
+    const state = { localV, localT, remoteV, remoteT };
+
+    if (ctx.isFirstMerge && this.pendingWindowEdits_.has(key)) {
+      // Changed by the user while this merge was pending: their latest intent wins and is uploaded
+      if (localV !== remoteV || localT !== remoteT) {
+        toPush.set(key, { v: localV, t: localT });
+      }
+
+      return false;
+    }
+
+    // A stamp in the same millisecond as the detach counts as the other account's
+    const isLeftover = mode.kind === 'foreign' && localT <= mode.guestSince;
     const mergeHook = getAccountMergeHook(key);
 
+    if (isLeftover) {
+      // Another account's data: never merged into or pushed to this account
+      return remoteEntry ? this.applyAccountValue_(key, state, changed, writes) : this.resetLeftover_(key, localV, changed, writes);
+    }
+
     if (mergeHook) {
-      return this.mergeKeyWithHook_(mergeHook, key, { localV, localT, remoteV, remoteT }, changed, toPush);
+      return this.mergeKeyWithHook_(mergeHook, key, state, { changed, toPush, writes });
     }
 
-    if (accountWins && remoteEntry) {
-      return this.applyAccountValue_(key, { localV, remoteV, remoteT }, changed);
+    if (mode.kind !== 'newest' && remoteEntry && !remoteEntry.seeded) {
+      return this.applyAccountValue_(key, state, changed, writes);
     }
 
-    return this.mergeKeyByTimestamp_(key, { localV, localT, remoteV, remoteT }, changed, toPush);
+    return this.mergeKeyByTimestamp_(key, state, { changed, toPush, writes });
   }
 
   /** Last-write-wins merge for a key without a hook. Returns true when SYNC_META changed. */
   private mergeKeyByTimestamp_(
     key: StorageKey,
     state: { localV: string | null; localT: number; remoteV: string | null; remoteT: number },
-    changed: StorageKey[],
-    toPush: Map<StorageKey, AccountKvEntry>
+    { changed, toPush, writes }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[] }
   ): boolean {
     const { localV, localT, remoteV, remoteT } = state;
 
     if (remoteT > localT) {
       // Cloud newer: apply value or tombstone locally
-      this.applyRemote_(key, remoteV);
+      writes.push(this.applyRemote_(key, remoteV));
       this.syncMeta_[key] = remoteT;
       if (remoteV !== localV) {
         changed.push(key);
@@ -575,16 +763,31 @@ export class PersistenceManager {
     return false;
   }
 
-  /** First sign-in: the stored account value (or tombstone) replaces the local one whatever the stamps. Returns true (SYNC_META changed). */
-  private applyAccountValue_(key: StorageKey, state: { localV: string | null; remoteV: string | null; remoteT: number }, changed: StorageKey[]): boolean {
+  /** The stored account value (or tombstone) replaces the local one whatever the stamps. Returns true (SYNC_META changed). */
+  private applyAccountValue_(key: StorageKey, state: { localV: string | null; remoteV: string | null; remoteT: number }, changed: StorageKey[], writes: Promise<void>[]): boolean {
     if (state.remoteV !== state.localV) {
-      this.applyRemote_(key, state.remoteV);
+      writes.push(this.applyRemote_(key, state.remoteV));
       changed.push(key);
     }
     // Adopt the account's stamp so the next newest-wins merge sees both sides equal
     this.syncMeta_[key] = state.remoteT;
 
     return true;
+  }
+
+  /** A previous account's value for a key this account never stored: back to the default, unstamped, never pushed. */
+  private resetLeftover_(key: StorageKey, localV: string | null, changed: StorageKey[], writes: Promise<void>[]): boolean {
+    if (localV !== null) {
+      writes.push(this.applyRemote_(key, null));
+      changed.push(key);
+    }
+    if (key in this.syncMeta_) {
+      delete this.syncMeta_[key];
+
+      return true;
+    }
+
+    return false;
   }
 
   /** The pulled values are already applied locally: queue the failed keys and retry with the next debounced flush. */
@@ -605,15 +808,14 @@ export class PersistenceManager {
     mergeHook: (localV: string | null, remoteV: string | null) => string | null,
     key: StorageKey,
     state: { localV: string | null; localT: number; remoteV: string | null; remoteT: number },
-    changed: StorageKey[],
-    toPush: Map<StorageKey, AccountKvEntry>
+    { changed, toPush, writes }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[] }
   ): boolean {
     const mergedV = mergeHook(state.localV, state.remoteV);
     const mergedT = Math.max(state.localT, state.remoteT, 1);
     let metaDirty = false;
 
     if (mergedV !== state.localV) {
-      this.applyRemote_(key, mergedV);
+      writes.push(this.applyRemote_(key, mergedV));
       this.syncMeta_[key] = mergedT;
       metaDirty = true;
       changed.push(key);
@@ -628,17 +830,23 @@ export class PersistenceManager {
   /**
    * Apply a remotely-won value to cache + localStorage WITHOUT stamping or
    * scheduling a push: remote applies must never echo back to the cloud.
+   * The returned promise rejects when the local write failed.
    */
-  private applyRemote_(key: StorageKey, value: string | null): void {
+  private applyRemote_(key: StorageKey, value: string | null): Promise<void> {
+    let write: Promise<void>;
+
     if (value === null) {
       this.cache_.delete(key);
-      this.primary_.remove(key);
+      write = this.primary_.remove(key);
     } else {
       this.cache_.set(key, value);
-      this.primary_.write(key, value).catch((e) => {
-        errorManagerInstance.debug(`Failed to write remote value to primary storage: ${key}, error: ${e}`);
-      });
+      write = this.primary_.write(key, value);
     }
+
+    return write.catch((e: unknown) => {
+      errorManagerInstance.debug(`Failed to write remote value to primary storage: ${key}, error: ${e}`);
+      throw e;
+    });
   }
 
   /**
@@ -667,6 +875,13 @@ export class PersistenceManager {
       return;
     }
 
+    if (!this.accountReady_) {
+      // No upload before the attach's first merge; the edit wins that merge instead
+      this.pendingWindowEdits_.add(key);
+
+      return;
+    }
+
     this.pendingAccountWrites_.add(key);
     this.cancelAccountFlush_();
     this.accountFlushTimeout_ = setTimeout(() => this.flushAccountWrites_(), PersistenceManager.ACCOUNT_FLUSH_DEBOUNCE_MS_);
@@ -684,7 +899,7 @@ export class PersistenceManager {
 
     const provider = this.accountProvider_;
 
-    if (!provider || this.pendingAccountWrites_.size === 0) {
+    if (!provider || !this.accountReady_ || this.pendingAccountWrites_.size === 0) {
       return;
     }
 
@@ -709,7 +924,7 @@ export class PersistenceManager {
   }
 
   private scheduleAccountRetry_(): void {
-    if (this.accountFlushTimeout_ || !this.accountProvider_) {
+    if (this.accountFlushTimeout_ || !this.accountProvider_ || !this.accountReady_) {
       return;
     }
 

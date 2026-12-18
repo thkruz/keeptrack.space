@@ -7,6 +7,12 @@ import type { StorageKey } from './storage-key';
 export interface AccountKvEntry {
   v: string | null;
   t: number;
+  /**
+   * True when the provider synthesised the entry from an older storage format (a whole-snapshot field that cannot
+   * tell a chosen value from a default) instead of reading a per-key write. On an account's first sign-in a seeded
+   * entry never overrides a local value by itself: it merges newest-wins.
+   */
+  seeded?: boolean;
 }
 
 /**

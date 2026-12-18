@@ -381,10 +381,11 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     }
   });
 
-  it('files the debug persistence purge under host-control, and no plugin that only purges under store-owner', () => {
-    const rows = (JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[]).filter((e) => e.file.endsWith('/debug/debug.ts'));
+  it('needs no exception for the debug persistence purge: it uses the first-party clearAllPersistedSettings command', () => {
+    const rows = JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[];
 
-    expect(rows.map((r) => [r.kind, r.symbols])).toEqual([['host-control', ['PersistenceManager']]]);
+    expect(rows.filter((e) => e.file.endsWith('/debug/debug.ts'))).toEqual([]);
+    expect(rows.filter((e) => ['host-control', 'store-owner'].includes(e.kind) && e.symbols.includes('PersistenceManager'))).toEqual([]);
   });
 
   it('gives every committed internal pair a kind from the closed list', () => {

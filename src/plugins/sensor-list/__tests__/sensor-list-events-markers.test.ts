@@ -3,6 +3,7 @@ import { sensors } from '@app/app/data/catalogs/sensors';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { applyAccountKey } from '@app/engine/persistence/account-key-appliers';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
@@ -122,12 +123,17 @@ describe('SensorListPlugin context menu, events and markers', () => {
       settingsManager.disableUI = false;
     });
 
-    it('reloads the sensor only when account sync changed the current sensor key', () => {
+    it('loads the stored sensor when the current sensor key is applied, and clears the selection when none is stored', () => {
       emit(EventBusEvent.remoteSettingsApplied, [StorageKey.COLOR_SCHEME]);
       expect(sm.loadSensorJson).not.toHaveBeenCalled();
 
-      emit(EventBusEvent.remoteSettingsApplied, [StorageKey.CURRENT_SENSOR]);
-      expect(sm.loadSensorJson).toHaveBeenCalledTimes(1);
+      applyAccountKey(StorageKey.CURRENT_SENSOR, '{"objName":"X"}');
+      expect(sm.loadSensorJson).toHaveBeenCalledWith('{"objName":"X"}');
+
+      sm.loadSensorJson.mockClear();
+      applyAccountKey(StorageKey.CURRENT_SENSOR, null);
+      expect(sm.loadSensorJson).not.toHaveBeenCalled();
+      expect(sm.clearSecondarySensors).toHaveBeenCalled();
     });
   });
 

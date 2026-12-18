@@ -353,3 +353,132 @@ describe('PersistenceManager account sync: who owns local data without a clean s
     expect(providerA.remote.get(StorageKey.COLOR_SCHEME)?.v).toBe('SunlightColorScheme');
   });
 });
+
+describe('PersistenceManager account sync: held-edit age and expiry, owner tags after the first merge', () => {
+  const DAY_MS = 86_400_000;
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+    PersistenceManager.resetInstance();
+  });
+
+  afterEach(async () => {
+    await PersistenceManager.getInstance().detachAccountSyncProvider({ flushPending: false });
+    resetAccountMergeHooks();
+    vi.useRealTimers();
+  });
+
+  /** B's first pull fails and the user picks a colour scheme: the edit is held for B. */
+  const heldSchemeForB = async (): Promise<PersistenceManager> => {
+    const pm = PersistenceManager.getInstance();
+    const provider = new ScriptedProvider();
+
+    provider.failNextPulls = 1;
+    await expect(pm.attachAccountSyncProvider(provider, { accountId: ACCOUNT_B })).rejects.toThrow('offline');
+    pm.saveItem(StorageKey.COLOR_SCHEME, 'GroupColorScheme');
+    await tick();
+
+    return pm;
+  };
+
+  it('a held scalar edit loses to an account change made after it', async () => {
+    let pm = await heldSchemeForB();
+    const providerB = new ScriptedProvider();
+
+    // Another device of B sets a scheme an hour after the held edit
+    providerB.remote.set(StorageKey.COLOR_SCHEME, { v: 'SunlightColorScheme', t: Date.now() + 3_600_000 });
+    pm = reload();
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('SunlightColorScheme');
+    expect(providerB.uploaded(StorageKey.COLOR_SCHEME)).toEqual([]);
+  });
+
+  it('a held scalar edit still beats an account change made before it', async () => {
+    let pm = await heldSchemeForB();
+    const providerB = new ScriptedProvider();
+
+    providerB.remote.set(StorageKey.COLOR_SCHEME, { v: 'SunlightColorScheme', t: Date.now() - 3_600_000 });
+    pm = reload();
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('GroupColorScheme');
+    expect(providerB.uploaded(StorageKey.COLOR_SCHEME)).toEqual(['GroupColorScheme']);
+  });
+
+  it('held edits of an account not signed in on this device for 30 days are dropped', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    let pm = await heldSchemeForB();
+    const providerB = new ScriptedProvider();
+
+    providerB.remote.set(StorageKey.COLOR_SCHEME, { v: 'SunlightColorScheme', t: 100 });
+    vi.setSystemTime(new Date(Date.now() + 31 * DAY_MS));
+    pm = reload();
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('SunlightColorScheme');
+    expect(providerB.uploaded(StorageKey.COLOR_SCHEME)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS) ?? '{}').held?.[ACCOUNT_B]).toBeUndefined();
+  });
+
+  it('held edits of an account signed in within 30 days are kept', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    let pm = await heldSchemeForB();
+    const providerB = new ScriptedProvider();
+
+    providerB.remote.set(StorageKey.COLOR_SCHEME, { v: 'SunlightColorScheme', t: 100 });
+    vi.setSystemTime(new Date(Date.now() + 29 * DAY_MS));
+    pm = reload();
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('GroupColorScheme');
+  });
+
+  it('a key a later merge brings in is tagged to the account, so a skewed stamp never makes it guest data', async () => {
+    let pm = PersistenceManager.getInstance();
+    const providerA = await syncAsA(pm, [[StorageKey.COLOR_SCHEME, 'CelestrakColorScheme']]);
+
+    // Another device of A, with a clock an hour fast, adds a favourite; this device's next sync brings it in
+    providerA.remote.set(StorageKey.FAVORITES_LIST, { v: '["a-fav"]', t: Date.now() + 3_600_000 });
+    await pm.syncAccountNow();
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBe('["a-fav"]');
+    await pm.detachAccountSyncProvider({ flushPending: true });
+    await tick();
+    pm = reload();
+
+    const providerB = new ScriptedProvider();
+
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+    expect(providerB.uploaded(StorageKey.FAVORITES_LIST)).toEqual([]);
+  });
+
+  it("untagged counters of the previous account edited during B's pending pull are never united into B", async () => {
+    registerAccountMergeHook(StorageKey.ACHIEVEMENT_COUNTERS, unionCounters);
+    let pm = PersistenceManager.getInstance();
+
+    await syncAsA(pm, [[StorageKey.ACHIEVEMENT_COUNTERS, '{"n":50}']]);
+    // Data written before owner tags existed: drop the tags, and A's session lapses with no sign-out
+    const marker = JSON.parse(localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS) ?? '{}');
+
+    delete marker.owners;
+    localStorage.setItem(StorageKey.SYNC_ACCOUNT_IDS, JSON.stringify(marker));
+    pm = reload();
+
+    const providerB = new ScriptedProvider();
+
+    providerB.remote.set(StorageKey.ACHIEVEMENT_COUNTERS, { v: '{"n":1}', t: 100 });
+    providerB.hold = true;
+    const run = pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    pm.saveItem(StorageKey.ACHIEVEMENT_COUNTERS, '{"n":51}');
+    providerB.releasePull();
+    await run;
+
+    expect(JSON.parse(providerB.remote.get(StorageKey.ACHIEVEMENT_COUNTERS)?.v ?? '{}')).toEqual({ n: 1 });
+  });
+});

@@ -1,7 +1,7 @@
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
-import { applyHeldEdit, type HeldEdit } from './held-edits';
+import { applyHeldEdit, type HeldEdit, isCollectionKey } from './held-edits';
 import { LocalStorageProvider } from './providers/local-storage-provider';
 import { NullStorageProvider } from './providers/null-storage-provider';
 import { StorageKey } from './storage-key';
@@ -31,6 +31,8 @@ interface SyncAccountMarker_ {
   owners?: Record<string, string>;
   /** Edits held per account id until that account's first merge on this device is saved. */
   held?: Record<string, Record<string, HeldEdit>>;
+  /** When each account last attached on this device; held edits of an account unseen for HELD_EDIT_MAX_AGE_MS are dropped. */
+  seen?: Record<string, number>;
 }
 
 /** Thrown when a pull resolves after its attach was detached or replaced; the result is discarded. */
@@ -81,6 +83,8 @@ export class PersistenceManager {
    * First retry after 5 s, doubling to a 60 s ceiling; a successful push resets the delay.
    */
   private static readonly ACCOUNT_RETRY_BASE_MS_ = 5000;
+  /** Held edits of an account that has not attached on this device for this long are dropped (30 days). */
+  private static readonly HELD_EDIT_MAX_AGE_MS_ = 30 * 86_400_000;
   private static readonly ACCOUNT_RETRY_MAX_MS_ = 60000;
   private accountRetryCount_ = 0;
 
@@ -470,6 +474,9 @@ export class PersistenceManager {
     if (accountId !== '' && options.isRestoredSession) {
       this.seedUpgradeMarker_(accountId);
     }
+    if (accountId !== '') {
+      this.expireHeldEdits_(accountId);
+    }
     this.attachMode_ = this.resolveAttachMode_(accountId);
 
     return this.mergeRemote_();
@@ -489,6 +496,39 @@ export class PersistenceManager {
     }
 
     return marker.ids.includes(accountId) ? { kind: 'newest' } : { kind: 'first-guest' };
+  }
+
+  /**
+   * Drops the held edits of every account (the attaching one included) that has not attached on this device for
+   * HELD_EDIT_MAX_AGE_MS_ (its last attach, or its newest held edit when no attach was recorded), then records the
+   * attaching account as seen now.
+   */
+  private expireHeldEdits_(accountId: string): void {
+    const marker = this.readMarker_();
+    const now = Date.now();
+    const held = { ...marker.held };
+    const seen = { ...marker.seen };
+    let isChanged = false;
+
+    for (const [id, edits] of Object.entries(held)) {
+      const lastSeen = seen[id] ?? Math.max(0, ...Object.values(edits).map((edit) => edit.t));
+
+      if (now - lastSeen > PersistenceManager.HELD_EDIT_MAX_AGE_MS_) {
+        delete held[id];
+        isChanged = true;
+      }
+    }
+    for (const [id, at] of Object.entries(seen)) {
+      if (!(id in held) && now - at > PersistenceManager.HELD_EDIT_MAX_AGE_MS_) {
+        delete seen[id];
+        isChanged = true;
+      }
+    }
+    if (!isChanged && seen[accountId] === now) {
+      return;
+    }
+    seen[accountId] = now;
+    this.updateMarker_((current) => ({ ...current, held, seen })).catch(() => undefined);
   }
 
   /**
@@ -546,6 +586,7 @@ export class PersistenceManager {
           detachedAt: typeof record.detachedAt === 'number' && Number.isFinite(record.detachedAt) ? record.detachedAt : undefined,
           owners: PersistenceManager.parseOwners_(record.owners),
           held: PersistenceManager.parseHeld_(record.held),
+          seen: PersistenceManager.parseSeen_(record.seen),
         };
       }
     } catch {
@@ -608,7 +649,7 @@ export class PersistenceManager {
       }
 
       // An attach without an account id records no account
-      return accountId === '' ? { ...current, owners, held } : { ids, last: accountId, owners, held };
+      return accountId === '' ? { ...current, owners, held } : { ids, last: accountId, owners, held, seen: current.seen };
     });
   }
 
@@ -749,6 +790,11 @@ export class PersistenceManager {
       this.releaseLateEdits_(merged);
     }
 
+    if (!isFirstMerge && this.accountId_ !== '' && changed.length > 0) {
+      // Keys a later merge brought in belong to this account, like the keys of its first merge
+      this.tagOwners_(changed);
+    }
+
     if (toPush.size > 0) {
       try {
         await provider.push(toPush);
@@ -760,6 +806,25 @@ export class PersistenceManager {
     }
 
     return changed;
+  }
+
+  /** Tags `keys` to the attached account (a key left without a value loses its tag). */
+  private tagOwners_(keys: StorageKey[]): void {
+    const accountId = this.accountId_;
+
+    this.updateMarker_((current) => {
+      const owners = { ...current.owners };
+
+      for (const key of keys) {
+        if (this.cache_.has(key)) {
+          owners[key] = accountId;
+        } else {
+          delete owners[key];
+        }
+      }
+
+      return { ...current, owners };
+    }).catch(() => undefined);
   }
 
   /**
@@ -811,6 +876,13 @@ export class PersistenceManager {
 
     for (const [rawKey, edit] of Object.entries(held)) {
       const key = rawKey as StorageKey;
+      const remoteEntry = remote.get(key);
+
+      if (!isCollectionKey(key) && remoteEntry && !remoteEntry.seeded && remoteEntry.t > edit.t) {
+        // A scalar edit loses to an account change made after it (newest wins); the merged value stays
+        continue;
+      }
+
       const result = applyHeldEdit(key, edit, this.cache_.get(key) ?? null);
 
       writes.push(this.applyRemote_(key, result));
@@ -1107,10 +1179,13 @@ export class PersistenceManager {
 
     const isHeld = this.accountProvider_ !== null && !this.accountReady_;
     const owner = this.accountProvider_ ? this.accountId_ : '';
-    const keepsOtherOwner = isHeld && !!getAccountMergeHook(key) && !!before.owner && before.owner !== owner;
-    const tagChanges = !keepsOtherOwner && this.owners_[key] !== owner;
+    const hasHook = !!getAccountMergeHook(key);
+    const beforeOwner = isHeld && hasHook ? (before.owner ?? this.untaggedOwner_(before)) : before.owner;
+    const keepsOtherOwner = isHeld && hasHook && !!beforeOwner && beforeOwner !== owner;
+    const nextOwner = keepsOtherOwner && beforeOwner ? beforeOwner : owner;
+    const tagChanges = this.owners_[key] !== nextOwner;
 
-    if (isHeld && !getAccountMergeHook(key)) {
+    if (isHeld && !hasHook) {
       // No upload before the first merge is saved: the edit is held (with what it changed) and applied on top of it
       this.holdEdit_(key, before, tagChanges ? owner : undefined);
 
@@ -1119,11 +1194,30 @@ export class PersistenceManager {
     if (tagChanges) {
       /*
        * Counters edited before the first merge go through the merge hook; on top of another account's counters they
-       * keep that owner, so the merge resets them instead of uniting the other account's progress into this one.
+       * keep that owner (also when the value predates tags), so the merge resets them instead of uniting the other
+       * account's progress into this one.
        */
-      this.updateMarker_((current) => ({ ...current, owners: { ...current.owners, [key]: owner } })).catch(() => undefined);
+      this.updateMarker_((current) => ({ ...current, owners: { ...current.owners, [key]: nextOwner } })).catch(() => undefined);
     }
     this.scheduleAccountFlush_(key);
+  }
+
+  /**
+   * Owner of a value written before owner tags existed, by the same rule the merge uses: the previously attached other
+   * account when the value is stamped no later than its recorded detach (no detach recorded: any stamp).
+   */
+  private untaggedOwner_(before: { v: string | null; t: number }): string | undefined {
+    if (before.v === null) {
+      return undefined;
+    }
+
+    const marker = this.readMarker_();
+
+    if (!marker.last || marker.last === this.accountId_) {
+      return undefined;
+    }
+
+    return before.t <= (marker.detachedAt ?? Number.POSITIVE_INFINITY) ? marker.last : undefined;
   }
 
   /** Records a held edit in the device marker (with the state before the first held edit of the key) and tags its owner. */
@@ -1150,6 +1244,14 @@ export class PersistenceManager {
     }
 
     return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  }
+
+  private static parseSeen_(raw: unknown): Record<string, number> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1])));
   }
 
   private static parseHeld_(raw: unknown): Record<string, Record<string, HeldEdit>> | undefined {

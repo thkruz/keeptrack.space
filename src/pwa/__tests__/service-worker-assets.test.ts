@@ -144,7 +144,7 @@ describe('service worker asset caching', () => {
       async () => {
         throw new Error('offline');
       },
-      { [`${base}/js/worker.js`]: js() },
+      { [`${base}/js/worker.js`]: js() }
     );
 
     expect((await run(handlers, `${base}/js/worker.js`)).status).toBe(200);

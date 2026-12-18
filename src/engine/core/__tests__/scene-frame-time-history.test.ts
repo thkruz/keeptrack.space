@@ -14,7 +14,8 @@ describe('Scene frame-time history', () => {
   beforeEach(() => {
     setupStandardEnvironment();
     scene = Scene.getInstance();
-    EventBus.getInstance().on(EventBusEvent.settingsUpdated, (scene as unknown as { onSettingsUpdated_: (g: string) => void }).onSettingsUpdated_);
+    // The step Scene.init runs to listen for settings changes.
+    (scene as unknown as { wireSettingsListener_: () => void }).wireSettingsListener_();
     scene.drawTimeArray = new Array(150).fill(90);
   });
 
@@ -39,5 +40,35 @@ describe('Scene frame-time history', () => {
   it('resetFrameTimeHistory starts over at 16 ms per frame', () => {
     scene.resetFrameTimeHistory();
     expect(isFresh()).toBe(true);
+  });
+
+  it('fires once per settings change and never per frame', () => {
+    const reset = vi.spyOn(scene, 'resetFrameTimeHistory').mockClear();
+    const track = (scene as unknown as { trackDrawTime_: (r: { dt: number }) => void }).trackDrawTime_.bind(scene);
+
+    for (let i = 0; i < 300; i++) {
+      track({ dt: 40 });
+      EventBus.getInstance().emit(EventBusEvent.updateLoop);
+    }
+    expect(reset).not.toHaveBeenCalled();
+    expect(scene.drawTimeArray.every((v) => v === 40)).toBe(true);
+
+    updateGraphicsSettings({ isDisableGodrays: !settingsManager.isDisableGodrays });
+    expect(reset).toHaveBeenCalledTimes(1);
+    track({ dt: 40 });
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps one settings listener when the scene is initialised again', () => {
+    const wire = (scene as unknown as { wireSettingsListener_: () => void }).wireSettingsListener_.bind(scene);
+
+    // The init step that wires the listener, run twice as a re-initialised scene would.
+    wire();
+    wire();
+    const reset = vi.spyOn(scene, 'resetFrameTimeHistory').mockClear();
+
+    // beforeEach wired it once and this test twice more: still one listener, so one reset per change.
+    updateGraphicsSettings({ isDisableGodrays: !settingsManager.isDisableGodrays });
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,3 +1,4 @@
+import type { Disposable } from '@app/engine/core/disposable';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
@@ -183,7 +184,7 @@ export class Scene {
 
   init(params: SceneParams): void {
     this.gl_ = params.gl;
-    EventBus.getInstance().on(EventBusEvent.settingsUpdated, this.onSettingsUpdated_);
+    this.wireSettingsListener_();
     this.background = params.background ?? null;
 
     this.skybox = new SkyBoxSphere();
@@ -462,8 +463,18 @@ export class Scene {
   /**
    * A graphics or display settings change makes the frame times measured under the old settings stale, so the history
    * starts over. Without this the downgrade cascade would act on those old frames and could switch off a visual the user
-   * has just turned on (the Sun, god rays, planets) before any frame of the new settings was measured.
+   * has just turned on (the Sun, god rays, planets) before any frame of the new settings was measured. The event fires
+   * only when a value actually changed, never per frame; a patch that changes nothing keeps the history, because the
+   * frames already measured were drawn under those same settings.
    */
+  private settingsListener_: Disposable | null = null;
+
+  /** Called by init: a second init replaces the listener instead of stacking another one. */
+  private wireSettingsListener_(): void {
+    this.settingsListener_?.dispose();
+    this.settingsListener_ = EventBus.getInstance().on(EventBusEvent.settingsUpdated, this.onSettingsUpdated_);
+  }
+
   private readonly onSettingsUpdated_ = (group: string): void => {
     if (group === 'graphics' || group === 'display') {
       this.resetFrameTimeHistory();

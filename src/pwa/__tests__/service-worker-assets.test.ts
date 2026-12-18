@@ -118,4 +118,43 @@ describe('service worker asset caching', () => {
     await run(handlers, `${base}/data/x.json`);
     expect(store.has(`${base}/data/x.json`)).toBe(true);
   });
+
+  it('serves the newest unhashed file when online, not the cached copy, and refreshes the cache', async () => {
+    const fresh = new Response('self.v=2', { headers: { 'Content-Type': 'text/javascript' } });
+    const { handlers, store } = loadWorker(async () => fresh.clone(), { [`${base}/js/worker.js`]: new Response('self.v=1', { headers: { 'Content-Type': 'text/javascript' } }) });
+
+    expect(await (await run(handlers, `${base}/js/worker.js`)).text()).toBe('self.v=2');
+    expect(await store.get(`${base}/js/worker.js`)?.text()).toBe('self.v=2');
+  });
+
+  it('asks the network to revalidate the shell and unhashed files (no HTTP-cache staleness)', async () => {
+    const inits: unknown[] = [];
+    const { handlers } = loadWorker((async (_req: Request, init?: unknown) => {
+      inits.push(init);
+
+      return js();
+    }) as (req: Request) => Promise<Response>);
+
+    await run(handlers, `${base}/js/worker.js`);
+    expect(inits).toEqual([expect.objectContaining({ cache: 'no-cache' })]);
+  });
+
+  it('falls back to the cached unhashed file when the network fails', async () => {
+    const { handlers } = loadWorker(
+      async () => {
+        throw new Error('offline');
+      },
+      { [`${base}/js/worker.js`]: js() },
+    );
+
+    expect((await run(handlers, `${base}/js/worker.js`)).status).toBe(200);
+  });
+
+  it('keeps a content-hashed chunk cache-first (no network call when cached)', async () => {
+    const network = vi.fn(async () => js());
+    const { handlers } = loadWorker(network, { [`${base}/js/main.0123abcd4567.js`]: js() });
+
+    expect((await run(handlers, `${base}/js/main.0123abcd4567.js`)).status).toBe(200);
+    expect(network).not.toHaveBeenCalled();
+  });
 });

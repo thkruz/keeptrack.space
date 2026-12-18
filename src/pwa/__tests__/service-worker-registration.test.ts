@@ -140,7 +140,7 @@ describe('registerServiceWorker', () => {
     vi.useRealTimers();
   });
 
-  it('announces a worker already waiting at load when a controller exists, without activating or reloading it', async () => {
+  it('does not announce a worker already waiting at load, and never activates or reloads it', async () => {
     const registration = makeRegistration_();
 
     registration.waiting = { postMessage: vi.fn() };
@@ -155,9 +155,24 @@ describe('registerServiceWorker', () => {
     await flush();
     container.fire('controllerchange');
 
-    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(prompt).not.toHaveBeenCalled();
     expect(registration.waiting.postMessage).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not announce a worker the load-time check finds shortly after start', async () => {
+    const registration = makeRegistration_();
+    const container = makeContainer_({ register: vi.fn(() => Promise.resolve(registration)), controller: {} });
+    const prompt = vi.fn();
+
+    vi.stubGlobal('navigator', { serviceWorker: container });
+    vi.stubGlobal('location', new URL('https://example.test/'));
+
+    registerServiceWorker({ prompt, reload: vi.fn() });
+    await flush();
+    registration.installNewWorker('installing').setState('installed');
+
+    expect(prompt).not.toHaveBeenCalled();
   });
 
   it('announces nothing on the first install (no controller), even with a waiting or installed worker', async () => {
@@ -180,7 +195,7 @@ describe('registerServiceWorker', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('announces a worker found by an update check once, with no SKIP_WAITING and no reload', async () => {
+  it('announces a worker found later by the hourly check once, with no SKIP_WAITING and no reload', async () => {
     const registration = makeRegistration_();
     const container = makeContainer_({ register: vi.fn(() => Promise.resolve(registration)), controller: {} });
     const prompt = vi.fn();
@@ -189,8 +204,10 @@ describe('registerServiceWorker', () => {
     vi.stubGlobal('navigator', { serviceWorker: container });
     vi.stubGlobal('location', new URL('https://example.test/'));
 
+    vi.useFakeTimers();
     registerServiceWorker({ prompt, reload });
     await flush();
+    vi.advanceTimersByTime(60 * 60 * 1000);
     const worker = registration.installNewWorker('installing');
 
     expect(prompt).not.toHaveBeenCalled();
@@ -200,12 +217,12 @@ describe('registerServiceWorker', () => {
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(registration.waiting?.postMessage).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('on the action posts SKIP_WAITING, then reloads exactly once after controllerchange', async () => {
     const registration = makeRegistration_();
 
-    registration.waiting = { postMessage: vi.fn() };
     const container = makeContainer_({ register: vi.fn(() => Promise.resolve(registration)), controller: {} });
     const prompt = vi.fn();
     const reload = vi.fn();
@@ -213,17 +230,21 @@ describe('registerServiceWorker', () => {
     vi.stubGlobal('navigator', { serviceWorker: container });
     vi.stubGlobal('location', new URL('https://example.test/'));
 
+    vi.useFakeTimers();
     registerServiceWorker({ prompt, reload });
     await flush();
+    vi.advanceTimersByTime(2 * 60 * 60 * 1000);
+    registration.installNewWorker('installing').setState('installed');
     const action = prompt.mock.calls[0][0] as () => void;
 
     action();
-    expect(registration.waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(registration.waiting?.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     expect(reload).not.toHaveBeenCalled();
 
     container.fire('controllerchange');
     container.fire('controllerchange');
     expect(reload).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('warns when registration fails', async () => {

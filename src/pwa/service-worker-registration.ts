@@ -43,6 +43,13 @@ function canRegisterServiceWorker_(): boolean {
 /** How long the update notice stays up. The user may be looking at the globe, so it outlasts a normal toast. */
 const NOTICE_MS_ = 60_000;
 
+/**
+ * After registration, the browser's own check on page load finds the newest worker a few seconds
+ * in. A page that loaded just now already runs the newest app (the worker serves the shell
+ * network-first), so a worker found in this window is not an update for this tab.
+ */
+const LOAD_CHECK_GRACE_MS_ = 60_000;
+
 export interface ServiceWorkerRegistrationOptions {
   /** Shows the "update ready" notice; `reload` is the action button's callback. */
   prompt?: (reload: () => void) => void;
@@ -61,13 +68,16 @@ const showNotice_ = (applyUpdate: () => void): void => {
  *
  * A new worker installs and waits. Nothing here activates it or reloads the page by itself: the
  * notice's action posts SKIP_WAITING and reloads once after `controllerchange`. Without the action
- * the worker takes over when every page of the old version has closed. The notice is shown once
- * per waiting worker and never on a first install (no controller yet).
+ * the worker takes over when every page of the old version has closed. The notice is for a tab
+ * that was already open when a new deployment is found (hourly check): once per waiting worker,
+ * never on a first install (no controller yet) and never for what the load-time check finds.
  */
 function watchForUpdates_(registration: ServiceWorkerRegistration, options: ServiceWorkerRegistrationOptions): void {
   const prompt = options.prompt ?? showNotice_;
   const reload = options.reload ?? (() => globalThis.location.reload());
   const announced = new WeakSet<ServiceWorker>();
+  const isCurrent = new WeakSet<ServiceWorker>();
+  const graceEnds = Date.now() + LOAD_CHECK_GRACE_MS_;
   let isReloading = false;
 
   const applyUpdate = (worker: ServiceWorker): void => {
@@ -82,15 +92,18 @@ function watchForUpdates_(registration: ServiceWorkerRegistration, options: Serv
 
   const announce = (worker: ServiceWorker | null): void => {
     // No controller = first install: the page already runs the newest code, nothing to offer.
-    if (!worker || !navigator.serviceWorker.controller || announced.has(worker)) {
+    if (!worker || !navigator.serviceWorker.controller || announced.has(worker) || isCurrent.has(worker)) {
       return;
     }
     announced.add(worker);
     prompt(() => applyUpdate(worker));
   };
 
-  // A worker that finished installing on an earlier visit and is still waiting.
-  announce(registration.waiting);
+  // A worker already waiting at load installed on an earlier visit, and this page was served the
+  // newest app network-first, so it is no news to this tab.
+  if (registration.waiting) {
+    isCurrent.add(registration.waiting);
+  }
 
   // Check for updates periodically — KeepTrack is an SPA with no
   // page navigations, so the browser's automatic check on navigate
@@ -106,6 +119,10 @@ function watchForUpdates_(registration: ServiceWorkerRegistration, options: Serv
 
     if (!newWorker) {
       return;
+    }
+
+    if (Date.now() < graceEnds) {
+      isCurrent.add(newWorker);
     }
 
     newWorker.addEventListener('statechange', () => {

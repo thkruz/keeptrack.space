@@ -80,6 +80,10 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - Deprecated APIs get a replacement before 2.0.0 ships: `fetchSensorGroups` on `/catalog` and `computeTearr` on
   `/analysis`. `CatalogManager.starName2Id` is removed (the camera keeps an internal lookup).
 - Raw manager classes and instances move off the public surface (type-only or `/internal`) before 2.0.0 ships.
+- `EventBusEvent.userPreferencesApplied` is removed: account settings sync per storage key, and an account sync that
+  changes keys raises `EventBusEvent.remoteSettingsApplied` with the changed keys instead (see
+  [plugin-api-migration.md](plugin-api-migration.md)). `AccountKvEntry` gains an optional `seeded` flag for entries a
+  provider builds from an older whole-snapshot format.
 
 ## 1. Stable public contract
 

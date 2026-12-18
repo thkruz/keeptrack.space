@@ -11,7 +11,7 @@
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  height: 22px;
+  height: var(--kt-status-bar-h, 22px);
   padding: 0 4px;
   background: var(--kt-bg-chrome, #0f1215);
   border-top: 1px solid var(--kt-border-default, #313840);
@@ -21,6 +21,14 @@
   line-height: 21px;
   user-select: none;
   box-sizing: border-box;
+}
+
+/* The bar is a <footer>; public/css/style.common.css has a global footer rule (padding-top 5px, height auto, both !important)
+   that made it 27px tall. Override it so the real height is exactly --kt-status-bar-h. */
+footer.kt-status-bar {
+  height: var(--kt-status-bar-h, 22px) !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
 }
 
 .kt-status-bar[hidden] {

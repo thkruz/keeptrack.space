@@ -1,6 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { settingsManager } from '@app/settings/settings';
 import { mergeAccountValues } from '@test/environment/account-sync-merge';
@@ -77,5 +78,27 @@ describe('ColorSchemeManager applies account-synced values live', () => {
 
     expect(settingsManager.colors.payload).toEqual([0.1, 0.2, 0.3, 1]);
     expect(reload).toHaveBeenCalled();
+  });
+  it('shows the default for an account scheme this build lacks but keeps the account value stored', async () => {
+    const csm = initManager();
+
+    csm.isReady = true;
+    csm.currentColorScheme = csm.colorSchemeInstances.CountryColorScheme;
+    csm.lastColorScheme = csm.currentColorScheme;
+    vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
+    vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
+    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
+    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
+    const logged = vi.spyOn(errorManagerInstance, 'log');
+    // The test clock is frozen: move it on so this account value is newer than the ones earlier tests merged
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_000);
+    const save = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
+
+    await mergeAccountValues({ [StorageKey.COLOR_SCHEME]: 'SchemeFromAnotherBuild' });
+
+    expect(logged).not.toHaveBeenCalled();
+    expect(csm.currentColorScheme.id).toBe(settingsManager.defaultColorScheme);
+    expect(save).not.toHaveBeenCalledWith(StorageKey.COLOR_SCHEME, expect.anything());
+    expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBe('SchemeFromAnotherBuild');
   });
 });

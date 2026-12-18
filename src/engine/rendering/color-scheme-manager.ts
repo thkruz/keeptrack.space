@@ -88,6 +88,8 @@ export class ColorSchemeManager {
   private readonly DOTS_PER_CALC = 350;
   private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
+  /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
+  private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
   colorBuffer: WebGLBuffer | null = null;
@@ -690,12 +692,23 @@ export class ColorSchemeManager {
     }
 
     const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
-    const target = isSchemeChanged
-      ? ((storedId ? this.colorSchemeInstances[storedId] : null) ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme)
-      : this.currentColorScheme;
+    const storedScheme = storedId ? this.colorSchemeInstances[storedId] : null;
+    const target = isSchemeChanged ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
+
+    if (isSchemeChanged && !storedScheme && target) {
+      /*
+       * The account's scheme is not registered in this build: show the fallback for display only, without writing it
+       * over the account's value (which would upload it). A later pick by the user saves as usual.
+       */
+      this.isDisplayOnlyApply_ = true;
+    }
 
     if (target) {
-      this.setColorScheme(target as ColorScheme, true);
+      try {
+        this.setColorScheme(target as ColorScheme, true);
+      } finally {
+        this.isDisplayOnlyApply_ = false;
+      }
     }
   }
 
@@ -818,7 +831,9 @@ export class ColorSchemeManager {
       // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
       if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
         EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
-        PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        if (!this.isDisplayOnlyApply_) {
+          PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        }
         this.lastColorScheme = this.currentColorScheme;
       }
 

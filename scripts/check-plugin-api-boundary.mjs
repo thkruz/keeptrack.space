@@ -51,28 +51,34 @@ export const INTERNAL_PAIR_KINDS = Object.freeze([
 
 /**
  * Kind meanings. `composition-root`: host wiring a first-party feature installs (a sink, a slot, the app object), not a
- * plugin reaching a store. `store-owner`: the first-party plugin that owns a host store or loader (watchlist, selection,
- * shortcuts, tooltips, notification history, scenario window, the catalog loader) and reads or writes it directly.
- * `store-owner` takes only STORE_OWNER_SYMBOLS: the host stores and loaders a first-party plugin owns, not plugin-to-plugin reach.
+ * plugin reaching a store. `store-owner`: the first-party plugin that owns a host store (watchlist, selection, scenario
+ * window) and reads or writes it directly. `store-owner` takes only STORE_OWNER_SYMBOLS: the host stores a first-party
+ * plugin owns, not plugin-to-plugin reach.
  */
-export const STORE_OWNER_SYMBOLS = Object.freeze([
+export const STORE_OWNER_SYMBOLS = Object.freeze(['HostEventBus', 'SatSelection', 'ScenarioWindow', 'WatchlistStore']);
+
+/**
+ * `host-control`: first-party switches that change host behaviour for every plugin. A closed symbol list: a pair of this
+ * kind may name only these. It is empty: debug picking, the frame-time reset and the login-gate re-check moved to
+ * owner-bound public commands or into the scene.
+ */
+export const HOST_CONTROL_SYMBOLS = Object.freeze([]);
+
+/**
+ * Internal symbols whose operations are now owner-bound public commands (see src/plugin-api/command-owners.ts) or host
+ * behaviour no plugin triggers. No reviewed pair of any kind may name one, so re-adding such an import fails here.
+ */
+export const RETIRED_INTERNAL_SYMBOLS = Object.freeze([
   'CatalogLoader',
-  'HostEventBus',
   'NotificationHistoryStore',
-  'PersistenceManager',
-  'SatSelection',
-  'ScenarioWindow',
   'ShortcutOverrides',
   'SimulationCleaners',
   'Tooltips',
-  'WatchlistStore',
+  'setDebugMobilePicking',
+  'setDebugPickingOverlay',
+  'resetFrameTimeHistory',
+  'enforceLoginGatesAfterNextUpdate',
 ]);
-
-/**
- * `host-control`: first-party debug, performance-counter, login-gate and persistence-purge switches that change host behaviour for every plugin.
- * A closed symbol list: a pair of this kind may name only these.
- */
-export const HOST_CONTROL_SYMBOLS = Object.freeze(['setDebugMobilePicking', 'setDebugPickingOverlay', 'resetFrameTimeHistory', 'enforceLoginGatesAfterNextUpdate', 'PersistenceManager']);
 
 /**
  * Worker message-protocol rule (a rule, not rows): a first-party plugin may import the TYPE-ONLY message protocol of a host
@@ -111,10 +117,7 @@ export const HOST_ONLY_SYMBOLS = Object.freeze(['setLoginGateBypass', 'setAccoun
  */
 export const SYMBOL_KINDS = Object.freeze({
   ...Object.fromEntries(HOST_ONLY_SYMBOLS.map((x) => [x, ['account-host']])),
-  enforceLoginGatesAfterNextUpdate: ['host-control'],
-  // PersistenceManager is also a store-owner and account-host symbol, so it is closed by kind list only, not by symbol
-  ...Object.fromEntries(HOST_CONTROL_SYMBOLS.filter((x) => x !== 'PersistenceManager').map((x) => [x, ['host-control']])),
-  CatalogLoader: ['store-owner'],
+  ...Object.fromEntries(HOST_CONTROL_SYMBOLS.map((x) => [x, ['host-control']])),
 });
 
 /** Names from HOST_ONLY_SYMBOLS imported or re-exported from the public entry or a public subpath (anything but `/internal`). */
@@ -201,12 +204,14 @@ export function validateExceptions(config) {
       need(label, e);
       if (kind === 'firstParty' && !INTERNAL_PAIR_KINDS.includes(e.kind)) {
         problems.push(`${label} needs a "kind" from ${INTERNAL_PAIR_KINDS.join(', ')} (got ${JSON.stringify(e.kind ?? null)})`);
+      } else if (Array.isArray(e.symbols) && e.symbols.some((x) => RETIRED_INTERNAL_SYMBOLS.includes(x))) {
+        problems.push(`${label}: ${e.symbols.filter((x) => RETIRED_INTERNAL_SYMBOLS.includes(x)).join(', ')} is retired from the internal subpath: use the owner-bound public command, no row may name it`);
       } else if (Array.isArray(e.symbols) && e.symbols.some((x) => SYMBOL_KINDS[x] && !SYMBOL_KINDS[x].includes(e.kind))) {
         const bad = e.symbols.filter((x) => SYMBOL_KINDS[x] && !SYMBOL_KINDS[x].includes(e.kind));
 
         problems.push(`${label}: ${bad.join(', ')} may be listed only under ${[...new Set(bad.flatMap((x) => SYMBOL_KINDS[x]))].join(' or ')}, not ${e.kind}`);
       } else if (e.kind === 'host-control' && Array.isArray(e.symbols) && e.symbols.some((x) => !HOST_CONTROL_SYMBOLS.includes(x))) {
-        problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ')}`);
+        problems.push(`${label}: kind host-control covers only ${HOST_CONTROL_SYMBOLS.join(', ') || 'no symbol'}`);
       } else if (Array.isArray(e.symbols) && e.symbols.some((x) => WORKER_PROTOCOL_SYMBOLS.includes(x))) {
         problems.push(`${label}: ${e.symbols.filter((x) => WORKER_PROTOCOL_SYMBOLS.includes(x)).join(', ')} is a worker protocol type: a type-only import needs no row, a value import is never allowed`);
       } else if (e.kind === 'store-owner' && Array.isArray(e.symbols) && e.symbols.some((x) => !STORE_OWNER_SYMBOLS.includes(x))) {

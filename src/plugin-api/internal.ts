@@ -210,7 +210,6 @@ export {
   renderHostFrame,
   requireMainCanvas,
   requireMainGl,
-  resetFrameTimeHistory,
   restoreOptionalScenery,
   setDebugMobilePicking,
   setDebugPickingOverlay,

@@ -221,30 +221,37 @@ describe('PersistenceManager account sync: upgrade from the previous sync implem
     expect(readMarker()).toMatchObject({ ids: [ACCOUNT_A], last: ACCOUNT_A });
   });
 
-  it('a session without proof of a prior sync follows the first-attach rule', async () => {
+  /** Attaches account A against an older account value, with or without the upgrade proof; returns the value kept. */
+  const attachUpgrade = async (options: { lastSynced: boolean; isRestoredSession: boolean }): Promise<string | null> => {
+    localStorage.clear();
+    PersistenceManager.resetInstance();
+    if (options.lastSynced) {
+      localStorage.setItem(StorageKey.USER_LAST_SYNCED, '1700000000000');
+    }
     seedLocal(StorageKey.COLOR_SCHEME, 'ObjectTypeColorScheme', 5000);
     const pm = PersistenceManager.getInstance();
     const provider = new ScriptedProvider();
 
     provider.remote.set(StorageKey.COLOR_SCHEME, { v: 'CelestrakColorScheme', t: 100 });
+    await pm.attachAccountSyncProvider(provider, { accountId: ACCOUNT_A, isRestoredSession: options.isRestoredSession });
+    const kept = pm.getItem(StorageKey.COLOR_SCHEME);
 
-    const changed = await pm.attachAccountSyncProvider(provider, { accountId: ACCOUNT_A, isRestoredSession: true });
+    await pm.detachAccountSyncProvider({ flushPending: false });
 
-    expect(changed).toEqual([StorageKey.COLOR_SCHEME]);
-    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('CelestrakColorScheme');
+    return kept;
+  };
+
+  it('a session without proof of a prior sync follows the first-attach rule, while the same session with proof keeps the newer local value', async () => {
+    // Control: the proof is honoured, so the newer local value stays
+    expect(await attachUpgrade({ lastSynced: true, isRestoredSession: true })).toBe('ObjectTypeColorScheme');
+    // Same restored session without USER_LAST_SYNCED: the account wins
+    expect(await attachUpgrade({ lastSynced: false, isRestoredSession: true })).toBe('CelestrakColorScheme');
+    expect(readMarker()).toMatchObject({ ids: [ACCOUNT_A], last: ACCOUNT_A });
   });
 
-  it('a fresh sign-in (not a restored session) never counts USER_LAST_SYNCED as proof', async () => {
-    localStorage.setItem(StorageKey.USER_LAST_SYNCED, '1700000000000');
-    seedLocal(StorageKey.COLOR_SCHEME, 'ObjectTypeColorScheme', 5000);
-    const pm = PersistenceManager.getInstance();
-    const provider = new ScriptedProvider();
-
-    provider.remote.set(StorageKey.COLOR_SCHEME, { v: 'CelestrakColorScheme', t: 100 });
-
-    await pm.attachAccountSyncProvider(provider, { accountId: ACCOUNT_A });
-
-    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('CelestrakColorScheme');
+  it('a fresh sign-in (not a restored session) never counts USER_LAST_SYNCED as proof, while a restored session does', async () => {
+    expect(await attachUpgrade({ lastSynced: true, isRestoredSession: true })).toBe('ObjectTypeColorScheme');
+    expect(await attachUpgrade({ lastSynced: true, isRestoredSession: false })).toBe('CelestrakColorScheme');
   });
 });
 

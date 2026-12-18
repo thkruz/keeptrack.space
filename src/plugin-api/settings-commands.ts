@@ -8,10 +8,12 @@
 
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { isLiveFirstPartyScope, type PluginScope } from '@app/engine/plugins/plugin-scope';
 import { PersistenceManager, type StorageKey } from '@app/engine/utils/persistence-manager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
 import { settingsManager } from '@app/settings/settings';
+import { PluginApiUnavailableError } from './catalog-commands';
 import {
   type BehaviorSettings,
   type CameraSettingsPatch,
@@ -171,4 +173,18 @@ export function restorePluginSettings(configKey: keyof KeepTrackPluginsConfigura
  */
 export function reloadPersistedSetting(key: StorageKey): boolean {
   return applyPersistedSetting(settingsManager, key, PersistenceManager.getInstance().getItem(key));
+}
+
+/**
+ * Erase every persisted setting, the app's and every plugin's, from browser storage (a reset to factory state on the next
+ * start). The live settings in memory are not changed. Only a loaded first-party plugin may call it, with its own scope
+ * (`this.scope_`): it destroys data other plugins own.
+ *
+ * @throws PluginApiUnavailableError when the scope is not a live first-party plugin scope; nothing is erased.
+ */
+export function clearAllPersistedSettings(scope: PluginScope): void {
+  if (!isLiveFirstPartyScope(scope)) {
+    throw new PluginApiUnavailableError('clearAllPersistedSettings: only a loaded first-party plugin may erase every persisted setting');
+  }
+  PersistenceManager.getInstance().clear();
 }

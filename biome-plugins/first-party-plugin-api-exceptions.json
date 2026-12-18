@@ -679,14 +679,6 @@
         "reason": "First-party store owner: the watchlist plugin is the one delegate of the host watchlist store (it attaches itself, persists, and raises the added, removed and updated events). Other plugins use the public watchlist view and the watchlist capability."
       },
       {
-        "file": "src/plugins-pro/debug/debug.ts",
-        "kind": "host-control",
-        "symbols": [
-          "PersistenceManager"
-        ],
-        "reason": "The debug reset purges the persisted settings store for every plugin. It does not own persistence; a reset command would replace this pair."
-      },
-      {
         "file": "src/plugins-pro/notification-history/notification-history.ts",
         "kind": "store-owner",
         "symbols": [

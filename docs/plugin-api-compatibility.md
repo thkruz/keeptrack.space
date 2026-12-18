@@ -83,7 +83,10 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - `EventBusEvent.userPreferencesApplied` is removed: account settings sync per storage key, and an account sync that
   changes keys raises `EventBusEvent.remoteSettingsApplied` with the changed keys instead (see
   [plugin-api-migration.md](plugin-api-migration.md)). `AccountKvEntry` gains an optional `seeded` flag for entries a
-  provider builds from an older whole-snapshot format.
+  provider builds from an older whole-snapshot format. A seeded entry only fills a key that has no local value (a
+  local value or a local removal always wins), it is never uploaded itself, and it does not count as an account
+  change for edits held before the first merge. Providers that set the flag for per-key writes lose those values to
+  any local value, so set it only for values that cannot tell a chosen setting from a default.
 
 ## 1. Stable public contract
 

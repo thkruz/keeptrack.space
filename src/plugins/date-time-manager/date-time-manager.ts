@@ -62,6 +62,8 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** Display zone, re-read from storage at most once a second (account sync can change it behind our back). */
   private displayZone_ = 'UTC';
   private displayZoneReadAt_ = 0;
+  /** Set once the app is ready: the clock is not redrawn before then (the ready handler draws it). */
+  private isAppReady_ = false;
   calendar: Calendar;
 
   // =========================================================================
@@ -91,7 +93,10 @@ export class DateTimeManager extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.updateDateTime, this.updateDateTime.bind(this));
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj));
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      this.isAppReady_ = true;
+      this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
+    });
     EventBus.getInstance().on(EventBusEvent.selectedDateChange, (date: Date) => this.updateDateTime(date));
     EventBus.getInstance().on(EventBusEvent.setSensor, () => this.syncZoneChip_());
     EventBus.getInstance().on(EventBusEvent.resetSensor, () => this.syncZoneChip_());
@@ -444,13 +449,17 @@ export class DateTimeManager extends KeepTrackPlugin {
 
   /**
    * An account sync replaced the saved display zone: re-announce it through setDisplayTimeZone (the chip's own path,
-   * which tells every zone listener) and redraw the clock in it.
+   * which tells every zone listener) and redraw the clock in it. Before the app is ready the time manager may not
+   * exist yet; the ready handler draws the clock in the stored zone then.
    */
   private onRemoteDisplayZone_(): void {
     this.displayZone_ = setDisplayTimeZone(getDisplayTimeZone());
     this.displayZoneReadAt_ = Date.now();
     this.simulationTimeSerialized_ = null;
     this.syncZoneChip_();
+    if (!this.isAppReady_) {
+      return;
+    }
     this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
   }
 

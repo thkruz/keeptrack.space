@@ -127,6 +127,23 @@ describe('account sync applies display settings live', () => {
       expect(onZone).toHaveBeenCalledTimes(1);
       expect(zoneEvents).toEqual(['Europe/Warsaw']);
     });
+
+    it('waits for the app to be ready before it redraws the clock in the account zone', async () => {
+      const dtm = new DateTimeManager();
+
+      dtm.init();
+      const redraw = vi.spyOn(dtm, 'updateDateTime').mockImplementation(() => undefined);
+
+      await mergeAccountValues({ [StorageKey.DISPLAY_TIME_ZONE]: 'Europe/Warsaw' });
+      expect(redraw).not.toHaveBeenCalled();
+
+      EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
+      redraw.mockClear();
+      // The test clock is frozen: move it on so the second account value is newer than the first
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_000);
+      await mergeAccountValues({ [StorageKey.DISPLAY_TIME_ZONE]: 'Asia/Tokyo' });
+      expect(redraw).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('menu drawer', () => {

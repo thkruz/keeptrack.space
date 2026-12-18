@@ -13,6 +13,7 @@ import * as catalogApi from '@keeptrack/plugin-api/catalog';
 import { canonicalSccKey, isTleText, parseTleText, replaceCatalog, tryParseTleText } from '@keeptrack/plugin-api/catalog';
 import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { MAX_CATALOG_OBJECTS, MAX_TLE_TEXT_LENGTH } from '../catalog-loading';
 
 const TLE1 = '1 25544U 98067A   24001.00000000  .00016717  00000-0  10270-3 0  9005';
 const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49815383 1003';
@@ -81,6 +82,48 @@ describe('catalog loading', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('a TLE source with no NORAD text but JSC Vimpel objects loads them, as reloadCatalog("", vimpel) did', async () => {
+    const reload = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue();
+    const plugin = constructFirstPartyPlugin(CatalogSource);
+
+    PluginRegistry.addPlugin(plugin);
+    const vimpel = [{ TLE1, TLE2 }] as never[];
+
+    await replaceCatalog(plugin.scope, { kind: 'tle', text: '', vimpel });
+
+    expect(reload).toHaveBeenCalledWith('', vimpel);
+  });
+
+  it('bounds the input of the pure parsers', () => {
+    const huge = 'x'.repeat(MAX_TLE_TEXT_LENGTH + 1);
+
+    expect(() => parseTleText(huge)).toThrow(RangeError);
+    expect(tryParseTleText(huge)).toBeNull();
+    expect(isTleText(huge)).toBe(false);
+    expect(canonicalSccKey('2'.repeat(17))).toBeNull();
+  });
+
+  it('refuses oversized sources and entries of the wrong shape before touching the loader', async () => {
+    const reload = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue();
+    const fromData = vi.spyOn(CatalogLoader, 'reloadCatalogFromData').mockResolvedValue();
+    const vimpelOnly = vi.spyOn(CatalogLoader, 'reloadVimpelCatalog').mockResolvedValue();
+    const plugin = constructFirstPartyPlugin(CatalogSource);
+
+    PluginRegistry.addPlugin(plugin);
+    const tooMany = new Array(MAX_CATALOG_OBJECTS + 1).fill({ TLE1, TLE2 }) as never[];
+
+    await expect(replaceCatalog(plugin.scope, { kind: 'tle', text: 'x'.repeat(MAX_TLE_TEXT_LENGTH + 1) })).rejects.toBeInstanceOf(RangeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'vimpel', vimpel: tooMany })).rejects.toBeInstanceOf(RangeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'records', records: [{ tle1: TLE1 }] as never[] })).rejects.toBeInstanceOf(TypeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'records', records: [null] as never[] })).rejects.toBeInstanceOf(TypeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'vimpel', vimpel: [{ TLE1, TLE2, vmag: '5' }] as never[] })).rejects.toBeInstanceOf(TypeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'tle', text: '', vimpel: [{ TLE1 }] as never[] })).rejects.toBeInstanceOf(TypeError);
+    await expect(replaceCatalog(plugin.scope, { kind: 'tle', text: 5 as never })).rejects.toBeInstanceOf(TypeError);
+    expect(reload).not.toHaveBeenCalled();
+    expect(fromData).not.toHaveBeenCalled();
+    expect(vimpelOnly).not.toHaveBeenCalled();
+  });
+
   it('rejects a malformed source without touching the loader', async () => {
     const reload = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue();
     const plugin = constructFirstPartyPlugin(CatalogSource);
@@ -120,7 +163,7 @@ describe('catalog loading', () => {
       const load = vi.spyOn(CatalogLoader, 'load').mockResolvedValue();
       const plugin = constructFirstPartyPlugin(CatalogSource);
 
-    PluginRegistry.addPlugin(plugin);
+      PluginRegistry.addPlugin(plugin);
       const kept = plugin.scope;
 
       kept.dispose();

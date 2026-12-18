@@ -1,4 +1,5 @@
 import { t7e } from '@app/engine/locales/keys';
+import { recordAccountKeyDefault } from '@app/engine/persistence/account-key-defaults';
 import type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
 import { AtmosphereSettings, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { errorManagerInstance } from '../engine/utils/errorManager';
@@ -479,6 +480,21 @@ export const captureSettingDefaults = (sm: SettingsManager): void => {
       defaultRaw_.set(entry.key, entry.serialize(sm));
     } catch {
       defaultRaw_.set(entry.key, null);
+    }
+    // The persistence manager reads it to keep default values out of account profiles
+    recordAccountKeyDefault(entry.key, defaultRaw_.get(entry.key) ?? null);
+  }
+  // Search settings live on the settings manager but are stored by the search plugin, in the same text form
+  const searchDefaults: [StorageKey, unknown][] = [
+    [StorageKey.SETTINGS_SEARCH_LIMIT, sm.searchLimit],
+    [StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS, sm.minimumSearchCharacters],
+    [StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH, sm.isShowDecayedInSearch],
+    [StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH, sm.isShowVimpelInSearch],
+  ];
+
+  for (const [key, value] of searchDefaults) {
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      recordAccountKeyDefault(key, String(value));
     }
   }
 };

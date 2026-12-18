@@ -153,8 +153,9 @@ describe('account sync applies display settings live', () => {
       await mergeAccountValues({ [StorageKey.DISPLAY_TIME_ZONE]: 'Europe/Warsaw' });
       window.removeEventListener(DISPLAY_TIME_ZONE_EVENT, listener);
 
-      expect(onZone).toHaveBeenCalledTimes(1);
-      expect(zoneEvents).toEqual(['Europe/Warsaw']);
+      // A sign-in switches profiles: the key is reset to its default, then the account value applies
+      expect(onZone).toHaveBeenCalledTimes(2);
+      expect(zoneEvents.at(-1)).toBe('Europe/Warsaw');
     });
 
     it('waits for the app to be ready before it redraws the clock in the account zone', async () => {
@@ -196,8 +197,8 @@ describe('account sync applies display settings live', () => {
       });
 
       expect(internals.groupStates_).toEqual({ analysis: false });
-      expect(applyDom).toHaveBeenCalledTimes(1);
-      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(applyDom).toHaveBeenCalledTimes(2);
+      expect(refresh).toHaveBeenCalledTimes(2);
     });
   });
 

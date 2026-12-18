@@ -89,7 +89,16 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   any local value, so set it only for values that cannot tell a chosen setting from a default.
 - `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
   expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
-  that changed. Plugins that already re-read their keys on this event need no change.
+  that changed. Plugins that already re-read their keys on this event need no change. The persistence manager raises
+  the event itself, in the same task that swaps the values, for every profile switch, account sync and change made in
+  another tab. Saves of synced keys made by listeners while the event runs are ignored (the stored value is already
+  the truth), and saving a key's default where nothing is stored writes nothing, so a default is never uploaded as a
+  choice. On a profile switch an applier is first called with `null`, then with the stored value, so a value it cannot
+  read leaves the default in place.
+- Synced keys are stored per profile: the guest keeps the plain key names, each signed-in account keeps its own copy
+  under an account prefix, and `localStorage` must not be read directly for a synced key. `StorageKey.SYNC_ACCOUNT_IDS`
+  is removed (the profile store replaces it), and `PersistenceManager.validateStorage()` no longer wipes storage on a
+  version change; it is kept as a no-op.
 - `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
   The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
   "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every

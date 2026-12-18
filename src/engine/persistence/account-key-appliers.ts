@@ -2,6 +2,9 @@ import { type Disposable, toDisposable } from '../core/disposable';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { PersistenceManager } from './persistence-manager';
+
+export { getAccountKeyDefault, recordAccountKeyDefault } from './account-key-defaults';
+
 import { StorageKey } from './storage-key';
 import { isAccountKey } from './storage-scope';
 
@@ -118,15 +121,6 @@ const appliers_ = new Map<StorageKey, Map<string, AccountKeyApplier>>();
 
 export const getAccountKeyEntry = (key: StorageKey): AccountKeyEntry | undefined => tableByKey_.get(key);
 
-const recordedDefaults_ = new Map<StorageKey, string | null>();
-
-/** Record the value a key shows when a profile stores nothing for it, where the app only knows it at boot (before a stored value loads). */
-export const recordAccountKeyDefault = (key: StorageKey, raw: string | null): void => {
-  recordedDefaults_.set(key, raw);
-};
-
-export const getAccountKeyDefault = (key: StorageKey): string | null => recordedDefaults_.get(key) ?? null;
-
 export const hasAccountKeyApplier = (key: StorageKey): boolean => (appliers_.get(key)?.size ?? 0) > 0;
 
 /**
@@ -172,9 +166,17 @@ export const applyAccountKeys = (keys: readonly StorageKey[]): void => {
   const persistence = PersistenceManager.getInstance();
   const finalizers = new Set<() => void>();
 
+  // On a profile switch a stored value is applied over the default, so a value an applier cannot parse leaves the default live
+  const isSwitch = persistence.isApplyingProfileSwitch();
+
   for (const key of keys) {
     if (isAccountKey(key)) {
-      runApplier_(key, persistence.getItem(key), finalizers);
+      const raw = persistence.getItem(key);
+
+      if (isSwitch && raw !== null) {
+        runApplier_(key, null, finalizers);
+      }
+      runApplier_(key, raw, finalizers);
     }
   }
   runFinalizers_(finalizers);

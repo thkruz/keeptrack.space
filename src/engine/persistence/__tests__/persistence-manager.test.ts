@@ -114,38 +114,14 @@ describe('PersistenceManager', () => {
     });
   });
 
-  describe('validateStorage version wipe', () => {
-    let originalVersion: string;
-
-    beforeEach(() => {
-      originalVersion = settingsManager.versionNumber;
-    });
-
-    afterEach(() => {
-      settingsManager.versionNumber = originalVersion;
-    });
-
-    it('clears storage on version bump but preserves ONBOARDING_STATE', () => {
+  describe('version changes', () => {
+    it('keeps stored data when the stored version differs from the build', () => {
       localStorage.setItem(StorageKey.VERSION, '0.0.1');
-      localStorage.setItem(StorageKey.COLOR_SCHEME, 'wiped');
-      localStorage.setItem(StorageKey.ONBOARDING_STATE, '{"status":"done"}');
-      settingsManager.versionNumber = '99.0.0';
-
-      PersistenceManager.resetInstance();
-      pm = PersistenceManager.getInstance();
-
-      expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBeNull();
-      expect(pm.getItem(StorageKey.ONBOARDING_STATE)).toBe('{"status":"done"}');
-      expect(pm.getItem(StorageKey.VERSION)).toBe('99.0.0');
-    });
-
-    it('does not wipe when the version is unchanged', () => {
-      localStorage.setItem(StorageKey.VERSION, '99.0.0');
       localStorage.setItem(StorageKey.COLOR_SCHEME, 'kept');
-      settingsManager.versionNumber = '99.0.0';
 
       PersistenceManager.resetInstance();
       pm = PersistenceManager.getInstance();
+      pm.validateStorage();
 
       expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBe('kept');
     });
@@ -178,14 +154,6 @@ describe('PersistenceManager', () => {
       }
     });
 
-    it('keeps a tombstone stamp on remove', () => {
-      pm.saveItem(StorageKey.WATCHLIST_LIST, '["25544"]');
-      pm.removeItem(StorageKey.WATCHLIST_LIST);
-
-      expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBeNull();
-      expect(pm.getSyncTimestamp(StorageKey.WATCHLIST_LIST)).toBeGreaterThan(0);
-    });
-
     it('persists stamps across instances', () => {
       pm.saveItem(StorageKey.WATCHLIST_LIST, '["25544"]');
       const stamp = pm.getSyncTimestamp(StorageKey.WATCHLIST_LIST);
@@ -200,35 +168,6 @@ describe('PersistenceManager', () => {
       pm.saveItem(StorageKey.WATCHLIST_LIST, '["25544"]');
       pm.clear();
       expect(pm.getSyncTimestamp(StorageKey.WATCHLIST_LIST)).toBe(0);
-    });
-
-    it('prunes stamps for keys that are no longer valid or account-scoped', () => {
-      localStorage.setItem(
-        StorageKey.SYNC_META,
-        JSON.stringify({
-          [StorageKey.WATCHLIST_LIST]: 123,
-          [StorageKey.CALCULATOR_SETTINGS]: 456,
-          'v2-removed-key': 789,
-        })
-      );
-
-      PersistenceManager.resetInstance();
-      pm = PersistenceManager.getInstance();
-
-      expect(pm.getSyncTimestamp(StorageKey.WATCHLIST_LIST)).toBe(123);
-      expect(pm.getSyncTimestamp(StorageKey.CALCULATOR_SETTINGS)).toBe(0);
-      expect(JSON.parse(pm.getItem(StorageKey.SYNC_META))).toEqual({ [StorageKey.WATCHLIST_LIST]: 123 });
-    });
-  });
-
-  describe('compareSemver_', () => {
-    it.each([
-      ['1.0.0', '1.0.1', -1],
-      ['2.0.0', '1.9.9', 1],
-      ['1.2.3', '1.2.3', 0],
-      ['1.2', '1.2.0', 0],
-    ])('compares %s vs %s', (a, b, expected) => {
-      expect(Math.sign(pm.compareSemver_(a, b))).toBe(expected);
     });
   });
 });

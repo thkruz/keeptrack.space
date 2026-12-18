@@ -212,15 +212,14 @@ export enum StorageKey {
   // Multi-View Pro (split fraction + last-used secondary pane mode)
   MULTI_VIEW_SETTINGS = 'v2-keepTrack-multiViewSettings',
 
-  // Onboarding (tour/checklist progress; survives version wipes via the
-  // preservation allowlist in PersistenceManager.validateStorage)
+  // Onboarding (tour/checklist progress; still persists when persistence is blocked)
   ONBOARDING_STATE = 'v2-keepTrack-onboardingState',
 
   // Access Timeline Pro (sensor objNames shown in the docked timeline strip)
   ACCESS_TIMELINE_ENABLED_SENSORS = 'v2-keepTrack-accessTimelineEnabledSensors',
 
   // Plugin Manager (per-plugin enable/disable overrides, diffed from manifest
-  // defaults; survives version wipes via the preservation allowlist)
+  // defaults)
   PLUGIN_ENABLE_OVERRIDES = 'v2-keepTrack-pluginEnableOverrides',
 
   // Custom Sensor (user-built sensor definitions and which one was the primary,
@@ -240,13 +239,7 @@ export enum StorageKey {
   // holding every plugin's namespaced values, Record<configKey, Record<key, string>>.
   PLUGIN_STORAGE = 'v2-keepTrack-pluginStorage',
 
-  // Per-key sync timestamps for account-scoped keys: JSON Record<StorageKey, epochMs>.
-  // Maintained by PersistenceManager; wiped on version bumps so a post-wipe login
-  // lets the cloud copy win. Never syncs itself.
+  // Edit stamps of the guest profile's account keys: JSON Record<StorageKey, epochMs>.
+  // Maintained by the profile store (account profiles keep their stamps per entry). Never syncs itself.
   SYNC_META = 'v2-keepTrack-syncMeta',
-
-  // Account ids that have completed an account sync on this browser profile: JSON string[].
-  // An id missing here makes the next attach a first sign-in (the account's values win).
-  // Kept on sign-out, wiped with the rest of storage on version bumps and resets. Never syncs.
-  SYNC_ACCOUNT_IDS = 'v2-keepTrack-syncAccountIds',
 }

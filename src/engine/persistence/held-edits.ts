@@ -191,3 +191,10 @@ export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | 
 
   return JSON.stringify(rebase_(from, to, target));
 };
+
+/**
+ * Carry an unsent edit of `key` (from `base`, the value the edit was made on, to `edited`) onto `onto`, a newer value
+ * from the server. Scalar keys: the edit wins. Collection keys: only the edit's additions, removals and item changes move.
+ */
+export const rebaseEdit = (key: StorageKey, base: string | null, edited: string | null, onto: string | null): string | null =>
+  applyHeldEdit(key, { baseV: base, baseT: 0, v: edited, t: 0 }, onto);

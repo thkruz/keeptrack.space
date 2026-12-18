@@ -276,6 +276,32 @@ export class ProfileStore {
     return this.writeAccount_(this.applied_, key, value);
   }
 
+  /**
+   * Store an entry a merge decided (a remote value, a rebased edit, a hook result) in an account profile, then its
+   * acknowledgement when given. Compare-and-set: nothing is written (false) when the stored entry is no longer
+   * `expected`, so an edit another tab made since the merge read the entry is kept.
+   */
+  putEntry(key: string, entry: ProfileEntry, profile: string, expected: ProfileEntry | null, ack?: number): boolean {
+    if (profile === GUEST_PROFILE || !isValidProfileId(profile) || !ACCOUNT_KEY_SET_.has(key)) {
+      return false;
+    }
+    const current = this.readEntry(key, profile);
+
+    if ((current?.t ?? -1) !== (expected?.t ?? -1) || (current?.v ?? null) !== (expected?.v ?? null)) {
+      return false;
+    }
+    const record = entry.b === undefined ? { v: entry.v, t: entry.t } : { v: entry.v, t: entry.t, b: entry.b };
+
+    if (!this.set_(profileEntryKey(profile, key), JSON.stringify(record))) {
+      return false;
+    }
+    if (typeof ack === 'number') {
+      this.writeAck(key, ack, profile);
+    }
+
+    return true;
+  }
+
   // --- Acknowledgements and the dirty rule -----------------------------------------------------------------
 
   /** The entry stamp the server is known to hold for a key. 0 when none. The guest has none. */

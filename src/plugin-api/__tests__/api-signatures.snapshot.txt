@@ -2778,6 +2778,7 @@
 @keeptrack/plugin-api preloadBrandLogo :: value (installDirectory?: string) => void
 @keeptrack/plugin-api prepareMainViewCapture :: value () => MainViewCapture
 @keeptrack/plugin-api readPositiveNumberInput :: value (input: HTMLInputElement, previous: number, invalidMsg: string) => number | null
+@keeptrack/plugin-api reapplyLoginGates :: value (scope: PluginScope, options?: Readonly<{ notify?: boolean; }>) => void
 @keeptrack/plugin-api recordRecentDrawerItem :: value (id: string) => void
 @keeptrack/plugin-api refreshColorSchemeLegend :: value () => boolean
 @keeptrack/plugin-api refreshColors :: value (force?: boolean) => void
@@ -2878,6 +2879,7 @@
 @keeptrack/plugin-api setColorThemeEntry :: value (key: string, color: RgbaColor, options?: { scheme?: { colorTheme: Record<string, unknown>; }; }) => void
 @keeptrack/plugin-api setCovarianceBubbleRadii :: value (target: CovarianceBubbleTarget, radii: ReadonlyVec3Value) => void
 @keeptrack/plugin-api setCurrentTearr :: value (tearr: TearrData) => boolean
+@keeptrack/plugin-api setDebugPicking :: value (scope: PluginScope, options: Readonly<{ mobile?: boolean; overlay?: boolean; }>) => void
 @keeptrack/plugin-api setDefaultFovConeOptions :: value (options: Omit<FovConeOptions, "targetId">) => void
 @keeptrack/plugin-api setDotPosition :: value (id: number, position: { readonly x: number; readonly y: number; readonly z: number; }) => boolean
 @keeptrack/plugin-api setDotSensorFrame :: value (sensorEcef: ArrayLike<number>, ecefToEnu: ArrayLike<number>) => void
@@ -2911,6 +2913,7 @@
 @keeptrack/plugin-api slideOutLeft :: value (el: HTMLElement | null, duration: number, callback?: (() => void) | null, offset?: number) => void
 @keeptrack/plugin-api snapCameraView :: value (pitch: Radians, yaw: Radians, zoom: number) => void
 @keeptrack/plugin-api startPluginWorker :: value <TIn = unknown, TOut = unknown>(scope: PluginScope, script: string | URL, options?: PluginWorkerOptions) => PluginWorker<TIn, TOut>
+@keeptrack/plugin-api startTooltips :: value (scope: PluginScope) => void
 @keeptrack/plugin-api stepTime :: value (deltaMs: number) => void
 @keeptrack/plugin-api stopCameraAutoPan :: value () => void
 @keeptrack/plugin-api stripUtf8Bom :: value (text: string) => string

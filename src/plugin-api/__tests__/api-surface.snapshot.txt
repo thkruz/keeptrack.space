@@ -399,6 +399,7 @@ pluginT7e value
 preloadBrandLogo value
 prepareMainViewCapture value
 readPositiveNumberInput value
+reapplyLoginGates value
 recordRecentDrawerItem value
 refreshColorSchemeLegend value
 refreshColors value
@@ -465,6 +466,7 @@ setCatalogReferenceTime value
 setColorThemeEntry value
 setCovarianceBubbleRadii value
 setCurrentTearr value
+setDebugPicking value
 setDefaultFovConeOptions value
 setDotPosition value
 setDotSensorFrame value
@@ -498,6 +500,7 @@ slideInRight value
 slideOutLeft value
 snapCameraView value
 startPluginWorker value
+startTooltips value
 stepTime value
 stopCameraAutoPan value
 stripUtf8Bom value
@@ -898,7 +901,6 @@ renderHostFrame value
 requireMainCanvas value
 requireMainGl value
 resetCapabilitiesForTest value
-resetFrameTimeHistory value
 restoreOptionalScenery value
 setAccountApiKey value
 setAccountIdentityReader value

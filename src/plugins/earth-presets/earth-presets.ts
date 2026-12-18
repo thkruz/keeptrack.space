@@ -14,7 +14,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { setEarthTextureStyle } from '@keeptrack/plugin-api/internal';
 import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 
 export type EarthPresetId = 'satellite' | 'nadir' | 'engineer' | 'opscenter' | '90sGraphics';
 
@@ -225,6 +225,30 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
     }
   }
 
+  /** The look flags as they were before any preset applied (the texture and the atmosphere and night flags have their own saved settings). */
+  private static defaultLookFlags_: Partial<Record<Exclude<(typeof LOOK_FLAGS_)[number], 'isDrawAtmosphere'>, boolean>> | null = null;
+
+  private static readLookFlags_(): Partial<Record<Exclude<(typeof LOOK_FLAGS_)[number], 'isDrawAtmosphere'>, boolean>> {
+    const flags: ReturnType<typeof EarthPresetsPlugin.readLookFlags_> = {};
+
+    for (const flag of LOOK_FLAGS_) {
+      if (flag !== 'isDrawAtmosphere') {
+        flags[flag] = (settingsManager as unknown as Record<string, boolean>)[flag];
+      }
+    }
+
+    return flags;
+  }
+
+  /** No preset saved: put back the flags a preset may have changed and forget the applied preset. */
+  private static restoreDefaultLook_(): void {
+    EarthPresetsPlugin.appliedPresetId_ = null;
+    if (EarthPresetsPlugin.defaultLookFlags_) {
+      updateDisplaySettings({ ...EarthPresetsPlugin.defaultLookFlags_ });
+    }
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+  }
+
   /** Forget the saved preset once a hand-made change means it is no longer in effect ("Custom"). */
   static forgetPresetIfChanged(): void {
     if (EarthPresetsPlugin.appliedPresetId_ && !EarthPresetsPlugin.lastAppliedPresetId) {
@@ -239,10 +263,17 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
       EarthPresetsPlugin.isAppReady_ = true;
       EarthPresetsPlugin.restoreSavedPreset();
     });
-    // An account sync replaced the saved preset: apply the whole look now (before start-up, the ready handler does it)
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (EarthPresetsPlugin.isAppReady_ && changedKeys.includes(StorageKey.EARTH_PRESET)) {
+    // The look flags a preset writes and no other saved setting restores: what they hold before any preset applies is their default
+    EarthPresetsPlugin.defaultLookFlags_ = EarthPresetsPlugin.readLookFlags_();
+    // A profile switch or account sync replaced the saved preset: apply the whole look now (before start-up, the ready handler does it)
+    registerAccountKeyApplier(StorageKey.EARTH_PRESET, (raw) => {
+      if (!EarthPresetsPlugin.isAppReady_) {
+        return;
+      }
+      if (EarthPresetsPlugin.findPreset_(raw)) {
         EarthPresetsPlugin.restoreSavedPreset();
+      } else {
+        EarthPresetsPlugin.restoreDefaultLook_();
       }
     });
     // Settings writes and page exit are the moments a hand-made change must clear the saved id.

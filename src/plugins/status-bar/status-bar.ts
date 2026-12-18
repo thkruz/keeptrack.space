@@ -13,7 +13,7 @@ import {
   settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
 import { getCatalog, getEarthScreenPoint } from '@keeptrack/plugin-api';
@@ -207,7 +207,17 @@ export class StatusBar extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
+    // A profile switch or account sync replaced the saved bar or item visibility (null: visible, nothing hidden)
+    registerAccountKeyApplier(StorageKey.STATUS_BAR_VISIBLE, (raw) => {
+      this.isVisible_ = this.parseVisible_(raw);
+
+      return this.refreshBar_;
+    });
+    registerAccountKeyApplier(StorageKey.STATUS_BAR_HIDDEN_ITEMS, (raw) => {
+      this.hiddenItemIds_ = this.parseHidden_(raw);
+
+      return this.refreshBar_;
+    });
     // Count frames for the frame-rate item: an increment per frame, no DOM work.
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
       this.framesThisSecond_++;
@@ -294,30 +304,35 @@ export class StatusBar extends KeepTrackPlugin {
     this.applyVisibility_();
   }
 
-  /** An account sync replaced the saved bar or item visibility: show it now (before the bar is built, build_ reads it). */
-  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
-    if (!this.barEl_ || (!changedKeys.includes(StorageKey.STATUS_BAR_VISIBLE) && !changedKeys.includes(StorageKey.STATUS_BAR_HIDDEN_ITEMS))) {
+  /** Show the visibility the applied keys set. Before the bar is built nothing is shown; build_ reads the stored values itself. */
+  private readonly refreshBar_ = (): void => {
+    if (!this.barEl_) {
       return;
     }
-    this.loadSavedState_();
     for (const { handle, config } of StatusBar.items_.values()) {
       handle.setUserHidden(this.hiddenItemIds_.has(config.id));
     }
     this.applyVisibility_();
-  }
+  };
 
   private loadSavedState_(): void {
     const persistence = PersistenceManager.getInstance();
-    const savedVisible = persistence.getItem(StorageKey.STATUS_BAR_VISIBLE);
 
-    this.isVisible_ = savedVisible === null ? settingsManager.isShowStatusBar !== false : savedVisible === 'true';
+    this.isVisible_ = this.parseVisible_(persistence.getItem(StorageKey.STATUS_BAR_VISIBLE));
+    this.hiddenItemIds_ = this.parseHidden_(persistence.getItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS));
+  }
 
+  private parseVisible_(raw: string | null): boolean {
+    return raw === null ? settingsManager.isShowStatusBar !== false : raw === 'true';
+  }
+
+  private parseHidden_(raw: string | null): Set<string> {
     try {
-      const savedHidden = JSON.parse(persistence.getItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS) ?? '[]') as unknown;
+      const saved = JSON.parse(raw ?? '[]') as unknown;
 
-      this.hiddenItemIds_ = new Set(Array.isArray(savedHidden) ? savedHidden.filter((id): id is string => typeof id === 'string') : []);
+      return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
     } catch {
-      this.hiddenItemIds_ = new Set();
+      return new Set();
     }
   }
 

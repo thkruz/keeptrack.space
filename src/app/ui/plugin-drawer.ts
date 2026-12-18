@@ -7,6 +7,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isKeyboardFocusableTarget } from '@app/engine/input/input-manager/keyboard-native-target';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
+import { registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import { TOP_RIGHT_NAV_ID } from '@app/engine/plugins/top-menu-plugin';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
@@ -103,8 +104,9 @@ export class PluginDrawer {
     // Rail mode is automatic on tablet+ (non-mobile)
     this.isRailMode_ = !this.isMobileMode_;
 
-    // An account sync replaced the saved group states or recents: show them now
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
+    // A profile switch or account sync replaced the saved group states or recents: show them now (null: the defaults)
+    registerAccountKeyApplier(StorageKey.DRAWER_GROUP_STATES, (raw) => this.applyGroupStates_(raw));
+    registerAccountKeyApplier(StorageKey.DRAWER_RECENT_PLUGINS, (raw) => this.refreshRecentGroup_(loadRecents(raw)));
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       this.createDrawerDom_();
       this.createHamburgerButton_();
@@ -1170,15 +1172,10 @@ export class PluginDrawer {
     }
   }
 
-  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
-    if (changedKeys.includes(StorageKey.DRAWER_GROUP_STATES)) {
-      this.groupStates_ = {};
-      this.loadGroupStates_();
-      this.applyDefaultsToDom_();
-    }
-    if (changedKeys.includes(StorageKey.DRAWER_RECENT_PLUGINS)) {
-      this.refreshRecentGroup_();
-    }
+  private applyGroupStates_(raw: string | null): void {
+    this.groupStates_ = {};
+    this.loadGroupStates_(raw);
+    this.applyDefaultsToDom_();
   }
 
   /** Open or close one group programmatically and persist it as the user's choice. */
@@ -1191,9 +1188,9 @@ export class PluginDrawer {
     groupEl?.querySelector('.drawer-group-header')?.setAttribute('aria-expanded', String(expanded));
   }
 
-  private loadGroupStates_(): void {
+  private loadGroupStates_(raw?: string | null): void {
     try {
-      const stored = PersistenceManager.getInstance().getItem(StorageKey.DRAWER_GROUP_STATES);
+      const stored = raw === undefined ? PersistenceManager.getInstance().getItem(StorageKey.DRAWER_GROUP_STATES) : raw;
 
       if (stored) {
         this.groupStates_ = JSON.parse(stored) as Record<string, boolean>;

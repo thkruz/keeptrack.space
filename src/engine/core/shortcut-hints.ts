@@ -1,6 +1,5 @@
 import '../ui/shortcut-hint.css';
-import { EventBus } from '../events/event-bus';
-import { EventBusEvent } from '../events/event-bus-events';
+import { registerAccountKeyApplier } from '../persistence/account-key-appliers';
 import { StorageKey } from '../persistence/storage-key';
 import { KeyboardShortcutRegistry } from './keyboard-shortcut-registry';
 import { ShortcutOverrides } from './shortcut-overrides';
@@ -71,11 +70,8 @@ export const bindShortcutTooltip = (el: HTMLElement, label: string, pluginId: st
 
 /** Refresh hints after an account sync rewrites the overrides. Exported so tests can re-subscribe after the bus is cleared. */
 export const subscribeRemoteShortcutRefresh = (): void => {
-  EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-    if (changedKeys.includes(StorageKey.SHORTCUT_OVERRIDES)) {
-      refreshShortcutHints();
-    }
-  });
+  // The override map is read from the shown profile's stored value on every lookup (null: no overrides), so only the hints need a refresh
+  registerAccountKeyApplier(StorageKey.SHORTCUT_OVERRIDES, () => refreshShortcutHints);
 };
 
 /** Subscribes the document to binding changes once; safe to call repeatedly. */

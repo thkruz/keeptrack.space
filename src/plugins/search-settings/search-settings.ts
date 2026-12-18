@@ -16,7 +16,7 @@ import {
   t7e,
   updateSearchSettings,
 } from '@keeptrack/plugin-api';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import searchGearPng from '@public/img/icons/search-gear.png';
 import './search-settings.css';
 import {
@@ -34,6 +34,15 @@ import {
   serializeSearchableFields,
   serializeSearchableTypes,
 } from './search-settings-core';
+
+const SEARCH_KEYS_ = [
+  StorageKey.SETTINGS_SEARCH_LIMIT,
+  StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH,
+  StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS,
+  StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH,
+  StorageKey.SETTINGS_SEARCHABLE_FIELDS,
+  StorageKey.SETTINGS_SEARCHABLE_TYPES,
+] as const;
 
 type T7eKey = Parameters<typeof t7e>[0];
 const l = (key: string): string => t7e(`plugins.SearchSettingsPlugin.${key}` as T7eKey);
@@ -175,28 +184,21 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
+    this.captureDefaults_();
     this.loadPersistedSettings_();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       this.wireListeners_();
     });
 
-    // Account sync applied cloud-newer search settings: re-read and re-render
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      const searchKeys = new Set<StorageKey>([
-        StorageKey.SETTINGS_SEARCH_LIMIT,
-        StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH,
-        StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS,
-        StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH,
-        StorageKey.SETTINGS_SEARCHABLE_FIELDS,
-        StorageKey.SETTINGS_SEARCHABLE_TYPES,
-      ]);
+    // A profile switch or account sync replaced a search setting: apply it (null: the value this session started with) and re-render
+    for (const key of SEARCH_KEYS_) {
+      registerAccountKeyApplier(key, (raw) => {
+        this.applyKey_(key, raw);
 
-      if (changedKeys.some((key) => searchKeys.has(key))) {
-        this.loadPersistedSettings_();
-        this.syncUi_();
-      }
-    });
+        return this.refreshUi_;
+      });
+    }
   }
 
   private wireListeners_() {
@@ -342,64 +344,96 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     saveSettings();
   }
 
+  /** The search settings as this session started, before any stored value loaded: what a profile that stores nothing shows. */
+  private defaults_ = {
+    searchLimit: SEARCH_LIMIT_DEFAULT as number,
+    minimumSearchCharacters: 3 as number,
+    isShowDecayedInSearch: SHOW_DECAYED_DEFAULT as boolean,
+    isShowVimpelInSearch: SHOW_VIMPEL_DEFAULT as boolean,
+  };
+
+  private readonly refreshUi_ = (): void => this.syncUi_();
+
+  private captureDefaults_() {
+    this.defaults_ = {
+      searchLimit: settingsManager.searchLimit,
+      minimumSearchCharacters: settingsManager.minimumSearchCharacters,
+      isShowDecayedInSearch: settingsManager.isShowDecayedInSearch,
+      isShowVimpelInSearch: settingsManager.isShowVimpelInSearch,
+    };
+  }
+
   private loadPersistedSettings_() {
     const persistenceManagerInstance = PersistenceManager.getInstance();
 
-    const searchLimitStr = persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCH_LIMIT);
-
-    if (searchLimitStr !== null) {
-      const { value, valid } = parseMaxResults(searchLimitStr);
-
-      if (valid) {
-        updateSearchSettings({ searchLimit: value });
-      }
+    for (const key of SEARCH_KEYS_) {
+      this.applyKey_(key, persistenceManagerInstance.getItem(key));
     }
+  }
 
-    const minCharsStr = persistenceManagerInstance.getItem(StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS);
+  /** Apply one stored search value; null (or a value that does not parse) shows this session's starting value. */
+  private applyKey_(key: StorageKey, raw: string | null) {
+    switch (key) {
+      case StorageKey.SETTINGS_SEARCH_LIMIT: {
+        const { value, valid } = raw === null ? { value: this.defaults_.searchLimit, valid: true } : parseMaxResults(raw);
 
-    if (minCharsStr !== null) {
-      const { value, valid } = parseMinSearchChars(minCharsStr);
-
-      if (valid) {
-        updateSearchSettings({ minimumSearchCharacters: value });
+        if (valid) {
+          updateSearchSettings({ searchLimit: value });
+        }
+        break;
       }
-    }
+      case StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS: {
+        const { value, valid } = raw === null ? { value: this.defaults_.minimumSearchCharacters, valid: true } : parseMinSearchChars(raw);
 
-    updateSearchSettings({
-      isShowDecayedInSearch: parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH), settingsManager.isShowDecayedInSearch),
-    });
-    updateSearchSettings({ isShowVimpelInSearch: parseBool(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH), settingsManager.isShowVimpelInSearch) });
-    updateSearchSettings({ searchableFields: parseSearchableFields(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_FIELDS)) });
-    updateSearchSettings({ searchableTypes: parseSearchableTypes(persistenceManagerInstance.getItem(StorageKey.SETTINGS_SEARCHABLE_TYPES)) });
+        if (valid) {
+          updateSearchSettings({ minimumSearchCharacters: value });
+        }
+        break;
+      }
+      case StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH:
+        updateSearchSettings({ isShowDecayedInSearch: parseBool(raw, this.defaults_.isShowDecayedInSearch) });
+        break;
+      case StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH:
+        updateSearchSettings({ isShowVimpelInSearch: parseBool(raw, this.defaults_.isShowVimpelInSearch) });
+        break;
+      case StorageKey.SETTINGS_SEARCHABLE_FIELDS:
+        updateSearchSettings({ searchableFields: parseSearchableFields(raw) });
+        break;
+      case StorageKey.SETTINGS_SEARCHABLE_TYPES:
+        updateSearchSettings({ searchableTypes: parseSearchableTypes(raw) });
+        break;
+      default:
+        break;
+    }
   }
 
   private syncUi_() {
-    const maxResultsEl = <HTMLInputElement>getEl('search-settings-maxResults');
+    const maxResultsEl = <HTMLInputElement>getEl('search-settings-maxResults', true);
 
     if (maxResultsEl) {
       maxResultsEl.value = settingsManager.searchLimit.toString();
     }
 
-    const minCharsEl = <HTMLInputElement>getEl('search-settings-minSearchChars');
+    const minCharsEl = <HTMLInputElement>getEl('search-settings-minSearchChars', true);
 
     if (minCharsEl) {
       minCharsEl.value = settingsManager.minimumSearchCharacters.toString();
     }
 
-    const showDecayedEl = <HTMLInputElement>getEl('search-settings-showDecayed');
+    const showDecayedEl = <HTMLInputElement>getEl('search-settings-showDecayed', true);
 
     if (showDecayedEl) {
       showDecayedEl.checked = settingsManager.isShowDecayedInSearch;
     }
 
-    const showVimpelEl = <HTMLInputElement>getEl('search-settings-showVimpel');
+    const showVimpelEl = <HTMLInputElement>getEl('search-settings-showVimpel', true);
 
     if (showVimpelEl) {
       showVimpelEl.checked = settingsManager.isShowVimpelInSearch;
     }
 
     SEARCHABLE_FIELD_KEYS.forEach((key) => {
-      const fieldEl = <HTMLInputElement>getEl(`search-settings-field-${key}`);
+      const fieldEl = <HTMLInputElement>getEl(`search-settings-field-${key}`, true);
 
       if (fieldEl) {
         fieldEl.checked = settingsManager.searchableFields[key];
@@ -407,7 +441,7 @@ export class SearchSettingsPlugin extends KeepTrackPlugin {
     });
 
     SEARCHABLE_TYPE_KEYS.forEach((key) => {
-      const typeEl = <HTMLInputElement>getEl(`search-settings-type-${key}`);
+      const typeEl = <HTMLInputElement>getEl(`search-settings-type-${key}`, true);
 
       if (typeEl) {
         typeEl.checked = settingsManager.searchableTypes[key];

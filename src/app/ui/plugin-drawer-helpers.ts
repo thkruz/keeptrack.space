@@ -788,9 +788,9 @@ export interface RecentEntry {
  * the single source of truth for both the {@link PluginDrawer} "Recent" group and
  * the Launchpad "Recent" row, so activations from either surface stay in sync.
  */
-export function loadRecents(): RecentEntry[] {
+export function loadRecents(raw?: string | null): RecentEntry[] {
   try {
-    const stored = PersistenceManager.getInstance().getItem(StorageKey.DRAWER_RECENT_PLUGINS);
+    const stored = raw === undefined ? PersistenceManager.getInstance().getItem(StorageKey.DRAWER_RECENT_PLUGINS) : raw;
 
     if (!stored) {
       return [];

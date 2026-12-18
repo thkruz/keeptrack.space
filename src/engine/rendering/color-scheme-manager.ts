@@ -40,6 +40,7 @@ import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { BaseObject } from '../ootk/src/objects';
+import { getAccountKeyDefault, registerAccountKeyApplier } from '../persistence/account-key-appliers';
 import { ColorCruncherThreadManager } from '../threads/color-cruncher-thread-manager';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
@@ -364,8 +365,24 @@ export class ColorSchemeManager {
       this.initColorWorker_(threadsRegistry);
     }
 
-    // An account sync replaced the stored scheme or legend hides: show them now, not on the next load
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => this.onRemoteSettingsApplied_(changedKeys));
+    // A profile switch or account sync replaced the stored scheme, dot colours or legend hides: show them now, not on the next load
+    registerAccountKeyApplier(StorageKey.COLOR_SCHEME, (raw) => {
+      this.pendingRemote_.scheme = { raw };
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.LEGEND_HIDDEN_FLAGS, (raw) => {
+      this.loadHiddenLegendFlags_(raw);
+      this.resetObjectTypeFlags();
+      this.pendingRemote_.isLegend = true;
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.SETTINGS_DOT_COLORS, (raw) => {
+      this.pendingRemote_.isDotColors = this.loadSyncedDotColors_(raw) || this.pendingRemote_.isDotColors;
+
+      return this.applyPendingRemote_;
+    });
 
     // Create the color buffers as soon as the position cruncher is ready
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, (): void => {
@@ -672,33 +689,30 @@ export class ColorSchemeManager {
     PersistenceManager.getInstance().saveItem(StorageKey.LEGEND_HIDDEN_FLAGS, JSON.stringify([...this.hiddenLegendFlags_]));
   }
 
+  /** What the keys applied in the current batch changed; {@link applyPendingRemote_} shows it once. */
+  private pendingRemote_: { scheme: { raw: string | null } | null; isLegend: boolean; isDotColors: boolean } = { scheme: null, isLegend: false, isDotColors: false };
+
   /**
-   * Apply an account-synced colour scheme, dot colours and legend hides to the running app through the same path a
-   * menu pick takes (setColorScheme). Before the catalog is ready nothing is drawn yet, and the
-   * onCruncherReady handler reads the stored scheme itself.
+   * Show an applied colour scheme, dot colours and legend hides in the running app through the same path a menu pick takes
+   * (setColorScheme). No stored scheme means the default scheme, shown without being written. Before the catalog is ready
+   * nothing is drawn yet, and the onCruncherReady handler reads the stored scheme itself.
    */
-  private onRemoteSettingsApplied_(changedKeys: readonly StorageKey[]): void {
-    const isSchemeChanged = changedKeys.includes(StorageKey.COLOR_SCHEME);
-    const isLegendChanged = changedKeys.includes(StorageKey.LEGEND_HIDDEN_FLAGS);
-    const isDotColorsChanged = changedKeys.includes(StorageKey.SETTINGS_DOT_COLORS) && this.loadSyncedDotColors_();
+  private readonly applyPendingRemote_ = (): void => {
+    const { scheme, isLegend, isDotColors } = this.pendingRemote_;
 
-    if (isLegendChanged) {
-      this.loadHiddenLegendFlags_();
-      this.resetObjectTypeFlags();
-    }
+    this.pendingRemote_ = { scheme: null, isLegend: false, isDotColors: false };
 
-    if (!this.isReady || (!isSchemeChanged && !isLegendChanged && !isDotColorsChanged)) {
+    if (!this.isReady || (!scheme && !isLegend && !isDotColors)) {
       return;
     }
 
-    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
-    const storedScheme = storedId ? this.colorSchemeInstances[storedId] : null;
-    const target = isSchemeChanged ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
+    const storedScheme = scheme?.raw ? this.colorSchemeInstances[scheme.raw] : null;
+    const target = scheme ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
 
-    if (isSchemeChanged && !storedScheme && target) {
+    if (scheme && !storedScheme && target) {
       /*
-       * The account's scheme is not registered in this build: show the fallback for display only, without writing it
-       * over the account's value (which would upload it). A later pick by the user saves as usual.
+       * Nothing stored, or the stored scheme is not registered in this build: show the fallback for display only, without
+       * writing it over the profile's value (which would upload it). A later pick by the user saves as usual.
        */
       this.isDisplayOnlyApply_ = true;
     }
@@ -710,14 +724,15 @@ export class ColorSchemeManager {
         this.isDisplayOnlyApply_ = false;
       }
     }
-  }
+  };
 
   /**
    * Adopt account-synced dot colours (SETTINGS_DOT_COLORS) as the live colour theme. A value from a
    * different colour-table version is ignored, as at start-up. Returns true when the theme changed.
    */
-  private loadSyncedDotColors_(): boolean {
-    const raw = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DOT_COLORS);
+  private loadSyncedDotColors_(stored: string | null): boolean {
+    // No stored colours: the default theme the session booted with
+    const raw = stored ?? getAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS);
     let parsed: unknown = null;
 
     try {
@@ -736,9 +751,9 @@ export class ColorSchemeManager {
     return true;
   }
 
-  private loadHiddenLegendFlags_(): void {
+  private loadHiddenLegendFlags_(stored?: string | null): void {
     this.hiddenLegendFlags_.clear();
-    const raw = PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS);
+    const raw = stored === undefined ? PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) : stored;
 
     if (!raw) {
       return;

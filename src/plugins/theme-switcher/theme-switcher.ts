@@ -12,6 +12,7 @@ import {
   type UiThemeId,
   updateDisplaySettings,
 } from '@keeptrack/plugin-api';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { applyTheme, isThemeId, nextTheme, THEME_NIGHT_LIGHTS_GAIN } from './theme';
 
 /** Locale key suffix per theme. */
@@ -69,6 +70,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.apply_(this.theme);
     });
+    // A profile switch or account sync changed the stored theme: the settings menu sets the value, this restyles the page (and label)
+    registerAccountKeyApplier(StorageKey.SETTINGS_THEME, () => this.apply_(this.theme), 'theme-style');
   }
 
   /** Apply a theme, save the choice and refresh the status-bar label. */

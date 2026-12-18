@@ -12,9 +12,9 @@ import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/sho
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { constructFirstPartyPlugin, markCommunityPlugin } from '@app/engine/plugins/plugin-access';
 import { PluginScope } from '@app/engine/plugins/plugin-scope';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { NotificationHistoryStore as HostNotificationHistoryStore } from '@app/engine/ui/notification-history-store';
+import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import {
   clearAllPersistedSettings,
   clearAllSimulations,
@@ -30,7 +30,7 @@ import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { COMMAND_OWNER_TABLE, type OwnedCommand } from '../command-owners';
 
-const pluginWithId = (id: string): new () => KeepTrackPlugin & { readonly scope: PluginScope } =>
+const pluginWithId = (id: string): (new () => KeepTrackPlugin & { readonly scope: PluginScope }) =>
   class extends KeepTrackPlugin {
     readonly id = id;
     dependencies_: string[] = [];
@@ -142,15 +142,7 @@ describe('owner-bound first-party commands', () => {
 
       markCommunityPlugin(community);
       const real = loadFirstParty(ownerId);
-      const forged: unknown[] = [
-        community.scope,
-        new PluginScope(ownerId),
-        new Proxy(real, {}),
-        Object.create(real) as PluginScope,
-        { ownerId },
-        undefined,
-        null,
-      ];
+      const forged: unknown[] = [community.scope, new PluginScope(ownerId), new Proxy(real, {}), Object.create(real) as PluginScope, { ownerId }, undefined, null];
 
       for (const scope of forged) {
         expect(await isRefused(() => CALLS[command](scope as PluginScope))).toBe(true);
@@ -213,8 +205,7 @@ describe('owner-bound first-party commands', () => {
         walk(join(root, dir));
       }
       const sources = files.map((path) => ({ rel: relative(root, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }));
-      const folderOf = (id: string): string[] =>
-        sources.filter((s) => s.text.includes(`readonly id = '${id}'`)).map((s) => s.rel.slice(0, s.rel.lastIndexOf('/') + 1));
+      const folderOf = (id: string): string[] => sources.filter((s) => s.text.includes(`readonly id = '${id}'`)).map((s) => s.rel.slice(0, s.rel.lastIndexOf('/') + 1));
 
       for (const command of COMMANDS) {
         const ownerFolders = COMMAND_OWNER_TABLE[command].flatMap(folderOf);

@@ -9,6 +9,7 @@ class ScriptedProvider implements AccountSyncProvider {
   remote = new Map<StorageKey, AccountKvEntry>();
   pushed: Map<StorageKey, AccountKvEntry>[] = [];
   failNextPulls = 0;
+  failPushes = false;
   hold = false;
   private release_: (() => void) | null = null;
   private reject_: ((e: Error) => void) | null = null;
@@ -40,6 +41,9 @@ class ScriptedProvider implements AccountSyncProvider {
   }
 
   push(entries: Map<StorageKey, AccountKvEntry>): Promise<void> {
+    if (this.failPushes) {
+      return Promise.reject(new Error('offline'));
+    }
     this.pushed.push(new Map(entries));
     for (const [key, entry] of entries) {
       this.remote.set(key, entry);
@@ -480,5 +484,124 @@ describe('PersistenceManager account sync: held-edit age and expiry, owner tags 
     await run;
 
     expect(JSON.parse(providerB.remote.get(StorageKey.ACHIEVEMENT_COUNTERS)?.v ?? '{}')).toEqual({ n: 1 });
+  });
+});
+
+describe('PersistenceManager account sync: sign-out removes the account data from the device', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+    PersistenceManager.resetInstance();
+  });
+
+  afterEach(async () => {
+    await PersistenceManager.getInstance().detachAccountSyncProvider({ flushPending: false });
+    resetAccountMergeHooks();
+  });
+
+  const guestThenA = async (): Promise<{ pm: PersistenceManager; providerA: ScriptedProvider }> => {
+    const pm = PersistenceManager.getInstance();
+
+    pm.saveItem(StorageKey.WATCHLIST_LIST, '["guest-1"]');
+    pm.saveItem(StorageKey.SETTINGS_SEARCH_LIMIT, '50');
+    await tick();
+    const providerA = new ScriptedProvider();
+
+    providerA.remote.set(StorageKey.WATCHLIST_LIST, { v: '["25544","43013"]', t: 100 });
+    providerA.remote.set(StorageKey.FAVORITES_LIST, { v: '["a-fav"]', t: 100 });
+    await pm.attachAccountSyncProvider(providerA, { accountId: ACCOUNT_A });
+
+    return { pm, providerA };
+  };
+
+  it('sign-out restores the guest values live and removes every key the guest never set', async () => {
+    const { pm } = await guestThenA();
+
+    expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBe('["25544","43013"]');
+    const changed = await pm.endAccountSession({ flushPending: true });
+
+    expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBe('["guest-1"]');
+    expect(pm.getItem(StorageKey.SETTINGS_SEARCH_LIMIT)).toBe('50');
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+    expect(localStorage.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+    expect(changed).toEqual(expect.arrayContaining([StorageKey.WATCHLIST_LIST, StorageKey.FAVORITES_LIST]));
+  });
+
+  it('a guest editing a list after sign-out edits only the guest list; the next account never sees the first account data', async () => {
+    let { pm } = await guestThenA();
+
+    await pm.endAccountSession({ flushPending: true });
+    pm.saveItem(StorageKey.WATCHLIST_LIST, '["guest-1","90001"]');
+    await tick();
+    pm = reload();
+    const providerB = new ScriptedProvider();
+
+    await pm.attachAccountSyncProvider(providerB, { accountId: ACCOUNT_B });
+
+    expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBe('["guest-1","90001"]');
+    expect(providerB.uploaded(StorageKey.WATCHLIST_LIST)).toEqual(['["guest-1","90001"]']);
+    expect(providerB.uploaded(StorageKey.FAVORITES_LIST)).toEqual([]);
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+  });
+
+  it('the same account signing in again gets its account values back, not the guest values', async () => {
+    const { pm, providerA } = await guestThenA();
+
+    await pm.endAccountSession({ flushPending: true });
+    pm.saveItem(StorageKey.SETTINGS_SEARCH_LIMIT, '70');
+    await tick();
+    providerA.remote.set(StorageKey.SETTINGS_SEARCH_LIMIT, { v: '90', t: 100 });
+    await pm.attachAccountSyncProvider(providerA, { accountId: ACCOUNT_A });
+
+    expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBe('["25544","43013"]');
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBe('["a-fav"]');
+    expect(pm.getItem(StorageKey.SETTINGS_SEARCH_LIMIT)).toBe('90');
+  });
+
+  it('an edit that could not be uploaded at sign-out is held for the account and applied at its next sign-in', async () => {
+    const { pm, providerA } = await guestThenA();
+
+    providerA.failPushes = true;
+    pm.saveItem(StorageKey.FAVORITES_LIST, '["a-fav","a-fav-2"]');
+    await pm.endAccountSession({ flushPending: true, flushTimeoutMs: 50 });
+
+    expect(pm.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+    providerA.failPushes = false;
+    await pm.attachAccountSyncProvider(providerA, { accountId: ACCOUNT_A });
+
+    expect(JSON.parse(pm.getItem(StorageKey.FAVORITES_LIST) ?? '[]')).toEqual(['a-fav', 'a-fav-2']);
+    expect(providerA.remote.get(StorageKey.FAVORITES_LIST)?.v).toBe('["a-fav","a-fav-2"]');
+  });
+
+  it('sign-out while the first pull is pending keeps the guest data and holds the edit for the account', async () => {
+    const pm = PersistenceManager.getInstance();
+
+    pm.saveItem(StorageKey.WATCHLIST_LIST, '["guest-1"]');
+    await tick();
+    const providerA = new ScriptedProvider();
+
+    providerA.hold = true;
+    pm.attachAccountSyncProvider(providerA, { accountId: ACCOUNT_A }).catch(() => undefined);
+    pm.saveItem(StorageKey.COLOR_SCHEME, 'GroupColorScheme');
+    await pm.endAccountSession({ flushPending: true, flushTimeoutMs: 50 });
+
+    expect(pm.getItem(StorageKey.WATCHLIST_LIST)).toBe('["guest-1"]');
+    expect(pm.getItem(StorageKey.COLOR_SCHEME)).toBeNull();
+    expect(Object.keys(JSON.parse(localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS) ?? '{}').held?.[ACCOUNT_A] ?? {})).toEqual([StorageKey.COLOR_SCHEME]);
+  });
+
+  it('a second tab reloads the values the signing-out tab restored', async () => {
+    const { pm } = await guestThenA();
+    const signingOutTab = pm;
+
+    await signingOutTab.endAccountSession({ flushPending: true });
+    // The other tab still holds A's values in its cache
+    const otherTab = reload();
+
+    (otherTab as unknown as { cache_: Map<string, string> }).cache_.set(StorageKey.FAVORITES_LIST, '["a-fav"]');
+    const changed = await otherTab.endAccountSession({ flushPending: false, accountId: ACCOUNT_A });
+
+    expect(otherTab.getItem(StorageKey.FAVORITES_LIST)).toBeNull();
+    expect(changed).toContain(StorageKey.FAVORITES_LIST);
   });
 });

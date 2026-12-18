@@ -33,6 +33,16 @@ interface SyncAccountMarker_ {
   held?: Record<string, Record<string, HeldEdit>>;
   /** When each account last attached on this device; held edits of an account unseen for HELD_EDIT_MAX_AGE_MS are dropped. */
   seen?: Record<string, number>;
+  /**
+   * Guest values of the account keys taken when `owner` attached (device-scoped, never synced). When that account's
+   * session ends they are restored; keys missing from `values` go back to their defaults.
+   */
+  guest?: GuestSnapshot_;
+}
+
+interface GuestSnapshot_ {
+  owner: string;
+  values: Record<string, { v: string; t: number }>;
 }
 
 /** Thrown when a pull resolves after its attach was detached or replaced; the result is discarded. */
@@ -62,6 +72,12 @@ export class PersistenceManager {
   private accountId_ = '';
   /** How the first merge of the current attach resolves conflicts (fixed when the attach starts). */
   private attachMode_: AttachMode_ = { kind: 'newest' };
+  /**
+   * Values an attach removed when it ended another account's session that never ended (an expired session from an
+   * earlier load). A plugin can still show them until the merge notifies it, so an edit before the first merge is held
+   * against them, like an edit on top of that account's data.
+   */
+  private endedAtAttach_ = new Map<StorageKey, { v: string | null; t: number; owner?: string }>();
   /** True once one complete pull + merge + local persist succeeded for the current attach; nothing is pushed before. */
   private accountReady_ = false;
   /** Bumped on every attach and detach, so a pull that resolves for an older attach is dropped. */
@@ -476,10 +492,13 @@ export class PersistenceManager {
     }
     if (accountId !== '') {
       this.expireHeldEdits_(accountId);
+      this.takeGuestSnapshot_(accountId);
     }
     this.attachMode_ = this.resolveAttachMode_(accountId);
+    const ended = [...this.endedAtAttach_.keys()];
+    const changed = await this.mergeRemote_();
 
-    return this.mergeRemote_();
+    return ended.length > 0 ? [...new Set([...ended, ...changed])] : changed;
   }
 
   /** Conflict rule for the first merge of an attach of `accountId` (see attachAccountSyncProvider). */
@@ -587,6 +606,7 @@ export class PersistenceManager {
           owners: PersistenceManager.parseOwners_(record.owners),
           held: PersistenceManager.parseHeld_(record.held),
           seen: PersistenceManager.parseSeen_(record.seen),
+          guest: PersistenceManager.parseGuest_(record.guest),
         };
       }
     } catch {
@@ -649,8 +669,156 @@ export class PersistenceManager {
       }
 
       // An attach without an account id records no account
-      return accountId === '' ? { ...current, owners, held } : { ids, last: accountId, owners, held, seen: current.seen };
+      return accountId === '' ? { ...current, owners, held } : { ids, last: accountId, owners, held, seen: current.seen, guest: current.guest };
     });
+  }
+
+  /**
+   * Records the guest values before `accountId`'s first merge on this device, unless a snapshot for it exists (a
+   * restored session). A snapshot left by another account whose session never ended is restored first. A session
+   * that predates snapshots (the account was already the last one synced here) records no guest values, so ending it
+   * resets the account keys to their defaults.
+   */
+  private takeGuestSnapshot_(accountId: string): void {
+    let marker = this.readMarker_();
+
+    if (marker.guest?.owner === accountId) {
+      return;
+    }
+    if (marker.guest || (marker.last && marker.last !== accountId)) {
+      const endedId = marker.guest?.owner ?? marker.last ?? '';
+      const before = new Map(ACCOUNT_STORAGE_KEYS.map((key) => [key, this.snapshotKey_(key)] as const));
+
+      this.restoreGuest_(endedId).catch(() => undefined);
+      for (const [key, entry] of before) {
+        if ((this.cache_.get(key) ?? null) !== entry.v) {
+          this.endedAtAttach_.set(key, { ...entry, owner: entry.owner || endedId });
+        }
+      }
+      marker = this.readMarker_();
+    }
+
+    const values: GuestSnapshot_['values'] = {};
+    const isEarlierSession = marker.last === accountId && marker.ids.includes(accountId);
+
+    if (!isEarlierSession) {
+      for (const key of ACCOUNT_STORAGE_KEYS) {
+        const v = this.cache_.get(key);
+
+        if (typeof v === 'string' && (marker.owners?.[key] ?? '') === '') {
+          values[key] = { v, t: this.getSyncTimestamp(key) };
+        }
+      }
+    }
+    this.updateMarker_((current) => ({ ...current, guest: { owner: accountId, values } })).catch(() => undefined);
+  }
+
+  /**
+   * Ends an account's session on this device (sign-out, or a session found expired): edits not yet uploaded are kept
+   * as held edits for that account (applied at its next sign-in), the provider is detached, and every account key
+   * returns to the guest value it had before the account attached (a key the guest never set returns to its default).
+   * Guest data written while no account was attached is never touched; device-scoped keys are not account keys.
+   * Without a provider, `accountId` (default: the last account recorded on this device) names the session to end.
+   *
+   * Returns the keys whose local value changed, for the same apply path as a remote merge.
+   */
+  async endAccountSession(options: { flushPending: boolean; flushTimeoutMs?: number; accountId?: string } = { flushPending: false }): Promise<StorageKey[]> {
+    const accountId = this.accountProvider_ ? this.accountId_ : (options.accountId ?? this.readMarker_().guest?.owner ?? this.readMarker_().last ?? '');
+
+    if (this.accountProvider_) {
+      if (options.flushPending && this.accountReady_) {
+        await Promise.race([this.flushAccountWrites_(), new Promise<void>((resolve) => setTimeout(resolve, options.flushTimeoutMs ?? 3000))]);
+      }
+      if (this.accountId_ !== '') {
+        for (const key of this.pendingAccountWrites_) {
+          this.holdEdit_(key, { v: null, t: 0 }, undefined);
+        }
+      }
+      await this.detachAccountSyncProvider({ flushPending: false });
+    }
+    if (accountId === '') {
+      return [];
+    }
+
+    return this.restoreGuest_(accountId);
+  }
+
+  /** Restores the guest values recorded for `accountId`'s session (see endAccountSession); returns the changed keys. */
+  private restoreGuest_(accountId: string): Promise<StorageKey[]> {
+    const marker = this.readMarker_();
+    const snapshot = marker.guest?.owner === accountId ? marker.guest : undefined;
+    const isSessionOpen = !!snapshot || marker.last === accountId;
+
+    if (!isSessionOpen) {
+      // Ended in another tab: that tab restored the stored values, this one only reloads them
+      return Promise.resolve(this.reloadAccountKeys_());
+    }
+
+    const owners = { ...marker.owners };
+    const changed: StorageKey[] = [];
+    const writes: Promise<void>[] = [];
+
+    for (const key of ACCOUNT_STORAGE_KEYS) {
+      const owner = owners[key];
+      const isAccountData = snapshot ? owner !== '' : owner === accountId || (owner === undefined && this.getSyncTimestamp(key) <= (marker.detachedAt ?? Number.POSITIVE_INFINITY));
+
+      if (!isAccountData) {
+        continue;
+      }
+
+      const restored = snapshot?.values[key];
+      const next = restored?.v ?? null;
+
+      if (restored) {
+        owners[key] = '';
+        this.syncMeta_[key] = restored.t;
+      } else {
+        delete owners[key];
+        delete this.syncMeta_[key];
+      }
+      if ((this.cache_.get(key) ?? null) !== next) {
+        changed.push(key);
+        writes.push(this.applyRemote_(key, next).catch(() => undefined));
+      }
+    }
+    this.owners_ = owners;
+    writes.push(this.persistSyncMeta_().catch(() => undefined));
+    writes.push(
+      this.updateMarker_((current) => {
+        const { guest: _guest, last: _last, detachedAt: _detachedAt, ...rest } = current;
+
+        // The next sign-in of any account, this one included, follows the first-sign-in rule on the guest values
+        return { ...rest, ids: current.ids.filter((id) => id !== accountId), owners };
+      }).catch(() => undefined)
+    );
+
+    return Promise.all(writes).then(() => changed);
+  }
+
+  /** Re-reads the account keys from storage (another tab changed them); returns the keys whose value changed. */
+  private reloadAccountKeys_(): StorageKey[] {
+    const changed: StorageKey[] = [];
+
+    for (const key of ACCOUNT_STORAGE_KEYS) {
+      let fresh: string | null = null;
+
+      try {
+        fresh = localStorage.getItem(key);
+      } catch {
+        continue;
+      }
+      if ((this.cache_.get(key) ?? null) !== fresh) {
+        changed.push(key);
+        if (fresh === null) {
+          this.cache_.delete(key);
+        } else {
+          this.cache_.set(key, fresh);
+        }
+      }
+    }
+    this.owners_ = { ...this.readMarker_().owners };
+
+    return changed;
   }
 
   /** Sign-out of the last attached account: record when, so later local edits count as guest data. */
@@ -689,6 +857,7 @@ export class PersistenceManager {
     this.cancelAccountFlush_();
     this.accountProvider_ = null;
     this.accountReady_ = false;
+    this.endedAtAttach_.clear();
     this.attachGeneration_++;
     await provider.dispose?.();
   }
@@ -787,6 +956,7 @@ export class PersistenceManager {
         throw new Error(SUPERSEDED_MESSAGE_);
       }
       this.accountReady_ = true;
+      this.endedAtAttach_.clear();
       this.releaseLateEdits_(merged);
     }
 
@@ -1106,6 +1276,11 @@ export class PersistenceManager {
     state: { localV: string | null; localT: number; remoteV: string | null; remoteT: number },
     { changed, toPush, writes }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; writes: Promise<void>[] }
   ): boolean {
+    if (state.localV === null && state.remoteV === null) {
+      // Nothing on either side: a hook would only invent an empty value
+      return false;
+    }
+
     const mergedV = mergeHook(state.localV, state.remoteV);
     const mergedT = Math.max(state.localT, state.remoteT, 1);
     let metaDirty = false;
@@ -1178,6 +1353,10 @@ export class PersistenceManager {
     }
 
     const isHeld = this.accountProvider_ !== null && !this.accountReady_;
+
+    if (isHeld && this.endedAtAttach_.has(key)) {
+      before = this.endedAtAttach_.get(key) ?? before;
+    }
     const owner = this.accountProvider_ ? this.accountId_ : '';
     const hasHook = !!getAccountMergeHook(key);
     const beforeOwner = isHeld && hasHook ? (before.owner ?? this.untaggedOwner_(before)) : before.owner;
@@ -1244,6 +1423,30 @@ export class PersistenceManager {
     }
 
     return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  }
+
+  private static parseGuest_(raw: unknown): GuestSnapshot_ | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+
+    const { owner, values } = raw as { owner?: unknown; values?: unknown };
+
+    if (typeof owner !== 'string' || !values || typeof values !== 'object' || Array.isArray(values)) {
+      return undefined;
+    }
+
+    const parsed: GuestSnapshot_['values'] = {};
+
+    for (const [key, entry] of Object.entries(values)) {
+      const { v, t } = (entry ?? {}) as { v?: unknown; t?: unknown };
+
+      if (typeof v === 'string' && typeof t === 'number' && Number.isFinite(t)) {
+        parsed[key] = { v, t };
+      }
+    }
+
+    return { owner, values: parsed };
   }
 
   private static parseSeen_(raw: unknown): Record<string, number> | undefined {

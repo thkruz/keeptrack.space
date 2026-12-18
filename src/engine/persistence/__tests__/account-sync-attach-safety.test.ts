@@ -348,7 +348,7 @@ describe('PersistenceManager account sync: marker shared by two tabs', () => {
     const pm = PersistenceManager.getInstance();
 
     // Another tab completes account B's first sync after this tab hydrated its cache
-    localStorage.setItem(StorageKey.SYNC_ACCOUNT_IDS, JSON.stringify({ ids: [ACCOUNT_B], last: ACCOUNT_B }));
+    localStorage.setItem(StorageKey.SYNC_ACCOUNT_IDS, JSON.stringify({ ids: [ACCOUNT_B] }));
 
     await pm.attachAccountSyncProvider(new ScriptedProvider(), { accountId: ACCOUNT_A });
 

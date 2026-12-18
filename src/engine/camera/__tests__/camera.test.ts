@@ -63,6 +63,24 @@ describe('Camera.setFieldOfView', () => {
     expect(cameraInstance.fov).toBeCloseTo(0.6, 3);
   });
 
+  it('fovTarget is where the field of view is heading while it eases, and fov once it has settled', () => {
+    priv().updateFovLerp_(16 as Milliseconds);
+    expect(cameraInstance.fovTarget).toBeCloseTo(0.6, 6);
+
+    // Leaving a satellite view: 0.34 and easing toward 0.6
+    cameraInstance.setFieldOfView(0.34 as Radians);
+    priv().fovTarget_ = 0.6;
+    priv().updateFovLerp_(100 as Milliseconds);
+
+    expect(cameraInstance.fov).toBeLessThan(0.6);
+    expect(cameraInstance.fovTarget).toBeCloseTo(0.6, 6);
+
+    for (let i = 0; i < 100; i++) {
+      priv().updateFovLerp_(100 as Milliseconds);
+    }
+    expect(cameraInstance.fov).toBeCloseTo(cameraInstance.fovTarget, 6);
+  });
+
   it('falls back to the settings FOV until the camera writes its own value', () => {
     expect(cameraInstance.fov).toBeCloseTo(0.6, 6);
 

@@ -298,6 +298,8 @@ export const mockCameraManager = <Camera>(<unknown>{
   camMatrix: mat4.create(),
   // Per-camera state mirrored from the production Camera class (multi-viewport support)
   fov: 0.6,
+  // The field of view the real Camera is easing toward (Camera.fovTarget)
+  fovTarget: 0.6,
   viewport: null,
   satShaderSizes: { minSize: null, maxSize: null },
   worldShiftOverride: null,
@@ -309,7 +311,10 @@ export const mockCameraManager = <Camera>(<unknown>{
     y: -((mouseY / (gl?.drawingBufferHeight ?? 1080)) * 2 - 1),
   }),
   hasModeDelegate: vi.fn().mockReturnValue(false),
-  setFieldOfView: vi.fn(),
+  // Mirror the real field write: it sets the value and the target the real camera eases toward
+  setFieldOfView: vi.fn((fov: number) => {
+    Object.assign(mockCameraManager, { fov, fovTarget: fov });
+  }),
   camPitch: null,
   camPitchSpeed: 0,
   camPitchTarget: null,

@@ -225,6 +225,7 @@
 @keeptrack/plugin-api CameraView.flatMapPanY :: readonly number
 @keeptrack/plugin-api CameraView.flatMapZoom :: readonly number
 @keeptrack/plugin-api CameraView.fov :: readonly Radians
+@keeptrack/plugin-api CameraView.fovTarget :: readonly Radians
 @keeptrack/plugin-api CameraView.getAspectRatio :: readonly () => number
 @keeptrack/plugin-api CameraView.getCamPos :: readonly (origin?: ReadonlyVec3Value) => Vec3Value
 @keeptrack/plugin-api CameraView.getCamPosEarthCentered :: readonly () => Vec3Value

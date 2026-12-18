@@ -135,6 +135,11 @@ export class Camera {
   private fovTarget_: Radians | null = null;
   private fovDefault_: Radians | null = null;
 
+  /** The field of view the camera is easing toward; equals {@link fov} once it has settled. */
+  get fovTarget(): Radians {
+    return this.fovTarget_ ?? this.fov;
+  }
+
   /**
    * Static factories for plugin camera modes. Each Camera instance lazily creates
    * its own delegate from the factory (delegates hold per-view pan/zoom state, so

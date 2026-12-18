@@ -58,6 +58,8 @@ export interface CameraView {
   readonly cameraType: CameraType;
   /** Vertical field of view, radians. */
   readonly fov: Radians;
+  /** The field of view the camera is easing toward. Equal to `fov` once it has settled; read this, not `fov`, to remember a value to restore later. */
+  readonly fovTarget: Radians;
   readonly state: CameraStateView;
   /** Live projection matrix of the frame being drawn. Do not keep it across frames; copy it with `mat4.clone`. */
   readonly projectionMatrix: ReadonlyMat4Value;
@@ -163,6 +165,9 @@ const cameraView_: CameraView = Object.freeze({
   },
   get fov() {
     return manager_().fov;
+  },
+  get fovTarget() {
+    return manager_().fovTarget;
   },
   state: stateView_,
   get projectionMatrix(): ReadonlyMat4Value {

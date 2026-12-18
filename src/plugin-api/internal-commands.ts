@@ -242,15 +242,6 @@ export function reinitSkybox(): void {
   }
 }
 
-/** Reset the frame-time history the performance readout averages (after a quality change). */
-export function resetFrameTimeHistory(): void {
-  const scene = scene_();
-
-  if (scene) {
-    scene.drawTimeArray = Array(150).fill(16);
-  }
-}
-
 /** True when the earth texture of `kind` at `quality` has been downloaded (false before the earth exists). */
 export function isEarthTextureLoaded(kind: EarthTextureKind, quality: string): boolean {
   const earth = earth_();

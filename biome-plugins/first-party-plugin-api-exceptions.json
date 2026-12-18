@@ -150,15 +150,6 @@
         "reason": "First-party graphics hook: coverage analysis draws its coverage texture on the earth surface shader."
       },
       {
-        "file": "src/plugins-pro/debug/debug-toggles.ts",
-        "kind": "host-control",
-        "symbols": [
-          "setDebugMobilePicking",
-          "setDebugPickingOverlay"
-        ],
-        "reason": "First-party host toggle: the debug feature switches the renderer's mobile-picking and picking-overlay debug draw; no public command exists and a public one would let any plugin change picking."
-      },
-      {
         "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
         "kind": "earth-shader",
         "symbols": [
@@ -338,7 +329,7 @@
         "symbols": [
           "reinitEarth"
         ],
-        "reason": "First-party graphics hook: restoring saved preferences re-inits the earth so the restored texture settings take effect."
+        "reason": "First-party graphics hook: applyPreferences re-inits the earth when a restored texture-quality setting changed. Since account settings moved to per-key sync, no production code calls applyPreferences, applyWatchlist or applySensor (only their unit tests do); removing those methods removes this row and the store-owner row for this file."
       },
       {
         "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
@@ -347,7 +338,7 @@
           "HostEventBus",
           "WatchlistStore"
         ],
-        "reason": "Applying saved account preferences writes the watchlist store and tells the host the preferences were applied."
+        "reason": "applyWatchlist clears and reloads the host watchlist store through its delegate (clear, load, set) and applyPreferences emits userPreferencesApplied. Since account settings moved to per-key sync, the live restore path writes the watchlist through storage and no production code calls these methods (only their unit tests do); removing them removes this row."
       },
       {
         "file": "src/plugins/earth-presets/earth-presets.ts",
@@ -432,14 +423,6 @@
           "HostEventBus"
         ],
         "reason": "First-party account host: after an account sync applies this plugin's saved searches it raises the host-only remote-settings event so the other account-synced features reload; the public bus rejects it."
-      },
-      {
-        "file": "src/plugins-pro/scenario-management-pro/scenario-restore.ts",
-        "kind": "host-control",
-        "symbols": [
-          "enforceLoginGatesAfterNextUpdate"
-        ],
-        "reason": "First-party host re-gate: a scenario restore re-closes gated plugins the restored state opened; owned by the restore feature, never public."
       },
       {
         "file": "src/plugins-pro/user-account/account-session.ts",
@@ -679,28 +662,12 @@
         "reason": "First-party store owner: the watchlist plugin is the one delegate of the host watchlist store (it attaches itself, persists, and raises the added, removed and updated events). Other plugins use the public watchlist view and the watchlist capability."
       },
       {
-        "file": "src/plugins-pro/debug/debug.ts",
-        "kind": "host-control",
-        "symbols": [
-          "PersistenceManager"
-        ],
-        "reason": "The debug reset purges the persisted settings store for every plugin. It does not own persistence; a reset command would replace this pair."
-      },
-      {
-        "file": "src/plugins-pro/notification-history/notification-history.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "NotificationHistoryStore"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
         "file": "src/plugins/scenario-management/scenario-management.ts",
         "kind": "store-owner",
         "symbols": [
           "ScenarioWindow"
         ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+        "reason": "First-party store owner: the scenario plugin attaches itself as the editor of the host scenario window at init and its legacy scenario accessor replaces or updates the live scenario object (setScenario, update). The public entry offers a read view and validated commands only."
       },
       {
         "file": "src/plugins/select-sat-manager/select-sat-manager.ts",
@@ -708,31 +675,7 @@
         "symbols": [
           "SatSelection"
         ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
-        "file": "src/plugins/shortcut-editor/shortcut-editor.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "ShortcutOverrides"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
-        "file": "src/plugins/simulation-cleaners/clear-all-simulations.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "SimulationCleaners"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
-      },
-      {
-        "file": "src/plugins/tooltips/tooltips.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "Tooltips"
-        ],
-        "reason": "The built-in plugin that owns this feature runs its host side (attach, clear, reset, persist); the public entry offers a read view and validated commands only."
+        "reason": "First-party store owner: the selection plugin's legacy accessors forward to the host selection, including raw writes of selectedSat, secondarySat and the live primary satellite object, which bypass select() and are not part of the public selection view."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/hdr-resolve.ts",
@@ -969,54 +912,6 @@
           "DepthManager"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
-      },
-      {
-        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
-        "kind": "host-control",
-        "symbols": [
-          "resetFrameTimeHistory"
-        ],
-        "reason": "First-party host reset: the graphics menu clears the host performance readout's frame-time history after a quality change; it is not a draw or shader hook."
-      },
-      {
-        "file": "src/plugins/catalog-browser/catalog-browser.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "CatalogLoader"
-        ],
-        "reason": "The plugin that owns a catalog source (import, browse, historic, scenario restore) replaces the catalog through the loader; the loader acts on every plugin, so it is not public."
-      },
-      {
-        "file": "src/plugins/catalog-management/catalog-management.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "CatalogLoader"
-        ],
-        "reason": "The plugin that owns a catalog source (import, browse, historic, scenario restore) replaces the catalog through the loader; the loader acts on every plugin, so it is not public."
-      },
-      {
-        "file": "src/plugins-pro/historic-catalog/historic-catalog.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "CatalogLoader"
-        ],
-        "reason": "The plugin that owns a catalog source (import, browse, historic, scenario restore) replaces the catalog through the loader; the loader acts on every plugin, so it is not public."
-      },
-      {
-        "file": "src/plugins-pro/historic-catalog/historic-catalog-merge.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "CatalogLoader"
-        ],
-        "reason": "The plugin that owns a catalog source (import, browse, historic, scenario restore) replaces the catalog through the loader; the loader acts on every plugin, so it is not public."
-      },
-      {
-        "file": "src/plugins-pro/scenario-management-pro/scenario-management-pro.ts",
-        "kind": "store-owner",
-        "symbols": [
-          "CatalogLoader"
-        ],
-        "reason": "The plugin that owns a catalog source (import, browse, historic, scenario restore) replaces the catalog through the loader; the loader acts on every plugin, so it is not public."
       },
       {
         "file": "src/plugins-pro/solar-system-pack/solar-system-pack.ts",

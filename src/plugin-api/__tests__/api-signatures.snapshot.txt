@@ -2328,6 +2328,10 @@
 @keeptrack/plugin-api SideTooltipRects.tip :: { width: number; height: number; }
 @keeptrack/plugin-api SideTooltipRects.viewport :: { width: number; height: number; }
 @keeptrack/plugin-api SimulationCleaners :: value Readonly<Pick<typeof HostSimulationCleaners, "register" | "has" | "labelOf" | "getActive" | "totalCount">>
+@keeptrack/plugin-api SimulationClearCount :: interface
+@keeptrack/plugin-api SimulationClearCount.count :: readonly number
+@keeptrack/plugin-api SimulationClearCount.id :: readonly string
+@keeptrack/plugin-api SimulationClearCount.label :: readonly string
 @keeptrack/plugin-api SolarBody :: enum {Sun = 'Sun', Mercury = 'Mercury', Venus = 'Venus', Earth = 'Earth', Moon = 'Moon', Mars = 'Mars', Phobos = 'Phobos', Deimos = 'Deimos', Jupiter = 'Jupiter', Saturn = 'Saturn', Uranus = 'Uranus', Neptune = 'Neptune', Pluto = 'Pluto', Makemake = 'Makemake', Eris = 'Eris', Haumea = 'Haumea', Ceres = 'Ceres', Sedna = 'Sedna', Quaoar = 'Quaoar', Orcus = 'Orcus', Gonggong = 'Gonggong', Charon = 'Charon', Vesta = 'Vesta', Pallas = 'Pallas', Juno = 'Juno', Hygiea = 'Hygiea', Io = 'Io', Europa = 'Europa', Ganymede = 'Ganymede', Callisto = 'Callisto', Mimas = 'Mimas', Enceladus = 'Enceladus', Tethys = 'Tethys', Dione = 'Dione', Rhea = 'Rhea', Titan = 'Titan', Iapetus = 'Iapetus', Miranda = 'Miranda', Ariel = 'Ariel', Umbriel = 'Umbriel', Titania = 'Titania', Oberon = 'Oberon', Triton = 'Triton'}
 @keeptrack/plugin-api SoundNames :: enum {BEEP = 'beep', WHOOSH = 'whoosh', ERROR = 'error', CLICK = 'click', CHATTER = 'chatter', TOGGLE_ON = 'toggleOn', TOGGLE_OFF = 'toggleOff', LIFT_OFF = 'liftoff', BUTTON_CLICK = 'button', WARNING = 'standby', MENU_BUTTON = 'menuButton', LOADING = 'loading', EXPORT = 'export'}
 @keeptrack/plugin-api StarsCapability :: interface
@@ -2603,10 +2607,13 @@
 @keeptrack/plugin-api brandedCanvasDataUrl :: value (source: HTMLCanvasElement, type?: string) => string
 @keeptrack/plugin-api buildSideMenuTabsHtml :: value (tabsId: string, tabs: SideMenuTabDef[]) => string
 @keeptrack/plugin-api classifyAnalystSat :: value (sat: Satellite) => AnalystSatKind
+@keeptrack/plugin-api clearAllPersistedSettings :: value (scope: PluginScope) => void
+@keeptrack/plugin-api clearAllSimulations :: value (scope: PluginScope) => readonly SimulationClearCount[]
 @keeptrack/plugin-api clearAnalystSats :: value (ids: readonly number[]) => void
 @keeptrack/plugin-api clearCameraPan :: value () => void
 @keeptrack/plugin-api clearFovMeshes :: value (shape?: FovMeshShape) => number
 @keeptrack/plugin-api clearGroupSelection :: value () => void
+@keeptrack/plugin-api clearNotificationHistory :: value (scope: PluginScope) => void
 @keeptrack/plugin-api clearSearch :: value () => boolean
 @keeptrack/plugin-api clearSecondarySensors :: value () => void
 @keeptrack/plugin-api clearSelectedSensors :: value () => void
@@ -2755,6 +2762,7 @@
 @keeptrack/plugin-api lookanglesRow.STOP_TIME :: string | Date
 @keeptrack/plugin-api lookanglesRow.STOP_TIME_LOCAL :: string
 @keeptrack/plugin-api lookanglesRow.TIME_IN_COVERAGE_SECONDS :: number
+@keeptrack/plugin-api markAllNotificationsRead :: value (scope: PluginScope) => void
 @keeptrack/plugin-api migrateLegacyBottomIconId :: value (id: string) => string
 @keeptrack/plugin-api normalizePluginSearch :: value (value: string) => string
 @keeptrack/plugin-api notifyCatalogChanged :: value () => void
@@ -2770,6 +2778,7 @@
 @keeptrack/plugin-api preloadBrandLogo :: value (installDirectory?: string) => void
 @keeptrack/plugin-api prepareMainViewCapture :: value () => MainViewCapture
 @keeptrack/plugin-api readPositiveNumberInput :: value (input: HTMLInputElement, previous: number, invalidMsg: string) => number | null
+@keeptrack/plugin-api reapplyLoginGates :: value (scope: PluginScope, options?: Readonly<{ notify?: boolean; }>) => void
 @keeptrack/plugin-api recordRecentDrawerItem :: value (id: string) => void
 @keeptrack/plugin-api refreshColorSchemeLegend :: value () => boolean
 @keeptrack/plugin-api refreshColors :: value (force?: boolean) => void
@@ -2794,7 +2803,9 @@
 @keeptrack/plugin-api replaceStaticObjects :: value (remove: ((entry: Readonly<StaticObjectEntry>) => boolean) | null, add?: readonly StaticObjectEntry[]) => Disposable
 @keeptrack/plugin-api requestIdleWrite :: value (cb: () => void) => void
 @keeptrack/plugin-api requestSettingsMenuRefresh :: value () => void
+@keeptrack/plugin-api resetAllShortcutOverrides :: value (scope: PluginScope) => void
 @keeptrack/plugin-api resetCameraRotation :: value () => void
+@keeptrack/plugin-api resetShortcutOverride :: value (scope: PluginScope, id: string) => void
 @keeptrack/plugin-api restoreCameraMode :: value (type: CameraType) => void
 @keeptrack/plugin-api restoreCameraState :: value (token: CameraStateToken) => void
 @keeptrack/plugin-api restoreCameraView :: value (snapshot: CameraViewSnapshot) => void
@@ -2868,6 +2879,7 @@
 @keeptrack/plugin-api setColorThemeEntry :: value (key: string, color: RgbaColor, options?: { scheme?: { colorTheme: Record<string, unknown>; }; }) => void
 @keeptrack/plugin-api setCovarianceBubbleRadii :: value (target: CovarianceBubbleTarget, radii: ReadonlyVec3Value) => void
 @keeptrack/plugin-api setCurrentTearr :: value (tearr: TearrData) => boolean
+@keeptrack/plugin-api setDebugPicking :: value (scope: PluginScope, options: Readonly<{ mobile?: boolean; overlay?: boolean; }>) => void
 @keeptrack/plugin-api setDefaultFovConeOptions :: value (options: Omit<FovConeOptions, "targetId">) => void
 @keeptrack/plugin-api setDotPosition :: value (id: number, position: { readonly x: number; readonly y: number; readonly z: number; }) => boolean
 @keeptrack/plugin-api setDotSensorFrame :: value (sensorEcef: ArrayLike<number>, ecefToEnu: ArrayLike<number>) => void
@@ -2883,6 +2895,7 @@
 @keeptrack/plugin-api setResumeRate :: value (rate: number) => void
 @keeptrack/plugin-api setSearchBoxSize :: value (u: number, v: number, w: number) => void
 @keeptrack/plugin-api setSelectedSensors :: value (sensors: DetailedSensor[] | null) => void
+@keeptrack/plugin-api setShortcutOverride :: value (scope: PluginScope, id: string, binding: Readonly<{ key: string; code?: string; ctrl: boolean; shift: boolean; alt: boolean; }>) => void
 @keeptrack/plugin-api setStaleGpThresholdHours :: value (hours: unknown) => number
 @keeptrack/plugin-api setTimeRate :: value (rate: number, options?: { showToast?: boolean; }) => void
 @keeptrack/plugin-api setValueWithInfo :: value (id: string, shortText: string, explanation?: string) => void
@@ -2900,6 +2913,7 @@
 @keeptrack/plugin-api slideOutLeft :: value (el: HTMLElement | null, duration: number, callback?: (() => void) | null, offset?: number) => void
 @keeptrack/plugin-api snapCameraView :: value (pitch: Radians, yaw: Radians, zoom: number) => void
 @keeptrack/plugin-api startPluginWorker :: value <TIn = unknown, TOut = unknown>(scope: PluginScope, script: string | URL, options?: PluginWorkerOptions) => PluginWorker<TIn, TOut>
+@keeptrack/plugin-api startTooltips :: value (scope: PluginScope) => void
 @keeptrack/plugin-api stepTime :: value (deltaMs: number) => void
 @keeptrack/plugin-api stopCameraAutoPan :: value () => void
 @keeptrack/plugin-api stripUtf8Bom :: value (text: string) => string
@@ -3361,8 +3375,15 @@
 @keeptrack/plugin-api/analysis uncertaintyParentOf :: value (sat: Satellite, lookup?: SatelliteLookup) => Satellite | null
 @keeptrack/plugin-api/analysis waitForCruncher :: value (options: WaitForCruncherOptions) => void
 @keeptrack/plugin-api/catalog AnalystSlotReservations :: value Readonly<Pick<typeof HostAnalystSlotReservations, "normalize" | "reserve" | "release" | "releaseAll" | "isReserved" | "canWrite" | "holderOf" | "reserved">>
+@keeptrack/plugin-api/catalog AsciiTleSat :: interface
+@keeptrack/plugin-api/catalog AsciiTleSat.ON :: string
+@keeptrack/plugin-api/catalog AsciiTleSat.OT :: SpaceObjectType
+@keeptrack/plugin-api/catalog AsciiTleSat.SCC :: string
+@keeptrack/plugin-api/catalog AsciiTleSat.TLE1 :: TleLine1
+@keeptrack/plugin-api/catalog AsciiTleSat.TLE2 :: TleLine2
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_DEFAULT_NAME :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_OBJNAME_PREFIX :: value "Custom Sensor"
+@keeptrack/plugin-api/catalog CatalogReplacement :: type | { readonly kind: 'default' } | { readonly kind: 'tle'; readonly text: string; readonly merge?: boolean; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'records'; readonly records: readonly KeepTrackTLEFile[]; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'vimpel'; readonly vimpel: readonly JsSat[] }
 @keeptrack/plugin-api/catalog CatalogSearch :: class
 @keeptrack/plugin-api/catalog CatalogSearch.static bus :: (satData: Satellite[], text: string) => Satellite[]
 @keeptrack/plugin-api/catalog CatalogSearch.static country :: (satData: Satellite[], regex: RegExp) => Satellite[]
@@ -4060,6 +4081,7 @@
 @keeptrack/plugin-api/catalog buildCountryCodeGroups :: value () => { label: string; codes: string[]; }[]
 @keeptrack/plugin-api/catalog buildCustomSensorParams :: value (values: CustomSensorFormValues, objNameSuffix: string) => DetailedSensorParams
 @keeptrack/plugin-api/catalog buildCustomSensorStore :: value (primary: CustomSensorSource | null | undefined, secondaries: CustomSensorSource[]) => CustomSensorStore
+@keeptrack/plugin-api/catalog canonicalSccKey :: value (scc: string | number) => string | null
 @keeptrack/plugin-api/catalog country2flagIcon :: value (country: string) => string
 @keeptrack/plugin-api/catalog countryCodeList :: value { Afghanistan: string; Algeria: string; Argentina: string; Australia: string; Austria: string; Azerbaijan: string; Bahrain: string; Belarus: string; Belgium: string; Bolivia: string; Botswana: string; Brazil: string; Canada: string; Chile: string; China: string; Colombia: string; Czechoslovakia: string; Denmark: string; Egypt: string; Estonia: string; 'European Space Agency': string; 'ESA and JAXA': string; Finland: string; France: string; Germany: string; Globalstar: string; Greece: string; 'Hong Kong': string; Hungary: string; India: string; Indonesia: string; Inmarsat: string; International: string; Intelsat: string; Iran: string; Iraq: string; Ireland: string; Israel: string; Italy: string; Japan: string; Jordan: string; Kazakhstan: string; Kuwait: string; Laos: string; Lithuania: string; Luxembourg: string; Malaysia: string; Mauritius: string; Mexico: string; Montenegro: string; Moldova: string; Mongolia: string; Morocco: string; NATO: string; Netherlands: string; 'New Zealand': string; Nigeria: string; 'North Korea': string; Norway: string; O3B: string; Peru: string; Philippines: string; Poland: string; Portugal: string; Russia: string; 'Saudi Arabia': string; Singapore: string; 'Solomon Islands': string; 'South Africa': string; 'South Korea': string; Spain: string; Sweden: string; Switzerland: string; Uganda: string; Thailand: string; Turkey: string; Ukraine: string; 'United Arab Emirates': string; 'United Kingdom': string; 'United States': string; Uruguay: string; Venezuela: string; Vietnam: string; }
 @keeptrack/plugin-api/catalog countryFlagIconMap :: value { AAT: string; ADG: string; AF: string; AG: string; AGUK: string; AM: string; ANTN: string; AO: string; AQ: string; AR: string; ARV: string; AT: string; AU: string; AZ: string; B: string; BASH: string; BAT: string; BB: string; BBUK: string; BD: string; BG: string; BGN: string; BH: string; BM: string; BO: string; BOTS: string; BR: string; BS: string; BT: string; BW: string; BY: string; CA: string; CD: string; CH: string; CI: string; CK: string; CL: string; CM: string; CN: string; CO: string; COLP: string; CR: string; CSFR: string; CSSR: string; CU: string; CYM: string; CYMRU: string; CZ: string; D: string; DAG: string; DD: string; DJ: string; DK: string; DML: string; DR: string; DX: string; DZ: string; E: string; ES: string; Spain: string; EC: string; EE: string; EG: string; ENG: string; ESCN: string; ESIB: string; ET: string; F: string; FI: string; GE: string; GH: string; GI: string; GL: string; GR: string; '': string; GT: string; GU: string; GUF: string; HK: string; HKUK: string; HR: string; HU: string; I: string; 'I-ARAB': string; 'I-CSC1': string; 'I-ELDO': string; 'I-ESRO': string; 'I-EUM': string; 'I-EU': string; 'I-EUT': string; 'I-INM': string; 'I-INT': string; 'I-ISS': string; 'I-NATO': string; 'I-RASC': string; ID: string; IE: string; IL: string; IN: string; IQ: string; IR: string; IS: string; J: string; Japan: string; JO: string; JOR: string; KE: string; KI: string; KG: string; KGSR: string; KH: string; KORS: string; KORSA: string; KP: string; KR: string; KW: string; KZ: string; L: string; LA: string; LB: string; LK: string; LT: string; LV: string; LY: string; MA: string; MC: string; MD: string; ME: string; MH: string; MN: string; MR: string; MU: string; MV: string; MX: string; MY: string; MYM: string; MDA: string; MNG: string; MUS: string; N: string; NO: string; NG: string; NL: string; NP: string; NZ: string; NZL: string; NZRD: string; OM: string; P: string; PAR: string; PCZ: string; PE: string; PG: string; PK: string; PH: string; PL: string; PLRL: string; PR: string; PT: string; PY: string; QA: string; RO: string; RU: string; RW: string; S: string; SA: string; SB: string; SCOT: string; SD: string; SG: string; SH: string; SN: string; SI: string; SK: string; SR: string; SU: string; SY: string; T: string; TC: string; TF: string; TJ: string; TM: string; TN: string; TO: string; TR: string; TTPI: string; TUVA: string; TW: string; UA: string; UG: string; UAE: string; UK: string; UM: string; US: string; UY: string; UZ: string; VE: string; VN: string; YE: string; ZA: string; ZR: string; ZW: string; ANALSAT: string; SAUD: string; AB: string; AC: string; ALG: string; ALL: string; ARGN: string; ASRA: string; AUS: string; AZER: string; BEL: string; BELA: string; ABS: string; BERM: string; BHR: string; BOL: string; BWA: string; SLB: string; BRAZ: string; CHBZ: string; CHLE: string; CIS: string; COL: string; CZCH: string; DEN: string; ECU: string; EGYP: string; ESA: string; 'ESA/JAXA': string; 'I-ESA': string; EST: string; EUME: string; EUTE: string; FIN: string; FGER: string; FR: string; FRIT: string; GER: string; GLOB: string; GREC: string; HUN: string; IM: string; IND: string; INDO: string; IRAN: string; IRAQ: string; ISRA: string; ISS: string; IT: string; ITSO: string; JAXA: string; JPN: string; KAZ: string; KWT: string; LAOS: string; LTU: string; LUXE: string; MALA: string; MEX: string; NATO: string; NETH: string; NICO: string; NIG: string; NKOR: string; NOR: string; O3B: string; ORB: string; PAKI: string; PERU: string; POL: string; POR: string; PRC: string; RASC: string; ROC: string; Taiwan: string; ROM: string; SAFR: string; SEAL: string; RP: string; SES: string; SING: string; SKOR: string; SPN: string; STCT: string; SWED: string; SWTZ: string; THAI: string; TMMC: string; TURK: string; UKR: string; URY: string; USA: string; USBZ: string; VENZ: string; VTNM: string; TBD: string; }
@@ -4092,6 +4114,7 @@
 @keeptrack/plugin-api/catalog isCustomSensor :: value (sensor: CustomSensorLike | null | undefined) => boolean
 @keeptrack/plugin-api/catalog isStepBinMask :: value (masks: ElevationMask[] | undefined, isInterpolated: boolean | undefined) => boolean
 @keeptrack/plugin-api/catalog isSyntheticVimpel :: value (obj?: { source?: string | null; sccNum?: string | null; } | null) => boolean
+@keeptrack/plugin-api/catalog isTleText :: value (text: string) => boolean
 @keeptrack/plugin-api/catalog isUtcZone :: value (zone: string) => boolean
 @keeptrack/plugin-api/catalog isValidTimeZone :: value (zone: string) => boolean
 @keeptrack/plugin-api/catalog launchSites :: value { [key: string]: { name: string; lat: Degrees; lon: Degrees; site: string; country: string; wikiUrl: null; defaultDir?: string; }; }
@@ -4102,7 +4125,9 @@
 @keeptrack/plugin-api/catalog ownerCodeMap :: value Record<string, string>
 @keeptrack/plugin-api/catalog parseCustomSensorStore :: value (json: string | null | undefined) => CustomSensorStore | null
 @keeptrack/plugin-api/catalog parseMask :: value (text: string | undefined, isStep?: boolean) => ParsedMask
+@keeptrack/plugin-api/catalog parseTleText :: value (text: string) => AsciiTleSat[]
 @keeptrack/plugin-api/catalog removeSavedSite :: value (id: string) => boolean
+@keeptrack/plugin-api/catalog replaceCatalog :: value (scope: PluginScope, source: CatalogReplacement) => Promise<void>
 @keeptrack/plugin-api/catalog resolveCustomSensorName :: value (typedName: string | null | undefined) => string
 @keeptrack/plugin-api/catalog resolveFlagKey :: value (obj: FlagSource | null | undefined) => string | null
 @keeptrack/plugin-api/catalog resolveSiteTimeZone :: value (zone: string | null | undefined) => string
@@ -4112,6 +4137,7 @@
 @keeptrack/plugin-api/catalog setDisplayTimeZone :: value (zone: string) => string
 @keeptrack/plugin-api/catalog stars :: value Array<{ name: string; ra: number; dec: number; vmag: number; }>
 @keeptrack/plugin-api/catalog toCustomSensorRecord :: value (sensor: CustomSensorSource) => CustomSensorRecord
+@keeptrack/plugin-api/catalog tryParseTleText :: value (text: string) => AsciiTleSat[] | null
 @keeptrack/plugin-api/catalog unwrapApiDetail :: value (data: unknown) => unknown
 @keeptrack/plugin-api/catalog validateCustomSensor :: value (values: CustomSensorFormValues) => string | null
 @keeptrack/plugin-api/rendering AtmosphereSettings :: enum {OFF = 0, ON = 1}

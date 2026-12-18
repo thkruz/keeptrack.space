@@ -1,4 +1,5 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ShortcutOverrides, shortcutId } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -36,6 +37,9 @@ describe('ShortcutEditor behaviour', () => {
     new KeyboardComponent('AlphaPlugin', [{ key: 'x', code: 'KeyX', description: 'Do alpha', callback: alpha }]).init();
     new KeyboardComponent('BetaPlugin', [{ key: 'y', code: 'KeyY', description: 'Do beta', callback: beta }]).init();
     editor = new ShortcutEditor();
+    // Loaded the way the host loads it: the shortcut commands act only for the registered owner instance.
+    PluginRegistry.unregisterAllPlugins();
+    PluginRegistry.addPlugin(editor);
   });
 
   const alphaId = () => shortcutId('AlphaPlugin', { key: 'x', callback: alpha });

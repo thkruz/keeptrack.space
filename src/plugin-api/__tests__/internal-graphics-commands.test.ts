@@ -12,7 +12,6 @@ import {
   refreshSwath,
   reinitEarth,
   reinitSkybox,
-  resetFrameTimeHistory,
   setEarthAtmosphere,
   setEarthCloudLayerHook,
   setSceneryTargetHook,
@@ -90,7 +89,6 @@ describe('first-party graphics commands', () => {
     expect(() => {
       reinitEarth();
       reinitSkybox();
-      resetFrameTimeHistory();
       clearSwath();
       refreshSwath();
       setSwathTarget(-1, null);
@@ -119,14 +117,11 @@ describe('first-party graphics commands', () => {
     expect(getEarthSurface()).toBe(surface);
   });
 
-  it('graphics re-init, frame history and texture state', () => {
+  it('graphics re-init and texture state (the frame history resets inside the scene, see scene-frame-time-history.test.ts)', () => {
     reinitEarth();
     expect(earth.init).toHaveBeenCalledTimes(1);
     reinitSkybox();
     expect((scene.skybox as { init: ReturnType<typeof vi.fn> }).init).toHaveBeenCalledWith(gl);
-    resetFrameTimeHistory();
-    expect(scene.drawTimeArray).toHaveLength(150);
-    expect((scene.drawTimeArray as number[]).every((v) => v === 16)).toBe(true);
     expect(isEarthTextureLoaded('day', 'high')).toBe(true);
     expect(isEarthTextureLoaded('night', 'high')).toBe(false);
     expect(isMilkyWayTextureLoaded('high')).toBe(true);

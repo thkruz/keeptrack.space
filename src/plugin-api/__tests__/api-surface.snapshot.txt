@@ -208,6 +208,7 @@ SideMenuSettingsOptions type
 SideMenuTabDef type
 SideTooltipRects type
 SimulationCleaners value
+SimulationClearCount type
 SolarBody value
 SoundNames value
 StarsCapability type
@@ -256,10 +257,13 @@ brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
 classifyAnalystSat value
+clearAllPersistedSettings value
+clearAllSimulations value
 clearAnalystSats value
 clearCameraPan value
 clearFovMeshes value
 clearGroupSelection value
+clearNotificationHistory value
 clearSearch value
 clearSecondarySensors value
 clearSelectedSensors value
@@ -379,6 +383,7 @@ listPlugins value
 loadSensorJson value
 lookAtLatLon value
 lookanglesRow type
+markAllNotificationsRead value
 migrateLegacyBottomIconId value
 normalizePluginSearch value
 notifyCatalogChanged value
@@ -394,6 +399,7 @@ pluginT7e value
 preloadBrandLogo value
 prepareMainViewCapture value
 readPositiveNumberInput value
+reapplyLoginGates value
 recordRecentDrawerItem value
 refreshColorSchemeLegend value
 refreshColors value
@@ -418,7 +424,9 @@ replaceCatalogObject value
 replaceStaticObjects value
 requestIdleWrite value
 requestSettingsMenuRefresh value
+resetAllShortcutOverrides value
 resetCameraRotation value
+resetShortcutOverride value
 restoreCameraMode value
 restoreCameraState value
 restoreCameraView value
@@ -458,6 +466,7 @@ setCatalogReferenceTime value
 setColorThemeEntry value
 setCovarianceBubbleRadii value
 setCurrentTearr value
+setDebugPicking value
 setDefaultFovConeOptions value
 setDotPosition value
 setDotSensorFrame value
@@ -473,6 +482,7 @@ setObjectTypeFlag value
 setResumeRate value
 setSearchBoxSize value
 setSelectedSensors value
+setShortcutOverride value
 setStaleGpThresholdHours value
 setTimeRate value
 setValueWithInfo value
@@ -490,6 +500,7 @@ slideInRight value
 slideOutLeft value
 snapCameraView value
 startPluginWorker value
+startTooltips value
 stepTime value
 stopCameraAutoPan value
 stripUtf8Bom value
@@ -640,8 +651,10 @@ waitForCruncher value
 
 # @keeptrack/plugin-api/catalog
 AnalystSlotReservations value
+AsciiTleSat type
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
+CatalogReplacement type
 CatalogSearch value
 CustomSensorFormValues type
 CustomSensorRecord type
@@ -683,6 +696,7 @@ apiFetch value
 buildCountryCodeGroups value
 buildCustomSensorParams value
 buildCustomSensorStore value
+canonicalSccKey value
 country2flagIcon value
 countryCodeList value
 countryFlagIconMap value
@@ -715,6 +729,7 @@ hasRealSccNum value
 isCustomSensor value
 isStepBinMask value
 isSyntheticVimpel value
+isTleText value
 isUtcZone value
 isValidTimeZone value
 launchSites value
@@ -725,7 +740,9 @@ operatorKey value
 ownerCodeMap value
 parseCustomSensorStore value
 parseMask value
+parseTleText value
 removeSavedSite value
+replaceCatalog value
 resolveCustomSensorName value
 resolveFlagKey value
 resolveSiteTimeZone value
@@ -735,6 +752,7 @@ sensors value
 setDisplayTimeZone value
 stars value
 toCustomSensorRecord value
+tryParseTleText value
 unwrapApiDetail value
 validateCustomSensor value
 
@@ -883,7 +901,6 @@ renderHostFrame value
 requireMainCanvas value
 requireMainGl value
 resetCapabilitiesForTest value
-resetFrameTimeHistory value
 restoreOptionalScenery value
 setAccountApiKey value
 setAccountIdentityReader value

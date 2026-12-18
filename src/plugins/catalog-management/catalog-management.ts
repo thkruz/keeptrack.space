@@ -51,8 +51,17 @@ import {
   updateSideMenuTabIndicator,
 } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
-import { isSyntheticVimpel, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
-import { CatalogLoader } from '@keeptrack/plugin-api/internal';
+import {
+  type AsciiTleSat,
+  canonicalSccKey,
+  isSyntheticVimpel,
+  type JsSat,
+  type KeepTrackTLEFile,
+  parseTleText,
+  replaceCatalog,
+  tryParseTleText,
+} from '@keeptrack/plugin-api/catalog';
+
 import folderCodePng from '@public/img/icons/folder-code.png';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { downloadText, exportFileName, formatStkEphemeris, parseEphemerisParams, StkEphemerisRow } from './catalog-management-export';
@@ -501,7 +510,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * Returns the count of newly added satellites (0 means none were new).
    */
   private async importNewSatsOnly_(content: string): Promise<number> {
-    const asciiCatalog = CatalogLoader.parseTceContent(content);
+    const asciiCatalog = parseTleText(content);
 
     if (asciiCatalog.length === 0) {
       throw new Error(l('toasts.noValidTleData'));
@@ -511,7 +520,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
     const sccIndex = catalogManager.sccIndex;
 
     const newEntries = asciiCatalog.filter((entry) => {
-      const key = CatalogLoader.canonicalSccKey(entry.SCC);
+      const key = canonicalSccKey(entry.SCC);
 
       return key !== null && typeof sccIndex[key] === 'undefined';
     });
@@ -534,7 +543,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
       });
     }
 
-    await CatalogLoader.reloadCatalogFromData(merged, vimpelCatalog);
+    await replaceCatalog(this.scope_, { kind: 'records', records: merged, vimpel: vimpelCatalog });
 
     return newEntries.length;
   }
@@ -616,7 +625,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
    * threshold (the same `staleGpThresholdHours` setting the stale marker uses). The file is
    * still loaded; the warning only says how old it is.
    */
-  private warnIfStale_(parsed: ReturnType<typeof CatalogLoader.parseTceContent>, fileName: string): void {
+  private warnIfStale_(parsed: AsciiTleSat[], fileName: string): void {
     const epochs = parsed
       .map((entry) => gpEpochMs(Number.parseInt(entry.TLE1.slice(18, 20), 10), Number.parseFloat(entry.TLE1.slice(20, 32))))
       .filter((ms): ms is number => ms !== null);
@@ -666,7 +675,7 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
        * Parse first, before anything is torn down: a file that is not a TLE catalog must leave the
        * loaded catalog alone and say so in plain words, not surface the parser's raw message.
        */
-      const parsed = CatalogLoader.tryParseTceContent(content);
+      const parsed = tryParseTleText(content);
 
       if (parsed === null) {
         keepTrackApi.getUiManager().toast(l('toasts.invalidCatalogFile').replace('{file}', file.name), ToastMsgType.caution);
@@ -685,10 +694,10 @@ export class CatalogManagementPlugin extends KeepTrackPlugin {
             keepTrackApi.getUiManager().toast(l('toasts.addedNewSats').replace('{count}', addedCount.toString()).replace('{file}', file.name), ToastMsgType.normal);
           }
         } else if (this.keepSatInfo_) {
-          await CatalogLoader.mergeAndReloadCatalog(content);
+          await replaceCatalog(this.scope_, { kind: 'tle', text: content, merge: true });
           keepTrackApi.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
         } else {
-          await CatalogLoader.reloadCatalog(content);
+          await replaceCatalog(this.scope_, { kind: 'tle', text: content });
           keepTrackApi.getUiManager().toast(l('toasts.loadedCatalog').replace('{file}', file.name), ToastMsgType.normal);
         }
 

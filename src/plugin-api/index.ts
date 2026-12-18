@@ -673,6 +673,8 @@ export * from './catalog-commands';
 export * from './color-scheme-commands';
 /** The event bus as plugins see it: `EventBus.getInstance().on(EventBusEvent.x, handler)`, `.emit(...)`. Host operations are first-party only. */
 export { EventBus, PLUGIN_EMITTABLE_EVENTS, PluginApiHostEventError, type PluginEmittableEvent } from './event-bus';
+/** Plugin API 2.0 first-party commands: shortcut overrides and the notification history, for a first-party plugin scope. */
+export * from './first-party-commands';
 /** Plugin API 2.0 current-language view and switch (v14). */
 export * from './language';
 /** Plugin API 2.0 catalog, sensor, group and input views and the commands that replace the raw manager classes. */

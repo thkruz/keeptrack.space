@@ -280,10 +280,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     ['setAccountApiKey', 'composition-root', 'account-host'],
     ['getAccountIdentity', 'store-owner', 'account-host'],
     ['isProContentAllowed', 'graphics-hook', 'account-host'],
-    ['enforceLoginGatesAfterNextUpdate', 'composition-root', 'host-control'],
-    ['setDebugPickingOverlay', 'graphics-hook', 'host-control'],
-    ['resetFrameTimeHistory', 'composition-root', 'host-control'],
-    ['CatalogLoader', 'composition-root', 'store-owner'],
+    ['enforceLoginGates', 'host-control', 'account-host'],
   ])('fails a planted pair that lists the sensitive symbol %s under %s', (symbol, kind, home) => {
     const config = JSON.parse(exceptionsSrc);
 
@@ -297,6 +294,43 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     expect(r.stderr).toContain(home);
   });
 
+  /*
+   * Probe: symbols whose operations moved to owner-bound public commands (or into the scene) stay out of every kind,
+   * including the kind their old row used, so re-adding one of those internal imports in a first-party plugin fails.
+   */
+  it.each([
+    ['CatalogLoader', 'store-owner'],
+    ['NotificationHistoryStore', 'store-owner'],
+    ['ShortcutOverrides', 'store-owner'],
+    ['SimulationCleaners', 'store-owner'],
+    ['Tooltips', 'store-owner'],
+    ['setDebugMobilePicking', 'host-control'],
+    ['setDebugPickingOverlay', 'host-control'],
+    ['resetFrameTimeHistory', 'host-control'],
+    ['enforceLoginGatesAfterNextUpdate', 'host-control'],
+    ['CatalogLoader', 'composition-root'],
+    ['enforceLoginGatesAfterNextUpdate', 'account-host'],
+    ['resetFrameTimeHistory', 'graphics-hook'],
+  ])('fails a planted pair that re-adds the retired symbol %s under %s', (symbol, kind) => {
+    const config = JSON.parse(exceptionsSrc);
+
+    config.internalImports.firstParty.push({ file: 'src/plugins/foo/hook.ts', kind, symbols: [symbol], reason: 'planted' });
+    writeFixture('biome-plugins/first-party-plugin-api-exceptions.json', JSON.stringify(config));
+    writeFixture('src/plugins/foo/hook.ts', `import { ${symbol} } from '@keeptrack/plugin-api/internal';\n`);
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${symbol} is retired from the internal subpath`);
+  });
+
+  it('fails a first-party import of a retired symbol that has no row', () => {
+    writeFixture('src/plugins/foo/hook.ts', "import { CatalogLoader } from '@keeptrack/plugin-api/internal';\n");
+    const r = run();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/plugins/foo/hook.ts');
+  });
+
   it('fails a planted host-control pair that names a symbol outside the closed list', () => {
     const config = JSON.parse(exceptionsSrc);
 
@@ -306,7 +340,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('kind host-control covers only setDebugMobilePicking, setDebugPickingOverlay, resetFrameTimeHistory, enforceLoginGatesAfterNextUpdate, PersistenceManager');
+    expect(r.stderr).toContain('kind host-control covers only no symbol');
   });
 
   it('fails a planted store-owner pair that names a symbol outside the closed list', () => {
@@ -318,7 +352,7 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     const r = run();
 
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('kind store-owner covers only CatalogLoader');
+    expect(r.stderr).toContain('kind store-owner covers only HostEventBus, SatSelection, ScenarioWindow, WatchlistStore');
   });
 
   it('allows a first-party type-only import of worker protocol names with no row, and fails a value import', () => {
@@ -381,10 +415,11 @@ describe('check-plugin-api-boundary gate (fixture tree)', () => {
     }
   });
 
-  it('files the debug persistence purge under host-control, and no plugin that only purges under store-owner', () => {
-    const rows = (JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[]).filter((e) => e.file.endsWith('/debug/debug.ts'));
+  it('needs no exception for the debug persistence purge: it uses the first-party clearAllPersistedSettings command', () => {
+    const rows = JSON.parse(exceptionsSrc).internalImports.firstParty as { file: string; kind: string; symbols: string[] }[];
 
-    expect(rows.map((r) => [r.kind, r.symbols])).toEqual([['host-control', ['PersistenceManager']]]);
+    expect(rows.filter((e) => e.file.endsWith('/debug/debug.ts'))).toEqual([]);
+    expect(rows.filter((e) => ['host-control', 'store-owner'].includes(e.kind) && e.symbols.includes('PersistenceManager'))).toEqual([]);
   });
 
   it('gives every committed internal pair a kind from the closed list', () => {

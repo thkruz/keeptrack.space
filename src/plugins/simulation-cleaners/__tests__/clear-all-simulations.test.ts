@@ -1,15 +1,36 @@
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { buildClearAllMessage, clearAllSimulations, confirmAndClearAllSimulations } from '@app/plugins/simulation-cleaners/clear-all-simulations';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
+/** Stands in for the owner of "Clear all simulations" (the missile simulator), loaded and registered as the host does. */
+class Caller extends KeepTrackPlugin {
+  readonly id = 'MissileSimulatorPlugin';
+  dependencies_: string[] = [];
+  get scope(): PluginScope {
+    return this.scope_;
+  }
+}
+
+const loadCaller = (): Caller => {
+  const caller = new Caller();
+
+  PluginRegistry.addPlugin(caller);
+
+  return caller;
+};
+
 describe('clear all simulations', () => {
   let toast: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     setupStandardEnvironment();
+    PluginRegistry.unregisterAllPlugins();
     SimulationCleaners.reset();
     toast = vi.fn();
     vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(toast as never);
@@ -38,7 +59,7 @@ describe('clear all simulations', () => {
     const open = vi.spyOn(ModalConfirm.getInstance(), 'open').mockImplementation(() => undefined);
 
     SimulationCleaners.register({ id: 'x', label: 'Foo', count: () => 2, clear });
-    confirmAndClearAllSimulations();
+    confirmAndClearAllSimulations(loadCaller().scope);
 
     expect(open).toHaveBeenCalledTimes(1);
     expect(clear).not.toHaveBeenCalled();
@@ -53,7 +74,7 @@ describe('clear all simulations', () => {
     const open = vi.spyOn(ModalConfirm.getInstance(), 'open').mockImplementation(() => undefined);
 
     vi.spyOn(SimulationCleaners, 'totalCount').mockReturnValue(0);
-    confirmAndClearAllSimulations();
+    confirmAndClearAllSimulations(loadCaller().scope);
 
     expect(open).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalled();
@@ -62,6 +83,6 @@ describe('clear all simulations', () => {
   it('clearAllSimulations returns the removed total', () => {
     vi.spyOn(SimulationCleaners, 'clearAll').mockReturnValue([{ id: 'x', label: 'Foo', count: 2 }]);
 
-    expect(clearAllSimulations()).toBe(2);
+    expect(clearAllSimulations(loadCaller().scope)).toBe(2);
   });
 });

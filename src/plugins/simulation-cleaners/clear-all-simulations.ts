@@ -1,11 +1,19 @@
-import { escapeHtml, keepTrackApi, ModalConfirm, ToastMsgType, t7e } from '@keeptrack/plugin-api';
-import { SimulationCleaners } from '@keeptrack/plugin-api/internal';
+import {
+  clearAllSimulations as clearAllSimulationsCommand,
+  escapeHtml,
+  keepTrackApi,
+  ModalConfirm,
+  type PluginScope,
+  SimulationCleaners,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import { registerBuiltInSimulationCleaners } from './builtin-cleaners';
 
-/** Remove everything the registered cleaners own, then toast the result. Returns the total removed. */
-export const clearAllSimulations = (): number => {
+/** Remove everything the registered cleaners own, then toast the result. Returns the total removed. `scope` is the calling first-party plugin's. */
+export const clearAllSimulations = (scope: PluginScope): number => {
   registerBuiltInSimulationCleaners();
-  const cleared = SimulationCleaners.clearAll();
+  const cleared = clearAllSimulationsCommand(scope);
   const total = cleared.reduce((sum, c) => sum + c.count, 0);
 
   keepTrackApi.getUiManager().doSearch('');
@@ -29,7 +37,7 @@ export const buildClearAllMessage = (): string => {
 };
 
 /** Entry point for the command palette command and menu buttons. */
-export const confirmAndClearAllSimulations = (): void => {
+export const confirmAndClearAllSimulations = (scope: PluginScope): void => {
   registerBuiltInSimulationCleaners();
 
   if (SimulationCleaners.totalCount() === 0) {
@@ -38,7 +46,7 @@ export const confirmAndClearAllSimulations = (): void => {
     return;
   }
 
-  ModalConfirm.getInstance().open(() => clearAllSimulations(), {
+  ModalConfirm.getInstance().open(() => clearAllSimulations(scope), {
     title: t7e('simulationCleaners.confirmTitle'),
     messageHtml: buildClearAllMessage(),
     confirmText: t7e('simulationCleaners.confirmButton'),

@@ -98,6 +98,7 @@ export { StringExtractor } from '@app/app/ui/string-extractor';
 /** Browser geolocation helper (use the browser position as the custom sensor). */
 export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
 export { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
+export { CONFIDENCE_BAND_CSS_COLOR, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';

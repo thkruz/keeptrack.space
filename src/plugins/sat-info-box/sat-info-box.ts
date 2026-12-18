@@ -27,7 +27,7 @@ import {
   writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
-import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { CONFIDENCE_BAND_CSS_COLOR, confidenceBand, country2flagIcon, getConfidence, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
@@ -805,21 +805,15 @@ export class SatInfoBox extends KeepTrackPlugin {
     const confidenceDom = getEl(EL.CONFIDENCE);
 
     if (confidenceDom) {
-      // We encode confidence score in the 65th character in the TLE line 1
-      const confidenceScore = parseInt(sat.tle1.substring(64, 65)) || 0;
+      const confidenceScore = getConfidence(sat);
+      const band = confidenceBand(confidenceScore);
 
       if (settingsManager.dataSources.externalTLEsOnly) {
         text = t7e('satInfoBox.Confidence.external' as Parameters<typeof t7e>[0]);
         color = 'gray';
-      } else if (confidenceScore >= 7) {
-        text = `${t7e('satInfoBox.Confidence.high' as Parameters<typeof t7e>[0])} (${confidenceScore})`;
-        color = 'green';
-      } else if (confidenceScore >= 4) {
-        text = `${t7e('satInfoBox.Confidence.medium' as Parameters<typeof t7e>[0])} (${confidenceScore})`;
-        color = 'orange';
       } else {
-        text = `${t7e('satInfoBox.Confidence.low' as Parameters<typeof t7e>[0])} (${confidenceScore})`;
-        color = 'red';
+        text = `${t7e(`satInfoBox.Confidence.${band}` as Parameters<typeof t7e>[0])} (${confidenceScore})`;
+        color = CONFIDENCE_BAND_CSS_COLOR[band];
       }
 
       confidenceDom.innerHTML = text;

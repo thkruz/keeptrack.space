@@ -1,9 +1,11 @@
 import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
+
 /**
  * Builds struct-of-arrays ColorDataArrays from the main-thread objectCache.
  * Runs once on catalog load and again on catalog swap.
  */
 
+import { getConfidence } from '@app/engine/data/orbit-confidence';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
@@ -138,11 +140,8 @@ function buildObjFlags(obj: BaseObject): number {
   return flags;
 }
 
-/** Builds struct-of-arrays color data from the object cache for the color worker. */
-export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays {
-  const n = objectCache.length;
-  const missionCategorizer = new MissionColorScheme();
-
+/** Allocates the empty struct-of-arrays, with NaN defaults for the optional float fields. */
+function allocColorData(n: number): ColorDataArrays {
   const data: ColorDataArrays = {
     type: new Int8Array(n),
     objFlags: new Uint8Array(n),
@@ -165,9 +164,94 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
     numObjects: n,
   };
 
-  // Initialize NaN defaults for optional float fields
   data.rcs.fill(NaN);
   data.vmag.fill(NaN);
+
+  return data;
+}
+
+/** Copies the orbital and catalog fields of a satellite into slot i. */
+function fillSatelliteFields(data: ColorDataArrays, i: number, sat: Satellite, missionCategorizer: MissionColorScheme): void {
+  data.country[i] = encodeCountry(sat.country);
+  data.source[i] = encodeSource(sat.source);
+  data.apogee[i] = sat.apogee ?? 0;
+  data.perigee[i] = sat.perigee ?? 0;
+  data.inclination[i] = sat.inclination ?? 0;
+  data.eccentricity[i] = sat.eccentricity ?? 0;
+
+  if (typeof sat.rcs === 'number') {
+    data.rcs[i] = sat.rcs;
+  }
+
+  // Status as char code for compact storage
+  if (sat.status) {
+    data.status[i] = (sat.status as string).charCodeAt(0);
+  }
+
+  if (typeof sat.vmag === 'number') {
+    data.vmag[i] = sat.vmag;
+  }
+
+  // Pre-categorize mission
+  data.mission[i] = encodeMission(sat.mission, missionCategorizer);
+}
+
+/** Copies the TLE-derived epoch and confidence into slot i. */
+function fillTleFields(data: ColorDataArrays, i: number, sat: Satellite): void {
+  // Independent of the epoch guard: an explicit confidence needs no TLE column.
+  data.tle1Confidence[i] = getConfidence(sat);
+
+  if (!sat.tle1 || sat.tle1.length <= 32) {
+    return;
+  }
+
+  data.tle1EpochYear[i] = parseInt(sat.tle1.substring(18, 20), 10) || 0;
+  data.tle1EpochDay[i] = parseFloat(sat.tle1.substring(20, 32)) || 0;
+}
+
+/** Writes an RGBA color into the special-color array at slot i. */
+function setSpecialColor(data: ColorDataArrays, i: number, color: ArrayLike<number>): void {
+  data.specialColor[i * 4] = color[0];
+  data.specialColor[i * 4 + 1] = color[1];
+  data.specialColor[i * 4 + 2] = color[2];
+  data.specialColor[i * 4 + 3] = color[3];
+}
+
+/** OEM objects imported from a file or created in KeepTrack carry their own dot color. */
+function fillOemColor(data: ColorDataArrays, i: number, obj: BaseObject): void {
+  if (!isOemObject(obj)) {
+    return;
+  }
+
+  const oemSource = obj.source ?? '';
+
+  if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
+    setSpecialColor(data, i, obj.dotColor);
+  }
+}
+
+/** Copies the star, planet, OEM and missile specific fields into slot i. */
+function fillSpecialFields(data: ColorDataArrays, i: number, obj: BaseObject): void {
+  if (obj.isStar()) {
+    data.starColorTemp[i] = (obj as Star).colorTemp ?? 0;
+  }
+
+  if (obj instanceof Planet) {
+    setSpecialColor(data, i, obj.color);
+  }
+
+  fillOemColor(data, i, obj);
+
+  if (obj.isMissile()) {
+    data.active[i] = (obj as MissileObject).active ? 1 : 0;
+  }
+}
+
+/** Builds struct-of-arrays color data from the object cache for the color worker. */
+export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays {
+  const n = objectCache.length;
+  const missionCategorizer = new MissionColorScheme();
+  const data = allocColorData(n);
 
   for (let i = 0; i < n; i++) {
     const obj = objectCache[i];
@@ -178,81 +262,9 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
 
     data.type[i] = obj.type ?? SpaceObjectType.UNKNOWN;
     data.objFlags[i] = buildObjFlags(obj);
-
-    // Satellite-specific properties
-    const sat = obj as Satellite;
-
-    data.country[i] = encodeCountry(sat.country);
-    data.source[i] = encodeSource(sat.source);
-    data.apogee[i] = sat.apogee ?? 0;
-    data.perigee[i] = sat.perigee ?? 0;
-    data.inclination[i] = sat.inclination ?? 0;
-    data.eccentricity[i] = sat.eccentricity ?? 0;
-
-    if (typeof sat.rcs === 'number') {
-      data.rcs[i] = sat.rcs;
-    }
-
-    // Status as char code for compact storage
-    if (sat.status) {
-      data.status[i] = (sat.status as string).charCodeAt(0);
-    }
-
-    if (typeof sat.vmag === 'number') {
-      data.vmag[i] = sat.vmag;
-    }
-
-    // Pre-categorize mission
-    data.mission[i] = encodeMission(sat.mission, missionCategorizer);
-
-    // TLE-derived data
-    if (sat.tle1 && sat.tle1.length > 32) {
-      const epochYearStr = sat.tle1.substring(18, 20);
-      const epochDayStr = sat.tle1.substring(20, 32);
-
-      data.tle1EpochYear[i] = parseInt(epochYearStr, 10) || 0;
-      data.tle1EpochDay[i] = parseFloat(epochDayStr) || 0;
-
-      if (sat.tle1.length > 65) {
-        data.tle1Confidence[i] = parseInt(sat.tle1.substring(64, 65), 10) || 0;
-      }
-    }
-
-    // Star data
-    if (obj.isStar()) {
-      const star = obj as Star;
-
-      data.starColorTemp[i] = star.colorTemp ?? 0;
-    }
-
-    // Planet colors
-    if (obj instanceof Planet) {
-      const color = obj.color;
-
-      data.specialColor[i * 4] = color[0];
-      data.specialColor[i * 4 + 1] = color[1];
-      data.specialColor[i * 4 + 2] = color[2];
-      data.specialColor[i * 4 + 3] = color[3];
-    }
-
-    // OEM satellite colors
-    if (isOemObject(obj)) {
-      const oemSource = (obj as OemObject).source ?? '';
-
-      if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
-        const color = (obj as OemObject).dotColor;
-
-        data.specialColor[i * 4] = color[0];
-        data.specialColor[i * 4 + 1] = color[1];
-        data.specialColor[i * 4 + 2] = color[2];
-        data.specialColor[i * 4 + 3] = color[3];
-      }
-    }
-
-    // Missile active flag
-    if (obj.isMissile()) {
-      data.active[i] = (obj as MissileObject).active ? 1 : 0;
-    }
+    fillSatelliteFields(data, i, obj as Satellite, missionCategorizer);
+    fillTleFields(data, i, obj as Satellite);
+    fillSpecialFields(data, i, obj);
   }
 
   return data;

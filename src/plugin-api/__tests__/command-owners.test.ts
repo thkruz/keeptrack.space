@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { Tooltips as HostTooltips } from '@app/app/ui/tooltips';
+import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
@@ -55,6 +56,7 @@ const loadFirstParty = (id: string): PluginScope => {
   return plugin.scope;
 };
 
+const SHORTCUT_ID = 'SearchTestPlugin|F';
 const BINDING = { key: 'k', code: 'KeyK', ctrl: true, shift: false, alt: false };
 
 /** One call per command, with the host side it writes spied so a refused call can be shown to change nothing. */
@@ -62,8 +64,8 @@ const CALLS: Record<OwnedCommand, (scope: PluginScope) => unknown> = {
   clearAllPersistedSettings: (s) => clearAllPersistedSettings(s),
   replaceCatalog: (s) => replaceCatalog(s, { kind: 'default' }),
   clearAllSimulations: (s) => clearAllSimulations(s),
-  setShortcutOverride: (s) => setShortcutOverride(s, 'search.open', BINDING),
-  resetShortcutOverride: (s) => resetShortcutOverride(s, 'search.open'),
+  setShortcutOverride: (s) => setShortcutOverride(s, SHORTCUT_ID, BINDING),
+  resetShortcutOverride: (s) => resetShortcutOverride(s, SHORTCUT_ID),
   resetAllShortcutOverrides: (s) => resetAllShortcutOverrides(s),
   markAllNotificationsRead: (s) => markAllNotificationsRead(s),
   clearNotificationHistory: (s) => clearNotificationHistory(s),
@@ -112,13 +114,16 @@ describe('owner-bound first-party commands', () => {
     setupStandardEnvironment();
     PluginRegistry.unregisterAllPlugins();
     vi.restoreAllMocks();
+    KeyboardShortcutRegistry.clear();
+    KeyboardShortcutRegistry.register('SearchTestPlugin', [{ key: 'F', callback: () => undefined }]);
   });
 
   it.each(COMMANDS)('%s runs for each loaded owner', async (command) => {
     spyHostWrites_();
     for (const ownerId of COMMAND_OWNER_TABLE[command]) {
       PluginRegistry.unregisterAllPlugins();
-      expect(await isRefused(() => CALLS[command](loadFirstParty(ownerId)))).toBe(false);
+      // Any error (refusal, validation) fails the test: the owner's call must go through.
+      await CALLS[command](loadFirstParty(ownerId));
     }
   });
 

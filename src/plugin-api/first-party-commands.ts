@@ -7,8 +7,9 @@
  * (`ShortcutOverrides`, `NotificationHistoryStore`) keep their read and subscribe members.
  */
 import { Tooltips as HostTooltips } from '@app/app/ui/tooltips';
+import { KeyboardShortcutRegistry, type RegisteredShortcut } from '@app/engine/core/keyboard-shortcut-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
+import { applyOverride, ShortcutOverrides as HostShortcutOverrides, isModifierKey } from '@app/engine/core/shortcut-overrides';
 import { enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { SimulationCleaners as HostSimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
@@ -17,6 +18,7 @@ import { settingsManager } from '@app/settings/settings';
 import { requireCommandOwner } from './command-owners';
 
 const SHORTCUT_ID_MAX_LENGTH_ = 200;
+const SHORTCUT_KEY_MAX_LENGTH_ = 32;
 
 const requireShortcutId_ = (id: unknown, fn: string): string => {
   if (typeof id !== 'string' || id.length === 0 || id.length > SHORTCUT_ID_MAX_LENGTH_) {
@@ -26,12 +28,18 @@ const requireShortcutId_ = (id: unknown, fn: string): string => {
   return id;
 };
 
+/** The registered, rebindable shortcut with this id; info-only entries are dispatched elsewhere and cannot be rebound. */
+const findRebindable_ = (id: string): RegisteredShortcut | null => KeyboardShortcutRegistry.getAllForDisplay().find((entry) => entry.id === id && !entry.isInfoOnly) ?? null;
+
 /**
- * Binds the shortcut `id` to a new key combination and persists it. Conflicts are the caller's to check (the shortcut
- * editor does, against `KeyboardShortcutRegistry`).
+ * Binds the registered shortcut `id` to a new key combination and persists it. The id must belong to a registered,
+ * rebindable shortcut, the key may not be a bare modifier, and the new combination may not be taken by another shortcut,
+ * including the keys the host reserves for bindings it dispatches itself (info-only shortcuts).
  *
  * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  * @throws TypeError when `id` or `binding` is malformed.
+ * @throws RangeError when `id` is not a registered rebindable shortcut, the key is a bare modifier or the combination is
+ * already taken; nothing is written.
  */
 export function setShortcutOverride(scope: PluginScope, id: string, binding: Readonly<{ key: string; code?: string; ctrl: boolean; shift: boolean; alt: boolean }>): void {
   const fn = 'setShortcutOverride' as const;
@@ -40,30 +48,60 @@ export function setShortcutOverride(scope: PluginScope, id: string, binding: Rea
   const checkedId = requireShortcutId_(id, fn);
   const b = binding as Record<string, unknown> | null;
 
-  if (typeof b !== 'object' || b === null || typeof b.key !== 'string' || b.key.length === 0 || (b.code !== undefined && typeof b.code !== 'string')) {
-    throw new TypeError(`${fn}: binding needs a non-empty key and an optional string code`);
+  if (
+    typeof b !== 'object' ||
+    b === null ||
+    typeof b.key !== 'string' ||
+    b.key.length === 0 ||
+    b.key.length > SHORTCUT_KEY_MAX_LENGTH_ ||
+    (b.code !== undefined && (typeof b.code !== 'string' || b.code.length > SHORTCUT_KEY_MAX_LENGTH_))
+  ) {
+    throw new TypeError(`${fn}: binding needs a key of 1 to ${SHORTCUT_KEY_MAX_LENGTH_} characters and an optional string code no longer than that`);
   }
   if (typeof b.ctrl !== 'boolean' || typeof b.shift !== 'boolean' || typeof b.alt !== 'boolean') {
     throw new TypeError(`${fn}: binding.ctrl, binding.shift and binding.alt must be booleans`);
   }
-  HostShortcutOverrides.set(checkedId, {
+  const override = {
     key: b.key,
     ...(b.code === undefined ? {} : { code: b.code as string }),
     ctrl: b.ctrl,
     shift: b.shift,
     alt: b.alt,
-  });
+  };
+  const target = findRebindable_(checkedId);
+
+  if (!target) {
+    throw new RangeError(`${fn}: ${checkedId} is not a registered shortcut that can be rebound`);
+  }
+  if (isModifierKey(override.key)) {
+    throw new RangeError(`${fn}: ${override.key} is a modifier and cannot be bound alone`);
+  }
+  const owner = KeyboardShortcutRegistry.findOwner(applyOverride(target.defaultShortcut ?? target.shortcut, override), checkedId);
+
+  if (owner) {
+    throw new RangeError(`${fn}: the combination is already used by ${owner.id ?? owner.pluginId}`);
+  }
+  HostShortcutOverrides.set(checkedId, override);
 }
 
 /**
- * Puts the shortcut `id` back on its default binding.
+ * Puts the shortcut `id` back on its default binding. The id must belong to a registered shortcut or carry a stored
+ * override (a binding left behind by a plugin that is no longer loaded).
  *
  * @throws PluginApiUnavailableError when the scope is not the loaded owner's scope (the command owner table).
  * @throws TypeError when `id` is malformed.
+ * @throws RangeError when `id` is neither registered nor overridden.
  */
 export function resetShortcutOverride(scope: PluginScope, id: string): void {
-  requireCommandOwner(scope, 'resetShortcutOverride');
-  HostShortcutOverrides.reset(requireShortcutId_(id, 'resetShortcutOverride'));
+  const fn = 'resetShortcutOverride' as const;
+
+  requireCommandOwner(scope, fn);
+  const checkedId = requireShortcutId_(id, fn);
+
+  if (!findRebindable_(checkedId) && !HostShortcutOverrides.get(checkedId)) {
+    throw new RangeError(`${fn}: ${checkedId} is not a registered or overridden shortcut`);
+  }
+  HostShortcutOverrides.reset(checkedId);
 }
 
 /**

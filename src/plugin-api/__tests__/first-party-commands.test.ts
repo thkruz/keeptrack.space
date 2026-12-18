@@ -4,6 +4,7 @@
  * scope change nothing, and the public store views still lack the write members.
  */
 
+import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ShortcutOverrides as HostShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
@@ -56,6 +57,14 @@ const load = (PluginClass: new () => Owner): Owner => {
 };
 
 const BINDING = { key: 'k', code: 'KeyK', ctrl: true, shift: false, alt: false };
+/** A registered, rebindable shortcut ('F' for the test search plugin) and a key the host dispatches itself. */
+const SHORTCUT_ID = 'SearchTestPlugin|F';
+const registerShortcuts_ = (): void => {
+  KeyboardShortcutRegistry.clear();
+  KeyboardShortcutRegistry.register('SearchTestPlugin', [{ key: 'F', callback: () => undefined }]);
+  KeyboardShortcutRegistry.register('OtherTestPlugin', [{ key: 'G', callback: () => undefined }]);
+  KeyboardShortcutRegistry.registerInfo('HostCamera', [{ key: 'W', callback: () => undefined }]);
+};
 
 describe('first-party commands', () => {
   beforeAll(() => setUnregisteredPluginsFirstPartyForTests(false));
@@ -64,6 +73,7 @@ describe('first-party commands', () => {
     setupStandardEnvironment();
     PluginRegistry.unregisterAllPlugins();
     vi.restoreAllMocks();
+    registerShortcuts_();
   });
 
   it('a first-party scope sets, resets and resets all shortcut overrides, with a copied binding', () => {
@@ -73,13 +83,13 @@ describe('first-party commands', () => {
     const { scope } = load(ShortcutOwner);
     const binding = { ...BINDING, extra: 'dropped' };
 
-    setShortcutOverride(scope, 'search.open', binding);
-    resetShortcutOverride(scope, 'search.open');
+    setShortcutOverride(scope, SHORTCUT_ID, binding);
+    resetShortcutOverride(scope, SHORTCUT_ID);
     resetAllShortcutOverrides(scope);
 
-    expect(set).toHaveBeenCalledWith('search.open', BINDING);
+    expect(set).toHaveBeenCalledWith(SHORTCUT_ID, BINDING);
     expect(set.mock.calls[0][1]).not.toBe(binding);
-    expect(reset).toHaveBeenCalledWith('search.open');
+    expect(reset).toHaveBeenCalledWith(SHORTCUT_ID);
     expect(resetAll).toHaveBeenCalledTimes(1);
   });
 
@@ -89,11 +99,43 @@ describe('first-party commands', () => {
 
     expect(() => setShortcutOverride(scope, '', BINDING)).toThrow(TypeError);
     expect(() => setShortcutOverride(scope, 'x'.repeat(201), BINDING)).toThrow(TypeError);
-    expect(() => setShortcutOverride(scope, 'a', { ...BINDING, key: '' })).toThrow(TypeError);
-    expect(() => setShortcutOverride(scope, 'a', { ...BINDING, ctrl: 'yes' as never })).toThrow(TypeError);
-    expect(() => setShortcutOverride(scope, 'a', null as never)).toThrow(TypeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { ...BINDING, key: '' })).toThrow(TypeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { ...BINDING, ctrl: 'yes' as never })).toThrow(TypeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, null as never)).toThrow(TypeError);
     expect(() => resetShortcutOverride(scope, 5 as never)).toThrow(TypeError);
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unregistered id, a bare modifier, an over-long key and a taken or reserved combination before writing', () => {
+    const set = vi.spyOn(HostShortcutOverrides, 'set').mockImplementation(() => undefined);
+    const reset = vi.spyOn(HostShortcutOverrides, 'reset').mockImplementation(() => undefined);
+    const { scope } = load(ShortcutOwner);
+    const plain = { ctrl: false, shift: false, alt: false };
+
+    expect(() => setShortcutOverride(scope, 'NoSuchPlugin|F', BINDING)).toThrow(RangeError);
+    expect(() => setShortcutOverride(scope, 'HostCamera|W', BINDING)).toThrow(RangeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { key: 'Shift', ...plain })).toThrow(RangeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { key: 'G', ...plain })).toThrow(RangeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { key: 'W', ...plain })).toThrow(RangeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { key: 'x'.repeat(33), ...plain })).toThrow(TypeError);
+    expect(() => setShortcutOverride(scope, SHORTCUT_ID, { key: 'x', code: 'y'.repeat(33), ...plain })).toThrow(TypeError);
+    expect(() => resetShortcutOverride(scope, 'NoSuchPlugin|F')).toThrow(RangeError);
+    expect(set).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
+
+    // Rebinding to its own default combination and to a free key both pass.
+    setShortcutOverride(scope, SHORTCUT_ID, { key: 'F', ...plain });
+    setShortcutOverride(scope, SHORTCUT_ID, { key: 'H', ...plain });
+    expect(set).toHaveBeenCalledTimes(2);
+  });
+
+  it('resets a stored override whose plugin is no longer registered', () => {
+    const reset = vi.spyOn(HostShortcutOverrides, 'reset').mockImplementation(() => undefined);
+    const { scope } = load(ShortcutOwner);
+
+    vi.spyOn(HostShortcutOverrides, 'get').mockImplementation((id) => (id === 'GonePlugin|Q' ? { key: 'R', ctrl: false, shift: false, alt: false } : undefined));
+    resetShortcutOverride(scope, 'GonePlugin|Q');
+    expect(reset).toHaveBeenCalledWith('GonePlugin|Q');
   });
 
   it('a first-party scope marks the notification history read and clears it', () => {
@@ -131,8 +173,8 @@ describe('first-party commands', () => {
 
       kept.dispose();
       for (const scope of [new Owner().scope, new PluginScope('ShortcutEditorPlugin'), new PluginScope('NotificationHistoryPlugin'), kept, undefined as never]) {
-        expect(() => setShortcutOverride(scope, 'search.open', BINDING)).toThrow(PluginApiUnavailableError);
-        expect(() => resetShortcutOverride(scope, 'search.open')).toThrow(PluginApiUnavailableError);
+        expect(() => setShortcutOverride(scope, SHORTCUT_ID, BINDING)).toThrow(PluginApiUnavailableError);
+        expect(() => resetShortcutOverride(scope, SHORTCUT_ID)).toThrow(PluginApiUnavailableError);
         expect(() => resetAllShortcutOverrides(scope)).toThrow(PluginApiUnavailableError);
         expect(() => markAllNotificationsRead(scope)).toThrow(PluginApiUnavailableError);
         expect(() => clearNotificationHistory(scope)).toThrow(PluginApiUnavailableError);

@@ -172,7 +172,7 @@ describe('PersistenceManager account sync: first attach of an account (account w
     await pm.attachAccountSyncProvider(provider, { accountId: ACCOUNT_A });
     await pm.detachAccountSyncProvider({ flushPending: true });
 
-    expect(JSON.parse(localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS) ?? '[]')).toEqual([ACCOUNT_A]);
+    expect(JSON.parse(localStorage.getItem(StorageKey.SYNC_ACCOUNT_IDS) ?? '{}')).toMatchObject({ ids: [ACCOUNT_A], last: ACCOUNT_A });
   });
 
   it('keeps newest-wins when no account id is given', async () => {

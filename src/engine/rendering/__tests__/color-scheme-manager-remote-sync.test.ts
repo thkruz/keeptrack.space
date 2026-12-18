@@ -101,4 +101,41 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     expect(save).not.toHaveBeenCalledWith(StorageKey.COLOR_SCHEME, expect.anything());
     expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBe('SchemeFromAnotherBuild');
   });
+
+  it('a later explicit pick of the default scheme replaces an account scheme this build lacks', async () => {
+    const csm = initManager();
+
+    csm.isReady = true;
+    csm.currentColorScheme = csm.colorSchemeInstances.CountryColorScheme;
+    csm.lastColorScheme = csm.currentColorScheme;
+    vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
+    vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
+    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
+    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 240_000);
+
+    await mergeAccountValues({ [StorageKey.COLOR_SCHEME]: 'SchemeFromANewerBuild' });
+    expect(csm.currentColorScheme.id).toBe(settingsManager.defaultColorScheme);
+
+    csm.setColorScheme(csm.colorSchemeInstances[settingsManager.defaultColorScheme], true);
+
+    expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBe(settingsManager.defaultColorScheme);
+  });
+
+  it('after a start-up fallback from an unknown stored scheme, picking the default saves it', () => {
+    PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, 'SchemeFromAnotherBuild');
+    const csm = initManager();
+
+    csm.isReady = true;
+    csm.currentColorScheme = csm.colorSchemeInstances[settingsManager.defaultColorScheme];
+    csm.lastColorScheme = csm.currentColorScheme;
+    vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
+    vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
+    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
+    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
+
+    csm.setColorScheme(csm.colorSchemeInstances[settingsManager.defaultColorScheme], true);
+
+    expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBe(settingsManager.defaultColorScheme);
+  });
 });

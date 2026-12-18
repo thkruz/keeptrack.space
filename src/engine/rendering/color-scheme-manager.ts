@@ -828,8 +828,14 @@ export class ColorSchemeManager {
         throw new Error('Color or pickable buffer is not initialized');
       }
 
-      // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
-      if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
+      /*
+       * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
+       * build does not know is shown as the fallback for display only, so applying any scheme for real (the fallback
+       * included) replaces it.
+       */
+      const isStoredUnknown = !this.isDisplayOnlyApply_ && this.isStoredSchemeUnknown_();
+
+      if (this.currentColorScheme?.id && (this.lastColorScheme?.id !== this.currentColorScheme?.id || isStoredUnknown)) {
         EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
         if (!this.isDisplayOnlyApply_) {
           PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
@@ -844,6 +850,13 @@ export class ColorSchemeManager {
       this.currentColorSchemeUpdate = this.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(this.colorSchemeInstances)[0].update;
       this.calculateColorBuffers(isForceRecolor);
     }
+  }
+
+  /** True when the stored scheme id is set but not registered in this build. */
+  private isStoredSchemeUnknown_(): boolean {
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+
+    return !!storedId && !this.colorSchemeInstances[storedId];
   }
 
   setToGroupColorScheme() {

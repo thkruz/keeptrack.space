@@ -14,6 +14,7 @@ import {
   DEFAULT_SHELL_PAD_KM,
   EpochUTC,
   type Kilometers,
+  PropagationError,
   ScreeningFilter,
   type Seconds,
   StateCovariance,
@@ -105,7 +106,15 @@ function assessCandidate_(
 
   // Quick propagation test — if the TLE can't propagate to the start time,
   // it's decayed/invalid and we skip it before doing expensive covariance + assessment work
-  secondaryTle.propagate(startTime);
+  try {
+    secondaryTle.propagate(startTime);
+  } catch (error) {
+    // ootk's Tle.propagate throws PropagationError for a decayed or invalid element set.
+    if (error instanceof PropagationError) {
+      return null;
+    }
+    throw error;
+  }
 
   if (typeof secondary.windowStartMs === 'number' && typeof secondary.windowEndMs === 'number') {
     /*

@@ -1,3 +1,4 @@
+import { PropagationError, Tle } from '@ootk/src/main';
 import { vi } from 'vitest';
 
 const IN = { START_SCREENING: 0 } as const;
@@ -21,6 +22,9 @@ const TLE1 = '1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2
 const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537';
 // Same orbit, but 120 degrees of mean anomaly away: still in the coarse shell, far outside a 1 km box.
 const FAR_TLE2 = checksum('2 25544  51.6416 247.4627 0006703 130.5360 085.0288 15.72125391563537');
+
+// Distinct element set standing in for a decayed object; the test makes Tle.propagate throw for it.
+const DECAYED_TLE2 = checksum('2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125392563537');
 
 const T0 = Date.UTC(2008, 8, 20, 12, 0, 0);
 const TEN_MIN = 10 * 60 * 1000;
@@ -101,5 +105,27 @@ describe('debrisScreeningWorker assessCandidate_', () => {
     const rows = await run([sec('OWNFAR', { tle2: FAR_TLE2, windowStartMs: T0, windowEndMs: T0 + TEN_MIN })]);
 
     expect(rows).toEqual([]);
+  });
+
+  it('skips a decayed secondary (Tle.propagate throws PropagationError) without an error message', async () => {
+    const original = Tle.prototype.propagate;
+    const spy = vi.spyOn(Tle.prototype, 'propagate').mockImplementation(function (this: Tle, epoch) {
+      if (this.line2 === DECAYED_TLE2) {
+        throw new PropagationError('TLE propagation failed', epoch.toDateTime());
+      }
+
+      return original.call(this, epoch);
+    });
+
+    try {
+      const rows = await run([sec('DECAYED', { tle2: DECAYED_TLE2 }), sec('TWIN')]);
+
+      expect(rows.map((r) => r.secondaryId)).toEqual(['TWIN']);
+      expect(spy).toHaveBeenCalled();
+      expect(posted.some((p) => p.typ === OUT.ERROR)).toBe(false);
+      expect(posted.find((p) => p.typ === OUT.COMPLETE)!.totalResults).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

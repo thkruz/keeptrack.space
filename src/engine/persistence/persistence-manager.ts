@@ -367,10 +367,19 @@ export class PersistenceManager {
    * pushed in a single batch. Keys with a registered merge hook (e.g. monotonic
    * achievement counters) merge by value instead of by timestamp.
    *
+   * First sign-in: when `options.accountId` has never completed a sync on this
+   * browser profile (not in SYNC_ACCOUNT_IDS), every key the account has stored
+   * (value or tombstone) replaces the local value regardless of timestamps. Keys
+   * the account never stored keep the local value and are pushed, so a new
+   * account is seeded from the guest's settings. Hook keys keep their value
+   * merge. The id is remembered after the pull succeeds; later attaches of the
+   * same account use newest-wins. Without an account id the merge is always
+   * newest-wins.
+   *
    * Returns the keys whose LOCAL value changed, so the caller can notify
-   * plugins (e.g. emit remoteSettingsApplied). Local data is never wiped.
+   * plugins (e.g. emit remoteSettingsApplied).
    */
-  async attachAccountSyncProvider(provider: AccountSyncProvider): Promise<StorageKey[]> {
+  async attachAccountSyncProvider(provider: AccountSyncProvider, options: { accountId?: string } = {}): Promise<StorageKey[]> {
     const sm = getSettingsManager_();
 
     if (sm?.isBlockPersistence) {
@@ -384,7 +393,37 @@ export class PersistenceManager {
     this.accountProvider_ = provider;
     this.seedLocalStamps_();
 
-    return this.mergeRemote_();
+    const accountId = options.accountId ?? '';
+    const isFirstAttach = accountId !== '' && !this.readSyncedAccountIds_().includes(accountId);
+
+    return this.mergeRemote_(isFirstAttach ? () => this.rememberSyncedAccount_(accountId) : null);
+  }
+
+  /** Account ids that completed a sync on this browser profile (SYNC_ACCOUNT_IDS); corrupt data reads as none. */
+  private readSyncedAccountIds_(): string[] {
+    const raw = this.cache_.get(StorageKey.SYNC_ACCOUNT_IDS);
+
+    if (!raw) {
+      return [];
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(raw);
+
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private rememberSyncedAccount_(accountId: string): void {
+    const raw = JSON.stringify([...this.readSyncedAccountIds_(), accountId]);
+
+    // Written directly (not via saveItem): bookkeeping, never stamped or pushed
+    this.cache_.set(StorageKey.SYNC_ACCOUNT_IDS, raw);
+    this.primary_.write(StorageKey.SYNC_ACCOUNT_IDS, raw).catch((e) => {
+      errorManagerInstance.debug(`Failed to persist synced account ids: ${e}`);
+    });
   }
 
   /**
@@ -444,9 +483,11 @@ export class PersistenceManager {
 
   /**
    * Full pull-merge-push cycle against the attached provider. Returns the keys
-   * whose local value changed (for plugin notification).
+   * whose local value changed (for plugin notification). `onFirstAttachPulled`
+   * is set only for an account's first sign-in on this profile: stored account
+   * values then win, and the callback runs once the pull succeeded.
    */
-  private async mergeRemote_(): Promise<StorageKey[]> {
+  private async mergeRemote_(onFirstAttachPulled: (() => void) | null = null): Promise<StorageKey[]> {
     const provider = this.accountProvider_;
 
     if (!provider) {
@@ -454,12 +495,15 @@ export class PersistenceManager {
     }
 
     const remote = await provider.pull();
+    const accountWins = onFirstAttachPulled !== null;
     const changed: StorageKey[] = [];
     const toPush = new Map<StorageKey, AccountKvEntry>();
     let metaDirty = false;
 
+    onFirstAttachPulled?.();
+
     for (const key of ACCOUNT_STORAGE_KEYS) {
-      metaDirty = this.mergeKey_(key, remote, changed, toPush) || metaDirty;
+      metaDirty = this.mergeKey_(key, remote, { changed, toPush, accountWins }) || metaDirty;
     }
 
     if (metaDirty) {
@@ -480,7 +524,11 @@ export class PersistenceManager {
   }
 
   /** Merges one account key against the pulled remote map. Returns true when SYNC_META changed. */
-  private mergeKey_(key: StorageKey, remote: Map<StorageKey, AccountKvEntry>, changed: StorageKey[], toPush: Map<StorageKey, AccountKvEntry>): boolean {
+  private mergeKey_(
+    key: StorageKey,
+    remote: Map<StorageKey, AccountKvEntry>,
+    { changed, toPush, accountWins }: { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry>; accountWins: boolean }
+  ): boolean {
     const localT = this.getSyncTimestamp(key);
     const localV = this.cache_.get(key) ?? null;
     const remoteEntry = remote.get(key);
@@ -490,6 +538,10 @@ export class PersistenceManager {
 
     if (mergeHook) {
       return this.mergeKeyWithHook_(mergeHook, key, { localV, localT, remoteV, remoteT }, changed, toPush);
+    }
+
+    if (accountWins && remoteEntry) {
+      return this.applyAccountValue_(key, { localV, remoteV, remoteT }, changed);
     }
 
     return this.mergeKeyByTimestamp_(key, { localV, localT, remoteV, remoteT }, changed, toPush);
@@ -521,6 +573,18 @@ export class PersistenceManager {
     // Equal timestamps (including 0/0): deterministic no-op
 
     return false;
+  }
+
+  /** First sign-in: the stored account value (or tombstone) replaces the local one whatever the stamps. Returns true (SYNC_META changed). */
+  private applyAccountValue_(key: StorageKey, state: { localV: string | null; remoteV: string | null; remoteT: number }, changed: StorageKey[]): boolean {
+    if (state.remoteV !== state.localV) {
+      this.applyRemote_(key, state.remoteV);
+      changed.push(key);
+    }
+    // Adopt the account's stamp so the next newest-wins merge sees both sides equal
+    this.syncMeta_[key] = state.remoteT;
+
+    return true;
   }
 
   /** The pulled values are already applied locally: queue the failed keys and retry with the next debounced flush. */

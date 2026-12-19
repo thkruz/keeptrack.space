@@ -662,6 +662,21 @@ describe('corrupted data', () => {
     expect(store.readMeta('u1')).toBeNull();
   });
 
+  it('keeps the account of the pointer when its meta is unreadable, and marks the profile incomplete so the next attach pulls', () => {
+    const storage = new FakeStorage();
+    const first = makeStore(storage);
+
+    first.createProfile('u1', { [WATCH]: { v: 'mine', t: 5 } });
+    first.switchTo('u1');
+    storage.data.set(profileMetaKey('u1'), '{oops');
+
+    const second = makeStore(storage);
+
+    expect(second.getAppliedProfile()).toBe('u1');
+    expect(second.readValue(WATCH)).toBe('mine');
+    expect(second.readMeta('u1')?.complete).toBe(false);
+  });
+
   it('survives corrupt guest stamps', () => {
     const storage = new FakeStorage();
     const store = makeStore(storage);

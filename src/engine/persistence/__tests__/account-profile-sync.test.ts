@@ -793,3 +793,30 @@ describe('the one-time move of v13 storage', () => {
     });
   });
 });
+
+describe('a damaged profile record', () => {
+  it('an account whose meta record is unreadable keeps its unsent edit at the next attach, and the guest does not win over it', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const server = new FakeServer();
+
+    await first.attachAccountSyncProvider(server.provider(), { accountId: A });
+    // An edit the server has not got yet
+    first.saveItem(THEME, 'account-value');
+    await first.detachAccountSyncProvider({ flushPending: false });
+    storage.setItem(THEME, 'guest-value');
+    storage.setItem(profileMetaKey(A), '{oops');
+    server.kv.clear();
+    server.pushes.length = 0;
+
+    const second = tab(storage);
+
+    expect(second.getAppliedProfile()).toBe(A);
+    await second.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+
+    expect(second.getItem(THEME)).toBe('account-value');
+    expect(storage.getItem(THEME)).toBe('guest-value');
+    expect(server.kv.get(THEME)?.v).toBe('account-value');
+  });
+});

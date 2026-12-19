@@ -218,6 +218,7 @@ export class ProfileStore {
     this.onCorrupt_ = options.onCorrupt ?? (() => undefined);
     this.events_ = options.events ?? (options.storage ? undefined : defaultEvents_());
     this.events_?.addEventListener('storage', this.onStorageEvent_);
+    this.repairPointerMeta_();
     this.applied_ = this.resolvePointer_();
   }
 
@@ -744,6 +745,21 @@ export class ProfileStore {
     const meta: ProfileMeta = { v: 1, complete, createdAt, lastPullAt, ...(pruneDefaults ? { pruneDefaults: true } : {}) };
 
     return JSON.stringify(meta);
+  }
+
+  /**
+   * The pointer names an account whose meta record exists but cannot be read. Falling back to the guest would send
+   * writes to the guest while the session says that account, and the next attach would treat the account as new and
+   * seed it from the guest. The entries are intact, so the account stays applied with a rebuilt meta that says it is
+   * incomplete: the next attach pulls and merges.
+   */
+  private repairPointerMeta_(): void {
+    const raw = this.get_(ACTIVE_PROFILE_KEY);
+
+    if (raw === null || raw === GUEST_PROFILE || !isValidProfileId(raw) || this.readMeta(raw) || this.get_(profileMetaKey(raw)) === null) {
+      return;
+    }
+    this.set_(profileMetaKey(raw), this.metaJson_(false, 0));
   }
 
   private resolvePointer_(): string {

@@ -305,8 +305,9 @@ export class PersistenceManager {
     }
 
     this.cache_.set(storageKey, value);
-    if (!this.writeThrough_(storageKey, value)) {
-      // A write storage refused (full, disabled) must not stay in the cache: readers would act on a value that is not stored
+    if (!this.writeThrough_(storageKey, value) && this.storage_ !== null) {
+      // A write storage refused (full, disabled) must not stay in the cache: readers would act on a value that is not stored.
+      // With no storage at all (no localStorage), the cache is the only store and keeps the value for this session.
       this.syncCacheFromStore_(storageKey);
     }
   }
@@ -324,7 +325,7 @@ export class PersistenceManager {
 
     this.cache_.delete(storageKey);
     // Removals of account keys keep a stamp: a local tombstone, so a deletion here can win against an older value elsewhere
-    if (!this.writeThrough_(storageKey, null)) {
+    if (!this.writeThrough_(storageKey, null) && this.storage_ !== null) {
       this.syncCacheFromStore_(storageKey);
     }
   }

@@ -935,9 +935,43 @@ export class PersistenceManager {
       if (local.v === (pulled?.v ?? null)) {
         // Same value on both sides: nothing to upload
         this.store_.writeAck(key, localT, accountId);
+      } else if (pulled && isCollectionKey(key) && local.b !== undefined && remoteT > this.store_.readAck(key, accountId)) {
+        this.rebaseOntoUnseen_(key, local, pulled, accountId, toPush);
       } else {
         toPush.set(key, { v: local.v, t: localT });
       }
+    }
+  }
+
+  /**
+   * A newer unsent list edit made on a value older than the server's (or on nothing, as a list converted from v13
+   * storage at start-up before the first download): only its additions, removals and item changes move onto the
+   * server's value, so the server's items the device never saw are kept instead of being replaced.
+   */
+  private rebaseOntoUnseen_(key: StorageKey, local: ProfileEntry, pulled: AccountKvEntry, accountId: string, toPush: Map<StorageKey, AccountKvEntry>): void {
+    const rebased = rebaseEdit(key, local.b ?? null, local.v, pulled.v);
+
+    if (rebased === pulled.v || PersistenceManager.sameJson_(rebased, pulled.v)) {
+      this.store_.putEntry(key, { v: pulled.v, t: pulled.t }, accountId, local, pulled.t);
+
+      return;
+    }
+    const t = Math.max(local.t, pulled.t + 1);
+
+    if (this.store_.putEntry(key, { v: rebased, t, b: pulled.v }, accountId, local, pulled.t)) {
+      toPush.set(key, { v: rebased, t });
+    }
+  }
+
+  /** True when both raw values parse to the same JSON (formatting aside). */
+  private static sameJson_(a: string | null, b: string | null): boolean {
+    if (a === null || b === null) {
+      return a === b;
+    }
+    try {
+      return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b));
+    } catch {
+      return false;
     }
   }
 

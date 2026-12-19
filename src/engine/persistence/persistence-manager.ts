@@ -879,11 +879,15 @@ export class PersistenceManager {
       const hook = getAccountMergeHook(key);
       let entry: ProfileSeedEntry | null = null;
 
+      /*
+       * The server cannot delete a key, so a removed one stays as a null value: with no unsent edit of the account to
+       * order against it, it is no value at all, and a guest choice fills it as it fills a key the account never stored.
+       */
       if (hook) {
         entry = PersistenceManager.hookEntry_(hook, [isResidualDirty ? residual : null, guestChoice], kv);
       } else if (residual && isResidualDirty) {
         entry = this.resolveAgainstRemote_(key, residual, kv);
-      } else if (kv) {
+      } else if (kv && kv.v !== null) {
         entry = { v: kv.v, t: kv.t, ack: kv.t };
       } else if (seed && !isAccountKeyDefault(key, seed.v)) {
         entry = { v: seed.v, t: 0 };

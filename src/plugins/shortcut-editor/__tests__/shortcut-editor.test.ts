@@ -1,5 +1,6 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { subscribeRemoteShortcutRefresh } from '@app/engine/core/shortcut-hints';
 import { ShortcutOverrides, shortcutId } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -7,6 +8,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { filterShortcuts, prettyPluginName, ShortcutEditor } from '@app/plugins/shortcut-editor/shortcut-editor';
+import { mergeAccountValues } from '@test/environment/account-sync-merge';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -43,6 +45,47 @@ describe('ShortcutEditor behaviour', () => {
   });
 
   const alphaId = () => shortcutId('AlphaPlugin', { key: 'x', callback: alpha });
+  const betaId = () => shortcutId('BetaPlugin', { key: 'y', callback: beta });
+
+  describe('an account sync changes a binding while the panel is open', () => {
+    const q = { key: 'q', code: 'KeyQ', ctrl: false, shift: false, alt: false };
+    const combo = (id: string) => document.querySelector<HTMLElement>(`[data-se-row="${id}"] .se-combo`);
+
+    beforeEach(() => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="se-test"><div id="shortcut-editor-message"></div><span id="shortcut-editor-count"></span><div id="shortcut-editor-list"></div></div>'
+      );
+      subscribeRemoteShortcutRefresh();
+      editor.onSideMenuOpen();
+    });
+
+    afterEach(() => {
+      editor.onBottomIconDeselect();
+      document.getElementById('se-test')?.remove();
+    });
+
+    it('rows the user is not editing show the new binding in place; the row being captured stays as it is', async () => {
+      editor.startCapture(betaId());
+      const alphaButton = combo(alphaId());
+      const capturingText = combo(betaId())?.textContent;
+
+      await mergeAccountValues({ [StorageKey.SHORTCUT_OVERRIDES]: JSON.stringify({ [alphaId()]: q }) });
+
+      expect(combo(alphaId())).toBe(alphaButton);
+      expect(combo(alphaId())?.textContent).toBe(KeyboardShortcutRegistry.formatShortcut({ ...q, callback: alpha }));
+      expect(combo(betaId())?.textContent).toBe(capturingText);
+    });
+
+    it('a binding saved from the panel writes only that binding: the synced one stays', async () => {
+      await mergeAccountValues({ [StorageKey.SHORTCUT_OVERRIDES]: JSON.stringify({ [alphaId()]: q }) });
+      const z = { key: 'z', code: 'KeyZ', ctrl: false, shift: false, alt: false };
+
+      expect(editor.rebind(betaId(), z)).toBe(true);
+
+      expect(ShortcutOverrides.getAll()).toEqual({ [alphaId()]: q, [betaId()]: z });
+    });
+  });
   const press = (k: string, init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, code: `Key${k.toUpperCase()}`, ...init });
 
   it('uses the override in dispatch and drops the old key', () => {

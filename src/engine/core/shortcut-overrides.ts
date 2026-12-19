@@ -133,6 +133,11 @@ export class ShortcutOverrides {
     } else {
       pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify(map));
     }
+    ShortcutOverrides.notifyStoredChange();
+  }
+
+  /** The stored map changed outside these methods (an account sync, a profile switch, another tab): tell the listeners. */
+  static notifyStoredChange(): void {
     ShortcutOverrides.cachedRaw_ = undefined;
     for (const listener of ShortcutOverrides.listeners_) {
       listener();

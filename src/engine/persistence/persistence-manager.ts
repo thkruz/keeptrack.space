@@ -830,10 +830,16 @@ export class PersistenceManager {
         // A v13 profile left before its first sync: its stored defaults are still not choices, so they never seed or upload
         this.store_.pruneDefaultEntries(accountId, getRecordedAccountKeyDefaults());
       }
+      /*
+       * Guest choices fill the account's empty keys only the first time its profile is built on this device. A later
+       * build (after a sign-out compacted it away) must not, or a value the account deleted since comes back each time.
+       */
+      const firstBuild = !this.store_.wasBuilt(accountId);
+
       // Only edits the server does not have may survive from an earlier session of this account
       this.store_.compact(accountId);
       // Flat values that an unfinished v13 move still owns belong to the account that stored them, never to this one
-      const entries = this.buildProfileEntries_(accountId, remote, !this.store_.isMigrationUnfinished());
+      const entries = this.buildProfileEntries_(accountId, remote, firstBuild && !this.store_.isMigrationUnfinished());
 
       // Storage full: the account's own values still go in; guest choices stay with the guest instead of seeding the account
       if (
@@ -842,6 +848,7 @@ export class PersistenceManager {
       ) {
         throw new Error('Account profile could not be stored');
       }
+      this.store_.markBuilt(accountId);
       if (!this.store_.switchTo(accountId)) {
         throw new Error('Account profile could not be applied');
       }
@@ -1231,8 +1238,10 @@ export class PersistenceManager {
     try {
       remote = await provider.pull();
     } catch (e) {
-      // The upload fails here, before any request to write: the user is told as for a failed upload
-      provider.notifyUploadFailed?.(e);
+      // The upload fails here, before any request to write: the user is told as for a failed upload, unless the session ended
+      if (generation === this.attachGeneration_ && this.accountProvider_ === provider) {
+        provider.notifyUploadFailed?.(e);
+      }
       throw e;
     }
 

@@ -868,7 +868,8 @@ export class PersistenceManager {
       return { v: local.v, t: local.t };
     }
     if (isCollectionKey(key) && local.b !== undefined) {
-      const rebased = rebaseEdit(key, local.b, local.v, kv.v);
+      // The server's value is newer: in a map of values it keeps a value both sides changed
+      const rebased = rebaseEdit(key, local.b, local.v, kv.v, false);
 
       if (rebased !== kv.v) {
         return { v: rebased, t: Math.max(this.now_(), kv.t + 1), ack: kv.t };

@@ -39,6 +39,24 @@ const COLLECTION_KEYS_: ReadonlySet<StorageKey> = new Set([
 
 export const isCollectionKey = (key: StorageKey): boolean => COLLECTION_KEYS_.has(key);
 
+/**
+ * Collection keys that are maps of values, with the number of map levels above the values: a shortcut override is one
+ * binding and an RGBA colour is one colour, so a change replaces the value whole and two edits are never mixed (an RGBA
+ * array is never merged as a list). Keys not listed are lists or records whose nested lists merge item by item.
+ */
+const MAP_LEVELS_: ReadonlyMap<StorageKey, number> = new Map([
+  [StorageKey.SHORTCUT_OVERRIDES, 1],
+  [StorageKey.COLOR_SCHEME_OVERRIDES, 2],
+]);
+
+const mapLevelsOf_ = (key: StorageKey): number => MAP_LEVELS_.get(key) ?? Number.POSITIVE_INFINITY;
+
+/**
+ * Keys holding named lists that a device can convert from v13 storage at start-up (the saved satellite lists). Only for
+ * these does a value made on nothing keep a server list of the same name and add its own beside it.
+ */
+const NAMED_LIST_KEYS_: ReadonlySet<StorageKey> = new Set([StorageKey.SATELLITE_LISTS]);
+
 /** Fields that identify an item of a stored list, in order of preference. */
 const ID_FIELDS_ = ['id', 'uuid', 'sccNum', 'objName', 'name', 'key'] as const;
 
@@ -74,7 +92,7 @@ const skeleton_ = (value: Json_): Json_ => {
   return value;
 };
 
-const rebaseArray_ = (base: Json_[], edited: Json_[], target: Json_ | undefined): Json_[] => {
+const rebaseArray_ = (base: Json_[], edited: Json_[], target: Json_ | undefined, levels: number, editNewer: boolean): Json_[] => {
   const result = Array.isArray(target) ? [...target] : [];
   const baseById = new Map(base.map((item) => [itemId_(item), item]));
   const editedIds = new Set(edited.map(itemId_));
@@ -99,7 +117,7 @@ const rebaseArray_ = (base: Json_[], edited: Json_[], target: Json_ | undefined)
       }
     } else {
       // Changed by the edit: carry the change into the merged item, or into an empty copy when the merge lacks it
-      const rebased = rebase_(before, item, index >= 0 ? kept[index] : skeleton_(item));
+      const rebased = rebase_(before, item, index >= 0 ? kept[index] : skeleton_(item), levels - 1, editNewer);
 
       if (index >= 0) {
         kept[index] = rebased;
@@ -112,7 +130,13 @@ const rebaseArray_ = (base: Json_[], edited: Json_[], target: Json_ | undefined)
   return kept;
 };
 
-const rebaseObject_ = (base: { [key: string]: Json_ }, edited: { [key: string]: Json_ }, target: Json_ | undefined): { [key: string]: Json_ } => {
+const rebaseObject_ = (
+  base: { [key: string]: Json_ },
+  edited: { [key: string]: Json_ },
+  target: Json_ | undefined,
+  levels: number,
+  editNewer: boolean
+): { [key: string]: Json_ } => {
   const result: { [key: string]: Json_ } = isObject_(target) ? { ...target } : {};
 
   for (const key of Object.keys(base)) {
@@ -122,25 +146,32 @@ const rebaseObject_ = (base: { [key: string]: Json_ }, edited: { [key: string]: 
   }
   for (const [key, value] of Object.entries(edited)) {
     if (!(key in base)) {
-      result[key] = value;
+      // Added by the edit; a value the other side added under the same key and wrote later stays
+      result[key] = !editNewer && levels <= 1 && key in result ? result[key] : value;
     } else if (!same_(base[key], value)) {
-      result[key] = rebase_(base[key], value, key in result ? result[key] : skeleton_(value));
+      result[key] = rebase_(base[key], value, key in result ? result[key] : skeleton_(value), levels - 1, editNewer);
     }
   }
 
   return result;
 };
 
-/** Applies the change from `base` to `edited` onto `target`. */
-const rebase_ = (base: Json_, edited: Json_, target: Json_ | undefined): Json_ => {
+/**
+ * Applies the change from `base` to `edited` onto `target`. `levels` counts the map levels left above a whole value
+ * (see MAP_LEVELS_): at a value, a change the other side also made is decided by `editNewer`, never mixed.
+ */
+const rebase_ = (base: Json_, edited: Json_, target: Json_ | undefined, levels: number, editNewer: boolean): Json_ => {
   if (same_(base, edited)) {
     return typeof target === 'undefined' ? edited : target;
   }
+  if (levels <= 0) {
+    return !editNewer && typeof target !== 'undefined' && !same_(target, base) ? target : edited;
+  }
   if (Array.isArray(base) && Array.isArray(edited)) {
-    return rebaseArray_(base, edited, target);
+    return rebaseArray_(base, edited, target, levels, editNewer);
   }
   if (isObject_(base) && isObject_(edited)) {
-    return rebaseObject_(base, edited, target);
+    return rebaseObject_(base, edited, target, levels, editNewer);
   }
 
   // A scalar or a change of type: the edit wins
@@ -165,7 +196,9 @@ const isContainer_ = (value: Json_ | undefined): value is Json_[] | { [key: stri
  * keys: the merged value with the edit's additions, removals and item changes applied; a value that does not parse as a
  * JSON list or object falls back to the edit.
  */
-export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | null): string | null => {
+export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | null): string | null => carryEdit_(key, held, merged, true);
+
+const carryEdit_ = (key: StorageKey, held: Pick<HeldEdit, 'baseV' | 'v'>, merged: string | null, editNewer: boolean): string | null => {
   if (!isCollectionKey(key)) {
     return held.v;
   }
@@ -189,15 +222,17 @@ export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | 
   const mergedValue = parse_(merged);
   const target = isContainer_(mergedValue) ? mergedValue : skeleton_(to);
 
-  return JSON.stringify(rebase_(from, to, target));
+  return JSON.stringify(rebase_(from, to, target, mapLevelsOf_(key), editNewer));
 };
 
 /**
- * Carry an unsent edit of `key` (from `base`, the value the edit was made on, to `edited`) onto `onto`, a newer value
- * from the server. Scalar keys: the edit wins. Collection keys: only the edit's additions, removals and item changes move.
+ * Carry an unsent edit of `key` (from `base`, the value the edit was made on, to `edited`) onto `onto`, a value from the
+ * server. Scalar keys: the edit wins. Collection keys: only the edit's additions, removals and item changes move; in a
+ * map of values (shortcut and colour overrides) a value both sides changed is the newer side's, whole: the edit's when
+ * `editNewer`, else the server's.
  */
-export const rebaseEdit = (key: StorageKey, base: string | null, edited: string | null, onto: string | null): string | null =>
-  applyHeldEdit(key, { baseV: base, baseT: 0, v: edited, t: 0 }, onto);
+export const rebaseEdit = (key: StorageKey, base: string | null, edited: string | null, onto: string | null, editNewer = true): string | null =>
+  carryEdit_(key, { baseV: base, v: edited }, onto, editNewer);
 
 /** A JSON value with object keys sorted and lists of plain values sorted, so contents compare apart from order. */
 const canonical_ = (value: Json_): Json_ => {
@@ -268,11 +303,51 @@ const mergeUnrelated_ = (edited: Json_, target: Json_): Json_ => {
 };
 
 /**
+ * A newer value made on nothing, onto the server's: each item or entry the edit holds replaces the server's of the same
+ * id or key whole (a map of values below its map levels, any other value), the server's others are kept.
+ */
+const mergeNewer_ = (edited: Json_, target: Json_, levels: number): Json_ => {
+  if (levels <= 0) {
+    return edited;
+  }
+  if (Array.isArray(edited) && Array.isArray(target)) {
+    const result = [...target];
+
+    for (const item of edited) {
+      const id = itemId_(item);
+      const index = result.findIndex((existing) => itemId_(existing) === id);
+
+      if (index < 0) {
+        result.push(item);
+      } else {
+        result[index] = item;
+      }
+    }
+
+    return result;
+  }
+  if (isObject_(edited) && isObject_(target)) {
+    const result: { [key: string]: Json_ } = { ...target };
+
+    for (const [key, value] of Object.entries(edited)) {
+      result[key] = key in result && isContainer_(value) && isContainer_(result[key]) ? mergeNewer_(value, result[key], levels - 1) : value;
+    }
+
+    return result;
+  }
+
+  return edited;
+};
+
+/**
  * Carry a collection value made on nothing (no base: a list converted from v13 storage at start-up, or one written
  * before the device ever held the key) onto `onto`, the server's value. Its time says nothing about the server's items,
- * which the device never saw, so it never replaces one: an item with the id of a server item is dropped when its
- * contents match or it holds nothing, and an item named like a server item with other contents is kept beside it under
- * a free name. Items the server lacks are added. Scalar keys, and values that do not parse, behave as {@link rebaseEdit}.
+ * which the device never saw. For named lists (NAMED_LIST_KEYS_, converted from v13 at start-up) it never replaces one: an
+ * item with the id of a server item is dropped when its contents match or it holds nothing, and an item named like a
+ * server item with other contents is kept beside it under a free name. For every other collection key the edit is newer
+ * than the server's value (the callers only use it then), so each of its items or entries replaces the server's of the
+ * same id or key whole and the server's others are kept: never a mixed value. Items the server lacks are added. Scalar
+ * keys, and values that do not parse, behave as {@link rebaseEdit}.
  */
 export const mergeUnrelatedEdit = (key: StorageKey, edited: string | null, onto: string | null): string | null => {
   const editedValue = parse_(edited);
@@ -282,5 +357,5 @@ export const mergeUnrelatedEdit = (key: StorageKey, edited: string | null, onto:
     return rebaseEdit(key, null, edited, onto);
   }
 
-  return JSON.stringify(mergeUnrelated_(editedValue, ontoValue));
+  return JSON.stringify(NAMED_LIST_KEYS_.has(key) ? mergeUnrelated_(editedValue, ontoValue) : mergeNewer_(editedValue, ontoValue, mapLevelsOf_(key)));
 };

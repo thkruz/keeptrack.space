@@ -450,6 +450,47 @@ describe('uploads', () => {
     expect(JSON.parse(pm.getItem(WATCH) ?? '[]')).toEqual(expect.arrayContaining(['1', '2', '3']));
   });
 
+  describe('two devices edit colour overrides between syncs: a colour is one value', () => {
+    const COLORS = StorageKey.COLOR_SCHEME_OVERRIDES;
+    const colours = (raw: string | null | undefined): unknown => JSON.parse(raw ?? 'null');
+    const editOffline = async () => {
+      const signed = await signedIn();
+
+      tick();
+      signed.pm.saveItem(COLORS, JSON.stringify({ s: { a: [1, 0, 0, 1], b: [0, 0, 0, 1] } }));
+      await settle(3000);
+      const sentAt = clock;
+
+      signed.server.failPush = true;
+      tick();
+      signed.pm.saveItem(COLORS, JSON.stringify({ s: { a: [0.5, 0, 0, 1], b: [0, 0, 1, 1] } }));
+      signed.server.failPush = false;
+
+      return { ...signed, sentAt };
+    };
+
+    it('this device edited last: its colour replaces the other device colour whole', async () => {
+      const { pm, server, sentAt } = await editOffline();
+
+      server.kv.set(COLORS, { v: JSON.stringify({ s: { a: [0, 1, 0, 1], b: [0, 0, 0, 1], c: [1, 1, 0, 1] } }), t: sentAt + 500 });
+      await pm.syncAccountNow();
+
+      const expected = { s: { a: [0.5, 0, 0, 1], b: [0, 0, 1, 1], c: [1, 1, 0, 1] } };
+
+      expect(colours(pm.getItem(COLORS))).toEqual(expected);
+      expect(colours(server.kv.get(COLORS)?.v)).toEqual(expected);
+    });
+
+    it('the other device edited last: its colour stays whole; a colour only this device changed is kept', async () => {
+      const { pm, server } = await editOffline();
+
+      server.kv.set(COLORS, { v: JSON.stringify({ s: { a: [0, 1, 0, 1], b: [0, 0, 0, 1] } }), t: clock + 5000 });
+      await pm.syncAccountNow();
+
+      expect(colours(pm.getItem(COLORS))).toEqual({ s: { a: [0, 1, 0, 1], b: [0, 0, 1, 1] } });
+    });
+  });
+
   it('folds hook keys through their merge hook', async () => {
     registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
     const storage = new FakeStorage();

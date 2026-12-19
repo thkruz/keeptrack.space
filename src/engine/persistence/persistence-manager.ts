@@ -108,8 +108,8 @@ export class PersistenceManager {
   /** Account keys changed by another tab, applied together on the next task. */
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
-  /** Whether this page load told the user that an account setting could not be saved. */
-  private accountWriteFailedShown_ = false;
+  /** Whether this page load told the user that a setting could not be saved. */
+  private writeFailedShown_ = false;
   /** Whether the paused-move notice was shown in this page load. */
   private migrationPausedShown_ = false;
   /**
@@ -659,10 +659,16 @@ export class PersistenceManager {
 
     if (!result.ok) {
       errorManagerInstance.debug(`Failed to write to storage: ${key} (${'reason' in result ? result.reason : 'error'})`);
-      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE && 'reason' in result && result.reason === 'quota' && !this.accountWriteFailedShown_) {
-        // The edit is neither stored nor uploaded (the cache returns to the stored value): say so, once per page load
-        this.accountWriteFailedShown_ = true;
-        errorManagerInstance.warn(t7e('errorMsgs.Persistence.accountWriteFailed'));
+      if ('reason' in result && result.reason === 'quota' && !this.writeFailedShown_) {
+        /*
+         * Storage is full: the edit is not stored (the cache returns to the stored value) and, for an account key, not
+         * uploaded. Say so once per page load, for the guest as well. Storage the browser refuses outright stays silent:
+         * nothing can be stored then, and the user chose it.
+         */
+        this.writeFailedShown_ = true;
+        const isAccountEdit = isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE;
+
+        errorManagerInstance.warn(t7e(isAccountEdit ? 'errorMsgs.Persistence.accountWriteFailed' : 'errorMsgs.Persistence.writeFailed'));
       }
 
       return false;

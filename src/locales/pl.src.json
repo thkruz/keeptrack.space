@@ -165,6 +165,7 @@
     "Persistence": {
       "migrationPaused": "Części ustawień zapisanych w poprzedniej wersji nie udało się jeszcze przenieść do nowego formatu przechowywania. Pozostają na tym urządzeniu, a przeniesienie zostanie ponowione przy następnym uruchomieniu. Jeśli ten komunikat wróci, zwolnij miejsce w pamięci przeglądarki i przeładuj stronę.",
       "accountWriteFailed": "Nie udało się zapisać zmiany ustawień konta, ponieważ pamięć przeglądarki jest pełna. Zmiana nie jest zapisana na tym urządzeniu i nie została wysłana na Twoje konto. Zwolnij trochę miejsca w pamięci przeglądarki, a potem wprowadź zmianę ponownie.",
+      "writeFailed": "Nie udało się zapisać zmiany ustawień, ponieważ pamięć przeglądarki jest pełna. Zmiana nie jest zapisana na tym urządzeniu. Zwolnij trochę pamięci przeglądarki i wprowadź zmianę ponownie.",
       "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Niezgodność wersji: {saved} < {current}",
       "clearingStorage": "Czyszczenie pamięci lokalnej...",

@@ -1193,15 +1193,17 @@ describe('a write that storage refuses', () => {
     warn.mockRestore();
   });
 
-  it('says nothing to a guest whose write was refused', () => {
+  it('tells a guest once per load that a setting was not saved because storage is full', () => {
     const storage = new FakeStorage();
     const pm = tab(storage);
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
     storage.failSet = () => true;
     pm.saveItem(THEME, 'dark');
+    pm.saveItem(MAP, 'other');
+    pm.saveItem(DEVICE, '2');
 
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.map(([msg]) => msg)).toEqual([t7e('errorMsgs.Persistence.writeFailed')]);
     warn.mockRestore();
   });
 

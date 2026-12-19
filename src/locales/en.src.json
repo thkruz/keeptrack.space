@@ -165,6 +165,7 @@
     "Persistence": {
       "migrationPaused": "Some of your saved settings from the previous version could not move to the new storage layout yet. They stay on this device and the move is tried again at the next start. If this message comes back, free some browser storage, then reload.",
       "accountWriteFailed": "A change to your account settings could not be saved because browser storage is full. It is not stored on this device and was not sent to your account. Free some browser storage, then make the change again.",
+      "writeFailed": "A change to your settings could not be saved because browser storage is full. It is not stored on this device. Free some browser storage, then make the change again.",
       "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Version mismatch: {saved} < {current}",
       "clearingStorage": "Clearing local storage...",

@@ -1162,3 +1162,65 @@ describe('what a sign-in reports as changed (the restore notice)', () => {
     expect(await pm.attachAccountSyncProvider(server.provider(), { accountId: A })).toEqual([THEME]);
   });
 });
+
+describe('a paused v13 move', () => {
+  const MARKER = 'v2-keepTrack-migratingAccount';
+  /** A move that stopped part way for account A: the theme moved, the map did not. */
+  const paused = () => {
+    const storage = new FakeStorage();
+
+    storage.setItem(MARKER, A);
+    storage.setItem(profileMetaKey(A), JSON.stringify({ v: 1, complete: false, createdAt: 1, lastPullAt: 0, pruneDefaults: true }));
+    storage.setItem(profileEntryKey(A, THEME), JSON.stringify({ v: 'light', t: 50 }));
+    storage.setItem(MAP, 'a-map');
+    storage.setItem(DEVICE, 'high');
+
+    return storage;
+  };
+
+  it('keeps an edit the user made to a moved key while paused when the move resumes', async () => {
+    const storage = paused();
+
+    // The paused app runs on the flat keys: the user sets the theme again
+    storage.setItem(THEME, 'edited');
+    storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 2_000_000 }));
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    const pm = tab(storage);
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('edited');
+    expect(storage.getItem(THEME)).toBeNull();
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+    expect(server.kv.get(THEME)?.v).toBe('edited');
+  });
+
+  it('Clear Local Data finishes the move first, so the account keeps its data', () => {
+    const storage = paused();
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+
+    expect(storage.getItem(MARKER)).toBe(A);
+    storage.quota = null;
+    pm.clear();
+
+    expect(entryOf(storage, A, MAP)?.v).toBe('a-map');
+    expect(storage.getItem(MAP)).toBeNull();
+    expect(storage.getItem(DEVICE)).toBeNull();
+  });
+
+  it('Clear Local Data that still cannot finish the move leaves the data the move owns', () => {
+    const storage = paused();
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+
+    pm.clear();
+
+    expect(storage.getItem(MAP)).toBe('a-map');
+    expect(storage.getItem(MARKER)).toBe(A);
+    expect(storage.getItem(DEVICE)).toBeNull();
+  });
+});

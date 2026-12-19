@@ -918,26 +918,67 @@ describe('v13 migration', () => {
     expect(store.readValue(THEME, 'u1')).toBe('dark');
   });
 
-  it('two tabs opened at once: the tab that finds the other tab moving skips the move and adopts nothing; the move runs once', () => {
-    const storage = new FakeStorage();
+  it('two tabs opened at once: whichever storage step the second tab runs between, the move ends with the same data', () => {
+    const seed = () => {
+      const storage = new FakeStorage();
 
-    storage.data.set(THEME, 'dark');
-    storage.data.set(SEARCHES, '[{"name":"acct"}]');
-    storage.data.set(ANON, '[{"name":"guest"}]');
-    storage.data.set('v2-keepTrack-migrationLease', 'other|6000');
-    const late = makeStore(storage);
+      storage.data.set(THEME, 'dark');
+      storage.data.set(SEARCHES, '[{"name":"acct"}]');
+      storage.data.set(ANON, '[{"name":"guest"}]');
 
-    expect(late.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
-    expect(late.isMigrationUnfinished()).toBe(true);
-    expect(storage.data.get(THEME)).toBe('dark');
-    expect(storage.data.get(ANON)).toBe('[{"name":"guest"}]');
-    // The holder finishes (its lease gone), then the second tab's later boot finds nothing left to move
-    storage.data.delete('v2-keepTrack-migrationLease');
-    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
-    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
-    expect(storage.data.get(SEARCHES)).toBe('[{"name":"guest"}]');
-    expect(makeStore(storage).readValue(SEARCHES, 'u1')).toBe('[{"name":"acct"}]');
-    expect(storage.data.has('v2-keepTrack-migrationLease')).toBe(false);
+      return storage;
+    };
+    // Count the first tab's storage steps (reads and writes) when it runs alone
+    const alone = seed();
+    let steps = 0;
+    const countGet = alone.getItem.bind(alone);
+    const countSet = alone.setItem.bind(alone);
+
+    alone.getItem = (k) => {
+      steps++;
+
+      return countGet(k);
+    };
+    alone.setItem = (k, v) => {
+      steps++;
+      countSet(k, v);
+    };
+    makeStore(alone).migrateFromV13({ sessionUserId: 'u1' });
+    expect(steps).toBeGreaterThan(10);
+
+    for (let at = 1; at <= steps; at++) {
+      const first = seed();
+      const second = first.fork();
+      let n = 0;
+      const hook = () => {
+        if (++n === at) {
+          // The other tab runs its whole boot between two of this tab's storage steps (the check-then-set race included)
+          makeStore(second).migrateFromV13({ sessionUserId: 'u1' });
+        }
+      };
+      const get = first.getItem.bind(first);
+      const set = first.setItem.bind(first);
+
+      first.getItem = (k) => {
+        hook();
+
+        return get(k);
+      };
+      first.setItem = (k, v) => {
+        hook();
+        set(k, v);
+      };
+      makeStore(first).migrateFromV13({ sessionUserId: 'u1' });
+      // Whatever either tab skipped, the next boot finishes
+      makeStore(second).migrateFromV13({ sessionUserId: 'u1' });
+      const after = makeStore(second);
+
+      expect([at, after.readValue(THEME, 'u1')]).toEqual([at, 'dark']);
+      expect([at, after.readValue(SEARCHES, 'u1')]).toEqual([at, '[{"name":"acct"}]']);
+      expect([at, first.data.get(SEARCHES)]).toEqual([at, '[{"name":"guest"}]']);
+      expect([at, first.data.has(THEME), first.data.has(ANON)]).toEqual([at, false, false]);
+      expect([at, after.isMigrationUnfinished(), first.data.has('v2-keepTrack-migrationLease')]).toEqual([at, false, false]);
+    }
   });
 
   it('a lease left by a tab that closed mid-move expires, and the next boot finishes the move', () => {

@@ -4568,6 +4568,7 @@
 @keeptrack/plugin-api/storage PersistenceManagerView.getItem :: (key: string) => string | null
 @keeptrack/plugin-api/storage PersistenceManagerView.getSyncTimestamp :: (key: StorageKey) => number
 @keeptrack/plugin-api/storage PersistenceManagerView.hasAccountSyncProvider :: () => boolean
+@keeptrack/plugin-api/storage PersistenceManagerView.readStoredItem :: (key: string) => string | null
 @keeptrack/plugin-api/storage PersistenceManagerView.removeItem :: (key: string) => void
 @keeptrack/plugin-api/storage PersistenceManagerView.saveItem :: (key: string, value: string) => void
 @keeptrack/plugin-api/storage PersistenceManagerView.storage :: readonly Storage

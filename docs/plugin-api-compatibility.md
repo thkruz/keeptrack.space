@@ -103,6 +103,10 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - `PersistenceManager.storage` is deprecated. It still returns the browser's local storage, which holds the guest's values
   under their plain names; a signed-in device keeps the account's values under other names, so reading a synced key
   through it returns the wrong value. Read and write through `getItem`, `saveItem` and `removeItem`.
+- `PersistenceManager.readStoredItem(key)` is new: it returns the value storage holds for a key in the profile shown, read
+  past the in-memory copy. A write that storage refuses (full or disabled) is logged and not kept in memory either, so
+  `getItem` never returns a value that is not stored; a plugin that removes another copy of some data after a save reads
+  the saved value back with `readStoredItem` first.
 - `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
   The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
   "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every

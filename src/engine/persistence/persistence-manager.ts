@@ -243,6 +243,19 @@ export class PersistenceManager {
     return this.cache_.get(key as StorageKey) ?? null;
   }
 
+  /**
+   * The value storage itself holds for a key in the applied profile, read past the cache. A caller that must not act on a
+   * write unless it is stored (removing the only other copy of some data) reads this back after saveItem.
+   */
+  readStoredItem(key: string): string | null {
+    if (this.isBlocked_(key)) {
+      return null;
+    }
+    PersistenceManager.verifyKey_(key);
+
+    return this.store_.readValue(key);
+  }
+
   checkIfEnabled(key: string, fallback: boolean | undefined): boolean | undefined {
     PersistenceManager.verifyKey_(key);
 
@@ -289,7 +302,10 @@ export class PersistenceManager {
     }
 
     this.cache_.set(storageKey, value);
-    this.writeThrough_(storageKey, value);
+    if (!this.writeThrough_(storageKey, value)) {
+      // A write storage refused (full, disabled) must not stay in the cache: readers would act on a value that is not stored
+      this.syncCacheFromStore_(storageKey);
+    }
   }
 
   removeItem(key: string): void {
@@ -305,7 +321,20 @@ export class PersistenceManager {
 
     this.cache_.delete(storageKey);
     // Removals of account keys keep a stamp: a local tombstone, so a deletion here can win against an older value elsewhere
-    this.writeThrough_(storageKey, null);
+    if (!this.writeThrough_(storageKey, null)) {
+      this.syncCacheFromStore_(storageKey);
+    }
+  }
+
+  /** Make the cache hold what storage holds for one key of the applied profile. */
+  private syncCacheFromStore_(key: StorageKey): void {
+    const stored = this.store_.readValue(key);
+
+    if (stored === null) {
+      this.cache_.delete(key);
+    } else {
+      this.cache_.set(key, stored);
+    }
   }
 
   /**
@@ -606,7 +635,8 @@ export class PersistenceManager {
     return changed;
   }
 
-  private writeThrough_(key: StorageKey, value: string | null): void {
+  /** Write one value to the applied profile; false when storage refused it. */
+  private writeThrough_(key: StorageKey, value: string | null): boolean {
     const result = this.store_.writeValue(key, value);
 
     if (!result.ok) {
@@ -617,11 +647,13 @@ export class PersistenceManager {
         }
       }
 
-      return;
+      return false;
     }
     if (isAccountKey(key) && this.accountReady_ && this.store_.getAppliedProfile() === this.accountId_) {
       this.scheduleAccountFlush_();
     }
+
+    return true;
   }
 
   private onProfileChange_(change: ProfileChange): void {

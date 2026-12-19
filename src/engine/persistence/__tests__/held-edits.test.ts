@@ -35,6 +35,13 @@ describe('mergeUnrelatedEdit (a collection made on nothing, carried onto the ser
     expect(listsOf(mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: [] }]), onto))).toEqual(listsOf(onto));
   });
 
+  it('drops a list of the same name whose entries the account list all holds already', () => {
+    const onto = collection([{ name: 'Default', sccNums: ['1', '2', '3'] }]);
+
+    expect(listsOf(mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: ['3', '1'] }]), onto))).toEqual(listsOf(onto));
+    expect(listsOf(mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: ['1', '4'] }]), onto)).map((list) => list.name)).toEqual(['Default', 'Default (2)']);
+  });
+
   it('adds lists the server lacks and keeps the server scalars', () => {
     const merged = mergeUnrelatedEdit(LISTS, JSON.stringify({ version: '1.3', lists: [{ name: 'Mine', sccNums: ['5'] }] }), server);
 

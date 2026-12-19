@@ -255,6 +255,25 @@ const canonical_ = (value: Json_): Json_ => {
 
 const sameContents_ = (a: Json_, b: Json_): boolean => same_(canonical_(a), canonical_(b));
 
+/** True when `item` adds nothing to `held`: each of its lists is a subset of `held`'s and every other field matches. */
+const isHeldBy_ = (item: Json_, held: Json_): boolean => {
+  if (!isObject_(item) || !isObject_(held)) {
+    return sameContents_(item, held);
+  }
+
+  return Object.entries(item).every(([field, value]) => {
+    const other = held[field];
+
+    if (Array.isArray(value) && Array.isArray(other)) {
+      const heldItems = new Set(other.map((entry) => JSON.stringify(canonical_(entry))));
+
+      return value.every((entry) => heldItems.has(JSON.stringify(canonical_(entry))));
+    }
+
+    return sameContents_(value, other);
+  });
+};
+
 /** A name no item of `items` carries: `name (2)`, `name (3)`, ... in the user's language. */
 const freeName_ = (name: string, items: Json_[]): string => {
   const taken = new Set(items.map((item) => (isObject_(item) && typeof item.name === 'string' ? item.name : null)));
@@ -278,8 +297,8 @@ const mergeUnrelated_ = (edited: Json_, target: Json_): Json_ => {
 
       if (index < 0) {
         result.push(item);
-      } else if (!sameContents_(result[index], item) && !same_(skeleton_(item), item) && isObject_(item) && id.startsWith('name:') && typeof item.name === 'string') {
-        // Same name, other contents: the server's item stays, the device's is kept beside it under a free name
+      } else if (!isHeldBy_(item, result[index]) && isObject_(item) && id.startsWith('name:') && typeof item.name === 'string') {
+        // Same name, contents the server's item lacks: the server's item stays, the device's is kept beside it under a free name
         result.push({ ...item, name: freeName_(item.name, result) });
       }
     }
@@ -344,8 +363,8 @@ const mergeNewer_ = (edited: Json_, target: Json_, levels: number): Json_ => {
  * Carry a collection value made on nothing (no base: a list converted from v13 storage at start-up, or one written
  * before the device ever held the key) onto `onto`, the server's value. Its time says nothing about the server's items,
  * which the device never saw. For named lists (NAMED_LIST_KEYS_, converted from v13 at start-up) it never replaces one: an
- * item with the id of a server item is dropped when its contents match or it holds nothing, and an item named like a
- * server item with other contents is kept beside it under a free name. For every other collection key the edit is newer
+ * item with the id of a server item is dropped when that item already holds every entry of it, and an item named like a
+^ * server item with entries it lacks is kept beside it under a free name. For every other collection key the edit is newer
  * than the server's value (the callers only use it then), so each of its items or entries replaces the server's of the
  * same id or key whole and the server's others are kept: never a mixed value. Items the server lacks are added. Scalar
  * keys, and values that do not parse, behave as {@link rebaseEdit}.

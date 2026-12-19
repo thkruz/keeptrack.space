@@ -908,7 +908,11 @@ export class PersistenceManager {
     }
   }
 
-  /** The merge's uploads still owed to `accountId` (removed: the caller sends them). */
+  /**
+   * The merge's uploads still owed to `accountId` (removed: the caller sends them). They may have waited a long time for
+   * leadership, so a key whose stored entry is no longer the snapshot (a newer pull or edit replaced it) is dropped: the
+   * stored entry is the one that counts, and a dirty one goes up with the dirty batch anyway.
+   */
   private takePendingMerged_(accountId: string): Map<StorageKey, AccountKvEntry> | undefined {
     const pending = this.pendingMerged_;
 
@@ -916,8 +920,17 @@ export class PersistenceManager {
       return undefined;
     }
     this.pendingMerged_ = null;
+    const current = new Map<StorageKey, AccountKvEntry>();
 
-    return pending.entries;
+    for (const [key, held] of pending.entries) {
+      const stored = this.store_.readEntry(key, accountId);
+
+      if (stored?.v === held.v && stored.t === held.t) {
+        current.set(key, held);
+      }
+    }
+
+    return current;
   }
 
   /** Put back merge uploads whose push failed, so the retry sends them (unless a newer merge replaced them). */

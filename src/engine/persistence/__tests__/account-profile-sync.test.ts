@@ -692,6 +692,31 @@ describe('two tabs', () => {
     expect(new Set(server.pushers)).toEqual(new Set(['tab1']));
   });
 
+  it('a held merge upload whose value was replaced meanwhile (a newer pull) is dropped, never sent stale', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    tick();
+    pm.saveItem(THEME, 'newer');
+    await settle(3000);
+    expect(server.kv.get(THEME)?.v).toBe('newer');
+    // A merge snapshot held while another tab led, from before THEME changed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (pm as any).pendingMerged_ = { accountId: A, entries: new Map([[THEME, { v: 'stale', t: 1 }]]) };
+    const before = server.pushes.length;
+
+    tick();
+    pm.saveItem(WATCH, '["w"]');
+    await settle(3000);
+
+    const sent = server.pushes.slice(before);
+
+    expect(sent.some((batch) => batch.has(WATCH))).toBe(true);
+    expect(sent.some((batch) => batch.get(THEME)?.v === 'stale')).toBe(false);
+  });
+
   it('without Web Locks every tab uploads its own edits', async () => {
     const storage1 = new FakeStorage();
     const pm1 = tab(storage1);

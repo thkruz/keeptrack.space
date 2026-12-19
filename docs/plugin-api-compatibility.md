@@ -89,7 +89,8 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   any local value, so set it only for values that cannot tell a chosen setting from a default.
 - `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
   expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
-  that changed. Plugins that already re-read their keys on this event need no change. The persistence manager raises
+  that changed. A plugin that re-reads a key on this event still sees the new value, but it must move to an applier
+  (below) to restore the default when the profile now shown never stored the key. The persistence manager raises
   the event itself, in the same task that swaps the values, for every profile switch, account sync and change made in
   another tab. Saves of synced keys made by listeners while the event runs are ignored (the stored value is already
   the truth), and saving a key's default where nothing is stored writes nothing, so a default is never uploaded as a
@@ -98,7 +99,7 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - Synced keys are stored per profile: the guest keeps the plain key names, each signed-in account keeps its own copy
   under an account prefix, and `localStorage` must not be read directly for a synced key. `StorageKey.SYNC_ACCOUNT_IDS`
   is removed (the profile store replaces it), and `PersistenceManager.validateStorage()` no longer wipes storage on a
-  version change; it is kept as a no-op.
+  version change; it is kept as a no-op and marked deprecated.
 - `PersistenceManager.storage` is deprecated. It still returns the browser's local storage, which holds the guest's values
   under their plain names; a signed-in device keeps the account's values under other names, so reading a synced key
   through it returns the wrong value. Read and write through `getItem`, `saveItem` and `removeItem`.
@@ -106,7 +107,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
   "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every
   profile switch and every account sync that changes the key, and never for device-scoped keys. A function returned
-  from an applier runs once after the whole batch (for example one menu re-render). Plugins that listened to
+  from an applier runs once after the whole batch (for example one menu re-render). The optional third argument `part`
+  names an extra applier for the same key (another plugin's side effect, such as a redraw); the main applier is the
+  one registered without `part`, it runs first, and registering the same key and `part` again replaces the earlier one. Plugins that listened to
   `remoteSettingsApplied` and read the key themselves must move to an applier, because a listener cannot tell "restore
   the default" from "nothing changed". Also added: `getAccountSettingKeys()` and an optional `raw` argument on
   `reloadPersistedSetting(key, raw)` (`null` restores the default), and `refreshDisplayTimeZone()` on `/catalog`

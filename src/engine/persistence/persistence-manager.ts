@@ -328,7 +328,10 @@ export class PersistenceManager {
     return !!getSettingsManager_()?.isBlockPersistence && !PersistenceManager.BLOCK_EXEMPT_KEYS_.includes(key);
   }
 
-  /** Kept for the plugin API signature. Stored data is never wiped on a version change: profiles must survive upgrades. */
+  /**
+   * Kept for the plugin API signature. Stored data is never wiped on a version change: profiles must survive upgrades.
+   * @deprecated Does nothing since v14; remove the call. Goes in v15.
+   */
   validateStorage(): void {
     // Intentionally empty.
   }

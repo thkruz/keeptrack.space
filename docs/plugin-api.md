@@ -606,6 +606,7 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - `PersistenceManager.storage`: use `getItem`, `saveItem` and `removeItem`; a synced key read through the getter returns the guest's value.
+- `PersistenceManager.validateStorage()`: remove the call; it does nothing since v14.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## Events plugins emit, payloads and host globals

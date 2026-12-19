@@ -892,7 +892,8 @@ export class PersistenceManager {
       } else if (seed && !isAccountKeyDefault(key, seed.v)) {
         entry = { v: seed.v, t: 0 };
       } else if (guestChoice) {
-        entry = { v: guestChoice.v, t: Math.max(guestChoice.t, 1) };
+        // Stamped after a null value the server holds, so a device still holding that null value takes the seed
+        entry = { v: guestChoice.v, t: Math.max(guestChoice.t, (kv?.t ?? 0) + 1, 1) };
       }
       if (entry) {
         entries[key] = entry;

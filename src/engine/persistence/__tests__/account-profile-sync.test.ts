@@ -724,6 +724,47 @@ describe('uploads', () => {
 
         expect(server.kv.get(THEME)?.v).toBe('light');
       });
+
+      it('an owed build seeds exactly once: a later build after a deletion seeds nothing', async () => {
+        const server = new FakeServer();
+        const storage = new FakeStorage();
+        const laptop = tab(storage);
+
+        laptop.saveItem(THEME, 'light');
+        tick();
+        storage.failSet = (key) => key === profileEntryKey(A, THEME);
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        storage.failSet = null;
+        await signOutAndIn(laptop, server);
+        expect(server.kv.get(THEME)?.v).toBe('light');
+
+        tick();
+        laptop.removeItem(THEME);
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+      });
+
+      it('an owed seed stays owed when the built record could not be written', async () => {
+        const server = new FakeServer();
+        const storage = new FakeStorage();
+        const laptop = tab(storage);
+
+        laptop.saveItem(THEME, 'light');
+        tick();
+        storage.failSet = (key) => key === profileEntryKey(A, THEME);
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        expect(storage.getItem('v2-keepTrack-seedOwedProfiles')).toContain(A);
+        storage.failSet = (key) => key === 'v2-keepTrack-builtProfiles';
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v).toBe('light');
+        expect(storage.getItem('v2-keepTrack-seedOwedProfiles') ?? '').toContain(A);
+      });
     });
   });
 

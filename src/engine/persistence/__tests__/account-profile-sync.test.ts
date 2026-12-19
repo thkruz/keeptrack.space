@@ -8,6 +8,7 @@ import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } fr
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
 import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
+import { applyV13AuthSeed, V13_AUTH_STATES, type V13AuthState, v13AuthSeed } from '@test/fixtures/v13-auth-states';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -875,11 +876,79 @@ describe('the one-time move of v13 storage', () => {
     expect(storage.getItem(THEME)).toBeNull();
   });
 
-  it('treats an explicit logout as signed out', () => {
-    const storage = v13(true);
+  describe('each auth state v13.17.0 can leave', () => {
+    const boot = (state: V13AuthState) => {
+      const storage = v13(false);
+      const session = new FakeStorage();
+      const seed = v13AuthSeed(state, A, clock);
+      const cookieJar = applyV13AuthSeed(seed, storage, session);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, sessionStorage: session, cookieJar });
+
+      return { storage, session, seed, pm };
+    };
+
+    it.each(V13_AUTH_STATES)('%s: the data goes to the account the device is signed in as, or stays the guest', (state) => {
+      const { storage, seed, pm } = boot(state);
+
+      expect(pm.getAppliedProfile()).toBe(seed.signedInAs ?? '');
+      expect(pm.getItem(THEME)).toBe('light');
+      if (seed.signedInAs === null) {
+        expect(storage.getItem(THEME)).toBe('light');
+        expect(storage.accountKeys(A)).toEqual([]);
+      } else {
+        expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+        expect(storage.getItem(THEME)).toBeNull();
+      }
+    });
+
+    it('signed in after an earlier sign-out: the newer local value survives the first sync and is uploaded', async () => {
+      const { pm } = boot('signedInAfterSignOut');
+      const server = new FakeServer();
+
+      server.kv.set(THEME, { v: 'dark', t: 10 });
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+      expect(pm.getItem(THEME)).toBe('light');
+      expect(server.kv.get(THEME)?.v).toBe('light');
+    });
+
+    it('signed in after an earlier sign-out: a second account signing in later inherits and uploads none of it', async () => {
+      const { storage, pm } = boot('signedInAfterSignOut');
+
+      await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+      await pm.endAccountSession({ flushPending: true });
+      storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+      expect(pm.getItem(THEME)).toBeNull();
+      const server = new FakeServer();
+
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+
+      expect(pm.getItem(THEME)).not.toBe('light');
+      expect(entryOf(storage, B, THEME)).toBeNull();
+      expect(server.pushedKeys()).not.toContain(THEME);
+    });
+
+    it('signed in after an earlier sign-out: a failed first download keeps the account data on the device', async () => {
+      const { storage, pm } = boot('signedInAfterSignOut');
+      const server = new FakeServer();
+
+      server.failPull = true;
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A }).catch(() => undefined);
+      const again = tab(storage);
+
+      expect(again.getAppliedProfile()).toBe(A);
+      expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+      expect(storage.getItem(THEME)).toBeNull();
+    });
+  });
+
+  it('a session copy that only this tab still holds after an explicit sign-out counts as signed out', () => {
+    const storage = v13(false);
+    const session = new FakeStorage();
 
     storage.setItem('kt-auth-explicit-logout', '1');
-    const pm = tab(storage);
+    session.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, sessionStorage: session, cookieJar: null });
 
     expect(pm.getAppliedProfile()).toBe('');
     expect(pm.getItem(THEME)).toBe('light');

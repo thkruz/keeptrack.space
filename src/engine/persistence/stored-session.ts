@@ -48,13 +48,28 @@ const cookieValue_ = (jar: { cookie: string } | null | undefined): string | null
 };
 
 /**
- * The user id of the stored session, or null when none is stored or the user logged out explicitly. The cookie mirror
- * is the last source: a device whose local storage was purged still holds its session there.
+ * The user id of the stored session, or null when none is stored.
+ *
+ * The session in localStorage is the one every tab shares and the one the auth client restores: when present the device
+ * is signed in, whatever the explicit-logout flag says. v13.17.0 never cleared that flag at a later sign-in, so a signed-in
+ * v13 device can hold both. The flag only stops a secondary copy from counting: the copy sessionStorage keeps for one tab,
+ * and the cookie mirror, which a device whose local storage was purged still holds. Where localStorage cannot be used at
+ * all, sessionStorage is the primary copy.
  */
 export const readStoredSessionUserId = (storage: StorageLike | null, session: StorageLike | null = null, cookieJar: { cookie: string } | null = null): string | null => {
+  const local = userIdOf_(safeGet_(storage, SESSION_TOKEN_KEY_));
+
+  if (local !== null) {
+    return local;
+  }
+  const tabCopy = userIdOf_(safeGet_(session, SESSION_TOKEN_KEY_));
+
+  if (storage === null && tabCopy !== null) {
+    return tabCopy;
+  }
   if (safeGet_(storage, EXPLICIT_LOGOUT_KEY_) !== null || safeGet_(session, EXPLICIT_LOGOUT_KEY_) !== null) {
     return null;
   }
 
-  return userIdOf_(safeGet_(storage, SESSION_TOKEN_KEY_)) ?? userIdOf_(safeGet_(session, SESSION_TOKEN_KEY_)) ?? userIdOf_(cookieValue_(cookieJar));
+  return tabCopy ?? userIdOf_(cookieValue_(cookieJar));
 };

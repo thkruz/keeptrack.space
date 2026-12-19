@@ -4,7 +4,7 @@ import { t7e } from '../locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import { getRecordedAccountKeyDefaults, isAccountKeyDefault as isRecordedDefault } from './account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
-import { isCollectionKey, rebaseEdit } from './held-edits';
+import { isCollectionKey, mergeUnrelatedEdit, rebaseEdit } from './held-edits';
 import {
   GUEST_PROFILE,
   isValidProfileId,
@@ -860,6 +860,10 @@ export class PersistenceManager {
 
   /** An unsent edit against the server's entry: newest wins; a collection edit loses only its untouched items. */
   private resolveAgainstRemote_(key: StorageKey, local: ProfileEntry, kv: AccountKvEntry | undefined): ProfileSeedEntry {
+    if (kv && local.t > kv.t && isCollectionKey(key) && local.b === null) {
+      // Made on nothing: its time says nothing about the server's items, so it never replaces one
+      return { v: mergeUnrelatedEdit(key, local.v, kv.v), t: local.t };
+    }
     if (!kv || local.t > kv.t) {
       return { v: local.v, t: local.t };
     }
@@ -962,10 +966,11 @@ export class PersistenceManager {
   /**
    * A newer unsent list edit made on a value older than the server's (or on nothing, as a list converted from v13
    * storage at start-up before the first download): only its additions, removals and item changes move onto the
-   * server's value, so the server's items the device never saw are kept instead of being replaced.
+   * server's value, so the server's items the device never saw are kept instead of being replaced. An edit made on
+   * nothing never replaces a server item at all (see {@link mergeUnrelatedEdit}).
    */
   private rebaseOntoUnseen_(key: StorageKey, local: ProfileEntry, pulled: AccountKvEntry, accountId: string, toPush: Map<StorageKey, AccountKvEntry>): void {
-    const rebased = rebaseEdit(key, local.b ?? null, local.v, pulled.v);
+    const rebased = local.b === null ? mergeUnrelatedEdit(key, local.v, pulled.v) : rebaseEdit(key, local.b ?? null, local.v, pulled.v);
 
     if (rebased === pulled.v || PersistenceManager.sameJson_(rebased, pulled.v)) {
       this.store_.putEntry(key, { v: pulled.v, t: pulled.t }, accountId, local, pulled.t);

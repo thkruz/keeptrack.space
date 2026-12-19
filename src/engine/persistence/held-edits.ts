@@ -198,3 +198,89 @@ export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | 
  */
 export const rebaseEdit = (key: StorageKey, base: string | null, edited: string | null, onto: string | null): string | null =>
   applyHeldEdit(key, { baseV: base, baseT: 0, v: edited, t: 0 }, onto);
+
+/** A JSON value with object keys sorted and lists of plain values sorted, so contents compare apart from order. */
+const canonical_ = (value: Json_): Json_ => {
+  if (Array.isArray(value)) {
+    const items = value.map(canonical_);
+
+    return items.every((item) => !isContainer_(item)) ? [...items].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : items;
+  }
+  if (isObject_(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, canonical_(value[k])])
+    );
+  }
+
+  return value;
+};
+
+const sameContents_ = (a: Json_, b: Json_): boolean => same_(canonical_(a), canonical_(b));
+
+/** A name no item of `items` carries: `name (2)`, `name (3)`, ... */
+const freeName_ = (name: string, items: Json_[]): string => {
+  const taken = new Set(items.map((item) => (isObject_(item) && typeof item.name === 'string' ? item.name : null)));
+
+  for (let n = 2; ; n++) {
+    const candidate = `${name} (${n})`;
+
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+};
+
+const mergeUnrelated_ = (edited: Json_, target: Json_): Json_ => {
+  if (Array.isArray(edited) && Array.isArray(target)) {
+    const result = [...target];
+
+    for (const item of edited) {
+      const id = itemId_(item);
+      const index = result.findIndex((existing) => itemId_(existing) === id);
+
+      if (index < 0) {
+        result.push(item);
+      } else if (!sameContents_(result[index], item) && !same_(skeleton_(item), item) && isObject_(item) && id.startsWith('name:') && typeof item.name === 'string') {
+        // Same name, other contents: the server's item stays, the device's is kept beside it under a free name
+        result.push({ ...item, name: freeName_(item.name, result) });
+      }
+    }
+
+    return result;
+  }
+  if (isObject_(edited) && isObject_(target)) {
+    const result: { [key: string]: Json_ } = { ...target };
+
+    for (const [key, value] of Object.entries(edited)) {
+      if (!(key in result)) {
+        result[key] = value;
+      } else if (isContainer_(value) && isContainer_(result[key])) {
+        result[key] = mergeUnrelated_(value, result[key]);
+      }
+    }
+
+    return result;
+  }
+
+  return target;
+};
+
+/**
+ * Carry a collection value made on nothing (no base: a list converted from v13 storage at start-up, or one written
+ * before the device ever held the key) onto `onto`, the server's value. Its time says nothing about the server's items,
+ * which the device never saw, so it never replaces one: an item with the id of a server item is dropped when its
+ * contents match or it holds nothing, and an item named like a server item with other contents is kept beside it under
+ * a free name. Items the server lacks are added. Scalar keys, and values that do not parse, behave as {@link rebaseEdit}.
+ */
+export const mergeUnrelatedEdit = (key: StorageKey, edited: string | null, onto: string | null): string | null => {
+  const editedValue = parse_(edited);
+  const ontoValue = parse_(onto);
+
+  if (!isCollectionKey(key) || !isContainer_(editedValue) || !isContainer_(ontoValue)) {
+    return rebaseEdit(key, null, edited, onto);
+  }
+
+  return JSON.stringify(mergeUnrelated_(editedValue, ontoValue));
+};

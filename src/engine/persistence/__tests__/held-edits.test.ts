@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { mergeUnrelatedEdit } from '../held-edits';
+import { StorageKey } from '../storage-key';
+
+const LISTS = StorageKey.SATELLITE_LISTS;
+const collection = (lists: { name: string; sccNums: string[] }[]) => JSON.stringify({ version: '1.4', lists });
+const listsOf = (raw: string | null) => (JSON.parse(raw ?? '{"lists":[]}') as { lists: { name: string; sccNums: string[] }[] }).lists;
+
+describe('mergeUnrelatedEdit (a collection made on nothing, carried onto the server value)', () => {
+  const server = collection([
+    { name: 'Default', sccNums: ['58435'] },
+    { name: 'Other', sccNums: ['39084'] },
+  ]);
+
+  it('never replaces a server list of the same name; other contents are kept under a free name', () => {
+    const merged = mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: ['25544'] }]), server);
+
+    expect(listsOf(merged)).toEqual([...listsOf(server), { name: 'Default (2)', sccNums: ['25544'] }]);
+  });
+
+  it('picks the next free name when the first is taken', () => {
+    const onto = collection([
+      { name: 'Default', sccNums: ['1'] },
+      { name: 'Default (2)', sccNums: ['2'] },
+    ]);
+    const merged = mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: ['3'] }]), onto);
+
+    expect(listsOf(merged).map((list) => list.name)).toEqual(['Default', 'Default (2)', 'Default (3)']);
+  });
+
+  it('drops a duplicate (same entries in any order) and an empty list of the same name', () => {
+    const onto = collection([{ name: 'Default', sccNums: ['1', '2'] }]);
+
+    expect(listsOf(mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: ['2', '1'] }]), onto))).toEqual(listsOf(onto));
+    expect(listsOf(mergeUnrelatedEdit(LISTS, collection([{ name: 'Default', sccNums: [] }]), onto))).toEqual(listsOf(onto));
+  });
+
+  it('adds lists the server lacks and keeps the server scalars', () => {
+    const merged = mergeUnrelatedEdit(LISTS, JSON.stringify({ version: '1.3', lists: [{ name: 'Mine', sccNums: ['5'] }] }), server);
+
+    expect(JSON.parse(merged ?? '{}').version).toBe('1.4');
+    expect(listsOf(merged).map((list) => list.name)).toEqual(['Default', 'Other', 'Mine']);
+  });
+
+  it('a scalar key or a value that does not parse: the edit wins as before', () => {
+    expect(mergeUnrelatedEdit(StorageKey.COLOR_SCHEME, 'a', 'b')).toBe('a');
+    expect(mergeUnrelatedEdit(LISTS, 'not json', server)).toBe('not json');
+  });
+});

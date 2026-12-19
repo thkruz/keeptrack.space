@@ -108,8 +108,17 @@ export class PersistenceManager {
   /** Account keys changed by another tab, applied together on the next task. */
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
-  private readonly accountWriteFailed_ = new Set<(key: StorageKey) => void>();
+  /** Whether this page load told the user that an account setting could not be saved. */
+  private accountWriteFailedShown_ = false;
   /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
+  /** Whether the paused-move notice was shown in this page load. */
+  private migrationPausedShown_ = false;
+  /**
+   * The keys whose value changed in this tab when another tab moved the device to an account, kept until this tab's own
+   * pull of that account reports them. Which tab commits a sign-in first is a race; each tab still reports what changed
+   * on its own screen, and the session decides which tab tells the user.
+   */
+  private followedSwitch_: { profile: string; keys: StorageKey[] } | null = null;
   private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
@@ -409,15 +418,6 @@ export class PersistenceManager {
     return this.isSwitching_;
   }
 
-  /** Called when an account-profile write fails (quota); the value stays in memory only. Returns the unsubscribe function. */
-  onAccountWriteFailed(listener: (key: StorageKey) => void): () => void {
-    this.accountWriteFailed_.add(listener);
-
-    return () => {
-      this.accountWriteFailed_.delete(listener);
-    };
-  }
-
   // ---------------------------------------------------------------------------
   // Account sync (per-key newest-wins against a cloud kv store)
   // ---------------------------------------------------------------------------
@@ -659,10 +659,10 @@ export class PersistenceManager {
 
     if (!result.ok) {
       errorManagerInstance.debug(`Failed to write to storage: ${key} (${'reason' in result ? result.reason : 'error'})`);
-      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE) {
-        for (const listener of [...this.accountWriteFailed_]) {
-          listener(key);
-        }
+      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE && 'reason' in result && result.reason === 'quota' && !this.accountWriteFailedShown_) {
+        // The edit is neither stored nor uploaded (the cache returns to the stored value): say so, once per page load
+        this.accountWriteFailedShown_ = true;
+        errorManagerInstance.warn(t7e('errorMsgs.Persistence.accountWriteFailed'));
       }
 
       return false;
@@ -676,13 +676,19 @@ export class PersistenceManager {
 
   private onProfileChange_(change: ProfileChange): void {
     switch (change.kind) {
-      case 'pointer':
+      case 'pointer': {
         if (this.accountProvider_ && this.accountId_ === change.previous) {
           // Another tab moved the device off this account: stop uploading for it; its unsent entries stay in its namespace
           this.detachAccountSyncProvider({ flushPending: false }).catch(() => undefined);
         }
-        this.applyLive_(ACCOUNT_STORAGE_KEYS, true);
+        const effective: StorageKey[] = [];
+
+        this.applyLive_(ACCOUNT_STORAGE_KEYS, true, effective);
+        const applied = this.store_.getAppliedProfile();
+
+        this.followedSwitch_ = applied === GUEST_PROFILE ? null : { profile: applied, keys: effective };
         break;
+      }
       case 'cleared':
         this.hydrate_();
         this.applyLive_(ACCOUNT_STORAGE_KEYS, true);
@@ -733,6 +739,15 @@ export class PersistenceManager {
   // Merge
   // ---------------------------------------------------------------------------
 
+  /** Tell the user once per page load that the v13 move is paused; the sync retries that follow stay silent. */
+  private warnMigrationPaused_(): void {
+    if (this.migrationPausedShown_) {
+      return;
+    }
+    this.migrationPausedShown_ = true;
+    errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+  }
+
   /** Commit a pull into the account's profile (create or merge), point at it and apply it live. Runs under the profile lock. */
   private commitPull_(accountId: string, remote: Map<StorageKey, AccountKvEntry>): { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry> } {
     const pointer = this.store_.getPointer();
@@ -748,14 +763,17 @@ export class PersistenceManager {
       /*
        * No pointer and no marker: the boot's move did not even start, so the flat data's owner is the account signed in at
        * boot (or the guest when none was). Building a profile and a pointer over that unowned data would hand it to
-       * whoever signs in, so nothing is created until the move has run.
+       * whoever signs in, so nothing is created until the move has run. With nothing to move (no storage at all, or no
+       * v13 data left) there is no paused move to report.
        */
-      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      if (this.store_.holdsUnmovedV13Data()) {
+        this.warnMigrationPaused_();
+      }
       throw new Error('Account profile could not be stored');
     }
     if (this.store_.pendingMigrationOwner() === accountId && !this.store_.migrateFromV13({ sessionUserId: accountId })) {
       // Its v13 data could not all move yet: building a profile beside it would not fit either, and nothing is lost by waiting
-      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      this.warnMigrationPaused_();
       throw new Error('Account profile could not be stored');
     }
     if (this.store_.readMeta(accountId)?.complete) {
@@ -790,16 +808,20 @@ export class PersistenceManager {
     }
 
     const changed: StorageKey[] = [];
+    const followed = this.followedSwitch_;
 
+    this.followedSwitch_ = null;
     this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied, changed);
     /*
-     * The device already pointed at this account before this pull, but this tab had not applied it yet: another tab made
-     * the sign-in and this one follows it (its storage event may simply not have arrived). The values are applied the same,
-     * but only the signing-in tab reports them, so the user is told once, where they signed in.
+     * Another tab committed this sign-in first and this tab already followed it: what changed on this screen then is what
+     * this pull reports. Every tab reports its own changes; the session shows the notice only in the tab the user signed
+     * in from.
      */
-    const followsOtherTab = pointer === accountId && !wasApplied;
+    if (wasApplied && followed?.profile === accountId) {
+      changed.unshift(...followed.keys.filter((key) => !changed.includes(key)));
+    }
 
-    return { changed: followsOtherTab ? [] : changed, toPush };
+    return { changed, toPush };
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */
@@ -929,9 +951,43 @@ export class PersistenceManager {
       if (local.v === (pulled?.v ?? null)) {
         // Same value on both sides: nothing to upload
         this.store_.writeAck(key, localT, accountId);
+      } else if (pulled && isCollectionKey(key) && local.b !== undefined && remoteT > this.store_.readAck(key, accountId)) {
+        this.rebaseOntoUnseen_(key, local, pulled, accountId, toPush);
       } else {
         toPush.set(key, { v: local.v, t: localT });
       }
+    }
+  }
+
+  /**
+   * A newer unsent list edit made on a value older than the server's (or on nothing, as a list converted from v13
+   * storage at start-up before the first download): only its additions, removals and item changes move onto the
+   * server's value, so the server's items the device never saw are kept instead of being replaced.
+   */
+  private rebaseOntoUnseen_(key: StorageKey, local: ProfileEntry, pulled: AccountKvEntry, accountId: string, toPush: Map<StorageKey, AccountKvEntry>): void {
+    const rebased = rebaseEdit(key, local.b ?? null, local.v, pulled.v);
+
+    if (rebased === pulled.v || PersistenceManager.sameJson_(rebased, pulled.v)) {
+      this.store_.putEntry(key, { v: pulled.v, t: pulled.t }, accountId, local, pulled.t);
+
+      return;
+    }
+    const t = Math.max(local.t, pulled.t + 1);
+
+    if (this.store_.putEntry(key, { v: rebased, t, b: pulled.v }, accountId, local, pulled.t)) {
+      toPush.set(key, { v: rebased, t });
+    }
+  }
+
+  /** True when both raw values parse to the same JSON (formatting aside). */
+  private static sameJson_(a: string | null, b: string | null): boolean {
+    if (a === null || b === null) {
+      return a === b;
+    }
+    try {
+      return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b));
+    } catch {
+      return false;
     }
   }
 

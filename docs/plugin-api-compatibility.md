@@ -99,7 +99,7 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - Synced keys are stored per profile: the guest keeps the plain key names, each signed-in account keeps its own copy
   under an account prefix, and `localStorage` must not be read directly for a synced key. `StorageKey.SYNC_ACCOUNT_IDS`
   is removed (the profile store replaces it), and `PersistenceManager.validateStorage()` no longer wipes storage on a
-  version change; it is kept as a no-op and marked deprecated.
+  version change; it is kept as a no-op, marked deprecated, so plugin code that still calls it keeps compiling (nothing in KeepTrack calls it).
 - `PersistenceManager.storage` is deprecated. It still returns the browser's local storage, which holds the guest's values
   under their plain names; a signed-in device keeps the account's values under other names, so reading a synced key
   through it returns the wrong value. Read and write through `getItem`, `saveItem` and `removeItem`.

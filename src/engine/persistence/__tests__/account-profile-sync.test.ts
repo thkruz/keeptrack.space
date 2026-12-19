@@ -1,5 +1,6 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { recordAccountKeyDefault, resetAccountKeyDefaults } from '@app/engine/persistence/account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
 import { resetLocalData } from '@app/engine/persistence/local-reset';
@@ -8,6 +9,8 @@ import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } fr
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
 import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { applyV13AuthSeed, V13_AUTH_STATES, type V13AuthState, v13AuthSeed } from '@test/fixtures/v13-auth-states';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -875,11 +878,137 @@ describe('the one-time move of v13 storage', () => {
     expect(storage.getItem(THEME)).toBeNull();
   });
 
-  it('treats an explicit logout as signed out', () => {
-    const storage = v13(true);
+  describe('each auth state v13.17.0 can leave', () => {
+    const boot = (state: V13AuthState) => {
+      const storage = v13(false);
+      const session = new FakeStorage();
+      const seed = v13AuthSeed(state, A, clock);
+      const cookieJar = applyV13AuthSeed(seed, storage, session);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, sessionStorage: session, cookieJar });
+
+      return { storage, session, seed, pm };
+    };
+
+    it.each(V13_AUTH_STATES)('%s: the data goes to the account the device is signed in as, or stays the guest', (state) => {
+      const { storage, seed, pm } = boot(state);
+
+      expect(pm.getAppliedProfile()).toBe(seed.signedInAs ?? '');
+      expect(pm.getItem(THEME)).toBe('light');
+      if (seed.signedInAs === null) {
+        expect(storage.getItem(THEME)).toBe('light');
+        expect(storage.accountKeys(A)).toEqual([]);
+      } else {
+        expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+        expect(storage.getItem(THEME)).toBeNull();
+      }
+    });
+
+    it('signed in after an earlier sign-out: the newer local value survives the first sync and is uploaded', async () => {
+      const { pm } = boot('signedInAfterSignOut');
+      const server = new FakeServer();
+
+      server.kv.set(THEME, { v: 'dark', t: 10 });
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+      expect(pm.getItem(THEME)).toBe('light');
+      expect(server.kv.get(THEME)?.v).toBe('light');
+    });
+
+    it('signed in after an earlier sign-out: a second account signing in later inherits and uploads none of it', async () => {
+      const { storage, pm } = boot('signedInAfterSignOut');
+
+      await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+      await pm.endAccountSession({ flushPending: true });
+      storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+      expect(pm.getItem(THEME)).toBeNull();
+      const server = new FakeServer();
+
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+
+      expect(pm.getItem(THEME)).not.toBe('light');
+      expect(entryOf(storage, B, THEME)).toBeNull();
+      expect(server.pushedKeys()).not.toContain(THEME);
+    });
+
+    it('signed in after an earlier sign-out: a failed first download keeps the account data on the device', async () => {
+      const { storage, pm } = boot('signedInAfterSignOut');
+      const server = new FakeServer();
+
+      server.failPull = true;
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A }).catch(() => undefined);
+      const again = tab(storage);
+
+      expect(again.getAppliedProfile()).toBe(A);
+      expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+      expect(storage.getItem(THEME)).toBeNull();
+    });
+
+    /*
+     * The order seen in the browser: the watchlist converts the moved v13 list into the new collection key when the
+     * app starts, before the first download. That entry is stamped at boot, so it is newer than the account's lists.
+     */
+    describe('a list collection written at start-up, before the first download', () => {
+      const LISTS = StorageKey.SATELLITE_LISTS;
+      const collection = (lists: { name: string; sccNums: string[] }[]) => JSON.stringify({ version: '1.4', lists });
+      const accountLists = collection([
+        { name: 'Default', sccNums: ['58435'] },
+        { name: 'Other', sccNums: ['39084'] },
+      ]);
+      const upgrade = async (deviceLists: string) => {
+        const { storage, pm } = boot('signedInAfterSignOut');
+        const server = new FakeServer();
+
+        server.kv.set(LISTS, { v: accountLists, t: 10 });
+        tick();
+        pm.saveItem(LISTS, deviceLists);
+        await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+        await settle(5000);
+
+        return { storage, pm, server };
+      };
+      const namesOf = (raw: string | null | undefined) => (JSON.parse(raw ?? '{"lists":[]}') as { lists: { name: string; sccNums: string[] }[] }).lists;
+
+      it('the same list as the account: the account keeps every list and nothing is uploaded for them', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['58435'] }]));
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(namesOf(accountLists));
+        expect(namesOf(pm.getItem(LISTS))).toEqual(namesOf(accountLists));
+        expect(server.pushedKeys()).not.toContain(LISTS);
+      });
+
+      it('a different list: its newer contents are kept and the account lists the device never had stay', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['25544'] }]));
+        const expected = [
+          { name: 'Default', sccNums: ['25544'] },
+          { name: 'Other', sccNums: ['39084'] },
+        ];
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(expected);
+        expect(namesOf(pm.getItem(LISTS))).toEqual(expected);
+      });
+
+      it('an empty collection moved from v13 survives the first-sync drop of stored defaults, so no old list returns', async () => {
+        const storage = v13(true);
+        const empty = collection([]);
+
+        storage.setItem(LISTS, empty);
+        storage.setItem(WATCH, JSON.stringify(['25544']));
+        const pm = tab(storage);
+
+        await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+
+        expect(pm.getItem(LISTS)).toBe(empty);
+      });
+    });
+  });
+
+  it('a session copy that only this tab still holds after an explicit sign-out counts as signed out', () => {
+    const storage = v13(false);
+    const session = new FakeStorage();
 
     storage.setItem('kt-auth-explicit-logout', '1');
-    const pm = tab(storage);
+    session.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, sessionStorage: session, cookieJar: null });
 
     expect(pm.getAppliedProfile()).toBe('');
     expect(pm.getItem(THEME)).toBe('light');
@@ -968,6 +1097,33 @@ describe('a write that storage refuses', () => {
     pm.saveItem(THEME, 'dark');
 
     expect(pm.getItem(THEME)).toBeNull();
+  });
+
+  it('tells a signed-in user once per load that an account setting was not saved', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+    storage.failSet = (key) => key.startsWith('v2-keepTrack-acct:');
+    pm.saveItem(THEME, 'dark');
+    pm.saveItem(MAP, 'other');
+    pm.saveItem(THEME, 'dark');
+
+    expect(warn.mock.calls.filter(([msg]) => msg === t7e('errorMsgs.Persistence.accountWriteFailed'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('says nothing to a guest whose write was refused', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    storage.failSet = () => true;
+    pm.saveItem(THEME, 'dark');
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('applies the same rule in an account profile', async () => {
@@ -1131,7 +1287,7 @@ describe('a v13 move whose marker storage cannot hold at first', () => {
 });
 
 describe('what a sign-in reports as changed (the restore notice)', () => {
-  it('only the tab whose attach signed the device in reports the changed settings; a tab following it reports none, even before it heard the pointer', async () => {
+  it('a tab whose pull commits after another tab signed the device in reports what changed on its own screen, before it heard the pointer', async () => {
     const storage = new FakeStorage();
     const first = tab(storage);
     // The second tab has not received the pointer's storage event yet when its own pull commits (browser event lag)
@@ -1146,8 +1302,28 @@ describe('what a sign-in reports as changed (the restore notice)', () => {
 
     expect(signedIn).toEqual(expect.arrayContaining([THEME, MAP]));
     expect(signedIn).toHaveLength(2);
-    expect(followed).toEqual([]);
+    // Which tab commits first is a race: the session, not the commit order, picks the tab that tells the user
+    expect([...followed].sort()).toEqual([THEME, MAP].sort());
     expect(second.getItem(THEME)).toBe('light');
+  });
+
+  it('a tab that already followed the pointer to the account reports those changes with its own pull, once', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const second = tab(storage.fork());
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'light', t: 100 });
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+
+    await first.attachAccountSyncProvider(server.provider('first'), { accountId: A });
+    await settle(10);
+    expect(second.getItem(THEME)).toBe('light');
+    const followed = await second.attachAccountSyncProvider(server.provider('second'), { accountId: A });
+
+    expect([...followed].sort()).toEqual([THEME, MAP].sort());
+    await second.detachAccountSyncProvider({ flushPending: false });
+    expect(await second.attachAccountSyncProvider(server.provider('second'), { accountId: A })).toEqual([]);
   });
 
   it('a later pull in an already signed-in tab still reports what the server changed', async () => {
@@ -1194,6 +1370,44 @@ describe('a paused v13 move', () => {
     await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
     await settle(3000);
     expect(server.kv.get(THEME)?.v).toBe('edited');
+  });
+
+  it('a sign-in that cannot resume the move says so once, however often the sync retries', async () => {
+    const storage = paused();
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A }).catch(() => undefined);
+    }
+
+    expect(warn.mock.calls.filter(([msg]) => msg === t7e('errorMsgs.Persistence.migrationPaused'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('keeps a removal the user made to a moved key while paused when the move resumes', () => {
+    const storage = paused();
+
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    storage.failSet = (key) => key === profileEntryKey(A, MAP);
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe('');
+    // The paused app runs on the flat keys: the user sets the theme again, then removes it
+    tick();
+    pm.saveItem(THEME, 'edited');
+    tick();
+    pm.removeItem(THEME);
+    storage.failSet = null;
+    const resumed = tab(storage);
+
+    expect(resumed.getAppliedProfile()).toBe(A);
+    expect(entryOf(storage, A, MAP)?.v).toBe('a-map');
+    expect(entryOf(storage, A, THEME)?.v ?? null).toBeNull();
+    expect(resumed.getItem(THEME)).toBeNull();
   });
 
   it('Clear Local Data finishes the move first, so the account keeps its data', () => {

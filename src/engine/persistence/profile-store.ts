@@ -714,6 +714,18 @@ export class ProfileStore {
     return this.get_(ACTIVE_PROFILE_KEY) === null || this.pendingMigrationOwner() !== null;
   }
 
+  /**
+   * True when unmoved v13 data may be on the device: storage exists and holds a flat account key or the anonymous saved
+   * searches. A device without storage, or one with nothing left from v13, has nothing to move.
+   */
+  holdsUnmovedV13Data(): boolean {
+    if (this.storage_ === NULL_STORAGE_) {
+      return false;
+    }
+
+    return this.get_(ANONYMOUS_SEARCHES_KEY_) !== null || ACCOUNT_STORAGE_KEYS.some((key) => this.get_(key) !== null);
+  }
+
   /** The account whose v13 data is still being moved (its flat keys are its own until then), or null. */
   pendingMigrationOwner(): string | null {
     const marker = this.get_(MIGRATION_MARKER_KEY_);
@@ -743,6 +755,9 @@ export class ProfileStore {
       const flat = this.get_(key);
 
       if (flat === null) {
+        if (!this.keepRemovalDuringPause_(owner, key, stamps[key])) {
+          return 'failed';
+        }
         continue;
       }
       if (key === searches && this.get_(profileEntryKey(owner, key)) !== null && (anon !== null || flat !== this.readEntry(key, owner)?.v)) {
@@ -781,6 +796,27 @@ export class ProfileStore {
     return 'done';
   }
 
+  /** True when a v13 move is paused and `key` already moved into the marked account's profile. */
+  private isMovedDuringPause_(key: string): boolean {
+    const marker = this.pendingMigrationOwner();
+
+    return marker !== null && this.get_(profileEntryKey(marker, key)) !== null;
+  }
+
+  /**
+   * A moved key the user removed while the move was paused (see writeGuest_): its removal stamp is newer than the moved
+   * entry, so the entry becomes a removal too. Returns false when storage refused that write.
+   */
+  private keepRemovalDuringPause_(owner: string, key: string, stamp: number | undefined): boolean {
+    const moved = typeof stamp === 'number' ? this.readEntry(key, owner) : null;
+
+    if (moved === null || moved.v === null || typeof stamp !== 'number' || stamp <= moved.t) {
+      return true;
+    }
+
+    return this.set_(profileEntryKey(owner, key), JSON.stringify({ v: null, t: stamp }));
+  }
+
   /**
    * The marker is the only proof of who owns the flat data once the boot's session is gone, so it must fit: free this
    * tab's own lease and the v13 account-ids key (removed at the end of the move anyway), then write again.
@@ -809,7 +845,10 @@ export class ProfileStore {
   private finishOwnerMeta_(owner: string): boolean {
     const meta = this.readMeta(owner);
 
-    return this.set_(profileMetaKey(owner), this.metaJson_(true, meta?.lastPullAt ?? 0, meta?.pruneDefaults ?? true, meta?.createdAt));
+    // The move writes the meta with the prune flag first; a meta without it means a tab already ran the prune, so keep it off
+    const pruneDefaults = meta === null ? true : meta.pruneDefaults === true;
+
+    return this.set_(profileMetaKey(owner), this.metaJson_(true, meta?.lastPullAt ?? 0, pruneDefaults, meta?.createdAt));
   }
 
   /** Make the anonymous saved searches the guest's list (a signed-out v13 device). Returns false when the write failed. */
@@ -944,7 +983,12 @@ export class ProfileStore {
     try {
       if (value === null) {
         this.storage_.removeItem(key);
-        delete stamps[key];
+        if (this.isMovedDuringPause_(key)) {
+          // The move is paused and this key already moved: the stamp records the removal, so resuming does not bring back the moved value
+          stamps[key] = next;
+        } else {
+          delete stamps[key];
+        }
       } else {
         this.storage_.setItem(key, value);
         stamps[key] = next;

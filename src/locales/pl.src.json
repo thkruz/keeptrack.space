@@ -62,6 +62,7 @@
     "downloadingScience": "Pobieranie danych naukowych...",
     "loadFailed": "Nie udało się załadować niektórych komponentów.",
     "resetAndReload": "Zresetuj i załaduj ponownie",
+    "resetConfirm": "Reset usuwa wszystkie ustawienia i listy KeepTrack zapisane na tym urządzeniu i wylogowuje to urządzenie. Nic zapisanego na Twoim koncie nie zostanie usunięte: zaloguj się ponownie, aby je odzyskać. Kontynuować?",
     "edition": {
       "pro": "Pro",
       "oss": "Otwarte Oprogramowanie",

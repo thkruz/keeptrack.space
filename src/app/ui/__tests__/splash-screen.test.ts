@@ -135,38 +135,33 @@ describe('SplashScreen_class', () => {
       localStorage.clear();
     });
 
-    it('clears settings/filter/graphics/colorScheme keys but preserves user data', () => {
-      // Settings-family keys (should be cleared) - incl. the drawOrbits value that wedged boot.
+    it("clears every stored profile, the device keys and the stored session, and leaves other sites' keys", () => {
       localStorage.setItem('v2-keepTrack-settings-drawOrbits', 'false');
-      localStorage.setItem('v2-keepTrack-graphicsSettings-godraysDecay', '0.9');
       localStorage.setItem('v2-filter-settings-debris', 'true');
-      localStorage.setItem('v2-keepTrack-colorScheme', 'CountryColorScheme');
-      localStorage.setItem('v2-keepTrack-colorSchemeOverrides', '{}');
-      // User DATA (must survive).
       localStorage.setItem('v2-keepTrack-watchlistList', '[25544]');
-      localStorage.setItem('v2-keepTrack-favoritesList', '[25544]');
-      localStorage.setItem('v2-keepTrack-scenarioLibrary', '{}');
+      localStorage.setItem('v2-keepTrack-activeProfile', 'u1');
+      localStorage.setItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawOrbits', '{"v":"false","t":5}');
+      localStorage.setItem('v2-keepTrack-acct:u1:#profile', '{"v":1,"complete":true,"createdAt":1,"lastPullAt":1}');
+      localStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
+      sessionStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
       localStorage.setItem('i18nextLng', 'en');
 
       resetDisplaySettings();
 
-      expect(localStorage.getItem('v2-keepTrack-settings-drawOrbits')).toBeNull();
-      expect(localStorage.getItem('v2-keepTrack-graphicsSettings-godraysDecay')).toBeNull();
-      expect(localStorage.getItem('v2-filter-settings-debris')).toBeNull();
-      expect(localStorage.getItem('v2-keepTrack-colorScheme')).toBeNull();
-      expect(localStorage.getItem('v2-keepTrack-colorSchemeOverrides')).toBeNull();
+      const left = [...Array(localStorage.length).keys()].map((i) => localStorage.key(i));
 
-      expect(localStorage.getItem('v2-keepTrack-watchlistList')).toBe('[25544]');
-      expect(localStorage.getItem('v2-keepTrack-favoritesList')).toBe('[25544]');
-      expect(localStorage.getItem('v2-keepTrack-scenarioLibrary')).toBe('{}');
-      expect(localStorage.getItem('i18nextLng')).toBe('en');
+      expect(left).toEqual(['i18nextLng']);
+      expect(sessionStorage.getItem('sb-auth-token')).toBeNull();
     });
 
-    it('is a no-op that never throws when there are no settings keys', () => {
-      localStorage.setItem('v2-keepTrack-watchlistList', '[1]');
+    it('never throws when storage is blocked', () => {
+      const spy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+        throw new Error('SecurityError');
+      });
 
+      localStorage.setItem('v2-keepTrack-watchlistList', '[1]');
       expect(() => resetDisplaySettings()).not.toThrow();
-      expect(localStorage.getItem('v2-keepTrack-watchlistList')).toBe('[1]');
+      spy.mockRestore();
     });
   });
 });

@@ -62,6 +62,7 @@
     "downloadingScience": "과학 데이터 다운로드 중...",
     "loadFailed": "일부 구성 요소를 불러오지 못했습니다.",
     "resetAndReload": "초기화 후 새로고침",
+    "resetConfirm": "초기화하면 이 기기에 저장된 모든 KeepTrack 설정과 목록이 지워지고 이 기기에서 로그아웃됩니다. 계정에 저장된 내용은 삭제되지 않으며 다시 로그인하면 돌아옵니다. 계속할까요?",
     "edition": {
       "pro": "프로",
       "oss": "오픈 소스",

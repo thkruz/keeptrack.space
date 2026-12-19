@@ -62,6 +62,7 @@
     "downloadingScience": "Téléchargement de la science...",
     "loadFailed": "Le chargement de certains composants a échoué.",
     "resetAndReload": "Réinitialiser et recharger",
+    "resetConfirm": "La réinitialisation efface tous les réglages et listes KeepTrack enregistrés sur cet appareil et le déconnecte. Rien n'est supprimé de votre compte : reconnectez-vous pour tout retrouver. Continuer ?",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",

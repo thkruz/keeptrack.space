@@ -62,6 +62,7 @@
     "downloadingScience": "Downloading Science...",
     "loadFailed": "Some components failed to load.",
     "resetAndReload": "Reset & Reload",
+    "resetConfirm": "Reset clears every KeepTrack setting and list stored on this device and signs this device out. Nothing stored in your account is deleted: sign in again to get it back. Continue?",
     "edition": {
       "pro": "Pro",
       "oss": "OSS",

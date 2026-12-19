@@ -126,6 +126,10 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 - Account-synced keys, profiles, appliers and the events that report them are described in
   [plugin-api-migration.md](plugin-api-migration.md#account-synced-keys-profiles-appliers-and-events). Sign-out switches the open page to the guest values
   live; `AccountSyncProvider.push` receives changed keys only, and nothing is pushed before the first pull has been committed.
+- `AccountSyncProvider.notifyUploadFailed(error)` is a new optional member: the persistence manager calls it when the
+  download that comes before an upload of a list or map key fails, so the upload never starts. Treat it as a failed
+  `push`. The bundled provider shows one notice for both, at most once every 60 seconds while uploads keep failing,
+  and none while the browser is offline.
 
 ## 1. Stable public contract
 

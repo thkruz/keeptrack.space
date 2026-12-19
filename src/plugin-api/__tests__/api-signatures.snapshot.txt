@@ -4560,6 +4560,7 @@
 @keeptrack/plugin-api/storage AccountKvEntry.v :: string
 @keeptrack/plugin-api/storage AccountSyncProvider :: interface
 @keeptrack/plugin-api/storage AccountSyncProvider.dispose :: () => Promise<void>
+@keeptrack/plugin-api/storage AccountSyncProvider.notifyUploadFailed :: (error: unknown) => void
 @keeptrack/plugin-api/storage AccountSyncProvider.pull :: () => Promise<Map<StorageKey, AccountKvEntry>>
 @keeptrack/plugin-api/storage AccountSyncProvider.push :: (entries: Map<StorageKey, AccountKvEntry>) => Promise<void>
 @keeptrack/plugin-api/storage PersistenceManager :: value Readonly<{ getInstance(): PersistenceManagerView; }>

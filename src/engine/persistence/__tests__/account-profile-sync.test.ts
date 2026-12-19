@@ -531,6 +531,71 @@ describe('uploads', () => {
     });
   });
 
+  describe('a removed key stays on the server as a null value: it reads as no value', () => {
+    const KEYS = [THEME, WATCH, StorageKey.SHORTCUT_OVERRIDES, StorageKey.COLOR_SCHEME_OVERRIDES];
+    const run = async (tombstones: boolean, guest: Partial<Record<StorageKey, string>>) => {
+      const storage = new FakeStorage();
+      const pm = tab(storage);
+      const server = new FakeServer();
+
+      if (tombstones) {
+        for (const key of KEYS) {
+          server.kv.set(key, { v: null, t: clock - 500 });
+        }
+      }
+      for (const [key, value] of Object.entries(guest)) {
+        pm.saveItem(key, value as string);
+      }
+      tick();
+      applied = [];
+      const changed = await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+      await settle(3000);
+
+      return {
+        values: KEYS.map((key) => pm.getItem(key)),
+        changed: [...changed].sort(),
+        pushed: server.pushes.map((batch) => [...batch.entries()].map(([key, entry]) => [key, entry.v])),
+      };
+    };
+
+    it('a first sign-in with no guest values: the same as no row', async () => {
+      expect(await run(true, {})).toEqual(await run(false, {}));
+    });
+
+    it('a first sign-in with guest values: they seed the account as for a key it never stored', async () => {
+      const guest = { [THEME]: 'light', [WATCH]: '["1"]', [StorageKey.SHORTCUT_OVERRIDES]: JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }) };
+
+      expect(await run(true, guest)).toEqual(await run(false, guest));
+    });
+
+    it('a signed-in device downloads a null value: the key shows its default and nothing is uploaded back', async () => {
+      const { pm, server } = await signedIn();
+
+      server.kv.set(THEME, { v: null, t: clock + 1000 });
+      server.kv.set(StorageKey.SHORTCUT_OVERRIDES, { v: null, t: clock + 1000 });
+      const pushes = server.pushes.length;
+
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      expect(pm.getItem(THEME)).toBeNull();
+      expect(pm.getItem(StorageKey.SHORTCUT_OVERRIDES)).toBeNull();
+      expect(server.pushes.length).toBe(pushes);
+    });
+
+    it('a list edited on top of a null value keeps its entries, as on no value', async () => {
+      const { pm, server } = await signedIn();
+
+      server.kv.set(StorageKey.SHORTCUT_OVERRIDES, { v: null, t: clock - 100 });
+      tick();
+      pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }));
+      await settle(3000);
+
+      expect(JSON.parse(server.kv.get(StorageKey.SHORTCUT_OVERRIDES)?.v ?? 'null')).toEqual({ x: { key: 'k', ctrl: false, shift: false, alt: false } });
+    });
+  });
+
   describe('a device that stayed open uploads a map or list after another device changed it', () => {
     const cases: { name: string; key: StorageKey; start: unknown; other: unknown; mine: unknown; both: unknown }[] = [
       {

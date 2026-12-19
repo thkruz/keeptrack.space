@@ -942,6 +942,64 @@ describe('the one-time move of v13 storage', () => {
       expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
       expect(storage.getItem(THEME)).toBeNull();
     });
+
+    /*
+     * The order seen in the browser: the watchlist converts the moved v13 list into the new collection key when the
+     * app starts, before the first download. That entry is stamped at boot, so it is newer than the account's lists.
+     */
+    describe('a list collection written at start-up, before the first download', () => {
+      const LISTS = StorageKey.SATELLITE_LISTS;
+      const collection = (lists: { name: string; sccNums: string[] }[]) => JSON.stringify({ version: '1.4', lists });
+      const accountLists = collection([
+        { name: 'Default', sccNums: ['58435'] },
+        { name: 'Other', sccNums: ['39084'] },
+      ]);
+      const upgrade = async (deviceLists: string) => {
+        const { storage, pm } = boot('signedInAfterSignOut');
+        const server = new FakeServer();
+
+        server.kv.set(LISTS, { v: accountLists, t: 10 });
+        tick();
+        pm.saveItem(LISTS, deviceLists);
+        await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+        await settle(5000);
+
+        return { storage, pm, server };
+      };
+      const namesOf = (raw: string | null | undefined) => (JSON.parse(raw ?? '{"lists":[]}') as { lists: { name: string; sccNums: string[] }[] }).lists;
+
+      it('the same list as the account: the account keeps every list and nothing is uploaded for them', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['58435'] }]));
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(namesOf(accountLists));
+        expect(namesOf(pm.getItem(LISTS))).toEqual(namesOf(accountLists));
+        expect(server.pushedKeys()).not.toContain(LISTS);
+      });
+
+      it('a different list: its newer contents are kept and the account lists the device never had stay', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['25544'] }]));
+        const expected = [
+          { name: 'Default', sccNums: ['25544'] },
+          { name: 'Other', sccNums: ['39084'] },
+        ];
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(expected);
+        expect(namesOf(pm.getItem(LISTS))).toEqual(expected);
+      });
+
+      it('an empty collection moved from v13 survives the first-sync drop of stored defaults, so no old list returns', async () => {
+        const storage = v13(true);
+        const empty = collection([]);
+
+        storage.setItem(LISTS, empty);
+        storage.setItem(WATCH, JSON.stringify(['25544']));
+        const pm = tab(storage);
+
+        await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+
+        expect(pm.getItem(LISTS)).toBe(empty);
+      });
+    });
   });
 
   it('a session copy that only this tab still holds after an explicit sign-out counts as signed out', () => {

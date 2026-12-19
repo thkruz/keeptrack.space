@@ -1,5 +1,6 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
 import { recordAccountKeyDefault, resetAccountKeyDefaults } from '@app/engine/persistence/account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
 import { resetLocalData } from '@app/engine/persistence/local-reset';
@@ -8,6 +9,7 @@ import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } fr
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
 import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { applyV13AuthSeed, V13_AUTH_STATES, type V13AuthState, v13AuthSeed } from '@test/fixtures/v13-auth-states';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1263,6 +1265,22 @@ describe('a paused v13 move', () => {
     await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
     await settle(3000);
     expect(server.kv.get(THEME)?.v).toBe('edited');
+  });
+
+  it('a sign-in that cannot resume the move says so once, however often the sync retries', async () => {
+    const storage = paused();
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A }).catch(() => undefined);
+    }
+
+    expect(warn.mock.calls.filter(([msg]) => msg === t7e('errorMsgs.Persistence.migrationPaused'))).toHaveLength(1);
+    warn.mockRestore();
   });
 
   it('Clear Local Data finishes the move first, so the account keeps its data', () => {

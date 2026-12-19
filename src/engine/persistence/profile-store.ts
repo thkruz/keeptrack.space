@@ -714,6 +714,18 @@ export class ProfileStore {
     return this.get_(ACTIVE_PROFILE_KEY) === null || this.pendingMigrationOwner() !== null;
   }
 
+  /**
+   * True when unmoved v13 data may be on the device: storage exists and holds a flat account key or the anonymous saved
+   * searches. A device without storage, or one with nothing left from v13, has nothing to move.
+   */
+  holdsUnmovedV13Data(): boolean {
+    if (this.storage_ === NULL_STORAGE_) {
+      return false;
+    }
+
+    return this.get_(ANONYMOUS_SEARCHES_KEY_) !== null || ACCOUNT_STORAGE_KEYS.some((key) => this.get_(key) !== null);
+  }
+
   /** The account whose v13 data is still being moved (its flat keys are its own until then), or null. */
   pendingMigrationOwner(): string | null {
     const marker = this.get_(MIGRATION_MARKER_KEY_);

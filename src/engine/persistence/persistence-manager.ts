@@ -110,6 +110,8 @@ export class PersistenceManager {
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
   private readonly accountWriteFailed_ = new Set<(key: StorageKey) => void>();
   /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
+  /** Whether the paused-move notice was shown in this page load. */
+  private migrationPausedShown_ = false;
   private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
@@ -733,6 +735,15 @@ export class PersistenceManager {
   // Merge
   // ---------------------------------------------------------------------------
 
+  /** Tell the user once per page load that the v13 move is paused; the sync retries that follow stay silent. */
+  private warnMigrationPaused_(): void {
+    if (this.migrationPausedShown_) {
+      return;
+    }
+    this.migrationPausedShown_ = true;
+    errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+  }
+
   /** Commit a pull into the account's profile (create or merge), point at it and apply it live. Runs under the profile lock. */
   private commitPull_(accountId: string, remote: Map<StorageKey, AccountKvEntry>): { changed: StorageKey[]; toPush: Map<StorageKey, AccountKvEntry> } {
     const pointer = this.store_.getPointer();
@@ -748,14 +759,17 @@ export class PersistenceManager {
       /*
        * No pointer and no marker: the boot's move did not even start, so the flat data's owner is the account signed in at
        * boot (or the guest when none was). Building a profile and a pointer over that unowned data would hand it to
-       * whoever signs in, so nothing is created until the move has run.
+       * whoever signs in, so nothing is created until the move has run. With nothing to move (no storage at all, or no
+       * v13 data left) there is no paused move to report.
        */
-      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      if (this.store_.holdsUnmovedV13Data()) {
+        this.warnMigrationPaused_();
+      }
       throw new Error('Account profile could not be stored');
     }
     if (this.store_.pendingMigrationOwner() === accountId && !this.store_.migrateFromV13({ sessionUserId: accountId })) {
       // Its v13 data could not all move yet: building a profile beside it would not fit either, and nothing is lost by waiting
-      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      this.warnMigrationPaused_();
       throw new Error('Account profile could not be stored');
     }
     if (this.store_.readMeta(accountId)?.complete) {

@@ -785,6 +785,58 @@ describe('two tabs', () => {
     expect(sent.some((batch) => batch.get(THEME)?.v === 'stale')).toBe(false);
   });
 
+  it('a tab still starting when the other tab signs in applies the account values before its start-up save: no guest value is uploaded', async () => {
+    const { pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    // The starting tab's owner read the guest value (the default) before it listened for applied values
+    let shown = pm2.getItem(THEME) ?? 'graphite';
+
+    await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
+    await settle(0);
+    expect(pm2.getAppliedProfile()).toBe(A);
+
+    // The owner listens only after the switch, as a plugin that registers later in start-up does
+    const owner = (keys: StorageKey[]) => {
+      if (keys.includes(THEME)) {
+        shown = pm2.getItem(THEME) ?? 'graphite';
+      }
+    };
+
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, owner);
+    try {
+      pm2.completeStartup();
+      // Start-up done: the owner saves what it shows, as the settings save at ready does
+      tick();
+      if (shown !== pm2.getItem(THEME)) {
+        pm2.saveItem(THEME, shown);
+      }
+      await settle(3000);
+    } finally {
+      EventBus.getInstance().unregister(EventBusEvent.remoteSettingsApplied, owner);
+    }
+
+    expect(shown).toBe('a-theme');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    expect(server.kv.get(THEME)?.v).toBe('a-theme');
+  });
+
+  it('a value applied after start-up reaches the owners once, with no second announcement at start-up', async () => {
+    const { pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    pm2.completeStartup();
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
+    await settle(0);
+    const before = applied.length;
+
+    pm2.completeStartup();
+
+    expect(applied).toHaveLength(before);
+  });
+
   it('without Web Locks every tab uploads its own edits', async () => {
     const storage1 = new FakeStorage();
     const pm1 = tab(storage1);

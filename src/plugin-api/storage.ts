@@ -13,6 +13,7 @@
 
 import { registerAccountKeyApplier as registerAccountKeyApplierImpl } from '@app/engine/persistence/account-key-appliers';
 import type { StorageKey as StorageKeyType } from '@app/engine/persistence/storage-key';
+import { AUTH_SESSION_STORAGE_KEY as AUTH_SESSION_STORAGE_KEY_IMPL } from '@app/engine/persistence/stored-session';
 
 /**
  * Applies one account-synced key to the running app. It receives the stored value, or null when the profile now shown
@@ -36,6 +37,8 @@ export {
   StorageKey,
 } from '@app/engine/persistence/storage-key';
 export { registerAccountMergeHook } from '@app/engine/persistence/storage-scope';
+/** The storage key the account's auth client keeps its session under (read by the start-up reset and the session checks). */
+export const AUTH_SESSION_STORAGE_KEY: string = AUTH_SESSION_STORAGE_KEY_IMPL;
 /** Persisted-value store and its key names. */
 /** Read, write and remove persisted values (`PersistenceManager.getInstance().saveItem(StorageKey.X, v)`). */
 export { PersistenceManager, type PersistenceManagerView } from './catalog-views';

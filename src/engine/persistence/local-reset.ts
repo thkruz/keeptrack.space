@@ -2,6 +2,7 @@ import { isUserContentKey } from './account-key-appliers';
 import { ACTIVE_PROFILE_KEY, GUEST_PROFILE, ProfileStore, type StorageLike } from './profile-store';
 import { StorageKey } from './storage-key';
 import { isAccountKey } from './storage-scope';
+import { AUTH_SESSION_STORAGE_KEY } from './stored-session';
 
 /*
  * The last-resort reset offered when the app fails to start. A stored setting that is valid but harmful (orbits off
@@ -24,7 +25,9 @@ export const isResetSettingKey = (key: string): boolean =>
   SETTING_PREFIXES_.some((prefix) => key.startsWith(prefix)) || (STORAGE_KEY_SET_.has(key) && isAccountKey(key as StorageKey) && !isUserContentKey(key));
 
 /** The auth client's stored session and its cookie mirror (names shared with the account plugin). */
-const SESSION_TOKEN_KEY_ = 'sb-auth-token';
+const SESSION_TOKEN_KEY_ = AUTH_SESSION_STORAGE_KEY;
+/** The session key and the auth client's companion keys (`<key>-user`, `<key>-code-verifier`). */
+const isSessionKey_ = (key: string): boolean => key === SESSION_TOKEN_KEY_ || key.startsWith(`${SESSION_TOKEN_KEY_}-`);
 const SESSION_COOKIE_NAME_ = 'kt_auth_session';
 
 const keysOf_ = (storage: StorageLike): string[] => {
@@ -134,5 +137,5 @@ export const resetLocalData = (options: { storage?: StorageLike | null; session?
     signOutProfiles_(storage);
   }
 
-  return removeAll_(storage, (key) => key === SESSION_TOKEN_KEY_ || isResetSettingKey(key)) + removeAll_(session, (key) => key === SESSION_TOKEN_KEY_);
+  return removeAll_(storage, (key) => isSessionKey_(key) || isResetSettingKey(key)) + removeAll_(session, isSessionKey_);
 };

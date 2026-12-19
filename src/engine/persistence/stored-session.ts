@@ -3,9 +3,14 @@ import type { StorageLike } from './profile-store';
 /*
  * The account whose session the browser stores, read before any account code loads. The one-time move of the v13
  * flat storage needs it at the first boot of this build: a signed-in device moves its flat values into that account's
- * profile. The names match the Supabase storage key and the explicit-logout flag of the account plugin.
+ * profile. The explicit-logout flag matches the one of the account plugin.
  */
-const SESSION_TOKEN_KEY_ = 'sb-auth-token';
+/**
+ * The `storageKey` the account plugin configures its auth client with. The auth client stores the session JSON under
+ * exactly this key (no suffix), so every reader of the stored session uses this constant and no copy of the name.
+ */
+export const AUTH_SESSION_STORAGE_KEY = 'sb-auth';
+const SESSION_TOKEN_KEY_ = AUTH_SESSION_STORAGE_KEY;
 const EXPLICIT_LOGOUT_KEY_ = 'kt-auth-explicit-logout';
 /** The cookie mirror of the session (URI-encoded session JSON), which survives browsers that purge local storage. */
 const SESSION_COOKIE_NAME_ = 'kt_auth_session';

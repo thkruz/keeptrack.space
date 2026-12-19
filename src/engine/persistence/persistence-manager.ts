@@ -862,7 +862,10 @@ export class PersistenceManager {
   private resolveAgainstRemote_(key: StorageKey, local: ProfileEntry, kv: AccountKvEntry | undefined): ProfileSeedEntry {
     if (kv && local.t > kv.t && isCollectionKey(key) && local.b === null) {
       // Made on nothing: its time says nothing about the server's items, so it never replaces one
-      return { v: mergeUnrelatedEdit(key, local.v, kv.v), t: local.t };
+      const merged = mergeUnrelatedEdit(key, local.v, kv.v);
+
+      // Nothing of the edit is left: the server's value stays, acknowledged, so no identical value is uploaded
+      return PersistenceManager.sameJson_(merged, kv.v) ? { v: kv.v, t: kv.t, ack: kv.t } : { v: merged, t: local.t };
     }
     if (!kv || local.t > kv.t) {
       return { v: local.v, t: local.t };

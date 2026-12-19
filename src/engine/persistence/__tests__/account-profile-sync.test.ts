@@ -1017,6 +1017,16 @@ describe('the one-time move of v13 storage', () => {
         expect(server.pushedKeys()).not.toContain(LISTS);
       });
 
+      it('an unsent list made on nothing whose lists the account all holds already: the account value, acknowledged, nothing to upload', () => {
+        const pm = tab(new FakeStorage());
+        const resolve = (
+          pm as unknown as { resolveAgainstRemote_: (key: StorageKey, local: unknown, kv: unknown) => { v: string | null; t: number; ack?: number } }
+        ).resolveAgainstRemote_.bind(pm);
+        const formatted = JSON.stringify(JSON.parse(accountLists), null, 1);
+
+        expect(resolve(LISTS, { v: collection([{ name: 'Default', sccNums: ['58435'] }]), t: 20, b: null }, { v: formatted, t: 10 })).toEqual({ v: formatted, t: 10, ack: 10 });
+      });
+
       it('a different list of the same name: the account keeps its list and the converted one is kept beside it', async () => {
         const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['25544'] }]));
         const expected = [

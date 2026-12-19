@@ -1211,7 +1211,15 @@ export class PersistenceManager {
     extra: Map<StorageKey, AccountKvEntry> | undefined
   ): Promise<Map<StorageKey, AccountKvEntry>> {
     const generation = this.attachGeneration_;
-    const remote = await provider.pull();
+    let remote: Map<StorageKey, AccountKvEntry>;
+
+    try {
+      remote = await provider.pull();
+    } catch (e) {
+      // The upload fails here, before any request to write: the user is told as for a failed upload
+      provider.notifyUploadFailed?.(e);
+      throw e;
+    }
 
     this.assertCurrent_(provider, generation);
     const { toPush } = await this.withProfileLock_(() => {

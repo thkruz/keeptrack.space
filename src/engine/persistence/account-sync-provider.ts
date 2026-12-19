@@ -26,6 +26,8 @@ export interface AccountSyncProvider {
   pull(): Promise<Map<StorageKey, AccountKvEntry>>;
   /** Persist the given entries remotely (partial update: only these keys change). */
   push(entries: Map<StorageKey, AccountKvEntry>): Promise<void>;
+  /** Optional: an upload failed before `push` ran (its download first failed). Tell the user as a failed push does. */
+  notifyUploadFailed?(error: unknown): void;
   /** Optional cleanup on detach (logout). */
   dispose?(): Promise<void>;
 }

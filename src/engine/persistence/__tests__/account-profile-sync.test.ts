@@ -554,9 +554,15 @@ describe('uploads', () => {
         name: 'saved searches',
         key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES,
         start: [{ id: 'a', name: 'A' }],
-        other: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+        other: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+        ],
         mine: [{ id: 'a', name: 'A2' }],
-        both: [{ id: 'a', name: 'A2' }, { id: 'b', name: 'B' }],
+        both: [
+          { id: 'a', name: 'A2' },
+          { id: 'b', name: 'B' },
+        ],
       },
       {
         name: 'custom sensors',
@@ -564,7 +570,10 @@ describe('uploads', () => {
         start: [],
         other: [{ objName: 'two', lat: 2 }],
         mine: [{ objName: 'one', lat: 1 }],
-        both: [{ objName: 'two', lat: 2 }, { objName: 'one', lat: 1 }],
+        both: [
+          { objName: 'two', lat: 2 },
+          { objName: 'one', lat: 1 },
+        ],
       },
     ];
 

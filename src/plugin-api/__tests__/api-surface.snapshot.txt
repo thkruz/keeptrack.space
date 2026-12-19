@@ -1009,7 +1009,6 @@ registerPlanetSystem value
 ricSigmasFromCovarianceMatrix value
 
 # @keeptrack/plugin-api/storage
-AUTH_SESSION_STORAGE_KEY value
 AccountKeyApplier type
 AccountKvEntry type
 AccountSyncProvider type

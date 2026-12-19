@@ -109,6 +109,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   the saved value back with `readStoredItem` first.
 - `PersistenceManager.isAccountProfileApplied()` is new: true while the values shown belong to a signed-in account, false
   for the guest.
+- `PersistenceManager.completeStartup()` is new and called by KeepTrack itself at the end of start-up, before
+  `onKeepTrackReady`; plugins do not call it. A value another tab switched while this tab started is announced again
+  then, so an applier a plugin registers late in start-up still receives it before the first save.
 - `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
   The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
   "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every

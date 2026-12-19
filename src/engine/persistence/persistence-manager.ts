@@ -108,9 +108,12 @@ export class PersistenceManager {
   /** Account keys changed by another tab, applied together on the next task. */
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
-  /** Whether this page load told the user that an account setting could not be saved. */
-  private accountWriteFailedShown_ = false;
-  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
+  /** False until start-up has finished: owners that register later in start-up miss what is applied before then. */
+  private isStartupComplete_ = false;
+  /** Keys applied live before start-up finished (another tab's sign-in, sign-out or edit): announced again at its end. */
+  private appliedDuringStartup_ = new Set<StorageKey>();
+  /** Whether this page load told the user that a setting could not be saved. */
+  private writeFailedShown_ = false;
   /** Whether the paused-move notice was shown in this page load. */
   private migrationPausedShown_ = false;
   /**
@@ -119,6 +122,7 @@ export class PersistenceManager {
    * on its own screen, and the session decides which tab tells the user.
    */
   private followedSwitch_: { profile: string; keys: StorageKey[] } | null = null;
+  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
   private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
@@ -408,12 +412,12 @@ export class PersistenceManager {
     return this.store_.getAppliedProfile();
   }
 
-  /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
   /** True when the values shown belong to a signed-in account (its profile is applied), false for the guest. */
   isAccountProfileApplied(): boolean {
     return this.store_.getAppliedProfile() !== GUEST_PROFILE;
   }
 
+  /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
   isApplyingProfileSwitch(): boolean {
     return this.isSwitching_;
   }
@@ -638,19 +642,49 @@ export class PersistenceManager {
       }
     }
     if (changed.length > 0) {
-      this.applyDepth_++;
-      const wasSwitching = this.isSwitching_;
-
-      this.isSwitching_ = isSwitch;
-      try {
-        EventBus.getInstance().emit(EventBusEvent.remoteSettingsApplied, changed);
-      } finally {
-        this.isSwitching_ = wasSwitching;
-        this.applyDepth_--;
+      if (!this.isStartupComplete_) {
+        for (const key of changed) {
+          this.appliedDuringStartup_.add(key);
+        }
       }
+      this.announce_(changed, isSwitch);
     }
 
     return changed;
+  }
+
+  /** Tell the owners that `keys` hold new values, in one task; account-key writes they make meanwhile are echoes. */
+  private announce_(keys: StorageKey[], isSwitch: boolean): void {
+    this.applyDepth_++;
+    const wasSwitching = this.isSwitching_;
+
+    this.isSwitching_ = isSwitch;
+    try {
+      EventBus.getInstance().emit(EventBusEvent.remoteSettingsApplied, keys);
+    } finally {
+      this.isSwitching_ = wasSwitching;
+      this.applyDepth_--;
+    }
+  }
+
+  /**
+   * Called once when start-up has finished, before the app saves anything. Another tab can move the device to an
+   * account (or back to the guest) while this tab starts: the profile switch is applied, but owners that registered
+   * later in start-up never heard of it and still hold the values they loaded before. Their first save would then store
+   * those stale values in the new profile as fresh edits, and the sync leader would upload them over the account's.
+   * The keys applied before now are announced again, as a profile switch, so every owner shows the stored value.
+   */
+  completeStartup(): void {
+    if (this.isStartupComplete_) {
+      return;
+    }
+    this.isStartupComplete_ = true;
+    const keys = [...this.appliedDuringStartup_];
+
+    this.appliedDuringStartup_.clear();
+    if (keys.length > 0) {
+      this.announce_(keys, true);
+    }
   }
 
   /** Write one value to the applied profile; false when storage refused it. */
@@ -659,10 +693,16 @@ export class PersistenceManager {
 
     if (!result.ok) {
       errorManagerInstance.debug(`Failed to write to storage: ${key} (${'reason' in result ? result.reason : 'error'})`);
-      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE && 'reason' in result && result.reason === 'quota' && !this.accountWriteFailedShown_) {
-        // The edit is neither stored nor uploaded (the cache returns to the stored value): say so, once per page load
-        this.accountWriteFailedShown_ = true;
-        errorManagerInstance.warn(t7e('errorMsgs.Persistence.accountWriteFailed'));
+      if ('reason' in result && result.reason === 'quota' && !this.writeFailedShown_) {
+        /*
+         * Storage is full: the edit is not stored (the cache returns to the stored value) and, for an account key, not
+         * uploaded. Say so once per page load, for the guest as well. Storage the browser refuses outright stays silent:
+         * nothing can be stored then, and the user chose it.
+         */
+        this.writeFailedShown_ = true;
+        const isAccountEdit = isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE;
+
+        errorManagerInstance.warn(t7e(isAccountEdit ? 'errorMsgs.Persistence.accountWriteFailed' : 'errorMsgs.Persistence.writeFailed'));
       }
 
       return false;
@@ -862,13 +902,17 @@ export class PersistenceManager {
   private resolveAgainstRemote_(key: StorageKey, local: ProfileEntry, kv: AccountKvEntry | undefined): ProfileSeedEntry {
     if (kv && local.t > kv.t && isCollectionKey(key) && local.b === null) {
       // Made on nothing: its time says nothing about the server's items, so it never replaces one
-      return { v: mergeUnrelatedEdit(key, local.v, kv.v), t: local.t };
+      const merged = mergeUnrelatedEdit(key, local.v, kv.v);
+
+      // Nothing of the edit is left: the server's value stays, acknowledged, so no identical value is uploaded
+      return PersistenceManager.sameJson_(merged, kv.v) ? { v: kv.v, t: kv.t, ack: kv.t } : { v: merged, t: local.t };
     }
     if (!kv || local.t > kv.t) {
       return { v: local.v, t: local.t };
     }
     if (isCollectionKey(key) && local.b !== undefined) {
-      const rebased = rebaseEdit(key, local.b, local.v, kv.v);
+      // The server's value is newer: in a map of values it keeps a value both sides changed
+      const rebased = rebaseEdit(key, local.b, local.v, kv.v, false);
 
       if (rebased !== kv.v) {
         return { v: rebased, t: Math.max(this.now_(), kv.t + 1), ack: kv.t };

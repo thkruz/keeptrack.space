@@ -3,6 +3,7 @@ import { UiManager } from '@app/app/ui/ui-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { KeepTrack } from '@app/keeptrack';
 import { settingsManager } from '@app/settings/settings';
@@ -176,6 +177,26 @@ describe('KeepTrack boot steps', () => {
       window.dispatchEvent(new Event('offline'));
       expect(emit).toHaveBeenCalledWith(EventBusEvent.connectivityChange, true);
       expect(emit).toHaveBeenCalledWith(EventBusEvent.connectivityChange, false);
+    });
+
+    it('re-applies what another tab switched during start-up before the ready event, so the first save stores no stale value', () => {
+      const app = makeApp();
+      const order: string[] = [];
+
+      vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(((event: EventBusEvent) => {
+        order.push(String(event));
+      }) as never);
+      vi.spyOn(PersistenceManager.getInstance(), 'completeStartup').mockImplementation(() => {
+        order.push('completeStartup');
+      });
+      vi.spyOn(SplashScreen, 'hideSplashScreen').mockImplementation(() => undefined);
+      vi.spyOn(kt, 'clearWorkerSelfHealFlag_').mockImplementation(() => undefined);
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ initMenuController: vi.fn() } as unknown as UiManager);
+
+      app.completeBoot_();
+
+      expect(order.indexOf('completeStartup')).toBeGreaterThan(order.indexOf(String(EventBusEvent.uiManagerFinal)));
+      expect(order.indexOf('completeStartup')).toBeLessThan(order.indexOf(String(EventBusEvent.onKeepTrackReady)));
     });
 
     it('leaves the canvas holder visible when the canvas is not disabled', () => {

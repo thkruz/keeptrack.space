@@ -165,6 +165,8 @@
     "Persistence": {
       "migrationPaused": "Algunos de sus ajustes guardados de la versión anterior aún no se pudieron trasladar al nuevo formato de almacenamiento. Permanecen en este dispositivo y el traslado se reintenta en el próximo inicio. Si este mensaje vuelve a aparecer, libere espacio de almacenamiento del navegador y vuelva a cargar la página.",
       "accountWriteFailed": "No se pudo guardar un cambio en la configuración de tu cuenta porque el almacenamiento del navegador está lleno. No está guardado en este dispositivo y no se envió a tu cuenta. Libera espacio en el almacenamiento del navegador y vuelve a hacer el cambio.",
+      "writeFailed": "No se pudo guardar un cambio en tu configuración porque el almacenamiento del navegador está lleno. No se ha guardado en este dispositivo. Libera algo de espacio de almacenamiento del navegador y vuelve a hacer el cambio.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Discrepancia de versión: {saved} < {current}",
       "clearingStorage": "Borrando el almacenamiento local...",
       "subscriberError": "Error en un suscriptor del almacenamiento:",

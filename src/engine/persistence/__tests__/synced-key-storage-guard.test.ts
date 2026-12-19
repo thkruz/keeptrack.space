@@ -32,8 +32,12 @@ const ifPresent_ = <T>(read: () => T): T | null => {
   }
 };
 
-const listSources_ = (dir: string, out: string[] = []): string[] => {
-  for (const name of ifPresent_(() => readdirSync(dir)) ?? []) {
+/** Fewer sources than this means the root is wrong or the tree moved, and a scan of it proves nothing. */
+const MIN_SOURCES_ = 500;
+
+/** Every source under `dir`. The root itself must exist: only folders below it may vanish while the scan walks them. */
+const listSources_ = (dir: string, out: string[] = [], isRoot = true): string[] => {
+  for (const name of isRoot ? readdirSync(dir) : (ifPresent_(() => readdirSync(dir)) ?? [])) {
     const full = join(dir, name);
     const stat = ifPresent_(() => statSync(full));
 
@@ -42,7 +46,7 @@ const listSources_ = (dir: string, out: string[] = []): string[] => {
     }
     if (stat.isDirectory()) {
       if (!SKIPPED_DIRS_.has(name) && !ALLOWED_DIRS_.includes(full)) {
-        listSources_(full, out);
+        listSources_(full, out, false);
       }
     } else if (/\.(?:[cm]?[jt]s|tsx|jsx)$/u.test(name) && !/\.(?:test|spec)\.[jt]sx?$/u.test(name) && !name.endsWith('.d.ts')) {
       out.push(full);
@@ -123,12 +127,18 @@ describe('synced keys are stored only through the persistence layer', () => {
     expect(findSyncedKeyBypasses(`localStorage.getItem(StorageKey.NOT_A_SYNCED_KEY)`)).toEqual([]);
   });
 
-  // The scan reads every source file synchronously: 0.25 s alone, 0.74 s at worst beside three other full test runs. The
-  // default 5 s limit is kept far from the measured time, so a loaded machine cannot fail it.
+  // The scan reads every source file synchronously: 0.25 s alone, 0.74 s at worst beside three other full test runs. A
+  // 30 s limit keeps far from the measured time, so a loaded machine cannot fail it.
+  it('a source root that does not exist fails the scan instead of passing on nothing', () => {
+    expect(() => listSources_(join(ROOT_, 'no-such-source-root'))).toThrow();
+  });
+
   it("no source outside the persistence layer names a synced key's storage directly", { timeout: 30_000 }, () => {
     const violations: string[] = [];
+    const files = listSources_(ROOT_);
 
-    for (const file of listSources_(ROOT_)) {
+    expect(files.length).toBeGreaterThan(MIN_SOURCES_);
+    for (const file of files) {
       for (const finding of findSyncedKeyBypasses(ifPresent_(() => readFileSync(file, 'utf8')) ?? '')) {
         violations.push(`${relative(ROOT_, file).split(sep).join('/')}: ${finding}`);
       }

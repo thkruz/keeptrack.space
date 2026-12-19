@@ -450,6 +450,47 @@ describe('uploads', () => {
     expect(JSON.parse(pm.getItem(WATCH) ?? '[]')).toEqual(expect.arrayContaining(['1', '2', '3']));
   });
 
+  describe('two devices edit colour overrides between syncs: a colour is one value', () => {
+    const COLORS = StorageKey.COLOR_SCHEME_OVERRIDES;
+    const colours = (raw: string | null | undefined): unknown => JSON.parse(raw ?? 'null');
+    const editOffline = async () => {
+      const signed = await signedIn();
+
+      tick();
+      signed.pm.saveItem(COLORS, JSON.stringify({ s: { a: [1, 0, 0, 1], b: [0, 0, 0, 1] } }));
+      await settle(3000);
+      const sentAt = clock;
+
+      signed.server.failPush = true;
+      tick();
+      signed.pm.saveItem(COLORS, JSON.stringify({ s: { a: [0.5, 0, 0, 1], b: [0, 0, 1, 1] } }));
+      signed.server.failPush = false;
+
+      return { ...signed, sentAt };
+    };
+
+    it('this device edited last: its colour replaces the other device colour whole', async () => {
+      const { pm, server, sentAt } = await editOffline();
+
+      server.kv.set(COLORS, { v: JSON.stringify({ s: { a: [0, 1, 0, 1], b: [0, 0, 0, 1], c: [1, 1, 0, 1] } }), t: sentAt + 500 });
+      await pm.syncAccountNow();
+
+      const expected = { s: { a: [0.5, 0, 0, 1], b: [0, 0, 1, 1], c: [1, 1, 0, 1] } };
+
+      expect(colours(pm.getItem(COLORS))).toEqual(expected);
+      expect(colours(server.kv.get(COLORS)?.v)).toEqual(expected);
+    });
+
+    it('the other device edited last: its colour stays whole; a colour only this device changed is kept', async () => {
+      const { pm, server } = await editOffline();
+
+      server.kv.set(COLORS, { v: JSON.stringify({ s: { a: [0, 1, 0, 1], b: [0, 0, 0, 1] } }), t: clock + 5000 });
+      await pm.syncAccountNow();
+
+      expect(colours(pm.getItem(COLORS))).toEqual({ s: { a: [0, 1, 0, 1], b: [0, 0, 1, 1] } });
+    });
+  });
+
   it('folds hook keys through their merge hook', async () => {
     registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
     const storage = new FakeStorage();
@@ -744,6 +785,58 @@ describe('two tabs', () => {
     expect(sent.some((batch) => batch.get(THEME)?.v === 'stale')).toBe(false);
   });
 
+  it('a tab still starting when the other tab signs in applies the account values before its start-up save: no guest value is uploaded', async () => {
+    const { pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    // The starting tab's owner read the guest value (the default) before it listened for applied values
+    let shown = pm2.getItem(THEME) ?? 'graphite';
+
+    await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
+    await settle(0);
+    expect(pm2.getAppliedProfile()).toBe(A);
+
+    // The owner listens only after the switch, as a plugin that registers later in start-up does
+    const owner = (keys: StorageKey[]) => {
+      if (keys.includes(THEME)) {
+        shown = pm2.getItem(THEME) ?? 'graphite';
+      }
+    };
+
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, owner);
+    try {
+      pm2.completeStartup();
+      // Start-up done: the owner saves what it shows, as the settings save at ready does
+      tick();
+      if (shown !== pm2.getItem(THEME)) {
+        pm2.saveItem(THEME, shown);
+      }
+      await settle(3000);
+    } finally {
+      EventBus.getInstance().unregister(EventBusEvent.remoteSettingsApplied, owner);
+    }
+
+    expect(shown).toBe('a-theme');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    expect(server.kv.get(THEME)?.v).toBe('a-theme');
+  });
+
+  it('a value applied after start-up reaches the owners once, with no second announcement at start-up', async () => {
+    const { pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    pm2.completeStartup();
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
+    await settle(0);
+    const before = applied.length;
+
+    pm2.completeStartup();
+
+    expect(applied).toHaveLength(before);
+  });
+
   it('without Web Locks every tab uploads its own edits', async () => {
     const storage1 = new FakeStorage();
     const pm1 = tab(storage1);
@@ -976,6 +1069,16 @@ describe('the one-time move of v13 storage', () => {
         expect(server.pushedKeys()).not.toContain(LISTS);
       });
 
+      it('an unsent list made on nothing whose lists the account all holds already: the account value, acknowledged, nothing to upload', () => {
+        const pm = tab(new FakeStorage());
+        const resolve = (
+          pm as unknown as { resolveAgainstRemote_: (key: StorageKey, local: unknown, kv: unknown) => { v: string | null; t: number; ack?: number } }
+        ).resolveAgainstRemote_.bind(pm);
+        const formatted = JSON.stringify(JSON.parse(accountLists), null, 1);
+
+        expect(resolve(LISTS, { v: collection([{ name: 'Default', sccNums: ['58435'] }]), t: 20, b: null }, { v: formatted, t: 10 })).toEqual({ v: formatted, t: 10, ack: 10 });
+      });
+
       it('a different list of the same name: the account keeps its list and the converted one is kept beside it', async () => {
         const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['25544'] }]));
         const expected = [
@@ -1142,15 +1245,17 @@ describe('a write that storage refuses', () => {
     warn.mockRestore();
   });
 
-  it('says nothing to a guest whose write was refused', () => {
+  it('tells a guest once per load that a setting was not saved because storage is full', () => {
     const storage = new FakeStorage();
     const pm = tab(storage);
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
     storage.failSet = () => true;
     pm.saveItem(THEME, 'dark');
+    pm.saveItem(MAP, 'other');
+    pm.saveItem(DEVICE, '2');
 
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.map(([msg]) => msg)).toEqual([t7e('errorMsgs.Persistence.writeFailed')]);
     warn.mockRestore();
   });
 

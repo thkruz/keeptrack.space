@@ -165,6 +165,8 @@
     "Persistence": {
       "migrationPaused": "Einige Ihrer gespeicherten Einstellungen aus der vorherigen Version konnten noch nicht in das neue Speicherformat übertragen werden. Sie bleiben auf diesem Gerät, und die Übertragung wird beim nächsten Start erneut versucht. Wenn diese Meldung wieder erscheint, geben Sie Browserspeicher frei und laden Sie die Seite neu.",
       "accountWriteFailed": "Eine Änderung an Ihren Kontoeinstellungen konnte nicht gespeichert werden, weil der Browserspeicher voll ist. Sie ist auf diesem Gerät nicht gespeichert und wurde nicht an Ihr Konto gesendet. Geben Sie Browserspeicher frei und nehmen Sie die Änderung dann erneut vor.",
+      "writeFailed": "Eine Änderung Ihrer Einstellungen konnte nicht gespeichert werden, weil der Browserspeicher voll ist. Sie ist auf diesem Gerät nicht gespeichert. Geben Sie etwas Browserspeicher frei und nehmen Sie die Änderung erneut vor.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Versionskonflikt: {saved} < {current}",
       "clearingStorage": "Lokaler Speicher wird geleert...",
       "subscriberError": "Fehler in einem Speicher-Abonnenten:",

@@ -989,6 +989,47 @@ describe('sign-out', () => {
     expect(pm.getItem(THEME)).toBe('a-edit');
     expect(server.kv.get(THEME)?.v).toBe('a-edit');
   });
+
+  for (const slow of ['download', 'upload'] as const) {
+    it(`a sign-out whose ${slow} outlasts the 3 s flush keeps the list edit hidden in the account and uploads it at the next sign-in`, async () => {
+      const storage = new FakeStorage();
+      const server = new FakeServer();
+      let pm = tab(storage);
+
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+      await settle(3000);
+      tick();
+      server.kv.set(WATCH, { v: '["9"]', t: now() });
+      tick();
+      pm.saveItem(WATCH, '["7"]');
+      if (slow === 'download') {
+        server.pullGate = new Promise((resolve) => setTimeout(resolve, 10_000));
+      } else {
+        // The download answers in 2 s, the upload never does (the page closes)
+        server.pullGate = new Promise((resolve) => setTimeout(resolve, 2000));
+        server.pushGate = new Promise(() => undefined);
+      }
+      const end = pm.endAccountSession({ flushPending: true, flushTimeoutMs: 3000 });
+
+      await settle(3000);
+      await end;
+      expect(pm.hasAccountSyncProvider()).toBe(false);
+      expect(pm.getItem(WATCH)).toBeNull();
+      await settle(10_000);
+      expect(server.kv.get(WATCH)?.v).toBe('["9"]');
+      expect(JSON.parse(entryOf(storage, A, WATCH)?.v ?? 'null')).toEqual(expect.arrayContaining(['7']));
+
+      // The next page load signs in again
+      server.pullGate = null;
+      server.pushGate = null;
+      pm = tab(storage);
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+      await settle(3000);
+
+      expect(JSON.parse(server.kv.get(WATCH)?.v ?? 'null')).toEqual(expect.arrayContaining(['7', '9']));
+      expect(JSON.parse(pm.getItem(WATCH) ?? 'null')).toEqual(expect.arrayContaining(['7', '9']));
+    });
+  }
 });
 
 describe('two tabs', () => {

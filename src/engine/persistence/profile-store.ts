@@ -497,8 +497,9 @@ export class ProfileStore {
   markBuilt(profile: string): void {
     const built = this.readBuilt_();
 
-    if (isValidProfileId(profile) && !built.includes(profile)) {
-      this.set_(BUILT_PROFILES_KEY_, JSON.stringify([...built, profile]));
+    if (isValidProfileId(profile) && !built.includes(profile) && !this.set_(BUILT_PROFILES_KEY_, JSON.stringify([...built, profile]))) {
+      // Not recorded: the seed stays owed, or the next build could not tell this one happened
+      return;
     }
     const owed = this.readBuilt_(SEED_OWED_KEY_);
 

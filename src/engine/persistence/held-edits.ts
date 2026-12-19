@@ -215,13 +215,6 @@ const parse_ = (raw: string | null): Json_ | undefined => {
 
 const isContainer_ = (value: Json_ | undefined): value is Json_[] | { [key: string]: Json_ } => Array.isArray(value) || isObject_(value);
 
-/**
- * The value a held edit leaves on top of `merged` (the value the first merge produced). Scalar keys: the edit. Collection
- * keys: the merged value with the edit's additions, removals and item changes applied; a value that does not parse as a
- * JSON list or object falls back to the edit.
- */
-export const applyHeldEdit = (key: StorageKey, held: HeldEdit, merged: string | null): string | null => carryEdit_(key, held, merged, true);
-
 const carryEdit_ = (key: StorageKey, held: Pick<HeldEdit, 'baseV' | 'v'>, merged: string | null, editNewer: boolean): string | null => {
   if (!isCollectionKey(key)) {
     return held.v;

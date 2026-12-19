@@ -1028,6 +1028,67 @@ describe('v13 migration', () => {
     }
   });
 
+  it("M2 cut off after any write, then rebooted as a guest or as another user: the data stays the first account's", () => {
+    const build = () => {
+      const storage = new FakeStorage();
+
+      storage.data.set(WATCH, '["w"]');
+      storage.data.set(THEME, 'dark');
+      storage.data.set(SEARCHES, '["account searches"]');
+      storage.data.set(ANON, '["anon"]');
+      storage.data.set(StorageKey.SYNC_META, JSON.stringify({ [WATCH]: 777 }));
+
+      return storage;
+    };
+    const reference = build();
+
+    makeStore(reference).migrateFromV13({ sessionUserId: 'u1' });
+    const owned = [WATCH, THEME, SEARCHES].map((key) => [key, reference.data.get(profileEntryKey('u1', key))] as const);
+
+    for (const rebootAs of [null, 'u2']) {
+      for (let crashAt = 1; crashAt <= 12; crashAt++) {
+        const storage = build();
+        let count = 0;
+        const set = storage.setItem.bind(storage);
+        const del = storage.removeItem.bind(storage);
+
+        storage.setItem = (k, v) => {
+          if (++count > crashAt) {
+            throw new Error('crash');
+          }
+          set(k, v);
+        };
+        storage.removeItem = (k) => {
+          if (++count > crashAt) {
+            throw new Error('crash');
+          }
+          del(k);
+        };
+        try {
+          makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+        } catch {
+          // Either way the reboot must keep the owner
+        }
+        storage.setItem = set;
+        storage.removeItem = del;
+        storage.data.delete('v2-keepTrack-migrationLease');
+        makeStore(storage).migrateFromV13({ sessionUserId: rebootAs });
+        const label = `crash after write ${crashAt}, reboot as ${rebootAs ?? 'guest'}`;
+
+        for (const [key, entry] of owned) {
+          expect(storage.data.get(profileEntryKey('u1', key)), label).toBe(entry);
+        }
+        expect(storage.data.has(WATCH), label).toBe(false);
+        expect(storage.data.has(THEME), label).toBe(false);
+        expect(storage.data.get(SEARCHES), label).toBe('["anon"]');
+        expect(
+          [...storage.data.keys()].filter((key) => key.includes(':u2:')),
+          label
+        ).toEqual([]);
+      }
+    }
+  });
+
   it('M1 converges when it crashes after each write and is rerun', () => {
     const build = () => {
       const storage = new FakeStorage();

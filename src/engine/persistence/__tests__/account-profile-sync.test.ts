@@ -22,6 +22,8 @@ class FakeStorage {
   data = new Map<string, string>();
   /** Keys whose setItem throws a quota error, as a full browser storage does. */
   failSet: ((key: string) => boolean) | null = null;
+  /** Total characters (keys and values) the storage holds before setItem throws a quota error; null = no limit. */
+  quota: number | null = null;
   private peers_: FakeStorage[] = [];
   private readonly listeners_: Listener[] = [];
 
@@ -51,7 +53,9 @@ class FakeStorage {
   }
 
   setItem(key: string, value: string): void {
-    if (this.failSet?.(key)) {
+    const grows = this.quota !== null && this.size() - (this.data.has(key) ? key.length + (this.data.get(key) ?? '').length : 0) + key.length + value.length > this.quota;
+
+    if (grows || this.failSet?.(key)) {
       const error = new Error('full');
 
       error.name = 'QuotaExceededError';
@@ -82,6 +86,16 @@ class FakeStorage {
     if (index >= 0) {
       this.listeners_.splice(index, 1);
     }
+  }
+
+  size(): number {
+    let total = 0;
+
+    for (const [key, value] of this.data) {
+      total += key.length + value.length;
+    }
+
+    return total;
   }
 
   accountKeys(id: string): string[] {
@@ -1006,5 +1020,112 @@ describe('the start-up reset while signed in', () => {
     expect(second.getItem(THEME)).toBe('unsent-edit');
     expect(server.kv.get(THEME)?.v).toBe('unsent-edit');
     expect(second.getItem(MAP)).toBe('server-map');
+  });
+});
+
+describe('a v13 move whose marker storage cannot hold at first', () => {
+  const LEGACY_IDS = 'v2-keepTrack-syncAccountIds';
+  const MARKER = 'v2-keepTrack-migratingAccount';
+  /** A signed-in v13 device with only a few characters free: the lease and the marker do not fit as they are. */
+  const nearlyFull = (withLegacyIds: boolean) => {
+    const storage = new FakeStorage();
+
+    storage.setItem(THEME, 'light');
+    storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 50 }));
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    if (withLegacyIds) {
+      storage.setItem(LEGACY_IDS, JSON.stringify([A]));
+    }
+    storage.quota = storage.size() + 30;
+
+    return storage;
+  };
+
+  it('frees its own lease and the v13 account-ids key so the marker fits; a reboot as a guest then finishes the move into the owner', async () => {
+    const storage = nearlyFull(true);
+
+    tab(storage);
+    expect(storage.getItem(MARKER)).toBe(A);
+    expect(storage.getItem(LEGACY_IDS)).toBeNull();
+
+    // A signs out (the session goes), the device reboots signed out and storage has room again
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    storage.quota = null;
+    const guest = tab(storage);
+
+    expect(guest.getAppliedProfile()).toBe('');
+    expect(guest.getItem(THEME)).not.toBe('light');
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    expect(storage.getItem(MARKER)).toBeNull();
+
+    // Another account signs in on the same device: it gets none of it
+    const server = new FakeServer();
+
+    await guest.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+    expect(guest.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+  });
+
+  it("a reboot as another user while the move still does not fit keeps the data the first account's", async () => {
+    const storage = nearlyFull(true);
+
+    tab(storage);
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: B } }));
+    const other = tab(storage);
+    const server = new FakeServer();
+
+    storage.quota = null;
+    await other.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(other.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    tab(storage);
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+  });
+
+  it("with no marker and no pointer, a sign-in in the same boot runs the move for the boot's account first", async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+
+    expect(storage.getItem(MARKER)).toBeNull();
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBeNull();
+    storage.quota = null;
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    expect(storage.getItem(THEME)).toBeNull();
+    expect(pm.getItem(THEME)).toBe('light');
+  });
+
+  it("with no marker and no pointer, another account signing in in the same boot gets none of the boot account's data", async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    storage.quota = null;
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(pm.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    // A later boot as a guest shows none of it either
+    expect(tab(storage).getItem(THEME)).not.toBe('light');
+  });
+
+  it('with no marker and no pointer, a sign-in that still cannot run the move creates no profile', async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+
+    await expect(pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A })).rejects.toThrow();
+
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBeNull();
+    expect(storage.getItem(THEME)).toBe('light');
   });
 });

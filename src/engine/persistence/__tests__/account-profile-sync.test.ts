@@ -1129,3 +1129,36 @@ describe('a v13 move whose marker storage cannot hold at first', () => {
     expect(storage.getItem(THEME)).toBe('light');
   });
 });
+
+describe('what a sign-in reports as changed (the restore notice)', () => {
+  it('only the tab whose attach signed the device in reports the changed settings; a tab following it reports none, even before it heard the pointer', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    // The second tab has not received the pointer's storage event yet when its own pull commits (browser event lag)
+    const second = PersistenceManager.create({ storage: storage.fork(), locks: null, now });
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'light', t: 100 });
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+
+    const signedIn = await first.attachAccountSyncProvider(server.provider('first'), { accountId: A });
+    const followed = await second.attachAccountSyncProvider(server.provider('second'), { accountId: A });
+
+    expect(signedIn).toEqual(expect.arrayContaining([THEME, MAP]));
+    expect(signedIn).toHaveLength(2);
+    expect(followed).toEqual([]);
+    expect(second.getItem(THEME)).toBe('light');
+  });
+
+  it('a later pull in an already signed-in tab still reports what the server changed', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await pm.detachAccountSyncProvider({ flushPending: false });
+    server.kv.set(THEME, { v: 'light', t: 5_000_000 });
+
+    expect(await pm.attachAccountSyncProvider(server.provider(), { accountId: A })).toEqual([THEME]);
+  });
+});

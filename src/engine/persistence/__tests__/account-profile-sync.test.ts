@@ -2,6 +2,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { recordAccountKeyDefault, resetAccountKeyDefaults } from '@app/engine/persistence/account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
+import { resetLocalData } from '@app/engine/persistence/local-reset';
 import { type LockManagerLike, PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } from '@app/engine/persistence/profile-store';
 import { StorageKey } from '@app/engine/persistence/storage-key';
@@ -967,5 +968,43 @@ describe('a write that storage refuses', () => {
 
     expect(entryOf(storage, A, THEME)?.v).toBe('light');
     expect(pm.getItem(THEME)).toBe('light');
+  });
+});
+
+describe('the start-up reset while signed in', () => {
+  it('keeps an unsent account edit, and the next sign-in of that account uploads it', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const server = new FakeServer();
+
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+    await first.attachAccountSyncProvider(server.provider(), { accountId: A });
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    server.failPush = true;
+    tick();
+    first.saveItem(THEME, 'unsent-edit');
+    await settle(3000);
+    expect(server.kv.get(THEME)).toBeUndefined();
+    // The tab dies with the edit unsent; the next start fails and the user takes the reset
+    await first.detachAccountSyncProvider({ flushPending: false });
+
+    resetLocalData({ storage, session: null, cookies: null });
+
+    expect(storage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
+    // What the server has leaves the device (the live device went from 144 keys to 2); the unsent edit stays
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(entryOf(storage, A, THEME)?.v).toBe('unsent-edit');
+    const second = tab(storage);
+
+    expect(second.getAppliedProfile()).toBe('');
+    expect(second.getItem(THEME)).not.toBe('unsent-edit');
+    server.failPush = false;
+    tick();
+    await second.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+
+    expect(second.getItem(THEME)).toBe('unsent-edit');
+    expect(server.kv.get(THEME)?.v).toBe('unsent-edit');
+    expect(second.getItem(MAP)).toBe('server-map');
   });
 });

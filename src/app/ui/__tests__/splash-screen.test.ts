@@ -6,6 +6,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ACCOUNT_KEY_TABLE } from '@app/engine/persistence/account-key-appliers';
 import { hasSignedInState } from '@app/engine/persistence/local-reset';
 import { StorageKey } from '@app/engine/persistence/storage-key';
+import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -151,8 +152,8 @@ describe('SplashScreen_class', () => {
       expect(hasSignedInState(none)).toBe(false);
       expect(hasSignedInState({ ...none, storage: map({ 'v2-keepTrack-activeProfile': '' }) })).toBe(false);
       expect(hasSignedInState({ ...none, storage: map({ 'v2-keepTrack-activeProfile': 'u1' }) })).toBe(true);
-      expect(hasSignedInState({ ...none, storage: map({ 'sb-auth-token': '{}' }) })).toBe(true);
-      expect(hasSignedInState({ ...none, session: map({ 'sb-auth-token': '{}' }) })).toBe(true);
+      expect(hasSignedInState({ ...none, storage: map({ [AUTH_SESSION_STORAGE_KEY]: '{}' }) })).toBe(true);
+      expect(hasSignedInState({ ...none, session: map({ [AUTH_SESSION_STORAGE_KEY]: '{}' }) })).toBe(true);
       expect(hasSignedInState({ ...none, cookies: { cookie: 'a=1; kt_auth_session=x' } })).toBe(true);
     });
 
@@ -172,8 +173,8 @@ describe('SplashScreen_class', () => {
       localStorage.setItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawSun', '{"v":"false","t":9}');
       localStorage.setItem('v2-keepTrack-acct:u1:#ack:v2-keepTrack-settings-drawSun', '5');
       localStorage.setItem('v2-keepTrack-acct:u1:#profile', '{"v":1,"complete":true,"createdAt":1,"lastPullAt":1}');
-      localStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
-      sessionStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
+      localStorage.setItem(AUTH_SESSION_STORAGE_KEY, '{"user":{"id":"u1"}}');
+      sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, '{"user":{"id":"u1"}}');
       localStorage.setItem('i18nextLng', 'en');
 
       resetDisplaySettings();
@@ -194,8 +195,8 @@ describe('SplashScreen_class', () => {
       // The unsent edit stays as the account's leftover profile, sent at its next sign-in
       expect(localStorage.getItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawSun')).toBe('{"v":"false","t":9}');
       expect(JSON.parse(localStorage.getItem('v2-keepTrack-acct:u1:#profile') ?? 'null')).toMatchObject({ complete: false });
-      expect(localStorage.getItem('sb-auth-token')).toBeNull();
-      expect(sessionStorage.getItem('sb-auth-token')).toBeNull();
+      expect(localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
+      expect(sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
       expect(localStorage.getItem('i18nextLng')).toBe('en');
     });
 

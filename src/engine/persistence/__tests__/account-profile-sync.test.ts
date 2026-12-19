@@ -6,6 +6,7 @@ import { type LockManagerLike, PersistenceManager } from '@app/engine/persistenc
 import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } from '@app/engine/persistence/profile-store';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
+import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -742,7 +743,7 @@ describe('the one-time move of v13 storage', () => {
     storage.setItem(DEVICE, 'high');
     storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 50 }));
     if (signedIn) {
-      storage.setItem('sb-auth-token', JSON.stringify({ user: { id: A } }));
+      storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
     }
 
     return storage;
@@ -812,7 +813,7 @@ describe('the one-time move of v13 storage', () => {
 
     storage.setItem = set;
     expect(pm.getAppliedProfile()).toBe('');
-    storage.removeItem('sb-auth-token');
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
     const server = new FakeServer();
 
     await pm.attachAccountSyncProvider(server.provider(), { accountId: B });

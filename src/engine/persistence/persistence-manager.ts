@@ -373,10 +373,10 @@ export class PersistenceManager {
    *
    * Nothing is uploaded before this first pull is committed. Returns the keys whose value changed in this tab (already
    * applied live through `remoteSettingsApplied`). Rejects when the pull fails or the attach was superseded.
-   *
-   * `isRestoredSession` is accepted for compatibility and ignored.
+   * A key that only moved between no value and its recorded default is applied but not returned: nothing changed on
+   * screen, so it is not a restored setting.
    */
-  async attachAccountSyncProvider(provider: AccountSyncProvider, options: { accountId?: string; isRestoredSession?: boolean } = {}): Promise<StorageKey[]> {
+  async attachAccountSyncProvider(provider: AccountSyncProvider, options: { accountId?: string } = {}): Promise<StorageKey[]> {
     if (getSettingsManager_()?.isBlockPersistence) {
       return [];
     }
@@ -545,9 +545,11 @@ export class PersistenceManager {
 
   /**
    * Re-read `keys` from the applied profile, update the cache and announce the changed ones in the same task, so no
-   * save can run between the swap and the listeners. Returns the changed keys.
+   * save can run between the swap and the listeners. Returns the changed keys. `effectiveOut` receives the changed keys
+   * whose effective value changed too: a key that only moved between no value and its recorded default (v13 stored
+   * every default) changed in storage but not on screen.
    */
-  private applyLive_(keys: readonly StorageKey[], isSwitch: boolean): StorageKey[] {
+  private applyLive_(keys: readonly StorageKey[], isSwitch: boolean, effectiveOut?: StorageKey[]): StorageKey[] {
     const changed: StorageKey[] = [];
 
     for (const key of keys) {
@@ -561,6 +563,9 @@ export class PersistenceManager {
           this.cache_.set(key, next);
         }
         changed.push(key);
+        if (effectiveOut && !(isRecordedDefault(key, prev) && isRecordedDefault(key, next))) {
+          effectiveOut.push(key);
+        }
       }
     }
     if (changed.length > 0) {
@@ -689,7 +694,11 @@ export class PersistenceManager {
       }
     }
 
-    return { changed: this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied), toPush };
+    const changed: StorageKey[] = [];
+
+    this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied, changed);
+
+    return { changed, toPush };
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */

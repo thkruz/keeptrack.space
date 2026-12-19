@@ -531,6 +531,111 @@ describe('uploads', () => {
     });
   });
 
+  describe('a device that stayed open uploads a map or list after another device changed it', () => {
+    const cases: { name: string; key: StorageKey; start: unknown; other: unknown; mine: unknown; both: unknown }[] = [
+      {
+        name: 'colour overrides',
+        key: StorageKey.COLOR_SCHEME_OVERRIDES,
+        start: {},
+        other: { s: { row1: [0.2, 0.2, 0.2, 1] } },
+        mine: { s: { row0: [0.3, 0.3, 0.3, 1] } },
+        both: { s: { row0: [0.3, 0.3, 0.3, 1], row1: [0.2, 0.2, 0.2, 1] } },
+      },
+      {
+        name: 'shortcut bindings',
+        key: StorageKey.SHORTCUT_OVERRIDES,
+        start: {},
+        other: { y: { key: 'j', ctrl: false, shift: false, alt: false } },
+        mine: { x: { key: 'k', ctrl: false, shift: false, alt: false } },
+        both: { x: { key: 'k', ctrl: false, shift: false, alt: false }, y: { key: 'j', ctrl: false, shift: false, alt: false } },
+      },
+      { name: 'watchlist', key: WATCH, start: ['1'], other: ['1', '2'], mine: ['1', '3'], both: ['1', '2', '3'] },
+      {
+        name: 'saved searches',
+        key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES,
+        start: [{ id: 'a', name: 'A' }],
+        other: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+        mine: [{ id: 'a', name: 'A2' }],
+        both: [{ id: 'a', name: 'A2' }, { id: 'b', name: 'B' }],
+      },
+      {
+        name: 'custom sensors',
+        key: StorageKey.CUSTOM_SENSORS,
+        start: [],
+        other: [{ objName: 'two', lat: 2 }],
+        mine: [{ objName: 'one', lat: 1 }],
+        both: [{ objName: 'two', lat: 2 }, { objName: 'one', lat: 1 }],
+      },
+    ];
+
+    for (const c of cases) {
+      it(`${c.name}: the other device entry is kept on the server and shown here`, async () => {
+        const server = new FakeServer();
+
+        server.kv.set(c.key, { v: JSON.stringify(c.start), t: clock - 1000 });
+        const one = tab(new FakeStorage());
+        const two = tab(new FakeStorage());
+
+        await one.attachAccountSyncProvider(server.provider('one'), { accountId: A });
+        await two.attachAccountSyncProvider(server.provider('two'), { accountId: A });
+        tick();
+        two.saveItem(c.key, JSON.stringify(c.other));
+        await settle(3000);
+        expect(JSON.parse(server.kv.get(c.key)?.v ?? 'null')).toEqual(c.other);
+        tick();
+        applied = [];
+        one.saveItem(c.key, JSON.stringify(c.mine));
+        await settle(3000);
+
+        expect(JSON.parse(server.kv.get(c.key)?.v ?? 'null')).toEqual(c.both);
+        expect(JSON.parse(one.getItem(c.key) ?? 'null')).toEqual(c.both);
+        expect(applied.flat()).toContain(c.key);
+      });
+    }
+
+    it('a failed download holds the edit and retries it; nothing is uploaded blind', async () => {
+      const server = new FakeServer();
+      const COLORS = StorageKey.COLOR_SCHEME_OVERRIDES;
+      const one = tab(new FakeStorage());
+      const two = tab(new FakeStorage());
+
+      await one.attachAccountSyncProvider(server.provider('one'), { accountId: A });
+      await two.attachAccountSyncProvider(server.provider('two'), { accountId: A });
+      tick();
+      two.saveItem(COLORS, JSON.stringify({ s: { row1: [0.2, 0.2, 0.2, 1] } }));
+      await settle(3000);
+      const pushes = server.pushes.length;
+
+      server.failPull = true;
+      tick();
+      one.saveItem(COLORS, JSON.stringify({ s: { row0: [0.3, 0.3, 0.3, 1] } }));
+      await settle(3000);
+      expect(server.pushes.length).toBe(pushes);
+      server.failPull = false;
+      await settle(5000);
+
+      expect(JSON.parse(server.kv.get(COLORS)?.v ?? 'null')).toEqual({ s: { row0: [0.3, 0.3, 0.3, 1], row1: [0.2, 0.2, 0.2, 1] } });
+    });
+
+    it('one download per upload batch, none for a batch of plain settings', async () => {
+      const { pm, server } = await signedIn();
+      const pulls = server.pulls;
+
+      tick();
+      pm.saveItem(THEME, 'light');
+      await settle(3000);
+      expect(server.pulls).toBe(pulls);
+      tick();
+      pm.saveItem(WATCH, '["1"]');
+      pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }));
+      pm.saveItem(MAP, 'other-map');
+      await settle(3000);
+
+      expect(server.pulls).toBe(pulls + 1);
+      expect(server.pushes.at(-1)?.size).toBe(3);
+    });
+  });
+
   it('folds hook keys through their merge hook', async () => {
     registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
     const storage = new FakeStorage();

@@ -1287,7 +1287,7 @@ describe('a v13 move whose marker storage cannot hold at first', () => {
 });
 
 describe('what a sign-in reports as changed (the restore notice)', () => {
-  it('only the tab whose attach signed the device in reports the changed settings; a tab following it reports none, even before it heard the pointer', async () => {
+  it('a tab whose pull commits after another tab signed the device in reports what changed on its own screen, before it heard the pointer', async () => {
     const storage = new FakeStorage();
     const first = tab(storage);
     // The second tab has not received the pointer's storage event yet when its own pull commits (browser event lag)
@@ -1302,8 +1302,28 @@ describe('what a sign-in reports as changed (the restore notice)', () => {
 
     expect(signedIn).toEqual(expect.arrayContaining([THEME, MAP]));
     expect(signedIn).toHaveLength(2);
-    expect(followed).toEqual([]);
+    // Which tab commits first is a race: the session, not the commit order, picks the tab that tells the user
+    expect([...followed].sort()).toEqual([THEME, MAP].sort());
     expect(second.getItem(THEME)).toBe('light');
+  });
+
+  it('a tab that already followed the pointer to the account reports those changes with its own pull, once', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const second = tab(storage.fork());
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'light', t: 100 });
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+
+    await first.attachAccountSyncProvider(server.provider('first'), { accountId: A });
+    await settle(10);
+    expect(second.getItem(THEME)).toBe('light');
+    const followed = await second.attachAccountSyncProvider(server.provider('second'), { accountId: A });
+
+    expect([...followed].sort()).toEqual([THEME, MAP].sort());
+    await second.detachAccountSyncProvider({ flushPending: false });
+    expect(await second.attachAccountSyncProvider(server.provider('second'), { accountId: A })).toEqual([]);
   });
 
   it('a later pull in an already signed-in tab still reports what the server changed', async () => {

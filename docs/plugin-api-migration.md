@@ -353,6 +353,68 @@ from the public `keepTrackApi` for the same reason. Which manager members you ca
 | `i18next.language`, `i18next.changeLanguage(code)` | `getLanguage()`, `setLanguage(code)`, `onLanguageChange(fn)` |
 | `i18next.t(key)` | `t7e(key)` or `pluginT7e(key)` |
 
+## Account-synced keys: profiles, appliers and events
+
+A synced key (a `StorageKey` with account scope) is stored in a profile. The guest profile keeps the plain key names. Each
+signed-in account has its own profile, stored under a prefix made from the account id, so who owns a value is visible from
+its storage name. A pointer record names the profile this device shows, and every tab reads and writes the profile it has
+applied. Device-scoped keys (graphics quality and similar) are not part of any profile and never change on sign-in or sign-out.
+
+What a plugin needs to do:
+
+1. **Read and write through `PersistenceManager`.** `getItem` returns the value of the profile on screen; `saveItem` writes into it.
+   Do not read or write `localStorage` for a synced key.
+2. **Register an applier** for every synced key the plugin owns, once, when the plugin initialises:
+
+   ```ts
+   import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
+
+   this.applier_ = registerAccountKeyApplier(StorageKey.SYNC_EXAMPLE, (raw) => {
+     // raw is the stored value, or null when the profile now shown never stored the key
+     this.limit_ = raw === null ? DEFAULT_LIMIT : parseLimit(raw);
+
+     return this.refreshUi_; // optional: runs once after the whole batch of keys
+   });
+   ```
+
+   The applier is also how the key gets its default. `null` means "this profile stored nothing", and the applier restores the
+   value the code starts with, so a switch from an account to the guest (or to another account) leaves nothing of the previous
+   profile on screen. Appliers run on every profile switch, every account sync that changes the key and every change made in
+   another tab; they never run for device-scoped keys. A function returned from an applier runs once per batch, so applying
+   sixty keys costs one refresh. Keep the applier free of writes: saves made while an applier runs are ignored. Dispose the
+   returned handle in `onDestroy`. Several parts of one plugin may share a key by passing a different `part` name.
+3. **Register a merge hook only for values that must not be overwritten** (counters that only grow), with
+   `registerAccountMergeHook(key, merge)`. Everything else is newest-wins per key, and an unsent edit to a list is
+   rebased onto a newer list from the server instead of replacing it.
+
+The set of synced keys is first-party: a new one needs a `StorageKey`, an account scope row, a row in the account key table
+(owner and where its default comes from) and an applier. A drift test fails when a scope row has no table row or no applier.
+A community plugin that only needs its own saved values uses `createPluginStorage`, which is separate from the synced keys.
+
+Behaviour to rely on:
+
+- **First sign-in on a device.** The device stays on the guest profile until the account's data has loaded. Then the account
+  profile is built in one step: the account's values win; for keys the account never stored, the guest's values that differ from
+  the default are copied in and uploaded. Nothing is uploaded before that step, and a failed or interrupted load writes
+  nothing under the account's name.
+- **Uploads.** An entry is waiting to upload when its stamp is newer than the last acknowledged stamp. Only the tab that holds the
+  account's lock uploads; the others hand it their edits through storage. A batch holds only changed keys.
+- **Sign-out.** Unsent edits are flushed for up to three seconds, then the open tab and every other tab switch to the guest
+  profile live, with one notice per tab. Edits that could not be sent stay with the account and upload at its next sign-in.
+  Another account on the same device never sees them.
+- **Offline.** A network failure never ends a session or removes account data. Edits stay in the account profile and upload
+  after the session is confirmed again.
+
+Events:
+
+- `EventBusEvent.remoteSettingsApplied` carries the keys whose stored value changed. The persistence manager raises it, in the
+  same task that swaps the values, for a profile switch, an account sync and a change made in another tab. It is host-raised
+  (plugins cannot emit it). Use an applier instead of a listener when the plugin must know that a key went back to its default.
+- `EventBusEvent.userAccountChange`, `userLogin` and `userLogout` report the session itself.
+
+Removed: `EventBusEvent.userPreferencesApplied`, `StorageKey.SYNC_ACCOUNT_IDS`, the data wipe in
+`PersistenceManager.validateStorage()` (kept as a no-op), and the upload of every setting on each change. Plugins that listened for `userPreferencesApplied` use an applier or `remoteSettingsApplied`.
+
 ## Using another plugin
 
 Do not import another plugin's class to look it up, and do not ask for its instance. Ask the registry for a capability: a

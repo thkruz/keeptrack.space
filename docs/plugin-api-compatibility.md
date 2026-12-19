@@ -108,6 +108,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   the default" from "nothing changed". Also added: `getAccountSettingKeys()` and an optional `raw` argument on
   `reloadPersistedSetting(key, raw)` (`null` restores the default), and `refreshDisplayTimeZone()` on `/catalog`
   (re-reads the stored zone and notifies listeners without writing it).
+- Account-synced keys, profiles, appliers and the events that report them are described in
+  [plugin-api-migration.md](plugin-api-migration.md#account-synced-keys-profiles-appliers-and-events). Sign-out switches the open page to the guest values
+  live; `AccountSyncProvider.push` receives changed keys only, and nothing is pushed before the first pull has been committed.
 
 ## 1. Stable public contract
 

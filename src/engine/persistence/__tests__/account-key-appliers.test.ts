@@ -42,7 +42,6 @@ describe('account key table (drift guard)', () => {
     expect(content.sort()).toEqual(
       [
         StorageKey.ACHIEVEMENT_COUNTERS,
-        StorageKey.COLOR_SCHEME_OVERRIDES,
         StorageKey.CUSTOM_SENSORS,
         StorageKey.CUSTOM_SITE_REGISTRY,
         StorageKey.FAVORITES_LIST,

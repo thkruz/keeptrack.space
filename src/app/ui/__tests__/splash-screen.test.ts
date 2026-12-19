@@ -180,8 +180,8 @@ describe('SplashScreen_class', () => {
       resetDisplaySettings();
 
       for (const { key, kind } of ACCOUNT_KEY_TABLE) {
-        // A colour scheme override was always cleared with the colour scheme
-        const kept = kind === 'content' && key !== StorageKey.COLOR_SCHEME_OVERRIDES;
+        // The key table, the reset and the confirm text agree: settings go (colour scheme overrides too), content stays
+        const kept = kind === 'content';
 
         expect([key, localStorage.getItem(key)]).toEqual([key, kept ? 'x' : null]);
       }

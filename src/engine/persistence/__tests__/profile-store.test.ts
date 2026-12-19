@@ -854,6 +854,18 @@ describe('v13 migration', () => {
     expect(storage.data.get(SEARCHES)).toBe('["flat"]');
   });
 
+  it('a tab that finishes a move another tab already finished and pruned does not ask for the prune again', () => {
+    const storage = new FakeStorage();
+    const store = makeStore(storage);
+
+    // What a lagging tab reads after the first tab moved the data and ran the default prune, before the marker went
+    storage.data.set('v2-keepTrack-migratingAccount', 'u1');
+    storage.data.set(profileMetaKey('u1'), JSON.stringify({ v: 1, complete: true, createdAt: 1, lastPullAt: 0 }));
+    storage.data.set(profileEntryKey('u1', THEME), JSON.stringify({ v: 'dark', t: 5 }));
+    expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(store.readMeta('u1')?.pruneDefaults).toBeUndefined();
+  });
+
   it('M2 signed in: copies account keys into a complete profile with their stamps, empties the guest, points at the user', () => {
     const storage = new FakeStorage();
     const store = makeStore(storage);

@@ -845,7 +845,10 @@ export class ProfileStore {
   private finishOwnerMeta_(owner: string): boolean {
     const meta = this.readMeta(owner);
 
-    return this.set_(profileMetaKey(owner), this.metaJson_(true, meta?.lastPullAt ?? 0, meta?.pruneDefaults ?? true, meta?.createdAt));
+    // The move writes the meta with the prune flag first; a meta without it means a tab already ran the prune, so keep it off
+    const pruneDefaults = meta === null ? true : meta.pruneDefaults === true;
+
+    return this.set_(profileMetaKey(owner), this.metaJson_(true, meta?.lastPullAt ?? 0, pruneDefaults, meta?.createdAt));
   }
 
   /** Make the anonymous saved searches the guest's list (a signed-out v13 device). Returns false when the write failed. */

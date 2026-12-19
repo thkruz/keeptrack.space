@@ -19,6 +19,8 @@ type Listener = (event: { key: string | null; newValue: string | null; oldValue:
 /** Fake localStorage; writes notify the other tabs of the group only, as browsers do. */
 class FakeStorage {
   data = new Map<string, string>();
+  /** Keys whose setItem throws a quota error, as a full browser storage does. */
+  failSet: ((key: string) => boolean) | null = null;
   private peers_: FakeStorage[] = [];
   private readonly listeners_: Listener[] = [];
 
@@ -48,6 +50,12 @@ class FakeStorage {
   }
 
   setItem(key: string, value: string): void {
+    if (this.failSet?.(key)) {
+      const error = new Error('full');
+
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
     const oldValue = this.data.get(key) ?? null;
 
     this.data.set(key, value);
@@ -915,5 +923,49 @@ describe('a damaged profile record', () => {
     expect(second.getItem(THEME)).toBe('account-value');
     expect(storage.getItem(THEME)).toBe('guest-value');
     expect(server.kv.get(THEME)?.v).toBe('account-value');
+  });
+});
+
+describe('a write that storage refuses', () => {
+  it('leaves the cache on the value storage holds, so a reader never sees a value that is not stored', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+
+    pm.saveItem(THEME, 'light');
+    storage.failSet = (key) => key === THEME;
+    pm.saveItem(THEME, 'dark');
+
+    expect(storage.getItem(THEME)).toBe('light');
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(pm.readStoredItem(THEME)).toBe('light');
+
+    // The same value again is a fresh attempt, not an equal write skipped
+    storage.failSet = null;
+    pm.saveItem(THEME, 'dark');
+    expect(storage.getItem(THEME)).toBe('dark');
+  });
+
+  it('a refused first write of a key leaves it absent in the cache too', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+
+    storage.failSet = () => true;
+    pm.saveItem(THEME, 'dark');
+
+    expect(pm.getItem(THEME)).toBeNull();
+  });
+
+  it('applies the same rule in an account profile', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    pm.saveItem(THEME, 'light');
+    storage.failSet = (key) => key.startsWith('v2-keepTrack-acct:');
+    pm.saveItem(THEME, 'dark');
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    expect(pm.getItem(THEME)).toBe('light');
   });
 });

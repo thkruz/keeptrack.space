@@ -165,6 +165,7 @@
     "Persistence": {
       "migrationPaused": "您在上一版本中保存的部分设置暂时无法迁移到新的存储格式。它们会保留在此设备上，下次启动时会再次尝试迁移。如果此消息再次出现，请释放一些浏览器存储空间，然后重新加载。",
       "accountWriteFailed": "浏览器存储空间已满，无法保存账户设置的更改。该更改未保存在此设备上，也未发送到您的账户。请释放一些浏览器存储空间，然后重新进行更改。",
+      "duplicateListName": "{{name}}（{{number}}）",
       "versionMismatch": "版本不匹配：{saved} < {current}",
       "clearingStorage": "正在清除本地存储...",
       "subscriberError": "存储订阅者出错：",

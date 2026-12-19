@@ -165,6 +165,7 @@
     "Persistence": {
       "migrationPaused": "Certains de vos paramètres enregistrés dans la version précédente n'ont pas encore pu être déplacés vers le nouveau format de stockage. Ils restent sur cet appareil et le déplacement sera retenté au prochain démarrage. Si ce message revient, libérez de l'espace de stockage du navigateur, puis rechargez la page.",
       "accountWriteFailed": "Une modification des paramètres de votre compte n'a pas pu être enregistrée, car le stockage du navigateur est plein. Elle n'est pas enregistrée sur cet appareil et n'a pas été envoyée à votre compte. Libérez de l'espace dans le stockage du navigateur, puis refaites la modification.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Incohérence de version : {saved} < {current}",
       "clearingStorage": "Effacement du stockage local...",
       "subscriberError": "Erreur dans un abonné du stockage :",

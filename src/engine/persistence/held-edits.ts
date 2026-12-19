@@ -1,3 +1,4 @@
+import { t7e } from '../locales/keys';
 import { StorageKey } from './storage-key';
 
 /**
@@ -254,12 +255,12 @@ const canonical_ = (value: Json_): Json_ => {
 
 const sameContents_ = (a: Json_, b: Json_): boolean => same_(canonical_(a), canonical_(b));
 
-/** A name no item of `items` carries: `name (2)`, `name (3)`, ... */
+/** A name no item of `items` carries: `name (2)`, `name (3)`, ... in the user's language. */
 const freeName_ = (name: string, items: Json_[]): string => {
   const taken = new Set(items.map((item) => (isObject_(item) && typeof item.name === 'string' ? item.name : null)));
 
   for (let n = 2; ; n++) {
-    const candidate = `${name} (${n})`;
+    const candidate = t7e('errorMsgs.Persistence.duplicateListName', { name, number: String(n) });
 
     if (!taken.has(candidate)) {
       return candidate;

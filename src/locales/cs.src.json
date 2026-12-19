@@ -165,6 +165,7 @@
     "Persistence": {
       "migrationPaused": "Některá nastavení uložená v předchozí verzi se zatím nepodařilo přesunout do nového formátu úložiště. Zůstávají v tomto zařízení a přesun se zopakuje při příštím spuštění. Pokud se tato zpráva vrátí, uvolněte místo v úložišti prohlížeče a stránku znovu načtěte.",
       "accountWriteFailed": "Změnu nastavení účtu nebylo možné uložit, protože úložiště prohlížeče je plné. Není uložena v tomto zařízení a nebyla odeslána do vašeho účtu. Uvolněte místo v úložišti prohlížeče a změnu proveďte znovu.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Neshoda verzí: {saved} < {current}",
       "clearingStorage": "Mazání místního úložiště...",
       "subscriberError": "Chyba v odběrateli úložiště:",

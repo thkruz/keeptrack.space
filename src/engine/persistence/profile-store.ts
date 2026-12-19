@@ -749,9 +749,19 @@ export class ProfileStore {
         // Moved already: the flat key now holds the guest's list, copied from the anonymous key by an earlier run or tab
         continue;
       }
-      if (this.get_(profileEntryKey(owner, key)) === null) {
+      const moved = this.readEntry(key, owner);
+
+      if (moved === null) {
         const stamp = stamps[key];
         const entry = JSON.stringify({ v: flat, t: typeof stamp === 'number' && stamp > 0 ? stamp : 1 });
+
+        if (!this.set_(profileEntryKey(owner, key), entry) && !this.moveFreeingFirst_(key, flat, profileEntryKey(owner, key), entry)) {
+          return 'failed';
+        }
+      } else if (moved.v !== flat) {
+        // Moved already, then set again while the move was paused (the app ran on the flat keys): that edit is newer and is kept
+        const stamp = stamps[key];
+        const entry = JSON.stringify({ v: flat, t: Math.max(typeof stamp === 'number' ? stamp : 0, moved.t + 1) });
 
         if (!this.set_(profileEntryKey(owner, key), entry) && !this.moveFreeingFirst_(key, flat, profileEntryKey(owner, key), entry)) {
           return 'failed';

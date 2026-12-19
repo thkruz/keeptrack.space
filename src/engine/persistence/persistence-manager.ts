@@ -342,10 +342,19 @@ export class PersistenceManager {
 
   /**
    * Wipe the guest profile and the device keys (the user's "clear local data"). Account profiles stay: their data is
-   * the account's, and their unsent edits leave only with a sync. The cache is reloaded from the applied profile.
+   * the account's, and their unsent edits leave only with a sync. So do flat values a paused v13 move still owns. The cache is reloaded from the applied profile.
    */
   clear(): void {
+    // Flat values a paused v13 move still owns are its account's: finish the move first, and keep what still cannot move
+    if (this.store_.pendingMigrationOwner() !== null) {
+      this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ });
+    }
+    const ownedByMove = this.store_.pendingMigrationOwner() !== null;
+
     for (const key of Object.values(StorageKey)) {
+      if (ownedByMove && isAccountKey(key)) {
+        continue;
+      }
       try {
         this.storage_?.removeItem(key);
       } catch {

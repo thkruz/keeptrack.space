@@ -164,6 +164,7 @@
     },
     "Persistence": {
       "migrationPaused": "Alcune delle impostazioni salvate nella versione precedente non è stato ancora possibile spostarle nel nuovo formato di archiviazione. Restano su questo dispositivo e lo spostamento verrà ritentato al prossimo avvio. Se questo messaggio ricompare, libera spazio di archiviazione del browser, poi ricarica la pagina.",
+      "accountWriteFailed": "Non è stato possibile salvare una modifica alle impostazioni dell'account perché lo spazio di archiviazione del browser è pieno. Non è salvata su questo dispositivo e non è stata inviata al tuo account. Libera spazio di archiviazione del browser, poi ripeti la modifica.",
       "versionMismatch": "Versione non corrispondente: {saved} < {current}",
       "clearingStorage": "Cancellazione dell'archiviazione locale...",
       "subscriberError": "Errore in un sottoscrittore dell'archiviazione:",

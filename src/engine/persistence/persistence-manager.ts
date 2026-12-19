@@ -108,7 +108,8 @@ export class PersistenceManager {
   /** Account keys changed by another tab, applied together on the next task. */
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
-  private readonly accountWriteFailed_ = new Set<(key: StorageKey) => void>();
+  /** Whether this page load told the user that an account setting could not be saved. */
+  private accountWriteFailedShown_ = false;
   /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
   /** Whether the paused-move notice was shown in this page load. */
   private migrationPausedShown_ = false;
@@ -411,15 +412,6 @@ export class PersistenceManager {
     return this.isSwitching_;
   }
 
-  /** Called when an account-profile write fails (quota); the value stays in memory only. Returns the unsubscribe function. */
-  onAccountWriteFailed(listener: (key: StorageKey) => void): () => void {
-    this.accountWriteFailed_.add(listener);
-
-    return () => {
-      this.accountWriteFailed_.delete(listener);
-    };
-  }
-
   // ---------------------------------------------------------------------------
   // Account sync (per-key newest-wins against a cloud kv store)
   // ---------------------------------------------------------------------------
@@ -661,10 +653,10 @@ export class PersistenceManager {
 
     if (!result.ok) {
       errorManagerInstance.debug(`Failed to write to storage: ${key} (${'reason' in result ? result.reason : 'error'})`);
-      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE) {
-        for (const listener of [...this.accountWriteFailed_]) {
-          listener(key);
-        }
+      if (isAccountKey(key) && this.store_.getAppliedProfile() !== GUEST_PROFILE && 'reason' in result && result.reason === 'quota' && !this.accountWriteFailedShown_) {
+        // The edit is neither stored nor uploaded (the cache returns to the stored value): say so, once per page load
+        this.accountWriteFailedShown_ = true;
+        errorManagerInstance.warn(t7e('errorMsgs.Persistence.accountWriteFailed'));
       }
 
       return false;

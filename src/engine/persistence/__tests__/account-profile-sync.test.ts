@@ -1041,6 +1041,33 @@ describe('a write that storage refuses', () => {
     expect(pm.getItem(THEME)).toBeNull();
   });
 
+  it('tells a signed-in user once per load that an account setting was not saved', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+    storage.failSet = (key) => key.startsWith('v2-keepTrack-acct:');
+    pm.saveItem(THEME, 'dark');
+    pm.saveItem(MAP, 'other');
+    pm.saveItem(THEME, 'dark');
+
+    expect(warn.mock.calls.filter(([msg]) => msg === t7e('errorMsgs.Persistence.accountWriteFailed'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('says nothing to a guest whose write was refused', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    storage.failSet = () => true;
+    pm.saveItem(THEME, 'dark');
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('applies the same rule in an account profile', async () => {
     const storage = new FakeStorage();
     const pm = tab(storage);

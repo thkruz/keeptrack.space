@@ -825,6 +825,10 @@ export class PersistenceManager {
         this.store_.pruneDefaultEntries(accountId, getRecordedAccountKeyDefaults());
       }
       toPush = this.mergeIntoProfile_(accountId, remote);
+      if (!this.store_.isSeedOwed(accountId)) {
+        // A profile built before the device kept a record, or moved from v13: it was built, so it never takes a seed again
+        this.store_.markBuilt(accountId);
+      }
     } else {
       if (this.store_.readMeta(accountId)?.pruneDefaults) {
         // A v13 profile left before its first sync: its stored defaults are still not choices, so they never seed or upload
@@ -839,16 +843,22 @@ export class PersistenceManager {
       // Only edits the server does not have may survive from an earlier session of this account
       this.store_.compact(accountId);
       // Flat values that an unfinished v13 move still owns belong to the account that stored them, never to this one
-      const entries = this.buildProfileEntries_(accountId, remote, firstBuild && !this.store_.isMigrationUnfinished());
+      const offersGuest = firstBuild && !this.store_.isMigrationUnfinished();
+      const entries = this.buildProfileEntries_(accountId, remote, offersGuest);
 
+      if (firstBuild) {
+        // Until a build has offered the guest's choices, the next one offers them again
+        this.store_.markSeedOwed(accountId);
+      }
       // Storage full: the account's own values still go in; guest choices stay with the guest instead of seeding the account
-      if (
-        !this.store_.createProfile(accountId, entries, { lastPullAt: this.now_() }) &&
-        !this.store_.createProfile(accountId, this.buildProfileEntries_(accountId, remote, false), { lastPullAt: this.now_() })
-      ) {
+      const seeded = this.store_.createProfile(accountId, entries, { lastPullAt: this.now_() });
+
+      if (!seeded && !this.store_.createProfile(accountId, this.buildProfileEntries_(accountId, remote, false), { lastPullAt: this.now_() })) {
         throw new Error('Account profile could not be stored');
       }
-      this.store_.markBuilt(accountId);
+      if (!firstBuild || (seeded && offersGuest)) {
+        this.store_.markBuilt(accountId);
+      }
       if (!this.store_.switchTo(accountId)) {
         throw new Error('Account profile could not be applied');
       }

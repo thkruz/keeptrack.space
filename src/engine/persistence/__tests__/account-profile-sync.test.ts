@@ -976,12 +976,40 @@ describe('the one-time move of v13 storage', () => {
         expect(server.pushedKeys()).not.toContain(LISTS);
       });
 
-      it('a different list: its newer contents are kept and the account lists the device never had stay', async () => {
+      it('a different list of the same name: the account keeps its list and the converted one is kept beside it', async () => {
         const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: ['25544'] }]));
         const expected = [
-          { name: 'Default', sccNums: ['25544'] },
+          { name: 'Default', sccNums: ['58435'] },
           { name: 'Other', sccNums: ['39084'] },
+          { name: 'Default (2)', sccNums: ['25544'] },
         ];
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(expected);
+        expect(namesOf(pm.getItem(LISTS))).toEqual(expected);
+      });
+
+      it('the same list in another order: nothing is added and nothing is uploaded for it', async () => {
+        const { pm, server } = await upgrade(
+          collection([
+            { name: 'Other', sccNums: ['39084'] },
+            { name: 'Default', sccNums: ['58435'] },
+          ])
+        );
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(namesOf(accountLists));
+        expect(namesOf(pm.getItem(LISTS))).toEqual(namesOf(accountLists));
+      });
+
+      it('an empty list of the same name: the account list keeps its entries and no copy is added', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Default', sccNums: [] }]));
+
+        expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(namesOf(accountLists));
+        expect(namesOf(pm.getItem(LISTS))).toEqual(namesOf(accountLists));
+      });
+
+      it('a converted list the account lacks is added beside the account lists', async () => {
+        const { pm, server } = await upgrade(collection([{ name: 'Mine', sccNums: ['25544'] }]));
+        const expected = [...namesOf(accountLists), { name: 'Mine', sccNums: ['25544'] }];
 
         expect(namesOf(server.kv.get(LISTS)?.v)).toEqual(expected);
         expect(namesOf(pm.getItem(LISTS))).toEqual(expected);

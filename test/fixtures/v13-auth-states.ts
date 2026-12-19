@@ -11,6 +11,10 @@
  * - The cookie mirror was written only for `sb-auth-token` too, so v13.17.0 never wrote it. Builds before the
  *   explicit-logout change mirrored the session to `kt_auth_session` (30-day cookie); such a cookie can outlive them.
  * - Every page load with the flag present expired the cookie mirror.
+ * - The adapter read memory, then localStorage, then sessionStorage, and wrote a sessionStorage hit back to localStorage
+ *   with no flag check. A tab that kept the session in its sessionStorage while another tab signed out could therefore
+ *   copy the session from before the sign-out back into localStorage at its next reload: the flag is then newer than
+ *   the session's issue time, and the device is signed out.
  */
 
 export const V13_SESSION_KEY = 'sb-auth';
@@ -23,6 +27,10 @@ export type V13AuthState =
   | 'signedInNeverSignedOut'
   /** Signed in after an earlier sign-out: the stale flag plus a valid session. */
   | 'signedInAfterSignOut'
+  /** Signed in a minute after a sign-out: the session was issued just after the flag's stamp. */
+  | 'signedInRightAfterSignOut'
+  /** Signed out, then another tab copied its session from before the sign-out back: the flag is newer than the session. */
+  | 'signedOutWithRestoredSession'
   /** Signed out: the flag, no session. */
   | 'signedOut'
   /** Signed out, with a session copy in the cookie mirror left by an older build. */
@@ -43,7 +51,7 @@ export interface V13AuthSeed {
   signedInAs: string | null;
 }
 
-export const V13_AUTH_STATES: readonly V13AuthState[] = ['signedInNeverSignedOut', 'signedInAfterSignOut', 'signedOut', 'signedOutWithCookieCopy', 'sessionExpired', 'cookieOnly'];
+export const V13_AUTH_STATES: readonly V13AuthState[] = ['signedInNeverSignedOut', 'signedInAfterSignOut', 'signedInRightAfterSignOut', 'signedOutWithRestoredSession', 'signedOut', 'signedOutWithCookieCopy', 'sessionExpired', 'cookieOnly'];
 
 /** A session JSON as the v2 auth client stores it. Token values are placeholders. */
 export const v13SessionJson = (accountId: string, issuedAtMs: number): string => {
@@ -83,6 +91,29 @@ export const v13AuthSeed = (state: V13AuthState, accountId: string, nowMs: numbe
         cookie: 'other=1',
         signedInAs: accountId,
       };
+    case 'signedInRightAfterSignOut': {
+      const flag = String(nowMs - 120_000);
+      const issued = v13SessionJson(accountId, nowMs - 60_000);
+
+      return {
+        local: { [V13_SESSION_KEY]: issued, [V13_LOGOUT_FLAG_KEY]: flag, [V13_LAST_SYNCED_KEY]: lastSynced },
+        session: { [V13_SESSION_KEY]: issued, [V13_LOGOUT_FLAG_KEY]: flag },
+        cookie: 'other=1',
+        signedInAs: accountId,
+      };
+    }
+    case 'signedOutWithRestoredSession': {
+      // The session was issued two minutes before the sign-out and is still within its access-token life.
+      const beforeSignOut = v13SessionJson(accountId, nowMs - 180_000);
+      const flag = String(nowMs - 60_000);
+
+      return {
+        local: { [V13_SESSION_KEY]: beforeSignOut, [V13_LOGOUT_FLAG_KEY]: flag },
+        session: { [V13_SESSION_KEY]: beforeSignOut },
+        cookie: 'other=1',
+        signedInAs: null,
+      };
+    }
     case 'signedOut':
       return { local: { [V13_LOGOUT_FLAG_KEY]: signOutStamp }, session: { [V13_LOGOUT_FLAG_KEY]: signOutStamp }, cookie: 'other=1', signedInAs: null };
     case 'signedOutWithCookieCopy':

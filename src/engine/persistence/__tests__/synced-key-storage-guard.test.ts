@@ -20,11 +20,27 @@ const ROOT_ = join(__dirname, '..', '..', '..');
 const SKIPPED_DIRS_ = new Set(['__tests__', 'node_modules', 'ootk', 'scripts', 'locales']);
 const ALLOWED_DIRS_ = [join(ROOT_, 'engine', 'persistence')];
 
-const listSources_ = (dir: string, out: string[] = []): string[] => {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
+/** Another test file running in parallel may create or remove a file under src while this scan walks it; a file that vanished cannot hold a bypass. */
+const ifPresent_ = <T>(read: () => T): T | null => {
+  try {
+    return read();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+};
 
-    if (statSync(full).isDirectory()) {
+const listSources_ = (dir: string, out: string[] = []): string[] => {
+  for (const name of ifPresent_(() => readdirSync(dir)) ?? []) {
+    const full = join(dir, name);
+    const stat = ifPresent_(() => statSync(full));
+
+    if (stat === null) {
+      continue;
+    }
+    if (stat.isDirectory()) {
       if (!SKIPPED_DIRS_.has(name) && !ALLOWED_DIRS_.includes(full)) {
         listSources_(full, out);
       }
@@ -85,6 +101,11 @@ export const findSyncedKeyBypasses = (text: string): string[] => {
 };
 
 describe('synced keys are stored only through the persistence layer', () => {
+  it('a file that vanishes during the scan is skipped, not a failure', () => {
+    expect(ifPresent_(() => readFileSync(join(ROOT_, 'does-not-exist-guard-probe.ts'), 'utf8'))).toBeNull();
+    expect(() => ifPresent_(() => readdirSync(join(ROOT_, 'engine', 'persistence', 'storage-key.ts')))).toThrow();
+  });
+
   it('the checker catches each form of bypass', () => {
     const name = accountNames_[0];
     const member = [...accountMembers_][0];
@@ -102,11 +123,13 @@ describe('synced keys are stored only through the persistence layer', () => {
     expect(findSyncedKeyBypasses(`localStorage.getItem(StorageKey.NOT_A_SYNCED_KEY)`)).toEqual([]);
   });
 
-  it("no source outside the persistence layer names a synced key's storage directly", () => {
+  // The scan reads every source file synchronously: 0.25 s alone, 0.74 s at worst beside three other full test runs. The
+  // default 5 s limit is kept far from the measured time, so a loaded machine cannot fail it.
+  it("no source outside the persistence layer names a synced key's storage directly", { timeout: 30_000 }, () => {
     const violations: string[] = [];
 
     for (const file of listSources_(ROOT_)) {
-      for (const finding of findSyncedKeyBypasses(readFileSync(file, 'utf8'))) {
+      for (const finding of findSyncedKeyBypasses(ifPresent_(() => readFileSync(file, 'utf8')) ?? '')) {
         violations.push(`${relative(ROOT_, file).split(sep).join('/')}: ${finding}`);
       }
     }

@@ -30,6 +30,8 @@ const MIGRATION_MARKER_KEY_ = 'v2-keepTrack-migratingAccount';
 /** Held by the tab running the v13 move (`<token>|<expiry ms>`), so two tabs opened at once never move at the same time. */
 const MIGRATION_LEASE_KEY_ = 'v2-keepTrack-migrationLease';
 const MIGRATION_LEASE_MS_ = 10_000;
+/** The accounts whose profile was built on this device at least once; outside every profile, so compaction keeps it. */
+const BUILT_PROFILES_KEY_ = 'v2-keepTrack-builtProfiles';
 /** v13 kept the signed-out saved searches under this key, outside the synced key. */
 const ANONYMOUS_SEARCHES_KEY_ = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
 
@@ -473,6 +475,33 @@ export class ProfileStore {
     }
 
     return ok;
+  }
+
+  /**
+   * True when this account's profile was built on this device before, even if compaction or a removal left nothing of
+   * it: a profile with keys still stored counts too (it was built before this record existed).
+   */
+  wasBuilt(profile: string): boolean {
+    return this.readBuilt_().includes(profile) || this.profileKeys_(profile).length > 0;
+  }
+
+  /** Records that this account's profile was built on this device. Storage full: not recorded, so it counts as new. */
+  markBuilt(profile: string): void {
+    const built = this.readBuilt_();
+
+    if (isValidProfileId(profile) && !built.includes(profile)) {
+      this.set_(BUILT_PROFILES_KEY_, JSON.stringify([...built, profile]));
+    }
+  }
+
+  private readBuilt_(): string[] {
+    try {
+      const parsed = JSON.parse(this.get_(BUILT_PROFILES_KEY_) ?? '[]') as unknown;
+
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   /** Every account profile on the device with its counts. The guest is not listed. */

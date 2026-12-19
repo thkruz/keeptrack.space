@@ -62,7 +62,7 @@
     "downloadingScience": "Wissenschaft wird heruntergeladen...",
     "loadFailed": "Einige Komponenten konnten nicht geladen werden.",
     "resetAndReload": "Zurücksetzen & Neu laden",
-    "resetConfirm": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen) und meldet dieses Gerät ab. Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie erstellt haben, bleiben auf diesem Gerät. Ihr Konto behält alles, was auf dem Server gespeichert ist, und erhält es bei der nächsten Anmeldung zurück; noch nicht gesendete Änderungen werden dann gesendet, außer das Konto hat eine neuere. Fortfahren?",
+    "resetConfirm": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen) und meldet dieses Gerät ab. Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie als Gast erstellt haben, bleiben auf diesem Gerät. Die Listen und Einstellungen Ihres Kontos verlassen dieses Gerät bis zur nächsten Anmeldung; das Konto behält alles, was auf dem Server gespeichert ist, und noch nicht gesendete Änderungen bleiben auf diesem Gerät und werden bei dieser Anmeldung gesendet, außer das Konto hat eine neuere. Fortfahren?",
     "resetConfirmGuest": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen). Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie erstellt haben, bleiben auf diesem Gerät. Fortfahren?",
     "edition": {
       "pro": "Profi",
@@ -163,7 +163,7 @@
       "selfHealReload": "[KeepTrack] Worker hängen; die Seite wird zur Selbstheilung einmal mit frischem Worker-Cache neu geladen."
     },
     "Persistence": {
-      "migrationPaused": "Ihre gespeicherten Einstellungen aus der vorherigen Version konnten nicht vollständig in das neue Speicherformat übertragen werden, weil der Speicher dieses Geräts voll ist. Sie bleiben für Ihr Konto erhalten und werden beim nächsten Start übertragen. Geben Sie Browserspeicher frei und laden Sie die Seite neu.",
+      "migrationPaused": "Einige Ihrer gespeicherten Einstellungen aus der vorherigen Version konnten noch nicht in das neue Speicherformat übertragen werden. Sie bleiben auf diesem Gerät, und die Übertragung wird beim nächsten Start erneut versucht. Wenn diese Meldung wieder erscheint, geben Sie Browserspeicher frei und laden Sie die Seite neu.",
       "versionMismatch": "Versionskonflikt: {saved} < {current}",
       "clearingStorage": "Lokaler Speicher wird geleert...",
       "subscriberError": "Fehler in einem Speicher-Abonnenten:",

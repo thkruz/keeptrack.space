@@ -62,7 +62,7 @@
     "downloadingScience": "Download dei dati scientifici...",
     "loadFailed": "Impossibile caricare alcuni componenti.",
     "resetAndReload": "Reimposta e ricarica",
-    "resetConfirm": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica) e disconnette questo dispositivo. Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e tutto ciò che hai creato restano su questo dispositivo. Il tuo account conserva tutto ciò che è salvato sul server e lo recupera al prossimo accesso; le modifiche non ancora inviate vengono inviate allora, a meno che l'account non ne abbia una più recente. Continuare?",
+    "resetConfirm": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica) e disconnette questo dispositivo. Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e le altre cose create come ospite restano su questo dispositivo. Le liste e le impostazioni del tuo account lasciano questo dispositivo fino al prossimo accesso; l'account conserva tutto ciò che è salvato sul server, e le modifiche non ancora inviate restano su questo dispositivo e vengono inviate a quell'accesso, a meno che l'account ne abbia una più recente. Continuare?",
     "resetConfirmGuest": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica). Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e tutto ciò che hai creato restano su questo dispositivo. Continuare?",
     "edition": {
       "pro": "Pro",
@@ -163,7 +163,7 @@
       "selfHealReload": "[KeepTrack] Worker bloccati; ricaricamento singolo con una cache dei worker nuova per il ripristino automatico."
     },
     "Persistence": {
-      "migrationPaused": "Le impostazioni salvate della versione precedente non sono state spostate del tutto nel nuovo formato di archiviazione perché lo spazio di questo dispositivo è pieno. Restano conservate per il tuo account e verranno spostate al prossimo avvio. Libera spazio del browser, poi ricarica la pagina.",
+      "migrationPaused": "Alcune delle impostazioni salvate nella versione precedente non è stato ancora possibile spostarle nel nuovo formato di archiviazione. Restano su questo dispositivo e lo spostamento verrà ritentato al prossimo avvio. Se questo messaggio ricompare, libera spazio di archiviazione del browser, poi ricarica la pagina.",
       "versionMismatch": "Versione non corrispondente: {saved} < {current}",
       "clearingStorage": "Cancellazione dell'archiviazione locale...",
       "subscriberError": "Errore in un sottoscrittore dell'archiviazione:",

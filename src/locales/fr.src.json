@@ -62,7 +62,7 @@
     "downloadingScience": "Téléchargement de la science...",
     "loadFailed": "Le chargement de certains composants a échoué.",
     "resetAndReload": "Réinitialiser et recharger",
-    "resetConfirm": "La réinitialisation efface les réglages enregistrés sur cet appareil (options d'affichage, de filtre et graphiques) et déconnecte cet appareil. Les listes de suivi, les recherches enregistrées, les capteurs personnalisés, les scénarios et tout ce que vous avez créé restent sur cet appareil. Votre compte conserve tout ce qui est enregistré sur le serveur et le récupère à votre prochaine connexion ; les modifications pas encore envoyées le sont alors, sauf si le compte en a une plus récente. Continuer ?",
+    "resetConfirm": "La réinitialisation efface les paramètres enregistrés sur cet appareil (options d'affichage, de filtres et graphiques) et déconnecte cet appareil. Les listes de suivi, recherches enregistrées, capteurs personnalisés, scénarios et autres éléments créés en tant qu'invité restent sur cet appareil. Les listes et paramètres de votre compte quittent cet appareil jusqu'à votre prochaine connexion ; le compte conserve tout ce qui est stocké sur le serveur, et les modifications pas encore envoyées restent sur cet appareil et sont envoyées à cette connexion, sauf si le compte en a une plus récente. Continuer ?",
     "resetConfirmGuest": "La réinitialisation efface les réglages enregistrés sur cet appareil (options d'affichage, de filtre et graphiques). Les listes de suivi, les recherches enregistrées, les capteurs personnalisés, les scénarios et tout ce que vous avez créé restent sur cet appareil. Continuer ?",
     "edition": {
       "pro": "Pro",
@@ -163,7 +163,7 @@
       "selfHealReload": "[KeepTrack] Workers bloqués ; rechargement unique avec un cache de workers neuf pour se rétablir."
     },
     "Persistence": {
-      "migrationPaused": "Vos réglages enregistrés de la version précédente n'ont pas pu être entièrement déplacés vers le nouveau format de stockage, car le stockage de cet appareil est plein. Ils sont conservés pour votre compte et seront déplacés au prochain démarrage. Libérez de l'espace de stockage du navigateur, puis rechargez la page.",
+      "migrationPaused": "Certains de vos paramètres enregistrés dans la version précédente n'ont pas encore pu être déplacés vers le nouveau format de stockage. Ils restent sur cet appareil et le déplacement sera retenté au prochain démarrage. Si ce message revient, libérez de l'espace de stockage du navigateur, puis rechargez la page.",
       "versionMismatch": "Incohérence de version : {saved} < {current}",
       "clearingStorage": "Effacement du stockage local...",
       "subscriberError": "Erreur dans un abonné du stockage :",

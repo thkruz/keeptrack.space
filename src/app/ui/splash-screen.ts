@@ -2,7 +2,7 @@ import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-reg
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
-import { resetLocalData } from '@app/engine/persistence/local-reset';
+import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -211,8 +211,10 @@ export abstract class SplashScreen {
       <button id="kt-recovery-btn" class="btn btn-large btn-ui waves-effect waves-light">${t7e('loadingScreen.resetAndReload' as TranslationKey)}</button>`;
     container.appendChild(wrapper);
     getEl('kt-recovery-btn')?.addEventListener('click', () => {
-      // The reset clears this device's data and signs it out: say so first (no dialog support counts as yes)
-      if (globalThis.confirm?.(t7e('loadingScreen.resetConfirm')) === false) {
+      // Say what the reset clears first (no dialog support counts as yes); signing out is mentioned only when it happens
+      const message = hasSignedInState() ? t7e('loadingScreen.resetConfirm') : t7e('loadingScreen.resetConfirmGuest');
+
+      if (globalThis.confirm?.(message) === false) {
         return;
       }
       SplashScreen.recoverAndReload_();
@@ -220,8 +222,8 @@ export abstract class SplashScreen {
   }
 
   /**
-   * One-click recovery for a wedged boot: bust the worker cache, clear what this
-   * device stores and sign it out locally (a valid saved setting can wedge a
+   * One-click recovery for a wedged boot: bust the worker cache, clear the settings
+   * this device stores and sign it out locally (a valid saved setting can wedge a
    * worker), clear cached assets (Cache API), unregister the service worker,
    * then reload. Best-effort - every step is optional and the reload always
    * happens. Nothing stored in the user's account is deleted: it returns at the
@@ -263,9 +265,9 @@ export abstract class SplashScreen {
   }
 
   /**
-   * Clear every stored profile (the guest's and each account's local copy) and
-   * the device keys, and sign the device out locally. The account's values stay
-   * on the server. Best-effort; never throws.
+   * Clear the settings of every stored profile and sign the device out locally
+   * (see resetLocalData). What the user made, the other device keys and unsent
+   * account edits stay. Best-effort; never throws.
    */
   private static resetDisplaySettings_(): void {
     resetLocalData();

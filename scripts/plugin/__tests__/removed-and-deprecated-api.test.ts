@@ -9,7 +9,7 @@ beforeAll(() => {
 }, 120_000);
 
 /**
- * v14 removed some APIs and kept twelve deprecated ones (docs/plugin-api-migration.md, "Removed APIs" and
+ * v14 removed some APIs and kept thirteen deprecated ones (docs/plugin-api-migration.md, "Removed APIs" and
  * "Still present in v14"). The removed ones are read from the guide's table, so a row cannot be added
  * without a symbol check; the kept ones are listed here against their declarations.
  */
@@ -96,6 +96,7 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     ['SerializedBreakup', 'rascVariation', true],
     ['SerializedBreakup', 'meanmoVariation', true],
     ['PersistenceManager', 'storage'],
+    ['PersistenceManager', 'validateStorage'],
   ];
 
   it.each(KEPT)('%s.%s still exists and is tagged @deprecated', (containerName, member, sharedTag) => {
@@ -121,13 +122,13 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     expect(isDeprecated(symbol)).toBe(true);
   });
 
-  it('has exactly twelve @deprecated tags in the app sources, and the guide names each one', async () => {
+  it('has exactly thirteen @deprecated tags in the app sources, and the guide names each one', async () => {
     const { ownSourceFiles } = await import('../lib/api-surface');
     const tags = ownSourceFiles()
       .filter((f) => !/[\\/](?:plugins-pro|__tests__)[\\/]|\.test\.ts$/u.test(f.fileName))
       .flatMap((f) => [...f.getFullText().matchAll(/@deprecated/gu)].map(() => f.fileName));
 
-    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(12);
+    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(13);
 
     const kept = section('### Still present in v14, planned for removal in v15');
 
@@ -135,6 +136,6 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
       expect(kept, `the guide does not name ${member}`).toContain(member);
     }
     expect(kept).toContain('sensorGroups');
-    expect(kept).toMatch(/Twelve deprecated APIs/u);
+    expect(kept).toMatch(/Thirteen deprecated APIs/u);
   });
 });

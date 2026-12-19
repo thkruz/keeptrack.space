@@ -62,7 +62,8 @@
     "downloadingScience": "Stahování vědeckých dat...",
     "loadFailed": "Některé komponenty se nepodařilo načíst.",
     "resetAndReload": "Obnovit a načíst znovu",
-    "resetConfirm": "Obnovení smaže všechna nastavení a seznamy KeepTrack uložené v tomto zařízení a odhlásí toto zařízení. Nic uloženého ve vašem účtu se nesmaže: po opětovném přihlášení se vše vrátí. Pokračovat?",
+    "resetConfirm": "Obnovení vymaže nastavení uložená v tomto zařízení (možnosti zobrazení, filtrů a grafiky) a odhlásí toto zařízení. Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili jako host, zůstanou v tomto zařízení. Seznamy a nastavení vašeho účtu z tohoto zařízení zmizí do příštího přihlášení; účet si ponechá vše uložené na serveru a dosud neodeslané změny zůstanou v tomto zařízení a odešlou se při tomto přihlášení, pokud účet nemá novější. Pokračovat?",
+    "resetConfirmGuest": "Obnovení vymaže nastavení uložená v tomto zařízení (volby zobrazení, filtrů a grafiky). Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili, zůstanou v tomto zařízení. Pokračovat?",
     "edition": {
       "pro": "Profi",
       "oss": "Otevřený software",
@@ -162,6 +163,7 @@
       "selfHealReload": "[KeepTrack] Workery se zasekly; stránka se jednou znovu načte s čerstvou mezipamětí workerů."
     },
     "Persistence": {
+      "migrationPaused": "Některá nastavení uložená v předchozí verzi se zatím nepodařilo přesunout do nového formátu úložiště. Zůstávají v tomto zařízení a přesun se zopakuje při příštím spuštění. Pokud se tato zpráva vrátí, uvolněte místo v úložišti prohlížeče a stránku znovu načtěte.",
       "versionMismatch": "Neshoda verzí: {saved} < {current}",
       "clearingStorage": "Mazání místního úložiště...",
       "subscriberError": "Chyba v odběrateli úložiště:",

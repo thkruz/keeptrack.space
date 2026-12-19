@@ -62,7 +62,8 @@
     "downloadingScience": "Downloading Science...",
     "loadFailed": "Some components failed to load.",
     "resetAndReload": "Reset & Reload",
-    "resetConfirm": "Reset clears every KeepTrack setting and list stored on this device and signs this device out. Nothing stored in your account is deleted: sign in again to get it back. Continue?",
+    "resetConfirm": "Reset clears the settings stored on this device (display, filter and graphics options) and signs this device out. Watchlists, saved searches, custom sensors, scenarios and other things you made as a guest stay on this device. Your account's lists and settings leave this device until you sign in again; the account keeps everything stored on the server, and changes not sent yet stay on this device and are sent at that sign-in, unless the account has a newer one. Continue?",
+    "resetConfirmGuest": "Reset clears the settings stored on this device (display, filter and graphics options). Watchlists, saved searches, custom sensors, scenarios and other things you made stay on this device. Continue?",
     "edition": {
       "pro": "Pro",
       "oss": "OSS",
@@ -162,6 +163,7 @@
       "selfHealReload": "[KeepTrack] Workers stalled; reloading once with a fresh worker cache to self-heal."
     },
     "Persistence": {
+      "migrationPaused": "Some of your saved settings from the previous version could not move to the new storage layout yet. They stay on this device and the move is tried again at the next start. If this message comes back, free some browser storage, then reload.",
       "versionMismatch": "Version mismatch: {saved} < {current}",
       "clearingStorage": "Clearing local storage...",
       "subscriberError": "Error in storage subscriber:",

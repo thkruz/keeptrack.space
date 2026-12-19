@@ -880,6 +880,117 @@ describe('v13 migration', () => {
     expect(store.readValue(WATCH, GUEST_PROFILE)).toBeNull();
   });
 
+  it('a search saved under the anonymous key after the move (a v13 tab still open) joins the guest list and is not lost', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(ACTIVE_PROFILE_KEY, 'u1');
+    storage.data.set(SEARCHES, '[{"name":"kept"}]');
+    storage.data.set(ANON, '[{"name":"late"}]');
+    makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+
+    expect(JSON.parse(storage.data.get(SEARCHES) ?? '[]')).toEqual([{ name: 'kept' }, { name: 'late' }]);
+    expect(storage.data.has(ANON)).toBe(false);
+  });
+
+  it('a move cut off by a failed remove leaves no complete profile to adopt, keeps the anonymous searches, and finishes on the rerun', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(StorageKey.LAST_MAP, 'blue');
+    storage.data.set(THEME, 'dark');
+    storage.data.set(ANON, '[{"name":"guest"}]');
+    const del = storage.removeItem.bind(storage);
+
+    storage.removeItem = (k) => {
+      if (k === StorageKey.LAST_MAP) {
+        throw new Error('locked');
+      }
+      del(k);
+    };
+    const store = makeStore(storage);
+
+    expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+    expect(store.readMeta('u1')?.complete).toBe(false);
+    expect(store.pendingMigrationOwner()).toBe('u1');
+    expect(storage.data.get(ANON)).toBe('[{"name":"guest"}]');
+    storage.removeItem = del;
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(storage.data.get(SEARCHES)).toBe('[{"name":"guest"}]');
+    expect(store.readValue(THEME, 'u1')).toBe('dark');
+  });
+
+  it('two tabs opened at once: whichever storage step the second tab runs between, the move ends with the same data', () => {
+    const seed = () => {
+      const storage = new FakeStorage();
+
+      storage.data.set(THEME, 'dark');
+      storage.data.set(SEARCHES, '[{"name":"acct"}]');
+      storage.data.set(ANON, '[{"name":"guest"}]');
+
+      return storage;
+    };
+    // Count the first tab's storage steps (reads and writes) when it runs alone
+    const alone = seed();
+    let steps = 0;
+    const countGet = alone.getItem.bind(alone);
+    const countSet = alone.setItem.bind(alone);
+
+    alone.getItem = (k) => {
+      steps++;
+
+      return countGet(k);
+    };
+    alone.setItem = (k, v) => {
+      steps++;
+      countSet(k, v);
+    };
+    makeStore(alone).migrateFromV13({ sessionUserId: 'u1' });
+    expect(steps).toBeGreaterThan(10);
+
+    for (let at = 1; at <= steps; at++) {
+      const first = seed();
+      const second = first.fork();
+      let n = 0;
+      const hook = () => {
+        if (++n === at) {
+          // The other tab runs its whole boot between two of this tab's storage steps (the check-then-set race included)
+          makeStore(second).migrateFromV13({ sessionUserId: 'u1' });
+        }
+      };
+      const get = first.getItem.bind(first);
+      const set = first.setItem.bind(first);
+
+      first.getItem = (k) => {
+        hook();
+
+        return get(k);
+      };
+      first.setItem = (k, v) => {
+        hook();
+        set(k, v);
+      };
+      makeStore(first).migrateFromV13({ sessionUserId: 'u1' });
+      // Whatever either tab skipped, the next boot finishes
+      makeStore(second).migrateFromV13({ sessionUserId: 'u1' });
+      const after = makeStore(second);
+
+      expect([at, after.readValue(THEME, 'u1')]).toEqual([at, 'dark']);
+      expect([at, after.readValue(SEARCHES, 'u1')]).toEqual([at, '[{"name":"acct"}]']);
+      expect([at, first.data.get(SEARCHES)]).toEqual([at, '[{"name":"guest"}]']);
+      expect([at, first.data.has(THEME), first.data.has(ANON)]).toEqual([at, false, false]);
+      expect([at, after.isMigrationUnfinished(), first.data.has('v2-keepTrack-migrationLease')]).toEqual([at, false, false]);
+    }
+  });
+
+  it('a lease left by a tab that closed mid-move expires, and the next boot finishes the move', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(THEME, 'dark');
+    storage.data.set('v2-keepTrack-migrationLease', 'gone|900');
+
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(makeStore(storage).readValue(THEME, 'u1')).toBe('dark');
+  });
+
   it('does nothing when a pointer already exists', () => {
     const storage = new FakeStorage();
     const store = makeStore(storage);
@@ -951,8 +1062,71 @@ describe('v13 migration', () => {
       }
       storage.setItem = set;
       storage.removeItem = del;
+      // A crash leaves its lease behind; the rerun is a later boot, after the lease has expired
+      storage.data.delete('v2-keepTrack-migrationLease');
       makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
       expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
+    }
+  });
+
+  it("M2 cut off after any write, then rebooted as a guest or as another user: the data stays the first account's", () => {
+    const build = () => {
+      const storage = new FakeStorage();
+
+      storage.data.set(WATCH, '["w"]');
+      storage.data.set(THEME, 'dark');
+      storage.data.set(SEARCHES, '["account searches"]');
+      storage.data.set(ANON, '["anon"]');
+      storage.data.set(StorageKey.SYNC_META, JSON.stringify({ [WATCH]: 777 }));
+
+      return storage;
+    };
+    const reference = build();
+
+    makeStore(reference).migrateFromV13({ sessionUserId: 'u1' });
+    const owned = [WATCH, THEME, SEARCHES].map((key) => [key, reference.data.get(profileEntryKey('u1', key))] as const);
+
+    for (const rebootAs of [null, 'u2']) {
+      for (let crashAt = 1; crashAt <= 12; crashAt++) {
+        const storage = build();
+        let count = 0;
+        const set = storage.setItem.bind(storage);
+        const del = storage.removeItem.bind(storage);
+
+        storage.setItem = (k, v) => {
+          if (++count > crashAt) {
+            throw new Error('crash');
+          }
+          set(k, v);
+        };
+        storage.removeItem = (k) => {
+          if (++count > crashAt) {
+            throw new Error('crash');
+          }
+          del(k);
+        };
+        try {
+          makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+        } catch {
+          // Either way the reboot must keep the owner
+        }
+        storage.setItem = set;
+        storage.removeItem = del;
+        storage.data.delete('v2-keepTrack-migrationLease');
+        makeStore(storage).migrateFromV13({ sessionUserId: rebootAs });
+        const label = `crash after write ${crashAt}, reboot as ${rebootAs ?? 'guest'}`;
+
+        for (const [key, entry] of owned) {
+          expect(storage.data.get(profileEntryKey('u1', key)), label).toBe(entry);
+        }
+        expect(storage.data.has(WATCH), label).toBe(false);
+        expect(storage.data.has(THEME), label).toBe(false);
+        expect(storage.data.get(SEARCHES), label).toBe('["anon"]');
+        expect(
+          [...storage.data.keys()].filter((key) => key.includes(':u2:')),
+          label
+        ).toEqual([]);
+      }
     }
   });
 
@@ -992,6 +1166,7 @@ describe('v13 migration', () => {
       makeStore(storage).migrateFromV13({ sessionUserId: null });
       storage.setItem = set;
       storage.removeItem = del;
+      storage.data.delete('v2-keepTrack-migrationLease');
       makeStore(storage).migrateFromV13({ sessionUserId: null });
       expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
     }
@@ -1012,7 +1187,7 @@ describe('v13 migration', () => {
     const originals = { [WATCH]: `["${'w'.repeat(400)}"]`, [THEME]: 'dark' };
     const accountKeysIn = (storage: FakeStorage): string[] => [...storage.data.keys()].filter((k) => k.startsWith('v2-keepTrack-acct:'));
 
-    it('a quota error at any write leaves a whole state, never reruns, and loses no value', () => {
+    it("a quota error at any write loses no value, keeps the data the account's, and a rerun finishes the move", () => {
       let writes = 0;
 
       {
@@ -1046,41 +1221,65 @@ describe('v13 migration', () => {
         const label = `quota error at write ${failAt}`;
         const pointer = storage.data.get(ACTIVE_PROFILE_KEY);
 
-        expect(pointer === 'u1' || pointer === '', label).toBe(true);
-        const before = JSON.stringify([...storage.data.entries()].sort());
-
-        expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' }), label).toBe(false);
-        expect(JSON.stringify([...storage.data.entries()].sort()), label).toBe(before);
-        const profile = pointer ?? '';
-
+        // Either finished, or paused with the marker naming the account (a failed marker write leaves the v13 data untouched)
+        expect(pointer === 'u1' || pointer === undefined, label).toBe(true);
+        expect(pointer === 'u1' || store.pendingMigrationOwner() === 'u1' || storage.data.get(WATCH) === originals[WATCH], label).toBe(true);
         for (const [key, value] of Object.entries(originals)) {
-          expect(store.readValue(key as StorageKey, profile), `${label}: ${key}`).toBe(value);
+          expect(store.readValue(key as StorageKey, 'u1') ?? storage.data.get(key), `${label}: ${key}`).toBe(value);
         }
-        if (pointer === '') {
-          // Not migrated: the flat keys are the guest's, nothing is left in an account namespace
-          expect(accountKeysIn(storage), label).toEqual([]);
-          expect(store.readValue(SEARCHES, GUEST_PROFILE), label).toContain('anon');
+        makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+        const after = makeStore(storage);
+
+        expect(storage.data.get(ACTIVE_PROFILE_KEY), label).toBe('u1');
+        for (const [key, value] of Object.entries(originals)) {
+          expect(after.readValue(key as StorageKey, 'u1'), `${label}: ${key}`).toBe(value);
+          expect(storage.data.has(key), `${label}: flat ${key}`).toBe(false);
         }
+        expect(after.readValue(SEARCHES, GUEST_PROFILE), label).toBe('["anon"]');
       }
     });
 
-    it('when the account copy cannot fit, the device runs on the unmigrated data as the guest and the account can still be created', () => {
+    it('with room for one value at a time, the move frees each flat copy first and finishes into the account', () => {
       const storage = build();
       const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
 
-      storage.quotaBytes = size + 300;
+      // room for one value at a time plus the move's lease
+      storage.quotaBytes = size + 340;
       const store = makeStore(storage);
 
-      const finished = store.migrateFromV13({ sessionUserId: 'u1' });
+      expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+      expect(storage.data.get(ACTIVE_PROFILE_KEY)).toBe('u1');
+      expect(store.readValue(WATCH, 'u1')).toBe(originals[WATCH]);
+      expect(store.readValue(THEME, 'u1')).toBe('dark');
+      expect(store.readValue(WATCH, GUEST_PROFILE)).toBeNull();
+      expect(store.readValue(SEARCHES, GUEST_PROFILE)).toBe('["anon"]');
+    });
 
-      expect(finished).toBe(true);
+    it("when even one value does not fit, the data stays the account's, never the guest's, and a later boot moves it", () => {
+      const storage = build();
+      const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+
+      storage.quotaBytes = size + 40;
+      const store = makeStore(storage);
+
+      expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+      expect(store.didMigrationFallBack()).toBe(true);
+      expect(storage.data.has(ACTIVE_PROFILE_KEY)).toBe(false);
+      expect(store.pendingMigrationOwner()).toBe('u1');
+      expect(storage.data.get(WATCH)).toBe(originals[WATCH]);
+
+      // Signed out at the next boot, with room again: the data still goes to its account, as a leftover for its next sign-in
+      storage.quotaBytes = Number.POSITIVE_INFINITY;
+      const later = makeStore(storage);
+
+      expect(later.migrateFromV13({ sessionUserId: null })).toBe(true);
       expect(storage.data.get(ACTIVE_PROFILE_KEY)).toBe('');
-      expect(accountKeysIn(storage)).toEqual([]);
-      expect(store.readValue(WATCH, GUEST_PROFILE)).toBe(originals[WATCH]);
-      expect(store.readValue(THEME, GUEST_PROFILE)).toBe('dark');
-      expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
-      // The first sync stores the account's values (small here) next to the guest data
-      expect(store.createProfile('u1', { [THEME]: { v: 'light', t: 5, ack: 5 } })).toBe(true);
+      expect(later.readValue(WATCH, 'u1')).toBe(originals[WATCH]);
+      expect(later.readMeta('u1')?.complete).toBe(false);
+      expect(later.readValue(WATCH, GUEST_PROFILE)).toBeNull();
+      expect(later.readValue(THEME, GUEST_PROFILE)).toBeNull();
+      expect(later.readValue(SEARCHES, GUEST_PROFILE)).toBe('["anon"]');
+      expect(later.pendingMigrationOwner()).toBeNull();
     });
   });
 

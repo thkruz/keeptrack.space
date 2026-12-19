@@ -1,5 +1,6 @@
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
+import { t7e } from '../locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import { getRecordedAccountKeyDefaults, isAccountKeyDefault as isRecordedDefault } from './account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
@@ -108,6 +109,8 @@ export class PersistenceManager {
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
   private readonly accountWriteFailed_ = new Set<(key: StorageKey) => void>();
+  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
+  private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
   /** Account id of the attached provider. */
@@ -167,10 +170,11 @@ export class PersistenceManager {
 
     const cookieJar = options.cookieJar === undefined && !options.storage ? defaultCookieJar_() : (options.cookieJar ?? null);
 
-    this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session, cookieJar) });
+    this.bootSessionUserId_ = readStoredSessionUserId(this.storage_, session, cookieJar);
+    this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ });
     if (this.store_.didMigrationFallBack()) {
-      // Reported once: the pointer is written, so the migration does not run again
-      errorManagerInstance.log('Stored settings stay in the old layout (storage is full); the account values return with the next sync.');
+      // The data stays its account's and the move runs again at the next boot; the user is told when that account attaches
+      errorManagerInstance.debug('v13 storage move paused: storage is full');
     }
     this.hydrate_();
     this.store_.onChange((change) => this.onProfileChange_(change));
@@ -242,6 +246,19 @@ export class PersistenceManager {
     return this.cache_.get(key as StorageKey) ?? null;
   }
 
+  /**
+   * The value storage itself holds for a key in the applied profile, read past the cache. A caller that must not act on a
+   * write unless it is stored (removing the only other copy of some data) reads this back after saveItem.
+   */
+  readStoredItem(key: string): string | null {
+    if (this.isBlocked_(key)) {
+      return null;
+    }
+    PersistenceManager.verifyKey_(key);
+
+    return this.store_.readValue(key);
+  }
+
   checkIfEnabled(key: string, fallback: boolean | undefined): boolean | undefined {
     PersistenceManager.verifyKey_(key);
 
@@ -288,7 +305,11 @@ export class PersistenceManager {
     }
 
     this.cache_.set(storageKey, value);
-    this.writeThrough_(storageKey, value);
+    if (!this.writeThrough_(storageKey, value) && this.storage_ !== null) {
+      // A write storage refused (full, disabled) must not stay in the cache: readers would act on a value that is not stored.
+      // With no storage at all (no localStorage), the cache is the only store and keeps the value for this session.
+      this.syncCacheFromStore_(storageKey);
+    }
   }
 
   removeItem(key: string): void {
@@ -304,15 +325,37 @@ export class PersistenceManager {
 
     this.cache_.delete(storageKey);
     // Removals of account keys keep a stamp: a local tombstone, so a deletion here can win against an older value elsewhere
-    this.writeThrough_(storageKey, null);
+    if (!this.writeThrough_(storageKey, null) && this.storage_ !== null) {
+      this.syncCacheFromStore_(storageKey);
+    }
+  }
+
+  /** Make the cache hold what storage holds for one key of the applied profile. */
+  private syncCacheFromStore_(key: StorageKey): void {
+    const stored = this.store_.readValue(key);
+
+    if (stored === null) {
+      this.cache_.delete(key);
+    } else {
+      this.cache_.set(key, stored);
+    }
   }
 
   /**
    * Wipe the guest profile and the device keys (the user's "clear local data"). Account profiles stay: their data is
-   * the account's, and their unsent edits leave only with a sync. The cache is reloaded from the applied profile.
+   * the account's, and their unsent edits leave only with a sync. So do flat values a paused v13 move still owns. The cache is reloaded from the applied profile.
    */
   clear(): void {
+    // Flat values a paused v13 move still owns are its account's: finish the move first, and keep what still cannot move
+    if (this.store_.pendingMigrationOwner() !== null) {
+      this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ });
+    }
+    const ownedByMove = this.store_.pendingMigrationOwner() !== null;
+
     for (const key of Object.values(StorageKey)) {
+      if (ownedByMove && isAccountKey(key)) {
+        continue;
+      }
       try {
         this.storage_?.removeItem(key);
       } catch {
@@ -327,7 +370,10 @@ export class PersistenceManager {
     return !!getSettingsManager_()?.isBlockPersistence && !PersistenceManager.BLOCK_EXEMPT_KEYS_.includes(key);
   }
 
-  /** Kept for the plugin API signature. Stored data is never wiped on a version change: profiles must survive upgrades. */
+  /**
+   * Kept for the plugin API signature. Stored data is never wiped on a version change: profiles must survive upgrades.
+   * @deprecated Does nothing since v14; remove the call. Goes in v15.
+   */
   validateStorage(): void {
     // Intentionally empty.
   }
@@ -354,6 +400,11 @@ export class PersistenceManager {
   }
 
   /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
+  /** True when the values shown belong to a signed-in account (its profile is applied), false for the guest. */
+  isAccountProfileApplied(): boolean {
+    return this.store_.getAppliedProfile() !== GUEST_PROFILE;
+  }
+
   isApplyingProfileSwitch(): boolean {
     return this.isSwitching_;
   }
@@ -602,7 +653,8 @@ export class PersistenceManager {
     return changed;
   }
 
-  private writeThrough_(key: StorageKey, value: string | null): void {
+  /** Write one value to the applied profile; false when storage refused it. */
+  private writeThrough_(key: StorageKey, value: string | null): boolean {
     const result = this.store_.writeValue(key, value);
 
     if (!result.ok) {
@@ -613,11 +665,13 @@ export class PersistenceManager {
         }
       }
 
-      return;
+      return false;
     }
     if (isAccountKey(key) && this.accountReady_ && this.store_.getAppliedProfile() === this.accountId_) {
       this.scheduleAccountFlush_();
     }
+
+    return true;
   }
 
   private onProfileChange_(change: ProfileChange): void {
@@ -690,6 +744,20 @@ export class PersistenceManager {
     let toPush = new Map<StorageKey, AccountKvEntry>();
     const wasApplied = this.store_.getAppliedProfile() === accountId;
 
+    if (this.store_.isMigrationUnfinished() && this.store_.pendingMigrationOwner() === null && !this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ })) {
+      /*
+       * No pointer and no marker: the boot's move did not even start, so the flat data's owner is the account signed in at
+       * boot (or the guest when none was). Building a profile and a pointer over that unowned data would hand it to
+       * whoever signs in, so nothing is created until the move has run.
+       */
+      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      throw new Error('Account profile could not be stored');
+    }
+    if (this.store_.pendingMigrationOwner() === accountId && !this.store_.migrateFromV13({ sessionUserId: accountId })) {
+      // Its v13 data could not all move yet: building a profile beside it would not fit either, and nothing is lost by waiting
+      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      throw new Error('Account profile could not be stored');
+    }
     if (this.store_.readMeta(accountId)?.complete) {
       if (!wasApplied && !this.store_.switchTo(accountId)) {
         throw new Error('Account profile could not be applied');
@@ -706,7 +774,8 @@ export class PersistenceManager {
       }
       // Only edits the server does not have may survive from an earlier session of this account
       this.store_.compact(accountId);
-      const entries = this.buildProfileEntries_(accountId, remote);
+      // Flat values that an unfinished v13 move still owns belong to the account that stored them, never to this one
+      const entries = this.buildProfileEntries_(accountId, remote, !this.store_.isMigrationUnfinished());
 
       // Storage full: the account's own values still go in; guest choices stay with the guest instead of seeding the account
       if (
@@ -723,8 +792,14 @@ export class PersistenceManager {
     const changed: StorageKey[] = [];
 
     this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied, changed);
+    /*
+     * The device already pointed at this account before this pull, but this tab had not applied it yet: another tab made
+     * the sign-in and this one follows it (its storage event may simply not have arrived). The values are applied the same,
+     * but only the signing-in tab reports them, so the user is told once, where they signed in.
+     */
+    const followsOtherTab = pointer === accountId && !wasApplied;
 
-    return { changed, toPush };
+    return { changed: followsOtherTab ? [] : changed, toPush };
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */
@@ -901,7 +976,11 @@ export class PersistenceManager {
     }
   }
 
-  /** The merge's uploads still owed to `accountId` (removed: the caller sends them). */
+  /**
+   * The merge's uploads still owed to `accountId` (removed: the caller sends them). They may have waited a long time for
+   * leadership, so a key whose stored entry is no longer the snapshot (a newer pull or edit replaced it) is dropped: the
+   * stored entry is the one that counts, and a dirty one goes up with the dirty batch anyway.
+   */
   private takePendingMerged_(accountId: string): Map<StorageKey, AccountKvEntry> | undefined {
     const pending = this.pendingMerged_;
 
@@ -909,8 +988,17 @@ export class PersistenceManager {
       return undefined;
     }
     this.pendingMerged_ = null;
+    const current = new Map<StorageKey, AccountKvEntry>();
 
-    return pending.entries;
+    for (const [key, held] of pending.entries) {
+      const stored = this.store_.readEntry(key, accountId);
+
+      if (stored?.v === held.v && stored.t === held.t) {
+        current.set(key, held);
+      }
+    }
+
+    return current;
   }
 
   /** Put back merge uploads whose push failed, so the retry sends them (unless a newer merge replaced them). */

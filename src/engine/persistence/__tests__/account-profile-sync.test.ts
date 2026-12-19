@@ -2,10 +2,12 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { recordAccountKeyDefault, resetAccountKeyDefaults } from '@app/engine/persistence/account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
+import { resetLocalData } from '@app/engine/persistence/local-reset';
 import { type LockManagerLike, PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } from '@app/engine/persistence/profile-store';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
+import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -18,6 +20,10 @@ type Listener = (event: { key: string | null; newValue: string | null; oldValue:
 /** Fake localStorage; writes notify the other tabs of the group only, as browsers do. */
 class FakeStorage {
   data = new Map<string, string>();
+  /** Keys whose setItem throws a quota error, as a full browser storage does. */
+  failSet: ((key: string) => boolean) | null = null;
+  /** Total characters (keys and values) the storage holds before setItem throws a quota error; null = no limit. */
+  quota: number | null = null;
   private peers_: FakeStorage[] = [];
   private readonly listeners_: Listener[] = [];
 
@@ -47,6 +53,14 @@ class FakeStorage {
   }
 
   setItem(key: string, value: string): void {
+    const grows = this.quota !== null && this.size() - (this.data.has(key) ? key.length + (this.data.get(key) ?? '').length : 0) + key.length + value.length > this.quota;
+
+    if (grows || this.failSet?.(key)) {
+      const error = new Error('full');
+
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
     const oldValue = this.data.get(key) ?? null;
 
     this.data.set(key, value);
@@ -72,6 +86,16 @@ class FakeStorage {
     if (index >= 0) {
       this.listeners_.splice(index, 1);
     }
+  }
+
+  size(): number {
+    let total = 0;
+
+    for (const [key, value] of this.data) {
+      total += key.length + value.length;
+    }
+
+    return total;
   }
 
   accountKeys(id: string): string[] {
@@ -692,6 +716,31 @@ describe('two tabs', () => {
     expect(new Set(server.pushers)).toEqual(new Set(['tab1']));
   });
 
+  it('a held merge upload whose value was replaced meanwhile (a newer pull) is dropped, never sent stale', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    tick();
+    pm.saveItem(THEME, 'newer');
+    await settle(3000);
+    expect(server.kv.get(THEME)?.v).toBe('newer');
+    // A merge snapshot held while another tab led, from before THEME changed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (pm as any).pendingMerged_ = { accountId: A, entries: new Map([[THEME, { v: 'stale', t: 1 }]]) };
+    const before = server.pushes.length;
+
+    tick();
+    pm.saveItem(WATCH, '["w"]');
+    await settle(3000);
+
+    const sent = server.pushes.slice(before);
+
+    expect(sent.some((batch) => batch.has(WATCH))).toBe(true);
+    expect(sent.some((batch) => batch.get(THEME)?.v === 'stale')).toBe(false);
+  });
+
   it('without Web Locks every tab uploads its own edits', async () => {
     const storage1 = new FakeStorage();
     const pm1 = tab(storage1);
@@ -717,7 +766,7 @@ describe('the one-time move of v13 storage', () => {
     storage.setItem(DEVICE, 'high');
     storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 50 }));
     if (signedIn) {
-      storage.setItem('sb-auth-token', JSON.stringify({ user: { id: A } }));
+      storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
     }
 
     return storage;
@@ -753,6 +802,77 @@ describe('the one-time move of v13 storage', () => {
     expect(entryOf(storage, A, MAP)).toBeNull();
     expect(server.pushedKeys()).toEqual([THEME]);
     expect(storage.getItem(profileMetaKey(A))).not.toContain('pruneDefaults');
+  });
+
+  it('a moved, never-synced account whose meta record is damaged still drops the v13 defaults at its first sync', async () => {
+    const storage = v13(true);
+
+    tab(storage);
+    storage.setItem(profileMetaKey(A), '{oops');
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    expect(pm.getAppliedProfile()).toBe(A);
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(server.pushedKeys()).toEqual([THEME]);
+  });
+
+  it("a move that storage cannot hold stays the account's: another account signing in gets none of it, and a later boot finishes it", async () => {
+    const storage = v13(true);
+    const set = storage.setItem.bind(storage);
+
+    storage.setItem = (key: string, value: string) => {
+      if (key.startsWith('v2-keepTrack-acct:')) {
+        const error = new Error('full');
+
+        error.name = 'QuotaExceededError';
+        throw error;
+      }
+      set(key, value);
+    };
+    const pm = tab(storage);
+
+    storage.setItem = set;
+    expect(pm.getAppliedProfile()).toBe('');
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+    expect(pm.getAppliedProfile()).toBe(B);
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(pm.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+
+    tab(storage);
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    expect(storage.getItem(THEME)).toBeNull();
+    expect(storage.getItem(profileMetaKey(A))).toContain('"complete":false');
+  });
+
+  it('a move cut off by a failed remove, then the sign-in of the same boot: the guest keeps its anonymous saved searches', async () => {
+    const storage = v13(true);
+    const searchesKey = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
+
+    storage.setItem(`${searchesKey}-anonymous`, '[{"name":"guest"}]');
+    const del = storage.removeItem.bind(storage);
+
+    storage.removeItem = (key: string) => {
+      if (key === MAP) {
+        throw new Error('locked');
+      }
+      del(key);
+    };
+    const pm = tab(storage);
+
+    storage.removeItem = del;
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+    tab(storage);
+
+    expect(storage.getItem(searchesKey)).toContain('guest');
+    expect(storage.getItem(MAP)).toBeNull();
+    expect(storage.getItem(THEME)).toBeNull();
   });
 
   it('treats an explicit logout as signed out', () => {
@@ -818,5 +938,289 @@ describe('a damaged profile record', () => {
     expect(second.getItem(THEME)).toBe('account-value');
     expect(storage.getItem(THEME)).toBe('guest-value');
     expect(server.kv.get(THEME)?.v).toBe('account-value');
+  });
+});
+
+describe('a write that storage refuses', () => {
+  it('leaves the cache on the value storage holds, so a reader never sees a value that is not stored', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+
+    pm.saveItem(THEME, 'light');
+    storage.failSet = (key) => key === THEME;
+    pm.saveItem(THEME, 'dark');
+
+    expect(storage.getItem(THEME)).toBe('light');
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(pm.readStoredItem(THEME)).toBe('light');
+
+    // The same value again is a fresh attempt, not an equal write skipped
+    storage.failSet = null;
+    pm.saveItem(THEME, 'dark');
+    expect(storage.getItem(THEME)).toBe('dark');
+  });
+
+  it('a refused first write of a key leaves it absent in the cache too', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+
+    storage.failSet = () => true;
+    pm.saveItem(THEME, 'dark');
+
+    expect(pm.getItem(THEME)).toBeNull();
+  });
+
+  it('applies the same rule in an account profile', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    pm.saveItem(THEME, 'light');
+    storage.failSet = (key) => key.startsWith('v2-keepTrack-acct:');
+    pm.saveItem(THEME, 'dark');
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    expect(pm.getItem(THEME)).toBe('light');
+  });
+});
+
+describe('the start-up reset while signed in', () => {
+  it('keeps an unsent account edit, and the next sign-in of that account uploads it', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const server = new FakeServer();
+
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+    await first.attachAccountSyncProvider(server.provider(), { accountId: A });
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    server.failPush = true;
+    tick();
+    first.saveItem(THEME, 'unsent-edit');
+    await settle(3000);
+    expect(server.kv.get(THEME)).toBeUndefined();
+    // The tab dies with the edit unsent; the next start fails and the user takes the reset
+    await first.detachAccountSyncProvider({ flushPending: false });
+
+    resetLocalData({ storage, session: null, cookies: null });
+
+    expect(storage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
+    // What the server has leaves the device (the live device went from 144 keys to 2); the unsent edit stays
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(entryOf(storage, A, THEME)?.v).toBe('unsent-edit');
+    const second = tab(storage);
+
+    expect(second.getAppliedProfile()).toBe('');
+    expect(second.getItem(THEME)).not.toBe('unsent-edit');
+    server.failPush = false;
+    tick();
+    await second.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+
+    expect(second.getItem(THEME)).toBe('unsent-edit');
+    expect(server.kv.get(THEME)?.v).toBe('unsent-edit');
+    expect(second.getItem(MAP)).toBe('server-map');
+  });
+});
+
+describe('a v13 move whose marker storage cannot hold at first', () => {
+  const LEGACY_IDS = 'v2-keepTrack-syncAccountIds';
+  const MARKER = 'v2-keepTrack-migratingAccount';
+  /** A signed-in v13 device with only a few characters free: the lease and the marker do not fit as they are. */
+  const nearlyFull = (withLegacyIds: boolean) => {
+    const storage = new FakeStorage();
+
+    storage.setItem(THEME, 'light');
+    storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 50 }));
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    if (withLegacyIds) {
+      storage.setItem(LEGACY_IDS, JSON.stringify([A]));
+    }
+    storage.quota = storage.size() + 30;
+
+    return storage;
+  };
+
+  it('frees its own lease and the v13 account-ids key so the marker fits; a reboot as a guest then finishes the move into the owner', async () => {
+    const storage = nearlyFull(true);
+
+    tab(storage);
+    expect(storage.getItem(MARKER)).toBe(A);
+    expect(storage.getItem(LEGACY_IDS)).toBeNull();
+
+    // A signs out (the session goes), the device reboots signed out and storage has room again
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    storage.quota = null;
+    const guest = tab(storage);
+
+    expect(guest.getAppliedProfile()).toBe('');
+    expect(guest.getItem(THEME)).not.toBe('light');
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    expect(storage.getItem(MARKER)).toBeNull();
+
+    // Another account signs in on the same device: it gets none of it
+    const server = new FakeServer();
+
+    await guest.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+    expect(guest.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+  });
+
+  it("a reboot as another user while the move still does not fit keeps the data the first account's", async () => {
+    const storage = nearlyFull(true);
+
+    tab(storage);
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: B } }));
+    const other = tab(storage);
+    const server = new FakeServer();
+
+    storage.quota = null;
+    await other.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(other.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    tab(storage);
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+  });
+
+  it("with no marker and no pointer, a sign-in in the same boot runs the move for the boot's account first", async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+
+    expect(storage.getItem(MARKER)).toBeNull();
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBeNull();
+    storage.quota = null;
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    expect(storage.getItem(THEME)).toBeNull();
+    expect(pm.getItem(THEME)).toBe('light');
+  });
+
+  it("with no marker and no pointer, another account signing in in the same boot gets none of the boot account's data", async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    storage.quota = null;
+    storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+    await settle(3000);
+
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(pm.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    // A later boot as a guest shows none of it either
+    expect(tab(storage).getItem(THEME)).not.toBe('light');
+  });
+
+  it('with no marker and no pointer, a sign-in that still cannot run the move creates no profile', async () => {
+    const storage = nearlyFull(false);
+    const pm = tab(storage);
+
+    await expect(pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A })).rejects.toThrow();
+
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBeNull();
+    expect(storage.getItem(THEME)).toBe('light');
+  });
+});
+
+describe('what a sign-in reports as changed (the restore notice)', () => {
+  it('only the tab whose attach signed the device in reports the changed settings; a tab following it reports none, even before it heard the pointer', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    // The second tab has not received the pointer's storage event yet when its own pull commits (browser event lag)
+    const second = PersistenceManager.create({ storage: storage.fork(), locks: null, now });
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'light', t: 100 });
+    server.kv.set(MAP, { v: 'server-map', t: 100 });
+
+    const signedIn = await first.attachAccountSyncProvider(server.provider('first'), { accountId: A });
+    const followed = await second.attachAccountSyncProvider(server.provider('second'), { accountId: A });
+
+    expect(signedIn).toEqual(expect.arrayContaining([THEME, MAP]));
+    expect(signedIn).toHaveLength(2);
+    expect(followed).toEqual([]);
+    expect(second.getItem(THEME)).toBe('light');
+  });
+
+  it('a later pull in an already signed-in tab still reports what the server changed', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await pm.detachAccountSyncProvider({ flushPending: false });
+    server.kv.set(THEME, { v: 'light', t: 5_000_000 });
+
+    expect(await pm.attachAccountSyncProvider(server.provider(), { accountId: A })).toEqual([THEME]);
+  });
+});
+
+describe('a paused v13 move', () => {
+  const MARKER = 'v2-keepTrack-migratingAccount';
+  /** A move that stopped part way for account A: the theme moved, the map did not. */
+  const paused = () => {
+    const storage = new FakeStorage();
+
+    storage.setItem(MARKER, A);
+    storage.setItem(profileMetaKey(A), JSON.stringify({ v: 1, complete: false, createdAt: 1, lastPullAt: 0, pruneDefaults: true }));
+    storage.setItem(profileEntryKey(A, THEME), JSON.stringify({ v: 'light', t: 50 }));
+    storage.setItem(MAP, 'a-map');
+    storage.setItem(DEVICE, 'high');
+
+    return storage;
+  };
+
+  it('keeps an edit the user made to a moved key while paused when the move resumes', async () => {
+    const storage = paused();
+
+    // The paused app runs on the flat keys: the user sets the theme again
+    storage.setItem(THEME, 'edited');
+    storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 2_000_000 }));
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    const pm = tab(storage);
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('edited');
+    expect(storage.getItem(THEME)).toBeNull();
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+    expect(server.kv.get(THEME)?.v).toBe('edited');
+  });
+
+  it('Clear Local Data finishes the move first, so the account keeps its data', () => {
+    const storage = paused();
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+
+    expect(storage.getItem(MARKER)).toBe(A);
+    storage.quota = null;
+    pm.clear();
+
+    expect(entryOf(storage, A, MAP)?.v).toBe('a-map');
+    expect(storage.getItem(MAP)).toBeNull();
+    expect(storage.getItem(DEVICE)).toBeNull();
+  });
+
+  it('Clear Local Data that still cannot finish the move leaves the data the move owns', () => {
+    const storage = paused();
+
+    storage.quota = storage.size() + 10;
+    const pm = tab(storage);
+
+    pm.clear();
+
+    expect(storage.getItem(MAP)).toBe('a-map');
+    expect(storage.getItem(MARKER)).toBe(A);
+    expect(storage.getItem(DEVICE)).toBeNull();
   });
 });

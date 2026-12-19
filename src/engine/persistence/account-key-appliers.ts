@@ -21,8 +21,15 @@ export type AccountKeyApplier = (raw: string | null) => void | (() => void);
 /** Who applies the key: `oss` appliers register here, `pro` appliers register from the Pro plugin that owns the key. */
 export type AccountKeyOwner = 'oss' | 'pro' | 'unused';
 
+/**
+ * `content`: something the user made (a list, a saved search, a custom sensor, a layout); the start-up reset never deletes
+ * it from the guest profile. `setting`: an option the user picked; the start-up reset may clear it.
+ */
+export type AccountKeyKind = 'setting' | 'content';
+
 export interface AccountKeyEntry {
   readonly key: StorageKey;
+  readonly kind: AccountKeyKind;
   readonly owner: AccountKeyOwner;
   /** Where the default comes from (read by people; the applier is what restores it). */
   readonly defaultSource: string;
@@ -66,7 +73,7 @@ export const ACCOUNT_KEY_TABLE: readonly AccountKeyEntry[] = [
     StorageKey.SETTINGS_CONFIDENCE_LEVELS,
     StorageKey.SETTINGS_DRAW_COVARIANCE_ELLIPSOID,
     StorageKey.SETTINGS_COVARIANCE_CONFIDENCE_LEVEL,
-  ].map((key): AccountKeyEntry => ({ key, owner: 'oss', defaultSource: SETTINGS_TABLE })),
+  ].map((key): AccountKeyEntry => ({ key, kind: 'setting', owner: 'oss', defaultSource: SETTINGS_TABLE })),
 
   // Search settings
   ...[
@@ -76,43 +83,43 @@ export const ACCOUNT_KEY_TABLE: readonly AccountKeyEntry[] = [
     StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH,
     StorageKey.SETTINGS_SEARCHABLE_FIELDS,
     StorageKey.SETTINGS_SEARCHABLE_TYPES,
-  ].map((key): AccountKeyEntry => ({ key, owner: 'oss', defaultSource: SEARCH })),
+  ].map((key): AccountKeyEntry => ({ key, kind: 'setting', owner: 'oss', defaultSource: SEARCH })),
 
-  { key: StorageKey.IS_ADVICE_ENABLED, owner: 'oss', defaultSource: 'advice manager: advice is on' },
-  { key: StorageKey.SETTINGS_HIDE_OTHER_SATS, owner: 'oss', defaultSource: 'hide-other-sats plugin: off' },
-  { key: StorageKey.LAST_MAP, owner: 'oss', defaultSource: 'settings class: the earth day-texture style the session booted with' },
-  { key: StorageKey.EARTH_PRESET, owner: 'oss', defaultSource: 'earth presets plugin: the preset the plugin initialised with' },
-  { key: StorageKey.COLOR_SCHEME, owner: 'oss', defaultSource: 'color scheme manager: the default scheme of the settings class' },
-  { key: StorageKey.LEGEND_HIDDEN_FLAGS, owner: 'oss', defaultSource: 'color scheme manager: no hidden legend entries' },
-  { key: StorageKey.SETTINGS_DOT_COLORS, owner: 'oss', defaultSource: 'settings class: default dot colours (setColorSettings)' },
-  { key: StorageKey.DRAWER_GROUP_STATES, owner: 'oss', defaultSource: 'plugin drawer: no stored group states' },
-  { key: StorageKey.DRAWER_RECENT_PLUGINS, owner: 'oss', defaultSource: 'plugin drawer: empty recent list' },
-  { key: StorageKey.STATUS_BAR_VISIBLE, owner: 'oss', defaultSource: 'status bar: visible' },
-  { key: StorageKey.STATUS_BAR_HIDDEN_ITEMS, owner: 'oss', defaultSource: 'status bar: nothing hidden' },
-  { key: StorageKey.SHORTCUT_OVERRIDES, owner: 'oss', defaultSource: 'shortcut overrides: no overrides' },
-  { key: StorageKey.DISPLAY_TIME_ZONE, owner: 'oss', defaultSource: 'display time zone: UTC' },
-  { key: StorageKey.CURRENT_SENSOR, owner: 'oss', defaultSource: 'sensor manager: no sensor selected' },
-  { key: StorageKey.CUSTOM_SENSORS, owner: 'oss', defaultSource: 'custom sensor plugin: no custom sensors' },
-  { key: StorageKey.CUSTOM_SITE_REGISTRY, owner: 'oss', defaultSource: 'custom site registry: no saved sites' },
-  { key: StorageKey.WATCHLIST_LIST, owner: 'oss', defaultSource: 'watchlist plugin: empty list' },
+  { key: StorageKey.IS_ADVICE_ENABLED, kind: 'setting', owner: 'oss', defaultSource: 'advice manager: advice is on' },
+  { key: StorageKey.SETTINGS_HIDE_OTHER_SATS, kind: 'setting', owner: 'oss', defaultSource: 'hide-other-sats plugin: off' },
+  { key: StorageKey.LAST_MAP, kind: 'setting', owner: 'oss', defaultSource: 'settings class: the earth day-texture style the session booted with' },
+  { key: StorageKey.EARTH_PRESET, kind: 'setting', owner: 'oss', defaultSource: 'earth presets plugin: the preset the plugin initialised with' },
+  { key: StorageKey.COLOR_SCHEME, kind: 'setting', owner: 'oss', defaultSource: 'color scheme manager: the default scheme of the settings class' },
+  { key: StorageKey.LEGEND_HIDDEN_FLAGS, kind: 'setting', owner: 'oss', defaultSource: 'color scheme manager: no hidden legend entries' },
+  { key: StorageKey.SETTINGS_DOT_COLORS, kind: 'setting', owner: 'oss', defaultSource: 'settings class: default dot colours (setColorSettings)' },
+  { key: StorageKey.DRAWER_GROUP_STATES, kind: 'setting', owner: 'oss', defaultSource: 'plugin drawer: no stored group states' },
+  { key: StorageKey.DRAWER_RECENT_PLUGINS, kind: 'setting', owner: 'oss', defaultSource: 'plugin drawer: empty recent list' },
+  { key: StorageKey.STATUS_BAR_VISIBLE, kind: 'setting', owner: 'oss', defaultSource: 'status bar: visible' },
+  { key: StorageKey.STATUS_BAR_HIDDEN_ITEMS, kind: 'setting', owner: 'oss', defaultSource: 'status bar: nothing hidden' },
+  { key: StorageKey.SHORTCUT_OVERRIDES, kind: 'content', owner: 'oss', defaultSource: 'shortcut overrides: no overrides' },
+  { key: StorageKey.DISPLAY_TIME_ZONE, kind: 'setting', owner: 'oss', defaultSource: 'display time zone: UTC' },
+  { key: StorageKey.CURRENT_SENSOR, kind: 'setting', owner: 'oss', defaultSource: 'sensor manager: no sensor selected' },
+  { key: StorageKey.CUSTOM_SENSORS, kind: 'content', owner: 'oss', defaultSource: 'custom sensor plugin: no custom sensors' },
+  { key: StorageKey.CUSTOM_SITE_REGISTRY, kind: 'content', owner: 'oss', defaultSource: 'custom site registry: no saved sites' },
+  { key: StorageKey.WATCHLIST_LIST, kind: 'content', owner: 'oss', defaultSource: 'watchlist plugin: empty list' },
 
   // Pro-owned: appliers register from the Pro plugins (later package)
-  { key: StorageKey.SATELLITE_LISTS, owner: 'pro', defaultSource: 'pro watchlist: no saved lists' },
-  { key: StorageKey.FAVORITES_LIST, owner: 'pro', defaultSource: 'pro favourites: empty list' },
-  { key: StorageKey.NEIGHBORHOOD_WATCH_LIST, owner: 'pro', defaultSource: 'pro neighborhood watch: empty list' },
-  { key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES, owner: 'pro', defaultSource: 'pro find-sat: no saved searches' },
-  { key: StorageKey.OBSERVATION_STATIONS, owner: 'pro', defaultSource: 'pro observation reader: no saved stations (empty list)' },
-  { key: StorageKey.SCENARIO_LIBRARY, owner: 'pro', defaultSource: 'pro scenario library: empty library' },
-  { key: StorageKey.ACHIEVEMENT_COUNTERS, owner: 'pro', defaultSource: 'pro achievements: no counters' },
-  { key: StorageKey.COLOR_SCHEME_OVERRIDES, owner: 'pro', defaultSource: 'pro color scheme editor: no overrides' },
-  { key: StorageKey.SYMBOLOGY_CONFIG, owner: 'pro', defaultSource: 'pro symbology: default config' },
-  { key: StorageKey.SAVED_LAYOUTS, owner: 'pro', defaultSource: 'pro layouts: no saved layouts' },
-  { key: StorageKey.MULTI_VIEW_SETTINGS, owner: 'pro', defaultSource: 'pro multi-view: plugin defaults' },
-  { key: StorageKey.STARS_SETTINGS, owner: 'pro', defaultSource: 'pro stars: plugin defaults' },
-  { key: StorageKey.STEREO_MAP_SETTINGS, owner: 'pro', defaultSource: 'pro stereo map: plugin defaults' },
+  { key: StorageKey.SATELLITE_LISTS, kind: 'content', owner: 'pro', defaultSource: 'pro watchlist: no saved lists' },
+  { key: StorageKey.FAVORITES_LIST, kind: 'content', owner: 'pro', defaultSource: 'pro favourites: empty list' },
+  { key: StorageKey.NEIGHBORHOOD_WATCH_LIST, kind: 'content', owner: 'pro', defaultSource: 'pro neighborhood watch: empty list' },
+  { key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES, kind: 'content', owner: 'pro', defaultSource: 'pro find-sat: no saved searches' },
+  { key: StorageKey.OBSERVATION_STATIONS, kind: 'content', owner: 'pro', defaultSource: 'pro observation reader: no saved stations (empty list)' },
+  { key: StorageKey.SCENARIO_LIBRARY, kind: 'content', owner: 'pro', defaultSource: 'pro scenario library: empty library' },
+  { key: StorageKey.ACHIEVEMENT_COUNTERS, kind: 'content', owner: 'pro', defaultSource: 'pro achievements: no counters' },
+  { key: StorageKey.COLOR_SCHEME_OVERRIDES, kind: 'setting', owner: 'pro', defaultSource: 'pro color scheme editor: no overrides' },
+  { key: StorageKey.SYMBOLOGY_CONFIG, kind: 'content', owner: 'pro', defaultSource: 'pro symbology: default config' },
+  { key: StorageKey.SAVED_LAYOUTS, kind: 'content', owner: 'pro', defaultSource: 'pro layouts: no saved layouts' },
+  { key: StorageKey.MULTI_VIEW_SETTINGS, kind: 'setting', owner: 'pro', defaultSource: 'pro multi-view: plugin defaults' },
+  { key: StorageKey.STARS_SETTINGS, kind: 'setting', owner: 'pro', defaultSource: 'pro stars: plugin defaults' },
+  { key: StorageKey.STEREO_MAP_SETTINGS, kind: 'setting', owner: 'pro', defaultSource: 'pro stereo map: plugin defaults' },
 
   // Nothing reads this key; it is listed so the table covers every Account key
-  { key: StorageKey.SYMBOLOGY_ENABLED, owner: 'unused', defaultSource: 'none: no reader' },
+  { key: StorageKey.SYMBOLOGY_ENABLED, kind: 'setting', owner: 'unused', defaultSource: 'none: no reader' },
 ];
 
 const tableByKey_ = new Map<StorageKey, AccountKeyEntry>(ACCOUNT_KEY_TABLE.map((entry) => [entry.key, entry]));
@@ -120,6 +127,9 @@ const tableByKey_ = new Map<StorageKey, AccountKeyEntry>(ACCOUNT_KEY_TABLE.map((
 const appliers_ = new Map<StorageKey, Map<string, AccountKeyApplier>>();
 
 export const getAccountKeyEntry = (key: StorageKey): AccountKeyEntry | undefined => tableByKey_.get(key);
+
+/** True for an Account key that holds something the user made (see `AccountKeyKind`). */
+export const isUserContentKey = (key: string): boolean => tableByKey_.get(key as StorageKey)?.kind === 'content';
 
 export const hasAccountKeyApplier = (key: StorageKey): boolean => (appliers_.get(key)?.size ?? 0) > 0;
 

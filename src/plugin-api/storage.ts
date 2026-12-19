@@ -23,7 +23,9 @@ export type AccountKeyApplier = (raw: string | null) => void | (() => void);
 /**
  * Register the function that applies one account-synced key to the running app. It receives the stored value, or null
  * when the profile now shown never stored the key; null means "restore the default", so a profile switch leaves no
- * value of the previous profile behind. Returns a handle with `dispose()`.
+ * value of the previous profile behind. `part` names an extra applier for the same key (another plugin's side effect);
+ * the main applier has no `part` and runs first; the same key and `part` registered again replaces the earlier one.
+ * Returns a handle with `dispose()`.
  */
 export function registerAccountKeyApplier(key: StorageKeyType, applier: AccountKeyApplier, part = ''): { dispose(): void } {
   return registerAccountKeyApplierImpl(key, applier, part);

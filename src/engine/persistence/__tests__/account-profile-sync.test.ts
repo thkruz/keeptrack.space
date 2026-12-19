@@ -594,6 +594,33 @@ describe('uploads', () => {
 
       expect(JSON.parse(server.kv.get(StorageKey.SHORTCUT_OVERRIDES)?.v ?? 'null')).toEqual({ x: { key: 'k', ctrl: false, shift: false, alt: false } });
     });
+
+    it('a guest choice older than the null value still seeds: a device holding the null value does not delete it again', async () => {
+      const server = new FakeServer();
+      const guestDevice = tab(new FakeStorage());
+
+      guestDevice.saveItem(WATCH, '["1"]');
+      tick(60_000);
+      server.kv.set(WATCH, { v: '["9"]', t: clock - 1000 });
+      const other = tab(new FakeStorage());
+
+      await other.attachAccountSyncProvider(server.provider('other'), { accountId: A });
+      tick();
+      other.removeItem(WATCH);
+      await settle(3000);
+      expect(server.kv.get(WATCH)?.v ?? null).toBeNull();
+      tick();
+      await guestDevice.attachAccountSyncProvider(server.provider('guest'), { accountId: A });
+      await settle(3000);
+      expect(server.kv.get(WATCH)?.v).toBe('["1"]');
+      tick();
+      await other.syncAccountNow();
+      await settle(3000);
+
+      expect(server.kv.get(WATCH)?.v).toBe('["1"]');
+      expect(guestDevice.getItem(WATCH)).toBe('["1"]');
+      expect(other.getItem(WATCH)).toBe('["1"]');
+    });
   });
 
   describe('a device that stayed open uploads a map or list after another device changed it', () => {

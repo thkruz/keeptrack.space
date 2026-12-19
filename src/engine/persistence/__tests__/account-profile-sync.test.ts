@@ -780,6 +780,21 @@ describe('the one-time move of v13 storage', () => {
     expect(storage.getItem(profileMetaKey(A))).not.toContain('pruneDefaults');
   });
 
+  it('a moved, never-synced account whose meta record is damaged still drops the v13 defaults at its first sync', async () => {
+    const storage = v13(true);
+
+    tab(storage);
+    storage.setItem(profileMetaKey(A), '{oops');
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    expect(pm.getAppliedProfile()).toBe(A);
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(server.pushedKeys()).toEqual([THEME]);
+  });
+
   it("a move that storage cannot hold stays the account's: another account signing in gets none of it, and a later boot finishes it", async () => {
     const storage = v13(true);
     const set = storage.setItem.bind(storage);

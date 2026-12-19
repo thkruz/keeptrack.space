@@ -809,7 +809,12 @@ export class ProfileStore {
     if (raw === null || raw === GUEST_PROFILE || !isValidProfileId(raw) || this.readMeta(raw) || this.get_(profileMetaKey(raw)) === null) {
       return;
     }
-    this.set_(profileMetaKey(raw), this.metaJson_(false, 0));
+    // A profile nothing was ever acknowledged in (a v13 move that never synced) keeps its prune-defaults mark: its
+    // values are the old stored defaults, which must not win and upload at the attach that rebuilds it
+    const summary = this.listProfiles().find((p) => p.id === raw);
+    const neverSynced = summary !== undefined && summary.entryCount > 0 && summary.dirtyCount === summary.entryCount;
+
+    this.set_(profileMetaKey(raw), this.metaJson_(false, 0, neverSynced || undefined));
   }
 
   private resolvePointer_(): string {

@@ -491,6 +491,46 @@ describe('uploads', () => {
     });
   });
 
+  describe('a shortcut set offline on a device that never stored one, while another device sets one later', () => {
+    const SHORTCUTS = StorageKey.SHORTCUT_OVERRIDES;
+    const bindings = (raw: string | null | undefined): unknown => JSON.parse(raw ?? 'null');
+    const bind = (key: string) => ({ key, ctrl: false, shift: false, alt: false });
+
+    it('the binding only this device set survives on both devices beside the other device binding', async () => {
+      const { pm, server } = await signedIn();
+
+      server.failPush = true;
+      tick();
+      pm.saveItem(SHORTCUTS, JSON.stringify({ x: bind('k') }));
+      server.failPush = false;
+      server.kv.set(SHORTCUTS, { v: JSON.stringify({ y: bind('j') }), t: clock + 5000 });
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      const expected = { x: bind('k'), y: bind('j') };
+
+      expect(bindings(pm.getItem(SHORTCUTS))).toEqual(expected);
+      expect(bindings(server.kv.get(SHORTCUTS)?.v)).toEqual(expected);
+    });
+
+    it('a binding both devices set belongs to the later device, whole; the others of this device are kept', async () => {
+      const { pm, server } = await signedIn();
+
+      server.failPush = true;
+      tick();
+      pm.saveItem(SHORTCUTS, JSON.stringify({ x: bind('k'), z: { key: 'z', ctrl: true, shift: false, alt: false } }));
+      server.failPush = false;
+      server.kv.set(SHORTCUTS, { v: JSON.stringify({ x: { key: 'j', code: 'KeyJ', ctrl: false, shift: true, alt: false } }), t: clock + 5000 });
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      const expected = { x: { key: 'j', code: 'KeyJ', ctrl: false, shift: true, alt: false }, z: { key: 'z', ctrl: true, shift: false, alt: false } };
+
+      expect(bindings(pm.getItem(SHORTCUTS))).toEqual(expected);
+      expect(bindings(server.kv.get(SHORTCUTS)?.v)).toEqual(expected);
+    });
+  });
+
   it('folds hook keys through their merge hook', async () => {
     registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
     const storage = new FakeStorage();

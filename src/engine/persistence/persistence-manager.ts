@@ -110,7 +110,6 @@ export class PersistenceManager {
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
   /** Whether this page load told the user that an account setting could not be saved. */
   private accountWriteFailedShown_ = false;
-  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
   /** Whether the paused-move notice was shown in this page load. */
   private migrationPausedShown_ = false;
   /**
@@ -119,6 +118,7 @@ export class PersistenceManager {
    * on its own screen, and the session decides which tab tells the user.
    */
   private followedSwitch_: { profile: string; keys: StorageKey[] } | null = null;
+  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
   private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
@@ -408,12 +408,12 @@ export class PersistenceManager {
     return this.store_.getAppliedProfile();
   }
 
-  /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
   /** True when the values shown belong to a signed-in account (its profile is applied), false for the guest. */
   isAccountProfileApplied(): boolean {
     return this.store_.getAppliedProfile() !== GUEST_PROFILE;
   }
 
+  /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
   isApplyingProfileSwitch(): boolean {
     return this.isSwitching_;
   }

@@ -45,7 +45,6 @@ export { ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 export { toAccountUserInfo } from '@app/engine/events/account-user';
 export { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 export { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-/** The auth client's `storageKey`: the session is stored under this exact key. */
 export { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
 /**
  * First-party login-gate host: the account plugin installs the token provider and the sign-in modal opener, hands each gated

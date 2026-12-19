@@ -95,6 +95,7 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     ['SerializedBreakup', 'incVariation'],
     ['SerializedBreakup', 'rascVariation', true],
     ['SerializedBreakup', 'meanmoVariation', true],
+    ['PersistenceManager', 'storage'],
   ];
 
   it.each(KEPT)('%s.%s still exists and is tagged @deprecated', (containerName, member, sharedTag) => {
@@ -120,13 +121,13 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
     expect(isDeprecated(symbol)).toBe(true);
   });
 
-  it('has exactly eleven @deprecated tags in the app sources, and the guide names each one', async () => {
+  it('has exactly twelve @deprecated tags in the app sources, and the guide names each one', async () => {
     const { ownSourceFiles } = await import('../lib/api-surface');
     const tags = ownSourceFiles()
       .filter((f) => !/[\\/](?:plugins-pro|__tests__)[\\/]|\.test\.ts$/u.test(f.fileName))
       .flatMap((f) => [...f.getFullText().matchAll(/@deprecated/gu)].map(() => f.fileName));
 
-    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(11);
+    expect(tags.length, 'a new @deprecated tag needs an entry in the migration guide and in KEPT above').toBe(12);
 
     const kept = section('### Still present in v14, planned for removal in v15');
 
@@ -134,6 +135,6 @@ describe('kept deprecated APIs (planned for removal in v15)', () => {
       expect(kept, `the guide does not name ${member}`).toContain(member);
     }
     expect(kept).toContain('sensorGroups');
-    expect(kept).toMatch(/Eleven deprecated APIs/u);
+    expect(kept).toMatch(/Twelve deprecated APIs/u);
   });
 });

@@ -105,7 +105,7 @@ from `@keeptrack/plugin-api` (see "Web workers" in `docs/plugin-api.md`), and ta
 
 ### Still present in v14, planned for removal in v15
 
-Eleven deprecated APIs stay in v14 because code still calls them and the replacement does not behave
+Twelve deprecated APIs stay in v14 because code still calls them and the replacement does not behave
 identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
@@ -115,6 +115,7 @@ identically. You can keep using them in v14; plan to move off them before v15. W
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
+- `PersistenceManager.storage`: use `getItem`, `saveItem` and `removeItem`. The getter returns the browser's local storage, which holds the guest's values; a signed-in device keeps the account's values under other names, so a synced key read through it is wrong. It stays for device keys until v15.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## Drawing and administration, narrowed in 2.0

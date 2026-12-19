@@ -46,6 +46,7 @@ const persistenceKeys_ = [
   'getItem',
   'getSyncTimestamp',
   'hasAccountSyncProvider',
+  'isAccountProfileApplied',
   'readStoredItem',
   'removeItem',
   'saveItem',

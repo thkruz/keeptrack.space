@@ -387,6 +387,11 @@ export class PersistenceManager {
   }
 
   /** True while a profile switch is being applied: a listener resets the key to its default before applying the stored value. */
+  /** True when the values shown belong to a signed-in account (its profile is applied), false for the guest. */
+  isAccountProfileApplied(): boolean {
+    return this.store_.getAppliedProfile() !== GUEST_PROFILE;
+  }
+
   isApplyingProfileSwitch(): boolean {
     return this.isSwitching_;
   }

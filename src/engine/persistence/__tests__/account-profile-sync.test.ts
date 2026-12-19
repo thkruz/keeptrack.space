@@ -764,4 +764,32 @@ describe('the one-time move of v13 storage', () => {
     expect(pm.getAppliedProfile()).toBe('');
     expect(pm.getItem(THEME)).toBe('light');
   });
+
+  describe('a session that only the cookie mirror still holds', () => {
+    const cookieOf = (id: string): { cookie: string } => ({ cookie: `other=1; kt_auth_session=${encodeURIComponent(JSON.stringify({ user: { id } }))}` });
+
+    it('moves the data of the device into that account', () => {
+      const storage = v13(false);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: cookieOf(A) });
+
+      expect(pm.getAppliedProfile()).toBe(A);
+      expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    });
+
+    it('treats an explicit logout as signed out even when the cookie is still there', () => {
+      const storage = v13(false);
+
+      storage.setItem('kt-auth-explicit-logout', '1');
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: cookieOf(A) });
+
+      expect(pm.getAppliedProfile()).toBe('');
+    });
+
+    it('ignores a cookie that is not a session', () => {
+      const storage = v13(false);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: { cookie: 'kt_auth_session=%E0%A4%A' } });
+
+      expect(pm.getAppliedProfile()).toBe('');
+    });
+  });
 });

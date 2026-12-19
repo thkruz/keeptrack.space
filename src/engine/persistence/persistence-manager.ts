@@ -48,6 +48,8 @@ export interface PersistenceManagerOptions {
   storage?: PmStorage;
   /** Session storage, read only for the stored sign-in session of the one-time v13 move. */
   sessionStorage?: PmStorage | null;
+  /** The cookie jar holding the session mirror, read only for the one-time v13 move. Production uses document. */
+  cookieJar?: { cookie: string } | null;
   /** Where storage events from other tabs arrive. */
   events?: {
     addEventListener(type: 'storage', listener: PmStorageListener): void;
@@ -78,6 +80,8 @@ const defaultSessionStorage_ = (): StorageLike | null => {
     return null;
   }
 };
+
+const defaultCookieJar_ = (): { cookie: string } | null => (typeof document === 'undefined' ? null : document);
 
 /**
  * The persisted-value store of the app. Account keys live in profiles (profile-store.ts): the guest's under their flat
@@ -161,7 +165,9 @@ export class PersistenceManager {
 
     const session = options.storage ? (options.sessionStorage ?? null) : (options.sessionStorage ?? defaultSessionStorage_());
 
-    this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session) });
+    const cookieJar = options.cookieJar === undefined && !options.storage ? defaultCookieJar_() : (options.cookieJar ?? null);
+
+    this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session, cookieJar) });
     if (this.store_.didMigrationFallBack()) {
       // Reported once: the pointer is written, so the migration does not run again
       errorManagerInstance.log('Stored settings stay in the old layout (storage is full); the account values return with the next sync.');

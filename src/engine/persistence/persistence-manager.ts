@@ -914,7 +914,7 @@ export class PersistenceManager {
       // The server's value is newer: in a map of values it keeps a value both sides changed
       const rebased = rebaseEdit(key, local.b, local.v, kv.v, false);
 
-      if (rebased !== kv.v) {
+      if (!PersistenceManager.sameJson_(rebased, kv.v)) {
         return { v: rebased, t: Math.max(this.now_(), kv.t + 1), ack: kv.t };
       }
     }

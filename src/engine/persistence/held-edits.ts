@@ -217,9 +217,13 @@ const carryEdit_ = (key: StorageKey, held: Pick<HeldEdit, 'baseV' | 'v'>, merged
     return held.v;
   }
 
-  // A key created by the edit adds everything it holds; a key removed by the edit removes everything it held
-  const from = isContainer_(base) ? base : skeleton_(edited as Json_);
-  const to = isContainer_(edited) ? edited : skeleton_(from);
+  /*
+   * A key created by the edit adds everything it holds; a key removed by the edit removes everything it held. A map of
+   * values starts from (or returns to) an empty map, so each of its entries counts as one the edit set (or removed).
+   */
+  const isMap = MAP_LEVELS_.has(key);
+  const from = isContainer_(base) ? base : isMap && isObject_(edited) ? {} : skeleton_(edited as Json_);
+  const to = isContainer_(edited) ? edited : isMap && isObject_(from) ? {} : skeleton_(from);
   const mergedValue = parse_(merged);
   const target = isContainer_(mergedValue) ? mergedValue : skeleton_(to);
 

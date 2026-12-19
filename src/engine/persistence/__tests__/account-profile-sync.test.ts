@@ -621,6 +621,60 @@ describe('uploads', () => {
       expect(guestDevice.getItem(WATCH)).toBe('["1"]');
       expect(other.getItem(WATCH)).toBe('["1"]');
     });
+
+    describe('guest values seed only the first build of the account on this device: a later delete stays deleted', () => {
+      const firstSignIn = async () => {
+        const server = new FakeServer();
+        const laptop = tab(new FakeStorage());
+
+        laptop.saveItem(THEME, 'light');
+        tick();
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v).toBe('light');
+
+        return { server, laptop };
+      };
+      const signOutAndIn = async (laptop: PersistenceManager, server: FakeServer) => {
+        await laptop.endAccountSession({ flushPending: true });
+        await settle(3000);
+        // The guest keeps its own value
+        expect(laptop.getItem(THEME)).toBe('light');
+        tick();
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+      };
+
+      it('another device deleted the value: signing in again on this device does not bring it back', async () => {
+        const { server, laptop } = await firstSignIn();
+        const phone = tab(new FakeStorage());
+
+        await phone.attachAccountSyncProvider(server.provider('phone'), { accountId: A });
+        tick();
+        phone.removeItem(THEME);
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        expect(laptop.getItem(THEME)).toBeNull();
+      });
+
+      it('this device deleted the value while signed in: signing in again does not bring it back', async () => {
+        const { server, laptop } = await firstSignIn();
+
+        tick();
+        laptop.removeItem(THEME);
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        expect(laptop.getItem(THEME)).toBeNull();
+      });
+    });
   });
 
   describe('a device that stayed open uploads a map or list after another device changed it', () => {

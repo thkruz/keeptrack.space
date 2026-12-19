@@ -596,7 +596,7 @@ Still present, no longer tagged as deprecated because they are not API deprecati
 
 Removed from `@keeptrack/plugin-api` in 2.0.0 (first-party only now, in `@keeptrack/plugin-api/internal`): `PluginRegistry`, `ServiceLocator`, and the `keepTrackApi` members `getPluginByName`, `getPluginList` and `unregisterAllPlugins`. Use `requirePlugin_` / `optionalPlugin_` for other plugins, `getPlugin(id)` / `listPlugins()` to look one up or list them, `keepTrackApi.checkIfLoaded(id)` to test whether one is loaded, and the helpers or `keepTrackApi` getters instead of `ServiceLocator`.
 
-Still deprecated and kept in v14. Each has live callers and no behaviour-identical replacement, so it is removed in v15 at the earliest. What to use instead:
+Still deprecated and kept in v14. Each has live callers or saved data that still names it, or is kept so existing plugin code keeps compiling, and has no behaviour-identical replacement, so it is removed in v15 at the earliest. What to use instead:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
@@ -606,7 +606,7 @@ Still deprecated and kept in v14. Each has live callers and no behaviour-identic
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
 - `sensorGroups` (`@keeptrack/plugin-api/catalog`): `await fetchSensorGroups()` from the same subpath. It loads the current list from the KeepTrack API and falls back to the built-in list when the API returns none. The const stays until v15.
 - `PersistenceManager.storage`: use `getItem`, `saveItem` and `removeItem`; a synced key read through the getter returns the guest's value.
-- `PersistenceManager.validateStorage()`: remove the call; it does nothing since v14.
+- `PersistenceManager.validateStorage()`: remove the call; it does nothing since v14. Nothing in KeepTrack calls it; it stays only so plugin code that still calls it keeps compiling.
 - Breakup `incVariation`, `rascVariation`, `meanmoVariation`: use `radialDeltaV`, `inTrackDeltaV` and `crossTrackDeltaV` (with `frame` and `model`). The old fields are only read from saved scenarios.
 
 ## Events plugins emit, payloads and host globals

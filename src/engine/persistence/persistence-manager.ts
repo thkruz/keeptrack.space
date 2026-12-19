@@ -108,6 +108,10 @@ export class PersistenceManager {
   /** Account keys changed by another tab, applied together on the next task. */
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
+  /** False until start-up has finished: owners that register later in start-up miss what is applied before then. */
+  private isStartupComplete_ = false;
+  /** Keys applied live before start-up finished (another tab's sign-in, sign-out or edit): announced again at its end. */
+  private appliedDuringStartup_ = new Set<StorageKey>();
   /** Whether this page load told the user that a setting could not be saved. */
   private writeFailedShown_ = false;
   /** Whether the paused-move notice was shown in this page load. */
@@ -638,19 +642,49 @@ export class PersistenceManager {
       }
     }
     if (changed.length > 0) {
-      this.applyDepth_++;
-      const wasSwitching = this.isSwitching_;
-
-      this.isSwitching_ = isSwitch;
-      try {
-        EventBus.getInstance().emit(EventBusEvent.remoteSettingsApplied, changed);
-      } finally {
-        this.isSwitching_ = wasSwitching;
-        this.applyDepth_--;
+      if (!this.isStartupComplete_) {
+        for (const key of changed) {
+          this.appliedDuringStartup_.add(key);
+        }
       }
+      this.announce_(changed, isSwitch);
     }
 
     return changed;
+  }
+
+  /** Tell the owners that `keys` hold new values, in one task; account-key writes they make meanwhile are echoes. */
+  private announce_(keys: StorageKey[], isSwitch: boolean): void {
+    this.applyDepth_++;
+    const wasSwitching = this.isSwitching_;
+
+    this.isSwitching_ = isSwitch;
+    try {
+      EventBus.getInstance().emit(EventBusEvent.remoteSettingsApplied, keys);
+    } finally {
+      this.isSwitching_ = wasSwitching;
+      this.applyDepth_--;
+    }
+  }
+
+  /**
+   * Called once when start-up has finished, before the app saves anything. Another tab can move the device to an
+   * account (or back to the guest) while this tab starts: the profile switch is applied, but owners that registered
+   * later in start-up never heard of it and still hold the values they loaded before. Their first save would then store
+   * those stale values in the new profile as fresh edits, and the sync leader would upload them over the account's.
+   * The keys applied before now are announced again, as a profile switch, so every owner shows the stored value.
+   */
+  completeStartup(): void {
+    if (this.isStartupComplete_) {
+      return;
+    }
+    this.isStartupComplete_ = true;
+    const keys = [...this.appliedDuringStartup_];
+
+    this.appliedDuringStartup_.clear();
+    if (keys.length > 0) {
+      this.announce_(keys, true);
+    }
   }
 
   /** Write one value to the applied profile; false when storage refused it. */

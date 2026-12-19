@@ -566,6 +566,9 @@ theodore.kruczek at gmail dot com.
 
     this.isInitialized = true;
 
+    // Every owner listens now: re-apply what another tab switched during start-up before the first save can store stale values
+    PersistenceManager.getInstance().completeStartup();
+
     EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
 
     // Register runtime internet connectivity detection

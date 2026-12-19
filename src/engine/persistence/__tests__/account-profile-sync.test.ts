@@ -1086,6 +1086,30 @@ describe('sign-out', () => {
   }
 });
 
+describe('a download before an upload that fails after the sign-out', () => {
+  it('does not tell the signed-out user that their changes are not being saved', async () => {
+    const storage = new FakeStorage();
+    const server = new FakeServer();
+    const pm = tab(storage);
+    const notifyUploadFailed = vi.fn();
+    const provider = { ...server.provider(), notifyUploadFailed };
+
+    await pm.attachAccountSyncProvider(provider, { accountId: A });
+    await settle(3000);
+    tick();
+    server.pullGate = new Promise((resolve) => setTimeout(resolve, 10_000));
+    server.failPull = true;
+    pm.saveItem(WATCH, '["7"]');
+    const end = pm.endAccountSession({ flushPending: true, flushTimeoutMs: 3000 });
+
+    await settle(3000);
+    await end;
+    await settle(10_000);
+
+    expect(notifyUploadFailed).not.toHaveBeenCalled();
+  });
+});
+
 describe('two tabs', () => {
   const twoTabs = () => {
     const storage1 = new FakeStorage();

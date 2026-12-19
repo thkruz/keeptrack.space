@@ -32,6 +32,7 @@ const MIGRATION_LEASE_KEY_ = 'v2-keepTrack-migrationLease';
 const MIGRATION_LEASE_MS_ = 10_000;
 /** The accounts whose profile was built on this device at least once; outside every profile, so compaction keeps it. */
 const BUILT_PROFILES_KEY_ = 'v2-keepTrack-builtProfiles';
+const SEED_OWED_KEY_ = 'v2-keepTrack-seedOwedProfiles';
 /** v13 kept the signed-out saved searches under this key, outside the synced key. */
 const ANONYMOUS_SEARCHES_KEY_ = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
 
@@ -482,21 +483,51 @@ export class ProfileStore {
    * it: a profile with keys still stored counts too (it was built before this record existed).
    */
   wasBuilt(profile: string): boolean {
+    if (this.isSeedOwed(profile)) {
+      return false;
+    }
+
     return this.readBuilt_().includes(profile) || this.profileKeys_(profile).length > 0;
   }
 
-  /** Records that this account's profile was built on this device. Storage full: not recorded, so it counts as new. */
+  /**
+   * Records that this account's profile was built on this device, with the guest's choices offered to it, and drops any
+   * owed seed. Storage full: not recorded, so a profile without keys counts as new.
+   */
   markBuilt(profile: string): void {
     const built = this.readBuilt_();
 
     if (isValidProfileId(profile) && !built.includes(profile)) {
       this.set_(BUILT_PROFILES_KEY_, JSON.stringify([...built, profile]));
     }
+    const owed = this.readBuilt_(SEED_OWED_KEY_);
+
+    if (owed.includes(profile)) {
+      this.set_(SEED_OWED_KEY_, JSON.stringify(owed.filter((id) => id !== profile)));
+    }
   }
 
-  private readBuilt_(): string[] {
+  /**
+   * Records that this account's profile is being built without the guest's choices (storage full, or a v13 move still owns
+   * the flat values): its next build offers them again. Written before the build, so a build that fills storage still
+   * leaves it.
+   */
+  markSeedOwed(profile: string): void {
+    const owed = this.readBuilt_(SEED_OWED_KEY_);
+
+    if (isValidProfileId(profile) && !owed.includes(profile)) {
+      this.set_(SEED_OWED_KEY_, JSON.stringify([...owed, profile]));
+    }
+  }
+
+  /** True while this account's profile was built without the guest's choices and no build has offered them since. */
+  isSeedOwed(profile: string): boolean {
+    return this.readBuilt_(SEED_OWED_KEY_).includes(profile);
+  }
+
+  private readBuilt_(key = BUILT_PROFILES_KEY_): string[] {
     try {
-      const parsed = JSON.parse(this.get_(BUILT_PROFILES_KEY_) ?? '[]') as unknown;
+      const parsed = JSON.parse(this.get_(key) ?? '[]') as unknown;
 
       return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
     } catch {
@@ -711,6 +742,8 @@ export class ProfileStore {
 
         return false;
       }
+      // The owner's v13 data is the account's own: guest values set later must not fill keys the account deletes
+      this.markBuilt(owner);
       const ownSession = owner === userId && (pointer === null || pointer === owner);
 
       if (pointer === null && ownSession && !this.finishOwnerMeta_(owner)) {

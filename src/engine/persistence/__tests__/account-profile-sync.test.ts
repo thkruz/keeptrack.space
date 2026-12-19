@@ -674,6 +674,56 @@ describe('uploads', () => {
         expect(server.kv.get(THEME)?.v ?? null).toBeNull();
         expect(laptop.getItem(THEME)).toBeNull();
       });
+
+      it('a profile built before the device kept a build record counts as built once it syncs again', async () => {
+        const { server, laptop, storage } = await (async () => {
+          const s = new FakeStorage();
+          const srv = new FakeServer();
+          const pm = tab(s);
+
+          pm.saveItem(THEME, 'light');
+          tick();
+          await pm.attachAccountSyncProvider(srv.provider('laptop'), { accountId: A });
+          await settle(3000);
+
+          return { server: srv, laptop: pm, storage: s };
+        })();
+
+        // An earlier version built the profile without writing the record
+        storage.removeItem('v2-keepTrack-builtProfiles');
+        // A later download goes through the existing profile
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        const phone = tab(new FakeStorage());
+
+        await phone.attachAccountSyncProvider(server.provider('phone'), { accountId: A });
+        tick();
+        phone.removeItem(THEME);
+        await settle(3000);
+
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        expect(laptop.getItem(THEME)).toBeNull();
+      });
+
+      it('a first build that storage could not fit with the guest values seeds them at the next build instead', async () => {
+        const server = new FakeServer();
+        const storage = new FakeStorage();
+        const laptop = tab(storage);
+
+        laptop.saveItem(THEME, 'light');
+        tick();
+        storage.failSet = (key) => key === profileEntryKey(A, THEME);
+        await laptop.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        storage.failSet = null;
+
+        await signOutAndIn(laptop, server);
+
+        expect(server.kv.get(THEME)?.v).toBe('light');
+      });
     });
   });
 
@@ -1422,6 +1472,42 @@ describe('the one-time move of v13 storage', () => {
       expect(pm.getItem(THEME)).toBe('light');
       expect(server.kv.get(THEME)?.v).toBe('light');
     });
+
+    it.each(['signedInNeverSignedOut', 'signedInAfterSignOut'] as const)(
+      '%s: the moved profile counts as built, so a guest value set after a sign-out does not refill a key the account deleted',
+      async (state) => {
+        const { storage, pm } = boot(state);
+        const server = new FakeServer();
+
+        await pm.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v).toBe('light');
+        const phone = tab(new FakeStorage());
+
+        await phone.attachAccountSyncProvider(server.provider('phone'), { accountId: A });
+        tick();
+        phone.removeItem(THEME);
+        await settle(3000);
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        await pm.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+
+        await pm.endAccountSession({ flushPending: true });
+        storage.removeItem(AUTH_SESSION_STORAGE_KEY);
+        await settle(3000);
+        tick();
+        pm.saveItem(THEME, 'dark');
+        tick();
+        await pm.attachAccountSyncProvider(server.provider('laptop'), { accountId: A });
+        await settle(3000);
+
+        expect(server.kv.get(THEME)?.v ?? null).toBeNull();
+        expect(pm.getItem(THEME)).toBeNull();
+        // The guest keeps its own value
+        await pm.endAccountSession({ flushPending: true });
+        expect(pm.getItem(THEME)).toBe('dark');
+      }
+    );
 
     it('signed in after an earlier sign-out: a second account signing in later inherits and uploads none of it', async () => {
       const { storage, pm } = boot('signedInAfterSignOut');

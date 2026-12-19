@@ -62,6 +62,7 @@
     "downloadingScience": "Download dei dati scientifici...",
     "loadFailed": "Impossibile caricare alcuni componenti.",
     "resetAndReload": "Reimposta e ricarica",
+    "resetConfirm": "Il ripristino cancella tutte le impostazioni e gli elenchi di KeepTrack salvati su questo dispositivo e lo disconnette. Nel tuo account non viene eliminato nulla: accedi di nuovo per recuperarlo. Continuare?",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",

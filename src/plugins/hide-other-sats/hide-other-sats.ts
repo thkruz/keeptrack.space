@@ -24,7 +24,7 @@ import {
   updateObjectColors,
 } from '@keeptrack/plugin-api';
 import { GroupType } from '@keeptrack/plugin-api/catalog';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import disabledVisiblePng from '@public/img/icons/disabled-visible.png';
 
 /**
@@ -84,11 +84,10 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
     });
 
     // An account sync brought a newer toggle state from another device
-    eventBus.on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.SETTINGS_HIDE_OTHER_SATS)) {
-        this.restoreState_();
-        this.recolor_();
-      }
+    // A profile with no saved state shows every satellite
+    registerAccountKeyApplier(StorageKey.SETTINGS_HIDE_OTHER_SATS, (raw) => {
+      this.restoreState_(raw);
+      this.recolor_();
     });
   }
 
@@ -187,8 +186,9 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
    * Applies the saved toggle state, then syncs the icon with the color in force. With no saved state the
    * color is left alone, so a preset that sets its own out-of-group color keeps it.
    */
-  private restoreState_(): void {
-    const saved = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_HIDE_OTHER_SATS);
+  private restoreState_(applied?: string | null): void {
+    const saved = applied === undefined ? PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_HIDE_OTHER_SATS) : applied;
+    const isDefault = applied === null;
     const colors = settingsManager.colors;
 
     if (!colors) {
@@ -197,7 +197,7 @@ export class HideOtherSatellitesPlugin extends KeepTrackPlugin {
 
     if (saved === 'true') {
       updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.HIDDEN_COLOR] } });
-    } else if (saved === 'false' && colors.transparent?.[3] === 0) {
+    } else if ((saved === 'false' || isDefault) && colors.transparent?.[3] === 0) {
       updateObjectColors({ colors: { transparent: [...HideOtherSatellitesPlugin.DIM_COLOR] } });
     }
 

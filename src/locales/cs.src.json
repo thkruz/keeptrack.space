@@ -62,6 +62,7 @@
     "downloadingScience": "Stahování vědeckých dat...",
     "loadFailed": "Některé komponenty se nepodařilo načíst.",
     "resetAndReload": "Obnovit a načíst znovu",
+    "resetConfirm": "Obnovení smaže všechna nastavení a seznamy KeepTrack uložené v tomto zařízení a odhlásí toto zařízení. Nic uloženého ve vašem účtu se nesmaže: po opětovném přihlášení se vše vrátí. Pokračovat?",
     "edition": {
       "pro": "Profi",
       "oss": "Otevřený software",

@@ -197,7 +197,6 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.ACHIEVEMENT_TOAST_STYLE]: StorageScope.Device,
   [StorageKey.ACHIEVEMENT_WORKFLOW_PROGRESS]: StorageScope.Device,
   [StorageKey.SYNC_META]: StorageScope.Device,
-  [StorageKey.SYNC_ACCOUNT_IDS]: StorageScope.Device,
 };
 
 export const isAccountKey = (key: StorageKey): boolean => STORAGE_KEY_SCOPES[key] === StorageScope.Account;

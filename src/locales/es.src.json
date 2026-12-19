@@ -62,6 +62,7 @@
     "downloadingScience": "Descargando ciencia...",
     "loadFailed": "No se pudieron cargar algunos componentes.",
     "resetAndReload": "Restablecer y recargar",
+    "resetConfirm": "Restablecer borra todos los ajustes y listas de KeepTrack guardados en este dispositivo y cierra la sesión en él. No se borra nada de tu cuenta: inicia sesión de nuevo para recuperarlo. ¿Continuar?",
     "edition": {
       "pro": "Profesional",
       "oss": "Código Abierto",

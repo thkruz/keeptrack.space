@@ -89,7 +89,31 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   any local value, so set it only for values that cannot tell a chosen setting from a default.
 - `EventBusEvent.remoteSettingsApplied` is also raised when an account session ends (sign-out, or a session found
   expired): the account's synced keys return to the guest values from before sign-in, and the event lists the keys
-  that changed. Plugins that already re-read their keys on this event need no change.
+  that changed. Plugins that already re-read their keys on this event need no change. The persistence manager raises
+  the event itself, in the same task that swaps the values, for every profile switch, account sync and change made in
+  another tab. Saves of synced keys made by listeners while the event runs are ignored (the stored value is already
+  the truth), and saving a key's default where nothing is stored writes nothing, so a default is never uploaded as a
+  choice. On a profile switch an applier is first called with `null`, then with the stored value, so a value it cannot
+  read leaves the default in place.
+- Synced keys are stored per profile: the guest keeps the plain key names, each signed-in account keeps its own copy
+  under an account prefix, and `localStorage` must not be read directly for a synced key. `StorageKey.SYNC_ACCOUNT_IDS`
+  is removed (the profile store replaces it), and `PersistenceManager.validateStorage()` no longer wipes storage on a
+  version change; it is kept as a no-op.
+- `PersistenceManager.storage` is deprecated. It still returns the browser's local storage, which holds the guest's values
+  under their plain names; a signed-in device keeps the account's values under other names, so reading a synced key
+  through it returns the wrong value. Read and write through `getItem`, `saveItem` and `removeItem`.
+- `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
+  The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
+  "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every
+  profile switch and every account sync that changes the key, and never for device-scoped keys. A function returned
+  from an applier runs once after the whole batch (for example one menu re-render). Plugins that listened to
+  `remoteSettingsApplied` and read the key themselves must move to an applier, because a listener cannot tell "restore
+  the default" from "nothing changed". Also added: `getAccountSettingKeys()` and an optional `raw` argument on
+  `reloadPersistedSetting(key, raw)` (`null` restores the default), and `refreshDisplayTimeZone()` on `/catalog`
+  (re-reads the stored zone and notifies listeners without writing it).
+- Account-synced keys, profiles, appliers and the events that report them are described in
+  [plugin-api-migration.md](plugin-api-migration.md#account-synced-keys-profiles-appliers-and-events). Sign-out switches the open page to the guest values
+  live; `AccountSyncProvider.push` receives changed keys only, and nothing is pushed before the first pull has been committed.
 
 ## 1. Stable public contract
 

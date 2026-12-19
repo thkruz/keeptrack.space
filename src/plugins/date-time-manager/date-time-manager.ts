@@ -15,8 +15,17 @@ import {
   type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
-import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
-import { StorageKey } from '@keeptrack/plugin-api/storage';
+import {
+  describeZoneAt,
+  describeZoneShort,
+  formatInTimeZone,
+  getDisplayTimeZone,
+  getDisplayZoneChoices,
+  isUtcZone,
+  refreshDisplayTimeZone,
+  setDisplayTimeZone,
+} from '@keeptrack/plugin-api/catalog';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 
@@ -100,11 +109,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.selectedDateChange, (date: Date) => this.updateDateTime(date));
     EventBus.getInstance().on(EventBusEvent.setSensor, () => this.syncZoneChip_());
     EventBus.getInstance().on(EventBusEvent.resetSensor, () => this.syncZoneChip_());
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.DISPLAY_TIME_ZONE)) {
-        this.onRemoteDisplayZone_();
-      }
-    });
+    registerAccountKeyApplier(StorageKey.DISPLAY_TIME_ZONE, () => this.onRemoteDisplayZone_());
   }
 
   updateDateTime(date: Date) {
@@ -453,7 +458,7 @@ export class DateTimeManager extends KeepTrackPlugin {
    * exist yet; the ready handler draws the clock in the stored zone then.
    */
   private onRemoteDisplayZone_(): void {
-    this.displayZone_ = setDisplayTimeZone(getDisplayTimeZone());
+    this.displayZone_ = refreshDisplayTimeZone();
     this.displayZoneReadAt_ = Date.now();
     this.simulationTimeSerialized_ = null;
     this.syncZoneChip_();

@@ -1,4 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { applyAccountKeys } from '@app/engine/persistence/account-key-appliers';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -100,6 +101,26 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     expect(csm.currentColorScheme.id).toBe(settingsManager.defaultColorScheme);
     expect(save).not.toHaveBeenCalledWith(StorageKey.COLOR_SCHEME, expect.anything());
     expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBe('SchemeFromAnotherBuild');
+  });
+
+  it('no stored scheme shows the default scheme without writing it into the profile', async () => {
+    const csm = initManager();
+
+    csm.isReady = true;
+    csm.currentColorScheme = csm.colorSchemeInstances.CountryColorScheme;
+    csm.lastColorScheme = csm.currentColorScheme;
+    vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
+    vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
+    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
+    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
+    PersistenceManager.getInstance().removeItem(StorageKey.COLOR_SCHEME);
+    const save = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
+
+    applyAccountKeys([StorageKey.COLOR_SCHEME]);
+
+    expect(csm.currentColorScheme.id).toBe(settingsManager.defaultColorScheme);
+    expect(save).not.toHaveBeenCalledWith(StorageKey.COLOR_SCHEME, expect.anything());
+    expect(PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME)).toBeNull();
   });
 
   it('a later explicit pick of the default scheme replaces an account scheme this build lacks', async () => {

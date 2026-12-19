@@ -53,7 +53,7 @@ import {
   UiGeolocation,
   validateCustomSensor,
 } from '@keeptrack/plugin-api/catalog';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import sensorAddPng from '@public/img/icons/sensor-add.png';
 import viewListPng from '@public/img/icons/view-list.png';
@@ -430,15 +430,25 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
        */
       setTimeout(() => CustomSensorPlugin.restoreCustomSensors(), 0);
     });
-    // Account sync brought custom sensors from another device: rebuild them after the catalog-sensor restore
-    eventBus.on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.CUSTOM_SITE_REGISTRY)) {
-        notifySavedSitesReloaded();
-      }
-      if (changedKeys.includes(StorageKey.CUSTOM_SENSORS) || changedKeys.includes(StorageKey.CURRENT_SENSOR)) {
-        setTimeout(() => CustomSensorPlugin.restoreCustomSensors(), 0);
-      }
+    // A profile switch or account sync replaced the saved sites or custom sensors: rebuild them after the catalog-sensor restore
+    registerAccountKeyApplier(StorageKey.CUSTOM_SITE_REGISTRY, () => notifySavedSitesReloaded());
+    registerAccountKeyApplier(StorageKey.CUSTOM_SENSORS, (raw) => {
+      CustomSensorPlugin.isStoreRestored_ = false;
+      CustomSensorPlugin.removeCustomSensorsFromManager_();
+      CustomSensorPlugin.pendingStoreRaw_ = raw;
+
+      return CustomSensorPlugin.restoreAfterBatch_;
     });
+    // A new current sensor can name a custom sensor the catalog restore does not know: re-add it once the batch is applied
+    registerAccountKeyApplier(
+      StorageKey.CURRENT_SENSOR,
+      () => {
+        CustomSensorPlugin.isStoreRestored_ = false;
+
+        return CustomSensorPlugin.restoreAfterBatch_;
+      },
+      'custom-sensors'
+    );
     // A site made current from the Sensor List or palette changes the active list too
     eventBus.on(EventBusEvent.setSensor, () => {
       CustomSensorPlugin.saveCustomSensors();
@@ -477,6 +487,31 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     }
   }
 
+  /** The custom-sensor store a batch applied (null: none stored); undefined means read the persisted value. */
+  private static pendingStoreRaw_: string | null | undefined;
+
+  /** Once per batch: rebuild the custom sensors from the store the applied keys left. */
+  private static readonly restoreAfterBatch_ = (): void => {
+    const raw = CustomSensorPlugin.pendingStoreRaw_;
+
+    CustomSensorPlugin.pendingStoreRaw_ = undefined;
+    CustomSensorPlugin.restoreCustomSensors(raw);
+  };
+
+  /** Take every custom sensor out of the sensor manager (the previous profile's), leaving catalog sensors alone. */
+  private static removeCustomSensorsFromManager_(): void {
+    const sensorManagerInstance = getSensors();
+    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
+    const customNames = new Set(store.sensors.map((record) => record.objName));
+    const active = [...sensorManagerInstance.secondarySensors, ...sensorManagerInstance.currentSensors];
+
+    for (const sensor of active) {
+      if (customNames.has(sensor.objName)) {
+        removeSelectedSensor(sensor);
+      }
+    }
+  }
+
   /** True once {@link restoreCustomSensors} has run; saves are skipped before that. */
   private static isStoreRestored_ = false;
 
@@ -507,9 +542,9 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
    * (when the last-sensor restore is enabled); the rest come back as secondary sensors. The camera
    * is left where the boot put it, matching how a restored catalog sensor behaves.
    */
-  static restoreCustomSensors(): void {
+  static restoreCustomSensors(raw?: string | null): void {
     const sensorManagerInstance = getSensors();
-    const store = parseCustomSensorStore(PersistenceManager.getInstance().getItem(StorageKey.CUSTOM_SENSORS));
+    const store = parseCustomSensorStore(raw === undefined ? PersistenceManager.getInstance().getItem(StorageKey.CUSTOM_SENSORS) : raw);
 
     CustomSensorPlugin.isStoreRestored_ = true;
 

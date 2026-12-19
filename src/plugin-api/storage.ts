@@ -11,6 +11,23 @@
  * @packageDocumentation
  */
 
+import { registerAccountKeyApplier as registerAccountKeyApplierImpl } from '@app/engine/persistence/account-key-appliers';
+import type { StorageKey as StorageKeyType } from '@app/engine/persistence/storage-key';
+
+/**
+ * Applies one account-synced key to the running app. It receives the stored value, or null when the profile now shown
+ * never stored the key (null means "restore the default"). A returned function runs once after the batch of keys.
+ */
+export type AccountKeyApplier = (raw: string | null) => void | (() => void);
+
+/**
+ * Register the function that applies one account-synced key to the running app. It receives the stored value, or null
+ * when the profile now shown never stored the key; null means "restore the default", so a profile switch leaves no
+ * value of the previous profile behind. Returns a handle with `dispose()`.
+ */
+export function registerAccountKeyApplier(key: StorageKeyType, applier: AccountKeyApplier, part = ''): { dispose(): void } {
+  return registerAccountKeyApplierImpl(key, applier, part);
+}
 export type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
 export {
   /** Names of the app's persisted values. Do not change the string values (saved user data). */

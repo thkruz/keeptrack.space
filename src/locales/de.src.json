@@ -62,6 +62,7 @@
     "downloadingScience": "Wissenschaft wird heruntergeladen...",
     "loadFailed": "Einige Komponenten konnten nicht geladen werden.",
     "resetAndReload": "Zurücksetzen & Neu laden",
+    "resetConfirm": "Das Zurücksetzen löscht alle auf diesem Gerät gespeicherten KeepTrack-Einstellungen und -Listen und meldet dieses Gerät ab. In Ihrem Konto wird nichts gelöscht: Melden Sie sich erneut an, um es zurückzuerhalten. Fortfahren?",
     "edition": {
       "pro": "Profi",
       "oss": "Open Source",

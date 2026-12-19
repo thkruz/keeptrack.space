@@ -57,6 +57,17 @@ External plugins use the versioned [`@keeptrack/plugin-api`](plugin-api.md)
 interface. Follow the [external plugin guide](../src/plugins-external/README.md)
 for installation, scaffolding, and compatibility checks.
 
+## Persisted values and account sync
+
+[`PersistenceManager`](../src/engine/persistence/persistence-manager.ts) is the only reader and writer of saved settings.
+Account-scoped keys live in profiles managed by [`ProfileStore`](../src/engine/persistence/profile-store.ts): the guest profile
+under the plain key names and one profile per signed-in account. A pointer record names the profile the device shows; tabs
+follow it through storage events and apply the new values live. Plugins apply synced keys to the running app with
+`registerAccountKeyApplier` (see [Account-synced keys](plugin-api-migration.md#account-synced-keys-profiles-appliers-and-events)).
+The Pro account session attaches a cloud provider to the manager, which pulls once, builds the account profile, and then uploads
+only changed keys from one tab per account. The state machine and its transitions are in the account session source
+(`src/plugins-pro/user-account/account-session.ts`).
+
 ## Builds and configuration
 
 Rspack bundles the application. The configuration is assembled in

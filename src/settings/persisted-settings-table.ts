@@ -1,4 +1,5 @@
 import { t7e } from '@app/engine/locales/keys';
+import { recordAccountKeyDefault } from '@app/engine/persistence/account-key-defaults';
 import type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
 import { AtmosphereSettings, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { errorManagerInstance } from '../engine/utils/errorManager';
@@ -466,11 +467,51 @@ export const SETTINGS_MENU_OWNED_KEYS: readonly StorageKey[] = PERSISTED_SETTING
 
 const tableByKey_ = new Map<StorageKey, PersistedSettingEntry>(PERSISTED_SETTINGS_TABLE.map((entry) => [entry.key, entry]));
 
+const defaultRaw_ = new Map<StorageKey, string | null>();
+
+/**
+ * Remember every table setting's current value as its default. Called once the embed, URL and preset overrides are
+ * applied and before any stored value loads, so the default is what this session would show with nothing stored.
+ */
+export const captureSettingDefaults = (sm: SettingsManager): void => {
+  defaultRaw_.clear();
+  for (const entry of PERSISTED_SETTINGS_TABLE) {
+    try {
+      defaultRaw_.set(entry.key, entry.serialize(sm));
+    } catch {
+      defaultRaw_.set(entry.key, null);
+    }
+    // The persistence manager reads it to keep default values out of account profiles
+    recordAccountKeyDefault(entry.key, defaultRaw_.get(entry.key) ?? null);
+  }
+  // Search settings live on the settings manager but are stored by the search plugin, in the same text form
+  const searchDefaults: [StorageKey, unknown][] = [
+    [StorageKey.SETTINGS_SEARCH_LIMIT, sm.searchLimit],
+    [StorageKey.SETTINGS_MINIMUM_SEARCH_CHARACTERS, sm.minimumSearchCharacters],
+    [StorageKey.SETTINGS_SHOW_DECAYED_IN_SEARCH, sm.isShowDecayedInSearch],
+    [StorageKey.SETTINGS_SHOW_VIMPEL_IN_SEARCH, sm.isShowVimpelInSearch],
+  ];
+
+  for (const [key, value] of searchDefaults) {
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      recordAccountKeyDefault(key, String(value));
+    }
+  }
+};
+
+export const hasSettingDefaults = (): boolean => defaultRaw_.size > 0;
+
+/** The serialized default of a table setting (null when it has none or the key is not in the table). */
+export const getSettingDefaultRaw = (key: StorageKey): string | null => defaultRaw_.get(key) ?? null;
+
 /**
  * Apply one persisted raw value (or its absence) onto settingsManager.
  * Returns true when the key belongs to the table.
+ *
+ * A null raw value means the profile never stored the key: the default the session booted with is restored. At boot
+ * (`isBoot`) the live value already is the default, so a null only runs the entry's legacy-key migration.
  */
-export const applyPersistedSetting = (sm: SettingsManager, key: StorageKey, raw: string | null): boolean => {
+export const applyPersistedSetting = (sm: SettingsManager, key: StorageKey, raw: string | null, isBoot = false): boolean => {
   const entry = tableByKey_.get(key);
 
   if (!entry) {
@@ -484,8 +525,16 @@ export const applyPersistedSetting = (sm: SettingsManager, key: StorageKey, raw:
   try {
     if (raw !== null) {
       entry.deserialize(sm, raw);
-    } else {
+    } else if (isBoot) {
       entry.deserializeMissing?.(sm);
+    } else {
+      const defaultRaw = defaultRaw_.get(key) ?? null;
+
+      if (defaultRaw !== null) {
+        entry.deserialize(sm, defaultRaw);
+      } else {
+        entry.deserializeMissing?.(sm);
+      }
     }
   } catch (err) {
     errorManagerInstance.warn(

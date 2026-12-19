@@ -42,7 +42,7 @@ import {
   sensorGroups,
   sensors,
 } from '@keeptrack/plugin-api/catalog';
-import { StorageKey } from '@keeptrack/plugin-api/storage';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/public-api';
@@ -371,10 +371,17 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       }
     });
 
-    // Account sync applied a cloud-newer sensor selection: re-apply it
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.CURRENT_SENSOR)) {
-        loadSensorJson();
+    // A profile switch or account sync replaced the sensor selection: re-apply it (null: no sensor selected)
+    registerAccountKeyApplier(StorageKey.CURRENT_SENSOR, (raw) => {
+      // The reset below fires the sensor events; the custom-sensor saves stay off until its deferred restore has run
+      getCapability('customSensors')?.holdSavesForRemote([StorageKey.CURRENT_SENSOR]);
+      if (raw === null) {
+        clearSecondarySensors();
+        if (getSensors().isSensorSelected()) {
+          clearSelectedSensors();
+        }
+      } else {
+        loadSensorJson(raw);
       }
     });
   }

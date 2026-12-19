@@ -73,7 +73,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { type WatchlistDelegate, type WatchlistEntry } from '@keeptrack/plugin-api/catalog';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
@@ -510,17 +510,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, this.selectSatData_.bind(this));
 
-    // Account sync applied a cloud-newer watchlist: reload it from persistence
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.WATCHLIST_LIST)) {
-        this.reloadFromPersistence_();
-      }
-    });
+    // A profile switch or account sync replaced the watchlist: reload it (none stored: empty)
+    registerAccountKeyApplier(StorageKey.WATCHLIST_LIST, (raw) => this.reloadFromPersistence_(raw));
   }
 
   /** Re-apply the persisted watchlist (used when cloud sync updates it post-boot). */
-  protected reloadFromPersistence_(): void {
-    const watchlistString = PersistenceManager.getInstance().getItem(StorageKey.WATCHLIST_LIST) ?? '[]';
+  protected reloadFromPersistence_(raw?: string | null): void {
+    const watchlistString = (raw === undefined ? PersistenceManager.getInstance().getItem(StorageKey.WATCHLIST_LIST) : raw) ?? '[]';
     const newWatchlist = this.createNewWatchlist(watchlistString);
 
     this.updateWatchlist({ updateWatchlistList: newWatchlist, isSkipSearch: true });

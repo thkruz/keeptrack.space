@@ -27,6 +27,7 @@ import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schem
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 // Settings initialization can report localized persistence errors before the UI starts.
 import '@app/locales/locales';
+import { recordAccountKeyDefault } from '@app/engine/persistence/account-key-appliers';
 import { errorManagerInstance, LogLevel } from '../engine/utils/errorManager';
 import { isThisNode } from '../engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
@@ -39,7 +40,7 @@ import { defaultGraphicsSettings, GraphicsSettings } from './graphics-settings';
 import { defaultOrbitalSettings, OrbitalSettings } from './orbital-settings';
 import { parseGetVariables } from './parse-get-variables';
 import { defaultPerformanceSettings, PerformanceSettings } from './performance-settings';
-import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { applyPersistedSetting, captureSettingDefaults, getSettingDefaultRaw, hasSettingDefaults, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
 import { getAlwaysEnabledPluginKeys } from './plugin-settings-registry';
 import { darkClouds } from './presets/darkClouds';
 import { SettingsPresets } from './presets/presets';
@@ -490,16 +491,11 @@ export class SettingsManager {
    */
   private static isPersistenceArmed_ = false;
 
-  /**
-   * Each persisted setting as it was when persistence armed (the stored value, or the default when nothing was
-   * stored). A setting with no stored value is written only once it differs from this, so an untouched default never
-   * counts as the user's choice: it is not stamped, not uploaded to the account and never blocks an account value.
-   */
-  private static persistedBaseline_ = new Map<StorageKey, string | null>();
-
   static armPersistence() {
     SettingsManager.isPersistenceArmed_ = true;
-    SettingsManager.persistedBaseline_ = new Map(PERSISTED_SETTINGS_TABLE.map((entry) => [entry.key, serializeForSave(entry, settingsManager)] as const));
+    if (!hasSettingDefaults()) {
+      captureSettingDefaults(settingsManager);
+    }
   }
 
   /**
@@ -524,8 +520,8 @@ export class SettingsManager {
 
         const value = serializeForSave(entry, settingsManager);
 
-        if (persistence.getItem(entry.key) === null && value === SettingsManager.persistedBaseline_.get(entry.key)) {
-          // Untouched and never stored: stays unstored, so the default is not taken for the user's choice
+        if (value === (persistence.getItem(entry.key) ?? getSettingDefaultRaw(entry.key))) {
+          // Equal to what is stored, or untouched and never stored: no write, so the default is not taken for the user's choice
           continue;
         }
         if (value === null) {
@@ -556,7 +552,7 @@ export class SettingsManager {
         continue;
       }
 
-      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key));
+      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key), true);
     }
   }
 
@@ -603,6 +599,8 @@ export class SettingsManager {
 
     // Any persisted setting the overrides changed is treated as explicitly set
     this.recordUrlOverriddenSettings_(preOverrideSnapshot);
+
+    captureSettingDefaults(this);
 
     if (!settingsManager.isBlockPersistence) {
       /**
@@ -714,6 +712,9 @@ export class SettingsManager {
   private setColorSettings_() {
     this.selectedColorFallback = this.selectedColor;
 
+    // What a profile that stores no dot colours shows (the shared default object is mutated when colours are edited)
+    recordAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS, JSON.stringify(importedDefaultColorSettings));
+
     this.colors = {} as ColorSchemeColorMap & ObjectTypeColorSchemeColorMap;
     try {
       const jsonString = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DOT_COLORS);
@@ -776,6 +777,8 @@ export class SettingsManager {
    * Load the previously saved map texture.
    */
   private loadLastMapTexture_() {
+    recordAccountKeyDefault(StorageKey.LAST_MAP, this.earthTextureStyle);
+
     if (this.disableUI) {
       this.isLoadLastMap = false;
     }

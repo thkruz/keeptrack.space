@@ -1,0 +1,822 @@
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { recordAccountKeyDefault, resetAccountKeyDefaults } from '@app/engine/persistence/account-key-defaults';
+import type { AccountKvEntry, AccountSyncProvider } from '@app/engine/persistence/account-sync-provider';
+import { type LockManagerLike, PersistenceManager } from '@app/engine/persistence/persistence-manager';
+import { ACTIVE_PROFILE_KEY, profileAckKey, profileEntryKey, profileMetaKey } from '@app/engine/persistence/profile-store';
+import { StorageKey } from '@app/engine/persistence/storage-key';
+import { registerAccountMergeHook, resetAccountMergeHooks } from '@app/engine/persistence/storage-scope';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/*
+ * The manager's real flow over a fake localStorage shared by fake tabs, a fake account server and fake Web Locks.
+ * Guest data lives under the flat key names, account data under the account's prefix; these tests read both back.
+ */
+
+type Listener = (event: { key: string | null; newValue: string | null; oldValue: string | null; storageArea: unknown }) => void;
+
+/** Fake localStorage; writes notify the other tabs of the group only, as browsers do. */
+class FakeStorage {
+  data = new Map<string, string>();
+  private peers_: FakeStorage[] = [];
+  private readonly listeners_: Listener[] = [];
+
+  /** A second tab over the same data. */
+  fork(): FakeStorage {
+    const other = new FakeStorage();
+
+    other.data = this.data;
+    other.peers_.push(this, ...this.peers_);
+    for (const peer of [this, ...this.peers_]) {
+      peer.peers_.push(other);
+    }
+
+    return other;
+  }
+
+  get length(): number {
+    return this.data.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.data.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.data.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    const oldValue = this.data.get(key) ?? null;
+
+    this.data.set(key, value);
+    this.emit_(key, value, oldValue);
+  }
+
+  removeItem(key: string): void {
+    const oldValue = this.data.get(key) ?? null;
+
+    this.data.delete(key);
+    this.emit_(key, null, oldValue);
+  }
+
+  addEventListener(type: string, listener: Listener): void {
+    if (type === 'storage') {
+      this.listeners_.push(listener);
+    }
+  }
+
+  removeEventListener(type: string, listener: Listener): void {
+    const index = this.listeners_.indexOf(listener);
+
+    if (index >= 0) {
+      this.listeners_.splice(index, 1);
+    }
+  }
+
+  accountKeys(id: string): string[] {
+    return [...this.data.keys()].filter((key) => key.startsWith(`v2-keepTrack-acct:${id}:`));
+  }
+
+  private emit_(key: string, newValue: string | null, oldValue: string | null): void {
+    for (const peer of this.peers_) {
+      for (const listener of [...peer.listeners_]) {
+        listener({ key, newValue, oldValue, storageArea: peer });
+      }
+    }
+  }
+}
+
+/** Fake Web Locks: exclusive, queued per name, shared by every tab of a test. */
+class FakeLocks implements LockManagerLike {
+  private readonly tails_ = new Map<string, Promise<unknown>>();
+
+  request(name: string, callback: () => Promise<unknown>): Promise<unknown> {
+    const run = (this.tails_.get(name) ?? Promise.resolve()).then(() => callback());
+
+    this.tails_.set(
+      name,
+      run.catch(() => undefined)
+    );
+
+    return run;
+  }
+}
+
+const deferred = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+
+  return { promise, resolve };
+};
+
+/** Fake account server: one kv row per key. */
+class FakeServer {
+  kv = new Map<StorageKey, AccountKvEntry>();
+  pushes: Map<StorageKey, AccountKvEntry>[] = [];
+  /** Which provider (tab) sent each push. */
+  pushers: string[] = [];
+  pulls = 0;
+  failPull = false;
+  failPush = false;
+  pullGate: Promise<void> | null = null;
+  pushGate: Promise<void> | null = null;
+
+  provider(tag = 'tab'): AccountSyncProvider {
+    return {
+      pull: async () => {
+        this.pulls++;
+        if (this.pullGate) {
+          await this.pullGate;
+        }
+        if (this.failPull) {
+          throw new Error('offline');
+        }
+
+        return new Map(this.kv);
+      },
+      push: async (batch) => {
+        const copy = new Map(batch);
+
+        if (this.pushGate) {
+          await this.pushGate;
+        }
+        if (this.failPush) {
+          throw new Error('offline');
+        }
+        this.pushes.push(copy);
+        this.pushers.push(tag);
+        for (const [key, entry] of copy) {
+          this.kv.set(key, { ...entry });
+        }
+      },
+    };
+  }
+
+  pushedKeys(): StorageKey[] {
+    return this.pushes.flatMap((batch) => [...batch.keys()]);
+  }
+}
+
+const A = 'account-a';
+const B = 'account-b';
+const THEME = StorageKey.SETTINGS_THEME;
+const MAP = StorageKey.LAST_MAP;
+const WATCH = StorageKey.WATCHLIST_LIST;
+const COUNTERS = StorageKey.ACHIEVEMENT_COUNTERS;
+const DEVICE = StorageKey.GRAPHICS_SETTINGS_QUALITY_LEVEL;
+
+let clock = 1_000_000;
+const now = () => clock;
+const tick = (ms = 1000) => {
+  clock += ms;
+};
+
+const tab = (storage: FakeStorage, locks: LockManagerLike | null = null) => PersistenceManager.create({ storage, events: storage, locks, now });
+
+const entryOf = (storage: FakeStorage, id: string, key: StorageKey) => JSON.parse(storage.getItem(profileEntryKey(id, key)) ?? 'null') as { v: string | null; t: number } | null;
+
+/** Let queued timers and promises run. */
+const settle = async (ms = 0) => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
+
+let applied: StorageKey[][] = [];
+const onApplied = (keys: StorageKey[]) => {
+  applied.push([...keys]);
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  clock = 1_000_000;
+  applied = [];
+  resetAccountKeyDefaults();
+  recordAccountKeyDefault(THEME, 'graphite');
+  recordAccountKeyDefault(MAP, 'blue-marble');
+  EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, onApplied);
+});
+
+afterEach(() => {
+  EventBus.getInstance().unregister(EventBusEvent.remoteSettingsApplied, onApplied);
+  resetAccountMergeHooks();
+  resetAccountKeyDefaults();
+  vi.useRealTimers();
+});
+
+describe('guest and account data stay apart', () => {
+  it('writes guest edits under the flat names and nothing under an account before its first pull', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    server.failPull = true;
+    pm.saveItem(THEME, 'light');
+    await expect(pm.attachAccountSyncProvider(server.provider(), { accountId: A })).rejects.toThrow('offline');
+
+    expect(storage.getItem(THEME)).toBe('light');
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBe('');
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(server.pushes).toEqual([]);
+  });
+
+  it('requires an account id to attach', async () => {
+    const pm = tab(new FakeStorage());
+
+    await expect(pm.attachAccountSyncProvider(new FakeServer().provider())).rejects.toThrow('account id');
+  });
+
+  it('builds the account profile in one step after the first pull: server values, then guest choices for keys the account never stored', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    server.kv.set(WATCH, { v: '["25544"]', t: 500 });
+    pm.saveItem(THEME, 'light');
+    pm.saveItem(WATCH, '["1"]');
+    // A stored default is not a choice: it is not copied
+    storage.setItem(MAP, 'blue-marble');
+
+    const changed = await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(storage.getItem(ACTIVE_PROFILE_KEY)).toBe(A);
+    expect(pm.getAppliedProfile()).toBe(A);
+    expect(pm.getItem(WATCH)).toBe('["25544"]');
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(changed).toEqual(expect.arrayContaining([WATCH]));
+    // The guest namespace is untouched
+    expect(storage.getItem(THEME)).toBe('light');
+    expect(storage.getItem(WATCH)).toBe('["1"]');
+    // The guest choice is the account's now, so it goes up; the server's own value does not
+    expect(server.pushedKeys()).toEqual([THEME]);
+    expect(storage.getItem(profileMetaKey(A))).toContain('"complete":true');
+  });
+
+  it('fills keys from old-format server fields that differ from the default and never uploads them', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'light', t: 0, seeded: true });
+    server.kv.set(MAP, { v: 'blue-marble', t: 0, seeded: true });
+    server.kv.set(WATCH, { v: '["7"]', t: 300 });
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 0 });
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(pm.getItem(WATCH)).toBe('["7"]');
+    expect(server.pushes).toEqual([]);
+  });
+
+  it('prefers a stamped server row over an old-format field and over a guest choice for the same key', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    pm.saveItem(THEME, 'guest-theme');
+    server.kv.set(THEME, { v: 'server-theme', t: 10 });
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(pm.getItem(THEME)).toBe('server-theme');
+    expect(server.pushes).toEqual([]);
+  });
+
+  it('writes nothing for a pull superseded by a detach or by another attach', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+    const gate = deferred();
+
+    server.pullGate = gate.promise;
+    server.kv.set(THEME, { v: 'light', t: 10 });
+    const first = pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    await pm.detachAccountSyncProvider({ flushPending: false });
+    gate.resolve();
+    await expect(first).rejects.toThrow('superseded');
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(pm.getItem(THEME)).toBeNull();
+  });
+
+  it('keeps an edit made during a pending pull in the guest profile and carries it into the new account profile', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+    const gate = deferred();
+
+    server.pullGate = gate.promise;
+    const attach = pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    pm.saveItem(THEME, 'light');
+    expect(storage.getItem(THEME)).toBe('light');
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(server.pushes).toEqual([]);
+    gate.resolve();
+    await attach;
+
+    expect(entryOf(storage, A, THEME)?.v).toBe('light');
+    expect(server.pushedKeys()).toEqual([THEME]);
+  });
+
+  it('treats a stored default as no choice: saving the default where nothing is stored writes nothing', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+
+    pm.saveItem(MAP, 'blue-marble');
+    expect(storage.getItem(MAP)).toBeNull();
+    pm.saveItem(MAP, 'nasa');
+    expect(storage.getItem(MAP)).toBe('nasa');
+  });
+});
+
+describe('uploads', () => {
+  const signedIn = async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    return { storage, pm, server };
+  };
+
+  it('uploads an edit once after the debounce and acknowledges the sent stamp', async () => {
+    const { storage, pm, server } = await signedIn();
+
+    tick();
+    pm.saveItem(THEME, 'light');
+    expect(server.pushes).toEqual([]);
+    await settle(3000);
+
+    expect(server.pushedKeys()).toEqual([THEME]);
+    expect(Number(storage.getItem(profileAckKey(A, THEME)))).toBe(entryOf(storage, A, THEME)?.t);
+  });
+
+  it('keeps an edit made while its upload is in flight dirty, and sends it next', async () => {
+    const { storage, pm, server } = await signedIn();
+    const gate = deferred();
+
+    server.pushGate = gate.promise;
+    tick();
+    pm.saveItem(THEME, 'light');
+    await settle(3000);
+    tick();
+    pm.saveItem(THEME, 'dark');
+    const sentT = entryOf(storage, A, THEME)?.t;
+
+    server.pushGate = null;
+    gate.resolve();
+    await settle(0);
+    expect(Number(storage.getItem(profileAckKey(A, THEME)))).toBeLessThan(sentT ?? 0);
+    await settle(3000);
+
+    expect(server.kv.get(THEME)?.v).toBe('dark');
+    expect(Number(storage.getItem(profileAckKey(A, THEME)))).toBe(sentT);
+  });
+
+  it('keeps a failed upload dirty and retries it on its own', async () => {
+    const { storage, pm, server } = await signedIn();
+
+    server.failPush = true;
+    tick();
+    pm.saveItem(THEME, 'light');
+    await settle(3000);
+    expect(storage.getItem(profileAckKey(A, THEME))).toBeNull();
+    server.failPush = false;
+    await settle(5000);
+
+    expect(server.kv.get(THEME)?.v).toBe('light');
+  });
+
+  it('uploads a removal as a tombstone', async () => {
+    const { pm, server } = await signedIn();
+
+    tick();
+    pm.saveItem(THEME, 'light');
+    await settle(3000);
+    tick();
+    pm.removeItem(THEME);
+    await settle(3000);
+
+    expect(server.kv.get(THEME)?.v).toBeNull();
+  });
+
+  it('merges a newer server value on a later sync and rebases an unsent list edit onto it', async () => {
+    const { pm, server } = await signedIn();
+
+    tick();
+    pm.saveItem(WATCH, '["1"]');
+    await settle(3000);
+    server.failPush = true;
+    tick();
+    pm.saveItem(WATCH, '["1","2"]');
+    server.kv.set(WATCH, { v: '["1","3"]', t: clock + 5000 });
+    server.failPush = false;
+    await pm.syncAccountNow();
+
+    expect(JSON.parse(pm.getItem(WATCH) ?? '[]')).toEqual(expect.arrayContaining(['1', '2', '3']));
+  });
+
+  it('folds hook keys through their merge hook', async () => {
+    registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    pm.saveItem(COUNTERS, '7');
+    server.kv.set(COUNTERS, { v: '5', t: 10 });
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(pm.getItem(COUNTERS)).toBe('7');
+    expect(server.kv.get(COUNTERS)?.v).toBe('7');
+  });
+});
+
+describe('profile switches', () => {
+  it('applies every changed key live in one announcement, drops listener re-saves and keeps device keys', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+    const seen: boolean[] = [];
+    const resave = () => {
+      seen.push(pm.isApplyingProfileSwitch());
+      pm.saveItem(MAP, 'blue-marble');
+    };
+
+    pm.saveItem(THEME, 'light');
+    pm.saveItem(DEVICE, 'high');
+    server.kv.set(MAP, { v: 'nasa', t: 10 });
+    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, resave);
+    try {
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+      applied = [];
+      await pm.endAccountSession({ flushPending: true });
+    } finally {
+      EventBus.getInstance().unregister(EventBusEvent.remoteSettingsApplied, resave);
+    }
+
+    expect(seen).toEqual([true, true]);
+    expect(applied).toEqual([[MAP]]);
+    expect(pm.getItem(MAP)).toBeNull();
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(pm.getItem(DEVICE)).toBe('high');
+    expect(storage.getItem(MAP)).toBeNull();
+  });
+
+  it('reads a corrupt profile entry as absent and leaves its bytes untouched', async () => {
+    const storage = new FakeStorage();
+
+    storage.setItem(ACTIVE_PROFILE_KEY, A);
+    storage.setItem(profileMetaKey(A), JSON.stringify({ v: 1, complete: true, createdAt: 1, lastPullAt: 1 }));
+    storage.setItem(profileEntryKey(A, THEME), '{not json');
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe(A);
+    expect(pm.getItem(THEME)).toBeNull();
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+    expect(storage.getItem(profileEntryKey(A, THEME))).toBe('{not json');
+  });
+
+  it('moves straight from one account to another without carrying values across', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const serverA = new FakeServer();
+    const serverB = new FakeServer();
+
+    serverA.kv.set(THEME, { v: 'a-theme', t: 10 });
+    await pm.attachAccountSyncProvider(serverA.provider(), { accountId: A });
+    await pm.attachAccountSyncProvider(serverB.provider(), { accountId: B });
+
+    expect(pm.getAppliedProfile()).toBe(B);
+    expect(pm.getItem(THEME)).toBeNull();
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(serverB.pushes).toEqual([]);
+  });
+});
+
+describe('reload at each point of first attach and of a switch', () => {
+  it('shows the guest after a reload while the first pull is pending', () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    pm.saveItem(THEME, 'light');
+    server.pullGate = new Promise(() => undefined);
+    pm.attachAccountSyncProvider(server.provider(), { accountId: A }).catch(() => undefined);
+    const reloaded = tab(storage);
+
+    expect(reloaded.getAppliedProfile()).toBe('');
+    expect(reloaded.getItem(THEME)).toBe('light');
+  });
+
+  it('shows the guest after a reload between writing the profile and the pointer, and the account after the next attach', async () => {
+    const storage = new FakeStorage();
+
+    storage.setItem(THEME, 'light');
+    storage.setItem(profileEntryKey(A, THEME), JSON.stringify({ v: 'a-theme', t: 10 }));
+    storage.setItem(profileAckKey(A, THEME), '10');
+    storage.setItem(profileMetaKey(A), JSON.stringify({ v: 1, complete: true, createdAt: 1, lastPullAt: 1 }));
+    storage.setItem(ACTIVE_PROFILE_KEY, '');
+    const pm = tab(storage);
+
+    expect(pm.getItem(THEME)).toBe('light');
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    expect(pm.getItem(THEME)).toBe('a-theme');
+    expect(storage.getItem(THEME)).toBe('light');
+  });
+
+  it('shows the account from the first frame after a reload once the pointer is written', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    pm.saveItem(THEME, 'light');
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    const reloaded = tab(storage);
+
+    expect(reloaded.getAppliedProfile()).toBe(A);
+    expect(reloaded.getItem(THEME)).toBe('a-theme');
+  });
+
+  it('shows the guest after a reload once a sign-out wrote the pointer, even with unsent account edits', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    pm.saveItem(THEME, 'light');
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    server.failPush = true;
+    tick();
+    pm.saveItem(THEME, 'a-edit');
+    await pm.endAccountSession({ flushPending: false });
+    const reloaded = tab(storage);
+
+    expect(reloaded.getAppliedProfile()).toBe('');
+    expect(reloaded.getItem(THEME)).toBe('light');
+  });
+});
+
+describe('sign-out', () => {
+  it('uploads pending edits, applies the guest live and compacts the account to nothing', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    pm.saveItem(THEME, 'light');
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    tick();
+    pm.saveItem(THEME, 'a-edit');
+    const changed = await pm.endAccountSession({ flushPending: true });
+
+    expect(server.kv.get(THEME)?.v).toBe('a-edit');
+    expect(changed).toEqual([THEME]);
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(pm.hasAccountSyncProvider()).toBe(false);
+    await settle(2000);
+    expect(storage.accountKeys(A)).toEqual([]);
+  });
+
+  it('lets an in-flight upload acknowledge into the account after sign-out and never into the guest', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+    const gate = deferred();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    tick();
+    pm.saveItem(THEME, 'a-edit');
+    server.pushGate = gate.promise;
+    const end = pm.endAccountSession({ flushPending: true, flushTimeoutMs: 100 });
+
+    await settle(100);
+    await end;
+    expect(pm.getItem(THEME)).toBeNull();
+    await settle(2000);
+    // Still unsent: the edit stays in the account's namespace
+    expect(entryOf(storage, A, THEME)?.v).toBe('a-edit');
+    gate.resolve();
+    await settle(0);
+
+    expect(server.kv.get(THEME)?.v).toBe('a-edit');
+    expect(storage.accountKeys(A)).toEqual([]);
+    expect(storage.getItem(THEME)).toBeNull();
+  });
+
+  it('keeps an unsent edit of a sign-out without flush and merges it at the next sign-in', async () => {
+    const storage = new FakeStorage();
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+    server.failPush = true;
+    tick();
+    pm.saveItem(THEME, 'a-edit');
+    await pm.endAccountSession({ flushPending: false });
+    await settle(2000);
+    expect(entryOf(storage, A, THEME)?.v).toBe('a-edit');
+
+    server.failPush = false;
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(pm.getItem(THEME)).toBe('a-edit');
+    expect(server.kv.get(THEME)?.v).toBe('a-edit');
+  });
+});
+
+describe('two tabs', () => {
+  const twoTabs = () => {
+    const storage1 = new FakeStorage();
+    const storage2 = storage1.fork();
+    const locks = new FakeLocks();
+
+    return { storage1, storage2, pm1: tab(storage1, locks), pm2: tab(storage2, locks) };
+  };
+
+  it('follows a sign-in and a sign-out made in the other tab', async () => {
+    const { storage1, pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    pm1.saveItem(THEME, 'light');
+    await settle(0);
+    expect(pm2.getItem(THEME)).toBe('light');
+    server.kv.set(THEME, { v: 'a-theme', t: 10 });
+    await pm1.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(pm2.getAppliedProfile()).toBe(A);
+    expect(pm2.getItem(THEME)).toBe('a-theme');
+
+    await pm2.endAccountSession({ flushPending: false });
+    await settle(0);
+    expect(pm1.getAppliedProfile()).toBe('');
+    expect(pm1.getItem(THEME)).toBe('light');
+    expect(pm1.hasAccountSyncProvider()).toBe(false);
+    expect(storage1.getItem(THEME)).toBe('light');
+  });
+
+  it('has a single uploader that also sends the other tab edits', async () => {
+    const { pm1, pm2 } = twoTabs();
+    const server = new FakeServer();
+
+    await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
+    await pm2.attachAccountSyncProvider(server.provider('tab2'), { accountId: A });
+    tick();
+    pm1.saveItem(THEME, 'one');
+    tick();
+    pm2.saveItem(WATCH, '["2"]');
+    await settle(0);
+    expect(pm1.getItem(WATCH)).toBe('["2"]');
+    expect(pm2.getItem(THEME)).toBe('one');
+    // Hold the first upload in flight while every debounce fires
+    const gate = deferred();
+
+    server.pushGate = gate.promise;
+    await settle(3000);
+    server.pushGate = null;
+    gate.resolve();
+    await settle(0);
+
+    expect(server.kv.get(THEME)?.v).toBe('one');
+    expect(server.kv.get(WATCH)?.v).toBe('["2"]');
+    // Each key went up once: the second tab waits on the sync lock
+    expect(server.pushedKeys().filter((key) => key === THEME)).toHaveLength(1);
+    expect(new Set(server.pushers)).toEqual(new Set(['tab1']));
+  });
+
+  it('without Web Locks every tab uploads its own edits', async () => {
+    const storage1 = new FakeStorage();
+    const pm1 = tab(storage1);
+    const pm2 = tab(storage1.fork());
+    const server = new FakeServer();
+
+    await pm1.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await pm2.attachAccountSyncProvider(server.provider(), { accountId: A });
+    tick();
+    pm2.saveItem(THEME, 'two');
+    await settle(3000);
+
+    expect(server.kv.get(THEME)?.v).toBe('two');
+  });
+});
+
+describe('the one-time move of v13 storage', () => {
+  const v13 = (signedIn: boolean) => {
+    const storage = new FakeStorage();
+
+    storage.setItem(THEME, 'light');
+    storage.setItem(MAP, 'blue-marble');
+    storage.setItem(DEVICE, 'high');
+    storage.setItem(StorageKey.SYNC_META, JSON.stringify({ [THEME]: 50 }));
+    if (signedIn) {
+      storage.setItem('sb-auth-token', JSON.stringify({ user: { id: A } }));
+    }
+
+    return storage;
+  };
+
+  it('keeps the data of a signed-out device as the guest', () => {
+    const storage = v13(false);
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe('');
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(storage.accountKeys(A)).toEqual([]);
+  });
+
+  it('moves the data of a signed-in device into its account, leaves the guest empty and keeps device keys', () => {
+    const storage = v13(true);
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe(A);
+    expect(pm.getItem(THEME)).toBe('light');
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    expect(storage.getItem(THEME)).toBeNull();
+    expect(pm.getItem(DEVICE)).toBe('high');
+  });
+
+  it('drops the defaults v13 stored at the first sync and never uploads them', async () => {
+    const storage = v13(true);
+    const pm = tab(storage);
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+    expect(entryOf(storage, A, MAP)).toBeNull();
+    expect(server.pushedKeys()).toEqual([THEME]);
+    expect(storage.getItem(profileMetaKey(A))).not.toContain('pruneDefaults');
+  });
+
+  it('treats an explicit logout as signed out', () => {
+    const storage = v13(true);
+
+    storage.setItem('kt-auth-explicit-logout', '1');
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe('');
+    expect(pm.getItem(THEME)).toBe('light');
+  });
+
+  describe('a session that only the cookie mirror still holds', () => {
+    const cookieOf = (id: string): { cookie: string } => ({ cookie: `other=1; kt_auth_session=${encodeURIComponent(JSON.stringify({ user: { id } }))}` });
+
+    it('moves the data of the device into that account', () => {
+      const storage = v13(false);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: cookieOf(A) });
+
+      expect(pm.getAppliedProfile()).toBe(A);
+      expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    });
+
+    it('treats an explicit logout as signed out even when the cookie is still there', () => {
+      const storage = v13(false);
+
+      storage.setItem('kt-auth-explicit-logout', '1');
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: cookieOf(A) });
+
+      expect(pm.getAppliedProfile()).toBe('');
+    });
+
+    it('ignores a cookie that is not a session', () => {
+      const storage = v13(false);
+      const pm = PersistenceManager.create({ storage, events: storage, locks: null, now, cookieJar: { cookie: 'kt_auth_session=%E0%A4%A' } });
+
+      expect(pm.getAppliedProfile()).toBe('');
+    });
+  });
+});
+
+describe('a damaged profile record', () => {
+  it('an account whose meta record is unreadable keeps its unsent edit at the next attach, and the guest does not win over it', async () => {
+    const storage = new FakeStorage();
+    const first = tab(storage);
+    const server = new FakeServer();
+
+    await first.attachAccountSyncProvider(server.provider(), { accountId: A });
+    // An edit the server has not got yet
+    first.saveItem(THEME, 'account-value');
+    await first.detachAccountSyncProvider({ flushPending: false });
+    storage.setItem(THEME, 'guest-value');
+    storage.setItem(profileMetaKey(A), '{oops');
+    server.kv.clear();
+    server.pushes.length = 0;
+
+    const second = tab(storage);
+
+    expect(second.getAppliedProfile()).toBe(A);
+    await second.attachAccountSyncProvider(server.provider(), { accountId: A });
+    await settle(3000);
+
+    expect(second.getItem(THEME)).toBe('account-value');
+    expect(storage.getItem(THEME)).toBe('guest-value');
+    expect(server.kv.get(THEME)?.v).toBe('account-value');
+  });
+});

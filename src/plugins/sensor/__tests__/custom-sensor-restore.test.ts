@@ -3,6 +3,7 @@ import { parseCustomSensorStore } from '@app/app/sensors/custom-sensor-persisten
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { applyAccountKeys } from '@app/engine/persistence/account-key-appliers';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { getEl } from '@app/engine/utils/get-el';
@@ -214,5 +215,38 @@ describe('CustomSensorPlugin persistence and camera', () => {
     CustomSensorPlugin.restoreCustomSensors();
 
     expect(sensorManager.currentSensors).toHaveLength(0);
+  });
+  it('removes the custom sensors a profile switch leaves behind (nothing stored: no custom sensors)', () => {
+    setForm();
+    C.processCustomSensorSubmit_();
+    const sensorManager = ServiceLocator.getSensorManager();
+
+    expect(sensorManager.currentSensors.length).toBeGreaterThan(0);
+
+    store.delete(StorageKey.CUSTOM_SENSORS);
+    store.delete(StorageKey.CURRENT_SENSOR);
+    vi.useFakeTimers();
+    applyAccountKeys([StorageKey.CUSTOM_SENSORS]);
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    expect(sensorManager.currentSensors.filter((sensor) => isCustomSensor(sensor))).toHaveLength(0);
+  });
+
+  it('clears the current sensor when the new profile has none stored', () => {
+    setForm();
+    C.processCustomSensorSubmit_();
+    const sensorManager = ServiceLocator.getSensorManager();
+
+    expect(sensorManager.isSensorSelected()).toBe(true);
+
+    store.delete(StorageKey.CUSTOM_SENSORS);
+    store.delete(StorageKey.CURRENT_SENSOR);
+    vi.useFakeTimers();
+    applyAccountKeys([StorageKey.CURRENT_SENSOR]);
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    expect(sensorManager.isSensorSelected()).toBe(false);
   });
 });

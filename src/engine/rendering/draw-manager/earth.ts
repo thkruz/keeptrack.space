@@ -31,6 +31,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
+import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GLSL3 } from '@app/engine/rendering/material';
@@ -451,11 +452,12 @@ export class Earth {
       return;
     }
     this.isListeningForRemoteMap_ = true;
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (!changedKeys.includes(StorageKey.LAST_MAP) || !settingsManager.isLoadLastMap || settingsManager.isDrawLess || settingsManager.disableUI) {
+    registerAccountKeyApplier(StorageKey.LAST_MAP, (raw) => {
+      if (!settingsManager.isLoadLastMap || settingsManager.isDrawLess || settingsManager.disableUI) {
         return;
       }
-      const style = PersistenceManager.getInstance().getItem(StorageKey.LAST_MAP) as EarthTextureStyle | null;
+      // No saved map: the style the session booted with
+      const style = (raw ?? getAccountKeyDefault(StorageKey.LAST_MAP)) as EarthTextureStyle | null;
 
       if (style && style !== settingsManager.earthTextureStyle && Object.values(EarthTextureStyle).includes(style)) {
         this.changeEarthTextureStyle(style);

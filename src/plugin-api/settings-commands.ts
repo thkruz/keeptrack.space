@@ -8,10 +8,11 @@
 
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { isAccountKey } from '@app/engine/persistence/storage-scope';
 import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { PersistenceManager, type StorageKey } from '@app/engine/utils/persistence-manager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
-import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
+import { applyPersistedSetting, SETTINGS_MENU_OWNED_KEYS } from '@app/settings/persisted-settings-table';
 import { settingsManager } from '@app/settings/settings';
 import { requireCommandOwner } from './command-owners';
 import {
@@ -166,13 +167,19 @@ export function restorePluginSettings(configKey: keyof KeepTrackPluginsConfigura
   EventBus.getInstance().emit(EventBusEvent.settingsUpdated, 'plugin', [`plugins.${configKey}`]);
 }
 
+/** The persisted settings that follow the signed-in account (not the device), as storage keys. */
+export function getAccountSettingKeys(): StorageKey[] {
+  return SETTINGS_MENU_OWNED_KEYS.filter((key) => isAccountKey(key));
+}
+
 /**
  * Re-read one persisted setting from storage and apply it to the live settings, through the same parser the app uses
  * at start-up (a corrupt stored value is logged and skipped). Use it when storage changed under the app, e.g. a reset
- * or another tab. Returns false when `key` is not one of the persisted settings.
+ * or another tab. Pass `raw` to apply that stored value instead; null restores the setting's default (the value this
+ * session started with). Returns false when `key` is not one of the persisted settings.
  */
-export function reloadPersistedSetting(key: StorageKey): boolean {
-  return applyPersistedSetting(settingsManager, key, PersistenceManager.getInstance().getItem(key));
+export function reloadPersistedSetting(key: StorageKey, raw: string | null = PersistenceManager.getInstance().getItem(key)): boolean {
+  return applyPersistedSetting(settingsManager, key, raw);
 }
 
 /**

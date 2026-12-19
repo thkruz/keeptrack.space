@@ -63,6 +63,7 @@
     "loadFailed": "Some components failed to load.",
     "resetAndReload": "Reset & Reload",
     "resetConfirm": "Reset clears the settings stored on this device (display, filter and graphics options) and signs this device out. Watchlists, saved searches, custom sensors, scenarios and other things you made stay on this device. Your account keeps everything stored on the server and gets it back when you sign in again; changes not sent yet are sent then, unless the account has a newer one. Continue?",
+    "resetConfirmGuest": "Reset clears the settings stored on this device (display, filter and graphics options). Watchlists, saved searches, custom sensors, scenarios and other things you made stay on this device. Continue?",
     "edition": {
       "pro": "Pro",
       "oss": "OSS",

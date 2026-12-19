@@ -98,6 +98,29 @@ const signOutProfiles_ = (storage: StorageLike): void => {
 };
 
 /**
+ * True when the reset would also sign the device out or keep account edits: an account profile is applied, or a session
+ * is stored. Decides which confirm text the reset shows. Best effort, never throws.
+ */
+export const hasSignedInState = (options: { storage?: StorageLike | null; session?: StorageLike | null; cookies?: { cookie: string } | null } = {}): boolean => {
+  const storage = 'storage' in options ? options.storage : globalStorage_('localStorage');
+  const session = 'session' in options ? options.session : globalStorage_('sessionStorage');
+  const cookies = 'cookies' in options ? options.cookies : globalThis.document;
+
+  try {
+    const pointer = storage?.getItem(ACTIVE_PROFILE_KEY);
+
+    return (
+      (typeof pointer === 'string' && pointer !== GUEST_PROFILE) ||
+      (storage?.getItem(SESSION_TOKEN_KEY_) ?? null) !== null ||
+      (session?.getItem(SESSION_TOKEN_KEY_) ?? null) !== null ||
+      (cookies?.cookie ?? '').split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE_NAME_}=`))
+    );
+  } catch {
+    return true;
+  }
+};
+
+/**
  * Clear the settings of every local profile and the stored session (see the comment at the top). Best effort, never
  * throws. Returns the number of storage keys removed.
  */

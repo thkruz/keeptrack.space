@@ -4,6 +4,7 @@ import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-reg
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ACCOUNT_KEY_TABLE } from '@app/engine/persistence/account-key-appliers';
+import { hasSignedInState } from '@app/engine/persistence/local-reset';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
@@ -135,6 +136,24 @@ describe('SplashScreen_class', () => {
 
     afterEach(() => {
       localStorage.clear();
+    });
+
+    it('asks with the sign-out text only when there is something to sign out: an applied account or a stored session', () => {
+      const map = (entries: Record<string, string>) => ({
+        getItem: (k: string) => entries[k] ?? null,
+        setItem: () => undefined,
+        removeItem: () => undefined,
+        key: () => null,
+        length: 0,
+      });
+      const none = { storage: map({}), session: map({}), cookies: { cookie: '' } };
+
+      expect(hasSignedInState(none)).toBe(false);
+      expect(hasSignedInState({ ...none, storage: map({ 'v2-keepTrack-activeProfile': '' }) })).toBe(false);
+      expect(hasSignedInState({ ...none, storage: map({ 'v2-keepTrack-activeProfile': 'u1' }) })).toBe(true);
+      expect(hasSignedInState({ ...none, storage: map({ 'sb-auth-token': '{}' }) })).toBe(true);
+      expect(hasSignedInState({ ...none, session: map({ 'sb-auth-token': '{}' }) })).toBe(true);
+      expect(hasSignedInState({ ...none, cookies: { cookie: 'a=1; kt_auth_session=x' } })).toBe(true);
     });
 
     it('clears the settings of the guest and of each account copy and the stored session; keeps what the user made, the device keys and unsent account edits', () => {

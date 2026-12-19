@@ -63,6 +63,7 @@
     "loadFailed": "Některé komponenty se nepodařilo načíst.",
     "resetAndReload": "Obnovit a načíst znovu",
     "resetConfirm": "Obnovení smaže nastavení uložená v tomto zařízení (možnosti zobrazení, filtrů a grafiky) a odhlásí toto zařízení. Seznamy sledování, uložená hledání, vlastní senzory, scénáře a vše ostatní, co jste vytvořili, zůstanou v tomto zařízení. Váš účet si ponechá vše uložené na serveru a získá to zpět při příštím přihlášení; dosud neodeslané změny se pak odešlou, pokud účet nemá novější. Pokračovat?",
+    "resetConfirmGuest": "Obnovení vymaže nastavení uložená v tomto zařízení (volby zobrazení, filtrů a grafiky). Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili, zůstanou v tomto zařízení. Pokračovat?",
     "edition": {
       "pro": "Profi",
       "oss": "Otevřený software",

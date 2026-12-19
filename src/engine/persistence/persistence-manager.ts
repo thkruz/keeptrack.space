@@ -1238,8 +1238,10 @@ export class PersistenceManager {
     try {
       remote = await provider.pull();
     } catch (e) {
-      // The upload fails here, before any request to write: the user is told as for a failed upload
-      provider.notifyUploadFailed?.(e);
+      // The upload fails here, before any request to write: the user is told as for a failed upload, unless the session ended
+      if (generation === this.attachGeneration_ && this.accountProvider_ === provider) {
+        provider.notifyUploadFailed?.(e);
+      }
       throw e;
     }
 

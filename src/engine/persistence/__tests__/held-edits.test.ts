@@ -89,4 +89,31 @@ describe('maps of values (shortcut and colour overrides): the newer edit of an e
     expect(parse(rebaseEdit(COLORS, base, edited, onto))).toEqual({ s: { a: [0.5, 0, 0, 1], b: [0.2, 0.2, 0.2, 1] } });
     expect(parse(rebaseEdit(COLORS, base, edited, onto, false))).toEqual({ s: { a: [0, 1, 0, 1], b: [0.2, 0.2, 0.2, 1] } });
   });
+  it('a scheme both devices first override between syncs: each colour is kept, and a colour both set is the newer side', () => {
+    const base = JSON.stringify({ t: { a: [1, 1, 1, 1] } });
+    const edited = JSON.stringify({ t: { a: [1, 1, 1, 1] }, s: { a: [1, 0, 0, 1], c: [0, 0, 1, 1] } });
+    const onto = JSON.stringify({ t: { a: [1, 1, 1, 1] }, s: { b: [0, 1, 0, 1], c: [1, 1, 0, 1] } });
+
+    expect(parse(rebaseEdit(COLORS, base, edited, onto))).toEqual({ t: { a: [1, 1, 1, 1] }, s: { a: [1, 0, 0, 1], b: [0, 1, 0, 1], c: [0, 0, 1, 1] } });
+    expect(parse(rebaseEdit(COLORS, base, edited, onto, false))).toEqual({ t: { a: [1, 1, 1, 1] }, s: { a: [1, 0, 0, 1], b: [0, 1, 0, 1], c: [1, 1, 0, 1] } });
+  });
+
+  it('a reset removes a value only when it is newer than the other device change of that value', () => {
+    const base = JSON.stringify({ x: { key: 'a' }, y: { key: 'y' } });
+    const edited = JSON.stringify({});
+    const onto = JSON.stringify({ x: { key: 'j' }, y: { key: 'y' } });
+
+    expect(parse(rebaseEdit(SHORTCUTS, base, edited, onto, false))).toEqual({ x: { key: 'j' } });
+    expect(parse(rebaseEdit(SHORTCUTS, base, edited, onto))).toEqual({});
+    expect(parse(rebaseEdit(SHORTCUTS, base, null, onto, false))).toEqual({ x: { key: 'j' } });
+  });
+
+  it('a colour reset removes the colour only when it is newer than the other device change of that colour', () => {
+    const base = JSON.stringify({ s: { a: [1, 0, 0, 1], b: [0, 0, 0, 1] } });
+    const onto = JSON.stringify({ s: { a: [0, 1, 0, 1], b: [0, 0, 0, 1] } });
+
+    expect(parse(rebaseEdit(COLORS, base, JSON.stringify({ s: {} }), onto, false))).toEqual({ s: { a: [0, 1, 0, 1] } });
+    expect(parse(rebaseEdit(COLORS, base, JSON.stringify({}), onto, false))).toEqual({ s: { a: [0, 1, 0, 1] } });
+    expect(parse(rebaseEdit(COLORS, base, JSON.stringify({}), onto))).toEqual({});
+  });
 });

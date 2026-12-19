@@ -491,6 +491,225 @@ describe('uploads', () => {
     });
   });
 
+  describe('a shortcut set offline on a device that never stored one, while another device sets one later', () => {
+    const SHORTCUTS = StorageKey.SHORTCUT_OVERRIDES;
+    const bindings = (raw: string | null | undefined): unknown => JSON.parse(raw ?? 'null');
+    const bind = (key: string) => ({ key, ctrl: false, shift: false, alt: false });
+
+    it('the binding only this device set survives on both devices beside the other device binding', async () => {
+      const { pm, server } = await signedIn();
+
+      server.failPush = true;
+      tick();
+      pm.saveItem(SHORTCUTS, JSON.stringify({ x: bind('k') }));
+      server.failPush = false;
+      server.kv.set(SHORTCUTS, { v: JSON.stringify({ y: bind('j') }), t: clock + 5000 });
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      const expected = { x: bind('k'), y: bind('j') };
+
+      expect(bindings(pm.getItem(SHORTCUTS))).toEqual(expected);
+      expect(bindings(server.kv.get(SHORTCUTS)?.v)).toEqual(expected);
+    });
+
+    it('a binding both devices set belongs to the later device, whole; the others of this device are kept', async () => {
+      const { pm, server } = await signedIn();
+
+      server.failPush = true;
+      tick();
+      pm.saveItem(SHORTCUTS, JSON.stringify({ x: bind('k'), z: { key: 'z', ctrl: true, shift: false, alt: false } }));
+      server.failPush = false;
+      server.kv.set(SHORTCUTS, { v: JSON.stringify({ x: { key: 'j', code: 'KeyJ', ctrl: false, shift: true, alt: false } }), t: clock + 5000 });
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      const expected = { x: { key: 'j', code: 'KeyJ', ctrl: false, shift: true, alt: false }, z: { key: 'z', ctrl: true, shift: false, alt: false } };
+
+      expect(bindings(pm.getItem(SHORTCUTS))).toEqual(expected);
+      expect(bindings(server.kv.get(SHORTCUTS)?.v)).toEqual(expected);
+    });
+  });
+
+  describe('a removed key stays on the server as a null value: it reads as no value', () => {
+    const KEYS = [THEME, WATCH, StorageKey.SHORTCUT_OVERRIDES, StorageKey.COLOR_SCHEME_OVERRIDES];
+    const run = async (tombstones: boolean, guest: Partial<Record<StorageKey, string>>) => {
+      const storage = new FakeStorage();
+      const pm = tab(storage);
+      const server = new FakeServer();
+
+      if (tombstones) {
+        for (const key of KEYS) {
+          server.kv.set(key, { v: null, t: clock - 500 });
+        }
+      }
+      for (const [key, value] of Object.entries(guest)) {
+        pm.saveItem(key, value as string);
+      }
+      tick();
+      applied = [];
+      const changed = await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+
+      await settle(3000);
+
+      return {
+        values: KEYS.map((key) => pm.getItem(key)),
+        changed: [...changed].sort(),
+        pushed: server.pushes.map((batch) => [...batch.entries()].map(([key, entry]) => [key, entry.v])),
+      };
+    };
+
+    it('a first sign-in with no guest values: the same as no row', async () => {
+      expect(await run(true, {})).toEqual(await run(false, {}));
+    });
+
+    it('a first sign-in with guest values: they seed the account as for a key it never stored', async () => {
+      const guest = { [THEME]: 'light', [WATCH]: '["1"]', [StorageKey.SHORTCUT_OVERRIDES]: JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }) };
+
+      expect(await run(true, guest)).toEqual(await run(false, guest));
+    });
+
+    it('a signed-in device downloads a null value: the key shows its default and nothing is uploaded back', async () => {
+      const { pm, server } = await signedIn();
+
+      server.kv.set(THEME, { v: null, t: clock + 1000 });
+      server.kv.set(StorageKey.SHORTCUT_OVERRIDES, { v: null, t: clock + 1000 });
+      const pushes = server.pushes.length;
+
+      await pm.syncAccountNow();
+      await settle(3000);
+
+      expect(pm.getItem(THEME)).toBeNull();
+      expect(pm.getItem(StorageKey.SHORTCUT_OVERRIDES)).toBeNull();
+      expect(server.pushes.length).toBe(pushes);
+    });
+
+    it('a list edited on top of a null value keeps its entries, as on no value', async () => {
+      const { pm, server } = await signedIn();
+
+      server.kv.set(StorageKey.SHORTCUT_OVERRIDES, { v: null, t: clock - 100 });
+      tick();
+      pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }));
+      await settle(3000);
+
+      expect(JSON.parse(server.kv.get(StorageKey.SHORTCUT_OVERRIDES)?.v ?? 'null')).toEqual({ x: { key: 'k', ctrl: false, shift: false, alt: false } });
+    });
+  });
+
+  describe('a device that stayed open uploads a map or list after another device changed it', () => {
+    const cases: { name: string; key: StorageKey; start: unknown; other: unknown; mine: unknown; both: unknown }[] = [
+      {
+        name: 'colour overrides',
+        key: StorageKey.COLOR_SCHEME_OVERRIDES,
+        start: {},
+        other: { s: { row1: [0.2, 0.2, 0.2, 1] } },
+        mine: { s: { row0: [0.3, 0.3, 0.3, 1] } },
+        both: { s: { row0: [0.3, 0.3, 0.3, 1], row1: [0.2, 0.2, 0.2, 1] } },
+      },
+      {
+        name: 'shortcut bindings',
+        key: StorageKey.SHORTCUT_OVERRIDES,
+        start: {},
+        other: { y: { key: 'j', ctrl: false, shift: false, alt: false } },
+        mine: { x: { key: 'k', ctrl: false, shift: false, alt: false } },
+        both: { x: { key: 'k', ctrl: false, shift: false, alt: false }, y: { key: 'j', ctrl: false, shift: false, alt: false } },
+      },
+      { name: 'watchlist', key: WATCH, start: ['1'], other: ['1', '2'], mine: ['1', '3'], both: ['1', '2', '3'] },
+      {
+        name: 'saved searches',
+        key: StorageKey.FIND_SAT_PRO_SAVED_SEARCHES,
+        start: [{ id: 'a', name: 'A' }],
+        other: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+        ],
+        mine: [{ id: 'a', name: 'A2' }],
+        both: [
+          { id: 'a', name: 'A2' },
+          { id: 'b', name: 'B' },
+        ],
+      },
+      {
+        name: 'custom sensors',
+        key: StorageKey.CUSTOM_SENSORS,
+        start: [],
+        other: [{ objName: 'two', lat: 2 }],
+        mine: [{ objName: 'one', lat: 1 }],
+        both: [
+          { objName: 'two', lat: 2 },
+          { objName: 'one', lat: 1 },
+        ],
+      },
+    ];
+
+    for (const c of cases) {
+      it(`${c.name}: the other device entry is kept on the server and shown here`, async () => {
+        const server = new FakeServer();
+
+        server.kv.set(c.key, { v: JSON.stringify(c.start), t: clock - 1000 });
+        const one = tab(new FakeStorage());
+        const two = tab(new FakeStorage());
+
+        await one.attachAccountSyncProvider(server.provider('one'), { accountId: A });
+        await two.attachAccountSyncProvider(server.provider('two'), { accountId: A });
+        tick();
+        two.saveItem(c.key, JSON.stringify(c.other));
+        await settle(3000);
+        expect(JSON.parse(server.kv.get(c.key)?.v ?? 'null')).toEqual(c.other);
+        tick();
+        applied = [];
+        one.saveItem(c.key, JSON.stringify(c.mine));
+        await settle(3000);
+
+        expect(JSON.parse(server.kv.get(c.key)?.v ?? 'null')).toEqual(c.both);
+        expect(JSON.parse(one.getItem(c.key) ?? 'null')).toEqual(c.both);
+        expect(applied.flat()).toContain(c.key);
+      });
+    }
+
+    it('a failed download holds the edit and retries it; nothing is uploaded blind', async () => {
+      const server = new FakeServer();
+      const COLORS = StorageKey.COLOR_SCHEME_OVERRIDES;
+      const one = tab(new FakeStorage());
+      const two = tab(new FakeStorage());
+
+      await one.attachAccountSyncProvider(server.provider('one'), { accountId: A });
+      await two.attachAccountSyncProvider(server.provider('two'), { accountId: A });
+      tick();
+      two.saveItem(COLORS, JSON.stringify({ s: { row1: [0.2, 0.2, 0.2, 1] } }));
+      await settle(3000);
+      const pushes = server.pushes.length;
+
+      server.failPull = true;
+      tick();
+      one.saveItem(COLORS, JSON.stringify({ s: { row0: [0.3, 0.3, 0.3, 1] } }));
+      await settle(3000);
+      expect(server.pushes.length).toBe(pushes);
+      server.failPull = false;
+      await settle(5000);
+
+      expect(JSON.parse(server.kv.get(COLORS)?.v ?? 'null')).toEqual({ s: { row0: [0.3, 0.3, 0.3, 1], row1: [0.2, 0.2, 0.2, 1] } });
+    });
+
+    it('one download per upload batch, none for a batch of plain settings', async () => {
+      const { pm, server } = await signedIn();
+      const pulls = server.pulls;
+
+      tick();
+      pm.saveItem(THEME, 'light');
+      await settle(3000);
+      expect(server.pulls).toBe(pulls);
+      tick();
+      pm.saveItem(WATCH, '["1"]');
+      pm.saveItem(StorageKey.SHORTCUT_OVERRIDES, JSON.stringify({ x: { key: 'k', ctrl: false, shift: false, alt: false } }));
+      pm.saveItem(MAP, 'other-map');
+      await settle(3000);
+
+      expect(server.pulls).toBe(pulls + 1);
+      expect(server.pushes.at(-1)?.size).toBe(3);
+    });
+  });
+
   it('folds hook keys through their merge hook', async () => {
     registerAccountMergeHook(COUNTERS, (local, remote) => String(Math.max(Number(local ?? 0), Number(remote ?? 0))));
     const storage = new FakeStorage();
@@ -826,15 +1045,22 @@ describe('two tabs', () => {
     const { pm1, pm2 } = twoTabs();
     const server = new FakeServer();
 
+    // Count what this tab tells its owners: the event bus also carries the other tab's announcements
+    const told: StorageKey[][] = [];
+    const announce = (pm2 as unknown as { announce_: (keys: StorageKey[], isSwitch: boolean) => void }).announce_.bind(pm2);
+
+    (pm2 as unknown as { announce_: (keys: StorageKey[], isSwitch: boolean) => void }).announce_ = (keys, isSwitch) => {
+      told.push([...keys]);
+      announce(keys, isSwitch);
+    };
     pm2.completeStartup();
     server.kv.set(THEME, { v: 'a-theme', t: 10 });
     await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
     await settle(0);
-    const before = applied.length;
-
     pm2.completeStartup();
 
-    expect(applied).toHaveLength(before);
+    expect(pm2.getItem(THEME)).toBe('a-theme');
+    expect(told.filter((keys) => keys.includes(THEME))).toHaveLength(1);
   });
 
   it('without Web Locks every tab uploads its own edits', async () => {

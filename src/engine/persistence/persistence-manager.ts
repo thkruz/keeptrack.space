@@ -879,11 +879,15 @@ export class PersistenceManager {
       const hook = getAccountMergeHook(key);
       let entry: ProfileSeedEntry | null = null;
 
+      /*
+       * The server cannot delete a key, so a removed one stays as a null value: with no unsent edit of the account to
+       * order against it, it is no value at all, and a guest choice fills it as it fills a key the account never stored.
+       */
       if (hook) {
         entry = PersistenceManager.hookEntry_(hook, [isResidualDirty ? residual : null, guestChoice], kv);
       } else if (residual && isResidualDirty) {
         entry = this.resolveAgainstRemote_(key, residual, kv);
-      } else if (kv) {
+      } else if (kv && kv.v !== null) {
         entry = { v: kv.v, t: kv.t, ack: kv.t };
       } else if (seed && !isAccountKeyDefault(key, seed.v)) {
         entry = { v: seed.v, t: 0 };
@@ -914,7 +918,7 @@ export class PersistenceManager {
       // The server's value is newer: in a map of values it keeps a value both sides changed
       const rebased = rebaseEdit(key, local.b, local.v, kv.v, false);
 
-      if (rebased !== kv.v) {
+      if (!PersistenceManager.sameJson_(rebased, kv.v)) {
         return { v: rebased, t: Math.max(this.now_(), kv.t + 1), ack: kv.t };
       }
     }
@@ -1180,15 +1184,52 @@ export class PersistenceManager {
         return;
       }
     }
-    const extra = this.takePendingMerged_(accountId);
+    let extra = this.takePendingMerged_(accountId);
 
     try {
+      if ([...this.collectDirty_(accountId, extra).keys()].some(isCollectionKey)) {
+        extra = await this.mergeLatestBeforeUpload_(provider, accountId, extra);
+      }
       await this.pushBatch_(provider, accountId, this.collectDirty_(accountId, extra));
     } catch (e) {
       this.restorePendingMerged_(accountId, extra);
       errorManagerInstance.debug(`Failed to push account settings batch: ${e}`);
       this.scheduleAccountRetry_();
     }
+  }
+
+  /**
+   * The server replaces a key's value whole and does not check its time, so a list or map built on what this device last
+   * downloaded would drop entries another device added since. Download the account's values once for the batch, merge
+   * them per entry (the pull merge rules) and apply the result live, then the caller uploads. A failed download throws:
+   * the edits stay held and the caller retries. Returns the merge's own uploads joined to `extra`.
+   */
+  private async mergeLatestBeforeUpload_(
+    provider: AccountSyncProvider,
+    accountId: string,
+    extra: Map<StorageKey, AccountKvEntry> | undefined
+  ): Promise<Map<StorageKey, AccountKvEntry>> {
+    const generation = this.attachGeneration_;
+    const remote = await provider.pull();
+
+    this.assertCurrent_(provider, generation);
+    const { toPush } = await this.withProfileLock_(() => {
+      this.assertCurrent_(provider, generation);
+
+      return this.commitPull_(accountId, remote);
+    });
+    const joined = new Map<StorageKey, AccountKvEntry>();
+
+    for (const [key, entry] of [...(extra ?? []), ...toPush]) {
+      const stored = this.store_.readEntry(key, accountId);
+
+      // The merge may have replaced an owed upload: the stored entry counts (a dirty one goes up with the batch)
+      if (stored?.v === entry.v && stored.t === entry.t) {
+        joined.set(key, entry);
+      }
+    }
+
+    return joined;
   }
 
   private scheduleAccountRetry_(): void {

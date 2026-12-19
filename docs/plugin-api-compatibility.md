@@ -99,6 +99,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
   under an account prefix, and `localStorage` must not be read directly for a synced key. `StorageKey.SYNC_ACCOUNT_IDS`
   is removed (the profile store replaces it), and `PersistenceManager.validateStorage()` no longer wipes storage on a
   version change; it is kept as a no-op.
+- `PersistenceManager.storage` is deprecated. It still returns the browser's local storage, which holds the guest's values
+  under their plain names; a signed-in device keeps the account's values under other names, so reading a synced key
+  through it returns the wrong value. Read and write through `getItem`, `saveItem` and `removeItem`.
 - `registerAccountKeyApplier(key, applier)` on `/storage` is the way a plugin applies a synced key to the running app.
   The applier receives the stored value, or `null` when the profile now shown never stored the key; `null` means
   "restore the default", so a profile switch leaves no value of the previous profile behind. Appliers run on every

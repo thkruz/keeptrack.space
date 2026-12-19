@@ -535,6 +535,12 @@ export class PersistenceManager {
   // Backward-compatible accessor
   // ---------------------------------------------------------------------------
 
+  /**
+   * The browser's local storage, for device keys only.
+   *
+   * @deprecated A synced key is stored per profile (a signed-in device keeps the account's value under another name),
+   * so reading one here returns the guest's value. Use getItem and saveItem.
+   */
   get storage(): Storage {
     return localStorage;
   }

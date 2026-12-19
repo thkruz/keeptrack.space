@@ -33,6 +33,32 @@ describe('account key table (drift guard)', () => {
     }
   });
 
+  it('says on every row whether the key holds something the user made, which the start-up reset keeps', () => {
+    const content = ACCOUNT_KEY_TABLE.filter((entry) => entry.kind === 'content').map((entry) => entry.key);
+
+    for (const entry of ACCOUNT_KEY_TABLE) {
+      expect(['setting', 'content']).toContain(entry.kind);
+    }
+    expect(content.sort()).toEqual(
+      [
+        StorageKey.ACHIEVEMENT_COUNTERS,
+        StorageKey.COLOR_SCHEME_OVERRIDES,
+        StorageKey.CUSTOM_SENSORS,
+        StorageKey.CUSTOM_SITE_REGISTRY,
+        StorageKey.FAVORITES_LIST,
+        StorageKey.FIND_SAT_PRO_SAVED_SEARCHES,
+        StorageKey.NEIGHBORHOOD_WATCH_LIST,
+        StorageKey.OBSERVATION_STATIONS,
+        StorageKey.SATELLITE_LISTS,
+        StorageKey.SAVED_LAYOUTS,
+        StorageKey.SCENARIO_LIBRARY,
+        StorageKey.SHORTCUT_OVERRIDES,
+        StorageKey.SYMBOLOGY_CONFIG,
+        StorageKey.WATCHLIST_LIST,
+      ].sort()
+    );
+  });
+
   it('is built from keys that are Account scoped in the scope list', () => {
     for (const entry of ACCOUNT_KEY_TABLE) {
       expect(STORAGE_KEY_SCOPES[entry.key]).toBe(StorageScope.Account);

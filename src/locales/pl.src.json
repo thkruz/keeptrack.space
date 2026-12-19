@@ -62,7 +62,7 @@
     "downloadingScience": "Pobieranie danych naukowych...",
     "loadFailed": "Nie udało się załadować niektórych komponentów.",
     "resetAndReload": "Zresetuj i załaduj ponownie",
-    "resetConfirm": "Reset usuwa wszystkie ustawienia i listy KeepTrack zapisane na tym urządzeniu i wylogowuje to urządzenie. Nic zapisanego na Twoim koncie nie zostanie usunięte: zaloguj się ponownie, aby je odzyskać. Kontynuować?",
+    "resetConfirm": "Reset usuwa ustawienia zapisane na tym urządzeniu (opcje wyświetlania, filtrów i grafiki) i wylogowuje to urządzenie. Listy obserwacyjne, zapisane wyszukiwania, własne czujniki, scenariusze i wszystko inne, co utworzyłeś, zostają na tym urządzeniu. Twoje konto zachowuje wszystko, co jest zapisane na serwerze, i odzyskuje to przy następnym logowaniu; zmiany jeszcze niewysłane zostaną wtedy wysłane, chyba że konto ma nowszą. Kontynuować?",
     "edition": {
       "pro": "Pro",
       "oss": "Otwarte Oprogramowanie",

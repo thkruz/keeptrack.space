@@ -62,7 +62,7 @@
     "downloadingScience": "Descargando ciencia...",
     "loadFailed": "No se pudieron cargar algunos componentes.",
     "resetAndReload": "Restablecer y recargar",
-    "resetConfirm": "Restablecer borra todos los ajustes y listas de KeepTrack guardados en este dispositivo y cierra la sesión en él. No se borra nada de tu cuenta: inicia sesión de nuevo para recuperarlo. ¿Continuar?",
+    "resetConfirm": "Restablecer borra los ajustes guardados en este dispositivo (opciones de visualización, filtros y gráficos) y cierra la sesión en este dispositivo. Las listas de seguimiento, las búsquedas guardadas, los sensores personalizados, los escenarios y todo lo demás que haya creado se quedan en este dispositivo. Su cuenta conserva todo lo guardado en el servidor y lo recupera cuando vuelva a iniciar sesión; los cambios aún no enviados se envían entonces, salvo que la cuenta tenga uno más reciente. ¿Continuar?",
     "edition": {
       "pro": "Profesional",
       "oss": "Código Abierto",

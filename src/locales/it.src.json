@@ -62,7 +62,7 @@
     "downloadingScience": "Download dei dati scientifici...",
     "loadFailed": "Impossibile caricare alcuni componenti.",
     "resetAndReload": "Reimposta e ricarica",
-    "resetConfirm": "Il ripristino cancella tutte le impostazioni e gli elenchi di KeepTrack salvati su questo dispositivo e lo disconnette. Nel tuo account non viene eliminato nulla: accedi di nuovo per recuperarlo. Continuare?",
+    "resetConfirm": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica) e disconnette questo dispositivo. Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e tutto ciò che hai creato restano su questo dispositivo. Il tuo account conserva tutto ciò che è salvato sul server e lo recupera al prossimo accesso; le modifiche non ancora inviate vengono inviate allora, a meno che l'account non ne abbia una più recente. Continuare?",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",

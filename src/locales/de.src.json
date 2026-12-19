@@ -62,7 +62,7 @@
     "downloadingScience": "Wissenschaft wird heruntergeladen...",
     "loadFailed": "Einige Komponenten konnten nicht geladen werden.",
     "resetAndReload": "Zurücksetzen & Neu laden",
-    "resetConfirm": "Das Zurücksetzen löscht alle auf diesem Gerät gespeicherten KeepTrack-Einstellungen und -Listen und meldet dieses Gerät ab. In Ihrem Konto wird nichts gelöscht: Melden Sie sich erneut an, um es zurückzuerhalten. Fortfahren?",
+    "resetConfirm": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen) und meldet dieses Gerät ab. Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie erstellt haben, bleiben auf diesem Gerät. Ihr Konto behält alles, was auf dem Server gespeichert ist, und erhält es bei der nächsten Anmeldung zurück; noch nicht gesendete Änderungen werden dann gesendet, außer das Konto hat eine neuere. Fortfahren?",
     "edition": {
       "pro": "Profi",
       "oss": "Open Source",

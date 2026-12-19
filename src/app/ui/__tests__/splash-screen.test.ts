@@ -3,6 +3,8 @@ import { SplashScreen } from '@app/app/ui/splash-screen';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { ACCOUNT_KEY_TABLE } from '@app/engine/persistence/account-key-appliers';
+import { StorageKey } from '@app/engine/persistence/storage-key';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,12 +137,21 @@ describe('SplashScreen_class', () => {
       localStorage.clear();
     });
 
-    it("clears every stored profile, the device keys and the stored session, and leaves other sites' keys", () => {
-      localStorage.setItem('v2-keepTrack-settings-drawOrbits', 'false');
+    it('clears the settings of the guest and of each account copy and the stored session; keeps what the user made, the device keys and unsent account edits', () => {
+      for (const { key } of ACCOUNT_KEY_TABLE) {
+        localStorage.setItem(key, 'x');
+      }
       localStorage.setItem('v2-filter-settings-debris', 'true');
-      localStorage.setItem('v2-keepTrack-watchlistList', '[25544]');
+      localStorage.setItem('v2-keepTrack-graphicsSettings-qualityLevel', '3');
+      localStorage.setItem(StorageKey.ONBOARDING_STATE, '{"done":true}');
+      localStorage.setItem(StorageKey.START_POINT, '{"t":1}');
       localStorage.setItem('v2-keepTrack-activeProfile', 'u1');
       localStorage.setItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawOrbits', '{"v":"false","t":5}');
+      localStorage.setItem('v2-keepTrack-acct:u1:#ack:v2-keepTrack-settings-drawOrbits', '5');
+      localStorage.setItem('v2-keepTrack-acct:u1:v2-keepTrack-watchlistList', '{"v":"[1]","t":5}');
+      localStorage.setItem('v2-keepTrack-acct:u1:#ack:v2-keepTrack-watchlistList', '5');
+      localStorage.setItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawSun', '{"v":"false","t":9}');
+      localStorage.setItem('v2-keepTrack-acct:u1:#ack:v2-keepTrack-settings-drawSun', '5');
       localStorage.setItem('v2-keepTrack-acct:u1:#profile', '{"v":1,"complete":true,"createdAt":1,"lastPullAt":1}');
       localStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
       sessionStorage.setItem('sb-auth-token', '{"user":{"id":"u1"}}');
@@ -148,10 +159,25 @@ describe('SplashScreen_class', () => {
 
       resetDisplaySettings();
 
-      const left = [...Array(localStorage.length).keys()].map((i) => localStorage.key(i));
+      for (const { key, kind } of ACCOUNT_KEY_TABLE) {
+        // A colour scheme override was always cleared with the colour scheme
+        const kept = kind === 'content' && key !== StorageKey.COLOR_SCHEME_OVERRIDES;
 
-      expect(left).toEqual(['i18nextLng']);
+        expect([key, localStorage.getItem(key)]).toEqual([key, kept ? 'x' : null]);
+      }
+      expect(localStorage.getItem('v2-filter-settings-debris')).toBeNull();
+      expect(localStorage.getItem('v2-keepTrack-graphicsSettings-qualityLevel')).toBeNull();
+      expect(localStorage.getItem(StorageKey.ONBOARDING_STATE)).toBe('{"done":true}');
+      expect(localStorage.getItem(StorageKey.START_POINT)).toBe('{"t":1}');
+      expect(localStorage.getItem('v2-keepTrack-activeProfile')).toBe('');
+      expect(localStorage.getItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawOrbits')).toBeNull();
+      expect(localStorage.getItem('v2-keepTrack-acct:u1:v2-keepTrack-watchlistList')).toBeNull();
+      // The unsent edit stays as the account's leftover profile, sent at its next sign-in
+      expect(localStorage.getItem('v2-keepTrack-acct:u1:v2-keepTrack-settings-drawSun')).toBe('{"v":"false","t":9}');
+      expect(JSON.parse(localStorage.getItem('v2-keepTrack-acct:u1:#profile') ?? 'null')).toMatchObject({ complete: false });
+      expect(localStorage.getItem('sb-auth-token')).toBeNull();
       expect(sessionStorage.getItem('sb-auth-token')).toBeNull();
+      expect(localStorage.getItem('i18nextLng')).toBe('en');
     });
 
     it('never throws when storage is blocked', () => {

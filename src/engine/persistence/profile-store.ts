@@ -30,6 +30,22 @@ const MIGRATION_MARKER_KEY_ = 'v2-keepTrack-migratingAccount';
 /** v13 kept the signed-out saved searches under this key, outside the synced key. */
 const ANONYMOUS_SEARCHES_KEY_ = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
 
+/** Two JSON lists of named searches as one, by name; a search in `preferred` replaces one of the same name. */
+const mergeSearchLists_ = (base: string | null, preferred: string): string => {
+  const parse = (raw: string | null): { name?: unknown }[] => {
+    try {
+      const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+
+      return Array.isArray(parsed) ? (parsed as { name?: unknown }[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const top = parse(preferred);
+  const names = new Set(top.map((item) => item?.name));
+
+  return JSON.stringify([...parse(base).filter((item) => !names.has(item?.name)), ...top]);
+};
 const PROFILE_ID_PATTERN_ = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACCOUNT_KEY_SET_: ReadonlySet<string> = new Set<string>(ACCOUNT_STORAGE_KEYS);
 
@@ -580,8 +596,12 @@ export class ProfileStore {
     const marker = this.pendingMigrationOwner();
 
     if (pointer !== null && marker === null) {
-      // Left by a migration cut off after its pointer was written: the anonymous list is already the guest's
-      if (this.get_(ANONYMOUS_SEARCHES_KEY_) !== null) {
+      // Left by a run cut off after its pointer was written, or written since by a v13 tab still open: merged into the
+      // guest's list by name before it goes, so a search saved there is never lost
+      const anon = this.get_(ANONYMOUS_SEARCHES_KEY_);
+      const searches = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
+
+      if (anon !== null && (this.get_(searches) === anon || this.set_(searches, mergeSearchLists_(this.get_(searches), anon)))) {
         this.remove_(ANONYMOUS_SEARCHES_KEY_);
       }
 

@@ -787,6 +787,30 @@ describe('the one-time move of v13 storage', () => {
     expect(storage.getItem(profileMetaKey(A))).toContain('"complete":false');
   });
 
+  it('a move cut off by a failed remove, then the sign-in of the same boot: the guest keeps its anonymous saved searches', async () => {
+    const storage = v13(true);
+    const searchesKey = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
+
+    storage.setItem(`${searchesKey}-anonymous`, '[{"name":"guest"}]');
+    const del = storage.removeItem.bind(storage);
+
+    storage.removeItem = (key: string) => {
+      if (key === MAP) {
+        throw new Error('locked');
+      }
+      del(key);
+    };
+    const pm = tab(storage);
+
+    storage.removeItem = del;
+    await pm.attachAccountSyncProvider(new FakeServer().provider(), { accountId: A });
+    tab(storage);
+
+    expect(storage.getItem(searchesKey)).toContain('guest');
+    expect(storage.getItem(MAP)).toBeNull();
+    expect(storage.getItem(THEME)).toBeNull();
+  });
+
   it('treats an explicit logout as signed out', () => {
     const storage = v13(true);
 

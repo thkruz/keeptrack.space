@@ -880,6 +880,44 @@ describe('v13 migration', () => {
     expect(store.readValue(WATCH, GUEST_PROFILE)).toBeNull();
   });
 
+  it('a search saved under the anonymous key after the move (a v13 tab still open) joins the guest list and is not lost', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(ACTIVE_PROFILE_KEY, 'u1');
+    storage.data.set(SEARCHES, '[{"name":"kept"}]');
+    storage.data.set(ANON, '[{"name":"late"}]');
+    makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+
+    expect(JSON.parse(storage.data.get(SEARCHES) ?? '[]')).toEqual([{ name: 'kept' }, { name: 'late' }]);
+    expect(storage.data.has(ANON)).toBe(false);
+  });
+
+  it('a move cut off by a failed remove leaves no complete profile to adopt, keeps the anonymous searches, and finishes on the rerun', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(StorageKey.LAST_MAP, 'blue');
+    storage.data.set(THEME, 'dark');
+    storage.data.set(ANON, '[{"name":"guest"}]');
+    const del = storage.removeItem.bind(storage);
+
+    storage.removeItem = (k) => {
+      if (k === StorageKey.LAST_MAP) {
+        throw new Error('locked');
+      }
+      del(k);
+    };
+    const store = makeStore(storage);
+
+    expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+    expect(store.readMeta('u1')?.complete).toBe(false);
+    expect(store.pendingMigrationOwner()).toBe('u1');
+    expect(storage.data.get(ANON)).toBe('[{"name":"guest"}]');
+    storage.removeItem = del;
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(storage.data.get(SEARCHES)).toBe('[{"name":"guest"}]');
+    expect(store.readValue(THEME, 'u1')).toBe('dark');
+  });
+
   it('does nothing when a pointer already exists', () => {
     const storage = new FakeStorage();
     const store = makeStore(storage);

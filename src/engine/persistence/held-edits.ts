@@ -139,16 +139,39 @@ const rebaseObject_ = (
   editNewer: boolean
 ): { [key: string]: Json_ } => {
   const result: { [key: string]: Json_ } = isObject_(target) ? { ...target } : {};
+  // A map level above another map level (a colour scheme): its entries are merged one by one, never replaced whole
+  const isOuterMap = Number.isFinite(levels) && levels > 1;
 
   for (const key of Object.keys(base)) {
-    if (!(key in edited)) {
+    if (key in edited || !(key in result)) {
+      continue;
+    }
+    const before = base[key];
+    const current = result[key];
+
+    if (isOuterMap && isObject_(before) && isObject_(current)) {
+      // Removed by the edit: each of its entries goes unless the other side changed that entry later
+      const rest = rebaseObject_(before, {}, current, levels - 1, editNewer);
+
+      if (Object.keys(rest).length > 0) {
+        result[key] = rest;
+      } else {
+        delete result[key];
+      }
+    } else if (editNewer || same_(current, before)) {
+      // Removed by the edit: a value the other side changed later stays
       delete result[key];
     }
   }
   for (const [key, value] of Object.entries(edited)) {
     if (!(key in base)) {
-      // Added by the edit; a value the other side added under the same key and wrote later stays
-      result[key] = !editNewer && levels <= 1 && key in result ? result[key] : value;
+      if (isOuterMap && isObject_(value) && isObject_(result[key])) {
+        // Added by both sides: each entry is kept, and an entry both added belongs to the newer side
+        result[key] = rebase_({}, value, result[key], levels - 1, editNewer);
+      } else {
+        // Added by the edit; a value the other side added under the same key and wrote later stays
+        result[key] = !editNewer && levels <= 1 && key in result ? result[key] : value;
+      }
     } else if (!same_(base[key], value)) {
       result[key] = rebase_(base[key], value, key in result ? result[key] : skeleton_(value), levels - 1, editNewer);
     }
@@ -233,8 +256,9 @@ const carryEdit_ = (key: StorageKey, held: Pick<HeldEdit, 'baseV' | 'v'>, merged
 /**
  * Carry an unsent edit of `key` (from `base`, the value the edit was made on, to `edited`) onto `onto`, a value from the
  * server. Scalar keys: the edit wins. Collection keys: only the edit's additions, removals and item changes move; in a
- * map of values (shortcut and colour overrides) a value both sides changed is the newer side's, whole: the edit's when
- * `editNewer`, else the server's.
+ * map of values (shortcut and colour overrides) a value both sides changed (set or removed) is the newer side's, whole:
+ * the edit's when `editNewer`, else the server's. A colour scheme merges colour by colour. With no `base`, every entry of
+ * a map of values counts as one the edit set.
  */
 export const rebaseEdit = (key: StorageKey, base: string | null, edited: string | null, onto: string | null, editNewer = true): string | null =>
   carryEdit_(key, { baseV: base, v: edited }, onto, editNewer);
@@ -368,7 +392,7 @@ const mergeNewer_ = (edited: Json_, target: Json_, levels: number): Json_ => {
  * before the device ever held the key) onto `onto`, the server's value. Its time says nothing about the server's items,
  * which the device never saw. For named lists (NAMED_LIST_KEYS_, converted from v13 at start-up) it never replaces one: an
  * item with the id of a server item is dropped when that item already holds every entry of it, and an item named like a
-^ * server item with entries it lacks is kept beside it under a free name. For every other collection key the edit is newer
+ * server item with entries it lacks is kept beside it under a free name. For every other collection key the edit is newer
  * than the server's value (the callers only use it then), so each of its items or entries replaces the server's of the
  * same id or key whole and the server's others are kept: never a mixed value. Items the server lacks are added. Scalar
  * keys, and values that do not parse, behave as {@link rebaseEdit}.

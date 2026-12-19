@@ -755,6 +755,9 @@ export class ProfileStore {
       const flat = this.get_(key);
 
       if (flat === null) {
+        if (!this.keepRemovalDuringPause_(owner, key, stamps[key])) {
+          return 'failed';
+        }
         continue;
       }
       if (key === searches && this.get_(profileEntryKey(owner, key)) !== null && (anon !== null || flat !== this.readEntry(key, owner)?.v)) {
@@ -791,6 +794,27 @@ export class ProfileStore {
     }
 
     return 'done';
+  }
+
+  /** True when a v13 move is paused and `key` already moved into the marked account's profile. */
+  private isMovedDuringPause_(key: string): boolean {
+    const marker = this.pendingMigrationOwner();
+
+    return marker !== null && this.get_(profileEntryKey(marker, key)) !== null;
+  }
+
+  /**
+   * A moved key the user removed while the move was paused (see writeGuest_): its removal stamp is newer than the moved
+   * entry, so the entry becomes a removal too. Returns false when storage refused that write.
+   */
+  private keepRemovalDuringPause_(owner: string, key: string, stamp: number | undefined): boolean {
+    const moved = typeof stamp === 'number' ? this.readEntry(key, owner) : null;
+
+    if (moved === null || moved.v === null || typeof stamp !== 'number' || stamp <= moved.t) {
+      return true;
+    }
+
+    return this.set_(profileEntryKey(owner, key), JSON.stringify({ v: null, t: stamp }));
   }
 
   /**
@@ -956,7 +980,12 @@ export class ProfileStore {
     try {
       if (value === null) {
         this.storage_.removeItem(key);
-        delete stamps[key];
+        if (this.isMovedDuringPause_(key)) {
+          // The move is paused and this key already moved: the stamp records the removal, so resuming does not bring back the moved value
+          stamps[key] = next;
+        } else {
+          delete stamps[key];
+        }
       } else {
         this.storage_.setItem(key, value);
         stamps[key] = next;

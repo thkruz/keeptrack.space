@@ -1283,6 +1283,28 @@ describe('a paused v13 move', () => {
     warn.mockRestore();
   });
 
+  it('keeps a removal the user made to a moved key while paused when the move resumes', () => {
+    const storage = paused();
+
+    storage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { id: A } }));
+    storage.failSet = (key) => key === profileEntryKey(A, MAP);
+    const pm = tab(storage);
+
+    expect(pm.getAppliedProfile()).toBe('');
+    // The paused app runs on the flat keys: the user sets the theme again, then removes it
+    tick();
+    pm.saveItem(THEME, 'edited');
+    tick();
+    pm.removeItem(THEME);
+    storage.failSet = null;
+    const resumed = tab(storage);
+
+    expect(resumed.getAppliedProfile()).toBe(A);
+    expect(entryOf(storage, A, MAP)?.v).toBe('a-map');
+    expect(entryOf(storage, A, THEME)?.v ?? null).toBeNull();
+    expect(resumed.getItem(THEME)).toBeNull();
+  });
+
   it('Clear Local Data finishes the move first, so the account keeps its data', () => {
     const storage = paused();
 

@@ -866,15 +866,22 @@ describe('two tabs', () => {
     const { pm1, pm2 } = twoTabs();
     const server = new FakeServer();
 
+    // Count what this tab tells its owners: the event bus also carries the other tab's announcements
+    const told: StorageKey[][] = [];
+    const announce = (pm2 as unknown as { announce_: (keys: StorageKey[], isSwitch: boolean) => void }).announce_.bind(pm2);
+
+    (pm2 as unknown as { announce_: (keys: StorageKey[], isSwitch: boolean) => void }).announce_ = (keys, isSwitch) => {
+      told.push([...keys]);
+      announce(keys, isSwitch);
+    };
     pm2.completeStartup();
     server.kv.set(THEME, { v: 'a-theme', t: 10 });
     await pm1.attachAccountSyncProvider(server.provider('tab1'), { accountId: A });
     await settle(0);
-    const before = applied.length;
-
     pm2.completeStartup();
 
-    expect(applied).toHaveLength(before);
+    expect(pm2.getItem(THEME)).toBe('a-theme');
+    expect(told.filter((keys) => keys.includes(THEME))).toHaveLength(1);
   });
 
   it('without Web Locks every tab uploads its own edits', async () => {

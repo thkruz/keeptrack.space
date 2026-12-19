@@ -109,6 +109,8 @@ export class PersistenceManager {
   private queuedKeys_ = new Set<StorageKey>();
   private queuedTimer_: ReturnType<typeof setTimeout> | null = null;
   private readonly accountWriteFailed_ = new Set<(key: StorageKey) => void>();
+  /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
+  private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
   /** Account id of the attached provider. */
@@ -168,7 +170,8 @@ export class PersistenceManager {
 
     const cookieJar = options.cookieJar === undefined && !options.storage ? defaultCookieJar_() : (options.cookieJar ?? null);
 
-    this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session, cookieJar) });
+    this.bootSessionUserId_ = readStoredSessionUserId(this.storage_, session, cookieJar);
+    this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ });
     if (this.store_.didMigrationFallBack()) {
       // The data stays its account's and the move runs again at the next boot; the user is told when that account attaches
       errorManagerInstance.debug('v13 storage move paused: storage is full');
@@ -731,6 +734,15 @@ export class PersistenceManager {
     let toPush = new Map<StorageKey, AccountKvEntry>();
     const wasApplied = this.store_.getAppliedProfile() === accountId;
 
+    if (this.store_.isMigrationUnfinished() && this.store_.pendingMigrationOwner() === null && !this.store_.migrateFromV13({ sessionUserId: this.bootSessionUserId_ })) {
+      /*
+       * No pointer and no marker: the boot's move did not even start, so the flat data's owner is the account signed in at
+       * boot (or the guest when none was). Building a profile and a pointer over that unowned data would hand it to
+       * whoever signs in, so nothing is created until the move has run.
+       */
+      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      throw new Error('Account profile could not be stored');
+    }
     if (this.store_.pendingMigrationOwner() === accountId && !this.store_.migrateFromV13({ sessionUserId: accountId })) {
       // Its v13 data could not all move yet: building a profile beside it would not fit either, and nothing is lost by waiting
       errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));

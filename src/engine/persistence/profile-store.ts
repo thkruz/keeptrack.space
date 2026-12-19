@@ -213,6 +213,8 @@ export class ProfileStore {
   private readonly listeners_ = new Set<(change: ProfileChange) => void>();
   private applied_: string = GUEST_PROFILE;
   private migrationFellBack_ = false;
+  /** The lease this tab holds while it runs the v13 move ('' = none could be written), or null outside the move. */
+  private lease_: string | null = null;
   private readonly onStorageEvent_ = (event: StorageEventLike): void => this.handleStorageEvent_(event);
 
   constructor(options: ProfileStoreOptions = {}) {
@@ -603,14 +605,27 @@ export class ProfileStore {
      * guard it; a lease in storage does. A tab that finds another tab's live lease skips the move this time: it runs on
      * the unmigrated data, which no account adopts (see isMigrationUnfinished), and follows the pointer once it is written.
      */
+    const userId = options.sessionUserId && isValidProfileId(options.sessionUserId) ? options.sessionUserId : null;
+
+    if (userId !== null && this.get_(ACTIVE_PROFILE_KEY) === null && this.pendingMigrationOwner() === null) {
+      /*
+       * The marker goes first, before the lease: from the first write on, a boot cut off at any point resumes into this
+       * account, whoever is signed in then. Every tab of the device sees the same session, so a second tab writes the same.
+       */
+      if (!this.set_(MIGRATION_MARKER_KEY_, userId)) {
+        this.setFreeingScratch_(MIGRATION_MARKER_KEY_, userId);
+      }
+    }
     const lease = this.takeMigrationLease_();
 
     if (lease === null) {
       return false;
     }
+    this.lease_ = lease;
     try {
       return this.migrateUnderLease_(options);
     } finally {
+      this.lease_ = null;
       if (this.get_(MIGRATION_LEASE_KEY_) === lease) {
         this.remove_(MIGRATION_LEASE_KEY_);
       }
@@ -655,7 +670,7 @@ export class ProfileStore {
 
     this.migrationFellBack_ = false;
     if (owner === null) {
-      if (!this.adoptAnonymousSearches_() || !this.set_(ACTIVE_PROFILE_KEY, GUEST_PROFILE)) {
+      if (!this.adoptAnonymousSearches_() || (!this.set_(ACTIVE_PROFILE_KEY, GUEST_PROFILE) && !this.setFreeingScratch_(ACTIVE_PROFILE_KEY, GUEST_PROFILE))) {
         return false;
       }
     } else {
@@ -714,7 +729,8 @@ export class ProfileStore {
     const anonKey = ANONYMOUS_SEARCHES_KEY_;
     const searches = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
 
-    if (this.get_(MIGRATION_MARKER_KEY_) !== owner && !this.set_(MIGRATION_MARKER_KEY_, owner)) {
+    if (this.get_(MIGRATION_MARKER_KEY_) !== owner && !this.set_(MIGRATION_MARKER_KEY_, owner) && !this.setFreeingScratch_(MIGRATION_MARKER_KEY_, owner)) {
+      // Without the marker nothing may move: the flat data would have no recorded owner
       return 'failed';
     }
     if (this.get_(profileMetaKey(owner)) === null && !this.set_(profileMetaKey(owner), this.metaJson_(false, 0, true))) {
@@ -753,6 +769,19 @@ export class ProfileStore {
     }
 
     return 'done';
+  }
+
+  /**
+   * The marker is the only proof of who owns the flat data once the boot's session is gone, so it must fit: free this
+   * tab's own lease and the v13 account-ids key (removed at the end of the move anyway), then write again.
+   */
+  private setFreeingScratch_(key: string, value: string): boolean {
+    if (this.lease_ !== null && this.lease_ !== '' && this.get_(MIGRATION_LEASE_KEY_) === this.lease_) {
+      this.remove_(MIGRATION_LEASE_KEY_);
+    }
+    this.remove_(LEGACY_ACCOUNT_IDS_KEY_);
+
+    return this.set_(key, value);
   }
 
   /** Storage full: free the flat copy, then write its entry; the flat copy comes back when the entry still does not fit. */

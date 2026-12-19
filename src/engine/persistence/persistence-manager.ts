@@ -160,6 +160,10 @@ export class PersistenceManager {
     const session = options.storage ? (options.sessionStorage ?? null) : (options.sessionStorage ?? defaultSessionStorage_());
 
     this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session) });
+    if (this.store_.didMigrationFallBack()) {
+      // Reported once: the pointer is written, so the migration does not run again
+      errorManagerInstance.log('Stored settings stay in the old layout (storage is full); the account values return with the next sync.');
+    }
     this.hydrate_();
     this.store_.onChange((change) => this.onProfileChange_(change));
     this.events_?.addEventListener('storage', (event) => this.onDeviceStorageEvent_(event));
@@ -686,7 +690,11 @@ export class PersistenceManager {
       this.store_.compact(accountId);
       const entries = this.buildProfileEntries_(accountId, remote);
 
-      if (!this.store_.createProfile(accountId, entries, { lastPullAt: this.now_() })) {
+      // Storage full: the account's own values still go in; guest choices stay with the guest instead of seeding the account
+      if (
+        !this.store_.createProfile(accountId, entries, { lastPullAt: this.now_() }) &&
+        !this.store_.createProfile(accountId, this.buildProfileEntries_(accountId, remote, false), { lastPullAt: this.now_() })
+      ) {
         throw new Error('Account profile could not be stored');
       }
       if (!this.store_.switchTo(accountId)) {
@@ -702,7 +710,7 @@ export class PersistenceManager {
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */
-  private buildProfileEntries_(accountId: string, remote: Map<StorageKey, AccountKvEntry>): Record<string, ProfileSeedEntry> {
+  private buildProfileEntries_(accountId: string, remote: Map<StorageKey, AccountKvEntry>, withGuestChoices = true): Record<string, ProfileSeedEntry> {
     const entries: Record<string, ProfileSeedEntry> = {};
 
     for (const key of ACCOUNT_STORAGE_KEYS) {
@@ -712,7 +720,7 @@ export class PersistenceManager {
       const kv = pulled && !pulled.seeded ? pulled : undefined;
       const seed = pulled?.seeded ? pulled : undefined;
       const guest = this.store_.readEntry(key, GUEST_PROFILE);
-      const guestChoice = guest && !isAccountKeyDefault(key, guest.v) ? guest : null;
+      const guestChoice = withGuestChoices && guest && !isAccountKeyDefault(key, guest.v) ? guest : null;
       const hook = getAccountMergeHook(key);
       let entry: ProfileSeedEntry | null = null;
 

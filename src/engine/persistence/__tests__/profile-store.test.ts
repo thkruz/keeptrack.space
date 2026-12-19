@@ -937,7 +937,7 @@ describe('v13 migration', () => {
       storage.setItem = set;
       storage.removeItem = del;
       makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
-      expect(JSON.stringify([...storage.data.entries()].sort()), `crash after write ${crashAt}`).toBe(expected);
+      expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
     }
   });
 
@@ -978,8 +978,95 @@ describe('v13 migration', () => {
       storage.setItem = set;
       storage.removeItem = del;
       makeStore(storage).migrateFromV13({ sessionUserId: null });
-      expect(JSON.stringify([...storage.data.entries()].sort()), `crash after write ${crashAt}`).toBe(expected);
+      expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
     }
+  });
+
+  describe('near the storage quota', () => {
+    const build = (): FakeStorage => {
+      const storage = new FakeStorage();
+
+      storage.data.set(WATCH, `["${'w'.repeat(400)}"]`);
+      storage.data.set(THEME, 'dark');
+      storage.data.set(SEARCHES, '["account searches"]');
+      storage.data.set(ANON, '["anon"]');
+      storage.data.set(StorageKey.SYNC_META, JSON.stringify({ [WATCH]: 777 }));
+
+      return storage;
+    };
+    const originals = { [WATCH]: `["${'w'.repeat(400)}"]`, [THEME]: 'dark' };
+    const accountKeysIn = (storage: FakeStorage): string[] => [...storage.data.keys()].filter((k) => k.startsWith('v2-keepTrack-acct:'));
+
+    it('a quota error at any write leaves a whole state, never reruns, and loses no value', () => {
+      let writes = 0;
+
+      {
+        const counter = build();
+        const set = counter.setItem.bind(counter);
+
+        counter.setItem = (k, v) => {
+          writes++;
+          set(k, v);
+        };
+        makeStore(counter).migrateFromV13({ sessionUserId: 'u1' });
+      }
+      for (let failAt = 1; failAt <= writes; failAt++) {
+        const storage = build();
+        const set = storage.setItem.bind(storage);
+        let count = 0;
+
+        storage.setItem = (k, v) => {
+          if (++count === failAt) {
+            const error = new Error('quota');
+
+            error.name = 'QuotaExceededError';
+            throw error;
+          }
+          set(k, v);
+        };
+        const store = makeStore(storage);
+
+        store.migrateFromV13({ sessionUserId: 'u1' });
+        storage.setItem = set;
+        const label = `quota error at write ${failAt}`;
+        const pointer = storage.data.get(ACTIVE_PROFILE_KEY);
+
+        expect(pointer === 'u1' || pointer === '', label).toBe(true);
+        const before = JSON.stringify([...storage.data.entries()].sort());
+
+        expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' }), label).toBe(false);
+        expect(JSON.stringify([...storage.data.entries()].sort()), label).toBe(before);
+        const profile = pointer ?? '';
+
+        for (const [key, value] of Object.entries(originals)) {
+          expect(store.readValue(key as StorageKey, profile), `${label}: ${key}`).toBe(value);
+        }
+        if (pointer === '') {
+          // Not migrated: the flat keys are the guest's, nothing is left in an account namespace
+          expect(accountKeysIn(storage), label).toEqual([]);
+          expect(store.readValue(SEARCHES, GUEST_PROFILE), label).toContain('anon');
+        }
+      }
+    });
+
+    it('when the account copy cannot fit, the device runs on the unmigrated data as the guest and the account can still be created', () => {
+      const storage = build();
+      const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+
+      storage.quotaBytes = size + 300;
+      const store = makeStore(storage);
+
+      const finished = store.migrateFromV13({ sessionUserId: 'u1' });
+
+      expect(finished).toBe(true);
+      expect(storage.data.get(ACTIVE_PROFILE_KEY)).toBe('');
+      expect(accountKeysIn(storage)).toEqual([]);
+      expect(store.readValue(WATCH, GUEST_PROFILE)).toBe(originals[WATCH]);
+      expect(store.readValue(THEME, GUEST_PROFILE)).toBe('dark');
+      expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+      // The first sync stores the account's values (small here) next to the guest data
+      expect(store.createProfile('u1', { [THEME]: { v: 'light', t: 5, ack: 5 } })).toBe(true);
+    });
   });
 
   it('does not throw when storage fails during migration', () => {

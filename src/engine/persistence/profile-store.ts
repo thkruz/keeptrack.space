@@ -25,6 +25,27 @@ const ACCOUNT_PREFIX_ = 'v2-keepTrack-acct:';
 const ACK_MARK_ = '#ack:';
 const META_NAME_ = '#profile';
 const LEGACY_ACCOUNT_IDS_KEY_ = 'v2-keepTrack-syncAccountIds';
+/** Names the account a v13 migration is moving; present only while a migration is unfinished. */
+const MIGRATION_MARKER_KEY_ = 'v2-keepTrack-migratingAccount';
+/** v13 kept the signed-out saved searches under this key, outside the synced key. */
+const ANONYMOUS_SEARCHES_KEY_ = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
+
+/** Two JSON lists of named searches as one, by name; a search in `preferred` replaces one of the same name. */
+const mergeSearchLists_ = (base: string | null, preferred: string): string => {
+  const parse = (raw: string | null): { name?: unknown }[] => {
+    try {
+      const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+
+      return Array.isArray(parsed) ? (parsed as { name?: unknown }[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const top = parse(preferred);
+  const names = new Set(top.map((item) => item?.name));
+
+  return JSON.stringify([...parse(base).filter((item) => !names.has(item?.name)), ...top]);
+};
 const PROFILE_ID_PATTERN_ = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACCOUNT_KEY_SET_: ReadonlySet<string> = new Set<string>(ACCOUNT_STORAGE_KEYS);
 
@@ -188,6 +209,7 @@ export class ProfileStore {
   private readonly events_: StorageEventSource | undefined;
   private readonly listeners_ = new Set<(change: ProfileChange) => void>();
   private applied_: string = GUEST_PROFILE;
+  private migrationFellBack_ = false;
   private readonly onStorageEvent_ = (event: StorageEventLike): void => this.handleStorageEvent_(event);
 
   constructor(options: ProfileStoreOptions = {}) {
@@ -403,11 +425,17 @@ export class ProfileStore {
       return false;
     }
     const written: string[] = [];
+    const previous = new Map<string, string>();
     const put = (key: string, value: string): boolean => {
+      const before = this.get_(key);
+
       if (!this.set_(key, value)) {
         return false;
       }
       written.push(key);
+      if (before !== null) {
+        previous.set(key, before);
+      }
 
       return true;
     };
@@ -429,8 +457,12 @@ export class ProfileStore {
       ok = put(profileMetaKey(profile), this.metaJson_(true, options.lastPullAt ?? 0, options.pruneDefaults));
     }
     if (!ok) {
+      // Undo, freeing first: a residual entry of unsent edits that this call overwrote gets its old value back
       for (const key of written) {
         this.remove_(key);
+      }
+      for (const [key, before] of previous) {
+        this.set_(key, before);
       }
     }
 
@@ -547,63 +579,161 @@ export class ProfileStore {
 
   /**
    * Run once at the first boot with no pointer key. Signed out (`sessionUserId` null): the flat keys stay as the guest
-   * profile. Signed in: the flat account keys move into a complete account profile with their stamps, the guest starts
-   * empty. Either way the anonymous saved searches become the guest's list. Every step is safe to repeat after a crash
-   * and the pointer is written last. Returns true when this call finished the migration.
+   * profile. Signed in: the flat account keys move one by one into a complete account profile with their stamps (each
+   * entry is written before its flat key is removed, so at most one value is held twice), the guest starts empty. Either
+   * way the anonymous saved searches become the guest's list. A marker names the account being moved, so a run cut off
+   * by a crash resumes. When a write fails (storage full) the keys already moved go back to the flat layout and the
+   * device continues as the guest on its unmigrated data: the account's values return with its first sync. The pointer
+   * is written last. Returns true when this call finished the migration.
    */
   migrateFromV13(options: { sessionUserId: string | null }): boolean {
     if (this.get_(ACTIVE_PROFILE_KEY) !== null) {
+      // Left by a migration cut off after its pointer was written: the anonymous list is already the guest's
+      for (const leftover of [ANONYMOUS_SEARCHES_KEY_, MIGRATION_MARKER_KEY_]) {
+        if (this.get_(leftover) !== null) {
+          this.remove_(leftover);
+        }
+      }
+
       return false;
     }
-    const anonKey = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
-    const searches = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
     const userId = options.sessionUserId && isValidProfileId(options.sessionUserId) ? options.sessionUserId : null;
+    const interrupted = this.get_(MIGRATION_MARKER_KEY_);
+
+    if (interrupted !== null && interrupted !== userId && isValidProfileId(interrupted) && !this.rollBackMigration_(interrupted)) {
+      return false;
+    }
+    let moved: 'done' | 'failed' | 'interrupted' | 'guest' = userId ? this.moveFlatKeysTo_(userId) : 'guest';
+
+    if (moved === 'interrupted') {
+      return false;
+    }
+    if (moved === 'done' && userId && !this.set_(ACTIVE_PROFILE_KEY, userId)) {
+      moved = 'failed';
+    }
+    if (moved === 'failed') {
+      if (!this.rollBackMigration_(userId as string)) {
+        return false;
+      }
+      this.migrationFellBack_ = true;
+    }
+    if (moved !== 'done') {
+      if (!this.adoptAnonymousSearches_(moved === 'failed') || !this.set_(ACTIVE_PROFILE_KEY, GUEST_PROFILE)) {
+        return false;
+      }
+    }
+    this.remove_(ANONYMOUS_SEARCHES_KEY_);
+    this.remove_(LEGACY_ACCOUNT_IDS_KEY_);
+    this.remove_(MIGRATION_MARKER_KEY_);
+    this.applied_ = this.resolvePointer_();
+
+    return true;
+  }
+
+  /** True when the last migration could not move a signed-in device's data and left it as the guest's. */
+  didMigrationFallBack(): boolean {
+    return this.migrationFellBack_;
+  }
+
+  /**
+   * Move the flat account keys of a signed-in v13 device into the account's profile, then make the anonymous searches
+   * the guest's list. 'failed' = a write failed and the caller rolls back; 'interrupted' = a remove failed (the state is
+   * whole and resumable, nothing to roll back).
+   */
+  private moveFlatKeysTo_(userId: string): 'done' | 'failed' | 'interrupted' {
+    const anonKey = ANONYMOUS_SEARCHES_KEY_;
+    const searches = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
+
+    if (this.get_(MIGRATION_MARKER_KEY_) !== userId && !this.set_(MIGRATION_MARKER_KEY_, userId)) {
+      return 'failed';
+    }
+    if (this.get_(profileMetaKey(userId)) === null && !this.set_(profileMetaKey(userId), this.metaJson_(true, 0, true))) {
+      return 'failed';
+    }
+    const stamps = this.readGuestStamps_();
     const anon = this.get_(anonKey);
 
-    if (userId) {
-      const stamps = this.readGuestStamps_();
-      const flatKeys = ACCOUNT_STORAGE_KEYS.filter((key) => this.get_(key) !== null);
-      const searchesBefore = this.get_(searches);
+    for (const key of ACCOUNT_STORAGE_KEYS) {
+      const flat = this.get_(key);
 
-      for (const key of flatKeys) {
-        if (this.get_(profileEntryKey(userId, key)) === null) {
-          const stamp = stamps[key];
-          const t = typeof stamp === 'number' && stamp > 0 ? stamp : 1;
+      if (flat === null) {
+        continue;
+      }
+      if (key === searches && this.get_(profileEntryKey(userId, key)) !== null && anon !== null) {
+        // After a crash the flat key may already hold the guest's list copied from the anonymous key
+        continue;
+      }
+      if (this.get_(profileEntryKey(userId, key)) === null) {
+        const stamp = stamps[key];
+        const t = typeof stamp === 'number' && stamp > 0 ? stamp : 1;
 
-          if (!this.set_(profileEntryKey(userId, key), JSON.stringify({ v: this.get_(key), t }))) {
-            return false;
-          }
+        if (!this.set_(profileEntryKey(userId, key), JSON.stringify({ v: flat, t }))) {
+          return 'failed';
         }
       }
-      if (this.get_(profileMetaKey(userId)) === null && !this.set_(profileMetaKey(userId), this.metaJson_(true, 0, true))) {
-        return false;
+      this.remove_(key);
+      if (this.get_(key) !== null) {
+        return 'interrupted';
       }
-      for (const key of flatKeys) {
-        if (key !== searches) {
-          this.remove_(key);
-        }
+    }
+    // The anonymous key itself goes only after the pointer is written: until then a rollback needs it
+    if (anon !== null && this.get_(searches) !== anon && !this.set_(searches, anon)) {
+      return 'failed';
+    }
+    this.remove_(StorageKey.SYNC_META);
+
+    return 'done';
+  }
+
+  /**
+   * Undo a partial move: every entry of the profile goes back to its flat key, then the profile's meta and acks go. A
+   * flat key is written before its entry is removed; when that does not fit, the entry is removed first (it is larger
+   * than the flat value) and put back if the flat write still fails. Returns false when a value could not be moved back.
+   */
+  private rollBackMigration_(userId: string): boolean {
+    for (const key of this.entryKeys_(userId)) {
+      const entryKey = profileEntryKey(userId, key);
+      const raw = this.get_(entryKey);
+      const entry = this.readEntry(key, userId);
+
+      if (raw === null) {
+        continue;
       }
-      if (anon !== null) {
-        if (!this.set_(searches, anon)) {
+      if (entry && entry.v !== null && this.get_(key) !== entry.v && !this.set_(key, entry.v)) {
+        this.remove_(entryKey);
+        if (!this.set_(key, entry.v)) {
+          this.set_(entryKey, raw);
+
           return false;
         }
-        this.remove_(anonKey);
-      } else if (searchesBefore !== null && searchesBefore === this.readEntry(searches, userId)?.v) {
-        // Only the account's own copy goes: after a crash the flat key may already hold the guest list.
-        this.remove_(searches);
       }
-      this.remove_(StorageKey.SYNC_META);
-    } else if (anon !== null) {
-      if (!this.set_(searches, anon)) {
-        return false;
-      }
-      this.remove_(anonKey);
+      this.remove_(entryKey);
     }
-    this.remove_(LEGACY_ACCOUNT_IDS_KEY_);
-    if (!this.set_(ACTIVE_PROFILE_KEY, userId ?? GUEST_PROFILE)) {
+    for (const storageKey of this.profileKeys_(userId)) {
+      this.remove_(storageKey);
+    }
+
+    return this.profileKeys_(userId).length === 0;
+  }
+
+  /**
+   * Make the anonymous saved searches the guest's list. A signed-in device that fell back keeps the account's flat list
+   * too: the two lists are merged by name, the anonymous search winning. Returns false when the write failed.
+   */
+  private adoptAnonymousSearches_(mergeWithFlat: boolean): boolean {
+    const anonKey = ANONYMOUS_SEARCHES_KEY_;
+    const searches = StorageKey.FIND_SAT_PRO_SAVED_SEARCHES;
+    const anon = this.get_(anonKey);
+
+    if (anon === null) {
+      return true;
+    }
+    const value = mergeWithFlat ? mergeSearchLists_(this.get_(searches), anon) : anon;
+
+    if (!this.set_(searches, value)) {
       return false;
     }
-    this.applied_ = this.resolvePointer_();
+    this.remove_(anonKey);
 
     return true;
   }

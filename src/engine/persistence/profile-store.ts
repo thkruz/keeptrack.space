@@ -27,6 +27,9 @@ const META_NAME_ = '#profile';
 const LEGACY_ACCOUNT_IDS_KEY_ = 'v2-keepTrack-syncAccountIds';
 /** Names the account a v13 migration is moving; present only while a migration is unfinished. */
 const MIGRATION_MARKER_KEY_ = 'v2-keepTrack-migratingAccount';
+/** Held by the tab running the v13 move (`<token>|<expiry ms>`), so two tabs opened at once never move at the same time. */
+const MIGRATION_LEASE_KEY_ = 'v2-keepTrack-migrationLease';
+const MIGRATION_LEASE_MS_ = 10_000;
 /** v13 kept the signed-out saved searches under this key, outside the synced key. */
 const ANONYMOUS_SEARCHES_KEY_ = `${StorageKey.FIND_SAT_PRO_SAVED_SEARCHES}-anonymous`;
 
@@ -592,6 +595,46 @@ export class ProfileStore {
    * sign-in. Returns true when this call finished the migration.
    */
   migrateFromV13(options: { sessionUserId: string | null }): boolean {
+    if (this.get_(ACTIVE_PROFILE_KEY) !== null && this.get_(MIGRATION_MARKER_KEY_) === null && this.get_(ANONYMOUS_SEARCHES_KEY_) === null) {
+      return false;
+    }
+    /*
+     * The move runs inside the synchronous boot step that builds this store, so the asynchronous Web Locks API cannot
+     * guard it; a lease in storage does. A tab that finds another tab's live lease skips the move this time: it runs on
+     * the unmigrated data, which no account adopts (see isMigrationUnfinished), and follows the pointer once it is written.
+     */
+    const lease = this.takeMigrationLease_();
+
+    if (lease === null) {
+      return false;
+    }
+    try {
+      return this.migrateUnderLease_(options);
+    } finally {
+      if (this.get_(MIGRATION_LEASE_KEY_) === lease) {
+        this.remove_(MIGRATION_LEASE_KEY_);
+      }
+    }
+  }
+
+  private takeMigrationLease_(): string | null {
+    const held = this.get_(MIGRATION_LEASE_KEY_);
+    const expiry = Number(held?.split('|')[1]);
+
+    if (held !== null && Number.isFinite(expiry) && expiry > this.now_() && expiry <= this.now_() + MIGRATION_LEASE_MS_) {
+      return null;
+    }
+    const lease = `${Math.random().toString(36).slice(2)}|${this.now_() + MIGRATION_LEASE_MS_}`;
+
+    // Storage too full for the lease: the move would not fit either, but it is still safe to try alone
+    if (!this.set_(MIGRATION_LEASE_KEY_, lease)) {
+      return held === null ? '' : null;
+    }
+
+    return this.get_(MIGRATION_LEASE_KEY_) === lease ? lease : null;
+  }
+
+  private migrateUnderLease_(options: { sessionUserId: string | null }): boolean {
     const pointer = this.get_(ACTIVE_PROFILE_KEY);
     const marker = this.pendingMigrationOwner();
 

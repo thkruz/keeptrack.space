@@ -918,6 +918,38 @@ describe('v13 migration', () => {
     expect(store.readValue(THEME, 'u1')).toBe('dark');
   });
 
+  it('two tabs opened at once: the tab that finds the other tab moving skips the move and adopts nothing; the move runs once', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(THEME, 'dark');
+    storage.data.set(SEARCHES, '[{"name":"acct"}]');
+    storage.data.set(ANON, '[{"name":"guest"}]');
+    storage.data.set('v2-keepTrack-migrationLease', 'other|6000');
+    const late = makeStore(storage);
+
+    expect(late.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+    expect(late.isMigrationUnfinished()).toBe(true);
+    expect(storage.data.get(THEME)).toBe('dark');
+    expect(storage.data.get(ANON)).toBe('[{"name":"guest"}]');
+    // The holder finishes (its lease gone), then the second tab's later boot finds nothing left to move
+    storage.data.delete('v2-keepTrack-migrationLease');
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+    expect(storage.data.get(SEARCHES)).toBe('[{"name":"guest"}]');
+    expect(makeStore(storage).readValue(SEARCHES, 'u1')).toBe('[{"name":"acct"}]');
+    expect(storage.data.has('v2-keepTrack-migrationLease')).toBe(false);
+  });
+
+  it('a lease left by a tab that closed mid-move expires, and the next boot finishes the move', () => {
+    const storage = new FakeStorage();
+
+    storage.data.set(THEME, 'dark');
+    storage.data.set('v2-keepTrack-migrationLease', 'gone|900');
+
+    expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+    expect(makeStore(storage).readValue(THEME, 'u1')).toBe('dark');
+  });
+
   it('does nothing when a pointer already exists', () => {
     const storage = new FakeStorage();
     const store = makeStore(storage);
@@ -989,6 +1021,8 @@ describe('v13 migration', () => {
       }
       storage.setItem = set;
       storage.removeItem = del;
+      // A crash leaves its lease behind; the rerun is a later boot, after the lease has expired
+      storage.data.delete('v2-keepTrack-migrationLease');
       makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
       expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
     }
@@ -1030,6 +1064,7 @@ describe('v13 migration', () => {
       makeStore(storage).migrateFromV13({ sessionUserId: null });
       storage.setItem = set;
       storage.removeItem = del;
+      storage.data.delete('v2-keepTrack-migrationLease');
       makeStore(storage).migrateFromV13({ sessionUserId: null });
       expect([...storage.data.entries()].sort(), `crash after write ${crashAt}`).toEqual(JSON.parse(expected));
     }
@@ -1106,7 +1141,8 @@ describe('v13 migration', () => {
       const storage = build();
       const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
 
-      storage.quotaBytes = size + 300;
+      // room for one value at a time plus the move's lease
+      storage.quotaBytes = size + 340;
       const store = makeStore(storage);
 
       expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(true);

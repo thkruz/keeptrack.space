@@ -113,6 +113,12 @@ export class PersistenceManager {
   /** The account signed in when this tab started: the owner of v13 flat data that no marker names yet. */
   /** Whether the paused-move notice was shown in this page load. */
   private migrationPausedShown_ = false;
+  /**
+   * The keys whose value changed in this tab when another tab moved the device to an account, kept until this tab's own
+   * pull of that account reports them. Which tab commits a sign-in first is a race; each tab still reports what changed
+   * on its own screen, and the session decides which tab tells the user.
+   */
+  private followedSwitch_: { profile: string; keys: StorageKey[] } | null = null;
   private readonly bootSessionUserId_: string | null;
 
   private accountProvider_: AccountSyncProvider | null = null;
@@ -670,13 +676,19 @@ export class PersistenceManager {
 
   private onProfileChange_(change: ProfileChange): void {
     switch (change.kind) {
-      case 'pointer':
+      case 'pointer': {
         if (this.accountProvider_ && this.accountId_ === change.previous) {
           // Another tab moved the device off this account: stop uploading for it; its unsent entries stay in its namespace
           this.detachAccountSyncProvider({ flushPending: false }).catch(() => undefined);
         }
-        this.applyLive_(ACCOUNT_STORAGE_KEYS, true);
+        const effective: StorageKey[] = [];
+
+        this.applyLive_(ACCOUNT_STORAGE_KEYS, true, effective);
+        const applied = this.store_.getAppliedProfile();
+
+        this.followedSwitch_ = applied === GUEST_PROFILE ? null : { profile: applied, keys: effective };
         break;
+      }
       case 'cleared':
         this.hydrate_();
         this.applyLive_(ACCOUNT_STORAGE_KEYS, true);
@@ -796,16 +808,20 @@ export class PersistenceManager {
     }
 
     const changed: StorageKey[] = [];
+    const followed = this.followedSwitch_;
 
+    this.followedSwitch_ = null;
     this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied, changed);
     /*
-     * The device already pointed at this account before this pull, but this tab had not applied it yet: another tab made
-     * the sign-in and this one follows it (its storage event may simply not have arrived). The values are applied the same,
-     * but only the signing-in tab reports them, so the user is told once, where they signed in.
+     * Another tab committed this sign-in first and this tab already followed it: what changed on this screen then is what
+     * this pull reports. Every tab reports its own changes; the session shows the notice only in the tab the user signed
+     * in from.
      */
-    const followsOtherTab = pointer === accountId && !wasApplied;
+    if (wasApplied && followed?.profile === accountId) {
+      changed.unshift(...followed.keys.filter((key) => !changed.includes(key)));
+    }
 
-    return { changed: followsOtherTab ? [] : changed, toPush };
+    return { changed, toPush };
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */

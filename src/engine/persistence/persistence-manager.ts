@@ -782,8 +782,14 @@ export class PersistenceManager {
     const changed: StorageKey[] = [];
 
     this.applyLive_(ACCOUNT_STORAGE_KEYS, !wasApplied, changed);
+    /*
+     * The device already pointed at this account before this pull, but this tab had not applied it yet: another tab made
+     * the sign-in and this one follows it (its storage event may simply not have arrived). The values are applied the same,
+     * but only the signing-in tab reports them, so the user is told once, where they signed in.
+     */
+    const followsOtherTab = pointer === accountId && !wasApplied;
 
-    return { changed, toPush };
+    return { changed: followsOtherTab ? [] : changed, toPush };
   }
 
   /** The entries of a new account profile, from the pull, the account's unsent edits and the guest profile (read only). */

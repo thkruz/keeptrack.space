@@ -104,7 +104,12 @@ export const readStoredSessionUserId = (storage: StorageLike | null, session: St
   const local = userIdOf_(localRaw);
 
   if (local !== null) {
-    return isSignOutNewerThanSession_([safeGet_(storage, EXPLICIT_LOGOUT_KEY_), safeGet_(session, EXPLICIT_LOGOUT_KEY_)], localRaw) ? null : local;
+    /*
+     * Only the shared flag counts against the shared session. This tab's flag copy in sessionStorage is never cleared by a
+     * sign-in in another tab, so it may predate a later session; every v14 session write removes the shared flag, and
+     * v13.17.0 never removed it, so a shared flag beside a newer-issued copy still marks the sign-out.
+     */
+    return isSignOutNewerThanSession_([safeGet_(storage, EXPLICIT_LOGOUT_KEY_)], localRaw) ? null : local;
   }
   const tabCopy = userIdOf_(safeGet_(session, SESSION_TOKEN_KEY_));
 

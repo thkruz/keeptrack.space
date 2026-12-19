@@ -114,6 +114,8 @@ export class PersistenceManager {
   private attachGeneration_ = 0;
   /** Account this tab uploads for (holds its sync lock), or null. */
   private leaderFor_: string | null = null;
+  /** Values the last merge must upload that are not dirty (the server lost an acknowledged value). */
+  private pendingMerged_: { accountId: string; entries: Map<StorageKey, AccountKvEntry> } | null = null;
   private leaderToken_: object | null = null;
   private releaseLeader_: (() => void) | null = null;
   /** The push in flight, if any; pushes never overlap. */
@@ -872,15 +874,37 @@ export class PersistenceManager {
   }
 
   private async pushMerged_(provider: AccountSyncProvider, accountId: string, toPush: Map<StorageKey, AccountKvEntry>): Promise<void> {
+    // Acknowledged values the server no longer has are not dirty: keep them until this tab uploads (leadership may come later)
+    this.pendingMerged_ = toPush.size > 0 ? { accountId, entries: toPush } : null;
     if (this.leaderFor_ !== accountId) {
       return;
     }
     try {
-      await this.pushBatch_(provider, accountId, this.collectDirty_(accountId, toPush));
+      await this.pushBatch_(provider, accountId, this.collectDirty_(accountId, this.takePendingMerged_(accountId)));
     } catch (e) {
+      this.restorePendingMerged_(accountId, toPush);
       // The pulled values are applied; the push retries on its own
       errorManagerInstance.debug(`Failed to push merged account settings: ${e}`);
       this.scheduleAccountRetry_();
+    }
+  }
+
+  /** The merge's uploads still owed to `accountId` (removed: the caller sends them). */
+  private takePendingMerged_(accountId: string): Map<StorageKey, AccountKvEntry> | undefined {
+    const pending = this.pendingMerged_;
+
+    if (pending?.accountId !== accountId) {
+      return undefined;
+    }
+    this.pendingMerged_ = null;
+
+    return pending.entries;
+  }
+
+  /** Put back merge uploads whose push failed, so the retry sends them (unless a newer merge replaced them). */
+  private restorePendingMerged_(accountId: string, entries: Map<StorageKey, AccountKvEntry> | undefined): void {
+    if (entries && entries.size > 0 && !this.pendingMerged_ && this.accountId_ === accountId) {
+      this.pendingMerged_ = { accountId, entries };
     }
   }
 
@@ -951,9 +975,12 @@ export class PersistenceManager {
         return;
       }
     }
+    const extra = this.takePendingMerged_(accountId);
+
     try {
-      await this.pushBatch_(provider, accountId, this.collectDirty_(accountId));
+      await this.pushBatch_(provider, accountId, this.collectDirty_(accountId, extra));
     } catch (e) {
+      this.restorePendingMerged_(accountId, extra);
       errorManagerInstance.debug(`Failed to push account settings batch: ${e}`);
       this.scheduleAccountRetry_();
     }

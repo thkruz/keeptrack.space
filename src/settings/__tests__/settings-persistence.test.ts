@@ -120,6 +120,31 @@ describe('SettingsManager persistence', () => {
       expect(settings.isDrawSun).toBe(false);
     });
 
+    it('loads a v13 profile that stores every key, defaults included, and keeps saving changes', () => {
+      localStorage.clear();
+      PersistenceManager.resetInstance();
+      const persistence = PersistenceManager.getInstance();
+      const settings = new SettingsManager();
+
+      // v13 wrote every persisted key on each save; mirror that with the current values, then flip two of them
+      for (const entry of PERSISTED_SETTINGS_TABLE) {
+        const raw = entry.serialize(settings);
+
+        if (raw !== null) {
+          persistence.saveItem(entry.key, raw);
+        }
+      }
+      persistence.saveItem(StorageKey.SETTINGS_DRAW_ORBITS, String(!settings.isDrawOrbits));
+      persistence.saveItem(StorageKey.SETTINGS_DRAW_SUN, String(!settings.isDrawSun));
+      const expectedOrbits = !settings.isDrawOrbits;
+      const expectedSun = !settings.isDrawSun;
+
+      settings.loadPersistedSettings();
+
+      expect(settings.isDrawOrbits).toBe(expectedOrbits);
+      expect(settings.isDrawSun).toBe(expectedSun);
+    });
+
     it('skips keys the URL explicitly overrode this session', () => {
       const settings = new SettingsManager();
 

@@ -686,6 +686,10 @@ export class PersistenceManager {
       }
       toPush = this.mergeIntoProfile_(accountId, remote);
     } else {
+      if (this.store_.readMeta(accountId)?.pruneDefaults) {
+        // A v13 profile left before its first sync: its stored defaults are still not choices, so they never seed or upload
+        this.store_.pruneDefaultEntries(accountId, getRecordedAccountKeyDefaults());
+      }
       // Only edits the server does not have may survive from an earlier session of this account
       this.store_.compact(accountId);
       const entries = this.buildProfileEntries_(accountId, remote);

@@ -594,6 +594,33 @@ describe('uploads', () => {
 
       expect(JSON.parse(server.kv.get(StorageKey.SHORTCUT_OVERRIDES)?.v ?? 'null')).toEqual({ x: { key: 'k', ctrl: false, shift: false, alt: false } });
     });
+
+    it('a guest choice older than the null value still seeds: a device holding the null value does not delete it again', async () => {
+      const server = new FakeServer();
+      const guestDevice = tab(new FakeStorage());
+
+      guestDevice.saveItem(WATCH, '["1"]');
+      tick(60_000);
+      server.kv.set(WATCH, { v: '["9"]', t: clock - 1000 });
+      const other = tab(new FakeStorage());
+
+      await other.attachAccountSyncProvider(server.provider('other'), { accountId: A });
+      tick();
+      other.removeItem(WATCH);
+      await settle(3000);
+      expect(server.kv.get(WATCH)?.v ?? null).toBeNull();
+      tick();
+      await guestDevice.attachAccountSyncProvider(server.provider('guest'), { accountId: A });
+      await settle(3000);
+      expect(server.kv.get(WATCH)?.v).toBe('["1"]');
+      tick();
+      await other.syncAccountNow();
+      await settle(3000);
+
+      expect(server.kv.get(WATCH)?.v).toBe('["1"]');
+      expect(guestDevice.getItem(WATCH)).toBe('["1"]');
+      expect(other.getItem(WATCH)).toBe('["1"]');
+    });
   });
 
   describe('a device that stayed open uploads a map or list after another device changed it', () => {
@@ -690,6 +717,50 @@ describe('uploads', () => {
 
       expect(JSON.parse(server.kv.get(COLORS)?.v ?? 'null')).toEqual({ s: { row0: [0.3, 0.3, 0.3, 1], row1: [0.2, 0.2, 0.2, 1] } });
     });
+
+    for (const take of ['another account signs in on this device', 'the session is detached'] as const) {
+      it(`${take} during the live apply between the download and the upload: the batch is held for its account, not uploaded`, async () => {
+        const server = new FakeServer();
+        const storage = new FakeStorage();
+        const pm = tab(storage);
+
+        await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+        await settle(3000);
+        const pushes = server.pushes.length;
+
+        // Another device added an entry, so the download before the upload changes the list and applies it live
+        tick();
+        server.kv.set(WATCH, { v: '["9"]', t: now() });
+        let armed = true;
+        const takeOver = () => {
+          if (!armed) {
+            return;
+          }
+          armed = false;
+          if (take === 'the session is detached') {
+            pm.detachAccountSyncProvider({ flushPending: false }).catch(() => undefined);
+          } else {
+            // Another tab's sign-in is visible in storage before its event reaches this tab
+            storage.data.set(profileMetaKey(B), JSON.stringify({ v: 1, complete: true, createdAt: 1, lastPullAt: 1 }));
+            storage.data.set(ACTIVE_PROFILE_KEY, B);
+          }
+        };
+
+        EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, takeOver);
+        try {
+          tick();
+          pm.saveItem(WATCH, '["7"]');
+          await settle(3000);
+        } finally {
+          EventBus.getInstance().unregister(EventBusEvent.remoteSettingsApplied, takeOver);
+        }
+
+        expect(armed).toBe(false);
+        expect(server.pushes.length).toBe(pushes);
+        expect(JSON.parse(entryOf(storage, A, WATCH)?.v ?? 'null')).toEqual(expect.arrayContaining(['7']));
+        expect(entryOf(storage, B, WATCH)).toBeNull();
+      });
+    }
 
     it('one download per upload batch, none for a batch of plain settings', async () => {
       const { pm, server } = await signedIn();
@@ -918,6 +989,47 @@ describe('sign-out', () => {
     expect(pm.getItem(THEME)).toBe('a-edit');
     expect(server.kv.get(THEME)?.v).toBe('a-edit');
   });
+
+  for (const slow of ['download', 'upload'] as const) {
+    it(`a sign-out whose ${slow} outlasts the 3 s flush keeps the list edit hidden in the account and uploads it at the next sign-in`, async () => {
+      const storage = new FakeStorage();
+      const server = new FakeServer();
+      let pm = tab(storage);
+
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+      await settle(3000);
+      tick();
+      server.kv.set(WATCH, { v: '["9"]', t: now() });
+      tick();
+      pm.saveItem(WATCH, '["7"]');
+      if (slow === 'download') {
+        server.pullGate = new Promise((resolve) => setTimeout(resolve, 10_000));
+      } else {
+        // The download answers in 2 s, the upload never does (the page closes)
+        server.pullGate = new Promise((resolve) => setTimeout(resolve, 2000));
+        server.pushGate = new Promise(() => undefined);
+      }
+      const end = pm.endAccountSession({ flushPending: true, flushTimeoutMs: 3000 });
+
+      await settle(3000);
+      await end;
+      expect(pm.hasAccountSyncProvider()).toBe(false);
+      expect(pm.getItem(WATCH)).toBeNull();
+      await settle(10_000);
+      expect(server.kv.get(WATCH)?.v).toBe('["9"]');
+      expect(JSON.parse(entryOf(storage, A, WATCH)?.v ?? 'null')).toEqual(expect.arrayContaining(['7']));
+
+      // The next page load signs in again
+      server.pullGate = null;
+      server.pushGate = null;
+      pm = tab(storage);
+      await pm.attachAccountSyncProvider(server.provider(), { accountId: A });
+      await settle(3000);
+
+      expect(JSON.parse(server.kv.get(WATCH)?.v ?? 'null')).toEqual(expect.arrayContaining(['7', '9']));
+      expect(JSON.parse(pm.getItem(WATCH) ?? 'null')).toEqual(expect.arrayContaining(['7', '9']));
+    });
+  }
 });
 
 describe('two tabs', () => {

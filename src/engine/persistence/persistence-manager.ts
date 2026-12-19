@@ -892,7 +892,8 @@ export class PersistenceManager {
       } else if (seed && !isAccountKeyDefault(key, seed.v)) {
         entry = { v: seed.v, t: 0 };
       } else if (guestChoice) {
-        entry = { v: guestChoice.v, t: Math.max(guestChoice.t, 1) };
+        // Stamped after a null value the server holds, so a device still holding that null value takes the seed
+        entry = { v: guestChoice.v, t: Math.max(guestChoice.t, (kv?.t ?? 0) + 1, 1) };
       }
       if (entry) {
         entries[key] = entry;
@@ -1054,6 +1055,19 @@ export class PersistenceManager {
     }
   }
 
+  /**
+   * Between a download and its upload: the session that downloaded is still attached, and no other account took the
+   * device meanwhile (another tab's sign-in is visible in storage before its event arrives). Otherwise the batch stays held.
+   */
+  private assertUploadTarget_(provider: AccountSyncProvider, generation: number, accountId: string): void {
+    this.assertCurrent_(provider, generation);
+    const pointer = this.store_.getPointer();
+
+    if (pointer !== accountId && pointer !== GUEST_PROFILE) {
+      throw new Error(SUPERSEDED_MESSAGE_);
+    }
+  }
+
   /** The dirty entries of an account (stamp above acknowledgement), plus `extra`. */
   private collectDirty_(accountId: string, extra?: Map<StorageKey, AccountKvEntry>): Map<StorageKey, AccountKvEntry> {
     const batch = new Map<StorageKey, AccountKvEntry>(extra);
@@ -1184,11 +1198,13 @@ export class PersistenceManager {
         return;
       }
     }
+    const generation = this.attachGeneration_;
     let extra = this.takePendingMerged_(accountId);
 
     try {
       if ([...this.collectDirty_(accountId, extra).keys()].some(isCollectionKey)) {
         extra = await this.mergeLatestBeforeUpload_(provider, accountId, extra);
+        this.assertUploadTarget_(provider, generation, accountId);
       }
       await this.pushBatch_(provider, accountId, this.collectDirty_(accountId, extra));
     } catch (e) {
@@ -1210,7 +1226,15 @@ export class PersistenceManager {
     extra: Map<StorageKey, AccountKvEntry> | undefined
   ): Promise<Map<StorageKey, AccountKvEntry>> {
     const generation = this.attachGeneration_;
-    const remote = await provider.pull();
+    let remote: Map<StorageKey, AccountKvEntry>;
+
+    try {
+      remote = await provider.pull();
+    } catch (e) {
+      // The upload fails here, before any request to write: the user is told as for a failed upload
+      provider.notifyUploadFailed?.(e);
+      throw e;
+    }
 
     this.assertCurrent_(provider, generation);
     const { toPush } = await this.withProfileLock_(() => {

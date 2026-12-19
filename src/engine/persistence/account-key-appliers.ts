@@ -111,7 +111,7 @@ export const ACCOUNT_KEY_TABLE: readonly AccountKeyEntry[] = [
   { key: StorageKey.OBSERVATION_STATIONS, kind: 'content', owner: 'pro', defaultSource: 'pro observation reader: no saved stations (empty list)' },
   { key: StorageKey.SCENARIO_LIBRARY, kind: 'content', owner: 'pro', defaultSource: 'pro scenario library: empty library' },
   { key: StorageKey.ACHIEVEMENT_COUNTERS, kind: 'content', owner: 'pro', defaultSource: 'pro achievements: no counters' },
-  { key: StorageKey.COLOR_SCHEME_OVERRIDES, kind: 'content', owner: 'pro', defaultSource: 'pro color scheme editor: no overrides' },
+  { key: StorageKey.COLOR_SCHEME_OVERRIDES, kind: 'setting', owner: 'pro', defaultSource: 'pro color scheme editor: no overrides' },
   { key: StorageKey.SYMBOLOGY_CONFIG, kind: 'content', owner: 'pro', defaultSource: 'pro symbology: default config' },
   { key: StorageKey.SAVED_LAYOUTS, kind: 'content', owner: 'pro', defaultSource: 'pro layouts: no saved layouts' },
   { key: StorageKey.MULTI_VIEW_SETTINGS, kind: 'setting', owner: 'pro', defaultSource: 'pro multi-view: plugin defaults' },

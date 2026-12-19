@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Worker bloccati; ricaricamento singolo con una cache dei worker nuova per il ripristino automatico."
     },
     "Persistence": {
+      "migrationPaused": "Le impostazioni salvate della versione precedente non sono state spostate del tutto nel nuovo formato di archiviazione perché lo spazio di questo dispositivo è pieno. Restano conservate per il tuo account e verranno spostate al prossimo avvio. Libera spazio del browser, poi ricarica la pagina.",
       "versionMismatch": "Versione non corrispondente: {saved} < {current}",
       "clearingStorage": "Cancellazione dell'archiviazione locale...",
       "subscriberError": "Errore in un sottoscrittore dell'archiviazione:",

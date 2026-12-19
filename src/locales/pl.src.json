@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Workery się zablokowały; jednorazowe przeładowanie ze świeżą pamięcią podręczną workerów w celu samonaprawy."
     },
     "Persistence": {
+      "migrationPaused": "Nie udało się przenieść wszystkich zapisanych ustawień z poprzedniej wersji do nowego formatu, ponieważ pamięć tego urządzenia jest pełna. Zostają zachowane dla Twojego konta i zostaną przeniesione przy następnym uruchomieniu. Zwolnij miejsce w przeglądarce i odśwież stronę.",
       "versionMismatch": "Niezgodność wersji: {saved} < {current}",
       "clearingStorage": "Czyszczenie pamięci lokalnej...",
       "subscriberError": "Błąd w subskrybencie pamięci:",

@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Workers bloqués ; rechargement unique avec un cache de workers neuf pour se rétablir."
     },
     "Persistence": {
+      "migrationPaused": "Vos réglages enregistrés de la version précédente n'ont pas pu être entièrement déplacés vers le nouveau format de stockage, car le stockage de cet appareil est plein. Ils sont conservés pour votre compte et seront déplacés au prochain démarrage. Libérez de l'espace de stockage du navigateur, puis rechargez la page.",
       "versionMismatch": "Incohérence de version : {saved} < {current}",
       "clearingStorage": "Effacement du stockage local...",
       "subscriberError": "Erreur dans un abonné du stockage :",

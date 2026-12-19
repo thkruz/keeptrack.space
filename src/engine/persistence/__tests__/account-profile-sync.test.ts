@@ -755,6 +755,38 @@ describe('the one-time move of v13 storage', () => {
     expect(storage.getItem(profileMetaKey(A))).not.toContain('pruneDefaults');
   });
 
+  it("a move that storage cannot hold stays the account's: another account signing in gets none of it, and a later boot finishes it", async () => {
+    const storage = v13(true);
+    const set = storage.setItem.bind(storage);
+
+    storage.setItem = (key: string, value: string) => {
+      if (key.startsWith('v2-keepTrack-acct:')) {
+        const error = new Error('full');
+
+        error.name = 'QuotaExceededError';
+        throw error;
+      }
+      set(key, value);
+    };
+    const pm = tab(storage);
+
+    storage.setItem = set;
+    expect(pm.getAppliedProfile()).toBe('');
+    storage.removeItem('sb-auth-token');
+    const server = new FakeServer();
+
+    await pm.attachAccountSyncProvider(server.provider(), { accountId: B });
+    expect(pm.getAppliedProfile()).toBe(B);
+    expect(entryOf(storage, B, THEME)).toBeNull();
+    expect(pm.getItem(THEME)).not.toBe('light');
+    expect(server.pushedKeys()).not.toContain(THEME);
+
+    tab(storage);
+    expect(entryOf(storage, A, THEME)).toEqual({ v: 'light', t: 50 });
+    expect(storage.getItem(THEME)).toBeNull();
+    expect(storage.getItem(profileMetaKey(A))).toContain('"complete":false');
+  });
+
   it('treats an explicit logout as signed out', () => {
     const storage = v13(true);
 

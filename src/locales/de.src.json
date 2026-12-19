@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Worker hängen; die Seite wird zur Selbstheilung einmal mit frischem Worker-Cache neu geladen."
     },
     "Persistence": {
+      "migrationPaused": "Ihre gespeicherten Einstellungen aus der vorherigen Version konnten nicht vollständig in das neue Speicherformat übertragen werden, weil der Speicher dieses Geräts voll ist. Sie bleiben für Ihr Konto erhalten und werden beim nächsten Start übertragen. Geben Sie Browserspeicher frei und laden Sie die Seite neu.",
       "versionMismatch": "Versionskonflikt: {saved} < {current}",
       "clearingStorage": "Lokaler Speicher wird geleert...",
       "subscriberError": "Fehler in einem Speicher-Abonnenten:",

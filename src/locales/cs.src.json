@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Workery se zasekly; stránka se jednou znovu načte s čerstvou mezipamětí workerů."
     },
     "Persistence": {
+      "migrationPaused": "Uložená nastavení z předchozí verze se nepodařilo celá přesunout do nového formátu úložiště, protože úložiště tohoto zařízení je plné. Zůstávají uložena pro váš účet a přesunou se při příštím spuštění. Uvolněte místo v prohlížeči a stránku znovu načtěte.",
       "versionMismatch": "Neshoda verzí: {saved} < {current}",
       "clearingStorage": "Mazání místního úložiště...",
       "subscriberError": "Chyba v odběrateli úložiště:",

@@ -1,5 +1,6 @@
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
+import { t7e } from '../locales/keys';
 import { errorManagerInstance } from '../utils/errorManager';
 import { getRecordedAccountKeyDefaults, isAccountKeyDefault as isRecordedDefault } from './account-key-defaults';
 import type { AccountKvEntry, AccountSyncProvider } from './account-sync-provider';
@@ -169,8 +170,8 @@ export class PersistenceManager {
 
     this.store_.migrateFromV13({ sessionUserId: readStoredSessionUserId(this.storage_, session, cookieJar) });
     if (this.store_.didMigrationFallBack()) {
-      // Reported once: the pointer is written, so the migration does not run again
-      errorManagerInstance.log('Stored settings stay in the old layout (storage is full); the account values return with the next sync.');
+      // The data stays its account's and the move runs again at the next boot; the user is told when that account attaches
+      errorManagerInstance.debug('v13 storage move paused: storage is full');
     }
     this.hydrate_();
     this.store_.onChange((change) => this.onProfileChange_(change));
@@ -690,6 +691,11 @@ export class PersistenceManager {
     let toPush = new Map<StorageKey, AccountKvEntry>();
     const wasApplied = this.store_.getAppliedProfile() === accountId;
 
+    if (this.store_.pendingMigrationOwner() === accountId && !this.store_.migrateFromV13({ sessionUserId: accountId })) {
+      // Its v13 data could not all move yet: building a profile beside it would not fit either, and nothing is lost by waiting
+      errorManagerInstance.warn(t7e('errorMsgs.Persistence.migrationPaused'));
+      throw new Error('Account profile could not be stored');
+    }
     if (this.store_.readMeta(accountId)?.complete) {
       if (!wasApplied && !this.store_.switchTo(accountId)) {
         throw new Error('Account profile could not be applied');
@@ -706,7 +712,8 @@ export class PersistenceManager {
       }
       // Only edits the server does not have may survive from an earlier session of this account
       this.store_.compact(accountId);
-      const entries = this.buildProfileEntries_(accountId, remote);
+      // Flat values that an unfinished v13 move still owns belong to the account that stored them, never to this one
+      const entries = this.buildProfileEntries_(accountId, remote, !this.store_.isMigrationUnfinished());
 
       // Storage full: the account's own values still go in; guest choices stay with the guest instead of seeding the account
       if (

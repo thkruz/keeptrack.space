@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Workers stalled; reloading once with a fresh worker cache to self-heal."
     },
     "Persistence": {
+      "migrationPaused": "Your saved settings from the previous version could not all move to the new storage layout because this device's storage is full. They are kept for your account and moved at the next start. Free some browser storage, then reload.",
       "versionMismatch": "Version mismatch: {saved} < {current}",
       "clearingStorage": "Clearing local storage...",
       "subscriberError": "Error in storage subscriber:",

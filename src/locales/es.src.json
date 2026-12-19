@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Workers bloqueados; se recargará una vez con una caché de workers nueva para recuperarse."
     },
     "Persistence": {
+      "migrationPaused": "Sus ajustes guardados de la versión anterior no se pudieron mover por completo al nuevo formato de almacenamiento porque el almacenamiento de este dispositivo está lleno. Se conservan para su cuenta y se moverán en el próximo inicio. Libere espacio del navegador y vuelva a cargar la página.",
       "versionMismatch": "Discrepancia de versión: {saved} < {current}",
       "clearingStorage": "Borrando el almacenamiento local...",
       "subscriberError": "Error en un suscriptor del almacenamiento:",

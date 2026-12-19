@@ -1012,7 +1012,7 @@ describe('v13 migration', () => {
     const originals = { [WATCH]: `["${'w'.repeat(400)}"]`, [THEME]: 'dark' };
     const accountKeysIn = (storage: FakeStorage): string[] => [...storage.data.keys()].filter((k) => k.startsWith('v2-keepTrack-acct:'));
 
-    it('a quota error at any write leaves a whole state, never reruns, and loses no value', () => {
+    it("a quota error at any write loses no value, keeps the data the account's, and a rerun finishes the move", () => {
       let writes = 0;
 
       {
@@ -1046,41 +1046,64 @@ describe('v13 migration', () => {
         const label = `quota error at write ${failAt}`;
         const pointer = storage.data.get(ACTIVE_PROFILE_KEY);
 
-        expect(pointer === 'u1' || pointer === '', label).toBe(true);
-        const before = JSON.stringify([...storage.data.entries()].sort());
-
-        expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' }), label).toBe(false);
-        expect(JSON.stringify([...storage.data.entries()].sort()), label).toBe(before);
-        const profile = pointer ?? '';
-
+        // Either finished, or paused with the marker naming the account (a failed marker write leaves the v13 data untouched)
+        expect(pointer === 'u1' || pointer === undefined, label).toBe(true);
+        expect(pointer === 'u1' || store.pendingMigrationOwner() === 'u1' || storage.data.get(WATCH) === originals[WATCH], label).toBe(true);
         for (const [key, value] of Object.entries(originals)) {
-          expect(store.readValue(key as StorageKey, profile), `${label}: ${key}`).toBe(value);
+          expect(store.readValue(key as StorageKey, 'u1') ?? storage.data.get(key), `${label}: ${key}`).toBe(value);
         }
-        if (pointer === '') {
-          // Not migrated: the flat keys are the guest's, nothing is left in an account namespace
-          expect(accountKeysIn(storage), label).toEqual([]);
-          expect(store.readValue(SEARCHES, GUEST_PROFILE), label).toContain('anon');
+        makeStore(storage).migrateFromV13({ sessionUserId: 'u1' });
+        const after = makeStore(storage);
+
+        expect(storage.data.get(ACTIVE_PROFILE_KEY), label).toBe('u1');
+        for (const [key, value] of Object.entries(originals)) {
+          expect(after.readValue(key as StorageKey, 'u1'), `${label}: ${key}`).toBe(value);
+          expect(storage.data.has(key), `${label}: flat ${key}`).toBe(false);
         }
+        expect(after.readValue(SEARCHES, GUEST_PROFILE), label).toBe('["anon"]');
       }
     });
 
-    it('when the account copy cannot fit, the device runs on the unmigrated data as the guest and the account can still be created', () => {
+    it('with room for one value at a time, the move frees each flat copy first and finishes into the account', () => {
       const storage = build();
       const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
 
       storage.quotaBytes = size + 300;
       const store = makeStore(storage);
 
-      const finished = store.migrateFromV13({ sessionUserId: 'u1' });
+      expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(true);
+      expect(storage.data.get(ACTIVE_PROFILE_KEY)).toBe('u1');
+      expect(store.readValue(WATCH, 'u1')).toBe(originals[WATCH]);
+      expect(store.readValue(THEME, 'u1')).toBe('dark');
+      expect(store.readValue(WATCH, GUEST_PROFILE)).toBeNull();
+      expect(store.readValue(SEARCHES, GUEST_PROFILE)).toBe('["anon"]');
+    });
 
-      expect(finished).toBe(true);
+    it("when even one value does not fit, the data stays the account's, never the guest's, and a later boot moves it", () => {
+      const storage = build();
+      const size = [...storage.data.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+
+      storage.quotaBytes = size + 40;
+      const store = makeStore(storage);
+
+      expect(store.migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
+      expect(store.didMigrationFallBack()).toBe(true);
+      expect(storage.data.has(ACTIVE_PROFILE_KEY)).toBe(false);
+      expect(store.pendingMigrationOwner()).toBe('u1');
+      expect(storage.data.get(WATCH)).toBe(originals[WATCH]);
+
+      // Signed out at the next boot, with room again: the data still goes to its account, as a leftover for its next sign-in
+      storage.quotaBytes = Number.POSITIVE_INFINITY;
+      const later = makeStore(storage);
+
+      expect(later.migrateFromV13({ sessionUserId: null })).toBe(true);
       expect(storage.data.get(ACTIVE_PROFILE_KEY)).toBe('');
-      expect(accountKeysIn(storage)).toEqual([]);
-      expect(store.readValue(WATCH, GUEST_PROFILE)).toBe(originals[WATCH]);
-      expect(store.readValue(THEME, GUEST_PROFILE)).toBe('dark');
-      expect(makeStore(storage).migrateFromV13({ sessionUserId: 'u1' })).toBe(false);
-      // The first sync stores the account's values (small here) next to the guest data
-      expect(store.createProfile('u1', { [THEME]: { v: 'light', t: 5, ack: 5 } })).toBe(true);
+      expect(later.readValue(WATCH, 'u1')).toBe(originals[WATCH]);
+      expect(later.readMeta('u1')?.complete).toBe(false);
+      expect(later.readValue(WATCH, GUEST_PROFILE)).toBeNull();
+      expect(later.readValue(THEME, GUEST_PROFILE)).toBeNull();
+      expect(later.readValue(SEARCHES, GUEST_PROFILE)).toBe('["anon"]');
+      expect(later.pendingMigrationOwner()).toBeNull();
     });
   });
 

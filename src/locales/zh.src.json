@@ -162,6 +162,7 @@
       "selfHealReload": "[KeepTrack] Worker 停滞；将使用全新的 worker 缓存重新加载一次以自动修复。"
     },
     "Persistence": {
+      "migrationPaused": "由于此设备的存储空间已满，上一版本保存的设置未能全部迁移到新的存储格式。这些设置会为您的账户保留，并在下次启动时迁移。请释放一些浏览器存储空间，然后重新加载。",
       "versionMismatch": "版本不匹配：{saved} < {current}",
       "clearingStorage": "正在清除本地存储...",
       "subscriberError": "存储订阅者出错：",

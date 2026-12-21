@@ -237,7 +237,15 @@ export class EventBus {
       return;
     }
     this.reportedListeners_.add(listener);
-    errorManagerInstance.error(e instanceof Error ? e : new Error(String(e)), `EventBus.emit(${event})`);
+    // Startup errors may have no stack. Attribute the slot without logging callback data.
+    let location = `EventBus.emit(${event})`;
+
+    if (event === EventBusEvent.onCruncherReady) {
+      const index = this.events[event]?.findIndex((entry) => entry === listener) ?? -1;
+
+      location += ` [${this.currentOwner_ ? 'plugin' : 'host'} listener ${index < 0 ? 'removed' : index + 1}]`;
+    }
+    errorManagerInstance.error(e instanceof Error ? e : new Error(String(e)), location);
   }
 
   async emitAsync<T extends EventBusEvent>(event: T, ...args: EngineEventMap[T]): Promise<void> {

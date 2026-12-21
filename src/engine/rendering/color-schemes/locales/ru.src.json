@@ -1,8 +1,5 @@
 {
   "colorSchemes": {
-    "CelestrakColorScheme": {
-      "label": "Celestrak"
-    },
     "ConfidenceColorScheme": {
       "label": "Достоверность"
     },

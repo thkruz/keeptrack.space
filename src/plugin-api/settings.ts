@@ -107,7 +107,6 @@ export interface SettingsView {
   readonly cloudMaxOpacity: number;
   /** Read by plugins. */
   readonly colorSchemeInstances: DeepReadonly<{
-    CelestrakColorScheme: { enabled: boolean };
     ObjectTypeColorScheme: { enabled: boolean };
     CountryColorScheme: { enabled: boolean };
     RcsColorScheme: { enabled: boolean };

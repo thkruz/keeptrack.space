@@ -1077,7 +1077,7 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'ObjectComparisonPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/object-comparison/object-comparison') : undefined,
     proClassName: 'ObjectComparisonPlugin',
-    defaultConfig: { enabled: true, order: 96 },
+    defaultConfig: { enabled: false, order: 96 },
   },
   {
     configKey: 'SiteAccessSearchPlugin',

@@ -254,7 +254,7 @@ const nearestBoat = (boats: readonly { lat: number; lon: number }[], targetLat: 
 };
 
 /** Great-circle distance (km) between two lat/lon points on a spherical Earth. */
-const greatCircleKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+export const greatCircleKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
   const dLat = (lat2 - lat1) * DEG2RAD;
   const dLon = (lon2 - lon1) * DEG2RAD;
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * DEG2RAD) * Math.cos(lat2 * DEG2RAD) * Math.sin(dLon / 2) ** 2;

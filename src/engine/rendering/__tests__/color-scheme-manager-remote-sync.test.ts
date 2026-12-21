@@ -60,10 +60,10 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     csm.isReady = true;
     const setScheme = vi.spyOn(csm, 'setColorScheme').mockImplementation(() => undefined);
 
-    await mergeAccountValues({ [StorageKey.LEGEND_HIDDEN_FLAGS]: JSON.stringify(['debris']) });
+    await mergeAccountValues({ [StorageKey.LEGEND_HIDDEN_FLAGS]: JSON.stringify(['celestrakDefaultDebris']) });
 
-    expect(csm.isLegendFlagHidden('debris')).toBe(true);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(false);
+    expect(csm.isLegendFlagHidden('celestrakDefaultDebris')).toBe(true);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(false);
     expect(setScheme).toHaveBeenCalledWith(csm.currentColorScheme, true);
   });
 

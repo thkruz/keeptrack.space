@@ -98,7 +98,6 @@ const SOT_UNKNOWN = 0;
 const SOT_PAYLOAD = 1;
 const SOT_ROCKET_BODY = 2;
 const SOT_DEBRIS = 3;
-const SOT_SPECIAL = 4;
 const SOT_INTERGOVERNMENTAL_ORGANIZATION = 10;
 const SOT_SUBORBITAL_PAYLOAD_OPERATOR = 11;
 const SOT_PAYLOAD_OWNER = 12;
@@ -602,169 +601,12 @@ function objectTypePrologue_(cd: Float32Array, pd: Int8Array, i: number, flags: 
 
   return false;
 }
-
 /**
- * Layer visibility check for the ObjectType scheme. Returns true if the object's layer flag
- * is off in a hide context (not in view / planetarium / observer without vmag), meaning the
- * caller should write deselected and return.
- */
-function objectTypeLayerHidden_(type: number, noInView: boolean, isObserver: boolean, noVmag: boolean): boolean {
-  const hideCtx = noInView || settings.cameraType === CAM_PLANETARIUM || (isObserver && noVmag);
-
-  if (!hideCtx) {
-    return false;
-  }
-
-  if (type === SOT_PAYLOAD) {
-    return objectTypeFlags.payload === false;
-  }
-  if (type === SOT_ROCKET_BODY) {
-    return objectTypeFlags.rocketBody === false;
-  }
-  if (type === SOT_DEBRIS) {
-    return objectTypeFlags.debris === false;
-  }
-  if (type === SOT_SPECIAL || type === SOT_UNKNOWN || type === SOT_NOTIONAL) {
-    return objectTypeFlags.pink === false;
-  }
-
-  return false;
-}
-
-/** Picks the final type-based color for the ObjectType scheme. */
-function objectTypeFinalColor_(country: number, type: number): number[] {
-  if (country === CountryCode.ANALSAT) {
-    return colorTheme.analyst ?? [0, 0, 1, 1];
-  }
-  if (type === SOT_PAYLOAD) {
-    return colorTheme.payload ?? [0, 1, 0, 1];
-  }
-  if (type === SOT_ROCKET_BODY) {
-    return colorTheme.rocketBody ?? [1, 0, 0, 1];
-  }
-  if (type === SOT_DEBRIS) {
-    return colorTheme.debris ?? [0.5, 0.5, 0.5, 1];
-  }
-  if (type === SOT_SPECIAL || type === SOT_UNKNOWN) {
-    return colorTheme.pink ?? [1, 0, 1, 1];
-  }
-  if (type === SOT_NOTIONAL) {
-    return colorTheme.notional ?? [0.5, 0.5, 0, 1];
-  }
-
-  return colorTheme.unknown ?? [1, 1, 1, 1];
-}
-
-/** Colors objects by their space object type (payload, debris, rocket body, etc.). */
-function objectTypeScheme(cd: Float32Array, pd: Int8Array, i: number): void {
-  if (!catalogData) {
-    return;
-  }
-
-  const flags = catalogData.objFlags[i];
-  const type = catalogData.type[i];
-
-  if (objectTypePrologue_(cd, pd, i, flags, type, { flagKey: 'sensor', themeKey: 'sensor', fallback: [0, 0, 1, 1] })) {
-    return;
-  }
-
-  const inView = inViewData ? inViewData[i] === 1 : false;
-  const noInView = !inViewData || inViewData[i] === 0;
-  const vmag = catalogData.vmag[i];
-  const isObserver = settings.isSensorManagerLoaded && settings.sensorType === SOT_OBSERVER;
-  const noVmag = isNaN(vmag);
-
-  if (objectTypeLayerHidden_(type, noInView, isObserver, noVmag)) {
-    writeDeselected(cd, pd, i);
-
-    return;
-  }
-
-  if (inView && objectTypeFlags.inFOV === false && settings.cameraType !== CAM_PLANETARIUM) {
-    writeDeselected(cd, pd, i);
-
-    return;
-  }
-
-  if (inView && settings.cameraType !== CAM_PLANETARIUM && !(isObserver && noVmag)) {
-    writeColorArr(cd, pd, i, colorTheme.inFOV ?? [0, 0, 1, 1], PICKABLE_YES);
-
-    return;
-  }
-
-  writeColorArr(cd, pd, i, objectTypeFinalColor_(catalogData.country[i], type), PICKABLE_YES);
-}
-
-/** Colors objects by type, hiding those not in the active group. */
-function objectTypeGroupScheme(cd: Float32Array, pd: Int8Array, i: number): void {
-  if (!catalogData) {
-    return;
-  }
-
-  if (groupIdSet && !groupIdSet.has(i)) {
-    // Not in group — check star/marker
-    const flags = catalogData.objFlags[i];
-
-    if (flags & ObjFlags.IS_MARKER) {
-      writeColor(cd, pd, i, 1, 0, 0, 1, PICKABLE_NO);
-
-      return;
-    }
-    if (flags & ObjFlags.IS_STAR) {
-      starColor(cd, pd, i);
-
-      return;
-    }
-    writeOutOfGroup(cd, pd, i, objectTypeScheme);
-
-    return;
-  }
-
-  const flags = catalogData.objFlags[i];
-  const type = catalogData.type[i];
-
-  if (flags & ObjFlags.IS_MISSILE) {
-    missileColor(cd, pd, i);
-
-    return;
-  }
-
-  let c: number[];
-
-  switch (type) {
-    case SOT_PAYLOAD:
-      c = colorTheme.payload ?? [0, 1, 0, 1];
-      break;
-    case SOT_ROCKET_BODY:
-      c = colorTheme.rocketBody ?? [1, 0, 0, 1];
-      break;
-    case SOT_DEBRIS:
-      c = colorTheme.debris ?? [0.5, 0.5, 0.5, 1];
-      break;
-    case SOT_SPECIAL:
-      c = colorTheme.payload ?? [0, 1, 0, 1];
-      break;
-    case SOT_UNKNOWN:
-      c = colorTheme.debris ?? [0.5, 0.5, 0.5, 1];
-      break;
-    default:
-      c = colorTheme.payload ?? [0, 1, 0, 1];
-      break;
-  }
-
-  if (inViewData && inViewData[i] === 1) {
-    c = colorTheme.inFOV ?? [0, 0, 1, 1];
-  }
-
-  writeColorArr(cd, pd, i, c, PICKABLE_YES);
-}
-
-/**
- * Layer visibility check for the CelesTrak scheme. Returns true if the object's layer flag is off
+ * Layer visibility check for the Object Type scheme. Returns true if the object's layer flag is off
  * in a hide context (not in view / planetarium / observer without vmag), meaning the caller should
  * write deselected and return.
  */
-function celestrakLayerHidden_(type: number, isActive: boolean, shouldHide: boolean): boolean {
+function objectTypeLayerHidden_(type: number, isActive: boolean, shouldHide: boolean): boolean {
   if (!shouldHide) {
     return false;
   }
@@ -789,7 +631,7 @@ function celestrakLayerHidden_(type: number, isActive: boolean, shouldHide: bool
 }
 
 /** Picks the final CelesTrak status/type-based color and writes it. */
-function celestrakFinalColor_(cd: Float32Array, pd: Int8Array, i: number, type: number, isActive: boolean): void {
+function objectTypeFinalColor_(cd: Float32Array, pd: Int8Array, i: number, type: number, isActive: boolean): void {
   if (type === SOT_PAYLOAD) {
     if (!isActive) {
       writeColorArr(cd, pd, i, colorTheme.celestrakDefaultInactivePayload ?? [1, 0.5, 0, 1], PICKABLE_YES);
@@ -814,7 +656,7 @@ function celestrakFinalColor_(cd: Float32Array, pd: Int8Array, i: number, type: 
 }
 
 /** Colors objects using the CelesTrak default color scheme with active/inactive payload distinction. */
-function celestrakScheme(cd: Float32Array, pd: Int8Array, i: number): void {
+function objectTypeScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   if (!catalogData) {
     return;
   }
@@ -834,7 +676,7 @@ function celestrakScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   const isActive = status !== PS_NONOPERATIONAL && status !== PS_UNKNOWN;
   const shouldHide = !inView || settings.cameraType === CAM_PLANETARIUM || (isObserver && noVmag);
 
-  if (celestrakLayerHidden_(type, isActive, shouldHide)) {
+  if (objectTypeLayerHidden_(type, isActive, shouldHide)) {
     writeDeselected(cd, pd, i);
 
     return;
@@ -854,7 +696,7 @@ function celestrakScheme(cd: Float32Array, pd: Int8Array, i: number): void {
     return;
   }
 
-  celestrakFinalColor_(cd, pd, i, type, isActive);
+  objectTypeFinalColor_(cd, pd, i, type, isActive);
 }
 
 /** Colors objects by their country of origin. */
@@ -1813,8 +1655,7 @@ function smallSatScheme(cd: Float32Array, pd: Int8Array, i: number): void {
 // ─── Scheme Dispatch ─────────────────────────────────────────────────────────
 
 const SCHEME_MAP: Record<string, { update: SchemeUpdateFn; updateGroup?: SchemeUpdateFn }> = {
-  ObjectTypeColorScheme: { update: objectTypeScheme, updateGroup: objectTypeGroupScheme },
-  CelestrakColorScheme: { update: celestrakScheme },
+  ObjectTypeColorScheme: { update: objectTypeScheme },
   CountryColorScheme: { update: countryScheme, updateGroup: countryGroupScheme },
   VelocityColorScheme: { update: velocityScheme },
   SunlightColorScheme: { update: sunlightScheme },

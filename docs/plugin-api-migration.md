@@ -4,6 +4,10 @@ This guide is for authors of community plugins. KeepTrack v14 ships plugin API 2
 (`PLUGIN_API_VERSION`). The reference for every export is [plugin-api.md](plugin-api.md); this page lists
 what you have to change and in what order.
 
+## Color schemes
+
+Use `ObjectTypeColorScheme` for the default palette. It distinguishes active and inactive payloads. Replace `CelestrakColorScheme` in plugin configuration and scheme lookups. Saved scheme IDs and shared links still load the default palette.
+
 ## Checklist
 
 1. Move every import to `@keeptrack/plugin-api` or one of its subpaths (next section).

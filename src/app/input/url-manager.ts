@@ -66,7 +66,7 @@ export abstract class UrlManager {
   private static readonly MAX_URL_LENGTH_ = 2000;
   private static readonly colorSchemeDefinitions_ = {
     type: 'ObjectTypeColorScheme',
-    celestrak: 'CelestrakColorScheme',
+    celestrak: 'ObjectTypeColorScheme',
     country: 'CountryColorScheme',
     rcs: 'RcsColorScheme',
     mission: 'MissionColorScheme',
@@ -591,7 +591,7 @@ export abstract class UrlManager {
       paramSlices.push(`camDistBuffer=${mainCamera.state.camDistBuffer}`);
     }
 
-    if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'CelestrakColorScheme') {
+    if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'ObjectTypeColorScheme') {
       const shorthandFromDefinition = Object.keys(UrlManager.colorSchemeDefinitions_).find(
         (key) => UrlManager.colorSchemeDefinitions_[key] === ServiceLocator.getColorSchemeManager().currentColorScheme.id
       );

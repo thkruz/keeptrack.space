@@ -55,7 +55,7 @@ describe('UrlManager share-URL helpers', () => {
     const mockScheme = (id: string) => vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ currentColorScheme: { id } } as never);
 
     it('writes nothing for the default state', () => {
-      mockScheme('CelestrakColorScheme');
+      mockScheme('ObjectTypeColorScheme');
       settingsManager.isEnableJscCatalog = true;
       settingsManager.isOrbitCruncherInEcf = false;
       settingsManager.isDisableSensors = false;
@@ -69,7 +69,7 @@ describe('UrlManager share-URL helpers', () => {
     });
 
     it('writes every flag when all are set', () => {
-      mockScheme('CelestrakColorScheme');
+      mockScheme('ObjectTypeColorScheme');
       settingsManager.isEnableJscCatalog = false;
       settingsManager.isOrbitCruncherInEcf = true;
       settingsManager.numberOfEcfOrbitsToDraw = 3;
@@ -85,7 +85,7 @@ describe('UrlManager share-URL helpers', () => {
     });
 
     it('writes the colour shorthand for a non-default scheme and skips ecf when it draws one orbit', () => {
-      const [shorthand, id] = Object.entries(Url.colorSchemeDefinitions_)[0] as [string, string];
+      const [shorthand, id] = Object.entries(Url.colorSchemeDefinitions_).find(([key]) => key === 'country') as [string, string];
 
       mockScheme(id);
       settingsManager.isEnableJscCatalog = true;

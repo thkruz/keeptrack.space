@@ -23,7 +23,6 @@ src/engine/plugins/components/help/help-component.ts::HelpComponent
 src/engine/plugins/components/keyboard/keyboard-component.ts::KeyboardComponent
 src/engine/plugins/plugin-scope.ts::PluginScope
 src/engine/plugins/top-menu-plugin.ts::TopMenuPlugin
-src/engine/rendering/color-schemes/celestrak-color-scheme.ts::CelestrakColorScheme
 src/engine/rendering/color-schemes/color-scheme.ts::ColorScheme
 src/engine/rendering/color-schemes/confidence-color-scheme.ts::ConfidenceColorScheme
 src/engine/rendering/color-schemes/country-color-scheme.ts::CountryColorScheme

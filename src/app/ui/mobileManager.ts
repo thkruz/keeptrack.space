@@ -217,7 +217,7 @@ export class MobileManager {
           MobileManager.applyMobileCoreSettings_();
           MobileManager.disableDesktopPlugins_();
 
-          settingsManager.defaultColorScheme = 'CelestrakColorScheme';
+          settingsManager.defaultColorScheme = 'ObjectTypeColorScheme';
           settingsManager.isDisablePlanets = true;
 
           MobileManager.applyMobileLogoSettings_();

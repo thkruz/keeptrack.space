@@ -46,7 +46,6 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { PersistenceManager, StorageKey } from '../utils/persistence-manager';
-import { CelestrakColorScheme } from './color-schemes/celestrak-color-scheme';
 import { ColorScheme, ColorSchemeColorMap, ColorSchemeParams } from './color-schemes/color-scheme';
 import { ConfidenceColorScheme } from './color-schemes/confidence-color-scheme';
 import { CountryColorScheme } from './color-schemes/country-color-scheme';
@@ -69,7 +68,6 @@ import { WebGLRenderer } from './webgl-renderer';
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
-    CelestrakColorScheme: new CelestrakColorScheme(),
     ObjectTypeColorScheme: new ObjectTypeColorScheme(),
     CountryColorScheme: new CountryColorScheme(),
     RcsColorScheme: new RcsColorScheme(),
@@ -156,7 +154,6 @@ export class ColorSchemeManager {
   /** Scheme IDs the color worker knows how to compute. Plugin schemes not in this set fall back to main-thread. */
   private static readonly WORKER_SUPPORTED_SCHEMES_ = new Set([
     'ObjectTypeColorScheme',
-    'CelestrakColorScheme',
     'CountryColorScheme',
     'VelocityColorScheme',
     'SunlightColorScheme',
@@ -396,7 +393,7 @@ export class ColorSchemeManager {
        */
       if (cachedColorScheme) {
         EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, cachedColorScheme);
-        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme] as ColorScheme;
+        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : cachedColorScheme] as ColorScheme;
       }
       this.currentColorScheme = possibleColorScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
       this.lastColorScheme = this.currentColorScheme;
@@ -706,7 +703,7 @@ export class ColorSchemeManager {
       return;
     }
 
-    const storedScheme = scheme?.raw ? this.colorSchemeInstances[scheme.raw] : null;
+    const storedScheme = scheme?.raw ? this.colorSchemeInstances[scheme.raw === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : scheme.raw] : null;
     const target = scheme ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
 
     if (scheme && !storedScheme && target) {

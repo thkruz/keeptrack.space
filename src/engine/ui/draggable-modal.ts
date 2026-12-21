@@ -27,7 +27,7 @@ export abstract class DraggableModal extends DraggableBox {
 
       return;
     }
-    if (!this.boxEl?.contains(event.target as Node)) {
+    if (!this.isInteractionTarget_(event.target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.getInitialFocusElement_()?.focus();
@@ -51,13 +51,23 @@ export abstract class DraggableModal extends DraggableBox {
   };
   private readonly onResize_ = (): void => this.onViewportResize_();
   private readonly onFocusIn_ = (event: FocusEvent): void => {
-    if (this.ownsInteraction_() && !this.boxEl?.contains(event.target as Node)) {
+    if (this.ownsInteraction_() && !this.isInteractionTarget_(event.target)) {
       this.getInitialFocusElement_()?.focus();
     }
   };
 
+  // The renderer's persistent recovery action must also work above an open dialog.
+  private isInteractionTarget_(target: EventTarget | null): boolean {
+    return target instanceof Node && (!!this.boxEl?.contains(target) || target === document.querySelector('.kt-context-recovery button'));
+  }
+
   private cycleFocus_(event: KeyboardEvent): void {
     const focusable = this.focusableElements_();
+    const recovery = document.querySelector<HTMLButtonElement>('.kt-context-recovery button');
+
+    if (recovery) {
+      focusable.push(recovery);
+    }
     const index = focusable.indexOf(document.activeElement as HTMLElement);
     const next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length;
 

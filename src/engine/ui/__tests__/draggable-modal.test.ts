@@ -42,6 +42,28 @@ describe('DraggableModal keyboard ownership', () => {
     vi.restoreAllMocks();
   });
 
+  it('includes the WebGL recovery action in the modal tab cycle', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const notice = document.createElement('div');
+    const reload = document.createElement('button');
+    const click = vi.fn();
+
+    dialog.open();
+    notice.className = 'kt-context-recovery';
+    reload.addEventListener('click', click);
+    notice.append(reload);
+    document.body.append(notice);
+    try {
+      document.getElementById('qa-dialog-action')!.focus();
+      await user.tab();
+      expect(document.activeElement).toBe(reload);
+      await user.keyboard('{Enter}');
+      expect(click).toHaveBeenCalledOnce();
+    } finally {
+      notice.remove();
+    }
+  });
+
   it('initially focuses Cancel and real Tab stays in confirmation instead of its opener', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const onConfirm = vi.fn();

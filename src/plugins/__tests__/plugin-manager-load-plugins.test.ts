@@ -2,6 +2,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PluginManager } from '@app/plugins/plugins';
+import { isSantaFlight, mountSantaFlightControls } from '@app/plugins/santa-flight/santa-flight';
 import { vi } from 'vitest';
 
 const PM = PluginManager as unknown as {
@@ -69,5 +70,47 @@ describe('PluginManager.loadPlugins', () => {
 
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toContain('manifest broke');
+  });
+});
+
+describe('focused Santa flight', () => {
+  const originalUrl = window.location.href;
+
+  afterEach(() => {
+    window.history.replaceState({}, '', originalUrl);
+    document.documentElement.classList.remove('santa-flight');
+    document.getElementById('santa-flight-controls')?.remove();
+    document.getElementById('santa-tracker-follow')?.remove();
+  });
+
+  it('restricts the roster only for direct flights with Santa available', () => {
+    const config = { SantaTrackerPlugin: { enabled: true }, TopMenu: { enabled: true }, ThemeSwitcher: { enabled: true }, SatInfoBoxCore: { enabled: true } };
+
+    window.history.replaceState({}, '', '/?santa=follow');
+    expect(isSantaFlight(config, true)).toBe(true);
+    expect(isSantaFlight(config, false)).toBe(false);
+    expect(isSantaFlight({ SantaTrackerPlugin: { enabled: false } }, true)).toBe(false);
+    const keys = (flight: boolean) => PM.selectEnabledDescriptors_(config, flight).map((item) => (item as { configKey: string }).configKey);
+
+    expect(keys(true)).toEqual(expect.arrayContaining(['SantaTrackerPlugin', 'ThemeSwitcher', 'SatInfoBoxCore', 'SelectSatManager']));
+    expect(keys(true)).not.toContain('TopMenu');
+    expect(keys(false)).toContain('TopMenu');
+    window.history.replaceState({}, '', '/?santa=1');
+    expect(isSantaFlight(config, true)).toBe(false);
+  });
+
+  it('keeps the translated follow action and provides a way back to the ordinary app', () => {
+    const follow = document.createElement('button');
+    const click = vi.fn();
+
+    follow.id = 'santa-tracker-follow';
+    follow.addEventListener('click', click);
+    document.body.append(follow);
+    mountSantaFlightControls();
+    mountSantaFlightControls();
+    expect(document.querySelectorAll('#santa-flight-controls')).toHaveLength(1);
+    document.querySelector<HTMLButtonElement>('#santa-flight-controls button')!.click();
+    expect(click).toHaveBeenCalledOnce();
+    expect(document.querySelector('#santa-flight-controls a')?.getAttribute('href')).toBe('/');
   });
 });

@@ -93,6 +93,7 @@ export { type SearchResult, SearchResultType } from '@app/app/ui/search-manager'
 export { StringExtractor } from '@app/app/ui/string-extractor';
 /** Browser geolocation helper (use the browser position as the custom sensor). */
 export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
+/** Orbit confidence scores, bands and matching display colors. */
 export { CONFIDENCE_BAND_CSS_COLOR, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';

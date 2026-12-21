@@ -85,6 +85,8 @@ src/engine/core/shortcut-overrides.d.ts
 src/engine/core/time-manager.d.ts
 src/engine/core/user-action-gate.d.ts
 src/engine/data/deep-space-designators.d.ts
+src/engine/data/orbit-confidence.d.ts
+src/engine/data/satellite-confidence.d.ts
 src/engine/data/station-modules.d.ts
 src/engine/events/account-user.d.ts
 src/engine/events/event-bus-events.d.ts

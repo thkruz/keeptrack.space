@@ -3,6 +3,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { vec3 } from 'gl-matrix';
 import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';
+import { GraphicsStartup } from './graphics-startup';
 import { getInjectedFailure, updateTextureStatus } from './texture-load-registry';
 
 /** Retry policy for transient texture-fetch failures. */
@@ -116,7 +117,8 @@ export abstract class GlUtils {
      * "got the bytes, could not decode them" - which is the difference between a network
      * problem, a truncated transfer, and an out-of-memory image.
      */
-    let stage: 'fetch' | 'body' | 'decode' | 'img-fallback' = 'fetch';
+    let imgBitmap: ImageBitmap | undefined;
+    let stage: 'upload' | 'fetch' | 'body' | 'decode' | 'img-fallback' = 'fetch';
 
     try {
       while (attempts < TEXTURE_RETRY_MAX_ATTEMPTS) {
@@ -174,8 +176,6 @@ export abstract class GlUtils {
         }
       }
 
-      let imgBitmap: ImageBitmap;
-
       if (blob) {
         stage = 'decode';
         imgBitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', imageOrientation: 'none' });
@@ -193,6 +193,12 @@ export abstract class GlUtils {
         });
       }
 
+      stage = 'upload';
+      const startup = GraphicsStartup.forContext(gl);
+
+      if (startup) {
+        imgBitmap = await startup.prepare(imgBitmap);
+      }
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -234,6 +240,8 @@ export abstract class GlUtils {
 
       updateTextureStatus(url, { state: 'failed', attempts: Math.max(attempts, 1), lastError: wrapped.message });
       throw wrapped;
+    } finally {
+      imgBitmap?.close?.();
     }
   }
 

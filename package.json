@@ -119,7 +119,7 @@
     "@semantic-release/release-notes-generator": "^14.1.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
-    "@testing-library/dom": "^9.3.4",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.14",
     "@types/agent-base": "^4.2.5",
     "@types/dotenv-webpack": "^7.0.8",

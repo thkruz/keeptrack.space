@@ -82,6 +82,8 @@ export class MobileManager {
     'MostTracked',
     // The tracker hides its own entry outside December.
     'SantaTrackerPlugin',
+    // Added 2026-11-16 (#1468): built for phones first (casual users, 44 px rows, location from the phone).
+    'VisibleTonight',
   ];
 
   private static applyMobileCoreSettings_() {

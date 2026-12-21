@@ -150,7 +150,7 @@ export class Engine {
 
     // Stand down while a plugin runs a multi-frame offscreen capture — the capture
     // drives renderer.update()/render() itself and owns camera, FOV, and time state.
-    if (!this.isPaused && !this.renderer.isCapturing && this.application_.isReady) {
+    if (!this.isPaused && !this.renderer.isCapturing && !this.renderer.isContextLost && this.application_.isReady) {
       this.update_(dt); // Do any per frame calculations
       this.draw_(dt);
     }

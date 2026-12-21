@@ -7,7 +7,7 @@
 
 import { FocusTarget, GetSatType, getActiveTabId, getCatalog, getEl, selectSideMenuTab } from '@keeptrack/plugin-api';
 import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
-import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
+import { Earth, FormatTle, Satellite, SpaceObjectType, TleLine1, TleLine2, ValidationError } from 'ootk';
 import { computePresetElements, OrbitPresetId, rawIntlDesFromTle, sunSyncInclinationDeg, tleToElementFields } from './create-sat-orbits';
 import { parseEccentricityField } from './create-sat-validation';
 
@@ -124,13 +124,13 @@ export function applyOrbitPreset(prefix: string, presetId: OrbitPresetId): void 
 /**
  * Set the inclination field to the sun-synchronous value for the orbit's current
  * mean altitude (derived from mean motion + eccentricity).
- * @returns false if the mean motion is missing/invalid.
+ * @returns false for invalid mean motion or an orbit without a sun-synchronous solution.
  */
 export function applySunSyncInclination(prefix: string): boolean {
   const meanmo = parseFloat((getEl(`${prefix}-meanmo`, true) as HTMLInputElement | null)?.value ?? '');
   const ecenRaw = parseInt(parseEccentricityField((getEl(`${prefix}-ecen`, true) as HTMLInputElement | null)?.value ?? '') ?? '', 10) / 1e7;
 
-  if (isNaN(meanmo) || meanmo <= 0) {
+  if (!Number.isFinite(meanmo) || meanmo <= 0) {
     return false;
   }
 
@@ -138,7 +138,16 @@ export function applySunSyncInclination(prefix: string): boolean {
   const n = (meanmo * 2 * Math.PI) / 86_400; // rad/s
   const sma = (Earth.mu / (n * n)) ** (1 / 3); // km
   const meanAltKm = sma - Earth.radiusEquator;
-  const incDeg = sunSyncInclinationDeg(meanAltKm, ecc);
+  let incDeg: number;
+
+  try {
+    incDeg = sunSyncInclinationDeg(meanAltKm, ecc);
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return false;
+    }
+    throw error;
+  }
 
   writeAdvancedFields(prefix, { inc: incDeg.toFixed(4).padStart(8, '0') });
 

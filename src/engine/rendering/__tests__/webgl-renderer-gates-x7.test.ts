@@ -128,6 +128,18 @@ describe('WebGLRenderer gates x7', () => {
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
 
+    it('offers a reload without resuming drawing when the old scene program is invalid', () => {
+      setContainerRoot(undefined);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ programs: { dots: { program: {} } } } as never);
+      renderer.gl = { isProgram: () => false } as never;
+      internals().onContextLost_({ preventDefault: vi.fn() });
+      internals().onContextRestore_();
+      expect(renderer.isContextLost).toBe(true);
+      expect(internals().contextLostRecoveryTimeoutId_).toBeNull();
+      internals().onContextRestore_();
+      expect(document.querySelectorAll('.kt-context-recovery button')).toHaveLength(1);
+    });
+
     it('re-runs resizeCanvas on restore only when one was deferred', () => {
       renderer.gl = { bindFramebuffer: vi.fn(), bindBuffer: vi.fn(), bindTexture: vi.fn(), useProgram: vi.fn() } as never;
       const resize = vi.spyOn(renderer, 'resizeCanvas').mockImplementation(() => undefined);

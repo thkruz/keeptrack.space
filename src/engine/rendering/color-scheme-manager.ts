@@ -1308,6 +1308,10 @@ export class ColorSchemeManager {
       return;
     }
 
+    // Worker replies can still arrive while the scene is waiting for context recovery.
+    if (ServiceLocator.getRenderer()?.isContextLost) {
+      return;
+    }
     const gl = this.gl_;
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.colorBuffer);

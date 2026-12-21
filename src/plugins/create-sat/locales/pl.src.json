@@ -84,7 +84,7 @@
         "calcSubSurface": "Wartości obliczone ukryte: ta orbita przebiega pod powierzchnią Ziemi. Zmniejsz ruch średni lub mimośród.",
         "invalidArgPe": "Nieprawidłowy argument perycentrum. Musi mieć format NNN.NNNN (np. 000.0000).",
         "invalidMeanAnomaly": "Nieprawidłowa anomalia średnia. Musi mieć format NNN.NNNN (np. 000.0000).",
-        "invalidMeanMotion": "Nieprawidłowy ruch średni. Musi mieć format NN.NNNNN (np. 16.00000).",
+        "invalidMeanMotion": "Sprawdź ruch średni i mimośród. Wypróbuj gotową orbitę heliosynchroniczną na wysokości 800 km.",
         "invalidPeriod": "Nieprawidłowy okres. Musi mieć format NN.NNNN do NNNN.NNNN (np. 90.0000, 9999.9999) z łącznie 8 cyframi.",
         "invalidSource": "Nieprawidłowe źródło. Nie może być puste.",
         "invalidName": "Nieprawidłowa nazwa. Nie może być pusta.",

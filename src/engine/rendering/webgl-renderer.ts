@@ -174,16 +174,46 @@ export class WebGLRenderer {
     }, WebGLRenderer.CONTEXT_LOST_RECOVERY_TIMEOUT_MS);
   }
 
-  private onContextRestore_() {
-    errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
-    this.resetGLState_();
-    this.isContextLost = false;
+  private showReloadPrompt_(): void {
+    // Outside the canvas stacking context so boot notifications cannot hide the recovery action.
+    const root = document.body;
 
+    if (root.querySelector('.kt-context-recovery')) {
+      return;
+    }
+    const notice = document.createElement('div');
+    const button = document.createElement('button');
+
+    notice.className = 'kt-context-recovery';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = t7e('errorMsgs.Rendering.contextLostRefresh');
+    button.type = 'button';
+    button.textContent = t7e('staleVersion.reload');
+    button.addEventListener('click', () => globalThis.location.reload());
+    notice.appendChild(button);
+    root.appendChild(notice);
+  }
+
+  private onContextRestore_() {
     if (this.contextLostRecoveryTimeoutId_ !== null) {
       window.clearTimeout(this.contextLostRecoveryTimeoutId_);
       this.contextLostRecoveryTimeoutId_ = null;
     }
 
+    // The browser restores the context, but not the scene's programs and buffers.
+    // Keep drawing paused when they are stale. Never discard an in-progress session automatically.
+    const program = ServiceLocator.getDotsManager()?.programs?.dots?.program;
+
+    if (program && !this.gl.isProgram(program)) {
+      this.isContextLost = true;
+      this.showReloadPrompt_();
+
+      return;
+    }
+
+    errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
+    this.resetGLState_();
+    this.isContextLost = false;
     if (this.isResizePendingAfterContextRestore_) {
       this.isResizePendingAfterContextRestore_ = false;
       this.resizeCanvas();

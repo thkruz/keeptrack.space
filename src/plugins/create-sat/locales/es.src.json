@@ -84,7 +84,7 @@
         "calcSubSurface": "Valores calculados ocultos: esta órbita pasa por debajo de la superficie terrestre. Reduzca el movimiento medio o la excentricidad.",
         "invalidArgPe": "Argumento del perigeo no válido. Debe tener el formato NNN.NNNN (ej., 000.0000).",
         "invalidMeanAnomaly": "Anomalía media no válida. Debe tener el formato NNN.NNNN (ej., 000.0000).",
-        "invalidMeanMotion": "Movimiento medio no válido. Debe tener el formato NN.NNNNN (ej., 16.00000).",
+        "invalidMeanMotion": "Revise el movimiento medio y la excentricidad. Pruebe la órbita heliosíncrona predefinida de 800 km.",
         "invalidPeriod": "Período no válido. Debe tener el formato NN.NNNN a NNNN.NNNN (ej., 90.0000, 9999.9999) con 8 dígitos en total.",
         "invalidSource": "Fuente no válida. No debe estar vacía.",
         "invalidName": "Nombre no válido. No debe estar vacío.",

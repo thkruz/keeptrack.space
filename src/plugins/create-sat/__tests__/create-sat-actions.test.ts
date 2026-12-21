@@ -90,7 +90,7 @@ describe('applySunSyncInclination', () => {
     expect(parseFloat(val('inc'))).toBeGreaterThan(97);
   });
 
-  it.each(['', '0', '-3', 'abc'])('returns false and leaves inclination alone for mean motion "%s"', (meanmo) => {
+  it.each(['', '0', '-3', 'abc', 'Infinity', '1.0000', '1.00277', '19.0'])('returns false and leaves inclination alone for mean motion "%s"', (meanmo) => {
     setVal('meanmo', meanmo);
     setVal('inc', 'unchanged');
 

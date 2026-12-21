@@ -84,7 +84,7 @@
         "calcSubSurface": "Calculated values hidden: this orbit passes below Earth's surface. Lower the mean motion or the eccentricity.",
         "invalidArgPe": "Invalid argument of perigee. Must be in the format NNN.NNNN (e.g., 000.0000).",
         "invalidMeanAnomaly": "Invalid mean anomaly. Must be in the format NNN.NNNN (e.g., 000.0000).",
-        "invalidMeanMotion": "Invalid mean motion. Must be in the format NN.NNNNN (e.g., 16.00000).",
+        "invalidMeanMotion": "Check mean motion and eccentricity. Try the 800 km sun-synchronous preset.",
         "invalidPeriod": "Invalid period. Must be in the format NN.NNNN to NNNN.NNNN (e.g., 90.0000, 9999.9999) with 8 digits total.",
         "invalidSource": "Invalid source. Must not be empty.",
         "invalidName": "Invalid name. Must not be empty.",

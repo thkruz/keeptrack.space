@@ -294,6 +294,14 @@ describe('ColorSchemeManager gates W7', () => {
       csm.pickableData = new Int8Array(1);
     });
 
+    it('keeps pending worker colors dirty while GPU resources are invalid', () => {
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ isContextLost: true } as never);
+      csmAny.isColorBufferDirty_ = true;
+      csmAny.sendColorBufferToGpu();
+      expect(gl.bindBuffer).not.toHaveBeenCalled();
+      expect(csmAny.isColorBufferDirty_).toBe(true);
+    });
+
     it('skips the upload when clean and both buffers are allocated', () => {
       csmAny.isColorBufferDirty_ = false;
       csm.colorBufferOneTime = true;

@@ -484,6 +484,8 @@ export class Inc2AltPlots extends KeepTrackPlugin {
   private static buildSeries_(data: Inc2AltConstellationData[]) {
     return data.map((group) => ({
       type: 'scatter',
+      // A progressive canvas frame can outlive chart disposal (#1503).
+      progressive: 0,
       name: group.name,
       data: group.value?.map((item) => ({
         name: item[3],

@@ -381,6 +381,8 @@ export class Inc2LonPlots extends KeepTrackPlugin {
         ],
         series: data.map((country) => ({
           type: 'scatter',
+          // A progressive canvas frame can outlive chart disposal (#1503).
+          progressive: 0,
           name: country.name,
           data: country.value?.map((item) => ({
             name: item[3],

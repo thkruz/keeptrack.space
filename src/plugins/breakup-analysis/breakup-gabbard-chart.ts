@@ -76,6 +76,8 @@ export const buildGabbardOption = (data: GabbardData, labels: GabbardChartLabels
     {
       name: labels.apogee,
       type: 'scatter',
+      // A progressive canvas frame can outlive chart disposal (#1503).
+      progressive: 0,
       symbolSize: 6,
       itemStyle: { color: APOGEE_COLOR, opacity: 0.8 },
       data: data.apogee,
@@ -83,6 +85,8 @@ export const buildGabbardOption = (data: GabbardData, labels: GabbardChartLabels
     {
       name: labels.perigee,
       type: 'scatter',
+      // A progressive canvas frame can outlive chart disposal (#1503).
+      progressive: 0,
       symbolSize: 6,
       itemStyle: { color: PERIGEE_COLOR, opacity: 0.8 },
       data: data.perigee,

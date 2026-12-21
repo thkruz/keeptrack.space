@@ -176,6 +176,8 @@ export class Lat2LonPlots extends KeepTrackPlugin {
       ],
       series: Object.entries(data).map(([country, points]) => ({
         type: 'scatter',
+        // A progressive canvas frame can outlive chart disposal (#1503).
+        progressive: 0,
         name: country,
         large: true,
         data: points,

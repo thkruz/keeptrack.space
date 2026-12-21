@@ -79,7 +79,7 @@ export const baseConfig = defineConfig({
     environment: 'jsdom',
     environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,
-    setupFiles: ['./test/polyfills.js', './test/vitest-setup.ts'],
+    setupFiles: ['./test/polyfills.js', './src/engine/keeptrack-ootk.ts', './test/vitest-setup.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'html', 'text'],

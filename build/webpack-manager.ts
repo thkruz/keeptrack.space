@@ -409,7 +409,7 @@ export class WebpackManager {
       ...{
         name: 'MainFiles',
         entry: {
-          main: ['./src/main.ts'],
+          main: ['./src/engine/keeptrack-ootk.ts', './src/main.ts'],
         },
         output: {
           // Add hash to the end of the file name if not embeded
@@ -503,6 +503,12 @@ export class WebpackManager {
       entry.siteAccessWorker = ['./src/plugins-pro/site-access-search/siteAccessWorker.ts'];
       entry.observabilityWorker = ['./src/plugins-pro/observability-planner/observabilityWorker.ts'];
       entry.lightCurveWorker = ['./src/plugins-pro/light-curve/lightCurveWorker.ts'];
+    }
+
+    // Workers have independent module state. Preload the mode only where the Tle
+    // constructor is bundled, so lightweight workers can still tree-shake it.
+    for (const worker of ['debrisScreeningWorker', 'closeObjectsWorker', 'proximityOpsWorker', 'coverageWorker', 'tocaPocaWorker', 'interceptorWorker']) {
+      entry[worker]?.unshift('./src/engine/keeptrack-ootk.ts');
     }
 
     return ({

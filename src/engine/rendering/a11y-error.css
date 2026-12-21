@@ -152,3 +152,33 @@
 .a11y-error a:hover {
   color: #9ec5fe;
 }
+.kt-context-recovery {
+  position: fixed;
+  z-index: 2147483647;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: 90vw;
+  box-sizing: border-box;
+  padding: 1rem;
+  background: #1a1a1a;
+  color: #fff;
+  border: 1px solid #ffb347;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.kt-context-recovery button {
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 4px;
+  background: #ffb347;
+  color: #111;
+  cursor: pointer;
+}

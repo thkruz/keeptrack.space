@@ -43,13 +43,18 @@ describe('hostile plugin: API key', () => {
     expect(init.headers.get('x-api-key')).toBe('secret-key-1');
   });
 
+  const userInfoSpoof = new URL('https://example.com/v4');
+
+  userInfoSpoof.username = 'api.keeptrack.space';
+  userInfoSpoof.password = 'evil';
+
   it.each([
     'https://example.com/?api.keeptrack.space',
     'https://example.com/api.keeptrack.space/x',
     'https://api.keeptrack.space.example.com/v4',
     'https://evilapi.keeptrack.space/v4',
     'https://api.keeptrack.space@example.com/v4',
-    'https://api.keeptrack.space:evil@example.com/v4',
+    userInfoSpoof.href,
     'https://example.com#api.keeptrack.space',
     'http://api.keeptrack.space/v4',
     'https://api.keeptrack.space:8443/v4',

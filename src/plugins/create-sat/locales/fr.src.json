@@ -84,7 +84,7 @@
         "calcSubSurface": "Valeurs calculées masquées : cette orbite passe sous la surface de la Terre. Réduisez le mouvement moyen ou l'excentricité.",
         "invalidArgPe": "Argument du périgée invalide. Doit être au format NNN.NNNN (ex. : 000.0000).",
         "invalidMeanAnomaly": "Anomalie moyenne invalide. Doit être au format NNN.NNNN (ex. : 000.0000).",
-        "invalidMeanMotion": "Mouvement moyen invalide. Doit être au format NN.NNNNN (ex. : 16.00000).",
+        "invalidMeanMotion": "Vérifiez le moyen mouvement et l’excentricité. Essayez l’orbite héliosynchrone prédéfinie à 800 km.",
         "invalidPeriod": "Période invalide. Doit être au format NN.NNNN à NNNN.NNNN (ex. : 90.0000, 9999.9999) avec 8 chiffres au total.",
         "invalidSource": "Source invalide. Ne doit pas être vide.",
         "invalidName": "Nom invalide. Ne doit pas être vide.",

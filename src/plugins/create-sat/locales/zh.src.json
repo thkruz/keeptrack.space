@@ -84,7 +84,7 @@
         "calcSubSurface": "已隐藏计算值：该轨道穿过地表以下。请降低平均运动或离心率。",
         "invalidArgPe": "近地点幅角无效。格式必须为 NNN.NNNN（例如 000.0000）。",
         "invalidMeanAnomaly": "平近点角无效。格式必须为 NNN.NNNN（例如 000.0000）。",
-        "invalidMeanMotion": "平均运动无效。格式必须为 NN.NNNNN（例如 16.00000）。",
+        "invalidMeanMotion": "请检查平均运动和偏心率。试试 800 公里太阳同步轨道预设。",
         "invalidPeriod": "周期无效。格式必须为 NN.NNNN 到 NNNN.NNNN（例如 90.0000、9999.9999），共 8 位数字。",
         "invalidSource": "来源无效。不能为空。",
         "invalidName": "名称无效。不能为空。",

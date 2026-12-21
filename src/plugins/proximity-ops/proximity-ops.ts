@@ -607,13 +607,23 @@ export class ProximityOps extends KeepTrackPlugin {
       return null;
     }
 
+    const sats = this.findSatsById_(satelliteId, type, params.durationSec as Seconds, new Date(params.baseTimeMs));
+
+    // A valid search always includes the primary, even when it has no neighbours.
+    if (sats.length === 0) {
+      const message = t7e('plugins.ProximityOps.positionUnavailable');
+
+      this.startNewResults_();
+      this.updateUncertaintyNote_();
+      this.setCountText_(message);
+      keepTrackApi.getUiManager().toast(message, ToastMsgType.caution, true);
+
+      return null;
+    }
+
     this.lastSearchPrimaryId_ = satelliteId;
 
-    return {
-      mode: 'single',
-      sats: this.findSatsById_(satelliteId, type, params.durationSec as Seconds, new Date(params.baseTimeMs)),
-      params,
-    };
+    return { mode: 'single', sats, params };
   }
 
   /**
@@ -1046,8 +1056,6 @@ export class ProximityOps extends KeepTrackPlugin {
       const lla = primarySat.lla(searchDate);
 
       if (!lla) {
-        errorManagerInstance.error(new Error('No LLA for primary satellite!'), 'ProximityOps');
-
         return [];
       }
 

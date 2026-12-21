@@ -84,7 +84,7 @@
         "calcSubSurface": "Valori calcolati nascosti: questa orbita passa sotto la superficie terrestre. Riduci il moto medio o l'eccentricità.",
         "invalidArgPe": "Argomento del perigeo non valido. Deve essere nel formato NNN.NNNN (es. 000.0000).",
         "invalidMeanAnomaly": "Anomalia media non valida. Deve essere nel formato NNN.NNNN (es. 000.0000).",
-        "invalidMeanMotion": "Moto medio non valido. Deve essere nel formato NN.NNNNN (es. 16.00000).",
+        "invalidMeanMotion": "Controlla il moto medio e l’eccentricità. Prova l’orbita eliosincrona predefinita a 800 km.",
         "invalidPeriod": "Periodo non valido. Deve essere nel formato da NN.NNNN a NNNN.NNNN (es. 90.0000, 9999.9999) con 8 cifre totali.",
         "invalidSource": "Fonte non valida. Non deve essere vuota.",
         "invalidName": "Nome non valido. Non deve essere vuoto.",

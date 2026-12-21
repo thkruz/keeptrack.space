@@ -30,6 +30,7 @@
       },
       "noRposToDownload": "没有可下载的 RPO。",
       "noRposFound": "未找到RPO！",
+      "positionUnavailable": "无法获取主卫星的位置。请选择其他时间或卫星。",
       "satNotFound": "未找到NORAD编号为{sccNum}的卫星",
       "geoOrbitsEcf": "GEO轨道以ECF显示",
       "vimpelNotSupported": "不支持Vimpel卫星",

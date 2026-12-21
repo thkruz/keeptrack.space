@@ -30,6 +30,7 @@
       },
       "noRposToDownload": "Немає RPO для завантаження.",
       "noRposFound": "RPO не знайдено!",
+      "positionUnavailable": "Положення основного супутника недоступне. Виберіть інший час або інший супутник.",
       "satNotFound": "Супутник з NORAD ID {sccNum} не знайдено",
       "geoOrbitsEcf": "Орбіти ГСО відображені в ECF",
       "vimpelNotSupported": "Супутники Vimpel не підтримуються",

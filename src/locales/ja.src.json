@@ -141,6 +141,7 @@
       "uniformNotFound": "プログラム {program} に uniform {uniform} が見つかりません",
       "contextLost": "WebGL コンテキストが失われました",
       "contextLostRefresh": "WebGL コンテキストが失われました。復旧するにはページを再読み込みしてください。",
+      "restartLowGraphics": "低画質で再起動",
       "contextRestored": "WebGL コンテキストが復元されました",
       "pickingResizeFailed": "resizeCanvas 中にピッキング用フレームバッファのリサイズに失敗しました。コンテキスト復元まで延期します。{error}",
       "godraysResizeFailed": "resizeCanvas 中にゴッドレイのリサイズに失敗しました。次回のリサイズで再試行します。{error}",

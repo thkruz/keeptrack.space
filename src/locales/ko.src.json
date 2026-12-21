@@ -141,6 +141,7 @@
       "uniformNotFound": "프로그램 {program}에서 uniform {uniform}을(를) 찾을 수 없습니다",
       "contextLost": "WebGL 컨텍스트가 손실되었습니다",
       "contextLostRefresh": "WebGL 컨텍스트가 손실되었습니다. 복구하려면 페이지를 새로 고치세요.",
+      "restartLowGraphics": "저화질로 다시 시작",
       "contextRestored": "WebGL 컨텍스트가 복원되었습니다",
       "pickingResizeFailed": "resizeCanvas 중 선택용 프레임버퍼 크기 조정에 실패했습니다. 컨텍스트가 복원될 때까지 연기합니다. {error}",
       "godraysResizeFailed": "resizeCanvas 중 갓레이 크기 조정에 실패했습니다. 다음 크기 조정 시 다시 시도합니다. {error}",

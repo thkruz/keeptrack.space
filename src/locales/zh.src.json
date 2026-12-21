@@ -141,6 +141,7 @@
       "uniformNotFound": "在程序 {program} 中未找到 uniform {uniform}",
       "contextLost": "WebGL 上下文丢失",
       "contextLostRefresh": "WebGL 上下文丢失。请刷新页面以恢复。",
+      "restartLowGraphics": "以低画质重新启动",
       "contextRestored": "WebGL 上下文已恢复",
       "pickingResizeFailed": "resizeCanvas 期间调整拾取帧缓冲区大小失败，将推迟到上下文恢复后。{error}",
       "godraysResizeFailed": "resizeCanvas 期间调整体积光大小失败，将在下次调整大小时重试。{error}",

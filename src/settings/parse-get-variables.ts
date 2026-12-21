@@ -79,7 +79,10 @@ const GET_VARIABLE_HANDLERS = new Map<string, (val: string, settingsManager: Set
   ],
   [
     'lowperf',
-    (_val, settingsManager) => {
+    (val, settingsManager) => {
+      if (val === '0') {
+        return;
+      }
       settingsManager.isShowSplashScreen = false;
       settingsManager.isDrawMilkyWay = false;
       settingsManager.isDrawLess = true;

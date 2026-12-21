@@ -162,8 +162,8 @@ describe('manifest compatibility', () => {
     expect(() => enforceEngineCompat(ENGINE_V14, false)).toThrow(/incompatible with host 13\.17\.0/u);
   });
 
-  it('refuses pluginApi "^1.0.0" against 2.0.0, in the classifier and in add', async () => {
-    expect(PLUGIN_API_VERSION).toBe('2.0.0');
+  it('refuses pluginApi "^1.0.0" against 2.x, in the classifier and in add', async () => {
+    expect(PLUGIN_API_VERSION.split('.')[0]).toBe('2');
     expect(classifyPluginApi('^1.0.0')).toBe('unsatisfied');
     expect(() => enforcePluginApiCompat('^1.0.0', false)).toThrow(/needs @keeptrack\/plugin-api \^1\.0\.0/u);
 

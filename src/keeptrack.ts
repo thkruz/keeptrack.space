@@ -73,6 +73,7 @@ import { keepTrackApi } from './keepTrackApi';
 import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
 import { PluginManager } from './plugins/plugins';
+import { isSantaFlight } from './plugins/santa-flight/santa-flight';
 import { defaultPlugins } from './settings/default-plugins';
 import { registerPluginSettings } from './settings/plugin-settings-registry';
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
@@ -400,6 +401,11 @@ theodore.kruczek at gmail dot com.
 
       // Selection is an app service, not a plugin feature: register it before any plugin can ask for a selection.
       SatSelection.getInstance().init();
+
+      // The focused sleigh uses a reserved flight slot. No remote satellite data is needed.
+      if (isSantaFlight(settingsManager.plugins)) {
+        settingsManager.noCatalogOnLoad = true;
+      }
 
       // Load all the plugins now that we have the API initialized
       await this.pluginManager.loadPlugins(settingsManager.plugins);

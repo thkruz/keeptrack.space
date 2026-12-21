@@ -126,7 +126,11 @@ describe('SearchManager', () => {
   it('should handle empty search input gracefully', () => {
     vi.spyOn(searchManager, 'hideResults');
 
+    const input = document.getElementById('search') as HTMLInputElement;
+
+    input.value = '25544,Breakup Piece';
     searchManager.doSearch('');
+    expect(input.value).toBe('');
     expect(searchManager.hideResults).toHaveBeenCalled();
   });
 

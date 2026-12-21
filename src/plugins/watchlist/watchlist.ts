@@ -116,7 +116,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
   }
 
   dependencies_ = [];
-  optionalDependencies_ = ['SatInfoBox'];
+  optionalDependencies_ = ['SatInfoBox', 'WatchlistFilterPlugin'];
 
   private static tRmb_(key: string): string {
     return t7e(`plugins.WatchlistPlugin.rmbMenu.${key}` as Parameters<typeof t7e>[0]);
@@ -415,15 +415,12 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       hideOthersEl.checked = active;
     }
 
-    // Sync utility panel button (by element ID to avoid circular imports)
-    const filterIconEl = getEl('watchlist-filter-icon');
+    const filter = this.optionalPlugin_('WatchlistFilterPlugin');
 
-    if (filterIconEl) {
-      if (active) {
-        filterIconEl.classList.add('bmenu-item-selected');
-      } else {
-        filterIconEl.classList.remove('bmenu-item-selected');
-      }
+    if (active) {
+      filter?.setBottomIconToSelected();
+    } else {
+      filter?.setBottomIconToUnselected(false);
     }
 
     // Apply or clear filter

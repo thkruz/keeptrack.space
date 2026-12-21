@@ -62,7 +62,7 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
         <section class="kt-section">
         <div class="kt-section-label">${l('details')}</div>
         <div class="sensor-info-row" style="margin-top: 0px;">
-            <div class="sensor-info-key">${l('country')}</div>
+            <div class="sensor-info-key">${t7e('plugins.CustomSensorPlugin.sections.location')}</div>
             <div class="sensor-info-value" id="sensor-country">USA</div>
         </div>
         <div class="sensor-info-row">

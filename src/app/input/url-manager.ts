@@ -2,7 +2,7 @@ import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ToastMsgType } from '@app/engine/core/interfaces';
+import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -421,6 +421,15 @@ export abstract class UrlManager {
   /** @returns true when the key was handled. */
   private static applyViewReadyParam_(key: string, kv: Record<string, string>): boolean {
     switch (key) {
+      case 'body': {
+        const body = Object.values(SolarBody).find((value) => value === kv.body);
+
+        if (body && !kv.sat && !kv.intldes) {
+          EventBus.getInstance().emit(EventBusEvent.planetSelected, body);
+        }
+
+        return true;
+      }
       case 'pitch':
       case 'yaw':
         this.handlePitchYawParam_(kv);
@@ -483,7 +492,7 @@ export abstract class UrlManager {
     this.pushSelectionParams_(paramSlices, satParamValue);
     this.pushCameraParams_(paramSlices, mainCamera, satParamValue);
 
-    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(2)}`);
+    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(settingsManager.centerBody === SolarBody.Earth ? 2 : 6)}`);
 
     this.pushTleParams_(paramSlices, isMaxData);
 
@@ -541,6 +550,8 @@ export abstract class UrlManager {
 
       if (deepSpaceScc) {
         paramSlices.push(`sat=${deepSpaceScc}`);
+      } else if (settingsManager.centerBody !== SolarBody.Earth && Object.values(SolarBody).includes(settingsManager.centerBody)) {
+        paramSlices.push(`body=${encodeURIComponent(settingsManager.centerBody)}`);
       }
     }
 
@@ -977,7 +988,9 @@ export abstract class UrlManager {
       return;
     }
 
-    if (zoom < 0.06 || zoom > 1) {
+    const minZoom = settingsManager.centerBody && settingsManager.centerBody !== SolarBody.Earth ? 0 : 0.06;
+
+    if (zoom < minZoom || zoom > 1) {
       ServiceLocator.getUiManager().toast(t7e('urlManager.zoomOutOfBounds').replace('{val}', val), ToastMsgType.caution, true);
 
       return;

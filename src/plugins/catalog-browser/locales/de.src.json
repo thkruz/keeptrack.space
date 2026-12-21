@@ -8,7 +8,7 @@
         "allData": "Alle Daten",
         "orbitalOnly": "Nur Orbital",
         "allDataDesc": "Ersetzt den gesamten Katalog durch ausgewählte Daten",
-        "orbitalOnlyDesc": "Aktualisiert TLEs unter Beibehaltung der Satellitenmetadaten",
+        "orbitalOnlyDesc": "GP/SupGP ersetzt die Liste und behält Metadaten nur für übereinstimmende Satelliten.",
         "current": "Aktuell"
       },
       "categories": {
@@ -111,7 +111,7 @@
         "imgAlt": "Das Katalog-Browser-Menü mit dem Lademodus-Schalter und der Katalogliste",
         "imgCaption": "Wählen Sie einen Lademodus und klicken Sie dann auf einen beliebigen Katalog, um ihn zu laden.",
         "modesHeading": "Lademodi",
-        "modes": "<strong>Alle Daten</strong> ersetzt den gesamten Katalog durch den ausgewählten Datensatz, einschließlich Namen, Typen und Metadaten. <strong>Nur Orbital</strong> behält alle bereits vorhandenen Satelliten und aktualisiert nur deren Bahnelemente; dies ist die sicherere Wahl, wenn Sie Objekte bearbeitet haben oder auf vorhandene Metadaten angewiesen sind.",
+        "modes": "<strong>Alle Daten</strong> ersetzt den gesamten Katalog durch den ausgewählten Datensatz, einschließlich Namen, Typen und Metadaten. <strong>Nur Orbital</strong> GP/SupGP ersetzt die Liste und behält Metadaten nur für übereinstimmende Satelliten.",
         "howToUse": "<ol><li>Öffnen Sie den <strong>Katalog-Browser</strong> über die Plugin-Leiste (Katalog-Modus).</li><li>Wählen Sie mit dem Schalter <strong>Alle Daten</strong> oder <strong>Nur Orbital</strong>; die Beschreibung darunter erklärt den aktuellen Modus.</li><li>Klicken Sie auf einen Katalog in der kategorisierten Liste, zum Beispiel <strong>Raumstationen</strong>, <strong>Starlink</strong> oder <strong>COSMOS 1408 Trümmer</strong>. Eine Benachrichtigung bestätigt das Laden.</li><li>Laden Sie den <strong>Standardkatalog</strong>, um zum normalen vollständigen Katalog zurückzukehren.</li></ol>",
         "tip1": "Jeder Katalog ist auch über die Befehlspalette als Katalog-laden-Befehl verfügbar, sodass Sie wechseln können, ohne das Menü zu öffnen.",
         "tip2": "Das Laden eines kleinen Katalogs verbessert die Leistung auf langsameren Rechnern erheblich; die Liste der 100 Hellsten ist ein guter minimaler Datensatz.",

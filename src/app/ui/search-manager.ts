@@ -693,17 +693,6 @@ export class SearchManager {
       throw new Error('No sat data loaded! Check if TLEs are corrupted!');
     }
 
-    if (searchString.length === 0) {
-      settingsManager.lastSearch = '';
-      settingsManager.lastSearchResults = [];
-      dotsManagerInstance.updateSizeBuffer(catalogManagerInstance.objectCache.length);
-      (<HTMLInputElement>getEl('search')).value = '';
-      this.hideResults();
-      EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
-
-      return;
-    }
-
     const searchDom = <HTMLInputElement>getEl('search');
 
     if (searchDom) {
@@ -763,8 +752,7 @@ export class SearchManager {
   private resetEmptySearch_(searchString: string): void {
     const emptiedDom = getEl('search', true) as HTMLInputElement | null;
 
-    // A list of only blank tokens must not linger in the box.
-    if (emptiedDom && emptiedDom.value.trim().replace(/,/gu, '') === '') {
+    if (emptiedDom) {
       emptiedDom.value = '';
     }
     this.lastMissToasted_ = '';

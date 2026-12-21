@@ -59,10 +59,35 @@ export class ShortTermFences extends KeepTrackPlugin {
    */
   bottomIconCallback = (): void => {
     if (this.isMenuButtonActive) {
+      this.seedFenceCenter_();
       this.updateExtentKmFields_();
       this.refreshActiveFences_();
     }
   };
+
+  /** Recenter untouched defaults for narrow or north-crossing station fields of view. */
+  private seedFenceCenter_(): void {
+    const site = getSensors().currentSensors[0];
+
+    if (!site) {
+      return;
+    }
+    const span = site.maxAz < site.minAz ? site.maxAz + 360 - site.minAz : site.maxAz - site.minAz;
+    const centers = [
+      ['stf-az', (site.minAz + span / 2) % 360],
+      ['stf-el', site.minEl <= 18 && site.maxEl >= 22 ? 20 : (site.minEl + site.maxEl) / 2],
+      ['stf-rng', site.minRng <= 950 && site.maxRng >= 1050 ? 1000 : (site.minRng + site.maxRng) / 2],
+    ] as const;
+
+    for (const [id, center] of centers) {
+      const field = getEl(id, true) as HTMLInputElement | null;
+
+      if (field && Number.isFinite(center) && field.value === (field.dataset.seed ?? field.defaultValue)) {
+        field.value = center.toFixed(1);
+        field.dataset.seed = field.value;
+      }
+    }
+  }
 
   getHelpConfig(): IHelpConfig {
     return {

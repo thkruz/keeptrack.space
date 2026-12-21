@@ -117,6 +117,7 @@ export class Collisions extends KeepTrackPlugin {
           ${this.buildToolbarSection_(tb, lbl)}
           <section class="kt-section">
             <div class="kt-section-label">${lbl('results')}</div>
+            <div id="Collisions-past" role="status" hidden>${lbl('pastOnly')}</div>
             <table id="Collisions-table" class="collision-table"></table>
             <sub class="collision-attribution">*${attribution}</sub>
           </section>
@@ -343,12 +344,23 @@ export class Collisions extends KeepTrackPlugin {
     });
   }
 
+  protected updateFeedNotice_(): void {
+    const past = getEl('Collisions-past', true);
+
+    if (past) {
+      const now = Date.now();
+
+      past.hidden = !this.collisionList_.length || !this.collisionList_.every((event) => Date.parse(event.TOCA) < now);
+    }
+  }
+
   protected createTable_(): void {
     try {
       const tbl = <HTMLTableElement>getEl('Collisions-table');
 
       tbl.innerHTML = ''; // Clear the table from old object data
 
+      this.updateFeedNotice_();
       Collisions.createHeaders_(tbl);
 
       this.createBody_(tbl);

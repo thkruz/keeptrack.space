@@ -175,5 +175,19 @@ describe('UrlManager deep-space designator fallback', () => {
     Url.selectedSat_ = null;
 
     expect(UrlManager.getShareUrl()).not.toContain('sat=');
+    expect(UrlManager.getShareUrl()).not.toContain('body=');
+  });
+
+  it('preserves a Mars camera below the Earth zoom floor', () => {
+    const cam = ServiceLocator.getMainCamera();
+
+    cam.zoomLevel = vi.fn(() => 0.032615) as never;
+    Url.selectedSat_ = null;
+    settingsManager.centerBody = SolarBody.Mars;
+    const query = new URL(UrlManager.getShareUrl()).searchParams;
+
+    expect(query.get('body')).toBe('Mars');
+    Url.handleZoomParam_(query.get('zoom'), null);
+    expect(cam.state.zoomTarget).toBe(0.032615);
   });
 });

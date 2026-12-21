@@ -548,7 +548,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     tr.classList.add('msla-table-header');
     for (const key of ['table.time', 'table.el', 'table.az', 'table.rng', 'table.sensor', 'table.visible', 'table.sunlit']) {
-      tr.insertCell().appendChild(document.createTextNode(l(key as Parameters<typeof l>[0])));
+      tr.insertCell().appendChild(document.createTextNode(key === 'table.time' ? l(key) + ' (UTC)' : l(key)));
     }
     if (showOptical) {
       tr.insertCell().appendChild(document.createTextNode(l('table.optical')));

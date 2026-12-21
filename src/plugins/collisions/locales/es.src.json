@@ -33,7 +33,8 @@
       },
       "labels": {
         "dataActions": "Datos de conjunción",
-        "results": "Conjunciones próximas"
+        "results": "Conjunciones",
+        "pastOnly": "Solo conjunciones pasadas. Sin eventos futuros en esta respuesta."
       }
     }
   }

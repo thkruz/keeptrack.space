@@ -223,6 +223,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   /** Base-class hook: the icon was deselected (satellite deselected or icon disabled). */
   onSetBottomIconToUnselected = (): void => {
     this.stopLayer_();
+    this.closeSettingsMenu();
   };
 
   /** Settings currently applied to the drawn satellite (a copy). */

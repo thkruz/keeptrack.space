@@ -224,6 +224,12 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     toggle?.addEventListener('change', () => {
       this.orbitalDataOnly_ = toggle.checked;
+      // Whole-catalog sources do not support the GP/SupGP metadata merge.
+      const fullSource = getEl('cb-catalog-list', true)?.querySelector('[data-query="DEFAULT"]')?.closest('section');
+
+      if (fullSource) {
+        fullSource.hidden = toggle.checked;
+      }
       if (modeDesc) {
         modeDesc.textContent = toggle.checked
           ? t7e('plugins.CatalogBrowserPlugin.labels.orbitalOnlyDesc' as T7eKey)

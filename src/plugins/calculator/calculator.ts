@@ -244,6 +244,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private bindVelocityToggleListener_(): void {
     getEl('calc-show-velocity')?.addEventListener('change', () => {
+      this.invalidateOutputs_();
       this.showVelocity_ = (getEl('calc-show-velocity') as HTMLInputElement).checked;
       const velFields = getEl('calc-velocity-fields', true);
 
@@ -254,6 +255,7 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private bindActionListeners_(): void {
+    getEl('calc-input-fields')?.addEventListener('input', () => this.invalidateOutputs_());
     getEl('calc-convert-btn')?.addEventListener('click', (e) => {
       e.preventDefault();
       this.convert_();
@@ -499,6 +501,11 @@ export class Calculator extends KeepTrackPlugin {
       })
       .join('');
 
+    const epoch = getEl('calc-epoch-readout', true);
+
+    if (epoch) {
+      epoch.textContent = '';
+    }
     // Reset post-conversion controls.
     this.setDisplay_('calc-draw-line-row', false);
     this.setDisplay_('calc-copy-btn', false);
@@ -573,7 +580,15 @@ export class Calculator extends KeepTrackPlugin {
 
   // ── Conversion Engine ──
 
+  private invalidateOutputs_(): void {
+    if (this.lastOutputs_) {
+      this.lastOutputs_ = null;
+      this.rebuildOutputSections_();
+    }
+  }
+
   private convert_(): void {
+    this.invalidateOutputs_();
     try {
       const timeManager = keepTrackApi.getTimeManager();
       const epoch = EpochUTC.fromDateTime(timeManager.simulationTimeObj);

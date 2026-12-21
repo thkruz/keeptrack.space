@@ -113,3 +113,9 @@ export class WatchlistFilterPlugin extends KeepTrackPlugin {
     this.scope_.reportAction();
   }
 }
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    WatchlistFilterPlugin: WatchlistFilterPlugin;
+  }
+}

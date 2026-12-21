@@ -63,6 +63,15 @@ describe('LookAnglesPlugin look-angle computation', () => {
     vi.restoreAllMocks();
   });
 
+  it('closes a contact visible for just one sample before processing another rise', () => {
+    const rise = { time: '2026-12-22 13:05:16', rng: 423, az: 271, el: 84, type: TearrType.RISE, inView: true };
+
+    vi.spyOn(SensorMath, 'getTearData').mockImplementation((_now, _satrec, _sensors, edges) => (edges ? rise : { time: '', inView: false }) as TearrData);
+    const rows = p().getLooksForSensor_(defaultSat, defaultSensor, false, 1, 1) as TearrData[];
+
+    expect(rows.map((row) => row.type)).toEqual([TearrType.RISE, TearrType.MAX_EL, TearrType.SET]);
+  });
+
   it('getlookangles_ runs the propagation loop and populates the looks table', () => {
     // Keep the loop bounded - a tiny window over a 1s rise/set interval.
     p().lengthOfLookAngles_ = 0.002;

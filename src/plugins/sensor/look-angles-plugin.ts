@@ -508,6 +508,18 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
         LookAnglesPlugin.annotateLighting_(looksPass, sat, isOemSat, now, [sensor]);
         // Update the table with looks for this 5 second chunk and then increase table counter by 1
         isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, looksPass, isMaxElFound);
+        // The rise or peak can also be the last visible sample in a narrow fence.
+        // The event classifier gives these priority over set. Check the next sample
+        // only for those events so a short pass cannot run into the next day.
+        if (
+          this.isRiseSetOnly_ &&
+          (looksPass.type === TearrType.RISE || isMaxElFound) &&
+          !this.getTearrAt_(sat, isOemSat, new Date(now.getTime() + 1000), [sensor], false, false).inView
+        ) {
+          const type = isMaxElFound ? TearrType.SET : TearrType.MAX_EL_AND_SET;
+
+          isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, { ...looksPass, type, maskLimited: false }, isMaxElFound);
+        }
       }
       if (looksArray.length >= 1500) {
         // Maximum of 1500 lines per sensor in the look angles table
@@ -836,7 +848,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
         }
       }
 
-      tr.insertCell().appendChild(document.createTextNode(durationSec === null ? '' : `${durationSec} s`));
+      tr.insertCell().appendChild(document.createTextNode(durationSec === null ? '' : durationSec === 0 ? '<1 s' : `${durationSec} s`));
 
       LookAnglesPlugin.appendMeasureCells_(tr, entry);
       tdV = tr.insertCell();

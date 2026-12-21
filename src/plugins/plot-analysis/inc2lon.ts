@@ -142,6 +142,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
   private buildSideMenuHtml_(): string {
     const innerHtml = html`
       <div id="${this.plotCanvasId_}" class="inc2lon-chart-container"></div>
+      <div id="inc2lon-empty-message" role="status" hidden></div>
     `;
 
     // When a secondary menu exists (pro), generateSideMenuHtml_() in the base plugin
@@ -245,6 +246,13 @@ export class Inc2LonPlots extends KeepTrackPlugin {
   private renderChart_(data: Inc2LonCountryData[]): void {
     if (!this.chart || !this.isMenuButtonActive) {
       return;
+    }
+
+    const message = getEl('inc2lon-empty-message', true);
+
+    if (message) {
+      message.hidden = data.some((series) => series.value?.length);
+      message.textContent = message.hidden ? '' : t7e('plugins.Inc2AltPlots.labels.noMatches' as Parameters<typeof t7e>[0]);
     }
 
     this.chart.setOption(

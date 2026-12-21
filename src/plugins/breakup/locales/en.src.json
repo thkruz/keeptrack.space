@@ -68,7 +68,7 @@
       },
       "toasts": {
         "cleared": "Breakup cleared. Debris removed.",
-        "fragmentsReentered": "{count} fragments reentered and were not created.",
+        "fragmentsReentered": "Fragments omitted due to reentry ({count}).",
         "fragmentsFailed": "{count} fragments could not be fit to an orbit or had no free catalog slot and were not created."
       },
       "help": {

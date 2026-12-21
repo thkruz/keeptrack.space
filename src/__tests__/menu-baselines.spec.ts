@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
-import { compareOrRecord } from '@test/e2e/baseline-store';
+import { bindBuildProfile, type CompareOptions, compareOrRecord, getBoundProfile } from '@test/e2e/baseline-store';
 import { expect, test } from '@test/e2e/coverage';
 import { fixedSceneMasks } from '@test/e2e/fixed-scene';
 import { closeMenu, listMenus, loadSkipList, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
@@ -10,7 +10,7 @@ import { MENU_LIMIT_MS, reloadScene, withLimit } from '@test/e2e/menu-loop';
 import { bootMenuScene } from '@test/e2e/menu-scene';
 
 /*
- * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine and per project
+ * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine, per build profile (oss or pro, see baseline-store.ts) and per project
  * (chromium = desktop 1920x1080, laptop, phone) and are NOT committed: see test/e2e/baseline-store.ts. The committed
  * manifest test/e2e/menu-baselines.json (Pro-only names: src/plugins-pro/e2e/menu-baselines.json) lists the shot
  * names expected per project; the test fails when the shots taken differ from it.
@@ -28,6 +28,13 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '#share-url-input', reason: 'Share menu link prints the dev server host and port' },
+  {
+    selector: '#op-lat, #op-lon, #op-alt, #tf-lat, #tf-lon, #tf-alt',
+    reason:
+      'Observability Planner and Transit Finder fill their site fields once, from the sensor, when their UI initialises; whether the sensor is already selected then (0 or the sensor value) varies between page loads',
+  },
+  { selector: '#hc-date, #hc-range', reason: 'Historic Catalog archive date and range line come from the wall-clock date (yesterday, UTC)' },
 ];
 
 /** The full-screen WebGL scene is hidden during the shot (screenshot `style` option; hiding it for good stalls menu closing), not masked (a mask covers the whole page box): scene baselines are #617. */
@@ -43,12 +50,18 @@ interface FlakyEntry {
   name: string;
   reason: string;
 }
-type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[] }>;
+/**
+ * `replaced` (Pro manifest only): shots the OSS manifest expects that a Pro build does not take because a Pro plugin
+ * replaces the menu (SatelliteTimeline and SensorTimeline give way to AccessTimeline). A Pro build drops them from the
+ * expected set; an OSS build ignores the key.
+ */
+type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[]; replaced?: string[] }>;
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OSS_MANIFEST = join(ROOT, 'test/e2e/menu-baselines.json');
 const PRO_MANIFEST = join(ROOT, 'src/plugins-pro/e2e/menu-baselines.json');
-const PRO_PRESENT = existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
+/** The Pro manifest applies only to a Pro build: an OSS build never takes the Pro-only menus. */
+const proBuild = (): boolean => getBoundProfile() === 'pro' && existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
 const UPDATE = process.env.KT_BASELINE_UPDATE === '1';
 const FILTER = (process.env.KT_MENU_FILTER ?? '')
   .split(',')
@@ -66,29 +79,36 @@ function writeManifest(path: string, data: Manifest): void {
 const menuShot = (plugin: string): string => `menu-${plugin}`;
 
 const flakyFor = (project: string): Map<string, string> => {
-  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(readManifest(PRO_MANIFEST)[project]?.flaky ?? [])];
+  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.flaky ?? []) : [])];
 
   return new Map(list.map((f) => [f.name, f.reason]));
 };
 
-const expectedShots = (project: string): Set<string> => new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(readManifest(PRO_MANIFEST)[project]?.shots ?? [])]);
+const expectedShots = (project: string): Set<string> => {
+  const pro = proBuild() ? readManifest(PRO_MANIFEST)[project] : undefined;
+  const replaced = new Set(pro?.replaced ?? []);
+
+  return new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(pro?.shots ?? [])].filter((s) => !replaced.has(s)));
+};
 
 /** Replaces this project's shots with the given prefix in the manifest files, keeping the flaky list. */
 function updateManifest(project: string, prefix: string, taken: string[]): void {
   const proIds = proOnlyPluginIds();
-  const isProShot = (name: string): boolean => name.startsWith('menu-') && proIds.has(name.slice('menu-'.length));
+  // A name the Pro manifest already lists stays a Pro shot even when an OSS stub declares the same plugin id (NaturalEventsPlugin).
+  const listedPro = new Set(readManifest(PRO_MANIFEST)[project]?.shots ?? []);
+  const isProShot = (name: string): boolean => listedPro.has(name) || (name.startsWith('menu-') && proIds.has(name.slice('menu-'.length)));
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
-  if (PRO_PRESENT) {
+  if (proBuild()) {
     files.push([PRO_MANIFEST, true]);
   }
   for (const [path, isPro] of files) {
     const all = readManifest(path);
     const entry = all[project] ?? { shots: [], flaky: [] };
     const kept = entry.shots.filter((s) => !s.startsWith(prefix));
-    const mine = taken.filter((s) => (PRO_PRESENT ? isProShot(s) === isPro : !isPro));
+    const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
-    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky };
+    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky, ...(entry.replaced ? { replaced: entry.replaced } : {}) };
     writeManifest(path, all);
   }
 }
@@ -107,7 +127,37 @@ async function clipShot(page: Page, locator: Locator, mask: Locator[]): Promise<
   return page.screenshot({ ...shotOptions, clip: box, mask, timeout: 20_000 });
 }
 
+// Element screenshots can extend beyond the viewport. Paint only the external status bar
+// with a distinct mask so old per-machine PNGs can still be compared at their original size.
+const statusBarMask = [1, 254, 3] as const;
+const menuShotStyle = `${HIDDEN_SCENE_CSS} #status-bar { background: rgb(${statusBarMask.join(',')}) !important; } #status-bar > * { visibility: hidden !important; }`;
 const shotOptions = { animations: 'disabled', caret: 'hide', style: HIDDEN_SCENE_CSS } as const;
+
+/**
+ * Captures until two consecutive shots are byte-identical (up to 6 tries), so a late repaint (plot relayout, font swap, a
+ * slide that finished after the settle check) does not end up in the baseline or in the compare. Logs when it needed more than two
+ * captures, which is the probe for what is still moving.
+ */
+async function stableShot(name: string, capture: () => Promise<Buffer>): Promise<Buffer> {
+  let prev = await capture();
+
+  for (let i = 2; i <= 6; i++) {
+    // biome-ignore lint/performance/noAwaitInLoops: each capture depends on the previous one
+    const next = await capture();
+
+    if (next.equals(prev)) {
+      if (i > 2) {
+        console.log(`[stable] ${name}: settled after ${i} captures`);
+      }
+
+      return next;
+    }
+    prev = next;
+  }
+  console.log(`[stable] ${name}: still changing after 6 captures`);
+
+  return prev;
+}
 
 /** Takes one shot, compares or records it, and notes flaky ones as taken but not compared. */
 async function shoot(
@@ -116,15 +166,16 @@ async function shoot(
   take: () => Promise<Buffer>,
   flaky: Map<string, string>,
   taken: string[],
-  failures: string[]
+  failures: string[],
+  options?: CompareOptions
 ): Promise<void> {
-  const png = await take();
+  const png = await stableShot(name, take);
 
   taken.push(name);
   if (flaky.has(name) && !UPDATE) {
     return;
   }
-  const failure = await compareOrRecord(testInfo, name, png);
+  const failure = await compareOrRecord(testInfo, name, png, options);
 
   if (failure) {
     failures.push(failure);
@@ -163,7 +214,18 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     test.setTimeout(1_800_000);
     const project = testInfo.project.name;
 
-    await bootMenuScene(page, testInfo);
+    // EPIC is a live daily feed; pin its rows just as the scene pins the satellite catalog.
+    await page.route('https://epic.gsfc.nasa.gov/api/natural', (route) =>
+      route.fulfill({
+        json: Array.from({ length: 10 }, (_, i) => ({
+          identifier: `20080920${String(i).padStart(2, '0')}0000`,
+          image: `fixed-epic-${i + 1}`,
+          centroid_coordinates: { lat: 0, lon: 0 },
+        })),
+      })
+    );
+    await bootMenuScene(page, testInfo, 'santa=1');
+    await bindBuildProfile(page);
     const menus = (await listMenus(page)).filter((m) => !FILTER.length || FILTER.includes(m.plugin));
     const skips = new Set(loadSkipList().map((s) => s.plugin));
     const flaky = flakyFor(project);
@@ -178,31 +240,94 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       }
       let note = 'ok';
       const before = failures.length;
+      // [probe] per-step timing inside the limited block
+      const t0 = Date.now();
+      const steps: string[] = [];
+      let step = 'start';
+      let stepStart = t0;
+      const mark = (label: string) => {
+        const now = Date.now();
+
+        steps.push(`${step}=${now - stepStart}ms`);
+        step = label;
+        stepStart = now;
+      };
 
       try {
         // biome-ignore lint/performance/noAwaitInLoops: one menu open at a time
         await withLimit(MENU_LIMIT_MS, `${menu.plugin} open, shot and close`, async () => {
+          mark('openMenu');
           await openMenu(page, menu);
+          mark('shoot');
           const el = page.locator(`#${menu.sideMenuId}`);
 
           await shoot(
             testInfo,
             menuShot(menu.plugin),
-            () => el.screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 }),
+            async () => {
+              mark('el.screenshot');
+              const png = await el.screenshot({ ...shotOptions, style: menuShotStyle, mask: maskLocators(page, MENU_MASKS, `#${menu.sideMenuId}`), timeout: 15_000 });
+
+              mark('compare');
+
+              return png;
+            },
             flaky,
             taken,
-            failures
+            failures,
+            { actualMask: statusBarMask }
           );
+          mark('closeMenu');
           await closeMenu(page, menu);
+          mark('done');
         });
       } catch (e) {
+        if ((e as Error).message.includes('time limit')) {
+          console.log(`[probe] ${menu.plugin} ${project} step=${step} (in progress ${Date.now() - stepStart}ms) elapsed per step: ${steps.join(' ')}`);
+        }
         const problem = (e as Error).message.split('\n')[0];
+
+        if ((e as Error).message.includes('Timeout')) {
+          // [probe] why a screenshot never settled: frame cadence, element box movement and running animations right after the timeout
+          const state = await page
+            .evaluate(
+              (id) =>
+                new Promise<string>((resolve) => {
+                  const el = document.getElementById(id);
+                  const boxes: string[] = [];
+                  let frames = 0;
+                  const t0 = performance.now();
+                  const tick = (): void => {
+                    frames++;
+                    const r = el?.getBoundingClientRect();
+
+                    boxes.push(r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` : 'none');
+                    if (performance.now() - t0 < 2000) {
+                      requestAnimationFrame(tick);
+                    } else {
+                      const running = document
+                        .getAnimations()
+                        .filter((a) => a.playState === 'running')
+                        .map((a) => (a.effect as KeyframeEffect | null)?.target?.id ?? '?');
+
+                      resolve(`frames in 2s=${frames} distinctBoxes=${new Set(boxes).size} first=${boxes[0]} last=${boxes.at(-1)} running=${JSON.stringify(running)}`);
+                    }
+                  };
+
+                  requestAnimationFrame(tick);
+                }),
+              menu.sideMenuId
+            )
+            .catch((err: Error) => `evaluate failed: ${err.message.split('\n')[0]}`);
+
+          console.log(`[probe-timeout] ${menu.plugin} ${project} ${state}`);
+        }
 
         note = `error ${problem}`;
         problems.push({ plugin: menu.plugin, problem });
         failures.push(`${menuShot(menu.plugin)}: ${problem}`);
         // The page may be stuck (hung menu, menu still open): reload and rebuild the fixed scene so later menus start clean.
-        const rebuildError = await reloadScene(page, testInfo);
+        const rebuildError = await reloadScene(page, testInfo, 'santa=1');
 
         if (rebuildError) {
           failures.push(`${menuShot(menu.plugin)}: scene rebuild failed (${rebuildError}); the remaining menus were not run`);
@@ -210,6 +335,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
           break;
         }
       }
+      console.log(`[probe-total] ${menu.plugin} ${project} total=${Date.now() - t0}ms steps: ${steps.join(' ')}`);
       // Progress line: a full loop takes minutes and a silent run looks hung to a bounded runner.
       console.log(`[baseline ${project}] ${menu.plugin}: ${note}${note === 'ok' && failures.length > before ? ' DIFF' : ''}`);
     }
@@ -226,6 +352,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     const isPhone = project === 'phone';
 
     await bootMenuScene(page, testInfo);
+    await bindBuildProfile(page);
     const flaky = flakyFor(project);
     const taken: string[] = [];
     const failures: string[] = [];
@@ -257,10 +384,17 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     await shoot(
       testInfo,
       'chrome-infobox',
-      () => page.locator('#sat-infobox').screenshot({ ...shotOptions, mask: maskLocators(page, MENU_MASKS, '#sat-infobox') }),
+      // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
+      () =>
+        page.locator('#sat-infobox').screenshot({
+          ...shotOptions,
+          style: menuShotStyle,
+          mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')],
+        }),
       flaky,
       taken,
-      failures
+      failures,
+      { actualMask: statusBarMask }
     ).catch((e: Error) => {
       failures.push(`chrome-infobox: error ${e.message.split('\n')[0]}`);
     });

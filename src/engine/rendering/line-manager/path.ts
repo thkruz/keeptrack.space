@@ -1,14 +1,13 @@
 /* eslint-disable camelcase */
 
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { settingsManager } from '@app/settings/settings';
 import { vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-import { LineManager } from '../line-manager';
-import { Line } from './line';
+import { Line, type LineDrawContext } from './line';
 
 /**
  * A line with a start and end point.
@@ -40,7 +39,7 @@ export abstract class Path extends Line {
   /**
    * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
    */
-  draw(gl: WebGL2RenderingContext, lineManager: LineManager): void {
+  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
     if (!this.isDraw_) {
       return;
     }

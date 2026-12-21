@@ -1,16 +1,16 @@
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@app/engine/ootk/src/main';
 import { html } from '@app/engine/utils/development/formatter';
 import { hideEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
 import { legendLabel } from './legend-label';
-
 export interface ObjectTypeColorSchemeColorMap extends ColorSchemeColorMap {
+  // Shared settings and presets also use these palette entries.
   payload: rgbaArray;
   rocketBody: rgbaArray;
   debris: rgbaArray;
@@ -29,19 +29,13 @@ export class ObjectTypeColorScheme extends ColorScheme {
   static readonly id = 'ObjectTypeColorScheme';
 
   static readonly uniqueObjectTypeFlags = {
-    payload: true,
-    rocketBody: true,
-    debris: true,
-    notional: true,
-    unknown: true,
-    analyst: true,
-    facility: true,
-    sensor: true,
-    missile: true,
-    missileInview: true,
-    pink: true,
-    inFOV: true,
-    marker: true,
+    celestrakDefaultActivePayload: true,
+    celestrakDefaultInactivePayload: true,
+    celestrakDefaultRocketBody: true,
+    celestrakDefaultDebris: true,
+    celestrakDefaultSensor: true,
+    celestrakDefaultFov: true,
+    celestrakDefaultUnknown: true,
   };
 
   static readonly uniqueColorTheme = {
@@ -63,20 +57,26 @@ export class ObjectTypeColorScheme extends ColorScheme {
 
     EventBus.getInstance().on(EventBusEvent.layerUpdated, () => {
       if (settingsManager.isDisableSensors) {
-        this.objectTypeFlags.sensor = false;
-        this.objectTypeFlags.inFOV = false;
+        this.objectTypeFlags.celestrakDefaultSensor = false;
+        this.objectTypeFlags.celestrakDefaultFov = false;
+        const sensorBox = document.querySelector('.layers-celestrakDefaultSensor-box')?.parentElement as HTMLElement;
+        const inFOVBox = document.querySelector('.layers-celestrakDefaultFov-box')?.parentElement as HTMLElement;
+
+        if (sensorBox) {
+          hideEl(sensorBox);
+        }
+
+        if (inFOVBox) {
+          hideEl(inFOVBox);
+        }
       }
 
       if (settingsManager.isDisableLaunchSites) {
         this.objectTypeFlags.facility = false;
-      }
+        const launchSiteBox = document.querySelector('.layers-facility-box')?.parentElement as HTMLElement;
 
-      if (!settingsManager.plugins?.MissileSimulatorPlugin?.enabled) {
-        this.objectTypeFlags.missile = false;
-        const missileBox = document.querySelector('.layers-missile-box')?.parentElement as HTMLElement;
-
-        if (missileBox) {
-          hideEl(missileBox);
+        if (launchSiteBox) {
+          hideEl(launchSiteBox);
         }
       }
     });
@@ -89,7 +89,7 @@ export class ObjectTypeColorScheme extends ColorScheme {
       return earlyExit;
     }
 
-    const sensorResult = this.checkSensorVisibility_(obj, 'sensor', 'sensor');
+    const sensorResult = this.checkSensorVisibility_(obj, 'celestrakDefaultSensor', 'celestrakDefaultSensor');
 
     if (sensorResult) {
       return sensorResult;
@@ -106,15 +106,23 @@ export class ObjectTypeColorScheme extends ColorScheme {
     }
 
     const sat = obj as Satellite;
+    const isActive = (s: Satellite) => s.status !== PayloadStatus.NONOPERATIONAL && s.status !== PayloadStatus.UNKNOWN;
+    const isInactive = (s: Satellite) => s.status === PayloadStatus.NONOPERATIONAL || s.status === PayloadStatus.UNKNOWN;
 
     if (
-      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.PAYLOAD, flagKey: 'payload' }) ||
-      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.ROCKET_BODY, flagKey: 'rocketBody' }) ||
-      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.DEBRIS, flagKey: 'debris' }) ||
       this.isTypeFlagFiltered_(sat, {
-        types: [SpaceObjectType.SPECIAL, SpaceObjectType.UNKNOWN, SpaceObjectType.NOTIONAL],
-        flagKey: 'pink',
-      })
+        types: SpaceObjectType.PAYLOAD,
+        flagKey: 'celestrakDefaultActivePayload',
+        extraCondition: isActive,
+      }) ||
+      this.isTypeFlagFiltered_(sat, {
+        types: SpaceObjectType.PAYLOAD,
+        flagKey: 'celestrakDefaultInactivePayload',
+        extraCondition: isInactive,
+      }) ||
+      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.UNKNOWN, flagKey: 'celestrakDefaultUnknown' }) ||
+      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.ROCKET_BODY, flagKey: 'celestrakDefaultRocketBody' }) ||
+      this.isTypeFlagFiltered_(sat, { types: SpaceObjectType.DEBRIS, flagKey: 'celestrakDefaultDebris' })
     ) {
       return {
         color: this.colorTheme.deselected,
@@ -122,32 +130,26 @@ export class ObjectTypeColorScheme extends ColorScheme {
       };
     }
 
-    const fovResult = this.checkInFovVisibility_(sat, 'inFOV', 'inFOV');
+    const fovResult = this.checkInFovVisibility_(sat, 'celestrakDefaultFov', 'inFOVAlt');
 
     if (fovResult) {
       return fovResult;
     }
 
-    let color: [number, number, number, number];
+    let color: rgbaArray;
 
-    if (sat.country === 'ANALSAT') {
-      color = this.colorTheme.analyst;
-    } else if (sat.type === SpaceObjectType.PAYLOAD) {
-      color = this.colorTheme.payload;
+    if (sat.type === SpaceObjectType.PAYLOAD) {
+      color = isActive(sat) ? this.colorTheme.celestrakDefaultActivePayload : this.colorTheme.celestrakDefaultInactivePayload;
     } else if (sat.type === SpaceObjectType.ROCKET_BODY) {
-      color = this.colorTheme.rocketBody;
+      color = this.colorTheme.celestrakDefaultRocketBody;
     } else if (sat.type === SpaceObjectType.DEBRIS) {
-      color = this.colorTheme.debris;
-    } else if (sat.type === SpaceObjectType.SPECIAL || sat.type === SpaceObjectType.UNKNOWN) {
-      color = this.colorTheme.pink;
-    } else if (sat.type === SpaceObjectType.NOTIONAL) {
-      color = this.colorTheme.notional;
+      color = this.colorTheme.celestrakDefaultDebris;
     } else {
-      color = this.colorTheme.unknown;
+      color = this.colorTheme.celestrakDefaultUnknown;
     }
 
     if (typeof color === 'undefined') {
-      return this.undefinedColorFallback_(sat.id);
+      return this.undefinedColorFallback_(sat.id, 'debug');
     }
 
     return {
@@ -156,94 +158,35 @@ export class ObjectTypeColorScheme extends ColorScheme {
     };
   }
 
-  updateGroup(obj: BaseObject): ColorInformation {
-    // Show Things in the Group
-    if (ServiceLocator.getGroupsManager().selectedGroup?.hasObject(obj.id)) {
-      if (obj.isMissile()) {
-        return this.missileColor_(obj as MissileObject);
-      }
-
-      let color: [number, number, number, number];
-
-      switch (obj.type) {
-        case SpaceObjectType.PAYLOAD:
-          color = this.colorTheme.payload;
-          break;
-        case SpaceObjectType.ROCKET_BODY:
-          color = this.colorTheme.rocketBody;
-          break;
-        case SpaceObjectType.DEBRIS:
-          color = this.colorTheme.debris;
-          break;
-        case SpaceObjectType.SPECIAL:
-          color = this.colorTheme.payload; // Assume Payload
-          break;
-        case SpaceObjectType.UNKNOWN:
-          color = this.colorTheme.debris; // Assume Debris
-          break;
-        default: // Assume Payload
-          color = this.colorTheme.payload;
-          break;
-      }
-
-      if (ServiceLocator.getDotsManager().inViewData?.[obj.id] === 1) {
-        color = this.colorTheme.inFOV;
-      }
-
-      return {
-        color,
-        pickable: Pickable.Yes,
-      };
-    }
-
-    if (obj.isMarker()) {
-      return this.getMarkerColor_();
-    }
-
-    if (obj.isStar()) {
-      return this.starColor_(obj as Star);
-    }
-
-    // Hide Everything Else
-    return {
-      color: settingsManager.colors.transparent ?? this.colorTheme.transparent,
-      pickable: Pickable.No,
-    };
-  }
-
   static get layersHtml(): string {
     return html`
-  <ul id="layers-list-default-sensor">
-    <li>
-      <div class="Square-Box layers-payload-box"></div>
-      ${legendLabel('payload')}
+  <ul id="layers-list-celestrakDefault-sensor">
+  <li>
+      <div class="Square-Box layers-celestrakDefaultActivePayload-box"></div>
+      ${legendLabel('activePayload')}
     </li>
     <li>
-      <div class="Square-Box layers-rocketBody-box"></div>
+      <div class="Square-Box layers-celestrakDefaultInactivePayload-box"></div>
+      ${legendLabel('inactivePayload')}
+    </li>
+    <li>
+      <div class="Square-Box layers-celestrakDefaultRocketBody-box"></div>
       ${legendLabel('rocketBody')}
     </li>
     <li>
-      <div class="Square-Box layers-debris-box"></div>
+      <div class="Square-Box layers-celestrakDefaultDebris-box"></div>
       ${legendLabel('debris')}
     </li>
     <li>
-      <div class="Square-Box layers-pink-box"></div>
-      ${legendLabel('specialSats')}
+      <div class="Square-Box layers-celestrakDefaultUnknown-box"></div>
+      ${legendLabel('unknown')}
     </li>
     <li>
-      <div class="Square-Box layers-inFOV-box"></div>
-      ${legendLabel('satelliteInView')}
+      <div class="Square-Box layers-celestrakDefaultFov-box"></div>
+      ${legendLabel('inFieldOfView')}
     </li>
     <li>
-      <div class="Square-Box layers-missile-box"></div>
-      ${legendLabel('missile')}
-    </li>
-    <li>
-      <div class="Square-Box layers-missileInview-box"></div>
-      ${legendLabel('missileInView')}
-    </li>
-    <li>
-      <div class="Square-Box layers-sensor-box"></div>
+      <div class="Square-Box layers-celestrakDefaultSensor-box"></div>
       ${legendLabel('sensor')}
     </li>
     <li>

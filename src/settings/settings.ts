@@ -17,14 +17,17 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { UrlManager } from '@app/app/input/url-manager';
 import { MobileManager } from '@app/app/ui/mobileManager';
+import { bindEngineSettings, type EngineSettings } from '@app/engine/core/engine-settings';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { ColorSchemeColorMap } from '@app/engine/rendering/color-schemes/color-scheme';
 import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
-import { pluginManifest } from '@app/plugins/plugin-manifest';
+// Settings initialization can report localized persistence errors before the UI starts.
+import '@app/locales/locales';
+import { recordAccountKeyDefault } from '@app/engine/persistence/account-key-appliers';
 import { errorManagerInstance, LogLevel } from '../engine/utils/errorManager';
 import { isThisNode } from '../engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
@@ -37,13 +40,16 @@ import { defaultGraphicsSettings, GraphicsSettings } from './graphics-settings';
 import { defaultOrbitalSettings, OrbitalSettings } from './orbital-settings';
 import { parseGetVariables } from './parse-get-variables';
 import { defaultPerformanceSettings, PerformanceSettings } from './performance-settings';
-import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { applyPersistedSetting, captureSettingDefaults, getSettingDefaultRaw, hasSettingDefaults, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { getAlwaysEnabledPluginKeys } from './plugin-settings-registry';
 import { darkClouds } from './presets/darkClouds';
 import { SettingsPresets } from './presets/presets';
 import { defaultUiSettings, SatLabelMode, UiSettings } from './ui-settings';
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /* eslint-disable max-lines */
+
+const OVERRIDE_CATEGORY_KEYS = ['graphics', 'ui', 'camera', 'orbital', 'data', 'performance', 'color', 'core'];
 
 /**
  * Mapping of property names to their category
@@ -68,6 +74,14 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   hqOceanGlint: 'graphics',
   hqSoftTerminator: 'graphics',
   hqFilmicTonemap: 'graphics',
+  hqClouds: 'graphics',
+  hqCloudAmount: 'graphics',
+  cloudEvolutionStrength: 'graphics',
+  cloudMaxOpacity: 'graphics',
+  cloudLayer2d: 'graphics',
+  cloudLayer2dShadowStrength: 'graphics',
+  cloudLayer2dShadingStrength: 'graphics',
+  hqAtmosphere: 'graphics',
   isBlackEarth: 'graphics',
   isDrawSpecMap: 'graphics',
   isDrawBumpMap: 'graphics',
@@ -114,11 +128,13 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   meshListOverride: 'graphics',
   modelsOnSatelliteViewOverride: 'graphics',
   noMeshManager: 'graphics',
+  meshEarthshineStrength: 'graphics',
   isFlagDecalsFeatureEnabled: 'graphics',
   isDrawFlagDecals: 'graphics',
   flagDecalScale: 'graphics',
   flagDecalAlpha: 'graphics',
   isDisableAsyncReadPixels: 'graphics',
+  isAsyncHoverPickEnabled: 'graphics',
   debugMobilePicking: 'graphics',
 
   // UI
@@ -127,6 +143,9 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isMobileModeEnabled: 'ui',
   isDisableBottomMenu: 'ui',
   isEmbedMode: 'ui',
+  isShowStatusBar: 'ui',
+  notificationHistoryLimit: 'ui',
+  theme: 'ui',
   isShowSplashScreen: 'ui',
   splashScreenList: 'ui',
   isShowLoadingHints: 'ui',
@@ -229,7 +248,6 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   fpsSideSpeed: 'camera',
   fpsVertSpeed: 'camera',
   fpsYawRate: 'camera',
-  touchCameraDecayFactor: 'camera',
   touchCameraMovementSpeed: 'camera',
   touchPinchSensitivity: 'camera',
   touchMinSatDistance: 'camera',
@@ -277,6 +295,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isDisableControlSites: 'data',
   isDisableLaunchSites: 'data',
   isDisableSensors: 'data',
+  isDisablePropagationWorkers: 'data',
   staleGpThresholdHours: 'data',
   apiKey: 'data',
   apiServer: 'data',
@@ -474,12 +493,18 @@ export class SettingsManager {
 
   static armPersistence() {
     SettingsManager.isPersistenceArmed_ = true;
+    if (!hasSettingDefaults()) {
+      captureSettingDefaults(settingsManager);
+    }
   }
 
   /**
    * Persist the settings-menu-owned subset to local storage (always, for every
    * user; a logged-in account layers cloud sync on top of this base layer).
    * PersistenceManager's equality short-circuit makes redundant writes free.
+   * Only settings the user changed are written: a setting with a stored value is
+   * kept current, a setting without one is written once it differs from its value
+   * when persistence armed.
    *
    * Keys explicitly forced via URL params this session are skipped so a forced
    * value never overwrites the user's stored choice.
@@ -495,6 +520,10 @@ export class SettingsManager {
 
         const value = serializeForSave(entry, settingsManager);
 
+        if (value === (persistence.getItem(entry.key) ?? getSettingDefaultRaw(entry.key))) {
+          // Equal to what is stored, or untouched and never stored: no write, so the default is not taken for the user's choice
+          continue;
+        }
         if (value === null) {
           persistence.removeItem(entry.key);
         } else {
@@ -523,7 +552,7 @@ export class SettingsManager {
         continue;
       }
 
-      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key));
+      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key), true);
     }
   }
 
@@ -565,6 +594,37 @@ export class SettingsManager {
       this.loadOverrides_(settingsOverride);
     }
 
+    this.applyPresetOrGetVariables_(params);
+    settingsManager.isBlockPersistence = UrlManager.parseGetVariables(this) || settingsManager.isBlockPersistence;
+
+    // Any persisted setting the overrides changed is treated as explicitly set
+    this.recordUrlOverriddenSettings_(preOverrideSnapshot);
+
+    captureSettingDefaults(this);
+
+    if (!settingsManager.isBlockPersistence) {
+      /**
+       * Load Order:
+       * URL Params > Local Storage > Default
+       */
+      this.loadPersistedSettings();
+    }
+
+    this.reduceOverhead_();
+
+    this.loadLastMapTexture_();
+
+    /*
+     * Arm persistence only once the app is fully booted: plugin init paths
+     * replay loaded state through preserveSettings, and persisting that replay
+     * would stamp boot values as fresh user intent.
+     */
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      SettingsManager.armPersistence();
+    });
+  }
+
+  private applyPresetOrGetVariables_(params: ReturnType<SettingsManager['loadOverridesFromUrl_']>): void {
     if (settingsManager.preset) {
       switch (
         settingsManager.preset // NOSONAR
@@ -578,19 +638,9 @@ export class SettingsManager {
     } else if (!this.disableUI) {
       parseGetVariables(params, this);
     }
-    settingsManager.isBlockPersistence = UrlManager.parseGetVariables(this) || settingsManager.isBlockPersistence;
+  }
 
-    // Any persisted setting the overrides changed is treated as explicitly set
-    this.recordUrlOverriddenSettings_(preOverrideSnapshot);
-
-    if (!settingsManager.isBlockPersistence) {
-      /**
-       * Load Order:
-       * URL Params > Local Storage > Default
-       */
-      this.loadPersistedSettings();
-    }
-
+  private reduceOverhead_(): void {
     // If No UI Reduce Overhead
     if (this.disableUI) {
       // LEAVE AT LEAST ONE TO PREVENT ERRORS
@@ -612,17 +662,6 @@ export class SettingsManager {
       }
       this.maxFieldOfViewMarkers = 1;
     }
-
-    this.loadLastMapTexture_();
-
-    /*
-     * Arm persistence only once the app is fully booted: plugin init paths
-     * replay loaded state through preserveSettings, and persisting that replay
-     * would stamp boot values as fresh user intent.
-     */
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-      SettingsManager.armPersistence();
-    });
   }
 
   private checkIfIframe_() {
@@ -672,6 +711,9 @@ export class SettingsManager {
    */
   private setColorSettings_() {
     this.selectedColorFallback = this.selectedColor;
+
+    // What a profile that stores no dot colours shows (the shared default object is mutated when colours are edited)
+    recordAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS, JSON.stringify(importedDefaultColorSettings));
 
     this.colors = {} as ColorSchemeColorMap & ObjectTypeColorSchemeColorMap;
     try {
@@ -735,6 +777,8 @@ export class SettingsManager {
    * Load the previously saved map texture.
    */
   private loadLastMapTexture_() {
+    recordAccountKeyDefault(StorageKey.LAST_MAP, this.earthTextureStyle);
+
     if (this.disableUI) {
       this.isLoadLastMap = false;
     }
@@ -817,21 +861,28 @@ export class SettingsManager {
     // combine settingsOverride with window.settingsOverride
     const overrides = { ...settingsOverride, ...window.settingsOverride };
 
+    this.applyCategoryOverrides_(overrides);
+    this.applyFlatOverrides_(overrides);
+    this.applyMinLogLevel_(overrides);
+    this.applyStrictPluginList_(overrides);
+  }
+
+  private applyCategoryOverrides_(overrides: SettingsManagerOverride): void {
     // Support both flat and nested overrides
     // First, check for category-based overrides (nested)
-    const categoryKeys = ['graphics', 'ui', 'camera', 'orbital', 'data', 'performance', 'color', 'core'];
-
-    for (const category of categoryKeys) {
+    for (const category of OVERRIDE_CATEGORY_KEYS) {
       if (overrides[category]) {
         // Deep merge category overrides
         this[category] = this.deepMerge({ ...this[category] }, overrides[category]);
       }
     }
+  }
 
+  private applyFlatOverrides_(overrides: SettingsManagerOverride): void {
     // Then apply flat overrides (for backward compatibility)
     for (const key of Object.keys(overrides)) {
       // Skip category keys as they're already handled
-      if (categoryKeys.includes(key)) {
+      if (OVERRIDE_CATEGORY_KEYS.includes(key)) {
         continue;
       }
 
@@ -851,7 +902,9 @@ export class SettingsManager {
         this[key] = overrideValue;
       }
     }
+  }
 
+  private applyMinLogLevel_(overrides: SettingsManagerOverride & { minLogLevel?: unknown }): void {
     // Allow overrides to raise the error-manager minimum log level by name (e.g.
     // 'WARN'). E2E runs set this so info/log boot toasts — which render in a
     // full-width band over the side-menu close buttons on localhost — never appear.
@@ -862,7 +915,9 @@ export class SettingsManager {
         errorManagerInstance.setLogLevel(level);
       }
     }
+  }
 
+  private applyStrictPluginList_(overrides: SettingsManagerOverride): void {
     // Strict plugin allowlist: when the profile opts in, any plugin not explicitly
     // listed in overrides.plugins is forced to enabled:false. Prevents new plugins
     // added to the manifest later from leaking into branded/embed deployments.
@@ -871,7 +926,7 @@ export class SettingsManager {
     // out if false, which would break every plugin that depends on them.
     if (this.isStrictPluginList && overrides.plugins) {
       const allowed = new Set(Object.keys(overrides.plugins));
-      const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+      const alwaysEnabled = getAlwaysEnabledPluginKeys();
 
       for (const key of Object.keys(this.plugins)) {
         if (!allowed.has(key) && !alwaysEnabled.has(key)) {
@@ -901,7 +956,7 @@ export class SettingsManager {
       return;
     }
 
-    const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+    const alwaysEnabled = getAlwaysEnabledPluginKeys();
     const plugins = this.plugins as unknown as Record<string, { enabled?: boolean } | undefined>;
 
     for (const [key, enabled] of Object.entries(overrides)) {
@@ -978,3 +1033,9 @@ export type SettingsManagerOverride = Partial<Omit<SettingsManager, NonSettingMe
 // Export the settings manager instance
 
 export const settingsManager = new SettingsManager();
+
+// Compile-time check: the app settings supply every field the engine reads, with compatible types.
+const engineView_: EngineSettings = settingsManager;
+
+// Hand the singleton to the engine before any engine code can read it.
+bindEngineSettings(engineView_);

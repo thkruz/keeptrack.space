@@ -1,8 +1,10 @@
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { Breakup } from '@app/plugins/breakup/breakup';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -19,7 +21,7 @@ describe('Breakup with an OEM (non-TLE) selection', () => {
     const oem = { isSatellite: () => true, id: 1 } as never;
 
     expect(plugin['isSelectionSupported_'](oem)).toBe(false);
-    vi.spyOn(plugin['selectSatManager_'], 'getSelectedSat').mockReturnValue(oem);
+    mockSelection({ getSelectedSat: () => oem });
     expect(plugin.getDisabledReason()).toBe(t7e('pluginDrawer.reasonSelectTleSatellite'));
   });
 

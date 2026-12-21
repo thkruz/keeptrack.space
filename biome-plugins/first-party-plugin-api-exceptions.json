@@ -1,0 +1,928 @@
+{
+  "$comment": "Exceptions for scripts/check-plugin-api-boundary.mjs (Pro #671). Mirror what grit can express in first-party-plugin-api-imports.grit. Every entry needs a reason.",
+  "exemptPaths": [
+    {
+      "glob": "src/plugins-pro/docs/**",
+      "reason": "Pro documentation examples, not shipped plugin code"
+    },
+    {
+      "glob": "src/plugins-pro/scripts/**",
+      "reason": "Pro build and maintenance scripts, not plugin runtime"
+    },
+    {
+      "glob": "src/plugins-pro/.github/**",
+      "reason": "CI helper scripts, not plugin runtime"
+    },
+    {
+      "glob": "src/plugins-pro/e2e/**",
+      "reason": "Playwright specs run outside the app bundle"
+    },
+    {
+      "glob": "src/plugins-pro/offline-scenario-creator/src/**",
+      "reason": "Standalone offline tool with its own app"
+    },
+    {
+      "glob": "src/plugins/plugins.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/plugin-manifest*.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/keeptrack-plugins-configuration.ts",
+      "reason": "Host registry that wires plugins in"
+    },
+    {
+      "glob": "src/plugins/plugin-descriptor.ts",
+      "reason": "Host registry type shared with the loader"
+    }
+  ],
+  "exemptSpecifiers": [
+    {
+      "pattern": "^@public/.*[.]png$",
+      "reason": "Static image assets bundled by Vite, not code"
+    },
+    {
+      "pattern": "^(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|@e965/xlsx|file-saver|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/]+|eruda|gremlins[.]js)(?:/.*)?$",
+      "reason": "D4: named npm dependency allowlist (file-saver is exempt because plugins import it directly and tests mock it; i18next is not exempt)"
+    }
+  ],
+  "proToOss": {
+    "reason": "Permanent rule (decided 2026-12-16): a Pro plugin may extend or reuse the OSS plugin of the same feature, only as an exact pair listed here. No implicit same-name rule and no globs; any other Pro-to-OSS import is a violation or must be a declared plugin dependency.",
+    "sameFeature": {
+      "best-pass": [
+        "best-pass"
+      ],
+      "breakup-analysis-pro": [
+        "breakup-analysis"
+      ],
+      "catalog-management": [
+        "catalog-management"
+      ],
+      "close-objects": [
+        "close-objects"
+      ],
+      "collisions-pro": [
+        "collisions"
+      ],
+      "create-sat": [
+        "create-sat"
+      ],
+      "debris-screening-pro": [
+        "debris-screening"
+      ],
+      "dops": [
+        "dops"
+      ],
+      "find-sat": [
+        "find-sat"
+      ],
+      "graphics-menu": [
+        "graphics-menu"
+      ],
+      "new-launch": [
+        "new-launch"
+      ],
+      "plot-analysis": [
+        "plot-analysis"
+      ],
+      "reentries": [
+        "reentries"
+      ],
+      "reports-pro": [
+        "reports"
+      ],
+      "sat-info-box-actions": [
+        "sat-info-box"
+      ],
+      "sat-info-box-doppler": [
+        "sat-info-box"
+      ],
+      "sat-info-box-links": [
+        "sat-info-box"
+      ],
+      "sat-info-box-mission": [
+        "sat-info-box"
+      ],
+      "sat-info-box-sponsor": [
+        "sat-info-box"
+      ],
+      "satellite-fov": [
+        "satellite-fov"
+      ],
+      "scenario-management-pro": [
+        "scenario-management"
+      ],
+      "stereo-map": [
+        "stereo-map"
+      ],
+      "watchlist": [
+        "watchlist"
+      ]
+    }
+  },
+  "proShared": {
+    "reason": "Permanent rule (decided 2026-12-16): Pro shared/ is a library for Pro plugins. It never imports a plugin folder (the gate fails that, no exception can cover it) and holds no plugin state.",
+    "folder": "src/plugins-pro/shared"
+  },
+  "exemptImports": [
+    {
+      "file": "src/plugins/plugin-manager/plugin-manager.ts",
+      "pattern": "^@app/plugins/plugin-manifest(?:[.]external[.]generated)?$",
+      "reason": "Composition root (permanent, not debt): plugin-manifest is the host registry that lists every plugin; the Plugin Manager UI reads that list to show and toggle plugins. Same rule as the Host registry exemptPaths.",
+      "category": "composition-root"
+    }
+  ],
+  "ossShared": {
+    "reason": "Permanent rule (decided 2026-12-17, replaces the ossPairs list): an OSS plugin never imports another OSS plugin folder. Helpers two OSS plugins share live in this folder, a library that holds no plugin state and never imports a plugin folder (the gate fails that, no exception can cover it). A plugin that offers a symbol to other plugins declares it in its public index src/plugins/<plugin>/public-api.ts, the only plugin file another plugin may import.",
+    "folder": "src/plugins/shared"
+  },
+  "internalImports": {
+    "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (see INTERNAL_PAIR_KINDS); a missing or unknown kind fails the gate. Plugins reach each other only through the public capabilities (provideCapability, getCapability). A pair the file no longer imports fails the gate as stale.",
+    "firstParty": [
+      {
+        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "setEarthCoverageOverlay"
+        ],
+        "reason": "First-party graphics hook: coverage analysis draws its coverage texture on the earth surface shader."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/earth-atmosphere.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "DepthManager",
+          "EarthAtmosphereProgram",
+          "HostEventBus",
+          "isEarthReady",
+          "setEarthAtmosphere"
+        ],
+        "reason": "First-party graphics hook: the atmosphere plugin installs the earth atmosphere shaders and draw hook; engine shader internals, not community API."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "getEarthSurface",
+          "isEarthReady",
+          "HostEventBus"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext",
+          "isSceneryTargetUsable",
+          "setSceneryTargetHook"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer and scenery target (HDR) hooks, and installs them only while gated content is unlocked."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "account-host",
+        "symbols": [
+          "isProContentAllowed"
+        ],
+        "reason": "Reads whether gated content is unlocked before installing the high-quality graphics hooks (a read of the login gate)."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "cloud",
+        "symbols": [
+          "setEarthCloudLayerHook"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/flat-map-view.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "getEarthMapTextures"
+        ],
+        "reason": "First-party graphics hook: the flat map view draws the earth's own day, night and political textures and light direction on its 2D map."
+      },
+      {
+        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "EarthTextureKind",
+          "isEarthReady",
+          "isEarthTextureLoaded",
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
+      },
+      {
+        "file": "src/plugins-pro/graphics-menu/graphics-menu.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "isMilkyWayTextureLoaded",
+          "reinitSkybox"
+        ],
+        "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
+      },
+      {
+        "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "OptionalScenerySnapshot",
+          "getHostRenderer",
+          "renderHostFrame",
+          "restoreOptionalScenery",
+          "snapshotOptionalScenery",
+          "stripLateOptionalScenery",
+          "suspendOptionalScenery"
+        ],
+        "reason": "First-party graphics hook: the exposure simulator runs its own offscreen render pass, so it takes the host renderer, repaints the dot colour buffer and suspends the optional scenery draw listeners for the capture."
+      },
+      {
+        "file": "src/plugins-pro/qa-state/qa-state.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "currentKeepTrack"
+        ],
+        "reason": "Composition root, not a plugin: main.ts installs window.__ktQaState() (Pro builds, never in an embed) for automated playtesters. No plugin class, no scope, nothing registered; a read-only import of the app object it snapshots."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
+        "kind": "pro-shared",
+        "symbols": [
+          "getHostRenderer"
+        ],
+        "reason": "First-party render pass: the feature drives the host renderer's frame loop itself (update, render, updatePMatrix, glInit), which keepTrackApi.getRenderer() (RendererService) leaves out; community plugins draw inside the draw hooks."
+      },
+      {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "setAnalyticsSink"
+        ],
+        "reason": "First-party telemetry installs the one product-analytics sink; it sees every plugin's events, so it is not public."
+      },
+      {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainCanvas",
+          "getMainGlContext",
+          "requireMainCanvas",
+          "requireMainGl"
+        ],
+        "reason": "First-party telemetry reads the GPU and canvas details its report carries (a read, no drawing)."
+      },
+      {
+        "file": "src/plugins-pro/tiled-earth/tiled-earth.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "registerEarthSurfaceOverlay"
+        ],
+        "reason": "First-party graphics hook: tiled earth registers its map tile layer with the earth surface shader."
+      },
+      {
+        "file": "src/plugins-pro/user-account/user-account.ts",
+        "kind": "account-host",
+        "symbols": [
+          "setAccountIdentityReader"
+        ],
+        "reason": "First-party account host read: The account host installs the reader that first-party consumers use for the signed-in identity (id, name, organisation); the public account view carries none of it."
+      },
+      {
+        "file": "src/plugins-pro/telemetry/telemetry.ts",
+        "kind": "account-host",
+        "symbols": [
+          "getAccountIdentity"
+        ],
+        "reason": "First-party account host read: Telemetry reads the signed-in user id from the account host; the public account view carries no identity."
+      },
+      {
+        "file": "src/plugins-pro/reports-pro/reports-pro.ts",
+        "kind": "account-host",
+        "symbols": [
+          "getAccountIdentity"
+        ],
+        "reason": "First-party account host read: The report writer reads the analyst name and organisation from the account host; the public account view carries no identity."
+      },
+      {
+        "file": "src/plugins-pro/user-account/cheat-code-listener.ts",
+        "kind": "account-host",
+        "symbols": [
+          "setLoginGateBypass"
+        ],
+        "reason": "First-party account host command: the unlock code toggles the login-gate bypass for the session; never public, a third-party plugin must not be able to switch the gate off."
+      },
+      {
+        "file": "src/plugins-pro/user-account/modal-profile.ts",
+        "kind": "account-host",
+        "symbols": [
+          "PersistenceManager",
+          "setAccountApiKey"
+        ],
+        "reason": "First-party account host command: the signed-in profile hands the user's personal API key to the host; never public, a third-party plugin must not be able to replace the account key."
+      },
+      {
+        "file": "src/plugins-pro/user-account/user-preferences-controller.ts",
+        "kind": "store-owner",
+        "symbols": [
+          "WatchlistStore"
+        ],
+        "reason": "buildPreferencesUpdate serializes the host watchlist store into the legacy flat preferences payload that already-shipped clients read during the dual-write window (read only: serialize). Restoring runs through the per-key account sync, which writes the watchlist through storage."
+      },
+      {
+        "file": "src/plugins/earth-presets/earth-presets.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "setEarthTextureStyle"
+        ],
+        "reason": "First-party graphics hook: the earth look presets switch the earth texture style, which rebuilds the earth textures."
+      },
+      {
+        "file": "src/plugins/graphics-menu/graphics-menu.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "reinitEarth",
+          "HostEventBus"
+        ],
+        "reason": "First-party graphics hook: the graphics menu re-inits the earth after a texture or style change."
+      },
+      {
+        "file": "src/plugins/sat-info-box/sat-info-box.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "attachSatInfoBoxHost",
+          "HostEventBus"
+        ],
+        "reason": "First-party host slot: the info box plugin provides the selected-object box that app search and the facade section helper call."
+      },
+      {
+        "file": "src/plugins/satellite-swath/satellite-swath.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "clearSwath",
+          "getSwathTargetId",
+          "refreshSwath",
+          "setSwathParams",
+          "setSwathTarget"
+        ],
+        "reason": "First-party graphics hook: the swath plugin drives the engine swath layer (target, parameters, refresh, clear)."
+      },
+      {
+        "file": "src/plugins/top-menu/top-menu.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "attachTopMenuNavHost",
+          "getTopMenuNavItems",
+          "TopMenuNavItem"
+        ],
+        "reason": "First-party host slot: the top menu plugin draws the nav list that app features (layers, search) and the plugin drawer use."
+      },
+      {
+        "file": "src/plugins/video-director/video-director.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "reinitEarth"
+        ],
+        "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."
+      },
+      {
+        "file": "src/plugins/video-director/video-director.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "reinitSkybox"
+        ],
+        "reason": "First-party graphics hook: the video director re-inits the earth and the skybox after a scene toggle (night, atmosphere, milky way)."
+      },
+      {
+        "file": "src/plugins-pro/user-account/login-gate-service.ts",
+        "kind": "account-host",
+        "symbols": [
+          "enforceLoginGates",
+          "getLoadedPluginInstances",
+          "HostEventBus",
+          "installLoginGateHost",
+          "setLoginGateToken"
+        ],
+        "reason": "First-party account host: the account plugin installs the login-gate token provider and sign-in opener, hands each gated plugin its token and closes locked plugins; never public, a third-party plugin must not be able to issue or forge a token. It also walks the loaded plugins to hand each login-gated one its gate token; a plugin cannot reach another plugin to do that."
+      },
+      {
+        "file": "src/plugins-pro/find-sat/saved-search-store.ts",
+        "kind": "account-host",
+        "symbols": [
+          "HostEventBus"
+        ],
+        "reason": "First-party account host: after an account sync applies this plugin's saved searches it raises the host-only remote-settings event so the other account-synced features reload; the public bus rejects it."
+      },
+      {
+        "file": "src/plugins-pro/user-account/account-session.ts",
+        "kind": "account-host",
+        "symbols": [
+          "HostEventBus",
+          "PersistenceManager",
+          "toAccountUserInfo"
+        ],
+        "reason": "First-party account host: the account plugin raises userLogin, userAccountChange and userLogout on the host bus, with the session user reduced to a frozen id and email; a plugin cannot emit them through the public bus."
+      },
+      {
+        "file": "src/plugins-pro/satellite-interceptor/satellite-interceptor.ts",
+        "kind": "pro-extends-oss",
+        "symbols": [
+          "PluginApiMap"
+        ],
+        "reason": "Type-only: the interceptor extends the Breakup plugin and types the breakup API it gets from optionalPlugin_ through the first-party id map."
+      },
+      {
+        "file": "src/plugins-pro/aurora/aurora-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "CustomMesh",
+          "DepthManager",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/aurora/aurora.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/debug/debug-environment.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/debug/debug-performance.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/flat-map-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainCanvas",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/multi-view/multi-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainCanvas"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/natural-events/natural-events-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "CustomMesh",
+          "DepthManager",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/natural-events/natural-events.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/optical-simulation/capture-scene.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getHostColorData"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/overflight/overflight-zone-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "CustomMesh",
+          "DepthManager",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/overflight/overflight.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-view-camera-mode.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins/screenshot/screenshot.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainCanvas"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/reentries/reentries-pro.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/reentries/reentry-impact-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "CustomMesh",
+          "DepthManager",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/santa-tracker/santa-tracker.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/seismic-activity/seismic-activity-felt-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "CustomMesh",
+          "DepthManager",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/seismic-activity/seismic-activity.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-plane.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "CustomMesh",
+          "DepthManager",
+          "WebGlProgramHelper",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/stars/stars-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/symbology/symbology-plugin.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext",
+          "registerDotsShaderProvider"
+        ],
+        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins/watchlist/watchlist.ts",
+        "kind": "store-owner",
+        "symbols": [
+          "WatchlistStore"
+        ],
+        "reason": "First-party store owner: the watchlist plugin is the one delegate of the host watchlist store (it attaches itself, persists, and raises the added, removed and updated events). Other plugins use the public watchlist view and the watchlist capability."
+      },
+      {
+        "file": "src/plugins/scenario-management/scenario-management.ts",
+        "kind": "store-owner",
+        "symbols": [
+          "ScenarioWindow"
+        ],
+        "reason": "First-party store owner: the scenario plugin attaches itself as the editor of the host scenario window at init and its legacy scenario accessor replaces or updates the live scenario object (setScenario, update). The public entry offers a read view and validated commands only."
+      },
+      {
+        "file": "src/plugins/select-sat-manager/select-sat-manager.ts",
+        "kind": "store-owner",
+        "symbols": [
+          "SatSelection"
+        ],
+        "reason": "First-party store owner: the selection plugin's legacy accessors forward to the host selection, including raw writes of selectedSat, secondarySat and the live primary satellite object, which bypass select() and are not part of the public selection view."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/hdr-resolve.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryTargetHook",
+          "SceneryTargetSettings"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/hq-graphics.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "Mesh",
+          "ShaderMaterial"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/scattering-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthAtmosphereBindContext",
+          "EarthAtmosphereRenderHook"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/scattering-shaders.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/flat-earth-map.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/graticule-labels.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-grid.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-line-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/reentries/text-glyph-mesh.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/santa-tracker/santa-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-layer-2d/cloud-layer-2d-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthCloudLayerContext",
+          "EarthCloudLayerHook"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthCloudLayerContext",
+          "EarthCloudLayerHook"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/cardinal-labels.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-belt.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-catalog.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "ProvidedBody",
+          "registerBodyProvider"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/hygiea.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "Asteroid"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/juno.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "Asteroid"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/pallas.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "Asteroid"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/vesta.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "Asteroid"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/moons/outer-moon-catalog.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "AnalyticMoon",
+          "GalileanMoon",
+          "PlanetMoon",
+          "registerBodyProvider"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/stars/constellation-labels.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/stereo-map/stereo-map.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "PoliticalMap"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/symbology/dots-shaders-symbology.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "DotsShaderSettings"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/symbology/symbology-shader-provider.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BufferAttribute",
+          "DotsShaderProviderConfig",
+          "DotsShaderSettings",
+          "IDotsShaderProvider"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/tiled-earth/tile-gl.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/tiled-earth/tile-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthSurfaceDrawContext",
+          "EarthSurfaceOverlay"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/tiled-earth/tile-shaders.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/solar-system-pack/solar-system-pack.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "registerDustField"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      }
+    ]
+  },
+  "disposalExceptions": {
+    "reason": "Acquisitions the disposal audit (src/plugins-pro/scripts/plugin-api-audit) must not count as leaks because they are meant to outlive destroy(). Each entry is named, reasoned and tied to one plugin directory; the audit lists it under disposal.accepted.",
+    "entries": [
+      {
+        "name": "telemetry-pagehide-beacon",
+        "dir": "src/plugins-pro/telemetry",
+        "resource": "document/window listeners",
+        "reason": "The session-end beacon listens for pagehide on window and has to fire when the page closes, including after Telemetry.destroy(). Everything else Telemetry holds (event-bus subscriptions, consent, pageshow and canvas listeners, debounce timers, the analytics sink) is released by destroy()."
+      }
+    ]
+  }
+}

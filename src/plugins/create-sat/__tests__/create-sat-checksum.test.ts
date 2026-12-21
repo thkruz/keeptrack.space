@@ -1,8 +1,8 @@
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getTleChecksumMismatches, warnOnTleChecksumMismatch } from '@app/plugins/create-sat/create-sat-checksum';
-import { FormatTle } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { FormatTle } from 'ootk';
 import { vi } from 'vitest';
 
 /** Real ISS element set with valid mod-10 checksums (1 and 3). */

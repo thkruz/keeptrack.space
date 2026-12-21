@@ -11,8 +11,8 @@ import { EL } from '@app/plugins/sat-info-box/sat-info-box-html';
 import { SatInfoBoxOrbital } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital';
 import { EL as ORBITAL } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital-html';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { CatalogSource, EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TleLine1, TleLine2, Vector3D } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { CatalogSource, EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TleLine1, TleLine2, Vector3D } from 'ootk';
 import { vi } from 'vitest';
 
 /*

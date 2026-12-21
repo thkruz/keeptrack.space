@@ -10,3 +10,8 @@ nodeLinker: hoisted
 # peer mismatches that npm previously tolerated.
 strictPeerDependencies: false
 autoInstallPeers: true
+
+# The embed packages are workspace members so one install covers pnpm run test:packages (relay and client need ws).
+packages:
+  - '.'
+  - 'packages/*'

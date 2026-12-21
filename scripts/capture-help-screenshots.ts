@@ -19,6 +19,12 @@ import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:5544';
+/** Fixed simulation time so figures are reproducible. */
+const FIXED_TIME_ISO = process.env.HELP_TIME_ISO ?? '2026-03-10T12:00:00.000Z';
+/** Optional Chromium-family executable (e.g. Brave); unset uses Playwright's bundled Chromium. */
+const BROWSER_PATH = process.env.BROWSER_PATH;
+/** Set to 1 to load the catalog from BASE_URL/tle/ (a built dist) instead of the rate-limited API, so captures are reproducible offline. */
+const LOCAL_CATALOG = process.env.LOCAL_CATALOG === '1';
 const ROOT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT_DIR, 'public', 'img', 'help');
 const VERIFY_DIR = path.join(ROOT_DIR, 'test-results', 'help-verify');
@@ -37,7 +43,7 @@ interface CaptureRecipe {
   steps: (page: Page) => Promise<void>;
   /** Viewport override for menus taller than the default 900px (side menus are viewport-height). */
   viewport?: { width: number; height: number };
-  /** Element screenshots to save. insetLeft crops overlaying UI (e.g. the icon rail). */
+  /** Element screenshots to save. insetLeft crops the 60px icon rail that overlays wide menus. */
   shots: { name: string; selector: string; insetLeft?: number }[];
 }
 
@@ -54,6 +60,8 @@ const waitForAppReady = async (page: Page, recipe: CaptureRecipe): Promise<void>
     isDisableOnboarding: true,
     // Pro builds gate some plugins behind login; captures need the menus open
     isDisableLoginGate: true,
+    autoRotateSpeed: 0,
+    ...(LOCAL_CATALOG ? { dataSources: { tle: '/tle/tle.json', vimpel: '/tle/vimpel.json' } } : {}),
     plugins: recipe.plugins,
     ...(recipe.settings ?? {}),
   };
@@ -65,7 +73,7 @@ const waitForAppReady = async (page: Page, recipe: CaptureRecipe): Promise<void>
     });
   });
 
-  await page.goto(BASE_URL);
+  await page.goto(`${BASE_URL}/?date=${encodeURIComponent(FIXED_TIME_ISO)}`);
   await page.waitForSelector('#loading-screen', { state: 'hidden', timeout: 60_000 });
   await page.waitForFunction(
     () => (window as unknown as { keepTrack?: { isReady?: boolean } }).keepTrack?.isReady === true,
@@ -102,8 +110,8 @@ const selectSatellite = async (page: Page, query: string): Promise<void> => {
 const selectSensor = async (page: Page, sensorId?: string): Promise<void> => {
   await openPluginMenu(page, 'sensors-bottom-icon');
   const selector = sensorId
-    ? `#sensor-list-content li.menu-selectable[data-sensor="${sensorId}"]`
-    : '#sensor-list-content li.menu-selectable[data-sensor]';
+    ? `#sensor-list-content button.menu-selectable[data-sensor="${sensorId}"]`
+    : '#sensor-list-content button.menu-selectable[data-sensor]';
   const firstSensor = page.locator(selector).first();
 
   await firstSensor.waitFor({ state: 'visible', timeout: 10_000 });
@@ -129,7 +137,7 @@ const RECIPES: CaptureRecipe[] = [
       // Let the ground trace, sensor markers, and earth texture finish drawing
       await page.waitForTimeout(4_000);
     },
-    shots: [{ name: 'stereo-map-menu', selector: '#map-menu', insetLeft: 44 }],
+    shots: [{ name: 'stereo-map-menu', selector: '#map-menu' }],
   },
   {
     id: 'find-sat',
@@ -190,7 +198,7 @@ const RECIPES: CaptureRecipe[] = [
       Collisions: { enabled: true },
     },
     steps: async (page) => {
-      await openPluginMenu(page, 'menu-satellite-collision');
+      await openPluginMenu(page, 'conjunction-feed-icon');
       await page.locator('#Collisions-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.evaluate('document.getElementById(\'Collisions-fetch-btn\')?.click()');
       // Wait for SOCRATES rows to render
@@ -252,7 +260,8 @@ const RECIPES: CaptureRecipe[] = [
       await page.locator('#dops-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.evaluate('document.getElementById(\'dops-submit\')?.click()');
       // 1440 one-minute DOP samples take a moment to compute
-      await page.locator('#dops tr').first().waitFor({ state: 'visible', timeout: 60_000 });
+      await page.locator('#dops-menu .hdop-badge, #dops-menu canvas, #dops-menu svg').first().waitFor({ state: 'attached', timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(3_000);
       await page.waitForTimeout(500);
     },
     shots: [{ name: 'dops-menu', selector: '#dops-menu' }],
@@ -271,7 +280,7 @@ const RECIPES: CaptureRecipe[] = [
       // The sat-info-box overlaps the wide timeline menu
       await page.evaluate('document.getElementById(\'sat-infobox\')?.style.setProperty(\'display\', \'none\')');
     },
-    shots: [{ name: 'timeline-sensor-menu', selector: '#sensor-timeline-menu', insetLeft: 44 }],
+    shots: [{ name: 'timeline-sensor-menu', selector: '#sensor-timeline-menu', insetLeft: 60 }],
   },
   {
     id: 'timeline-satellite',
@@ -291,19 +300,19 @@ const RECIPES: CaptureRecipe[] = [
       await page.locator('#satellite-timeline-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(10_000);
     },
-    shots: [{ name: 'timeline-satellite-menu', selector: '#satellite-timeline-menu', insetLeft: 44 }],
+    shots: [{ name: 'timeline-satellite-menu', selector: '#satellite-timeline-menu', insetLeft: 60 }],
   },
   {
     id: 'missile',
     plugins: {
-      MissilePlugin: { enabled: true },
+      MissileSimulatorPlugin: { enabled: true },
     },
     steps: async (page) => {
-      await openPluginMenu(page, 'MissilePlugin-bottom-icon');
-      await page.locator('#MissilePlugin-menu').waitFor({ state: 'visible', timeout: 10_000 });
+      await openPluginMenu(page, 'MissileSimulatorPlugin-bottom-icon');
+      await page.locator('#MissileSimulatorPlugin-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(500);
     },
-    shots: [{ name: 'missile-menu', selector: '#MissilePlugin-menu' }],
+    shots: [{ name: 'missile-menu', selector: '#MissileSimulatorPlugin-menu' }],
   },
   {
     id: 'create-sat',
@@ -327,7 +336,6 @@ const RECIPES: CaptureRecipe[] = [
       await selectSensor(page, 'EGLAFB');
       await openPluginMenu(page, 'best-pass-icon');
       await page.locator('#best-pass-menu').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#bp-sats').fill('25544, 20580');
       await page.waitForTimeout(500);
     },
     shots: [{ name: 'best-pass-menu', selector: '#best-pass-menu' }],
@@ -338,7 +346,7 @@ const RECIPES: CaptureRecipe[] = [
       CloseObjectsPlugin: { enabled: true },
     },
     steps: async (page) => {
-      await openPluginMenu(page, 'close-objects-icon');
+      await openPluginMenu(page, 'conjunction-nearby-icon');
       await page.locator('#close-objects-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(500);
     },
@@ -351,7 +359,7 @@ const RECIPES: CaptureRecipe[] = [
     },
     steps: async (page) => {
       await selectSatellite(page, 'ISS (ZARYA)');
-      await openPluginMenu(page, 'debris-screening-bottom-icon');
+      await openPluginMenu(page, 'conjunction-screen-icon');
       await page.locator('#debris-screening-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(500);
     },
@@ -462,6 +470,8 @@ const RECIPES: CaptureRecipe[] = [
   },
   {
     id: 'colors-menu',
+    // Tall enough that the scheme list ends on a section boundary instead of mid-row
+    viewport: { width: 1600, height: 1100 },
     plugins: {
       ColorMenu: { enabled: true },
     },
@@ -563,7 +573,7 @@ const RECIPES: CaptureRecipe[] = [
       // Chunked GEO computation needs time to draw
       await page.waitForTimeout(15_000);
     },
-    shots: [{ name: 'inc2lon-menu', selector: '#inc2lon-plots-menu', insetLeft: 44 }],
+    shots: [{ name: 'inc2lon-menu', selector: '#inc2lon-plots-menu', insetLeft: 60 }],
   },
   {
     id: 'plot-analysis-time2lon',
@@ -576,7 +586,7 @@ const RECIPES: CaptureRecipe[] = [
       await page.locator('#time2lon-plots-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(20_000);
     },
-    shots: [{ name: 'time2lon-menu', selector: '#time2lon-plots-menu', insetLeft: 44 }],
+    shots: [{ name: 'time2lon-menu', selector: '#time2lon-plots-menu', insetLeft: 60 }],
   },
   {
     id: 'plot-analysis-inc2alt',
@@ -589,7 +599,7 @@ const RECIPES: CaptureRecipe[] = [
       await page.locator('#inc2alt-plots-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(15_000);
     },
-    shots: [{ name: 'inc2alt-menu', selector: '#inc2alt-plots-menu', insetLeft: 44 }],
+    shots: [{ name: 'inc2alt-menu', selector: '#inc2alt-plots-menu', insetLeft: 60 }],
   },
   {
     id: 'polar-plot',
@@ -853,7 +863,7 @@ const RECIPES: CaptureRecipe[] = [
     id: 'toca-poca',
     plugins: { TocaPocaPlugin: { enabled: true } },
     steps: async (page) => {
-      await openPluginMenu(page, 'menu-satellite-selection');
+      await openPluginMenu(page, 'conjunction-pair-icon');
       await page.locator('#TocaPocaPlugin-menu').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(500);
     },
@@ -1034,7 +1044,13 @@ const runRecipe = async (browser: Browser, recipe: CaptureRecipe): Promise<void>
     // eslint-disable-next-line no-console
     console.log(`[${recipe.id}] booting app...`);
     await waitForAppReady(page, recipe);
-    await recipe.steps(page);
+    try {
+      await recipe.steps(page);
+    } catch (e) {
+      fs.mkdirSync(VERIFY_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(VERIFY_DIR, `${recipe.id}-FAILED.png`) }).catch(() => undefined);
+      throw e;
+    }
 
     const outDir = path.join(OUT_DIR, recipe.outDir ?? recipe.id);
 
@@ -1044,6 +1060,7 @@ const runRecipe = async (browser: Browser, recipe: CaptureRecipe): Promise<void>
       const inset = shot.insetLeft ?? 0;
 
       if (inset > 0) {
+        // Wide menus slide under the icon rail: crop it off (the rail is 60px wide)
         const box = await page.locator(shot.selector).boundingBox();
 
         if (!box) {
@@ -1106,7 +1123,7 @@ const main = async (): Promise<void> => {
     throw new Error(`No server responding at ${BASE_URL}. Start one with "npm run start" (or set BASE_URL).`);
   }
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(BROWSER_PATH ? { executablePath: BROWSER_PATH, headless: true } : {});
   const failed: string[] = [];
 
   try {

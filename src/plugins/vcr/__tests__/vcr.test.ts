@@ -113,7 +113,7 @@ describe('VcrPlugin', () => {
 
       plugin.handlePlayPause();
 
-      expect(changePropRateSpy).toHaveBeenCalledWith(0);
+      expect(changePropRateSpy).toHaveBeenCalledWith(0, true);
     });
 
     it('should play when propRate is 0', () => {
@@ -130,7 +130,7 @@ describe('VcrPlugin', () => {
 
       plugin.handlePlayPause();
 
-      expect(changePropRateSpy).toHaveBeenCalledWith(1);
+      expect(changePropRateSpy).toHaveBeenCalledWith(1, true);
     });
 
     it('should not toggle if time control is not verified', () => {
@@ -163,7 +163,7 @@ describe('VcrPlugin', () => {
       // The scenario plugin replaces its scenario object after the VCR initialized; the VCR must read the new one.
       const scenarioPlugin = { scenario: { endTime: null as Date | null } };
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === ScenarioManagementPlugin ? scenarioPlugin : null)) as never);
+      vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((cls: unknown) => (cls === 'ScenarioManagementPlugin' ? scenarioPlugin : null)) as never);
       scenarioPlugin.scenario = { endTime: new Date(currentTime) };
 
       const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
@@ -190,7 +190,7 @@ describe('VcrPlugin', () => {
       plugin.handleRewind();
 
       expect(plugin.isRewinding).toBe(true);
-      expect(changePropRateSpy).toHaveBeenCalledWith(-plugin.forwardRewindSpeed);
+      expect(changePropRateSpy).toHaveBeenCalledWith(-plugin.forwardRewindSpeed, true);
     });
 
     it('should stop rewinding when already rewinding', () => {
@@ -208,7 +208,7 @@ describe('VcrPlugin', () => {
       plugin.handleRewind();
 
       expect(plugin.isRewinding).toBe(false);
-      expect(changePropRateSpy).toHaveBeenCalledWith(1);
+      expect(changePropRateSpy).toHaveBeenCalledWith(1, true);
     });
 
     it('should stop fast forwarding when starting rewind', () => {
@@ -242,7 +242,7 @@ describe('VcrPlugin', () => {
       plugin.handleFastForward();
 
       expect(plugin.isFastForwarding).toBe(true);
-      expect(changePropRateSpy).toHaveBeenCalledWith(plugin.forwardRewindSpeed);
+      expect(changePropRateSpy).toHaveBeenCalledWith(plugin.forwardRewindSpeed, true);
     });
 
     it('should stop fast forwarding when already fast forwarding', () => {
@@ -260,7 +260,7 @@ describe('VcrPlugin', () => {
       plugin.handleFastForward();
 
       expect(plugin.isFastForwarding).toBe(false);
-      expect(changePropRateSpy).toHaveBeenCalledWith(1);
+      expect(changePropRateSpy).toHaveBeenCalledWith(1, true);
     });
 
     it('should stop rewinding when starting fast forward', () => {

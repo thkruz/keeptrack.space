@@ -1,22 +1,32 @@
-import { CatalogExporter } from '@app/app/data/catalog-exporter';
-import { GroupType } from '@app/app/data/object-group';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, ISecondaryMenuConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
-import { Satellite } from '@ootk/src/main';
+import {
+  createGroup,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  exportCatalog,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type ISecondaryMenuConfig,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  selectGroup,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import categoryPng from '@public/img/icons/category.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Satellite } from 'ootk';
 import './sat-constellations.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
+import { getCatalog, getGroups, type LinkConstellation } from '@keeptrack/plugin-api';
 
 interface ConstellationStats {
   count: number;
@@ -56,9 +66,19 @@ const BUILT_IN_CONSTELLATIONS = [
   'yinhe',
 ] as const;
 
+interface FilterCriteria {
+  incMin: number;
+  incMax: number;
+  altMin: number;
+  altMax: number;
+  raanMin: number;
+  raanMax: number;
+  nameRegex: RegExp | null;
+}
+
 export class SatConstellations extends KeepTrackPlugin {
   readonly id = 'SatConstellations';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = [];
 
   private readonly additionalConstellations_: ConstellationDef[] = [];
   private selectedGroupName_: string | null = null;
@@ -146,17 +166,18 @@ export class SatConstellations extends KeepTrackPlugin {
     if (!this.selectedGroupName_) {
       return;
     }
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
       return;
     }
 
-    const sats = group.ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
+    // Satellites only (the group can hold other objects), in the group's order.
+    const satIds = group.ids.filter((id: number) => !!catalogManagerInstance.getSat(id));
 
-    CatalogExporter.exportTle2Csv(sats);
+    exportCatalog('tle-csv', satIds).catch((error: unknown) => errorManagerInstance.warn(`Constellation export failed: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────
@@ -171,39 +192,13 @@ export class SatConstellations extends KeepTrackPlugin {
       menuEl?.classList.add('kt-ui-v13');
       getEl('constellations-menu-secondary')?.classList.add('kt-ui-v13');
 
-      const ulEl = menuEl?.querySelector('ul');
-
-      if (ulEl) {
-        // Add additional constellations
-        ulEl.insertAdjacentHTML('beforeend', this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${c.groupSlug}">${c.groupName}</li>`).join(''));
-      }
-
-      // Wire click handlers on all list items
-      menuEl?.querySelectorAll('li').forEach((element) => {
-        element.addEventListener('click', (evt: Event) => {
-          const group = (evt.target as HTMLElement).dataset.group;
-
-          if (group) {
-            this.constellationMenuClick_(group);
-          }
-        });
-      });
+      this.wireConstellationList_(menuEl);
 
       // Wire filter form buttons
       getEl('sc-filter-apply')?.addEventListener('click', () => this.applyFilters_());
       getEl('sc-filter-reset')?.addEventListener('click', () => this.resetFilters_());
 
-      // Restore last selected constellation (best-effort - persisted slug may
-      // reference a runtime-registered group that no longer exists this session)
-      const last = PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION);
-
-      if (last) {
-        try {
-          this.constellationMenuClick_(last, true);
-        } catch {
-          PersistenceManager.getInstance().saveItem(StorageKey.LAST_CONSTELLATION, '');
-        }
-      }
+      this.restoreLastConstellation_();
     });
 
     // Clearing the search box or searching for something else drops the
@@ -213,6 +208,45 @@ export class SatConstellations extends KeepTrackPlugin {
         this.forgetSelectedConstellation_();
       }
     });
+  }
+
+  private wireConstellationList_(menuEl: HTMLElement | null): void {
+    const ulEl = menuEl?.querySelector('ul');
+
+    if (ulEl) {
+      // Add additional constellations
+      ulEl.insertAdjacentHTML(
+        'beforeend',
+        this.additionalConstellations_.map((c) => `<li class="menu-selectable" data-group="${escapeHtml(c.groupSlug)}">${escapeHtml(c.groupName)}</li>`).join('')
+      );
+    }
+
+    // Wire click handlers on all list items
+    menuEl?.querySelectorAll('li').forEach((element) => {
+      element.addEventListener('click', (evt: Event) => {
+        const group = (evt.target as HTMLElement).dataset.group;
+
+        if (group) {
+          this.constellationMenuClick_(group);
+        }
+      });
+    });
+  }
+
+  /**
+   * Restore last selected constellation (best-effort - persisted slug may
+   * reference a runtime-registered group that no longer exists this session)
+   */
+  private restoreLastConstellation_(): void {
+    const last = PersistenceManager.getInstance().getItem(StorageKey.LAST_CONSTELLATION);
+
+    if (last) {
+      try {
+        this.constellationMenuClick_(last, true);
+      } catch {
+        PersistenceManager.getInstance().saveItem(StorageKey.LAST_CONSTELLATION, '');
+      }
+    }
   }
 
   /** The exact string this plugin last pushed into the search bar. */
@@ -338,7 +372,7 @@ export class SatConstellations extends KeepTrackPlugin {
   // ── Private: Constellation Selection ────────────────────────────────
 
   private constellationMenuClick_(groupName: string, skipCloseMenus = false): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const groupManagerInstance = getGroups();
 
     if (typeof groupManagerInstance === 'undefined') {
       return;
@@ -369,12 +403,10 @@ export class SatConstellations extends KeepTrackPlugin {
    * uncreated (so the caller throws) when the name is unknown.
    */
   private createConstellationGroup_(groupName: string): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-
     const regexDef = SatConstellations.REGEX_GROUP_DEFS_[groupName];
 
     if (regexDef) {
-      groupManagerInstance.createGroup(regexDef.type, regexDef.pattern, groupName);
+      createGroup(regexDef.type, regexDef.pattern, groupName);
 
       return;
     }
@@ -382,7 +414,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const sccList = SatConstellations.SCC_GROUP_DEFS_[groupName];
 
     if (sccList) {
-      groupManagerInstance.createGroup(GroupType.SCC_NUM, sccList, groupName);
+      createGroup(GroupType.SCC_NUM, sccList, groupName);
 
       return;
     }
@@ -390,7 +422,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const computedIds = this.computedConstellationIds_(groupName);
 
     if (computedIds) {
-      groupManagerInstance.createGroup(GroupType.SCC_NUM, computedIds, groupName);
+      createGroup(GroupType.SCC_NUM, computedIds, groupName);
 
       return;
     }
@@ -398,7 +430,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const constellation = this.additionalConstellations_.find((c) => c.groupSlug === groupName);
 
     if (constellation) {
-      groupManagerInstance.createGroup(constellation.groupType, constellation.groupValue, groupName);
+      createGroup(constellation.groupType, constellation.groupValue, groupName);
     }
   }
 
@@ -407,16 +439,16 @@ export class SatConstellations extends KeepTrackPlugin {
    * membership is computed from the catalog rather than a static name pattern.
    */
   private computedConstellationIds_(groupName: string): string[] | null {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const slm = catalogManagerInstance.satLinkManager;
+    const catalogManagerInstance = getCatalog();
+    const ids = (name: LinkConstellation) => catalogManagerInstance.getLinkConstellationIds(name);
 
     switch (groupName) {
       case 'aehf':
-        return catalogManagerInstance.id2satnum(slm.aehf);
+        return catalogManagerInstance.id2satnum(ids('aehf'));
       case 'wgs':
-        return catalogManagerInstance.id2satnum(slm.wgs.concat(slm.dscs));
+        return catalogManagerInstance.id2satnum([...ids('wgs'), ...ids('dscs')]);
       case 'sbirs': // SBIRS and DSP
-        return catalogManagerInstance.id2satnum([...slm.sbirs, ...slm.dsp]);
+        return catalogManagerInstance.id2satnum([...ids('sbirs'), ...ids('dsp')]);
       default:
         return null;
     }
@@ -426,27 +458,27 @@ export class SatConstellations extends KeepTrackPlugin {
     if (typeof groupName === 'undefined') {
       return;
     }
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const catalogManagerInstance = getCatalog();
+    const groupManagerInstance = getGroups();
 
     if (typeof groupManagerInstance.groupList[groupName] === 'undefined') {
       throw new Error(`Unknown group name: ${groupName}`);
     }
 
-    groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
+    selectGroup(groupManagerInstance.groupList[groupName]);
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     const sats = groupManagerInstance.groupList[groupName].ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
     if (sats.length === 0) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.SatConstellations.errorMsgs.ConstellationEmpty' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.SatConstellations.errorMsgs.ConstellationEmpty' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
     }
 
     this.updateSearchBar_(sats);
 
     if (!skipCloseMenus && settingsManager.isMobileModeEnabled) {
-      const uiManagerInstance = ServiceLocator.getUiManager();
+      const uiManagerInstance = keepTrackApi.getUiManager();
 
       uiManagerInstance.searchManager.closeSearch();
       uiManagerInstance.hideSideMenus();
@@ -464,8 +496,8 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const catalogManagerInstance = getCatalog();
+    const groupManagerInstance = getGroups();
     const group = groupManagerInstance.groupList[groupName];
 
     if (!group) {
@@ -604,7 +636,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     for (const sat of displaySats) {
       tableHtml += `<tr class="sc-table-row link" data-sat-id="${sat.id}">`;
-      tableHtml += `<td>${sat.sccNum}</td>`;
+      tableHtml += `<td>${escapeHtml(sat.sccNum)}</td>`;
       tableHtml += `<td>${escapeHtml(sat.name)}</td>`;
       tableHtml += `<td>${sat.inclination.toFixed(1)}</td>`;
       tableHtml += `<td>${sat.rightAscension.toFixed(1)}</td>`;
@@ -622,7 +654,7 @@ export class SatConstellations extends KeepTrackPlugin {
       const satId = tr?.dataset.satId;
 
       if (satId) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(parseInt(satId));
+        SatSelection.getInstance().select(parseInt(satId));
       }
     });
   }
@@ -634,67 +666,29 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
       return;
     }
 
-    const incMin = parseFloat((getEl('sc-filter-inc-min') as HTMLInputElement)?.value) || 0;
-    const incMax = parseFloat((getEl('sc-filter-inc-max') as HTMLInputElement)?.value) || 180;
-    const altMin = parseFloat((getEl('sc-filter-alt-min') as HTMLInputElement)?.value) || 0;
-    const altMax = parseFloat((getEl('sc-filter-alt-max') as HTMLInputElement)?.value) || 100000;
-    const raanMin = parseFloat((getEl('sc-filter-raan-min') as HTMLInputElement)?.value) || 0;
-    const raanMax = parseFloat((getEl('sc-filter-raan-max') as HTMLInputElement)?.value) || 360;
-    const nameFilter = (getEl('sc-filter-name') as HTMLInputElement)?.value || '';
-
-    let nameRegex: RegExp | null = null;
-
-    if (nameFilter) {
-      try {
-        nameRegex = new RegExp(nameFilter, 'iu');
-      } catch {
-        // Invalid regex, ignore filter
-      }
-    }
+    const criteria = SatConstellations.readFilterCriteria_();
 
     const filteredIds = group.ids.filter((id: number) => {
       const sat = catalogManagerInstance.getSat(id);
 
-      if (!sat) {
-        return false;
-      }
-
-      if (sat.inclination < incMin || sat.inclination > incMax) {
-        return false;
-      }
-
-      const alt = (sat.apogee + sat.perigee) / 2;
-
-      if (alt < altMin || alt > altMax) {
-        return false;
-      }
-
-      if (sat.rightAscension < raanMin || sat.rightAscension > raanMax) {
-        return false;
-      }
-
-      if (nameRegex && !nameRegex.test(sat.name)) {
-        return false;
-      }
-
-      return true;
+      return SatConstellations.matchesFilters_(sat, criteria);
     });
 
     // Create a temporary filtered group and display it
     const filteredSats = filteredIds.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
     if (filteredIds.length > 0) {
-      const tempGroup = groupManagerInstance.createGroup(GroupType.ID_LIST, filteredIds);
+      const tempGroup = createGroup(GroupType.ID_LIST, filteredIds);
 
-      groupManagerInstance.selectGroup(tempGroup);
+      selectGroup(tempGroup);
     }
 
     // Update the search bar to reflect filtered results
@@ -708,6 +702,63 @@ export class SatConstellations extends KeepTrackPlugin {
     if (countEl) {
       countEl.textContent = `${filteredSats.length} / ${group.ids.length} ${t7e('plugins.SatConstellations.stats.satellites' as Parameters<typeof t7e>[0])}`;
     }
+  }
+
+  private static readFilterNumber_(id: string, fallback: number): number {
+    return parseFloat((getEl(id) as HTMLInputElement)?.value) || fallback;
+  }
+
+  private static readFilterCriteria_(): FilterCriteria {
+    const nameFilter = (getEl('sc-filter-name') as HTMLInputElement)?.value || '';
+    let nameRegex: RegExp | null = null;
+
+    if (nameFilter) {
+      try {
+        nameRegex = new RegExp(nameFilter, 'iu');
+      } catch {
+        // Invalid regex, ignore filter
+      }
+    }
+
+    return {
+      incMin: SatConstellations.readFilterNumber_('sc-filter-inc-min', 0),
+      incMax: SatConstellations.readFilterNumber_('sc-filter-inc-max', 180),
+      altMin: SatConstellations.readFilterNumber_('sc-filter-alt-min', 0),
+      altMax: SatConstellations.readFilterNumber_('sc-filter-alt-max', 100000),
+      raanMin: SatConstellations.readFilterNumber_('sc-filter-raan-min', 0),
+      raanMax: SatConstellations.readFilterNumber_('sc-filter-raan-max', 360),
+      nameRegex,
+    };
+  }
+
+  private static isOutsideRange_(value: number, min: number, max: number): boolean {
+    return value < min || value > max;
+  }
+
+  private static matchesFilters_(sat: Satellite | null | undefined, criteria: FilterCriteria): boolean {
+    if (!sat) {
+      return false;
+    }
+
+    if (SatConstellations.isOutsideRange_(sat.inclination, criteria.incMin, criteria.incMax)) {
+      return false;
+    }
+
+    const alt = (sat.apogee + sat.perigee) / 2;
+
+    if (SatConstellations.isOutsideRange_(alt, criteria.altMin, criteria.altMax)) {
+      return false;
+    }
+
+    if (SatConstellations.isOutsideRange_(sat.rightAscension, criteria.raanMin, criteria.raanMax)) {
+      return false;
+    }
+
+    if (criteria.nameRegex && !criteria.nameRegex.test(sat.name)) {
+      return false;
+    }
+
+    return true;
   }
 
   private resetFilters_(): void {
@@ -737,7 +788,7 @@ export class SatConstellations extends KeepTrackPlugin {
 
     const sccNums = sats.map((sat) => sat.sccNum).join(',');
 
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     // doSearch sets the input's value itself and emits searchUpdated with
     // this exact string, which the listener above uses to tell our own
@@ -750,5 +801,12 @@ export class SatConstellations extends KeepTrackPlugin {
 
   private getConstellationLabel_(slug: string): string {
     return t7e(`plugins.SatConstellations.constellations.${slug}` as Parameters<typeof t7e>[0]) || slug;
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    SatConstellations: SatConstellations;
   }
 }

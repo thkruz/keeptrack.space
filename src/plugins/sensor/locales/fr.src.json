@@ -102,8 +102,8 @@
         "tooltipHorizonMask": "Facultatif. Points azimut,élévation en degrés, un par ligne ou séparés par des points-virgules. L'élévation minimale est interpolée entre les points et boucle à 360. De 2 à 72 points, 0 <= az < 360, 0 <= él <= 89.",
         "maskStep": "Paliers (l'élévation vaut jusqu'à l'azimut suivant)",
         "tooltipMaskStep": "Désactivé : l'élévation minimale est interpolée entre les points. Activé : chaque azimut ouvre un palier qui garde son élévation jusqu'à l'azimut suivant, avec bouclage à 360 (0,10 et 90,35 donne 10 degrés de 0 à 90, puis 35 degrés).",
-        "timeZone": "Time zone (IANA, optional)",
-        "tooltipTimeZone": "Optional. IANA time zone name of the site, for example America/New_York. Leave empty to use the browser time zone. Used only when a report asks for site local time; all tables stay in UTC by default.",
+        "timeZone": "Fuseau horaire (IANA, facultatif)",
+        "tooltipTimeZone": "Facultatif. Nom IANA du fuseau horaire du site, par exemple America/New_York. Laissez vide pour utiliser le fuseau horaire du navigateur. Utilisé uniquement lorsqu'un rapport demande l'heure locale du site ; tous les tableaux restent en UTC par défaut.",
         "latPlaceholder": "p. ex. 41.75",
         "lonPlaceholder": "p. ex. -70.54",
         "telescopeHint": "Activé : azimut complet de 360°, masque d'élévation de 10° et portée illimitée. Désactivé : définissez vous-même les limites d'azimut, d'élévation et de portée."
@@ -143,7 +143,7 @@
         "maskDuplicateAz": "Masque d'horizon : l'azimut de « {{pair}} » apparaît plusieurs fois.",
         "maskTooFew": "Le masque d'horizon nécessite au moins 2 points.",
         "maskTooMany": "Le masque d'horizon accepte au plus 72 points.",
-        "timeZoneInvalid": "Custom Sensor time zone must be a valid IANA name such as America/New_York, or empty."
+        "timeZoneInvalid": "Le fuseau horaire du capteur personnalisé doit être un nom IANA valide, comme America/New_York, ou rester vide."
       },
       "sections": {
         "identity": "Identité",

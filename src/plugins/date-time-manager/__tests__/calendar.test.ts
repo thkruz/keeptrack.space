@@ -1,3 +1,4 @@
+import { ScenarioWindow } from '@app/app/data/scenario-window';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Calendar } from '@app/plugins/date-time-manager/calendar';
@@ -36,6 +37,16 @@ describe('Calendar', () => {
 
     expect(document.getElementById('ui-datepicker-div')).not.toBeNull();
     expect(document.querySelector('.ui-datepicker-calendar')).not.toBeNull();
+  });
+
+  it('renders the literal year 0000 with its leap day and weekday alignment', () => {
+    cal.setDate(new Date('0000-02-29T12:00:00Z'));
+
+    const days = document.querySelectorAll<HTMLTableCellElement>('td[data-handler="selectDay"]');
+
+    expect(days).toHaveLength(29);
+    expect(days[0].cellIndex).toBe(2); // Tuesday
+    expect(days[28].querySelector('.ui-datepicker-jday')?.textContent).toBe('060');
   });
 
   it('toggles, shows and hides the datepicker', () => {
@@ -115,10 +126,7 @@ describe('Calendar', () => {
   });
 
   it('after a scenario clamp the Go-to field and calendar show the clamped time, not the typed text', () => {
-    const scenarioPlugin = { scenario: { startTime: new Date('2021-10-16T10:33:08.284Z'), endTime: new Date('2033-04-02T16:33:08.284Z') } };
-    const getPluginSpy = vi
-      .spyOn(PluginRegistry, 'getPlugin')
-      .mockImplementation(((cls: { name?: string }) => (cls?.name === 'ScenarioManagementPlugin' ? scenarioPlugin : null)) as unknown as typeof PluginRegistry.getPlugin);
+    ScenarioWindow.getInstance().attach({ name: 'x', description: '', startTime: new Date('2021-10-16T10:33:08.284Z'), endTime: new Date('2033-04-02T16:33:08.284Z') });
 
     cal.setDate(new Date(Date.UTC(2026, 9, 16, 12)));
     let input = document.getElementById(Calendar.GOTO_INPUT_ID) as HTMLInputElement;
@@ -142,7 +150,7 @@ describe('Calendar', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(cal.getSelectedDate()?.toISOString()).toBe('2025-01-01T00:00:00.000Z');
-    getPluginSpy.mockRestore();
+    ScenarioWindow.reset();
   });
 
   it('clampToScenario leaves the time alone without scenario bounds', () => {
@@ -181,10 +189,10 @@ describe('Calendar', () => {
     cal.setDate(new Date());
 
     cal.updatePropRate(999);
-    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(20);
+    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(20, true);
 
     cal.updatePropRate(-999);
-    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(-20);
+    expect(ServiceLocator.getTimeManager().changePropRate).toHaveBeenCalledWith(-20, true);
   });
 
   it('adjustTime handles each unit and the day/hour/minute rollovers', () => {

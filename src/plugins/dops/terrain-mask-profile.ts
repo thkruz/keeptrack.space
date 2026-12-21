@@ -1,6 +1,8 @@
-import { ElevationMaskFn } from '@app/engine/math/dop-math';
-import { ElevationMask } from '@app/engine/ootk/src/sensor/FieldOfView';
-import { Degrees } from '@ootk/src/main';
+import type { ElevationMaskFn } from '@keeptrack/plugin-api/analysis';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import type { ElevationMask } from 'ootk';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { Degrees } from 'ootk';
 
 export interface TerrainMaskProfile {
   id: string;

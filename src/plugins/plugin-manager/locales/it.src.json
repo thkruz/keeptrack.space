@@ -75,12 +75,15 @@
         "multiView": "Vista multipla,Multivista"
       },
       "loader": {
-        "proFailed": "Impossibile caricare la versione Pro del plugin \"{plugin}\" ({error}). {consequence} Questa build include KeepTrack Pro, quindi i file in src/plugins-pro potrebbero mancare, essere obsoleti o non raggiungibili. Maggiori informazioni su {url}.",
+        "proFailed": "Impossibile caricare la versione Pro del plugin \"{plugin}\" ({error}). {consequence} Ricarica la pagina per riprovare. Se continua a non funzionare, il tuo accesso Pro potrebbe mancare o essere obsoleto. Maggiori informazioni su {url}.",
         "consequenceFallback": "Viene caricata la versione standard.",
         "consequenceUnavailable": "Questa funzione non sarà disponibile in questa sessione.",
         "downloadFailed": "Impossibile scaricare il plugin \"{plugin}\" ({error}): non sarà disponibile in questa sessione. Di solito si tratta di un'interruzione di rete; ricaricando la pagina verrà ritentato.",
         "initFailed": "Impossibile inizializzare il plugin \"{plugin}\" ({error}): non sarà disponibile in questa sessione.",
-        "stoppedEarly": "Il caricamento dei plugin si è interrotto in anticipo ({error}). Alcune funzioni potrebbero mancare; ricaricando la pagina verrà ritentato."
+        "stoppedEarly": "Il caricamento dei plugin si è interrotto in anticipo ({error}). Alcune funzioni potrebbero mancare; ricaricando la pagina verrà ritentato.",
+        "apiMissing": "Il plugin \"{plugin}\" non dichiara per quale API dei plugin è stato creato e non è stato caricato.",
+        "apiInvalid": "Il plugin \"{plugin}\" dichiara un intervallo di API dei plugin illeggibile (\"{range}\") e non è stato caricato.",
+        "apiMismatch": "Il plugin \"{plugin}\" è stato creato per l'API dei plugin {range}; questo KeepTrack fornisce {version}. Non è stato caricato."
       }
     }
   }

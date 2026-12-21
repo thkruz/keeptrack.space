@@ -10,6 +10,13 @@ interface PendingAdd {
   obj: EmbedObject;
 }
 
+interface UpsertState {
+  adds: PendingAdd[];
+  pendingAdd: Map<string, number>;
+  edits: Map<number, { id: number; tle: EngineTle }>;
+  needsNotify: boolean;
+}
+
 interface HostedEntry {
   hostId: string;
   id: number;
@@ -17,6 +24,18 @@ interface HostedEntry {
   norad?: string;
   /** Catalog elements to restore when an override is removed. */
   original?: { tle1: string; tle2: string; name: string };
+}
+
+/** Error code for an upsert element that cannot be processed, or null when it is valid. */
+function invalidUpsertReason_(obj: EmbedObject, hostId: string): 'INVALID_ARGUMENT' | 'INVALID_TLE' | null {
+  if (!hostId || typeof obj.name !== 'string') {
+    return 'INVALID_ARGUMENT';
+  }
+  if (!isValidTlePair(obj.tle1, obj.tle2)) {
+    return 'INVALID_TLE';
+  }
+
+  return null;
 }
 
 /** Mod-10 checksum of the first 68 characters (digits count, '-' counts 1, the rest 0). */
@@ -67,68 +86,85 @@ export class EmbedCatalog {
       throw new EmbedError('INVALID_ARGUMENT', 'upsertObjects expects an array');
     }
     const results: EmbedUpsertResult[] = new Array(objects.length);
-    const adds: PendingAdd[] = [];
-    const pendingAdd = new Map<string, number>();
-    const edits = new Map<number, { id: number; tle: EngineTle }>();
-    let needsNotify = false;
+    const state: UpsertState = { adds: [], pendingAdd: new Map<string, number>(), edits: new Map<number, { id: number; tle: EngineTle }>(), needsNotify: false };
 
     for (let index = 0; index < objects.length; index++) {
       const obj = objects[index];
       const hostId = typeof obj?.hostId === 'string' ? obj.hostId : '';
+      const invalid = invalidUpsertReason_(obj, hostId);
 
-      if (!hostId || typeof obj.name !== 'string') {
-        results[index] = { hostId, ok: false, error: 'INVALID_ARGUMENT' };
+      if (invalid) {
+        results[index] = { hostId, ok: false, error: invalid };
         continue;
       }
-      if (!isValidTlePair(obj.tle1, obj.tle2)) {
-        results[index] = { hostId, ok: false, error: 'INVALID_TLE' };
-        continue;
-      }
-      const norad = typeof obj.norad === 'string' && obj.norad.trim() !== '' ? obj.norad.trim() : undefined;
-      const queued = pendingAdd.get(hostId);
-
-      if (queued !== undefined) {
-        // Same hostId earlier in this call: the later elements win
-        adds[queued].obj = obj;
-        results[index] = { hostId, ok: true, action: 'updated' };
-        continue;
-      }
-      const existing = this.byHostId_.get(hostId);
-
-      if (existing && existing.norad === norad) {
-        edits.set(existing.id, { id: existing.id, tle: { tle1: obj.tle1, tle2: obj.tle2, name: obj.name } });
-        results[index] = { hostId, ok: true, action: 'updated' };
-        continue;
-      }
-      if (existing) {
-        // Identity changed (override <-> fictional, or another NORAD): drop the old binding first
-        this.removeOne_(hostId);
-        needsNotify = true;
-      }
-      if (this.engine_.catalogMode === 'full' && norad) {
-        const catalogId = this.engine_.findIdByNorad(norad);
-
-        if (catalogId !== null) {
-          results[index] = this.override_(hostId, catalogId, norad, obj);
-          needsNotify = needsNotify || results[index].ok;
-          continue;
-        }
-      }
-      pendingAdd.set(hostId, adds.length);
-      adds.push({ index, hostId, norad, obj });
+      this.upsertOne_(index, hostId, obj, results, state);
     }
 
-    if (edits.size > 0) {
-      this.engine_.editObjects([...edits.values()]);
-    }
-    if (adds.length > 0) {
-      this.addToSlots_(adds, results);
-    }
-    if (needsNotify) {
-      this.engine_.notifyObjectsChanged();
-    }
+    this.flushUpsert_(state, results);
 
     return results;
+  }
+
+  private flushUpsert_(state: UpsertState, results: EmbedUpsertResult[]): void {
+    if (state.edits.size > 0) {
+      this.engine_.editObjects([...state.edits.values()]);
+    }
+    if (state.adds.length > 0) {
+      this.addToSlots_(state.adds, results);
+    }
+    if (state.needsNotify) {
+      this.engine_.notifyObjectsChanged();
+    }
+  }
+
+  /** Handles one validated element of upsert: queued duplicate, in-place edit, rebind, override or new slot. */
+  private upsertOne_(index: number, hostId: string, obj: EmbedObject, results: EmbedUpsertResult[], state: UpsertState): void {
+    const norad = typeof obj.norad === 'string' && obj.norad.trim() !== '' ? obj.norad.trim() : undefined;
+    const queued = state.pendingAdd.get(hostId);
+
+    if (queued !== undefined) {
+      // Same hostId earlier in this call: the later elements win
+      state.adds[queued].obj = obj;
+      results[index] = { hostId, ok: true, action: 'updated' };
+
+      return;
+    }
+    const existing = this.byHostId_.get(hostId);
+
+    if (existing && existing.norad === norad) {
+      state.edits.set(existing.id, { id: existing.id, tle: { tle1: obj.tle1, tle2: obj.tle2, name: obj.name } });
+      results[index] = { hostId, ok: true, action: 'updated' };
+
+      return;
+    }
+    if (existing) {
+      // Identity changed (override <-> fictional, or another NORAD): drop the old binding first
+      this.removeOne_(hostId);
+      state.needsNotify = true;
+    }
+    const overridden = this.tryOverride_(hostId, norad, obj);
+
+    if (overridden) {
+      results[index] = overridden;
+      state.needsNotify = state.needsNotify || overridden.ok;
+
+      return;
+    }
+    state.pendingAdd.set(hostId, state.adds.length);
+    state.adds.push({ index, hostId, norad, obj });
+  }
+
+  /** Full-catalog override of a known NORAD, or null when the object is not an override candidate. */
+  private tryOverride_(hostId: string, norad: string | undefined, obj: EmbedObject): EmbedUpsertResult | null {
+    if (this.engine_.catalogMode === 'full' && norad) {
+      const catalogId = this.engine_.findIdByNorad(norad);
+
+      if (catalogId !== null) {
+        return this.override_(hostId, catalogId, norad, obj);
+      }
+    }
+
+    return null;
   }
 
   private override_(hostId: string, catalogId: number, norad: string, obj: EmbedObject): EmbedUpsertResult {
@@ -258,6 +294,11 @@ export class EmbedCatalog {
     if (ref && 'hostId' in ref) {
       return this.byHostId_.get(ref.hostId)?.id ?? null;
     }
+
+    return this.resolveNoradRef_(ref);
+  }
+
+  private resolveNoradRef_(ref: ObjectRef): number | null {
     if (ref && 'norad' in ref && typeof ref.norad === 'string') {
       return this.byNorad_.get(ref.norad)?.[0]?.id ?? this.engine_.findIdByNorad(ref.norad);
     }

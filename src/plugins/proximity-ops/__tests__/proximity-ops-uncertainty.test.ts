@@ -3,9 +3,9 @@ import { getEl } from '@app/engine/utils/get-el';
 import { ProximityOps } from '@app/plugins/proximity-ops/proximity-ops';
 import { computeEventPc, findRpoPairs, RpoSearchParams } from '@app/plugins/proximity-ops/proximity-ops-core';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 /** Recomputes the TLE checksum digit (column 69) after editing a line. */

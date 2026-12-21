@@ -15,7 +15,7 @@ import {
   tleEpochMs,
 } from '@app/plugins/breakup-analysis/breakup-analysis-core';
 import { BREAKUP_EVENTS } from '@app/plugins/breakup-analysis/breakup-events';
-import { Satellite, SpaceObjectType } from '@ootk/src/main';
+import { Satellite, SpaceObjectType } from 'ootk';
 
 const fakeSat = (over: Record<string, unknown> = {}): Satellite =>
   ({

@@ -99,6 +99,9 @@ export class ProfileLoader {
     if (envVars.MODE) {
       config.mode = envVars.MODE as BuildConfig['mode'];
     }
+    if (envVars.EXCLUDE_STATIC_DIRS) {
+      config.excludeStaticDirs = envVars.EXCLUDE_STATIC_DIRS.split(',').map((dir) => dir.trim()).filter(Boolean);
+    }
     if (envVars.IS_PRO) {
       config.isPro = envVars.IS_PRO === 'true';
     }

@@ -41,8 +41,8 @@
   padding: 8px 10px;
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  background: var(--color-dark-cell, rgba(255, 255, 255, 0.03));
-  color: var(--color-text-light, #f5f5f5);
+  background: var(--color-dark-cell, color-mix(in srgb, var(--kt-text-strong) 3%, transparent));
+  color: var(--kt-text-primary);
   font-size: 12px;
   line-height: 1.2;
   text-align: left;

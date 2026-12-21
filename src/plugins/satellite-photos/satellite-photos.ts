@@ -1,22 +1,32 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { openColorbox } from '@app/engine/utils/colorbox';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
-import { Degrees } from '@ootk/src/main';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  openColorbox,
+  SatSelection,
+  setCameraOrientation,
+  setCameraZoom,
+  ToastMsgType,
+  t7e,
+  updateBehaviorSettings,
+} from '@keeptrack/plugin-api';
+import { lat2pitch, lon2yaw } from '@keeptrack/plugin-api/analysis';
 import satellitePng from '@public/img/icons/satellite.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Degrees } from 'ootk';
 import { IMAGERY_SOURCES, ImagerySource } from './imagery-sources';
 import './satellite-photos.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface DiscvrResponse {
   centroid_coordinates: {
@@ -31,7 +41,7 @@ interface DiscvrResponse {
 export class SatellitePhotos extends KeepTrackPlugin {
   readonly id = 'SatellitePhotos';
   requiresInternet = true;
-  protected dependencies_: string[] = [SelectSatManager.name];
+  protected dependencies_: string[] = [];
 
   /** DSCOVR (Deep Space Climate Observatory), the source of the EPIC whole-Earth images. */
   private static readonly DSCOVR_SCC = 40390;
@@ -183,24 +193,23 @@ export class SatellitePhotos extends KeepTrackPlugin {
   // =========================================================================
 
   private loadSource_(source: ImagerySource, bustCache = false): void {
-    const timeManager = ServiceLocator.getTimeManager();
-    const uiManager = ServiceLocator.getUiManager();
-    const camera = ServiceLocator.getMainCamera();
+    const timeManager = keepTrackApi.getTimeManager();
+    const uiManager = keepTrackApi.getUiManager();
     const result = source.buildImage(timeManager.simulationTimeObj, Date.now());
 
     this.lastSource_ = source;
     uiManager.searchManager.hideResults();
 
     if (source.sccNum !== null) {
-      const id = ServiceLocator.getCatalogManager().sccNum2Id(source.sccNum) ?? -1;
+      const id = getCatalog().sccNum2Id(source.sccNum) ?? -1;
 
-      PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+      SatSelection.getInstance().select(id);
     }
 
     if (result.snap) {
-      camera.camSnap(lat2pitch(result.snap.lat), lon2yaw(result.snap.lon, timeManager.simulationTimeObj));
+      setCameraOrientation(lat2pitch(result.snap.lat), lon2yaw(result.snap.lon, timeManager.simulationTimeObj));
     }
-    camera.changeZoom(0.7);
+    setCameraZoom(0.7);
 
     if (result.isFuture) {
       uiManager.toast(t7e('plugins.SatellitePhotos.errorMsgs.FuturePictures' as Parameters<typeof t7e>[0]), ToastMsgType.caution);
@@ -219,9 +228,9 @@ export class SatellitePhotos extends KeepTrackPlugin {
   }
 
   private static openImage_(url: string, title: string, imageErrorMessage: string): void {
-    settingsManager.isPreventColorboxClose = true;
+    updateBehaviorSettings({ isPreventColorboxClose: true });
     setTimeout(() => {
-      settingsManager.isPreventColorboxClose = false;
+      updateBehaviorSettings({ isPreventColorboxClose: false });
     }, 2000);
 
     openColorbox(url, { title, image: true, imageErrorMessage });
@@ -301,7 +310,7 @@ export class SatellitePhotos extends KeepTrackPlugin {
     const listEl = getEl('sat-photo-dscovr-list', true);
 
     if (listEl) {
-      listEl.innerHTML = `<div class="kt-note">${text}</div>`;
+      listEl.innerHTML = `<div class="kt-note">${escapeHtml(text)}</div>`;
     }
   }
 }

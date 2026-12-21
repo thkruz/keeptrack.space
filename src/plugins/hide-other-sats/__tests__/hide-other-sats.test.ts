@@ -6,6 +6,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { HideOtherSatellitesPlugin } from '@app/plugins/hide-other-sats/hide-other-sats';
 import { SettingsManager } from '@app/settings/settings';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -54,7 +55,7 @@ describe('HideOtherSatellitesPlugin', () => {
       const groupsManager = ServiceLocator.getGroupsManager();
 
       groupsManager.selectedGroup = selectedGroup as never;
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectedSat, secondarySat } as never);
+      mockSelection({ selectedSat, secondarySat });
       const createSpy = vi.spyOn(groupsManager, 'createGroup').mockImplementation(() => ({ ids: [], isOverlayHidden: false }) as never);
       const selectSpy = vi.spyOn(groupsManager, 'selectGroup').mockImplementation(() => {
         /* Intentional no-op */

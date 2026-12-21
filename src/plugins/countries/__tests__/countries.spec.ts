@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('CountriesMenu Plugin', () => {
@@ -15,8 +16,7 @@ test.describe('CountriesMenu Plugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find the CountriesMenu item
-    await page.locator('#drawer-hamburger').click();
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-countries"]');
+    const drawerItem = await openDrawerItem(page, 'menu-countries');
 
     await expect(drawerItem).toBeVisible();
 

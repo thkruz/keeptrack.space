@@ -207,6 +207,89 @@ A.Coord = {
     return new A.HzCoord(Math.atan2(Math.sin(c), d * e - (f / a) * b), Math.asin(e * f + b * a * d));
   },
 };
+const deltaTBefore1600_ = function (b: number) {
+  var a = Math.pow;
+  if (b < -500) {
+    return -20 + 32 * a((b - 1820) / 100, 2);
+  }
+  if (b < 500) {
+    return (b /= 100), 10583.6 - 1014.41 * b + 33.78311 * a(b, 2) - 5.952053 * a(b, 3) - 0.1798452 * a(b, 4) + 0.022174192 * a(b, 5) + 0.0090316521 * a(b, 6);
+  }
+  return (b = (b - 1e3) / 100), 1574.2 - 556.01 * b + 71.23472 * a(b, 2) + 0.319781 * a(b, 3) - 0.8503463 * a(b, 4) - 0.005050998 * a(b, 5) + 0.0083572073 * a(b, 6);
+};
+const deltaT1600to1900_ = function (b: number) {
+  var a = Math.pow;
+  if (b < 1700) {
+    return (b -= 1600), 120 - 0.9808 * b - 0.01532 * a(b, 2) + a(b, 3) / 7129;
+  }
+  if (b < 1800) {
+    return (b -= 1700), 8.83 + 0.1603 * b - 0.0059285 * a(b, 2) + 1.3336e-4 * a(b, 3) - a(b, 4) / 1174e3;
+  }
+  if (b < 1860) {
+    return (b -= 1800), 13.72 - 0.332447 * b + 0.0068612 * a(b, 2) + 0.0041116 * a(b, 3) - 3.7436e-4 * a(b, 4) + 1.21272e-5 * a(b, 5) - 1.699e-7 * a(b, 6) + 8.75e-10 * a(b, 7);
+  }
+  return (b -= 1860), 7.62 + 0.5737 * b - 0.251754 * a(b, 2) + 0.01680668 * a(b, 3) - 4.473624e-4 * a(b, 4) + a(b, 5) / 233174;
+};
+const deltaTSince1900_ = function (b: number) {
+  var a = Math.pow;
+  if (b < 1920) {
+    return (b -= 1900), -2.79 + 1.494119 * b - 0.0598939 * a(b, 2) + 0.0061966 * a(b, 3) - 1.97e-4 * a(b, 4);
+  }
+  if (b < 1941) {
+    return (b -= 1920), 21.2 + 0.84493 * b - 0.0761 * a(b, 2) + 0.0020936 * a(b, 3);
+  }
+  if (b < 1961) {
+    return (b -= 1950), 29.07 + 0.407 * b - a(b, 2) / 233 + a(b, 3) / 2547;
+  }
+  if (b < 1986) {
+    return (b -= 1975), 45.45 + 1.067 * b - a(b, 2) / 260 - a(b, 3) / 718;
+  }
+  if (b < 2005) {
+    return (b -= 2e3), 63.86 + 0.3345 * b - 0.060374 * a(b, 2) + 0.0017275 * a(b, 3) + 6.51814e-4 * a(b, 4) + 2.373599e-5 * a(b, 5);
+  }
+  if (b < 2050) {
+    return (b -= 2e3), 62.92 + 0.32217 * b + 0.005589 * a(b, 2);
+  }
+  if (b < 2150) {
+    return -20 + 32 * a((b - 1820) / 100, 2) - 0.5628 * (2150 - b);
+  }
+  return -20 + 32 * a((b - 1820) / 100, 2);
+};
+/** Multiplier for the eccentricity-dependent terms of the lunar series: 1, E or E squared by the solar anomaly multiple. */
+const moonEccFactor_ = function (multiple: number, c: number, p: number) {
+  switch (multiple) {
+    case 0:
+      return 1;
+    case 1:
+    case -1:
+      return c;
+    case 2:
+    case -2:
+      return p;
+    default:
+      throw 'error';
+  }
+};
+const moonPeriodicTa_ = function (m: number, n: number, d: number, e: number, f: number, g: number, c: number, p: number) {
+  for (var h = 0; h < A.Moon.ta.length; h++) {
+    var k = A.Moon.ta[h];
+    var r = d * k[0] + e * k[1] + f * k[2] + g * k[3],
+      q = Math.sin(r);
+    r = Math.cos(r);
+    var factor = moonEccFactor_(k[1], c, p);
+    m += k[4] * q * factor;
+    n += k[5] * r * factor;
+  }
+  return { m: m, n: n };
+};
+const moonPeriodicTb_ = function (l: number, d: number, e: number, f: number, g: number, c: number, p: number) {
+  for (var h = 0; h < A.Moon.tb.length; h++) {
+    var k = A.Moon.tb[h];
+    var q = Math.sin(d * k[0] + e * k[1] + f * k[2] + g * k[3]);
+    l += k[4] * q * moonEccFactor_(k[1], c, p);
+  }
+  return l;
+};
 A.DeltaT = {
   jdToJde: function (a: number, b: number) {
     b || (b = A.DeltaT.estimate(a));
@@ -222,37 +305,7 @@ A.DeltaT = {
   },
   estimate: function (a: { (arg0: number, arg1: number): number; (x: number, y: number): number }) {
     var b = A.DeltaT.decimalYear(a);
-    a = Math.pow;
-    return b < -500
-      ? -20 + 32 * a((b - 1820) / 100, 2)
-      : b < 500
-        ? ((b /= 100), 10583.6 - 1014.41 * b + 33.78311 * a(b, 2) - 5.952053 * a(b, 3) - 0.1798452 * a(b, 4) + 0.022174192 * a(b, 5) + 0.0090316521 * a(b, 6))
-        : b < 1600
-          ? ((b = (b - 1e3) / 100), 1574.2 - 556.01 * b + 71.23472 * a(b, 2) + 0.319781 * a(b, 3) - 0.8503463 * a(b, 4) - 0.005050998 * a(b, 5) + 0.0083572073 * a(b, 6))
-          : b < 1700
-            ? ((b -= 1600), 120 - 0.9808 * b - 0.01532 * a(b, 2) + a(b, 3) / 7129)
-            : b < 1800
-              ? ((b -= 1700), 8.83 + 0.1603 * b - 0.0059285 * a(b, 2) + 1.3336e-4 * a(b, 3) - a(b, 4) / 1174e3)
-              : b < 1860
-                ? ((b -= 1800),
-                  13.72 - 0.332447 * b + 0.0068612 * a(b, 2) + 0.0041116 * a(b, 3) - 3.7436e-4 * a(b, 4) + 1.21272e-5 * a(b, 5) - 1.699e-7 * a(b, 6) + 8.75e-10 * a(b, 7))
-                : b < 1900
-                  ? ((b -= 1860), 7.62 + 0.5737 * b - 0.251754 * a(b, 2) + 0.01680668 * a(b, 3) - 4.473624e-4 * a(b, 4) + a(b, 5) / 233174)
-                  : b < 1920
-                    ? ((b -= 1900), -2.79 + 1.494119 * b - 0.0598939 * a(b, 2) + 0.0061966 * a(b, 3) - 1.97e-4 * a(b, 4))
-                    : b < 1941
-                      ? ((b -= 1920), 21.2 + 0.84493 * b - 0.0761 * a(b, 2) + 0.0020936 * a(b, 3))
-                      : b < 1961
-                        ? ((b -= 1950), 29.07 + 0.407 * b - a(b, 2) / 233 + a(b, 3) / 2547)
-                        : b < 1986
-                          ? ((b -= 1975), 45.45 + 1.067 * b - a(b, 2) / 260 - a(b, 3) / 718)
-                          : b < 2005
-                            ? ((b -= 2e3), 63.86 + 0.3345 * b - 0.060374 * a(b, 2) + 0.0017275 * a(b, 3) + 6.51814e-4 * a(b, 4) + 2.373599e-5 * a(b, 5))
-                            : b < 2050
-                              ? ((b -= 2e3), 62.92 + 0.32217 * b + 0.005589 * a(b, 2))
-                              : b < 2150
-                                ? -20 + 32 * a((b - 1820) / 100, 2) - 0.5628 * (2150 - b)
-                                : -20 + 32 * a((b - 1820) / 100, 2);
+    return b < 1600 ? deltaTBefore1600_(b) : b < 1900 ? deltaT1600to1900_(b) : deltaTSince1900_(b);
   },
 };
 A.Globe = {
@@ -469,47 +522,10 @@ A.Moon = {
     m = 3958 * Math.sin(l) + 1962 * Math.sin(a - g) + 318 * Math.sin(m);
     var n = 0;
     l = -2235 * Math.sin(a) + 382 * Math.sin(h) + 175 * Math.sin(l - g) + 175 * Math.sin(l + g) + 127 * Math.sin(a - f) - 115 * Math.sin(a + f);
-    for (h = 0; h < A.Moon.ta.length; h++) {
-      var k = A.Moon.ta[h];
-      var r = d * k[0] + e * k[1] + f * k[2] + g * k[3],
-        q = Math.sin(r);
-      r = Math.cos(r);
-      switch (k[1]) {
-        case 0:
-          m += k[4] * q;
-          n += k[5] * r;
-          break;
-        case 1:
-        case -1:
-          m += k[4] * q * c;
-          n += k[5] * r * c;
-          break;
-        case 2:
-        case -2:
-          m += k[4] * q * p;
-          n += k[5] * r * p;
-          break;
-        default:
-          throw 'error';
-      }
-    }
-    for (h = 0; h < A.Moon.tb.length; h++) {
-      switch (((k = A.Moon.tb[h]), (q = Math.sin(d * k[0] + e * k[1] + f * k[2] + g * k[3])), k[1])) {
-        case 0:
-          l += k[4] * q;
-          break;
-        case 1:
-        case -1:
-          l += k[4] * q * c;
-          break;
-        case 2:
-        case -2:
-          l += k[4] * q * p;
-          break;
-        default:
-          throw 'error';
-      }
-    }
+    var sumA = moonPeriodicTa_(m, n, d, e, f, g, c, p);
+    m = sumA.m;
+    n = sumA.n;
+    l = moonPeriodicTb_(l, d, e, f, g, c, p);
     return { lng: A.Math.pMod(a, 2 * Math.PI) + 1e-6 * m * b, lat: 1e-6 * l * b, delta: 385000.56 + 0.001 * n };
   },
   ta: [

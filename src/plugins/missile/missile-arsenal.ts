@@ -1,6 +1,7 @@
 import { CHINA_LARGEST_CITIES, CHINA_MILITARY_BASES } from './china-targets';
 import { ChinaICBM, FraSLBM, globalBMTargets, IranBM, NorthKoreanBM, RussianICBM, UsaICBM, ukSLBM } from './missile-data';
 import { RUSSIA_LARGEST_CITIES, RUSSIA_MILITARY_BASES } from './russia-targets';
+import { greatCircleKm } from './sub-launch';
 import { type GeoTarget, US_LARGEST_CITIES, US_MILITARY_BASES } from './us-targets';
 
 /**
@@ -244,7 +245,14 @@ let sessionScenario_: DefaultScenario | null = null;
 
 /** Random default scenario, chosen once per page session and then returned unchanged. */
 export const getSessionDefaultScenario = (random: () => number = Math.random): DefaultScenario => {
-  sessionScenario_ ??= DEFAULT_SCENARIOS[Math.min(DEFAULT_SCENARIOS.length - 1, Math.floor(random() * DEFAULT_SCENARIOS.length))];
+  if (!sessionScenario_) {
+    const eligible = DEFAULT_SCENARIOS.filter(isValidDefaultScenario);
+
+    if (!eligible.length) {
+      throw new Error('No valid simulator presets');
+    }
+    sessionScenario_ = eligible[Math.min(eligible.length - 1, Math.floor(random() * eligible.length))];
+  }
 
   return sessionScenario_;
 };
@@ -292,3 +300,17 @@ export const targetLon = (id: number): number | undefined => {
 
   return globalBMTargets[id * 3 + 1] as number;
 };
+
+/** Apply the simulator's distance limits only to the built-in opening examples. */
+export function isValidDefaultScenario(scenario: DefaultScenario): boolean {
+  const site = getAttackerSite(scenario.attackerId);
+  const lat = targetLat(scenario.targetId);
+  const lon = targetLon(scenario.targetId);
+
+  if (!site || site.isSub || lat === undefined || lon === undefined) {
+    return false;
+  }
+  const km = greatCircleKm(attackerLat(site), attackerLon(site), lat, lon);
+
+  return km >= 320 && km <= attackerRangeKm(site);
+}

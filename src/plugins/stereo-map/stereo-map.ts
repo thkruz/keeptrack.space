@@ -42,29 +42,41 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { Classification } from '@app/app/ui/classification';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { brandedCanvasDataUrl } from '@app/engine/utils/branding';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, calcGmst, Degrees, eci2lla, Kilometers, LlaVec3, Satellite, TemeVec3 } from '@ootk/src/main';
+import {
+  brandedCanvasDataUrl,
+  Classification,
+  DetailedSensor,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  FocusTarget,
+  getCapability,
+  getEl,
+  hideEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  jumpToTime,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  settingsManager,
+  showEl,
+  t7e,
+} from '@keeptrack/plugin-api';
 import mapPng from '@public/img/icons/map.png';
 import radar1 from '@public/img/radar-1.png';
 import redSquare from '@public/img/red-square.png';
 import satellite2 from '@public/img/satellite-2.png';
 import yellowSquare from '@public/img/yellow-square.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { BaseObject, calcGmst, Degrees, eci2lla, Kilometers, LlaVec3, Satellite, TemeVec3 } from 'ootk';
 import './stereo-map.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 interface GroundTracePoint {
   x: number;
@@ -83,13 +95,15 @@ export const gridDegreeLabel = (value: number, positive: string, negative: strin
 };
 
 export class StereoMap extends KeepTrackPlugin {
+  /** Map canvas size, px, and the last map redraw time (moved out of settingsManager, Pro #594). */
+  protected static mapWidth_ = 800;
+  protected static mapHeight_ = 600;
+  protected static lastMapUpdateTime_ = 0;
   readonly id = 'StereoMap';
-  dependencies_ = [SelectSatManager.name];
-  private readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
 
   constructor() {
     super();
-    this.selectSatManager_ = PluginRegistry.getPlugin(SelectSatManager) as unknown as SelectSatManager; // this will be validated in KeepTrackPlugin constructor
 
     this.logo_.src = `${settingsManager.installDirectory}img/logo-primary.png`;
     this.logo_.onerror = () => errorManagerInstance.warn(t7e('plugins.StereoMap.errorMsgs.primaryLogoFailed' as Parameters<typeof t7e>[0]));
@@ -228,8 +242,8 @@ export class StereoMap extends KeepTrackPlugin {
    * way of opening this map (M key, command palette) is handed to the flat map instead. Looked up by id
    * because the Pro plugin is not importable from the OSS tree.
    */
-  protected getFlatMapView_(): { bottomIconCallback: () => void } | null {
-    return PluginRegistry.getPluginByName<KeepTrackPlugin & { bottomIconCallback: () => void }>('FlatMapView');
+  protected getFlatMapView_(): { click: () => void; enforceLoginGate: () => boolean } | null {
+    return getCapability('menu', 'FlatMapView') ?? null;
   }
 
   /** Redirects to the Pro flat map when present (toggling it again returns to 3D); otherwise opens this map. */
@@ -237,7 +251,11 @@ export class StereoMap extends KeepTrackPlugin {
     const flatMap = this.getFlatMapView_();
 
     if (flatMap) {
-      flatMap.bottomIconCallback();
+      // M and the palette skip the flat map's bottom icon, so apply its login gate here (the icon and the '2' key already do).
+      if (!flatMap.enforceLoginGate()) {
+        return;
+      }
+      flatMap.click();
 
       return;
     }
@@ -311,46 +329,61 @@ export class StereoMap extends KeepTrackPlugin {
       this.resize2DMap_();
       this.observeDrawerLayout_();
 
-      window.addEventListener('resize', () => {
-        if (!settingsManager.disableUI) {
-          this.resize2DMap_();
-        }
-      });
+      this.bindResizeListeners_();
+      this.bindMapMenuListeners_();
+      this.bindSettingsListeners_();
+    });
+  }
 
-      getEl('fullscreen-btn', true)?.addEventListener('click', () => {
+  private bindResizeListeners_(): void {
+    this.scope_.listen(window, 'resize', () => {
+      if (!settingsManager.disableUI) {
+        this.resize2DMap_();
+      }
+    });
+
+    const fullscreenBtn = getEl('fullscreen-btn', true);
+
+    if (fullscreenBtn) {
+      this.scope_.listen(fullscreenBtn, 'click', () => {
         this.resize2DMap_();
       });
+    }
+  }
 
-      getEl('map-menu')?.addEventListener('click', (evt: Event) => {
-        if (!(<HTMLElement>evt.target).classList.contains('map-look')) {
-          return;
-        }
+  private bindMapMenuListeners_(): void {
+    getEl('map-menu')?.addEventListener('click', (evt: Event) => {
+      if (!(<HTMLElement>evt.target).classList.contains('map-look')) {
+        return;
+      }
+      this.mapMenuClick_(evt);
+    });
+
+    getEl('map-menu')?.addEventListener('keydown', (evt: KeyboardEvent) => {
+      const target = evt.target as HTMLElement;
+
+      if (target.dataset.time && (evt.key === 'Enter' || evt.key === ' ')) {
+        evt.preventDefault();
         this.mapMenuClick_(evt);
-      });
+      }
+    });
+  }
 
-      getEl('map-menu')?.addEventListener('keydown', (evt: KeyboardEvent) => {
-        const target = evt.target as HTMLElement;
+  private bindSettingsListeners_(): void {
+    const settingsForm = getEl('stereo-map-settings-form', true);
 
-        if (target.dataset.time && (evt.key === 'Enter' || evt.key === ' ')) {
-          evt.preventDefault();
-          this.mapMenuClick_(evt);
-        }
-      });
-      const settingsForm = getEl('stereo-map-settings-form', true);
+    settingsForm?.addEventListener('submit', (e: Event) => {
+      e.preventDefault();
+    });
+    settingsForm?.addEventListener('change', () => {
+      this.applySettings_();
+    });
 
-      settingsForm?.addEventListener('submit', (e: Event) => {
-        e.preventDefault();
-      });
-      settingsForm?.addEventListener('change', () => {
-        this.applySettings_();
-      });
-
-      getEl('stereo-map-orbit-mult', true)?.addEventListener('input', () => {
-        this.onOrbitInputChanged_();
-      });
-      getEl('stereo-map-minutes', true)?.addEventListener('input', () => {
-        this.onMinutesInputChanged_();
-      });
+    getEl('stereo-map-orbit-mult', true)?.addEventListener('input', () => {
+      this.onOrbitInputChanged_();
+    });
+    getEl('stereo-map-minutes', true)?.addEventListener('input', () => {
+      this.onMinutesInputChanged_();
     });
   }
 
@@ -373,11 +406,23 @@ export class StereoMap extends KeepTrackPlugin {
         this.updateMap();
       }
     });
+
+    EventBus.getInstance().on(EventBusEvent.updateLoop, () => this.updateMapIfDue_());
+  }
+
+  /** Redraw at most every 30 seconds while the map is open, even when the cruncher is quiet. */
+  private updateMapIfDue_(): void {
+    const realTime = keepTrackApi.getTimeManager().realTime;
+
+    if (this.isMenuButtonActive && realTime > StereoMap.lastMapUpdateTime_ + 30000) {
+      this.updateMap();
+      StereoMap.lastMapUpdateTime_ = realTime;
+    }
   }
 
   updateMap(): void {
     try {
-      if ((this.selectSatManager_?.selectedSat ?? -1) <= -1) {
+      if (FocusTarget.getInstance().primaryId <= -1) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -419,7 +464,7 @@ export class StereoMap extends KeepTrackPlugin {
     return html;
   }
 
-  private static getMapPoints_(now: Date, sat: Satellite, sensorList: DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
+  private static getMapPoints_(now: Date, sat: Satellite, sensorList: readonly DetailedSensor[]): { lla: LlaVec3<Degrees, Kilometers>; overallView: boolean; time: string } {
     const time = dateFormat(now, 'isoDateTime', true);
     let overallView = false;
     const { gmst } = calcGmst(now);
@@ -444,8 +489,8 @@ export class StereoMap extends KeepTrackPlugin {
     const selectableInterval = Math.ceil(totalPoints / 50);
     let selectableIdx = 1;
 
-    const sat = ServiceLocator.getCatalogManager().getSat(this.selectSatManager_?.selectedSat ?? -1);
-    const sensorList = ServiceLocator.getSensorManager().currentSensors;
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
+    const sensorList = getSensors().currentSensors;
 
     if (!sat || !sensorList) {
       return;
@@ -457,7 +502,7 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const periodMs = sat.period * 60 * 1000;
     const traceDurationMs = periodMs * this.orbitMultiplier_;
 
@@ -471,8 +516,8 @@ export class StereoMap extends KeepTrackPlugin {
       const mapPoints = StereoMap.getMapPoints_(now, sat, sensorList);
 
       groundTracePoints.push({
-        x: ((mapPoints.lla.lon + 180) / 360) * settingsManager.mapWidth,
-        y: settingsManager.mapHeight - ((mapPoints.lla.lat + 90) / 180) * settingsManager.mapHeight,
+        x: ((mapPoints.lla.lon + 180) / 360) * StereoMap.mapWidth_,
+        y: StereoMap.mapHeight_ - ((mapPoints.lla.lat + 90) / 180) * StereoMap.mapHeight_,
         inView: mapPoints.overallView,
       });
 
@@ -508,14 +553,14 @@ export class StereoMap extends KeepTrackPlugin {
    * same time window as the primary trace, in the blue color family so the two
    * traces are distinguishable at a glance.
    */
-  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: DetailedSensor[]): void {
-    const secondarySat = this.selectSatManager_?.secondarySatObj;
+  private drawSecondaryGroundTrace_(ctx: CanvasRenderingContext2D, traceDurationMs: number, totalPoints: number, sensorList: readonly DetailedSensor[]): void {
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
 
-    if (!secondarySat || secondarySat.id === (this.selectSatManager_?.selectedSat ?? -1)) {
+    if (!secondarySat || secondarySat.id === FocusTarget.getInstance().primaryId) {
       return;
     }
 
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
     const points: GroundTracePoint[] = [];
 
     for (let i = 1; i < totalPoints; i++) {
@@ -524,8 +569,8 @@ export class StereoMap extends KeepTrackPlugin {
       const mapPoints = StereoMap.getMapPoints_(now, secondarySat, sensorList);
 
       points.push({
-        x: ((mapPoints.lla.lon + 180) / 360) * settingsManager.mapWidth,
-        y: settingsManager.mapHeight - ((mapPoints.lla.lat + 90) / 180) * settingsManager.mapHeight,
+        x: ((mapPoints.lla.lon + 180) / 360) * StereoMap.mapWidth_,
+        y: StereoMap.mapHeight_ - ((mapPoints.lla.lat + 90) / 180) * StereoMap.mapHeight_,
         inView: mapPoints.overallView,
       });
     }
@@ -539,7 +584,7 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const bigJumpSize = 0.2 * settingsManager.mapWidth;
+    const bigJumpSize = 0.2 * StereoMap.mapWidth_;
 
     ctx.strokeStyle = groundTracePoints[0].inView ? inViewColor : outOfViewColor;
     ctx.lineWidth = lineWidth;
@@ -553,7 +598,7 @@ export class StereoMap extends KeepTrackPlugin {
         // Interpolate to the map edge and continue from the opposite side
         const prev = groundTracePoints[i - 1];
         const curr = groundTracePoints[i];
-        const mapW = settingsManager.mapWidth;
+        const mapW = StereoMap.mapWidth_;
         let edgeX: number;
         let edgeY: number;
         let oppositeX: number;
@@ -599,13 +644,12 @@ export class StereoMap extends KeepTrackPlugin {
 
   private drawTargetLegend_(): void {
     const ctx = this.canvas_.getContext('2d');
-    const selection = this.selectSatManager_;
-    const primary = selection?.primarySatObj;
+    const primary = SatSelection.getInstance().primarySatObj;
 
     if (!ctx || !primary || primary.id < 0) {
       return;
     }
-    const secondary = selection.secondarySatObj;
+    const secondary = SatSelection.getInstance().secondarySatObj;
     const targets = [
       { sat: primary, visible: StereoMap.PRIMARY_IN_VIEW_COLOR_, hidden: StereoMap.PRIMARY_OUT_OF_VIEW_COLOR_ },
       ...(secondary && secondary.id >= 0 && secondary.id !== primary.id
@@ -615,7 +659,7 @@ export class StereoMap extends KeepTrackPlugin {
     const visible = t7e('plugins.StereoMap.labels.inView' as Parameters<typeof t7e>[0]);
     const hidden = t7e('plugins.StereoMap.labels.outOfView' as Parameters<typeof t7e>[0]);
     const names = targets.map((target) => `${target.sat.name} (${(target.sat as Satellite).sccNum ?? target.sat.id})`);
-    const utc = `${ServiceLocator.getTimeManager().simulationTimeObj.toISOString()} UTC`;
+    const utc = `${keepTrackApi.getTimeManager().simulationTimeObj.toISOString()} UTC`;
 
     ctx.save();
     ctx.font = '14px sans-serif';
@@ -680,6 +724,20 @@ export class StereoMap extends KeepTrackPlugin {
     }
   }
 
+  /** Pixel centres of the icons drawn over the map: ground stations, plus the satellite marker itself. */
+  private collectMapIcons_(w: number, h: number): { x: number; y: number }[] {
+    const sensorManager = getSensors();
+    const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
+    const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
+    const satDom = getEl('map-sat', true) as HTMLImageElement | null;
+
+    if (satDom && satDom.style.left !== '' && satDom.style.top !== '') {
+      icons.push({ x: Number.parseFloat(satDom.style.left) + satDom.width / 2, y: Number.parseFloat(satDom.style.top) + satDom.height / 2 });
+    }
+
+    return icons;
+  }
+
   /**
    * Text origin for the legend block. Tries the top-left, top-right and
    * bottom-left corners (bottom-right holds the logo) inside the graticule
@@ -688,8 +746,8 @@ export class StereoMap extends KeepTrackPlugin {
    * selected sensor.
    */
   private placeLegend_(contentW: number, contentH: number): { x: number; y: number } {
-    const w = settingsManager.mapWidth;
-    const h = settingsManager.mapHeight;
+    const w = StereoMap.mapWidth_;
+    const h = StereoMap.mapHeight_;
     const inset = this.graticuleInset_;
     const left = 18 + inset.x;
     const right = Math.max(left, w - 18 - inset.x - contentW);
@@ -700,16 +758,8 @@ export class StereoMap extends KeepTrackPlugin {
       { x: right, y: top },
       { x: left, y: bottom },
     ];
-    const sensorManager = ServiceLocator.getSensorManager();
-    const sensors = sensorManager?.isSensorSelected() ? sensorManager.currentSensors : [];
     const r = StereoMap.SENSOR_ICON_RADIUS_;
-    // Icons drawn over the map: ground stations, plus the satellite marker itself
-    const icons = sensors.map((sensor) => ({ x: ((sensor.lon + 180) / 360) * w, y: h - ((sensor.lat + 90) / 180) * h }));
-    const satDom = getEl('map-sat', true) as HTMLImageElement | null;
-
-    if (satDom && satDom.style.left !== '' && satDom.style.top !== '') {
-      icons.push({ x: Number.parseFloat(satDom.style.left) + satDom.width / 2, y: Number.parseFloat(satDom.style.top) + satDom.height / 2 });
-    }
+    const icons = this.collectMapIcons_(w, h);
     const hits = (c: { x: number; y: number }): number =>
       icons.filter((icon) => icon.x + r > c.x - 8 && icon.x - r < c.x + contentW + 8 && icon.y + r > c.y - 18 && icon.y - r < c.y + contentH + 6).length;
 
@@ -791,7 +841,7 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private static updateSensorPosition_() {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const sensorManagerInstance = getSensors();
     const templateDom = getEl('map-sensor') as HTMLImageElement | null;
     let markerNumber = 1;
 
@@ -806,8 +856,8 @@ export class StereoMap extends KeepTrackPlugin {
 
     for (const sensor of sensorManagerInstance.currentSensors) {
       const px = {
-        x: ((sensor.lon + 180) / 360) * settingsManager.mapWidth,
-        y: settingsManager.mapHeight - ((sensor.lat + 90) / 180) * settingsManager.mapHeight,
+        x: ((sensor.lon + 180) / 360) * StereoMap.mapWidth_,
+        y: StereoMap.mapHeight_ - ((sensor.lat + 90) / 180) * StereoMap.mapHeight_,
       };
       const marker = document.createElement('img');
 
@@ -826,9 +876,9 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private updateSatPosition_() {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
-    const sat = catalogManagerInstance.getObject(this.selectSatManager_?.selectedSat ?? -1);
+    const sat = catalogManagerInstance.getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat) {
       return;
@@ -841,11 +891,11 @@ export class StereoMap extends KeepTrackPlugin {
     }
 
     const satWithPos = sat as unknown as { position: TemeVec3 };
-    const gmst = ServiceLocator.getTimeManager().gmst;
+    const gmst = keepTrackApi.getTimeManager().gmst;
     const lla = eci2lla(satWithPos.position, gmst);
     const map = {
-      x: ((lla.lon + 180) / 360) * settingsManager.mapWidth,
-      y: settingsManager.mapHeight - ((lla.lat + 90) / 180) * settingsManager.mapHeight,
+      x: ((lla.lon + 180) / 360) * StereoMap.mapWidth_,
+      y: StereoMap.mapHeight_ - ((lla.lat + 90) / 180) * StereoMap.mapHeight_,
     };
 
     satDom.alt = `${sat.name} (${(sat as Satellite).sccNum ?? sat.id})`;
@@ -889,22 +939,22 @@ export class StereoMap extends KeepTrackPlugin {
         const leftInset = Number.isFinite(menuLeft) ? Math.max(0, menuLeft) : 0;
         const availableWidth = Math.max(StereoMap.MIN_MAP_DIMENSION_, window.innerWidth - leftInset - StereoMap.SAT_INFOBOX_WIDTH_);
 
-        settingsManager.mapWidth = availableWidth;
-        settingsManager.mapHeight = settingsManager.mapWidth / 2;
+        StereoMap.mapWidth_ = availableWidth;
+        StereoMap.mapHeight_ = StereoMap.mapWidth_ / 2;
         mapMenuDOM.style.width = `${availableWidth}px`;
       } else {
-        settingsManager.mapHeight = Math.max(
+        StereoMap.mapHeight_ = Math.max(
           StereoMap.MIN_MAP_DIMENSION_,
           window.innerHeight - 100 // Subtract 100 portrait (mobile)
         );
-        settingsManager.mapWidth = settingsManager.mapHeight * 2;
-        mapMenuDOM.style.width = `${settingsManager.mapWidth}px`;
+        StereoMap.mapWidth_ = StereoMap.mapHeight_ * 2;
+        mapMenuDOM.style.width = `${StereoMap.mapWidth_}px`;
       }
 
-      this.canvas_.width = settingsManager.mapWidth;
-      this.canvas_.style.width = `${settingsManager.mapWidth}px`;
-      this.canvas_.height = settingsManager.mapHeight;
-      this.canvas_.style.height = `${settingsManager.mapHeight}px`;
+      this.canvas_.width = StereoMap.mapWidth_;
+      this.canvas_.style.width = `${StereoMap.mapWidth_}px`;
+      this.canvas_.height = StereoMap.mapHeight_;
+      this.canvas_.style.height = `${StereoMap.mapHeight_}px`;
     }
 
     this.drawEarthLayer_();
@@ -929,7 +979,7 @@ export class StereoMap extends KeepTrackPlugin {
       this.earthImg_.src = this.getMapTextureUrl_();
       this.earthImg_.onload = () => {
         try {
-          ctx?.drawImage(this.earthImg_, 0, 0, settingsManager.mapWidth, settingsManager.mapHeight);
+          ctx?.drawImage(this.earthImg_, 0, 0, StereoMap.mapWidth_, StereoMap.mapHeight_);
         } catch (e) {
           errorManagerInstance.warn(t7e('plugins.StereoMap.errorMsgs.earthDrawAfterLoadFailed' as Parameters<typeof t7e>[0]).replace('{error}', (e as Error).message));
         }
@@ -939,7 +989,7 @@ export class StereoMap extends KeepTrackPlugin {
       };
     } else if (this.earthImg_.complete && this.earthImg_.naturalWidth !== 0) {
       try {
-        ctx?.drawImage(this.earthImg_, 0, 0, settingsManager.mapWidth, settingsManager.mapHeight);
+        ctx?.drawImage(this.earthImg_, 0, 0, StereoMap.mapWidth_, StereoMap.mapHeight_);
       } catch (e) {
         errorManagerInstance.warn(t7e('plugins.StereoMap.errorMsgs.earthDrawFailed' as Parameters<typeof t7e>[0]).replace('{error}', (e as Error).message));
       }
@@ -953,8 +1003,8 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const w = settingsManager.mapWidth;
-    const h = settingsManager.mapHeight;
+    const w = StereoMap.mapWidth_;
+    const h = StereoMap.mapHeight_;
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
     ctx.lineWidth = 1;
@@ -987,8 +1037,8 @@ export class StereoMap extends KeepTrackPlugin {
       return;
     }
 
-    const w = settingsManager.mapWidth;
-    const h = settingsManager.mapHeight;
+    const w = StereoMap.mapWidth_;
+    const h = StereoMap.mapHeight_;
     const pad = 4;
     const fontPx = StereoMap.GRATICULE_FONT_PX_;
 
@@ -1092,9 +1142,9 @@ export class StereoMap extends KeepTrackPlugin {
   private onCruncherMessage_(): void {
     if (this.isMenuButtonActive || this.isMapUpdateOverride_) {
       this.satCrunchNow_ = Date.now();
-      if (this.satCrunchNow_ > settingsManager.lastMapUpdateTime + 30000 || this.isMapUpdateOverride_) {
+      if (this.satCrunchNow_ > StereoMap.lastMapUpdateTime_ + 30000 || this.isMapUpdateOverride_) {
         this.updateMap();
-        settingsManager.lastMapUpdateTime = this.satCrunchNow_;
+        StereoMap.lastMapUpdateTime_ = this.satCrunchNow_;
         this.isMapUpdateOverride_ = false;
       } else {
         // Update these two items even if we don't update the whole map
@@ -1105,8 +1155,6 @@ export class StereoMap extends KeepTrackPlugin {
   }
 
   private mapMenuClick_(evt: Event) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-
     this.isMapUpdateOverride_ = true;
     if (!(<HTMLElement>evt.target)?.dataset.time) {
       return;
@@ -1117,16 +1165,16 @@ export class StereoMap extends KeepTrackPlugin {
       const timeArr = time.split(' ');
       const timeObj = new Date(`${timeArr[0]}T${timeArr[1]}Z`);
 
-      timeManagerInstance.changeSimulationTime(timeObj.getTime());
+      jumpToTime(timeObj.getTime());
       // Jumping to a ground-track pass time is the analyst action that counts as using the plugin
-      const mapSatId = this.selectSatManager_?.selectedSat ?? -1;
+      const mapSatId = FocusTarget.getInstance().primaryId;
 
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, mapSatId > -1 ? { satId: mapSatId } : undefined);
+      this.scope_.reportAction(mapSatId > -1 ? { satId: mapSatId } : undefined);
     }
   }
 
   protected getSelectedSatPeriod_(): number {
-    const sat = ServiceLocator.getCatalogManager().getSat(this.selectSatManager_?.selectedSat ?? -1);
+    const sat = getCatalog().getSat(FocusTarget.getInstance().primaryId);
 
     return sat?.period ?? 0;
   }

@@ -6,15 +6,13 @@
  * Satellite, Update Epoch to Now, Load TLE) so the apply pipeline lives in one
  * place.
  */
-import { SatMath } from '@app/app/analysis/sat-math';
-import { GetSatType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
-import { Earth, FormatTle, rv2tle, Satellite, SatelliteRecord, Sgp4, Tle, TleLine1, TleLine2, ZoomValue } from '@ootk/src/main';
+
+import { type ApplySatelliteTleResult, applySatelliteTle, errorManagerInstance, keepTrackApi, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { Earth, FormatTle, rv2tle, Satellite, Tle, TleLine1, TleLine2, ZoomValue } from 'ootk';
 
 /** Outcome of pushing a TLE onto a catalog satellite. */
-export type ApplyTleResult = 'applied' | 'satrec-error' | 'too-low';
+export type ApplyTleResult = ApplySatelliteTleResult;
 
 /** Derived (read-only) orbital parameters shown in the calculated-params card. */
 export interface DerivedParams {
@@ -49,42 +47,13 @@ export interface EditFormValues {
  * @param country - Optional country override applied to the Satellite object.
  */
 export function applyTleToSat(satId: number, tle1: TleLine1, tle2: TleLine2, country?: string): ApplyTleResult {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const timeManagerInstance = ServiceLocator.getTimeManager();
+  const result = applySatelliteTle(satId, tle1, tle2, typeof country === 'string' ? { country } : {});
 
-  let satrec: SatelliteRecord;
-
-  try {
-    satrec = Sgp4.createSatrec(tle1, tle2);
-  } catch (e) {
-    errorManagerInstance.error(e as Error, 'edit-sat-actions.ts', t7e('plugins.EditSat.errorMsgs.satrecFailed'));
-
-    return 'satrec-error';
+  if (result === 'satrec-error') {
+    errorManagerInstance.error(new Error('SGP4 could not read the TLE'), 'edit-sat-actions.ts', t7e('plugins.EditSat.errorMsgs.satrecFailed'));
   }
 
-  if (SatMath.altitudeCheck(satrec, timeManagerInstance.simulationTimeObj) <= 1) {
-    return 'too-low';
-  }
-
-  catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
-  ServiceLocator.getOrbitManager().changeOrbitBufferData(satId, tle1, tle2);
-
-  const obj = catalogManagerInstance.getObject(satId, GetSatType.EXTRA_ONLY);
-
-  if (obj?.isSatellite()) {
-    const sat = obj as Satellite;
-
-    sat.active = true;
-    sat.editTle(tle1, tle2);
-
-    if (typeof country === 'string') {
-      sat.country = country;
-    }
-  }
-
-  catalogManagerInstance.seedDotPosition(satId);
-
-  return 'applied';
+  return result;
 }
 
 /**
@@ -131,7 +100,7 @@ export type ReEpochResult = { ok: true; tle1: TleLine1; tle2: TleLine2 } | { ok:
  * and the orbital elements come from the fit.
  */
 export function reEpochToNow(sat: Satellite): ReEpochResult {
-  const simulationTimeObj = ServiceLocator.getTimeManager().simulationTimeObj;
+  const simulationTimeObj = keepTrackApi.getTimeManager().simulationTimeObj;
   const state = sat.eci(simulationTimeObj);
 
   if (!state) {
@@ -252,6 +221,21 @@ export function buildPreviewTleFromForm(read: (idSuffix: string) => string, sat?
   if ([inc, meanmo, rasc, argPe, meana].some(isNaN) || isNaN(ecen) || meanmo <= 0 || ecen < 0 || ecen >= 1) {
     return null;
   }
+
+  return createPreviewTle_(read, sat, { inc, meanmo, rasc, argPe, meana, ecen });
+}
+
+interface PreviewElements {
+  inc: number;
+  meanmo: number;
+  rasc: number;
+  argPe: number;
+  meana: number;
+  ecen: number;
+}
+
+function createPreviewTle_(read: (idSuffix: string) => string, sat: Satellite | undefined, elements: PreviewElements): { tle1: TleLine1; tle2: TleLine2 } | null {
+  const { inc, meanmo, rasc, argPe, meana, ecen } = elements;
 
   try {
     const { tle1, tle2 } = FormatTle.createTle({

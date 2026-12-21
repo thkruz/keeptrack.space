@@ -1,4 +1,3 @@
-import { FormatTle, Satellite, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import {
   AxisTriple,
   applyDeltaV,
@@ -26,6 +25,7 @@ import {
   sampleDispersion,
   Vec3,
 } from '@app/plugins/breakup/breakup-core';
+import { FormatTle, Satellite, TleLine1, TleLine2 } from 'ootk';
 
 const BREAKUP_DATE = new Date('2021-07-25T12:00:00Z');
 

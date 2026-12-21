@@ -1,21 +1,28 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { ModalConfirm } from '@app/engine/ui/modal-confirm';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { applyPersistedSetting } from '@app/settings/persisted-settings-table';
+import {
+  EventBus,
+  EventBusEvent,
+  getAccountSettingKeys,
+  getEl,
+  html,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  ModalConfirm,
+  reloadPersistedSetting,
+  requestSettingsMenuRefresh,
+  SoundNames,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { collectSettingsContributions } from './settings-contributions';
-import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, renderSettingsSection } from '../shared/settings-control-renderer';
 import './settings-menu.css';
 import { getOwnSettingsSections, resetOwnSettings } from './settings-menu-controls';
 
@@ -142,52 +149,57 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.settingsMenuRefresh, SettingsMenuPlugin.renderAllSections_);
 
-    // Account sync applied cloud-newer values to persistence: reflect them live
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, SettingsMenuPlugin.onRemoteSettingsApplied_);
+    // A profile switch or account sync changed stored values: apply each one live (null: the default)
+    for (const key of getAccountSettingKeys()) {
+      registerAccountKeyApplier(key, (raw) => SettingsMenuPlugin.applyRemote_(key, raw));
+    }
   }
+
+  /** Pending refreshes of the keys applied in one batch; run once by {@link SettingsMenuPlugin.flushRemote_}. */
+  private static needsOrbitRedraw_ = false;
+  private static needsOrbitType_ = false;
+  private static needsEcfCount_ = false;
 
   /**
-   * Apply cloud-synced values from PersistenceManager onto settingsManager and
-   * run the runtime side effects a settings-menu toggle would have triggered.
-   * Keys the URL explicitly overrode this session keep their forced value.
+   * Apply one stored value (or its default) onto settingsManager and note the runtime side effects a settings-menu
+   * toggle would have triggered. Keys the URL explicitly overrode this session keep their forced value.
    */
-  private static onRemoteSettingsApplied_(changedKeys: StorageKey[]): void {
-    const persistence = PersistenceManager.getInstance();
-    let anyApplied = false;
-    let needsOrbitRedraw = false;
-    let needsOrbitTypeUpdate = false;
-
-    for (const key of changedKeys) {
-      if (settingsManager.urlOverriddenSettingKeys.has(key)) {
-        continue;
-      }
-
-      if (!applyPersistedSetting(settingsManager, key, persistence.getItem(key))) {
-        continue;
-      }
-
-      anyApplied = true;
-      if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
-        needsOrbitRedraw = true;
-      } else if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
-        needsOrbitTypeUpdate = true;
-      } else if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
-        // The orbit worker keeps its own copy of the count.
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
-        needsOrbitTypeUpdate = true;
-      }
+  private static applyRemote_(key: StorageKey, raw: string | null): (() => void) | void {
+    if (settingsManager.urlOverriddenSettingKeys.has(key) || !reloadPersistedSetting(key, raw)) {
+      return;
+    }
+    if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
+      SettingsMenuPlugin.needsOrbitRedraw_ = true;
+    } else if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
+      SettingsMenuPlugin.needsOrbitType_ = true;
+    } else if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
+      SettingsMenuPlugin.needsEcfCount_ = true;
+      SettingsMenuPlugin.needsOrbitType_ = true;
     }
 
-    if (needsOrbitRedraw) {
-      ServiceLocator.getOrbitManager().drawOrbitsSettingChanged();
-    }
-    if (needsOrbitTypeUpdate) {
-      ServiceLocator.getOrbitManager().updateOrbitType();
-    }
-    if (anyApplied) {
-      SettingsMenuPlugin.renderAllSections_();
-    }
+    return SettingsMenuPlugin.flushRemote_;
   }
+
+  /** Once per batch: refresh the orbits the applied keys changed, then rebuild the menu. */
+  private static readonly flushRemote_ = (): void => {
+    const { needsOrbitRedraw_, needsOrbitType_, needsEcfCount_ } = SettingsMenuPlugin;
+
+    SettingsMenuPlugin.needsOrbitRedraw_ = false;
+    SettingsMenuPlugin.needsOrbitType_ = false;
+    SettingsMenuPlugin.needsEcfCount_ = false;
+
+    if (needsEcfCount_) {
+      // The orbit worker keeps its own copy of the count.
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
+    }
+    if (needsOrbitRedraw_) {
+      keepTrackApi.getOrbitManager().drawOrbitsSettingChanged();
+    }
+    if (needsOrbitType_) {
+      keepTrackApi.getOrbitManager().updateOrbitType();
+    }
+    SettingsMenuPlugin.renderAllSections_();
+  };
 
   /** Plugin-contributed sections routed to this menu (`target` absent or `'general'`). */
   private static collectPluginContributions_(): ISettingsContribution[] {
@@ -242,6 +254,11 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     SettingsMenuPlugin.renderAllSections_();
   }
 
+  /** Instance entry point for other plugins (`PluginApiMap['SettingsMenuPlugin']`); same as {@link syncOnLoad}. */
+  syncSettings(): void {
+    SettingsMenuPlugin.syncOnLoad();
+  }
+
   private static onFilterInput_(e: Event): void {
     SettingsMenuPlugin.filterQuery_ = (e.target as HTMLInputElement).value;
     SettingsMenuPlugin.applyFilter_(SettingsMenuPlugin.filterQuery_);
@@ -265,26 +282,7 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     let anySectionVisible = false;
 
     menu.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
-      let anyVisible = false;
-
-      section.querySelectorAll<HTMLElement>('.switch.row, .input-field').forEach((row) => {
-        const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
-
-        row.style.display = isMatch ? '' : 'none';
-        if (isMatch) {
-          anyVisible = true;
-        }
-      });
-
-      // A sub-group whose rows are all filtered out hides its heading too.
-      section.querySelectorAll<HTMLElement>('.kt-subgroup').forEach((group) => {
-        const hasVisibleRow = Array.from(group.querySelectorAll<HTMLElement>('.switch.row, .input-field')).some((row) => row.style.display !== 'none');
-
-        group.style.display = hasVisibleRow ? '' : 'none';
-      });
-
-      section.style.display = anyVisible ? '' : 'none';
-      if (anyVisible) {
+      if (SettingsMenuPlugin.filterSection_(section, needle)) {
         anySectionVisible = true;
       }
     });
@@ -294,6 +292,31 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     if (noMatches) {
       noMatches.style.display = needle.length > 0 && !anySectionVisible ? '' : 'none';
     }
+  }
+
+  /** Filters one section's rows and sub-groups; returns whether any row stayed visible. */
+  private static filterSection_(section: HTMLElement, needle: string): boolean {
+    let anyVisible = false;
+
+    section.querySelectorAll<HTMLElement>('.switch.row, .input-field').forEach((row) => {
+      const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
+
+      row.style.display = isMatch ? '' : 'none';
+      if (isMatch) {
+        anyVisible = true;
+      }
+    });
+
+    // A sub-group whose rows are all filtered out hides its heading too.
+    section.querySelectorAll<HTMLElement>('.kt-subgroup').forEach((group) => {
+      const hasVisibleRow = Array.from(group.querySelectorAll<HTMLElement>('.switch.row, .input-field')).some((row) => row.style.display !== 'none');
+
+      group.style.display = hasVisibleRow ? '' : 'none';
+    });
+
+    section.style.display = anyVisible ? '' : 'none';
+
+    return anyVisible;
   }
 
   /** Ask before wiping every display option; the button and the palette command both come here. */
@@ -308,9 +331,16 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
   }
 
   static resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    requestSettingsMenuRefresh();
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    SettingsMenuPlugin: SettingsMenuPlugin;
   }
 }

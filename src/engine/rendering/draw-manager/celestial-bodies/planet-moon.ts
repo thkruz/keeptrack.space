@@ -19,6 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -27,8 +28,10 @@ import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geom
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, SpaceObjectType, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
-import { settingsManager } from '../../../../settings/settings';
 import { CelestialBody } from './celestial-body';
+
+/** What a moon reads from its parent body: a narrow view, so the protected accessor does not publish the body class. */
+export type MoonParent = Pick<CelestialBody, 'getJ2000' | 'position' | 'setPositionUpdateIntervalMs' | 'updatePosition'>;
 
 /** Apply a rotation given as its three column vectors. */
 function applyRotation(columns: [number, number, number][], v: readonly [number, number, number]): [number, number, number] {
@@ -163,8 +166,8 @@ export abstract class PlanetMoon extends CelestialBody {
     });
   }
 
-  protected get parent_(): CelestialBody {
-    return ServiceLocator.getScene().getBodyById(this.parentBody) as CelestialBody;
+  protected get parent_(): MoonParent {
+    return ServiceLocator.getScene().getBodyById(this.parentBody) as unknown as MoonParent;
   }
 
   /**

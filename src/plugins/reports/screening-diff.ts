@@ -24,7 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import type { ScreeningDiff, ScreeningDiffEntry, ScreeningDiffStatus, ScreeningEventSummary, ScreeningRiskLevel } from '@app/engine/conjunction/analysis-state';
+import type { ScreeningDiff, ScreeningDiffEntry, ScreeningDiffStatus, ScreeningEventSummary, ScreeningRiskLevel } from '@keeptrack/plugin-api/analysis';
 
 /**
  * One screening event as the diff needs it. Structurally compatible with the
@@ -235,6 +235,16 @@ export const pickScreeningRunPair = <T extends ScreeningRunInput>(runs: readonly
     return null;
   }
 
+  const best = newestSharedWindowPair(preRuns, postRuns);
+
+  return best ? { pre: best.pre, post: best.post } : { pre: preRuns[0].run, post: postRuns[0].run };
+};
+
+/** The pair of distinct runs sharing a window whose newer member is the most recent, or null. */
+const newestSharedWindowPair = <T extends ScreeningRunInput>(
+  preRuns: { run: T; index: number }[],
+  postRuns: { run: T; index: number }[]
+): { pre: T; post: T; age: number } | null => {
   let best: { pre: T; post: T; age: number } | null = null;
 
   for (const a of preRuns) {
@@ -247,7 +257,7 @@ export const pickScreeningRunPair = <T extends ScreeningRunInput>(runs: readonly
     }
   }
 
-  return best ? { pre: best.pre, post: best.post } : { pre: preRuns[0].run, post: postRuns[0].run };
+  return best;
 };
 
 /**
@@ -282,93 +292,14 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
   const pre = preRun.rows.filter(keep);
   const post = postRun.rows.filter(keep);
   const movedToleranceMs = Math.max(options.movedToleranceMs ?? DEFAULT_MOVED_TOLERANCE_MS, tcaMatchToleranceMs);
-  const { pairs, preOnly: preLeft, postOnly: postLeft } = pairEvents(pre, post, tcaMatchToleranceMs);
-  const {
-    pairs: movedPairs,
-    preOnly,
-    postOnly,
-  } = movedToleranceMs > tcaMatchToleranceMs ? pairEvents(preLeft, postLeft, movedToleranceMs) : { pairs: [], preOnly: preLeft, postOnly: postLeft };
-  const entries: ScreeningDiffEntry[] = [];
-  const pairedEntry = (a: ScreeningEventInput, b: ScreeningEventInput, status: ScreeningDiffStatus): ScreeningDiffEntry => {
-    const preSummary = toSummary(a, nameOf);
-    const postSummary = toSummary(b, nameOf);
-
-    return {
-      status,
-      secondaryId: a.secondaryId,
-      secondaryName: preSummary.secondaryName,
-      pre: preSummary,
-      post: postSummary,
-      missDeltaKm: b.missDistance - a.missDistance,
-      riskChange: riskChangeOf(RISK_RANK[postSummary.riskLevel] - RISK_RANK[preSummary.riskLevel]),
-    };
-  };
-
-  for (const [a, b] of pairs) {
-    const preConcern = isConcern(a);
-    const postConcern = isConcern(b);
-    let status: ScreeningDiffStatus = 'unchanged';
-
-    if (preConcern && !postConcern) {
-      status = 'removed';
-    } else if (!preConcern && postConcern) {
-      status = 'introduced';
-    }
-
-    entries.push(pairedEntry(a, b, status));
-  }
-
-  for (const [a, b] of movedPairs) {
-    entries.push(pairedEntry(a, b, 'moved'));
-  }
-
-  for (const a of preOnly) {
-    const summary = toSummary(a, nameOf);
-
-    entries.push({
-      status: isConcern(a) ? 'removed' : 'dropped',
-      secondaryId: a.secondaryId,
-      secondaryName: summary.secondaryName,
-      pre: summary,
-      post: null,
-      missDeltaKm: null,
-      riskChange: null,
-    });
-  }
-
-  for (const b of postOnly) {
-    const summary = toSummary(b, nameOf);
-
-    entries.push({
-      status: isConcern(b) ? 'introduced' : 'appeared',
-      secondaryId: b.secondaryId,
-      secondaryName: summary.secondaryName,
-      pre: null,
-      post: summary,
-      missDeltaKm: null,
-      riskChange: null,
-    });
-  }
-
-  entries.sort((x, y) => STATUS_ORDER[x.status] - STATUS_ORDER[y.status] || entryTca(x) - entryTca(y));
-
-  const counts: Record<ScreeningDiffStatus, number> = { introduced: 0, removed: 0, unchanged: 0, moved: 0, appeared: 0, dropped: 0 };
-
-  for (const e of entries) {
-    counts[e.status]++;
-  }
-
-  const runInfo = (run: ScreeningRunInput, eventCount: number): ScreeningDiff['preRun'] => ({
-    primaryId: run.primaryId,
-    startIso: run.startTimeMs === null ? null : new Date(run.startTimeMs).toISOString(),
-    endIso: run.endTimeMs === null ? null : new Date(run.endTimeMs).toISOString(),
-    eventCount,
-  });
+  const paired = pairWithMoved(pre, post, tcaMatchToleranceMs, movedToleranceMs);
+  const entries = diffEntriesOf(paired, isConcern, nameOf);
+  const counts = countByStatus(entries);
 
   return {
     source: options.source ?? 'provided',
-    preRun: runInfo(preRun, pre.length),
-    postRun: runInfo(postRun, post.length),
+    preRun: runInfoOf(preRun, pre.length),
+    postRun: runInfoOf(postRun, post.length),
     concernThreshold,
     tcaMatchToleranceMs,
     movedToleranceMs,
@@ -378,6 +309,109 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
     entries,
   };
 };
+
+interface PairedDiffEvents {
+  pairs: [ScreeningEventInput, ScreeningEventInput][];
+  movedPairs: [ScreeningEventInput, ScreeningEventInput][];
+  preOnly: ScreeningEventInput[];
+  postOnly: ScreeningEventInput[];
+}
+
+/** Pass 1 (same event) then pass 2 (moved encounter, only when the moved tolerance is wider) over the leftovers. */
+const pairWithMoved = (pre: ScreeningEventInput[], post: ScreeningEventInput[], tcaMatchToleranceMs: number, movedToleranceMs: number): PairedDiffEvents => {
+  const { pairs, preOnly: preLeft, postOnly: postLeft } = pairEvents(pre, post, tcaMatchToleranceMs);
+  const {
+    pairs: movedPairs,
+    preOnly,
+    postOnly,
+  } = movedToleranceMs > tcaMatchToleranceMs ? pairEvents(preLeft, postLeft, movedToleranceMs) : { pairs: [], preOnly: preLeft, postOnly: postLeft };
+
+  return { pairs, movedPairs, preOnly, postOnly };
+};
+
+/** Status of a same-event pair: concern lost (removed), gained (introduced) or neither (unchanged). */
+const pairedStatusOf = (preConcern: boolean, postConcern: boolean): ScreeningDiffStatus => {
+  if (preConcern && !postConcern) {
+    return 'removed';
+  }
+  if (!preConcern && postConcern) {
+    return 'introduced';
+  }
+
+  return 'unchanged';
+};
+
+const pairedEntryOf = (a: ScreeningEventInput, b: ScreeningEventInput, status: ScreeningDiffStatus, nameOf: (id: string) => string): ScreeningDiffEntry => {
+  const preSummary = toSummary(a, nameOf);
+  const postSummary = toSummary(b, nameOf);
+
+  return {
+    status,
+    secondaryId: a.secondaryId,
+    secondaryName: preSummary.secondaryName,
+    pre: preSummary,
+    post: postSummary,
+    missDeltaKm: b.missDistance - a.missDistance,
+    riskChange: riskChangeOf(RISK_RANK[postSummary.riskLevel] - RISK_RANK[preSummary.riskLevel]),
+  };
+};
+
+/** Entry for an event present on one side only. */
+const unpairedEntryOf = (row: ScreeningEventInput, side: 'pre' | 'post', status: ScreeningDiffStatus, nameOf: (id: string) => string): ScreeningDiffEntry => {
+  const summary = toSummary(row, nameOf);
+
+  return {
+    status,
+    secondaryId: row.secondaryId,
+    secondaryName: summary.secondaryName,
+    pre: side === 'pre' ? summary : null,
+    post: side === 'post' ? summary : null,
+    missDeltaKm: null,
+    riskChange: null,
+  };
+};
+
+/** Every diff entry (paired, moved, pre-only, post-only), ordered by status then TCA. */
+const diffEntriesOf = (paired: PairedDiffEvents, isConcern: (row: ScreeningEventInput) => boolean, nameOf: (id: string) => string): ScreeningDiffEntry[] => {
+  const entries: ScreeningDiffEntry[] = [];
+
+  for (const [a, b] of paired.pairs) {
+    entries.push(pairedEntryOf(a, b, pairedStatusOf(isConcern(a), isConcern(b)), nameOf));
+  }
+
+  for (const [a, b] of paired.movedPairs) {
+    entries.push(pairedEntryOf(a, b, 'moved', nameOf));
+  }
+
+  for (const a of paired.preOnly) {
+    entries.push(unpairedEntryOf(a, 'pre', isConcern(a) ? 'removed' : 'dropped', nameOf));
+  }
+
+  for (const b of paired.postOnly) {
+    entries.push(unpairedEntryOf(b, 'post', isConcern(b) ? 'introduced' : 'appeared', nameOf));
+  }
+
+  entries.sort((x, y) => STATUS_ORDER[x.status] - STATUS_ORDER[y.status] || entryTca(x) - entryTca(y));
+
+  return entries;
+};
+
+const countByStatus = (entries: ScreeningDiffEntry[]): Record<ScreeningDiffStatus, number> => {
+  const counts: Record<ScreeningDiffStatus, number> = { introduced: 0, removed: 0, unchanged: 0, moved: 0, appeared: 0, dropped: 0 };
+
+  for (const e of entries) {
+    counts[e.status]++;
+  }
+
+  return counts;
+};
+
+const runInfoOf = (run: ScreeningRunInput, eventCount: number): ScreeningDiff['preRun'] => ({
+  primaryId: run.primaryId,
+  startIso: run.startTimeMs === null ? null : new Date(run.startTimeMs).toISOString(),
+  endIso: run.endTimeMs === null ? null : new Date(run.endTimeMs).toISOString(),
+  eventCount,
+});
 
 /** Splits one CSV line, honouring double-quoted cells. */
 const splitCsvLine = (line: string): string[] => {
@@ -434,22 +468,36 @@ export const parseScreeningCsv = (csv: string): ScreeningEventInput[] => {
     throw new Error('Not a Debris Screening CSV: missing Secondary, TCA (UTC) or Miss Distance (km) column');
   }
 
-  return lines.slice(1).map((line) => {
-    const cells = splitCsvLine(line);
-    const pcText = pcCol >= 0 ? (cells[pcCol] ?? '') : '';
-    let pc: number | null = null;
+  return lines.slice(1).map((line) => screeningRowOf(splitCsvLine(line), { idCol, tcaCol, missCol, pcCol }));
+};
 
-    if (pcText.startsWith('<')) {
-      pc = parseFloat(pcText.slice(1));
-    } else if (pcText.length > 0 && pcText !== 'N/A') {
-      pc = parseFloat(pcText);
-    }
+interface CsvColumns {
+  idCol: number;
+  tcaCol: number;
+  missCol: number;
+  pcCol: number;
+}
 
-    return {
-      secondaryId: cells[idCol] ?? '',
-      tcaMs: Date.parse(`${(cells[tcaCol] ?? '').replace(' ', 'T')}Z`),
-      missDistance: parseFloat(cells[missCol] ?? ''),
-      probabilityOfCollision: pc !== null && Number.isFinite(pc) ? pc : null,
-    };
-  });
+const screeningRowOf = (cells: string[], cols: CsvColumns): ScreeningEventInput => {
+  const pcText = cols.pcCol >= 0 ? (cells[cols.pcCol] ?? '') : '';
+  const pc = parseCsvPc(pcText);
+
+  return {
+    secondaryId: cells[cols.idCol] ?? '',
+    tcaMs: Date.parse(`${(cells[cols.tcaCol] ?? '').replace(' ', 'T')}Z`),
+    missDistance: parseFloat(cells[cols.missCol] ?? ''),
+    probabilityOfCollision: pc !== null && Number.isFinite(pc) ? pc : null,
+  };
+};
+
+/** Pc cell as a number: `<1e-12` reads as its bound, blank and N/A as null. */
+const parseCsvPc = (pcText: string): number | null => {
+  if (pcText.startsWith('<')) {
+    return parseFloat(pcText.slice(1));
+  }
+  if (pcText.length > 0 && pcText !== 'N/A') {
+    return parseFloat(pcText);
+  }
+
+  return null;
 };

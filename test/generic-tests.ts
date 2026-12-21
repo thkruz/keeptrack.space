@@ -11,7 +11,7 @@ import { IconPlacement } from '@app/engine/plugins/core/plugin-capabilities';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SettingsManager } from '@app/settings/settings';
+import { resetAppSettings } from '@test/environment/plugin-api-command-mocks';
 import { defaultSat, defaultSensor } from './environment/apiMocks';
 
 /**
@@ -119,10 +119,9 @@ export const standardPluginInit = (Plugin: Constructor<KeepTrackPlugin>) => {
 };
 
 export const websiteInit = (plugin: KeepTrackPlugin) => {
-  const settingsManager = new SettingsManager();
+  const settingsManager = resetAppSettings();
   const engine = new Engine(KeepTrack.getInstance());
 
-  settingsManager.init();
   engine.init();
   engine.renderer.glInit();
   engine.scene.init({

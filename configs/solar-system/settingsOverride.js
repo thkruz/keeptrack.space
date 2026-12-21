@@ -116,6 +116,11 @@ const settingsOverride = {
   noCatalogOnLoad: true,
 
   /*
+   * No propagation workers either: with no catalog the position, color and orbit crunchers would only sit idle.
+   */
+  isDisablePropagationWorkers: true,
+
+  /*
    * Sensors and launch sites are ground infrastructure for tracking Earth satellites. They
    * would render as markers on a globe nobody in this build is looking at.
    */

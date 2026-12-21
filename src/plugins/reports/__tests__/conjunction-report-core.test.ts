@@ -9,7 +9,7 @@ import {
 } from '@app/plugins/reports/conjunction-report-core';
 import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { diffScreeningRuns } from '@app/plugins/reports/screening-diff';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 
 /** Recomputes the TLE checksum digit (column 69) after editing a line. */
 const withChecksum = (line: string): string => {

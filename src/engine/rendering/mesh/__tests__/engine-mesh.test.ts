@@ -109,6 +109,7 @@ describe('MeshRenderer', () => {
       },
     },
     prepareFlagDecal: () => null,
+    earthshine: { direction: [0, 0, -1], strength: 0, color: [1, 1, 1] },
     ...over,
   });
 
@@ -276,6 +277,87 @@ describe('MeshRenderer', () => {
     renderer.draw(mat4.create(), mat4.create());
 
     expect(drawSpy).not.toHaveBeenCalled();
+  });
+
+  it('skips drawing when drawLess or noMeshManager is set', () => {
+    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
+    const drawSpy = vi.spyOn(gl(), 'drawElements');
+
+    settingsManager.isDrawLess = true;
+    renderer.draw(mat4.create(), mat4.create());
+    settingsManager.isDrawLess = false;
+    settingsManager.noMeshManager = true;
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(drawSpy).not.toHaveBeenCalled();
+  });
+
+  it('skips drawing while the model buffers are still downloading', () => {
+    const mm = fakeMeshManager();
+
+    mm.currentMeshObject.model.buffers = undefined as never;
+    const renderer = new MeshRenderer(mm as never, gl());
+    const drawSpy = vi.spyOn(gl(), 'drawElements');
+
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(drawSpy).not.toHaveBeenCalled();
+  });
+
+  it('skips drawing when no object is selected (id -1 or undefined)', () => {
+    const mm = fakeMeshManager();
+    const renderer = new MeshRenderer(mm as never, gl());
+    const drawSpy = vi.spyOn(gl(), 'drawElements');
+
+    mm.currentMeshObject.id = -1;
+    renderer.draw(mat4.create(), mat4.create());
+    mm.currentMeshObject.id = undefined as never;
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(drawSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses the camera zoom distance when a deep-space satellite is the centered body', () => {
+    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
+    const drawSpy = vi.spyOn(gl(), 'drawElements');
+    const camera = ServiceLocator.getMainCamera();
+    const scene = ServiceLocator.getScene();
+    const savedCenter = settingsManager.centerBody;
+    const savedProbes = scene.deepSpaceSatellites;
+    const zoomSpy = vi.spyOn(camera, 'calcDistanceBasedOnZoom').mockReturnValue(5_000_000);
+
+    scene.deepSpaceSatellites = { probe: {} } as never;
+    settingsManager.centerBody = 'probe' as never;
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(zoomSpy).toHaveBeenCalled();
+    expect(drawSpy).not.toHaveBeenCalled();
+
+    zoomSpy.mockReturnValue(10);
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(drawSpy).toHaveBeenCalledTimes(1);
+
+    scene.deepSpaceSatellites = savedProbes;
+    settingsManager.centerBody = savedCenter;
+  });
+
+  it('lights with the body light direction when the manager supplies one, else the earth direction', () => {
+    const mm = fakeMeshManager({ lightDirection: [0, 1, 0] });
+    const renderer = new MeshRenderer(mm as never, gl());
+    const uniformSpy = vi.spyOn(gl(), 'uniform3fv');
+
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(uniformSpy.mock.calls.some(([, v]) => (v as number[])[1] === 1)).toBe(true);
+
+    uniformSpy.mockClear();
+    mm.lightDirection = null as never;
+    const earthDir = ServiceLocator.getScene().earth.lightDirection;
+
+    renderer.draw(mat4.create(), mat4.create());
+
+    expect(uniformSpy.mock.calls.some(([, v]) => v === earthDir)).toBe(true);
   });
 
   it('drawOcclusion runs the occlusion program', () => {

@@ -1,6 +1,7 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: inline test double classes drive resolveModule_/initPlugin_ branches
 import type { PluginDescriptor } from '@app/plugins/plugin-descriptor';
 import { PluginManager } from '@app/plugins/plugins';
+import { isPluginLoginRequired } from '@keeptrack/plugin-api/internal';
 
 /*
  * PluginManager.loadPlugins() short-circuits under Vitest because isThisNode()
@@ -170,9 +171,8 @@ describe('PluginManager.initPlugin_', () => {
     const captured: boolean[] = [];
 
     class ProClass {
-      isLoginRequired = false;
       init() {
-        captured.push(this.isLoginRequired);
+        captured.push(isPluginLoginRequired(this));
       }
     }
     const descriptor = makeDescriptor({
@@ -190,9 +190,8 @@ describe('PluginManager.initPlugin_', () => {
     const captured: boolean[] = [];
 
     class OssClass {
-      isLoginRequired = false;
       init() {
-        captured.push(this.isLoginRequired);
+        captured.push(isPluginLoginRequired(this));
       }
     }
     const descriptor = makeDescriptor({

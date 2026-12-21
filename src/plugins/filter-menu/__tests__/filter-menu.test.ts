@@ -7,9 +7,10 @@ import { MenuMode } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
 import { FilterMenuPlugin, FilterPluginSettings } from '@app/plugins/filter-menu/filter-menu';
 import { COUNTRY_FILTERS, enableGroup, FILTER_STORAGE_MAP, getFilters, ORBITAL_REGIME_FILTERS, showOnlyInGroup, showOnlyPayloads } from '@app/plugins/filter-menu/filter-menu-core';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
@@ -178,6 +179,25 @@ describe('FilterMenuPlugin_class', () => {
       expect(() => {
         plugin['loadSettings_']();
       }).not.toThrow();
+    });
+
+    it('loads stored filters on a fresh profile where filter keys have no value yet (F-017)', () => {
+      const plugin = new FilterMenuPlugin();
+
+      websiteInit(plugin);
+      settingsManager.filter = {};
+      const entries = Object.entries(FILTER_STORAGE_MAP);
+      const [lastKey, lastStorageKey] = entries[entries.length - 1];
+
+      // Earlier tests persist filter values; a fresh profile has none stored except the one written below.
+      for (const [, storageKey] of entries) {
+        PersistenceManager.getInstance().removeItem(storageKey);
+      }
+      PersistenceManager.getInstance().saveItem(lastStorageKey, 'false');
+
+      expect(() => plugin['loadSettings_']()).not.toThrow();
+      // The key stored last still loads although every key before it had nothing stored
+      expect(settingsManager.filter[lastKey as keyof FilterPluginSettings]).toBe(false);
     });
 
     it('should respond to saveSettings event', () => {

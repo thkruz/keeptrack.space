@@ -23,6 +23,10 @@
       },
       "errorMsgs": {
         "schemeNotFound": "Farbschema nicht gefunden: {name}"
+      },
+      "statusBar": {
+        "name": "Farbschema",
+        "tooltip": "Aktives Farbschema. Zum Ändern klicken."
       }
     }
   }

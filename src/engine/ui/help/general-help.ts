@@ -1,5 +1,5 @@
+import { t7e } from '@app/engine/locales/keys';
 import { IHelpConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { t7e } from '@app/locales/keys';
 
 const l = (key: string): string => t7e(`generalHelp.${key}` as Parameters<typeof t7e>[0]);
 

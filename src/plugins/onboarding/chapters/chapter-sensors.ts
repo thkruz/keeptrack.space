@@ -1,9 +1,5 @@
-import { sensors } from '@app/app/data/catalogs/sensors';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { getEl } from '@app/engine/utils/get-el';
-import { buildCustomSensorParams } from '../../sensor/custom-sensor-core';
+import { addSecondarySensor, clearSecondarySensors, DetailedSensor, EventBusEvent, getEl, selectSensor } from '@keeptrack/plugin-api';
+import { buildCustomSensorParams, sensors } from '@keeptrack/plugin-api/catalog';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {
@@ -26,10 +22,8 @@ import type { ChapterDefinition } from './chapter-types';
 
 /** A well-known radar for the "Do it for me" fallback (Cape Cod SFS). */
 const selectDemoSensor = (): void => {
-  const sensorManager = ServiceLocator.getSensorManager();
-
-  sensorManager.clearSecondarySensors();
-  sensorManager.setSensor(sensors.CODSFS);
+  clearSecondarySensors();
+  selectSensor(sensors.CODSFS);
 };
 
 /** Places a demo custom sensor (an observer in the US capital region). */
@@ -51,7 +45,7 @@ const placeDemoCustomSensor = (): void => {
     'onboarding-demo'
   );
 
-  ServiceLocator.getSensorManager().addSecondarySensor(new DetailedSensor(params), true);
+  addSecondarySensor(new DetailedSensor(params), true);
 };
 
 const step = (key: string) => ({

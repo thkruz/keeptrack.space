@@ -1,16 +1,14 @@
-import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
-import { t7e } from '@app/locales/keys';
-import { missileManager } from '@app/plugins/missile/missile-manager';
-import { clearAnalystSats, getActiveAnalystSats } from './analyst-slots';
+import { clearAnalystSats, listAnalystSats, SimulationCleaners, t7e } from '@keeptrack/plugin-api';
+import { missileManager } from '../missile/public-api';
 
 export const MISSILE_CLEANER_ID = 'missiles';
 export const BREAKUP_CLEANER_ID = 'breakup-debris';
 export const CREATED_SATS_CLEANER_ID = 'created-satellites';
 
-/** Clear a class of analyst satellites (see analyst-slots.ts for the classification). */
+/** Clear a class of analyst satellites (classifyAnalystSat in the plugin API). */
 const analystCleaner = (kind: 'breakup' | 'created') => ({
-  count: () => getActiveAnalystSats(kind).length,
-  clear: () => clearAnalystSats(getActiveAnalystSats(kind).map((s) => s.id)),
+  count: () => listAnalystSats(kind).length,
+  clear: () => clearAnalystSats(listAnalystSats(kind).map((s) => s.id)),
 });
 
 /**

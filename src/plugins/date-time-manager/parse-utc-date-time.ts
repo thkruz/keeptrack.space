@@ -2,7 +2,10 @@
  * Pattern for a typed UTC date/time: `YYYY-MM-DD`, optionally followed (after a
  * space or `T`) by `HH:MM`, `HH:MM:SS` or `HH:MM:SS.sss`, and an optional `Z`.
  */
-const UTC_DATE_TIME_PATTERN = /^(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?:[\sT]+(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.(?<ms>\d{1,3}))?)?)?\s*Z?$/u;
+const UTC_DATE_TIME_PATTERN = /^(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?:(?:\s+|T)(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.(?<ms>\d{1,3}))?)?)?\s*Z?$/u;
+
+/** An optional captured digit group as an integer, 0 when the group is absent or empty. */
+const parseOptionalInt_ = (value: string | undefined): number => (value ? parseInt(value, 10) : 0);
 
 /**
  * Parses a typed date/time string as UTC (never local time).
@@ -25,28 +28,27 @@ export const parseUtcDateTime = (input: string): Date | null => {
   const y = parseInt(year, 10);
   const mo = parseInt(month, 10) - 1;
   const d = parseInt(day, 10);
-  const h = hour ? parseInt(hour, 10) : 0;
-  const mi = minute ? parseInt(minute, 10) : 0;
-  const s = second ? parseInt(second, 10) : 0;
+  const h = parseOptionalInt_(hour);
+  const mi = parseOptionalInt_(minute);
+  const s = parseOptionalInt_(second);
   const msec = ms ? parseInt(ms.padEnd(3, '0'), 10) : 0;
 
-  const date = new Date(Date.UTC(y, mo, d, h, mi, s, msec));
-
-  // Date.UTC maps years 0-99 to 1900-1999; pin the literal year instead.
-  date.setUTCFullYear(y);
-
-  // Reject rollover (e.g. 2024-02-30 -> 2024-03-01, 25:00 -> next day).
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getUTCFullYear() !== y ||
-    date.getUTCMonth() !== mo ||
-    date.getUTCDate() !== d ||
-    date.getUTCHours() !== h ||
-    date.getUTCMinutes() !== mi ||
-    date.getUTCSeconds() !== s
-  ) {
+  // Digits are unsigned. Reject invalid fields before Date can carry them into the next day.
+  if (mo < 0 || mo > 11 || h > 23 || mi > 59 || s > 59) {
     return null;
   }
+
+  const date = new Date(0);
+
+  // Set all three fields together so year 0000's leap day is never evaluated in 1900.
+  date.setUTCFullYear(y, mo, d);
+
+  // Day zero and days beyond this month's end normalize to a different day.
+  if (date.getUTCDate() !== d) {
+    return null;
+  }
+
+  date.setUTCHours(h, mi, s, msec);
 
   return date;
 };

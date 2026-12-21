@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 import { LayersManager } from '@app/app/ui/layers-manager';
-import { CelestrakColorScheme } from '@app/engine/rendering/color-schemes/celestrak-color-scheme';
 import { GpAgeColorScheme } from '@app/engine/rendering/color-schemes/gp-age-color-scheme';
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { RcsColorScheme } from '@app/engine/rendering/color-schemes/rcs-color-scheme';
@@ -59,7 +58,7 @@ describe('LegendManager_class_mobile', () => {
 
     [
       GpAgeColorScheme, RcsColorScheme, ObjectTypeColorScheme, SunlightColorScheme,
-      VelocityColorScheme, CelestrakColorScheme, StarlinkColorScheme, SmallSatColorScheme,
+      VelocityColorScheme, StarlinkColorScheme, SmallSatColorScheme,
     ].forEach((ThisColorScheme) => {
       // Arrange
       const menu = ThisColorScheme.name;
@@ -167,7 +166,7 @@ describe('LegendManager_class_desktop', () => {
 
     [
       GpAgeColorScheme, RcsColorScheme, ObjectTypeColorScheme, SunlightColorScheme,
-      VelocityColorScheme, CelestrakColorScheme, StarlinkColorScheme, SmallSatColorScheme,
+      VelocityColorScheme, StarlinkColorScheme, SmallSatColorScheme,
     ].forEach((ThisColorScheme) => {
       // Arrange
       const menu = ThisColorScheme.name;

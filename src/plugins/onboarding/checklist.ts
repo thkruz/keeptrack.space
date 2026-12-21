@@ -1,6 +1,4 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { EventBus, EventBusEvent, keepTrackApi } from '@keeptrack/plugin-api';
 import { sensorsChapter } from './chapters/chapter-sensors';
 import type { ChapterDefinition } from './chapters/chapter-types';
 import { visualizationChapter } from './chapters/chapter-visualization';
@@ -8,7 +6,7 @@ import { watchlistChapter } from './chapters/chapter-watchlist';
 import type { OnboardingPersona, OnboardingState } from './onboarding-state';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
-import { isCatalogLoaded, isPluginUsable, isSatSelected } from './tour-steps';
+import { findPlugin, isCatalogLoaded, isPluginUsable, isSatSelected } from './tour-steps';
 
 export interface ChecklistMission {
   id: string;
@@ -27,14 +25,14 @@ export const MISSION_POWER_TOUR = 'powerTour';
 /** Watchlist has a different class name (= plugin id) in Pro builds. */
 const WATCHLIST_IDS = ['WatchlistPlugin', 'WatchlistProPlugin'];
 
-const findPluginByIds = (pluginIds: string[]) => PluginRegistry.plugins.find((plugin) => pluginIds.includes(plugin.id));
+const findPluginByIds = (pluginIds: string[]) => findPlugin(pluginIds);
 
 /** Emits the drawer/bottom-menu activation event for a plugin by id. */
 export const openPluginMenu = (pluginIds: string[]): void => {
   const elementName = findPluginByIds(pluginIds)?.bottomIconElementName;
 
   if (elementName) {
-    EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, elementName);
+    keepTrackApi.getUiManager().bottomIconPress({ id: elementName });
   }
 };
 

@@ -1,20 +1,20 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import * as stdMagEstimator from '@app/app/analysis/std-mag-estimator';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
+import * as stdMagEstimator from '@app/engine/math/std-mag-estimator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { NextPassCache, SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment, standardSelectSat } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 const SIM_TIME = new Date(Date.UTC(2026, 9, 16, 10, 30, 3));

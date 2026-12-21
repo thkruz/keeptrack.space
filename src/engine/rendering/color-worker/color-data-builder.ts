@@ -1,11 +1,11 @@
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
 /**
  * Builds struct-of-arrays ColorDataArrays from the main-thread objectCache.
  * Runs once on catalog load and again on catalog swap.
  */
 
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
+import { MissileObject } from '@app/engine/objects/MissileObject';
+import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
 import { BaseObject } from '../../ootk/src/objects';
 import { MissionColorScheme } from '../color-schemes/mission-color-scheme';
@@ -88,12 +88,8 @@ const MISSION_NAME_MAP: Record<string, MissionCategory> = {
  * Pre-categorize mission using the existing MissionColorScheme logic.
  * We reuse the scheme's regex-based categorizer so behavior is identical.
  */
-function encodeMission(mission: string | undefined, categorizer: MissionColorScheme): MissionCategory {
-  if (!mission || mission.trim() === '') {
-    return MissionCategory.UNKNOWN;
-  }
-
-  const category = categorizer.categorizeSatelliteMission_(mission);
+function encodeMission(sat: Satellite, categorizer: MissionColorScheme): MissionCategory {
+  const category = categorizer.categoryFor(sat);
 
   if (!category) {
     return MissionCategory.UNKNOWN;
@@ -109,8 +105,8 @@ function buildObjFlags(obj: BaseObject): number {
   if (obj instanceof Planet) {
     flags |= ObjFlags.IS_PLANET;
   }
-  if (obj instanceof OemSatellite) {
-    const oemSource = (obj as OemSatellite).source ?? '';
+  if (isOemObject(obj)) {
+    const oemSource = (obj as OemObject).source ?? '';
 
     if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
       flags |= ObjFlags.IS_OEM;
@@ -203,7 +199,7 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
     }
 
     // Pre-categorize mission
-    data.mission[i] = encodeMission(sat.mission, missionCategorizer);
+    data.mission[i] = encodeMission(sat, missionCategorizer);
 
     // TLE-derived data
     if (sat.tle1 && sat.tle1.length > 32) {
@@ -236,11 +232,11 @@ export function buildColorDataArrays(objectCache: BaseObject[]): ColorDataArrays
     }
 
     // OEM satellite colors
-    if (obj instanceof OemSatellite) {
-      const oemSource = (obj as OemSatellite).source ?? '';
+    if (isOemObject(obj)) {
+      const oemSource = (obj as OemObject).source ?? '';
 
       if (oemSource === 'OEM Import' || oemSource === 'KeepTrack') {
-        const color = (obj as OemSatellite).dotColor;
+        const color = (obj as OemObject).dotColor;
 
         data.specialColor[i * 4] = color[0];
         data.specialColor[i * 4 + 1] = color[1];

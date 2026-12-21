@@ -27,7 +27,7 @@ describe('TimeSlider behavior', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = () => plugin as any;
 
-  const setScenario = (scenario: unknown) => vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ scenario } as never);
+  const setScenario = (scenario: unknown) => vi.spyOn(PluginRegistry, 'getPluginById').mockReturnValue({ scenario } as never);
 
   beforeEach(() => {
     setupStandardEnvironment([ScenarioManagementPlugin, TopMenu]);
@@ -63,7 +63,8 @@ describe('TimeSlider behavior', () => {
     p().sliderWithoutBounds(50);
 
     expect(ServiceLocator.getTimeManager().changeSimulationTime).toHaveBeenCalledWith(expected.getTime());
-    expect(emit).toHaveBeenCalledWith(EventBusEvent.updateDateTime, expect.any(Date));
+    // The TimeManager raises updateDateTime itself (time-manager.test.ts); the slider must not raise a second one.
+    expect(emit).not.toHaveBeenCalledWith(EventBusEvent.updateDateTime, expect.anything());
   });
 
   it('sliderWithBounds maps the slider value into the scenario window', () => {
@@ -73,7 +74,8 @@ describe('TimeSlider behavior', () => {
     p().sliderWithBounds(25);
 
     expect(ServiceLocator.getTimeManager().changeSimulationTime).toHaveBeenCalledWith(2500);
-    expect(emit).toHaveBeenCalledWith(EventBusEvent.updateDateTime, expect.any(Date));
+    // The TimeManager raises updateDateTime itself (time-manager.test.ts); the slider must not raise a second one.
+    expect(emit).not.toHaveBeenCalledWith(EventBusEvent.updateDateTime, expect.anything());
   });
 
   it('updateSliderPosition moves the handle when the slider exists', () => {

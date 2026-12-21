@@ -1,5 +1,5 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
@@ -7,9 +7,9 @@ import { CustomSensorPlugin } from '@app/plugins/sensor/custom-sensor-plugin';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { SensorListPlugin } from '@app/plugins/sensor-list/sensor-list';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
-import { Degrees } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 
 describe('CustomSensorPlugin_class', () => {

@@ -25,7 +25,7 @@
 }
 
 #info-overlay-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--kt-text-strong) 20%, transparent);
   border-radius: 2px;
 }
 
@@ -35,7 +35,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
   cursor: pointer;
   font-size: 15px;
   line-height: 1.4;
@@ -43,7 +43,7 @@
 }
 
 .wl-entry:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--kt-text-strong) 8%, transparent);
 }
 
 .wl-name {
@@ -57,7 +57,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
 }
 
 .wl-countdown {
@@ -108,11 +108,11 @@
 
 /* Group headers between tiers */
 .wl-group-header {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.35);
+  color: color-mix(in srgb, var(--kt-text-strong) 35%, transparent);
   padding: 6px 8px 2px;
   user-select: none;
   pointer-events: none;

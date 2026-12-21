@@ -1,6 +1,6 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
 import { EciArr3 } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RaeVec3, rae2eci } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
 import { Line, LineColors, LineDescription } from './line';

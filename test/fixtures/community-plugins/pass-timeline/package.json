@@ -1,0 +1,17 @@
+{
+  "name": "keeptrack-plugin-pass-timeline",
+  "version": "0.1.0",
+  "description": "Pass timeline for watched and selected satellites over the current sensor (community port of the v13 Satellite Timeline).",
+  "private": true,
+  "type": "module",
+  "keywords": ["keeptrack", "keeptrack-plugin"],
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

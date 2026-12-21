@@ -1,14 +1,30 @@
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { GroupType } from '@app/app/data/object-group';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { ICommandPaletteCommand, ISettingsContribution, ISettingsContributor } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
+import {
+  ANALYST_START_ID,
+  clearGroupSelection,
+  createGroup,
+  errorManagerInstance,
+  FeatureProviders,
+  filterGroupIds,
+  getCatalog,
+  getEl,
+  hideTransparentObjects,
+  type ICommandPaletteCommand,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  selectGroup,
+  setGroupColoring,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+  updateDisplaySettings,
+  updateObjectColors,
+} from '@keeptrack/plugin-api';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import historyPng from '@public/img/icons/history.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 
 export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'TimeMachine';
@@ -16,9 +32,8 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   dependencies_ = [];
 
   bottomIconCallback = () => {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
     if (this.isMenuButtonActive) {
       this.clearSearch_();
@@ -26,14 +41,14 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
       this.historyOfSatellitesPlay();
     } else {
       this.isTimeMachineRunning = false;
-      settingsManager.colors.transparent = orbitManagerInstance.tempTransColor;
-      groupManagerInstance.clearSelect();
+      updateObjectColors({ colors: { transparent: orbitManagerInstance.tempTransColor } });
+      clearGroupSelection();
       colorSchemeManagerInstance.calculateColorBuffers(true); // force color recalc
       this.setBottomIconToUnselected();
     }
   };
 
-  /** Number of analyst placeholder slots reserved from {@link CatalogManager.ANALYST_START_ID}. */
+  /** Number of analyst placeholder slots reserved from {@link ANALYST_START_ID}. */
   private static readonly ANALYST_SLOT_COUNT_ = 10000;
 
   bottomIconImg = historyPng;
@@ -52,6 +67,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
   getSettingsContribution(): ISettingsContribution {
     return {
+      runsSignedOut: true,
       sectionId: this.id,
       sectionLabel: this.bottomIconLabel,
       controls: [
@@ -62,7 +78,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
           helpText: t7e('plugins.TimeMachine.settings.disableToasts.helpText'),
           get: () => settingsManager.isDisableTimeMachineToasts,
           set: (next) => {
-            settingsManager.isDisableTimeMachineToasts = next;
+            updateDisplaySettings({ isDisableTimeMachineToasts: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_DISABLE_TIME_MACHINE_TOASTS, next.toString());
           },
         },
@@ -74,11 +90,23 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
   menuMode: MenuMode[] = [MenuMode.TOOLS, MenuMode.ALL];
 
+  addJs(): void {
+    super.addJs();
+
+    // The engine keeps the group color scheme while a replay is open or playing, and Clear Screen stops it.
+    FeatureProviders.setTimeReplay({
+      isActive: () => this.isMenuButtonActive || this.isTimeMachineRunning,
+      stop: () => {
+        this.isTimeMachineRunning = false;
+      },
+    });
+  }
+
   historyOfSatellitesPlay() {
     this.isTimeMachineRunning = true;
     this.historyOfSatellitesRunCount++;
-    ServiceLocator.getOrbitManager().tempTransColor = settingsManager.colors.transparent;
-    settingsManager.colors.transparent = [0, 0, 0, 0];
+    // Saves the transparent colour (restored on stop from the orbit manager) and clears it while the history plays.
+    hideTransparentObjects();
     for (let yy = 0; yy <= 200; yy++) {
       let year = 57 + yy;
 
@@ -109,37 +137,42 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
       return;
     }
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
 
     // Kill all old async calls if run count updates
     if (runCount !== this.historyOfSatellitesRunCount) {
       return;
     }
-    const yearGroup = groupManagerInstance.createGroup(GroupType.YEAR_OR_LESS, year);
-    const objectCache = ServiceLocator.getCatalogManager().objectCache;
+    const yearGroup = createGroup(GroupType.YEAR_OR_LESS, year);
+    const objectCache = getCatalog().objectCache;
 
     // Unfilled analyst slots carry a placeholder 1958 designator: they are not history.
-    yearGroup.ids = yearGroup.ids.filter((id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
+    filterGroupIds(yearGroup, (id) => !TimeMachine.isInactiveAnalystSlot_(objectCache[id]));
 
-    groupManagerInstance.selectGroup(yearGroup);
-    yearGroup.updateOrbits();
-    colorSchemeManagerInstance.isUseGroupColorScheme = true;
-    colorSchemeManagerInstance.calculateColorBuffers();
+    // selectGroup also rebuilds the group's orbit lines.
+    selectGroup(yearGroup);
+    setGroupColoring(true);
 
+    this.toastYear_(year);
+
+    this.scheduleAtPresentDay_(runCount, year);
+  }
+
+  private toastYear_(year: number): void {
     if (!settingsManager.isDisableTimeMachineToasts) {
       if (year >= 57 && year < 100) {
         const timeMachineString = <string>(settingsManager.timeMachineString(year.toString()) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `19${year}`));
 
-        ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
+        keepTrackApi.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       } else {
         const yearStr = year < 10 ? `0${year}` : `${year}`;
         const timeMachineString = <string>(settingsManager.timeMachineString(yearStr) || t7e('plugins.TimeMachine.yearToast').replace('{year}', `20${yearStr}`));
 
-        ServiceLocator.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
+        keepTrackApi.getUiManager().toast(timeMachineString, ToastMsgType.normal, settingsManager.timeMachineLongToast);
       }
     }
+  }
 
+  private scheduleAtPresentDay_(runCount: number, year: number): void {
     if (year === parseInt(new Date().getUTCFullYear().toString().slice(2, 4))) {
       if (settingsManager.loopTimeMachine) {
         setTimeout(() => {
@@ -154,9 +187,8 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
   }
 
   removeSatellite(runCount: number): void {
-    const orbitManagerInstance = ServiceLocator.getOrbitManager();
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const orbitManagerInstance = keepTrackApi.getOrbitManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (runCount !== this.historyOfSatellitesRunCount) {
       return;
@@ -164,11 +196,11 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     if (!this.isMenuButtonActive) {
       return;
     }
-    settingsManager.colors.transparent = orbitManagerInstance.tempTransColor;
+    updateObjectColors({ colors: { transparent: orbitManagerInstance.tempTransColor } });
     this.isTimeMachineRunning = false;
     // A natural end must un-light the rail item too; keep any side menu the user opened meanwhile.
     this.setBottomIconToUnselected(false);
-    groupManagerInstance.clearSelect();
+    clearGroupSelection();
     colorSchemeManagerInstance.calculateColorBuffers(true);
   }
 
@@ -184,7 +216,7 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
 
     try {
       // doSearch('') hides the results, clears the group and tells listeners (URL bar) the search is gone.
-      ServiceLocator.getUiManager().searchManager.doSearch('');
+      keepTrackApi.getUiManager().searchManager.doSearch('');
     } catch (error) {
       errorManagerInstance.log(error);
     }
@@ -197,6 +229,13 @@ export class TimeMachine extends KeepTrackPlugin implements ISettingsContributor
     }
     const sccNum = Number(obj.sccNum);
 
-    return Number.isInteger(sccNum) && sccNum >= CatalogManager.ANALYST_START_ID && sccNum < CatalogManager.ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
+    return Number.isInteger(sccNum) && sccNum >= ANALYST_START_ID && sccNum < ANALYST_START_ID + TimeMachine.ANALYST_SLOT_COUNT_;
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    TimeMachine: TimeMachine;
   }
 }

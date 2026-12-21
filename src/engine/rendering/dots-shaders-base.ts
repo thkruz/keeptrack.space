@@ -1,7 +1,9 @@
-import { SettingsManager } from '../../settings/settings';
+import type { EngineSettings } from '@app/engine/core/engine-settings';
+import type { DeepReadonly } from '@app/engine/utils/deep-readonly';
 import { glsl } from '../utils/development/formatter';
 import { BODY_GLYPH_WORDS, BodyGlyph } from './body-glyph';
 import { DepthManager } from './depth-manager';
+import { WGS84_GLSL } from './shaders/wgs84-glsl';
 
 /**
  * Rendering style for the core satellite dot, selected live via the
@@ -45,7 +47,7 @@ export enum DotStatus {
  * fragment shader so the two can never drift apart. Every function returns a
  * 0..1 coverage value; callers multiply by vColor.a and never discard.
  */
-export const createDotStyleGlsl = (settings: SettingsManager): string => glsl`
+export const createDotStyleGlsl = (settings: DeepReadonly<EngineSettings>): string => glsl`
     // Anti-aliasing half-width: ~1 screen pixel in sprite-normalized units
     float ktAa(float pointSize) {
       return clamp(2.0 / max(pointSize, 1.0), 0.02, 0.3);
@@ -239,7 +241,7 @@ export const createDotStyleGlsl = (settings: SettingsManager): string => glsl`
     }
     `;
 
-export const createBaseFragShader = (settings: SettingsManager): string => glsl`#version 300 es
+export const createBaseFragShader = (settings: EngineSettings): string => glsl`#version 300 es
     precision highp float;
 
     uniform int u_dotStyle;
@@ -322,8 +324,9 @@ export const createBodyGlyphLookupGlsl = (): string => glsl`
     }
     `;
 
-export const createBaseVertShader = (settings: SettingsManager): string => glsl`#version 300 es
+export const createBaseVertShader = (settings: EngineSettings): string => glsl`#version 300 es
     precision highp float;
+    ${WGS84_GLSL}
     in vec3 a_position;
     in vec4 a_color;
     in float a_size;
@@ -444,7 +447,7 @@ export const createBaseVertShader = (settings: SettingsManager): string => glsl`
 
             float lon = atan(eciPos.y, eciPos.x) - u_gmst;
             lon = mod(lon + PI, 2.0 * PI) - PI;
-            float lat = atan(eciPos.z, length(eciPos.xy));
+            float lat = geodeticLatitude(eciPos);
             float alt = eciDist - u_earthRadius;
             vec3 flatPos = vec3(lon * u_earthRadius, lat * u_earthRadius, alt * 0.001);
 

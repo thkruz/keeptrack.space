@@ -19,6 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import type { SolarBody } from '@app/engine/core/interfaces';
 import type { mat4 } from 'gl-matrix';
 import type { CelestialBody } from './celestial-body';
@@ -81,11 +82,30 @@ const registeredIds_ = new Set<SolarBody>();
  *   {@link isBodyRegistered} can answer without constructing anything - see the note above.
  * @param build Builds the bodies. Runs once, inside `Scene.init()`, with a live GL context.
  */
-export function registerBodyProvider(kind: RegisteredBodyKind, ids: readonly SolarBody[], build: CelestialBodyProvider): void {
-  providers_.push({ kind, ids, build });
+export function registerBodyProvider(kind: RegisteredBodyKind, ids: readonly SolarBody[], build: CelestialBodyProvider): Disposable {
+  const entry: ProviderEntry = { kind, ids, build };
+
+  providers_.push(entry);
   for (const id of ids) {
     registeredIds_.add(id);
   }
+
+  /*
+   * Unregisters the provider and the ids no other provider declares. Bodies it already built stay in the running
+   * scene until the scene is rebuilt; dispose before the scene loads to keep them out entirely.
+   */
+  return toDisposable(() => {
+    const index = providers_.indexOf(entry);
+
+    if (index >= 0) {
+      providers_.splice(index, 1);
+    }
+    for (const id of ids) {
+      if (!providers_.some((p) => p.ids.includes(id))) {
+        registeredIds_.delete(id);
+      }
+    }
+  });
 }
 
 /**
@@ -147,8 +167,15 @@ export interface SolarSystemDustField {
 let dustField_: SolarSystemDustField | null = null;
 
 /** Contribute the procedural belt. At most one; a second call replaces the first. */
-export function registerDustField(field: SolarSystemDustField): void {
+export function registerDustField(field: SolarSystemDustField): Disposable {
   dustField_ = field;
+
+  // Clears the slot only while it still holds this field (a later registration replaced it otherwise).
+  return toDisposable(() => {
+    if (dustField_ === field) {
+      dustField_ = null;
+    }
+  });
 }
 
 /** The registered belt, or null in a build that has none. Callers must handle null. */

@@ -50,6 +50,8 @@
         "addedNewSats": "Přidáno {count} nových satelitů ze souboru {file}",
         "loadedCatalog": "Katalog načten ze souboru {file}",
         "failedToLoad": "Nepodařilo se načíst {file}",
+        "invalidCatalogFile": "{file} není platný soubor katalogu TLE. Aktuální katalog zůstal beze změny.",
+        "staleCatalog": "Soubor {file} byl načten. Jeho nejnovější sada prvků je stará {days} dn(í), proto mohou být polohy nepřesné.",
         "noSatelliteSelected": "Není vybrán žádný satelit!",
         "noSensorSelected": "Není vybrán žádný senzor!",
         "exportTooLarge": "Export je příliš velký. Zmenšete časové rozpětí nebo zvětšete velikost kroku.",

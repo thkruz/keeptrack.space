@@ -1,5 +1,4 @@
-import { TopMenuPlugin } from '@app/engine/plugins/top-menu-plugin';
-import { t7e } from '@app/locales/keys';
+import { TopMenuPlugin, t7e } from '@keeptrack/plugin-api';
 import githubPng from '@public/img/icons/github.png';
 
 /**
@@ -9,6 +8,8 @@ import githubPng from '@public/img/icons/github.png';
  * in a new browser tab when clicked.
  */
 export class GithubLinkPlugin extends TopMenuPlugin {
+  protected override readonly ownedElementIds_ = ['GithubLinkPlugin-root', 'GithubLinkPlugin-btn'];
+
   readonly id = 'GithubLinkPlugin';
 
   protected image = githubPng;

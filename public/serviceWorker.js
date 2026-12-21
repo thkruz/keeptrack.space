@@ -1,7 +1,7 @@
 const currentCacheName = 'KeepTrack-vX.X.X';
 // Patched by build/lib/version-manager.ts on every build so the SW file bytes
 // change between deploys. Guarantees the browser detects an update and the
-// existing controllerchange listener in index.html auto-reloads clients.
+// page can offer the update (it never reloads on its own).
 const BUILD_ID = '__BUILD_ID__';
 
 const OFFLINE_HTML =
@@ -66,6 +66,65 @@ function isCatalogRequest(url, request) {
   }
 
   return false;
+}
+
+/**
+ * Request kind for code and style resources, or '' for everything else. Judged by file extension
+ * first (module scripts, wasm fetched through fetch() have no useful `destination`), then by the
+ * request destination for extensionless worker or script URLs.
+ */
+function codeKind(url, request) {
+  const path = url.pathname.toLowerCase();
+
+  if (/\.(?:m?js|cjs)$/u.test(path)) {
+    return 'script';
+  }
+  if (/\.css$/u.test(path)) {
+    return 'style';
+  }
+  if (/\.wasm$/u.test(path)) {
+    return 'wasm';
+  }
+  const dest = request && request.destination;
+
+  if (dest === 'script' || dest === 'worker' || dest === 'sharedworker') {
+    return 'script';
+  }
+  if (dest === 'style') {
+    return 'style';
+  }
+
+  return '';
+}
+
+/**
+ * True when a response may stand in for a script, style sheet or wasm module: it must be `ok`
+ * (not partial) and carry the content type of that kind. A host that answers an unknown path
+ * with index.html and status 200 fails this, so the HTML is never stored under the asset URL.
+ * Requests that are not code (kind '') always pass.
+ */
+function isValidAssetResponse(kind, response) {
+  if (!kind) {
+    return true;
+  }
+  if (!response.ok || response.status === 206) {
+    return false;
+  }
+  const type = (response.headers.get('Content-Type') || '').toLowerCase();
+
+  if (kind === 'script') {
+    return /(?:java|ecma)script/u.test(type);
+  }
+  if (kind === 'style') {
+    return /^text\/css/u.test(type);
+  }
+
+  return /^application\/wasm/u.test(type);
+}
+
+/** Stand-in for a code URL the host answered with the wrong thing: a real 404, never HTML. */
+function missingAssetResponse() {
+  return new Response('', { status: 404, statusText: 'Not Found' });
 }
 
 /** A response is storable when it is complete and not marked private or uncacheable. */
@@ -179,10 +238,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // --- Navigation: network-first with timeout, cache under '/' so all query-param variants share one entry ---
+  // --- Navigation: network-first (revalidated, never the HTTP cache) with a 3 s timeout, cache under '/' so all query-param variants share one entry ---
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetchWithTimeout(e.request, 4000)
+      fetchWithTimeout(e.request, SHELL_TIMEOUT_MS)
         .then((response) => {
           if (response.ok) {
             const clone = response.clone();
@@ -237,7 +296,7 @@ self.addEventListener('fetch', (e) => {
   //     flags (isAutoStart, plugin enables, data sources) and must never be stale.
   if (url.pathname.startsWith('/settings/')) {
     e.respondWith(
-      fetchWithTimeout(e.request, 4000)
+      fetchWithTimeout(e.request, SHELL_TIMEOUT_MS)
         .then((response) => {
           if (response.ok && response.status !== 206) {
             const clone = response.clone();
@@ -253,15 +312,21 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Script, style and wasm URLs are only ever answered with, or stored as, a response of that kind.
+  const kind = codeKind(url, e.request);
+
   // --- Static assets (textures, meshes, images, fonts, audio): cache-first ---
-  if (isStaticAsset(url)) {
+  if (isStaticAsset(url) || isHashedAsset(url)) {
     e.respondWith(
       caches.match(e.request).then((cached) => {
-        if (cached) {
+        if (cached && isValidAssetResponse(kind, cached)) {
           return cached;
         }
 
         return fetch(e.request).then((response) => {
+          if (!isValidAssetResponse(kind, response)) {
+            return missingAssetResponse();
+          }
           if (response.ok && response.status !== 206) {
             const clone = response.clone();
 
@@ -276,37 +341,51 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // --- Everything else (JS, CSS, workers, data): stale-while-revalidate ---
+  // --- Everything else (unhashed JS, CSS, workers, data): network-first ---
+  // These names do not change with their content, so a cached copy can be old. When online the
+  // newest copy is fetched (revalidated, never the HTTP cache) and stored for offline use; the
+  // cached copy answers only when the network fails or takes longer than the timeout.
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const fresh = fetch(e.request)
-        .then((response) => {
-          if (response.ok && response.status !== 206) {
-            const clone = response.clone();
+    fetchWithTimeout(e.request, SHELL_TIMEOUT_MS)
+      .then((response) => {
+        if (!isValidAssetResponse(kind, response)) {
+          return caches.match(e.request).then((found) => (found && isValidAssetResponse(kind, found) ? found : missingAssetResponse()));
+        }
+        if (response.ok && response.status !== 206) {
+          const clone = response.clone();
 
-            caches.open(currentCacheName).then((cache) => cache.put(e.request, clone)).catch(() => undefined);
-          }
+          caches.open(currentCacheName).then((cache) => cache.put(e.request, clone)).catch(() => undefined);
+        }
 
-          return response;
-        })
-        .catch(() => {
-          if (cached) {
-            return cached;
+        return response;
+      })
+      .catch(() =>
+        caches.match(e.request).then((found) => {
+          // A copy of the wrong kind (HTML stored under a script URL by an older worker) is a miss.
+          if (found && isValidAssetResponse(kind, found)) {
+            return found;
           }
 
           return new Response('', { status: 504, statusText: 'Gateway Timeout' });
-        });
-
-      return cached || fresh;
-    }),
+        }),
+      ),
   );
 });
 
+/** How long the network gets to answer for the app shell and unhashed files before the cached copy is used. */
+const SHELL_TIMEOUT_MS = 3000;
+
+/** Fetches with a time limit. `cache: 'no-cache'` makes the browser revalidate, so the HTTP cache never hands back an old copy. */
 function fetchWithTimeout(request, ms) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), ms);
 
-  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(id));
+  return fetch(request, { signal: controller.signal, cache: 'no-cache' }).finally(() => clearTimeout(id));
+}
+
+/** Content-hashed bundle files (`name.<hash>.js`): the name changes with the content, so a cached copy is never stale. */
+function isHashedAsset(url) {
+  return /\.[0-9a-f]{8,}\.(?:m?js|css)$/iu.test(url.pathname);
 }
 
 function isStaticAsset(url) {
@@ -324,5 +403,5 @@ function isStaticAsset(url) {
 
 // Test hook: lets unit tests load this file in a plain module context (no effect in a worker).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { isCatalogRequest, isStorableCatalogResponse, stampResponse, CACHED_AT_HEADER };
+  module.exports = { codeKind, isHashedAsset, isValidAssetResponse, isCatalogRequest, isStorableCatalogResponse, stampResponse, CACHED_AT_HEADER };
 }

@@ -1,5 +1,4 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { EventBusEvent, keepTrackApi } from '@keeptrack/plugin-api';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
 import {
@@ -31,7 +30,7 @@ const clickPluginIcon = (pluginIds: string | string[]): void => {
   const elementName = findPlugin(pluginIds)?.bottomIconElementName;
 
   if (elementName) {
-    EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, elementName);
+    keepTrackApi.getUiManager().bottomIconPress({ id: elementName });
   }
 };
 

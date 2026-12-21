@@ -1,15 +1,23 @@
 /* eslint-disable no-console */
 /* eslint-disable class-methods-use-this */
-import { CameraType } from '@app/engine/camera/camera-type';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
-import { Radians } from '@ootk/src/main';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import {
+  type CameraMotionFrame,
+  CameraType,
+  DisposableStore,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  keepTrackApi,
+  registerCameraInputSource,
+  resetCameraRotation,
+  SatSelection,
+  setCameraAutoRotate,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+  toDisposable,
+  updateCameraSettings,
+} from '@keeptrack/plugin-api';
 
 export class GamepadPlugin {
   readonly id = 'GamepadPlugin';
@@ -19,30 +27,70 @@ export class GamepadPlugin {
   buttonsPressedHistory: number[] = [];
   buttonsPressed: boolean[] = [];
   previouslyReportedGamepads = [] as string[];
+  /** Window listeners, the button poll and the camera input source; released by destroy(). */
+  private readonly disposables_ = new DisposableStore();
+  /** True once the first controller connected and the per-frame work is registered. */
+  private isPolling_ = false;
+  /** Zoom target a button asked for, applied through the input source on the next frame. */
+  private pendingZoomTarget_: number | null = null;
 
   init(): void {
-    window.addEventListener('gamepadconnected', (e: GamepadEvent) => {
+    const onConnected = (e: GamepadEvent) => {
       if (settingsManager.cruncherReady) {
         this.initializeGamepad(e.gamepad);
       } else {
         EventBus.getInstance().once(EventBusEvent.uiManagerInit, () => this.initializeGamepad(e.gamepad));
       }
-    });
-    window.addEventListener('gamepaddisconnected', () => {
-      ServiceLocator.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.critical);
+    };
+    const onDisconnected = () => {
+      keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.critical);
       this.currentController = null;
-    });
+    };
+
+    window.addEventListener('gamepadconnected', onConnected);
+    window.addEventListener('gamepaddisconnected', onDisconnected);
+    this.disposables_.add(
+      toDisposable(() => {
+        window.removeEventListener('gamepadconnected', onConnected);
+        window.removeEventListener('gamepaddisconnected', onDisconnected);
+      })
+    );
+  }
+
+  /** Releases the window listeners, the button poll and the camera input source. */
+  destroy(): void {
+    this.disposables_.dispose();
+    this.isPolling_ = false;
+    this.currentController = null;
   }
 
   initializeGamepad(gamepad: Gamepad): void {
-    ServiceLocator.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
+    keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
 
-    // Only initialize once
-    if (!this.currentController) {
-      EventBus.getInstance().on(EventBusEvent.updateLoop, this.updateGamepad.bind(this));
+    // Register the per-frame work once: a reconnect reuses it
+    if (!this.isPolling_) {
+      this.isPolling_ = true;
+      const poll = () => this.updateGamepad();
+
+      // Buttons run on the update loop, outside the input source's motion window, so the commands they call
+      // (selection, auto-rotate, reset rotation) are not overwritten by the motion frame.
+      EventBus.getInstance().on(EventBusEvent.updateLoop, poll);
+      this.disposables_.add(toDisposable(() => EventBus.getInstance().unregister(EventBusEvent.updateLoop, poll)));
+      this.disposables_.add(registerCameraInputSource({ name: 'gamepad', onFrame: (motion) => this.updateMotion_(motion) }));
     }
 
     this.currentController = gamepad;
+  }
+
+  /** Camera input source: triggers and sticks of the current controller as motion intents. */
+  private updateMotion_(motion: CameraMotionFrame): void {
+    if (this.pendingZoomTarget_ !== null) {
+      motion.zoomTarget = this.pendingZoomTarget_;
+      this.pendingZoomTarget_ = null;
+    }
+    this.updateZoom_(motion);
+    this.updateLeftStick_(motion);
+    this.updateRightStick_(motion);
   }
 
   updateGamepad(index?: number): void {
@@ -58,9 +106,6 @@ export class GamepadPlugin {
     }
 
     this.currentController = controller;
-    this.updateZoom_();
-    this.updateLeftStick_();
-    this.updateRightStick_();
     this.updateButtons_();
   }
 
@@ -171,7 +216,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('A');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(ServiceLocator.getHoverManager().hoveringSat);
+    SatSelection.getInstance().select(keepTrackApi.getHoverManager().hoveringSat);
   }
 
   private btnB_() {
@@ -179,8 +224,8 @@ export class GamepadPlugin {
       return;
     }
     console.log('B');
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
-    ServiceLocator.getMainCamera().state.zoomTarget = 0.8;
+    SatSelection.getInstance().select(-1);
+    this.pendingZoomTarget_ = 0.8;
   }
 
   private btnX_() {
@@ -188,7 +233,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('X');
-    ServiceLocator.getMainCamera().autoRotate();
+    setCameraAutoRotate();
   }
 
   private btnY_() {
@@ -211,7 +256,7 @@ export class GamepadPlugin {
     }
     console.log('Left Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectPrevSat();
+    SatSelection.getInstance().selectPrev();
   }
 
   private btnRightBumper_() {
@@ -220,7 +265,7 @@ export class GamepadPlugin {
     }
     console.log('Right Bumper');
 
-    PluginRegistry.getPlugin(SelectSatManager)?.selectNextSat();
+    SatSelection.getInstance().selectNext();
   }
 
   private btnHome_() {
@@ -228,9 +273,7 @@ export class GamepadPlugin {
       return;
     }
     console.log('Home');
-    ServiceLocator.getMainCamera().state.isPanReset = true;
-    ServiceLocator.getMainCamera().state.isLocalRotateReset = true;
-    ServiceLocator.getMainCamera().state.ftsRotateReset = true;
+    resetCameraRotation();
   }
 
   private btnXbox() {
@@ -251,33 +294,33 @@ export class GamepadPlugin {
 
   private btnDpadUp_() {
     console.log('D-Pad Up');
-    settingsManager.isAutoRotateD = false;
-    settingsManager.isAutoRotateU = !settingsManager.isAutoRotateU;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateD: false });
+    updateCameraSettings({ isAutoRotateU: !settingsManager.isAutoRotateU });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadDown_() {
     console.log('D-Pad Down');
-    settingsManager.isAutoRotateU = false;
-    settingsManager.isAutoRotateD = !settingsManager.isAutoRotateD;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateU: false });
+    updateCameraSettings({ isAutoRotateD: !settingsManager.isAutoRotateD });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadLeft_() {
     console.log('D-Pad Left');
-    settingsManager.isAutoRotateR = false;
-    settingsManager.isAutoRotateL = !settingsManager.isAutoRotateL;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateR: false });
+    updateCameraSettings({ isAutoRotateL: !settingsManager.isAutoRotateL });
+    setCameraAutoRotate(true);
   }
 
   private btnDpadRight_() {
     console.log('Right');
-    settingsManager.isAutoRotateL = false;
-    settingsManager.isAutoRotateR = !settingsManager.isAutoRotateR;
-    ServiceLocator.getMainCamera().autoRotate(true);
+    updateCameraSettings({ isAutoRotateL: false });
+    updateCameraSettings({ isAutoRotateR: !settingsManager.isAutoRotateR });
+    setCameraAutoRotate(true);
   }
 
-  private updateZoom_(): void {
+  private updateZoom_(motion: CameraMotionFrame): void {
     if (!this.currentController) {
       return;
     }
@@ -288,44 +331,32 @@ export class GamepadPlugin {
     if (zoomOut === 0 && zoomIn === 0) {
       return;
     } // Not Zooming
-    const renderer = ServiceLocator.getRenderer();
+    const dt = motion.dtMs;
 
-    let zoomTarget = ServiceLocator.getMainCamera().zoomLevel();
-
-    switch (ServiceLocator.getMainCamera().cameraType) {
+    switch (motion.cameraType) {
       case CameraType.FIXED_TO_EARTH:
       case CameraType.FIXED_TO_SAT_LVLH:
       case CameraType.FIXED_TO_SAT_ECI:
-        zoomTarget += (zoomOut / 500) * renderer.dt;
-        zoomTarget -= (zoomIn / 500) * renderer.dt;
-        ServiceLocator.getMainCamera().state.zoomTarget = zoomTarget;
-        ServiceLocator.getMainCamera().state.camZoomSnappedOnSat = false;
-        ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
-
-        if (zoomTarget < ServiceLocator.getMainCamera().zoomLevel()) {
-          ServiceLocator.getMainCamera().state.isZoomIn = true;
-        } else {
-          ServiceLocator.getMainCamera().state.isZoomIn = false;
-        }
+        // The input source releases the satellite snap and sets the zoom direction for a changed target
+        motion.zoomTarget = motion.zoomLevel + (zoomOut / 500) * dt - (zoomIn / 500) * dt;
         break;
       case CameraType.FPS:
       case CameraType.SATELLITE_FIRST_PERSON:
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
         if (zoomOut !== 0) {
-          ServiceLocator.getMainCamera().state.fpsVertSpeed += (zoomOut * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
+          motion.verticalSpeed += (zoomOut * 2) ** 3 * dt * settingsManager.cameraMovementSpeed;
         }
         if (zoomIn !== 0) {
-          ServiceLocator.getMainCamera().state.fpsVertSpeed -= (zoomIn * 2) ** 3 * renderer.dt * settingsManager.cameraMovementSpeed;
+          motion.verticalSpeed -= (zoomIn * 2) ** 3 * dt * settingsManager.cameraMovementSpeed;
         }
         break;
       default:
-        // Do nothing
         break;
     }
   }
 
-  private updateLeftStick_(): void {
+  private updateLeftStick_(motion: CameraMotionFrame): void {
     if (!this.currentController) {
       return;
     }
@@ -334,67 +365,62 @@ export class GamepadPlugin {
     const y = this.currentController.axes[1];
 
     if (x > this.deadzone || x < -this.deadzone || y > this.deadzone || y < -this.deadzone) {
-      ServiceLocator.getMainCamera().autoRotate(false);
-      const drawManagerInstance = ServiceLocator.getRenderer();
+      setCameraAutoRotate(false);
+      const dt = motion.dtMs;
 
-      settingsManager.lastGamepadMovement = Date.now();
-
-      switch (ServiceLocator.getMainCamera().cameraType) {
+      switch (motion.cameraType) {
         case CameraType.FIXED_TO_EARTH:
         case CameraType.FIXED_TO_SAT_LVLH:
         case CameraType.FIXED_TO_SAT_ECI:
-          ServiceLocator.getMainCamera().state.camAngleSnappedOnSat = false;
-          ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
-          ServiceLocator.getMainCamera().state.camPitchSpeed -= (y ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
-          ServiceLocator.getMainCamera().state.camYawSpeed += (x ** 3 / 200) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          // A changed rate releases the satellite snap and auto-pan (input source bookkeeping)
+          motion.pitchRate -= (y ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
+          motion.yawRate += (x ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
           break;
         case CameraType.FPS:
         case CameraType.SATELLITE_FIRST_PERSON:
         case CameraType.PLANETARIUM:
         case CameraType.ASTRONOMY:
           if (y > this.deadzone || y < -this.deadzone) {
-            ServiceLocator.getMainCamera().state.fpsForwardSpeed = -(y ** 3) * drawManagerInstance.dt;
+            motion.forwardSpeed = -(y ** 3) * dt;
           }
           if (x > this.deadzone || x < -this.deadzone) {
-            ServiceLocator.getMainCamera().state.fpsSideSpeed = x ** 3 * drawManagerInstance.dt;
+            motion.sideSpeed = x ** 3 * dt;
           }
           break;
         default:
-          // Do nothing
           break;
       }
     }
   }
 
-  private updateRightStick_(): void {
+  private updateRightStick_(motion: CameraMotionFrame): void {
     if (settingsManager.isLimitedGamepadControls || !this.currentController) {
       return;
     }
 
     const x = this.currentController.axes[2];
     const y = this.currentController.axes[3];
-    const drawManagerInstance = ServiceLocator.getRenderer();
+    const dt = motion.dtMs;
 
-    ServiceLocator.getMainCamera().state.isLocalRotateOverride = false;
+    motion.isLocalRotateHeld = false;
     if (y > this.deadzone || y < -this.deadzone || x > this.deadzone || x < -this.deadzone) {
-      ServiceLocator.getMainCamera().autoRotate(false);
-      switch (ServiceLocator.getMainCamera().cameraType) {
+      setCameraAutoRotate(false);
+      switch (motion.cameraType) {
         case CameraType.FIXED_TO_EARTH:
         case CameraType.FIXED_TO_SAT_LVLH:
         case CameraType.FIXED_TO_SAT_ECI:
-          ServiceLocator.getMainCamera().state.isLocalRotateOverride = true;
-          ServiceLocator.getMainCamera().state.localRotateDif.pitch = <Radians>(-y * 200);
-          ServiceLocator.getMainCamera().state.localRotateDif.yaw = <Radians>(-x * 200);
+          motion.isLocalRotateHeld = true;
+          motion.localRotatePitch = -y * 200;
+          motion.localRotateYaw = -x * 200;
           break;
         case CameraType.FPS:
         case CameraType.SATELLITE_FIRST_PERSON:
         case CameraType.PLANETARIUM:
         case CameraType.ASTRONOMY:
-          ServiceLocator.getMainCamera().state.camPitchSpeed += (y / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
-          ServiceLocator.getMainCamera().state.camYawSpeed -= (x / 100) * drawManagerInstance.dt * settingsManager.cameraMovementSpeed;
+          motion.pitchRate += (y / 100) * dt * settingsManager.cameraMovementSpeed;
+          motion.yawRate -= (x / 100) * dt * settingsManager.cameraMovementSpeed;
           break;
         default:
-          // Do nothing
           break;
       }
     }
@@ -413,14 +439,19 @@ export class GamepadPlugin {
     });
   }
 
+  /** The index-th connected gamepad, or null. Walks the list without allocating (called every frame). */
   static getController(index = 0): Gamepad | null {
-    // If gamepad not specified then try the first one
-    const gamepads = navigator.getGamepads().filter((gamepad) => gamepad !== null);
+    const gamepads = navigator.getGamepads();
+    let seen = 0;
 
-    if (gamepads.length > index && gamepads[index] !== null) {
-      return gamepads[index];
+    for (const gamepad of gamepads) {
+      if (gamepad !== null) {
+        if (seen === index) {
+          return gamepad;
+        }
+        seen++;
+      }
     }
-    // Get the gamepad or return null if not connected
 
     return null;
   }

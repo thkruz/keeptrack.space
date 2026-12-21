@@ -1,12 +1,20 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { getEl } from '@app/engine/utils/get-el';
-import { keepTrackApi } from '@app/keepTrackApi';
-import { settingsManager } from '@app/settings/settings';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import {
+  closeDrawer,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  getCapability,
+  getCatalog,
+  getEl,
+  getLoadedPlugins,
+  getSensors,
+  KeepTrackPlugin,
+  openDrawer as openPluginDrawer,
+  PluginApiUnavailableError,
+  SatSelection,
+  settingsManager,
+  trackEvent,
+} from '@keeptrack/plugin-api';
 import { l } from './onboarding-t7e';
 import type { TourStep } from './tour-engine';
 
@@ -39,7 +47,28 @@ export const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && 
 export const findPlugin = (pluginIds: string | string[]) => {
   const ids = Array.isArray(pluginIds) ? pluginIds : [pluginIds];
 
-  return PluginRegistry.plugins.find((plugin) => ids.includes(plugin.id));
+  const loaded = getLoadedPlugins().find((plugin) => ids.includes(plugin.id));
+
+  if (!loaded) {
+    return undefined;
+  }
+  const menu = getCapability('menu', loaded.id);
+
+  return Object.freeze({
+    id: loaded.id,
+    get bottomIconElementName(): string | undefined {
+      return menu?.iconElementId;
+    },
+    get sideMenuElementName(): string | undefined {
+      return menu?.sideMenuElementId;
+    },
+    get isMenuButtonActive(): boolean {
+      return menu?.isOpen ?? false;
+    },
+    get isLoginRequired(): boolean {
+      return menu?.isLoginRequired ?? false;
+    },
+  });
 };
 
 /** True when the plugin is loaded but behind the login gate for this user. */
@@ -127,7 +156,7 @@ export const sideMenuTarget = (pluginIds: string | string[]): HTMLElement | null
 };
 
 export const openDrawer = (): void => {
-  ServiceLocator.getUiManager()?.pluginDrawer?.open();
+  openPluginDrawer();
 };
 
 /**
@@ -149,7 +178,7 @@ export const openDrawerWithoutOverlay = (): void => {
 
     // Only close the overlay-free open state; a drawer reopened since (with its overlay) is not ours.
     if (!getEl('drawer-overlay', true)?.classList.contains('open')) {
-      ServiceLocator.getUiManager()?.pluginDrawer?.close();
+      closeDrawer();
     }
   };
 
@@ -169,42 +198,43 @@ export const openDrawerAt = (pluginIds: string | string[]): void => {
 
 export const isCatalogLoaded = (): boolean => {
   try {
-    return (ServiceLocator.getCatalogManager()?.getSats()?.length ?? 0) > 0;
+    return (getCatalog()?.numSatellites ?? 0) > 0;
   } catch {
     return false;
   }
 };
 
-export const isSatSelected = (): boolean => {
-  const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-
-  return (selectSatManager?.selectedSat ?? -1) >= 0;
-};
+export const isSatSelected = (): boolean => FocusTarget.getInstance().primaryId >= 0;
 
 export const isSensorSelected = (): boolean => {
   try {
-    return ServiceLocator.getSensorManager()?.isSensorSelected() ?? false;
+    return getSensors()?.isSensorSelected() ?? false;
   } catch {
     return false;
   }
 };
 
 export const selectIssForUser = (): void => {
-  const catalogManager = ServiceLocator.getCatalogManager();
+  let id: number | null;
 
-  if (!catalogManager) {
-    return;
-  }
+  try {
+    // The catalog view delegates lazily, so the first call throws while the catalog does not exist yet.
+    const catalogManager = getCatalog();
 
-  let id = catalogManager.sccNum2Id(ISS_SCC_NUM, false);
-
-  if (typeof id !== 'number' || id < 0) {
-    // ISS missing from this catalog: fall back to the first searchable satellite
-    id = catalogManager.getSats().find((sat) => sat.sccNum)?.id ?? null;
+    id = catalogManager.sccNum2Id(ISS_SCC_NUM, false);
+    if (typeof id !== 'number' || id < 0) {
+      // ISS missing from this catalog: fall back to the first searchable satellite
+      id = catalogManager.getSats().find((sat) => sat.sccNum)?.id ?? null;
+    }
+  } catch (error) {
+    if (error instanceof PluginApiUnavailableError) {
+      return;
+    }
+    throw error;
   }
 
   if (typeof id === 'number' && id >= 0) {
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
+    SatSelection.getInstance().select(id);
   }
 };
 
@@ -264,7 +294,7 @@ export interface TeaserCopy {
 }
 
 const trackTeaser = (event: string, featureId: string): void => {
-  keepTrackApi.analytics?.track?.(event, { featureId });
+  trackEvent(event, { featureId });
 };
 
 /**
@@ -283,7 +313,7 @@ export const buildTeaserStep = (pluginIds: string | string[], copy: TeaserCopy):
     kind: 'coachmark',
     title: copy.title,
     body: copy.body,
-    isAvailable: () => typeof KeepTrackPlugin.loginGateOpenModal === 'function' && !!findPlugin(pluginIds) && isPluginLocked(pluginIds) && pluginAnchorTarget(pluginIds) !== null,
+    isAvailable: () => KeepTrackPlugin.isSignInAvailable() && !!findPlugin(pluginIds) && isPluginLocked(pluginIds) && pluginAnchorTarget(pluginIds) !== null,
     beforeEnter: () => revealPluginAnchor(pluginIds),
     afterExit: collapseUtilityFooter,
     target: () => pluginAnchorTarget(pluginIds),
@@ -294,7 +324,7 @@ export const buildTeaserStep = (pluginIds: string | string[], copy: TeaserCopy):
       label: l('teasers.signInCta'),
       action: () => {
         trackTeaser('onboarding_teaser_cta_clicked', copy.featureId);
-        KeepTrackPlugin.loginGateOpenModal?.();
+        KeepTrackPlugin.requestSignIn();
       },
     },
     onRender: () => {

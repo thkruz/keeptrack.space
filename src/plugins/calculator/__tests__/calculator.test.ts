@@ -123,6 +123,18 @@ describe('Calculator conversion engine', () => {
     expect(getEl('calc-out-radec-ra')!.textContent).not.toBe('-');
   });
 
+  it('removes the old conversion and copy controls when a required input is cleared', () => {
+    setInput('x', '6778');
+    setInput('y', '100');
+    setInput('z', '200');
+    convert();
+    setInput('x', '');
+    convert();
+    expect(getEl('calc-out-itrf-x')!.textContent).toBe('-');
+    expect(getEl('calc-copy-btn')!.style.display).toBe('none');
+    expect(getEl('calc-epoch-readout')!.textContent).toBe('');
+  });
+
   it('enabling velocity yields real classical elements instead of "Needs velocity"', () => {
     setInput('x', '6778');
     setInput('y', '0');

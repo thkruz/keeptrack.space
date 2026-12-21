@@ -70,7 +70,7 @@
 #stf-menu-secondary .stf-fence-card {
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--kt-text-strong) 4%, transparent);
   padding: 10px 12px;
 }
 
@@ -85,7 +85,7 @@
 #stf-menu-secondary .stf-fence-name {
   font-weight: 600;
   font-size: 14px;
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,7 +105,7 @@
 }
 
 #stf-menu-secondary .remove-fence:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--kt-text-strong) 10%, transparent);
 }
 
 /*
@@ -148,7 +148,7 @@
 }
 
 #stf-menu-secondary .stf-attr-v {
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
   text-align: right;
 }
 

@@ -3,10 +3,11 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 import { missileManager } from '@app/plugins/missile/missile-manager';
-import { classifyAnalystSat, clearAnalystSats, getActiveAnalystSats } from '@app/plugins/simulation-cleaners/analyst-slots';
 import { BREAKUP_CLEANER_ID, CREATED_SATS_CLEANER_ID, MISSILE_CLEANER_ID, registerBuiltInSimulationCleaners } from '@app/plugins/simulation-cleaners/builtin-cleaners';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { classifyAnalystSat, clearAnalystSats, listAnalystSats as getActiveAnalystSats } from '@keeptrack/plugin-api';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const TLE1 = '1 25544U 98067A   21275.61828767  .00000808  00000-0  26368-4 0  9993' as TleLine1;
@@ -90,17 +91,17 @@ describe('built-in simulation cleaners', () => {
   it('clears the secondary selection when it points at a removed analyst sat', () => {
     const selectSatManager = { selectedSat: -1, secondarySat: 1, selectSat: vi.fn(), setSecondarySat: vi.fn() };
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(selectSatManager as never);
+    mockSelection(selectSatManager);
     clearAnalystSats([1, 2]);
 
-    expect(selectSatManager.setSecondarySat).toHaveBeenCalledWith(-1, true);
+    expect(selectSatManager.setSecondarySat).toHaveBeenCalledWith(-1, { silent: true });
     expect(selectSatManager.selectSat).not.toHaveBeenCalled();
   });
 
   it('leaves a secondary selection outside the cleared ids alone', () => {
     const selectSatManager = { selectedSat: -1, secondarySat: 7, selectSat: vi.fn(), setSecondarySat: vi.fn() };
 
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(selectSatManager as never);
+    mockSelection(selectSatManager);
     clearAnalystSats([1, 2]);
 
     expect(selectSatManager.setSecondarySat).not.toHaveBeenCalled();

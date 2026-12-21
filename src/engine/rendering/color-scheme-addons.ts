@@ -1,4 +1,3 @@
-import { CelestrakColorScheme } from './color-schemes/celestrak-color-scheme';
 import { ConfidenceColorScheme } from './color-schemes/confidence-color-scheme';
 import { CountryColorScheme } from './color-schemes/country-color-scheme';
 import { GpAgeColorScheme } from './color-schemes/gp-age-color-scheme';
@@ -17,7 +16,6 @@ import { VisualMagnitudeColorScheme } from './color-schemes/visual-magnitude-col
 
 export const addonColorSchemes = [
   ObjectTypeColorScheme,
-  CelestrakColorScheme,
   CountryColorScheme,
   ReentryRiskColorScheme,
   RcsColorScheme,

@@ -28,11 +28,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SatMath } from '@app/app/analysis/sat-math';
-import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { CatalogManager } from '@app/app/data/catalog-manager';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from '@ootk/src/main';
+import { ANALYST_START_ID, getCatalog, releaseAnalystSlots, replaceCatalogObject, settingsManager } from '@keeptrack/plugin-api';
+import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
+import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';
 import {
   applyDeltaV,
   BreakupVariationParams,
@@ -92,6 +91,52 @@ export interface BreakupRunResult {
   error: BreakupRunError;
 }
 
+interface CloudInput {
+  rng: () => number;
+  dispersion: ReturnType<typeof dispersionFromParams>;
+  frameBasis: ReturnType<typeof computeFrameBasis>;
+  biasKms: Vec3;
+  position: Vec3;
+  velocity: Vec3;
+}
+
+/** Draws one delta-v per slot and injects the fragments; tallies created ids, reentered and failed pieces. */
+function injectCloud_(slots: number[], cloud: CloudInput, epoch: Date): { createdIds: number[]; reenteredCount: number; failedCount: number } {
+  const { rng, dispersion, frameBasis, biasKms, position, velocity } = cloud;
+  const createdIds: number[] = [];
+  let reenteredCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < slots.length; i++) {
+    const dvMps = frameToInertial(frameBasis, sampleDispersion(rng, dispersion));
+    const deltaVKms = { x: dvMps.x * MS_TO_KMS + biasKms.x, y: dvMps.y * MS_TO_KMS + biasKms.y, z: dvMps.z * MS_TO_KMS + biasKms.z };
+    const outcome = injectFragment_(slots[i], i + 1, { position, velocity, deltaVKms }, epoch);
+
+    if (outcome === 'reentered') {
+      reenteredCount++;
+    } else if (outcome === 'failed') {
+      failedCount++;
+    } else {
+      createdIds.push(outcome);
+    }
+  }
+
+  return { createdIds, reenteredCount, failedCount };
+}
+
+/** Fixed inertial velocity offset of a kinetic impact (impactor velocity relative to the target, in RIC), or zero for an explosion. */
+function impactBiasKms_(impact: KineticImpact | undefined, position: Vec3, velocity: Vec3): Vec3 {
+  const zero: Vec3 = { x: 0, y: 0, z: 0 };
+
+  if (!impact) {
+    return zero;
+  }
+  const ric = computeRicBasis(position, velocity);
+  const relativeVelocity = { x: impact.velocityTeme.x - velocity.x, y: impact.velocityTeme.y - velocity.y, z: impact.velocityTeme.z - velocity.z };
+
+  return applyDeltaV(zero, ric, computeImpactBias(relativeVelocity, ric, impact.transferFraction));
+}
+
 /**
  * Generate a debris cloud from `sat` at `epoch` and inject the fragments into
  * reserved analyst slots. Pure physics comes from {@link breakup-core}; this
@@ -116,7 +161,7 @@ export function runBreakup(sat: Satellite, params: BreakupVariationParams, epoch
 
   // Guard the analyst-slot range so pieces never overwrite real catalog satellites
   // (below the block) or unallocated slots (above it).
-  if (!isAnalystRangeValid(startNum, breakupCount, CatalogManager.ANALYST_START_ID, settingsManager.maxAnalystSats)) {
+  if (!isAnalystRangeValid(startNum, breakupCount, ANALYST_START_ID, settingsManager.maxAnalystSats)) {
     return noFragments('invalidSlotRange');
   }
 
@@ -138,34 +183,10 @@ export function runBreakup(sat: Satellite, params: BreakupVariationParams, epoch
   // A kinetic impact biases the whole cloud along the impactor's velocity relative
   // to the target (projected into RIC); an isotropic breakup has no bias. The bias
   // is a fixed inertial offset, so it adds after the frame rotation of each draw.
-  const zero: Vec3 = { x: 0, y: 0, z: 0 };
-  let biasKms = zero;
-
-  if (impact) {
-    const ric = computeRicBasis(position, velocity);
-    const relativeVelocity = { x: impact.velocityTeme.x - velocity.x, y: impact.velocityTeme.y - velocity.y, z: impact.velocityTeme.z - velocity.z };
-
-    biasKms = applyDeltaV(zero, ric, computeImpactBias(relativeVelocity, ric, impact.transferFraction));
-  }
+  const biasKms = impactBiasKms_(impact, position, velocity);
   const rng = makeRng(seedFor_(params));
 
-  const createdIds: number[] = [];
-  let reenteredCount = 0;
-  let failedCount = 0;
-
-  for (let i = 0; i < breakupCount; i++) {
-    const dvMps = frameToInertial(frameBasis, sampleDispersion(rng, dispersion));
-    const deltaVKms = { x: dvMps.x * MS_TO_KMS + biasKms.x, y: dvMps.y * MS_TO_KMS + biasKms.y, z: dvMps.z * MS_TO_KMS + biasKms.z };
-    const outcome = injectFragment_(slots[i], i + 1, { position, velocity, deltaVKms }, epoch);
-
-    if (outcome === 'reentered') {
-      reenteredCount++;
-    } else if (outcome === 'failed') {
-      failedCount++;
-    } else {
-      createdIds.push(outcome);
-    }
-  }
+  const { createdIds, reenteredCount, failedCount } = injectCloud_(slots, { rng, dispersion, frameBasis, biasKms, position, velocity }, epoch);
 
   return {
     createdIds,
@@ -183,8 +204,8 @@ const breakupPieces_ = new WeakSet<object>();
  * skipping reserved ids and active objects the caller did not create (`reusableIds`).
  */
 function pickWritableSlots_(startNum: number, count: number, requestedReusable: ReadonlySet<number>): number[] | null {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const blockEnd = CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats;
+  const catalogManagerInstance = getCatalog();
+  const blockEnd = ANALYST_START_ID + settingsManager.maxAnalystSats;
   // A reusable id only counts while its slot still holds a piece a breakup made: if another tool
   // replaced the piece since, that object is protected like any other.
   const reusableIds = new Set([...requestedReusable].filter((id) => breakupPieces_.has(catalogManagerInstance.objectCache[id] as object)));
@@ -229,8 +250,7 @@ interface FragmentInput {
  * @param epoch - Breakup time (fragment TLE epoch).
  */
 function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInput, epoch: Date): number | 'reentered' | 'failed' {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  const catalogManagerInstance = getCatalog();
   const a5Num = Tle.convert6DigitToA5(sccNum6.toString());
   const pieceSatId = catalogManagerInstance.sccNum2Id(a5Num);
 
@@ -273,13 +293,10 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
     return 'failed';
   }
 
-  catalogManagerInstance.objectCache[pieceSatId] = newSat;
   breakupPieces_.add(newSat);
-  catalogManagerInstance.satCruncherThread.sendSatEdit(pieceSatId, pieceTle1, pieceTle2, true);
-  orbitManagerInstance.changeOrbitBufferData(pieceSatId, pieceTle1, pieceTle2);
-  // Seed the render buffer synchronously (sendSatEdit is async) so a downstream
-  // search does not read the placeholder 0,0,0 position and filter as "Decayed".
-  catalogManagerInstance.seedDotPosition(pieceSatId);
+  // Updates the position worker and the orbit buffer, and seeds the render buffer synchronously (the worker is
+  // async) so a downstream search does not read the placeholder 0,0,0 position and filter as "Decayed".
+  replaceCatalogObject(pieceSatId, newSat, { active: true });
 
   return pieceSatId;
 }
@@ -292,21 +309,5 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
  * @param pieceIds - Analyst catalog ids created by a prior {@link runBreakup}.
  */
 export function clearBreakupPieces(pieceIds: number[]): void {
-  const catalogManagerInstance = ServiceLocator.getCatalogManager();
-  const orbitManagerInstance = ServiceLocator.getOrbitManager();
-
-  for (const id of pieceIds) {
-    const obj = catalogManagerInstance.objectCache[id];
-
-    if (!(obj instanceof Satellite)) {
-      continue;
-    }
-
-    // Deactivate the slot and revert it to the reserved analyst PAYLOAD type.
-    const reset = new Satellite({ ...obj, id, active: false, type: SpaceObjectType.PAYLOAD });
-
-    catalogManagerInstance.objectCache[id] = reset;
-    catalogManagerInstance.satCruncherThread.sendSatEdit(id, obj.tle1, obj.tle2, false);
-    orbitManagerInstance.changeOrbitBufferData(id, obj.tle1, obj.tle2);
-  }
+  releaseAnalystSlots(pieceIds);
 }

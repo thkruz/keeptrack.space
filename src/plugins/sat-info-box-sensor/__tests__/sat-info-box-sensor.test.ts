@@ -1,19 +1,19 @@
-import { SatMath, SunStatus } from '@app/app/analysis/sat-math';
-import { DetailedSensor, RfSensor } from '@app/app/sensors/DetailedSensor';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { DetailedSensor, RfSensor } from '@app/engine/sensors/DetailedSensor';
 import { getEl } from '@app/engine/utils/get-el';
 import * as isThisNodeModule from '@app/engine/utils/isThisNode';
 import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxSensor } from '@app/plugins/sat-info-box-sensor/sat-info-box-sensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Degrees, Kilometers, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment, standardSelectSat } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers, SpaceObjectType, TemeVec3 } from 'ootk';
 import { vi } from 'vitest';
 
 /**

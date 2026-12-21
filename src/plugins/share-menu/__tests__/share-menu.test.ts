@@ -1,7 +1,7 @@
+import { UrlManager } from '@app/app/input/url-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { UrlManager } from '@app/engine/input/url-manager';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { ShareMenuPlugin } from '@app/plugins/share-menu/share-menu';

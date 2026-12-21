@@ -2,6 +2,7 @@
   "TopMenu": {
     "showHelp": "显示帮助",
     "toggleFullscreen": "切换全屏",
-    "searchPlaceholder": "搜索..."
+    "searchPlaceholder": "搜索...",
+    "searchPlaceholderCommands": "搜索，或输入 > 使用命令"
   }
 }

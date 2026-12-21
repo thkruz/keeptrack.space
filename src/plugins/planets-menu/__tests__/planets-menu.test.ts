@@ -305,7 +305,7 @@ describe('PlanetsMenuPlugin', () => {
       }
       plugin.isMenuButtonActive = true;
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(plugin);
+      expect(PluginRegistry.plugins.find((p) => (p as unknown as { isHelpTarget_(): boolean }).isHelpTarget_()) ?? null).toBe(plugin);
       plugin.isMenuButtonActive = false;
     });
   });
@@ -350,14 +350,6 @@ describe('PlanetsMenuPlugin', () => {
       return upgraded;
     };
 
-    it('upgrades the planet a moon orbits', () => {
-      expect(runWithScene({ parentBody: SolarBody.Jupiter })).toEqual([SolarBody.Jupiter]);
-    });
-
-    it("routes Earth's Moon to Earth like any other moon", () => {
-      expect(runWithScene({ parentBody: SolarBody.Earth })).toEqual([SolarBody.Earth]);
-    });
-
     it('does nothing for a body that orbits no planet', () => {
       // Planets, dwarf planets and asteroids declare no parentBody.
       expect(runWithScene({})).toEqual([]);
@@ -368,17 +360,52 @@ describe('PlanetsMenuPlugin', () => {
     });
   });
 
+  describe('parent texture upgrade through useHighestQualityBodyTexture', () => {
+    /** Scene double: loaded bodies (orbit-path capable, as getBody requires) and Earth, which the command resolves from scene.earth. */
+    const runWithParent = (parentId: string) => {
+      const upgraded: string[] = [];
+      const body = (id: string) => ({ drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn(), useHighestQualityTexture: () => upgraded.push(id) });
+
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
+        getBodyById: (id: SolarBody) => body(id),
+        earth: { useHighestQualityTexture: () => upgraded.push(SolarBody.Earth) },
+      } as unknown as ReturnType<typeof ServiceLocator.getScene>);
+
+      const plugin = new PlanetsMenuPlugin();
+
+      (plugin as unknown as { upgradeParentTexture_: (b: unknown) => void }).upgradeParentTexture_({ parentId });
+
+      return upgraded;
+    };
+
+    it('upgrades the planet a moon orbits', () => {
+      expect(runWithParent(SolarBody.Jupiter)).toEqual([SolarBody.Jupiter]);
+    });
+
+    it("routes Earth's Moon to Earth like any other moon", () => {
+      expect(runWithParent(SolarBody.Earth)).toEqual([SolarBody.Earth]);
+    });
+  });
+
   describe('clearHeliocentricOrbits', () => {
     it('hides every body orbit path (including probes) without clearing unrelated lines', () => {
       const plugin = new PlanetsMenuPlugin();
-      const bodies = new Map<SolarBody, { hideFullOrbitPath: ReturnType<typeof vi.fn> }>();
-      const probe = { hideFullOrbitPath: vi.fn() };
+      const mkBody = () => ({ drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn() });
+      const bodies = new Map<string, ReturnType<typeof mkBody>>();
+      const probe = mkBody();
       const lineManagerClear = vi.fn();
 
+      const earth = mkBody();
+
       vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
-        getBodyById: (id: SolarBody) => {
+        earth,
+        // Scene.getBodyById resolves planets, moons and the deep-space probes.
+        getBodyById: (id: string) => {
+          if (id === 'Voyager 1') {
+            return probe;
+          }
           if (!bodies.has(id)) {
-            bodies.set(id, { hideFullOrbitPath: vi.fn() });
+            bodies.set(id, mkBody());
           }
 
           return bodies.get(id);
@@ -390,12 +417,14 @@ describe('PlanetsMenuPlugin', () => {
       plugin.clearHeliocentricOrbits();
 
       expect(bodies.get(SolarBody.Moon)?.hideFullOrbitPath).toHaveBeenCalled();
-      expect(bodies.get(SolarBody.Earth)?.hideFullOrbitPath).toHaveBeenCalled();
+      // Earth's heliocentric path (scene.earth) is hidden like every other body's.
+      expect(earth.hideFullOrbitPath).toHaveBeenCalled();
       expect(bodies.get(SolarBody.Jupiter)?.hideFullOrbitPath).toHaveBeenCalled();
       expect(bodies.get(SolarBody.Pluto)?.hideFullOrbitPath).toHaveBeenCalled();
       expect(probe.hideFullOrbitPath).toHaveBeenCalled();
-      // The Sun has no orbit path, so it must not be walked.
+      // The Sun has no orbit path, so it must not be walked; Earth comes from scene.earth, not getBodyById.
       expect(bodies.has(SolarBody.Sun)).toBe(false);
+      expect(bodies.has(SolarBody.Earth)).toBe(false);
       // Other lines (sensor FOVs, user-drawn lines) must survive.
       expect(lineManagerClear).not.toHaveBeenCalled();
     });

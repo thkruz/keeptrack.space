@@ -1,4 +1,4 @@
-import { Satellite } from '@ootk/src/main';
+import { Satellite } from 'ootk';
 import { vi } from 'vitest';
 import { DEFAULT_EPHEM_SPAN_HOURS, DEFAULT_EPHEM_STEP_SEC, downloadText, exportFileName, MAX_EPHEM_POINTS, parseEphemerisParams } from '../catalog-management-export';
 

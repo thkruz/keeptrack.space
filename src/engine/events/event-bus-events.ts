@@ -24,6 +24,28 @@ export enum EventBusEvent {
    * Run at the end of catalogManager.setSecondarySat with parameters (sat: SatObject, satId: number)
    */
   setSecondarySat = 'setSecondarySat',
+  /**
+   * Run when the engine focus ids change (FocusTarget) with parameters (primaryId: number, secondaryId: number)
+   */
+  focusChanged = 'focusChanged',
+  /**
+   * Emitted by SatSelection when a planet or moon dot is selected, with parameters (body: SolarBody). The planets menu switches to it.
+   */
+  planetSelected = 'planetSelected',
+  /**
+   * Emitted by SatSelection when selecting a satellite or missile centres the view on Earth, with parameters (wasOffEarth: boolean).
+   * The planets menu drops heliocentric orbits (when wasOffEarth) and planet dot sizes.
+   */
+  earthCenteredForSelection = 'earthCenteredForSelection',
+  /**
+   * Emitted by EarthPresets after a preset wrote the night and political-map settings (no parameters).
+   * The Night and Political Map toggles bring their icons in step with the settings.
+   */
+  earthLookApplied = 'earthLookApplied',
+  /**
+   * Emitted by SatSelection once when a selected object is deselected (no parameters). The sat info box hides.
+   */
+  selectionCleared = 'selectionCleared',
   onKeepTrackReady = 'onKeepTrackReady',
   updateSelectBox = 'updateSelectBox',
   onCruncherReady = 'onCruncherReady',
@@ -63,7 +85,6 @@ export enum EventBusEvent {
    * Run in the setSensor method of SensorManager instance with parameters (sensor: DetailedSensor | string, staticId: number)
    */
   setSensor = 'setSensor',
-  changeSensorMarkers = 'changeSensorMarkers',
   resize = 'resize',
   altCanvasResize = 'altCanvasResize',
   endOfDraw = 'endOfDraw',
@@ -171,6 +192,12 @@ export enum EventBusEvent {
    */
   catalogReloaded = 'catalogReloaded',
   /**
+   * Emitted once, trailing-debounced, after the position cruncher has marked objects inactive because their
+   * TLE cannot be propagated (a catalog swap marks them over the next few seconds, one message each).
+   * Views that count active objects use it to recount.
+   */
+  satellitesDeactivated = 'satellitesDeactivated',
+  /**
    * Emitted from CatalogLoader.parse(...) after time sync and before
    * filterTLEDatabase. Pro plugins (e.g. StarsPlugin) use this hook to inject
    * static catalog objects before the TLE filter pass runs.
@@ -200,6 +227,8 @@ export enum EventBusEvent {
    * Parameters: (scheme: ColorScheme)
    */
   colorSchemeChanged = 'colorSchemeChanged',
+  /** Engine asks the app to refresh the URL bar. Payload: isMaxData. The app's UrlManager listens. */
+  urlUpdateRequested = 'urlUpdateRequested',
   /**
    * Emitted when scenario start/end time bounds change via updateScenario().
    * Parameters: (scenario: ScenarioData)
@@ -250,6 +279,16 @@ export enum EventBusEvent {
    */
   splashScreenHidden = 'splashScreenHidden',
   /**
+   * Emitted by the engine as a boot step starts, with a {@link LoadingStatus} key. The app's splash
+   * screen shows the matching text; with no listener nothing happens.
+   */
+  loadingStatus = 'loadingStatus',
+  /**
+   * Emitted by the color scheme manager whenever the active scheme id changes (including the first
+   * one at boot), with the scheme id. The app's layers legend follows it.
+   */
+  colorSchemeLayerChange = 'colorSchemeLayerChange',
+  /**
    * Emitted when a plugin keyboard shortcut fires (after any login gate approves).
    * Parameters: (pluginId: string, key: string)
    */
@@ -299,4 +338,19 @@ export enum EventBusEvent {
    * Parameters: (controlId: string) — the DOM id without the 'setting-' prefix
    */
   settingsChanged = 'settingsChanged',
+  /**
+   * Emitted when a plugin changed settings through a Plugin API settings command.
+   * Parameters: (group: string, keys: string[]) - the command group and the keys whose value changed
+   */
+  settingsUpdated = 'settingsUpdated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API becomes active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeActivated = 'cameraModeActivated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API stops being active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeDeactivated = 'cameraModeDeactivated',
 }

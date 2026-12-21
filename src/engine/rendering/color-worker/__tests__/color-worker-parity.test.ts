@@ -9,7 +9,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BaseObject } from '@app/engine/ootk/src/objects';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
-import { CountryCode, ObjFlags, SourceCode } from '@app/engine/rendering/color-worker/color-data-arrays';
+import { CountryCode, MissionCategory, ObjFlags, SourceCode } from '@app/engine/rendering/color-worker/color-data-arrays';
 import { buildColorDataArrays, TRACKED_COUNTRIES } from '@app/engine/rendering/color-worker/color-data-builder';
 import { ColorWorkerMsgType, FilterState, SettingsFlags } from '@app/engine/rendering/color-worker/color-worker-messages';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
@@ -133,6 +133,17 @@ const FOV_INDEX = 4; // Index of the "in FOV" payload in the test catalog
 // ─── buildColorDataArrays Tests ────────────────────────────────────────────
 
 describe('buildColorDataArrays', () => {
+  it('uses catalog purpose until mission details arrive', () => {
+    const sat = makePayload({ id: 0 });
+
+    sat.mission = '';
+    sat.purpose = 'Communication';
+
+    expect(buildColorDataArrays([sat]).mission[0]).toBe(MissionCategory.COMMUNICATION);
+    sat.mission = 'Navigation';
+    expect(buildColorDataArrays([sat]).mission[0]).toBe(MissionCategory.NAVIGATION);
+  });
+
   it('should encode object types correctly', () => {
     const catalog = buildTestCatalog();
     const data = buildColorDataArrays(catalog);
@@ -446,100 +457,16 @@ describe('Color Worker Parity', () => {
   // ─── FOV Parity ─────────────────────────────────────────────────────────
 
   describe('ObjectTypeColorScheme FOV parity', () => {
-    it('should color in-FOV payloads with inFOV color', () => {
-      const inViewData = new Int8Array(testCatalog.length);
-
-      inViewData[FOV_INDEX] = 1;
-
-      initWorker('ObjectTypeColorScheme', inViewData);
-      const output = forceRecolorAndGetOutput();
-
-      const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
-      const expectedColor = scheme.colorTheme.inFOV;
-      const workerColor = getWorkerColor(output, FOV_INDEX);
-
-      // Worker should produce the inFOV color for the FOV payload
-      expect(workerColor[0]).toBeCloseTo(expectedColor[0], 2);
-      expect(workerColor[1]).toBeCloseTo(expectedColor[1], 2);
-      expect(workerColor[2]).toBeCloseTo(expectedColor[2], 2);
-      expect(workerColor[3]).toBeCloseTo(expectedColor[3], 2);
-      expect(output.pickableData[FOV_INDEX]).toBe(1); // Pickable
-    });
-
-    it('should color non-FOV payloads with payload color', () => {
-      initWorker('ObjectTypeColorScheme');
-      const output = forceRecolorAndGetOutput();
-
-      const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
-      const expectedColor = scheme.colorTheme.payload;
-      const workerColor = getWorkerColor(output, 0);
-
-      // US Payload at index 0 (not in FOV) should get payload color
-      expect(workerColor[0]).toBeCloseTo(expectedColor[0], 2);
-      expect(workerColor[1]).toBeCloseTo(expectedColor[1], 2);
-      expect(workerColor[2]).toBeCloseTo(expectedColor[2], 2);
-      expect(output.pickableData[0]).toBe(1);
-    });
-
-    it('should color debris with debris color', () => {
-      initWorker('ObjectTypeColorScheme');
-      const output = forceRecolorAndGetOutput();
-
-      const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
-      const expectedColor = scheme.colorTheme.debris;
-      const workerColor = getWorkerColor(output, 1); // Debris at index 1
-
-      expect(workerColor[0]).toBeCloseTo(expectedColor[0], 2);
-      expect(workerColor[1]).toBeCloseTo(expectedColor[1], 2);
-      expect(workerColor[2]).toBeCloseTo(expectedColor[2], 2);
-    });
-
-    it('should color rocket body with rocketBody color', () => {
-      initWorker('ObjectTypeColorScheme');
-      const output = forceRecolorAndGetOutput();
-
-      const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
-      const expectedColor = scheme.colorTheme.rocketBody;
-      const workerColor = getWorkerColor(output, 2); // Rocket body at index 2
-
-      expect(workerColor[0]).toBeCloseTo(expectedColor[0], 2);
-      expect(workerColor[1]).toBeCloseTo(expectedColor[1], 2);
-      expect(workerColor[2]).toBeCloseTo(expectedColor[2], 2);
-    });
-
-    it('should persist FOV colors after FORCE_RECOLOR', () => {
-      const inViewData = new Int8Array(testCatalog.length);
-
-      inViewData[FOV_INDEX] = 1;
-
-      initWorker('ObjectTypeColorScheme', inViewData);
-
-      // First recolor
-      const output1 = forceRecolorAndGetOutput();
-      const color1 = getWorkerColor(output1, FOV_INDEX);
-
-      // Second recolor — should produce same result
-      const output2 = forceRecolorAndGetOutput();
-      const color2 = getWorkerColor(output2, FOV_INDEX);
-
-      expect(color1[0]).toBeCloseTo(color2[0], 5);
-      expect(color1[1]).toBeCloseTo(color2[1], 5);
-      expect(color1[2]).toBeCloseTo(color2[2], 5);
-      expect(color1[3]).toBeCloseTo(color2[3], 5);
-    });
-  });
-
-  describe('CelestrakColorScheme FOV parity', () => {
     it('should color in-FOV payloads with inFOVAlt color', () => {
       const inViewData = new Int8Array(testCatalog.length);
 
       inViewData[FOV_INDEX] = 1;
 
-      initWorker('CelestrakColorScheme', inViewData);
+      initWorker('ObjectTypeColorScheme', inViewData);
       const output = forceRecolorAndGetOutput();
 
-      const scheme = colorSchemeManager.colorSchemeInstances.CelestrakColorScheme;
-      // CelestrakColorScheme uses inFOVAlt (not inFOV) for FOV coloring
+      const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
+      // ObjectTypeColorScheme uses inFOVAlt (not inFOV) for FOV coloring
       const expectedColor = scheme.colorTheme.inFOVAlt ?? scheme.colorTheme.celestrakDefaultFov;
       const workerColor = getWorkerColor(output, FOV_INDEX);
 
@@ -550,7 +477,7 @@ describe('Color Worker Parity', () => {
     });
 
     it('should color non-FOV active payloads with celestrak active payload color', () => {
-      initWorker('CelestrakColorScheme');
+      initWorker('ObjectTypeColorScheme');
       const output = forceRecolorAndGetOutput();
 
       // defaultSat has status that should map to active payload
@@ -688,7 +615,8 @@ describe('Color Worker Parity', () => {
 
       // Should NOT have inFOV color anymore — should be regular payload color
       const scheme = colorSchemeManager.colorSchemeInstances.ObjectTypeColorScheme;
-      const payloadColor = scheme.colorTheme.payload;
+      ServiceLocator.getDotsManager().inViewData![FOV_INDEX] = 0;
+      const payloadColor = scheme.update(testCatalog[FOV_INDEX]).color;
 
       expect(color[0]).toBeCloseTo(payloadColor[0], 2);
       expect(color[1]).toBeCloseTo(payloadColor[1], 2);
@@ -701,7 +629,6 @@ describe('Color Worker Parity', () => {
   describe('All schemes produce valid output', () => {
     const schemeIds = [
       'ObjectTypeColorScheme',
-      'CelestrakColorScheme',
       'CountryColorScheme',
       'RcsColorScheme',
       'ConfidenceColorScheme',
@@ -835,7 +762,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 
@@ -876,7 +803,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 
@@ -918,7 +845,7 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     };
 
     // eslint-disable-next-line dot-notation
-    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/app/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
+    colorSchemeManager['colorCruncher_'] = mockCruncher as unknown as import('@app/engine/threads/color-cruncher-thread-manager').ColorCruncherThreadManager;
     // eslint-disable-next-line dot-notation
     colorSchemeManager['useWorkerMode_'] = true;
 

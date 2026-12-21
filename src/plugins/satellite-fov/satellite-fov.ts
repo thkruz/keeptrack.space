@@ -19,35 +19,50 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
-import { buildSideMenuTabsHtml, initSideMenuTabs, updateSideMenuTabIndicator } from '@app/engine/ui/side-menu-tabs';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, Degrees } from '@ootk/src/main';
+import {
+  buildSideMenuTabsHtml,
+  type ClickDragOptions,
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  FocusTarget,
+  type FovMeshView,
+  findFovMesh,
+  GetSatType,
+  getEl,
+  html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  initSideMenuTabs,
+  KeepTrackPlugin,
+  keepTrackApi,
+  listFovMeshes,
+  MenuMode,
+  removeFovMesh,
+  SatSelection,
+  SoundNames,
+  setDefaultFovConeOptions,
+  setFovCone,
+  setInnerHtml,
+  ToastMsgType,
+  t7e,
+  updateSideMenuTabIndicator,
+} from '@keeptrack/plugin-api';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
+import { BaseObject, Degrees } from 'ootk';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './satellite-fov.css';
-import { escapeHtml } from '@app/engine/utils/escape-html';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 const SAT_FOV_TABS_ID = 'sat-fov-tabs';
 
 export class SatelliteFov extends KeepTrackPlugin {
   readonly id = 'SatelliteFov';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
   bottomIconImg = satelliteFovPng;
@@ -311,34 +326,84 @@ export class SatelliteFov extends KeepTrackPlugin {
 
     initSideMenuTabs(SAT_FOV_TABS_ID);
 
+    this.bindEarthCenterListeners_();
+    this.bindSatToSatListeners_();
+    this.bindConeListClicks_();
+  }
+
+  /**
+   * One delegated click listener per cone list, bound once. The rows are rewritten by setInnerHtml, which defers the
+   * DOM write, so listeners bound to the icons right after the call would miss the new icons (and stack on rows the
+   * write left unchanged).
+   */
+  private bindConeListClicks_(): void {
+    const earthCenterList = getEl('sat-fov-active-cones', true);
+    const satToSatList = getEl('sat-fov-s2s-active-cones', true);
+
+    if (earthCenterList) {
+      this.scope_.listen(
+        earthCenterList,
+        'click',
+        // A targetId of -1 matches the earth-center cone exactly, so a satellite with
+        // both an earth-center and a sat-to-sat cone never loses the wrong one
+        SatelliteFov.coneListClickHandler_('.remove-sensor', '.active-cone-sensor', (id) => removeFovMesh('cone', { sourceId: id, targetId: -1 }))
+      );
+    }
+    if (satToSatList) {
+      this.scope_.listen(
+        satToSatList,
+        'click',
+        SatelliteFov.coneListClickHandler_('.remove-s2s-sensor', '.active-s2s-cone-sensor', (id, targetId) => removeFovMesh('cone', { sourceId: id, targetId }))
+      );
+    }
+  }
+
+  private bindEarthCenterListeners_(): void {
     // Earth Center tab listeners
-    getEl('sat-fov-settings-form')?.addEventListener('change', this.handleFormChange_.bind(this));
-    getEl('sat-fov-settings-form')?.addEventListener('submit', this.handleFormChange_.bind(this));
+    this.bindTabListeners_(
+      [
+        ['sat-fov-settings-form', this.handleFormChange_.bind(this), ['change', 'submit']],
+        ['sat-fov-settings-default-form', this.handleDefaultFormChange_.bind(this), ['change', 'submit']],
+      ],
+      'reset-sat-fov-cones-button',
+      () => this.resetEarthCenterCones_()
+    );
+  }
 
-    getEl('sat-fov-settings-default-form')?.addEventListener('change', this.handleDefaultFormChange_.bind(this));
-    getEl('sat-fov-settings-default-form')?.addEventListener('submit', this.handleDefaultFormChange_.bind(this));
-
-    getEl('reset-sat-fov-cones-button')?.addEventListener('click', () => {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
-
-      coneFactory.earthCenterMeshes.forEach((mesh) => {
-        coneFactory.removeBySourceAndTarget(mesh.obj.id, -1);
-      });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-    });
-
+  private bindSatToSatListeners_(): void {
     // Sat-to-Sat tab listeners
-    getEl('sat-fov-s2s-use-secondary-btn')?.addEventListener('click', this.handleUseSecondarySat_.bind(this));
-    getEl('sat-fov-s2s-create-btn')?.addEventListener('click', this.handleCreateSatToSat_.bind(this));
+    this.bindTabListeners_(
+      [
+        ['sat-fov-s2s-use-secondary-btn', this.handleUseSecondarySat_.bind(this), ['click']],
+        ['sat-fov-s2s-create-btn', this.handleCreateSatToSat_.bind(this), ['click']],
+      ],
+      'reset-sat-fov-s2s-cones-button',
+      () => this.resetSatToSatCones_()
+    );
+  }
 
-    getEl('reset-sat-fov-s2s-cones-button')?.addEventListener('click', () => {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
+  private bindTabListeners_(bindings: [string, EventListener, string[]][], resetId: string, onReset: () => void): void {
+    for (const [id, handler, events] of bindings) {
+      for (const evt of events) {
+        getEl(id)?.addEventListener(evt, handler);
+      }
+    }
 
-      coneFactory.satToSatMeshes.forEach((mesh) => {
-        coneFactory.removeBySourceAndTarget(mesh.obj.id, mesh.targetObj!.id);
-      });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-    });
+    getEl(resetId)?.addEventListener('click', onReset);
+  }
+
+  private resetEarthCenterCones_(): void {
+    for (const mesh of SatelliteFov.earthCenterCones_()) {
+      removeFovMesh('cone', { sourceId: mesh.sourceId, targetId: -1 });
+    }
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+  }
+
+  private resetSatToSatCones_(): void {
+    for (const mesh of SatelliteFov.satToSatCones_()) {
+      removeFovMesh('cone', { sourceId: mesh.sourceId, targetId: mesh.targetId });
+    }
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
   }
 
   addJs(): void {
@@ -369,48 +434,45 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private toggleFovCone_() {
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     if (currentSat) {
-      const coneFactory = ServiceLocator.getScene().coneFactory;
-      const cone = coneFactory.checkCacheForMesh_(currentSat);
+      const cone = findFovMesh('cone', { sourceId: currentSat.id });
 
       if (cone) {
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
         // Remove by source (+ no target) rather than cone.id: the id is the array index at creation and goes
         // stale once an earlier cone is removed.
-        coneFactory.removeBySourceAndTarget(currentSat.id, -1);
+        removeFovMesh('cone', { sourceId: currentSat.id, targetId: -1 });
       } else {
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-        coneFactory.generateMesh(currentSat);
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id });
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+        setFovCone(currentSat.id);
+        this.scope_.reportAction({ satId: currentSat.id });
       }
     }
   }
 
   private toggleSatToSatCone_() {
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const currentSat = selectSatManager?.getSelectedSat();
-    const secondarySat = selectSatManager?.secondarySatObj;
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
 
     if (!currentSat || !secondarySat) {
       return;
     }
 
-    const coneFactory = ServiceLocator.getScene().coneFactory;
-    const existing = coneFactory.checkCacheForMesh_(currentSat, secondarySat);
+    const key = { sourceId: currentSat.id, targetId: secondarySat.id };
 
-    if (existing) {
-      coneFactory.removeBySourceAndTarget(currentSat.id, secondarySat.id);
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    if (findFovMesh('cone', key)) {
+      removeFovMesh('cone', key);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     } else {
-      coneFactory.generateMesh(currentSat, {
+      setFovCone(currentSat.id, {
         fieldOfView: this.readS2sFov_(),
         color: this.readS2sColor_(),
-        targetObj: secondarySat,
+        targetId: secondarySat.id,
       });
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: secondarySat.id });
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      this.scope_.reportAction({ satId: currentSat.id, secondaryId: secondarySat.id });
     }
   }
 
@@ -423,8 +485,8 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private handleUseSecondarySat_() {
-    const secondarySat = PluginRegistry.getPlugin(SelectSatManager)?.secondarySatObj;
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const secondarySat = SatSelection.getInstance().secondarySatObj;
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
 
     if (!secondarySat) {
       toast(l('errorMsgs.noSecondary'), ToastMsgType.caution);
@@ -437,32 +499,24 @@ export class SatelliteFov extends KeepTrackPlugin {
     (getEl('sat-fov-s2s-target-scc') as HTMLInputElement).value = secondarySat.sccNum5 ?? secondarySat.sccNum;
   }
 
-  private handleCreateSatToSat_() {
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
-
-    if (!currentSat) {
-      toast(l('errorMsgs.selectSourceFirst'), ToastMsgType.caution);
-
-      return;
-    }
-
+  /** Resolves the typed target number to a catalog object, toasting and returning null when it cannot be used. */
+  private resolveS2sTarget_(toast: (msg: string, type: ToastMsgType) => void, currentSat: BaseObject): BaseObject | null {
     const sccInput = (getEl('sat-fov-s2s-target-scc') as HTMLInputElement).value.trim();
 
     if (!sccInput) {
       toast(l('errorMsgs.enterTargetNumber'), ToastMsgType.caution);
 
-      return;
+      return null;
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
+    const catalogManager = getCatalog();
     // sccNum2Id handles numeric / alpha-5 / extended; parseInt would drop alpha-5.
     const targetId = catalogManager.sccNum2Id(sccInput);
 
     if (targetId === null) {
       toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
 
-      return;
+      return null;
     }
 
     const targetObj = catalogManager.getObject(targetId);
@@ -470,12 +524,31 @@ export class SatelliteFov extends KeepTrackPlugin {
     if (!targetObj) {
       toast(l('errorMsgs.targetNotFound'), ToastMsgType.critical);
 
-      return;
+      return null;
     }
 
     if (targetObj.id === currentSat.id) {
       toast(l('errorMsgs.targetSameAsSource'), ToastMsgType.caution);
 
+      return null;
+    }
+
+    return targetObj;
+  }
+
+  private handleCreateSatToSat_() {
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+
+    if (!currentSat) {
+      toast(l('errorMsgs.selectSourceFirst'), ToastMsgType.caution);
+
+      return;
+    }
+
+    const targetObj = this.resolveS2sTarget_(toast, currentSat);
+
+    if (!targetObj) {
       return;
     }
 
@@ -487,16 +560,14 @@ export class SatelliteFov extends KeepTrackPlugin {
       return;
     }
 
-    const coneFactory = ServiceLocator.getScene().coneFactory;
-
-    coneFactory.generateMesh(currentSat, {
-      fieldOfView: fovAngle as Degrees,
+    setFovCone(currentSat.id, {
+      fieldOfView: fovAngle,
       color: this.readS2sColor_(),
-      targetObj,
+      targetId: targetObj.id,
     });
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: currentSat.id, secondaryId: targetObj.id });
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    this.scope_.reportAction({ satId: currentSat.id, secondaryId: targetObj.id });
   }
 
   protected readS2sColor_(): [number, number, number, number] {
@@ -519,67 +590,48 @@ export class SatelliteFov extends KeepTrackPlugin {
       ] as [number, number, number, number],
     };
 
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
-    const coneFactory = ServiceLocator.getScene().coneFactory;
-
-    if (currentSat) {
-      const cone = coneFactory.checkCacheForMesh_(currentSat);
-
-      if (cone) {
-        cone.editSettings(coneSettings);
-      }
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+    if (currentSat && findFovMesh('cone', { sourceId: currentSat.id })) {
+      setFovCone(currentSat.id, coneSettings);
     }
   }
 
+  /** Range checks for the default-cone form, in the order they are reported; a failing input is reset to its fallback. */
+  private static readonly DEFAULT_FORM_RULES_: readonly { inputId: string; errKey: string; fallback: string; min: number; max: number; minExclusive: boolean }[] = [
+    { inputId: 'sat-fov-default-fov-angle', errKey: 'errorMsgs.fovRange', fallback: '3', min: 0, max: 180, minExclusive: true },
+    { inputId: 'sat-fov-default-red', errKey: 'errorMsgs.redRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-green', errKey: 'errorMsgs.greenRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-blue', errKey: 'errorMsgs.blueRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
+    { inputId: 'sat-fov-default-opacity', errKey: 'errorMsgs.opacityRange', fallback: '0.15', min: 0, max: 1, minExclusive: false },
+  ];
+
   private handleDefaultFormChange_() {
-    const fovAngle = parseFloat((getEl('sat-fov-default-fov-angle') as HTMLInputElement).value);
-    const red = parseFloat((getEl('sat-fov-default-red') as HTMLInputElement).value);
-    const green = parseFloat((getEl('sat-fov-default-green') as HTMLInputElement).value);
-    const blue = parseFloat((getEl('sat-fov-default-blue') as HTMLInputElement).value);
-    const opacity = parseFloat((getEl('sat-fov-default-opacity') as HTMLInputElement).value);
-    const toast = ServiceLocator.getUiManager().toast.bind(ServiceLocator.getUiManager());
+    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
+    const values: number[] = [];
 
-    if (isNaN(fovAngle) || fovAngle <= 0 || fovAngle > 180) {
-      toast(l('errorMsgs.fovRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-fov-angle') as HTMLInputElement).value = '3';
-
-      return;
+    for (const rule of SatelliteFov.DEFAULT_FORM_RULES_) {
+      values.push(parseFloat((getEl(rule.inputId) as HTMLInputElement).value));
     }
 
-    if (isNaN(red) || red < 0 || red > 1) {
-      toast(l('errorMsgs.redRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-red') as HTMLInputElement).value = '0.5';
+    for (let i = 0; i < SatelliteFov.DEFAULT_FORM_RULES_.length; i++) {
+      const rule = SatelliteFov.DEFAULT_FORM_RULES_[i];
+      const value = values[i];
 
-      return;
+      if (isNaN(value) || (rule.minExclusive ? value <= rule.min : value < rule.min) || value > rule.max) {
+        toast(l(rule.errKey), ToastMsgType.critical);
+        (getEl(rule.inputId) as HTMLInputElement).value = rule.fallback;
+
+        return;
+      }
     }
-
-    if (isNaN(green) || green < 0 || green > 1) {
-      toast(l('errorMsgs.greenRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-green') as HTMLInputElement).value = '0.5';
-
-      return;
-    }
-
-    if (isNaN(blue) || blue < 0 || blue > 1) {
-      toast(l('errorMsgs.blueRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-blue') as HTMLInputElement).value = '0.5';
-
-      return;
-    }
-
-    if (isNaN(opacity) || opacity < 0 || opacity > 1) {
-      toast(l('errorMsgs.opacityRange'), ToastMsgType.critical);
-      (getEl('sat-fov-default-opacity') as HTMLInputElement).value = '0.15';
-
-      return;
-    }
+    const [fovAngle, red, green, blue, opacity] = values;
 
     const coneSettings = {
       fieldOfView: fovAngle as Degrees,
       color: [red, green, blue, opacity] as [number, number, number, number],
     };
 
-    ServiceLocator.getScene().coneFactory.editSettings(coneSettings);
+    setDefaultFovConeOptions(coneSettings);
   }
 
   private updateListOfFovMeshes_() {
@@ -588,8 +640,7 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private updateEarthCenterConesList_() {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
-    const meshes = coneFactory.earthCenterMeshes;
+    const meshes = SatelliteFov.earthCenterCones_();
 
     if (meshes.length === 0) {
       getEl('reset-sat-fov-cones-button')!.setAttribute('disabled', 'true');
@@ -600,23 +651,14 @@ export class SatelliteFov extends KeepTrackPlugin {
     setInnerHtml(
       'sat-fov-active-cones',
       meshes
-        .sort((a, b) => a.obj.id - b.obj.id)
+        .sort((a, b) => a.sourceId - b.sourceId)
         .map((mesh) => SatelliteFov.renderEarthCenterConeRow_(mesh))
         .join('')
-    );
-
-    SatelliteFov.bindConeListEvents_(
-      '#sat-fov-earth-center-tab .remove-sensor',
-      '#sat-fov-earth-center-tab .active-cone-sensor',
-      // A targetId of -1 matches the earth-center cone exactly, so a satellite with
-      // both an earth-center and a sat-to-sat cone never loses the wrong one
-      (id) => coneFactory.removeBySourceAndTarget(id, -1)
     );
   }
 
   private updateSatToSatConesList_() {
-    const coneFactory = ServiceLocator.getScene().coneFactory;
-    const meshes = coneFactory.satToSatMeshes;
+    const meshes = SatelliteFov.satToSatCones_();
 
     if (meshes.length === 0) {
       getEl('reset-sat-fov-s2s-cones-button')!.setAttribute('disabled', 'true');
@@ -627,81 +669,100 @@ export class SatelliteFov extends KeepTrackPlugin {
     setInnerHtml(
       'sat-fov-s2s-active-cones',
       meshes
-        .sort((a, b) => a.obj.id - b.obj.id)
+        .sort((a, b) => a.sourceId - b.sourceId)
         .map((mesh) => SatelliteFov.renderSatToSatConeRow_(mesh))
         .join('')
     );
-
-    SatelliteFov.bindConeListEvents_('#sat-fov-s2s-tab .remove-s2s-sensor', '#sat-fov-s2s-tab .active-s2s-cone-sensor', (id, targetId) =>
-      coneFactory.removeBySourceAndTarget(id, targetId)
-    );
   }
 
-  private static renderEarthCenterConeRow_(mesh: ConeMesh): string {
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
-    const isSelected = currentSat && mesh.obj.id === currentSat.id;
-    const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${escapeHtml(mesh.obj.name)}</span>` : html`<span>${escapeHtml(mesh.obj.name)}</span>`;
+  /** Cones from the Earth's center to a satellite, in the order the host keeps them. */
+  private static earthCenterCones_(): FovMeshView[] {
+    return listFovMeshes('cone').filter((mesh) => mesh.targetId === -1);
+  }
+
+  /** Cones from one satellite to another. */
+  private static satToSatCones_(): FovMeshView[] {
+    return listFovMeshes('cone').filter((mesh) => mesh.targetId !== -1);
+  }
+
+  private static renderEarthCenterConeRow_(mesh: FovMeshView): string {
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+    const isSelected = currentSat && mesh.sourceId === currentSat.id;
+    const nameSpan = isSelected
+      ? html`<span style="color: var(--color-dark-text-accent);">${escapeHtml(mesh.sourceName)}</span>`
+      : html`<span>${escapeHtml(mesh.sourceName)}</span>`;
 
     return html`
     <div class="link" style="display: flex; align-items: center;margin: 0rem 1rem;justify-content: space-around;">
-        <div class="active-cone-sensor col s10 m10 l10" data-id="${mesh.obj.id.toString()}">
+        <div class="active-cone-sensor col s10 m10 l10" data-id="${mesh.sourceId.toString()}">
           ${nameSpan}
         </div>
         <div class="col s2 m2 l2 center-align remove-icon" style="display: flex; align-items: center; height: 100%;">
-          <img class="remove-sensor" data-id="${mesh.obj.id.toString()}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
+          <img class="remove-sensor" data-id="${mesh.sourceId.toString()}" src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
         </div>
     </div>
     `;
   }
 
-  private static renderSatToSatConeRow_(mesh: ConeMesh): string {
-    const currentSat = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
-    const isSelected = currentSat && mesh.obj.id === currentSat.id;
-    const sourceName = mesh.obj.name;
-    const targetName = mesh.targetObj?.name ?? t7e('Common.unknown');
+  private static renderSatToSatConeRow_(mesh: FovMeshView): string {
+    const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
+    const isSelected = currentSat && mesh.sourceId === currentSat.id;
+    const sourceName = mesh.sourceName;
+    const targetName = mesh.targetName ?? t7e('Common.unknown');
+    const targetId = mesh.targetId.toString();
     const label = `${escapeHtml(sourceName)} → ${escapeHtml(targetName)}`;
     const nameSpan = isSelected ? html`<span style="color: var(--color-dark-text-accent);">${label}</span>` : html`<span>${label}</span>`;
 
     return html`
     <div class="link" style="display: flex; align-items: center;margin: 0rem 1rem;justify-content: space-around;">
         <div class="active-s2s-cone-sensor col s10 m10 l10"
-          data-id="${mesh.obj.id.toString()}"
-          data-target-id="${(mesh.targetObj?.id ?? -1).toString()}">
+          data-id="${mesh.sourceId.toString()}"
+          data-target-id="${targetId}">
           ${nameSpan}
         </div>
         <div class="col s2 m2 l2 center-align remove-icon" style="display: flex; align-items: center; height: 100%;">
-          <img class="remove-s2s-sensor" data-id="${mesh.obj.id.toString()}"
-            data-target-id="${(mesh.targetObj?.id ?? -1).toString()}"
+          <img class="remove-s2s-sensor" data-id="${mesh.sourceId.toString()}"
+            data-target-id="${targetId}"
             src="${bookmarkRemovePng}" style="cursor: pointer;"></img>
         </div>
     </div>
     `;
   }
 
-  private static bindConeListEvents_(removeSelector: string, coneSelector: string, removeFn: (id: number, targetId: number) => void) {
-    document.querySelectorAll(removeSelector).forEach((icon) => {
-      icon.addEventListener('click', (e) => {
-        const el = e.target as HTMLElement;
-        const id = parseInt(el.dataset.id ?? '-1', 10);
-        const targetId = parseInt(el.dataset.targetId ?? '-1', 10);
+  /**
+   * Click handler for a cone list container: a click on a remove icon removes that row's cone, a click elsewhere in a
+   * row selects its satellite. Every icon is rendered from a scene FOV mesh, so it always carries the cone's source id
+   * (an object id, 0 or more); an element without one is not a cone row and is ignored.
+   */
+  private static coneListClickHandler_(removeSelector: string, coneSelector: string, removeFn: (id: number, targetId: number) => void): (e: MouseEvent) => void {
+    return (e: MouseEvent): void => {
+      const target = e.target as HTMLElement | null;
+      const icon = target?.closest<HTMLElement>(removeSelector);
 
-        removeFn(id, targetId);
-        ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
-      });
-    });
+      if (icon) {
+        const id = parseInt(icon.dataset.id ?? '', 10);
+        const targetId = parseInt(icon.dataset.targetId ?? '-1', 10);
 
-    document.querySelectorAll(coneSelector).forEach((cone) => {
-      cone.addEventListener('click', (e) => {
-        // closest() so a click on any nested element (badge, label span) resolves to the row's satellite.
-        const id = parseInt(((e.target as HTMLElement).closest('[data-id]') as HTMLElement | null)?.dataset.id ?? '', 10);
-
-        // id 0 is a valid object id, so check the parse explicitly instead of truthiness
         if (isNaN(id) || id < 0) {
           return;
         }
 
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(id);
-      });
-    });
+        removeFn(id, isNaN(targetId) ? -1 : targetId);
+        keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+
+        return;
+      }
+
+      // closest() so a click on any nested element (badge, label span) resolves to the row's satellite.
+      const row = target?.closest<HTMLElement>(coneSelector);
+      const id = parseInt(row?.dataset.id ?? '', 10);
+
+      // id 0 is a valid object id, so check the parse explicitly instead of truthiness
+      if (isNaN(id) || id < 0) {
+        return;
+      }
+
+      SatSelection.getInstance().select(id);
+    };
   }
 }

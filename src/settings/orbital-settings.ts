@@ -33,9 +33,8 @@ export class OrbitalSettings {
    *   ephemeris-type-4 TLEs).
    *
    * The default comes from the build (`__PROPAGATOR_BACKEND__`, set per profile
-   * via `PROPAGATOR_BACKEND`): OSS builds default to `'sgp4'`, while Pro builds
-   * bundle the license-restricted Sgp4Prop artifacts (`wasm/sgp4prop/`) and
-   * default to a wasm build. When a wasm backend is selected but its artifacts
+   * via PROPAGATOR_BACKEND). All profiles default to improved-mode TypeScript SGP4.
+   * Pro builds also offer the USSF implementations as explicit overrides. When a wasm backend is selected but its artifacts
    * are missing, KeepTrack warns once and falls back to `'sgp4'`.
    */
   propagatorBackend: 'sgp4' | 'sgp4-wasm' | 'sgp4-xp-wasm' = __PROPAGATOR_BACKEND__;

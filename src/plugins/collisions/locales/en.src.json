@@ -33,7 +33,8 @@
       },
       "labels": {
         "dataActions": "Conjunction Data",
-        "results": "Upcoming Conjunctions"
+        "results": "Conjunctions",
+        "pastOnly": "Past conjunctions only. No upcoming events in this response."
       }
     }
   }

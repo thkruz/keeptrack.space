@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKER_SITES, DEFAULT_SCENARIOS, getAttackerSite, getSessionDefaultScenario, resetSessionDefaultScenario, targetLat } from '../missile-arsenal';
+import { ATTACKER_SITES, DEFAULT_SCENARIOS, getAttackerSite, getSessionDefaultScenario, isValidDefaultScenario, resetSessionDefaultScenario, targetLat } from '../missile-arsenal';
 
 describe('missile default scenarios', () => {
   it('lists 6-8 scenarios from Iran, China, Russia and North Korea', () => {
@@ -15,6 +15,17 @@ describe('missile default scenarios', () => {
       expect(ATTACKER_SITES.some((site) => site.id === s.attackerId && !site.isSub)).toBe(true);
       expect(targetLat(s.targetId)).toBeTypeOf('number');
     }
+  });
+
+  it('only opens examples within the simulator limits across all random buckets', () => {
+    const valid = DEFAULT_SCENARIOS.filter(isValidDefaultScenario);
+
+    expect(valid.length).toBeGreaterThan(0);
+    for (let i = 0; i < valid.length; i++) {
+      resetSessionDefaultScenario();
+      expect(getSessionDefaultScenario(() => (i + 0.5) / valid.length)).toBe(valid[i]);
+    }
+    resetSessionDefaultScenario();
   });
 
   it('picks one scenario from the list and keeps it for the session', () => {

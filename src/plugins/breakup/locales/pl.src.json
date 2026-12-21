@@ -5,7 +5,7 @@
       "title": "Menu rozpadu",
       "sideMenuTitle": "Symulator rozpadu",
       "labels": {
-        "satelliteScc": "Numer SCC satelity",
+        "satelliteScc": "NORAD ID satelity",
         "initialSatelliteNumber": "Początkowy numer satelity",
         "pieces": "Fragmenty",
         "sourceSection": "Źródło",
@@ -99,6 +99,10 @@
         "derivedSigma": "σ na oś = {sigma} m/s (taka sama w każdym układzie)",
         "capRejects": "Limit powoduje ponowne losowanie {percent}% fragmentów",
         "capTooLow": "Limit jest znacznie poniżej rozrzutu: wiele fragmentów znajdzie się dokładnie na limicie."
+      },
+      "restoreMsgs": {
+        "parentNotFound": "Satelita macierzysty rozpadu {sccNum} nie został znaleziony",
+        "restored": "Parametry rozpadu przywrócone. Uruchom rozpad ponownie, aby wygenerować szczątki od nowa."
       }
     }
   }

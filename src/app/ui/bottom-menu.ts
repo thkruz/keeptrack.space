@@ -1,12 +1,13 @@
 import { SoundNames } from '@app/engine/audio/sounds';
 import { MenuMode } from '@app/engine/core/interfaces';
+import { BOTTOM_MENU_IDS } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { TranslationKey, t7e } from '@app/locales/keys';
 import addSatellitePng from '@public/img/icons/add-satellite.png';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
 import buildCirclePng from '@public/img/icons/build-circle.png';
@@ -20,16 +21,16 @@ import settingsPng from '@public/img/icons/settings.png';
 import targetPng from '@public/img/icons/target.png';
 
 export class BottomMenu {
-  static readonly catalogMenuId = 'menu-filter-catalog';
-  static readonly sensorsMenuId = 'menu-filter-sensors';
-  static readonly eventsMenuId = 'menu-filter-events';
-  static readonly createMenuId = 'menu-filter-create';
-  static readonly analysisMenuId = 'menu-filter-analysis';
-  static readonly conjunctionsMenuId = 'menu-filter-conjunctions';
-  static readonly displayMenuId = 'menu-filter-display';
-  static readonly toolsMenuId = 'menu-filter-tools';
-  static readonly settingsMenuId = 'menu-filter-settings';
-  static readonly experimentalMenuId = 'menu-filter-experimental';
+  static readonly catalogMenuId = BOTTOM_MENU_IDS.catalogMenuId;
+  static readonly sensorsMenuId = BOTTOM_MENU_IDS.sensorsMenuId;
+  static readonly eventsMenuId = BOTTOM_MENU_IDS.eventsMenuId;
+  static readonly createMenuId = BOTTOM_MENU_IDS.createMenuId;
+  static readonly analysisMenuId = BOTTOM_MENU_IDS.analysisMenuId;
+  static readonly conjunctionsMenuId = BOTTOM_MENU_IDS.conjunctionsMenuId;
+  static readonly displayMenuId = BOTTOM_MENU_IDS.displayMenuId;
+  static readonly toolsMenuId = BOTTOM_MENU_IDS.toolsMenuId;
+  static readonly settingsMenuId = BOTTOM_MENU_IDS.settingsMenuId;
+  static readonly experimentalMenuId = BOTTOM_MENU_IDS.experimentalMenuId;
   static readonly allMenuId = 'menu-filter-all';
   static readonly utilityPanelId = 'bottom-icons-utility';
   static readonly utilityCameraContainerId = 'utility-camera-icons';
@@ -162,25 +163,7 @@ export class BottomMenu {
     let anyVisible = false;
 
     for (const id of containerIds) {
-      const iconsEl = getEl(id);
-
-      if (!iconsEl) {
-        continue;
-      }
-
-      const isEmpty = iconsEl.children.length === 0;
-      const header = iconsEl.previousElementSibling as HTMLElement | null;
-      const divider = iconsEl.nextElementSibling as HTMLElement | null;
-
-      iconsEl.style.display = isEmpty ? 'none' : '';
-      if (header?.classList.contains('utility-section-header')) {
-        header.style.display = isEmpty ? 'none' : '';
-      }
-      if (divider?.classList.contains('utility-section-divider')) {
-        divider.style.display = isEmpty ? 'none' : '';
-      }
-
-      if (!isEmpty) {
+      if (BottomMenu.updateUtilitySection_(id)) {
         anyVisible = true;
       }
     }
@@ -190,6 +173,32 @@ export class BottomMenu {
     if (utilityPanel) {
       utilityPanel.style.display = anyVisible ? '' : 'none';
     }
+  }
+
+  /**
+   * Shows or hides one utility section (icons container, header and divider).
+   * @returns true when the section has icons and is visible
+   */
+  private static updateUtilitySection_(id: string): boolean {
+    const iconsEl = getEl(id);
+
+    if (!iconsEl) {
+      return false;
+    }
+
+    const isEmpty = iconsEl.children.length === 0;
+    const header = iconsEl.previousElementSibling as HTMLElement | null;
+    const divider = iconsEl.nextElementSibling as HTMLElement | null;
+
+    iconsEl.style.display = isEmpty ? 'none' : '';
+    if (header?.classList.contains('utility-section-header')) {
+      header.style.display = isEmpty ? 'none' : '';
+    }
+    if (divider?.classList.contains('utility-section-divider')) {
+      divider.style.display = isEmpty ? 'none' : '';
+    }
+
+    return !isEmpty;
   }
 
   private static deselectAllBottomMenuFilterButtons_() {
@@ -230,49 +239,36 @@ export class BottomMenu {
     EventBus.getInstance().emit(EventBusEvent.bottomMenuModeChange);
   }
 
-  static addBottomMenuFilterButtons() {
-    const menuCatalogDom = getEl(BottomMenu.catalogMenuId);
-    const menuSensorsDom = getEl(BottomMenu.sensorsMenuId);
-    const menuEventsDom = getEl(BottomMenu.eventsMenuId);
-    const menuCreateDom = getEl(BottomMenu.createMenuId);
-    const menuAnalysisDom = getEl(BottomMenu.analysisMenuId);
-    const menuConjunctionsDom = getEl(BottomMenu.conjunctionsMenuId);
-    const menuDisplayDom = getEl(BottomMenu.displayMenuId);
-    const menuToolsDom = getEl(BottomMenu.toolsMenuId);
-    const menuSettingsDom = getEl(BottomMenu.settingsMenuId);
-    const menuExperimentalDom = getEl(BottomMenu.experimentalMenuId);
-    const menuAllDom = getEl(BottomMenu.allMenuId);
+  private static bindFilterButtons_() {
+    const buttons: [string, MenuMode][] = [
+      [BottomMenu.catalogMenuId, MenuMode.CATALOG],
+      [BottomMenu.sensorsMenuId, MenuMode.SENSORS],
+      [BottomMenu.eventsMenuId, MenuMode.EVENTS],
+      [BottomMenu.createMenuId, MenuMode.CREATE],
+      [BottomMenu.analysisMenuId, MenuMode.ANALYSIS],
+      [BottomMenu.conjunctionsMenuId, MenuMode.CONJUNCTIONS],
+      [BottomMenu.displayMenuId, MenuMode.DISPLAY],
+      [BottomMenu.toolsMenuId, MenuMode.TOOLS],
+      [BottomMenu.settingsMenuId, MenuMode.SETTINGS],
+      [BottomMenu.experimentalMenuId, MenuMode.EXPERIMENTAL],
+      [BottomMenu.allMenuId, MenuMode.ALL],
+    ];
+    const doms = buttons.map(([id]) => getEl(id));
 
-    if (
-      menuCatalogDom &&
-      menuSensorsDom &&
-      menuEventsDom &&
-      menuCreateDom &&
-      menuAnalysisDom &&
-      menuConjunctionsDom &&
-      menuDisplayDom &&
-      menuToolsDom &&
-      menuSettingsDom &&
-      menuExperimentalDom &&
-      menuAllDom
-    ) {
-      menuCatalogDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuCatalogDom, MenuMode.CATALOG));
-      menuSensorsDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuSensorsDom, MenuMode.SENSORS));
-      menuEventsDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuEventsDom, MenuMode.EVENTS));
-      menuCreateDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuCreateDom, MenuMode.CREATE));
-      menuAnalysisDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuAnalysisDom, MenuMode.ANALYSIS));
-      menuConjunctionsDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuConjunctionsDom, MenuMode.CONJUNCTIONS));
-      menuDisplayDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuDisplayDom, MenuMode.DISPLAY));
-      menuToolsDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuToolsDom, MenuMode.TOOLS));
-      menuSettingsDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuSettingsDom, MenuMode.SETTINGS));
-      menuExperimentalDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuExperimentalDom, MenuMode.EXPERIMENTAL));
-      menuAllDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuAllDom, MenuMode.ALL));
+    if (doms.every((dom) => dom)) {
+      doms.forEach((dom, i) => {
+        const menuDom = dom as HTMLElement;
+
+        menuDom.addEventListener('click', () => BottomMenu.onBottomMenuFilterClick_(menuDom, buttons[i][1]));
+      });
 
       EventBus.getInstance().emit(EventBusEvent.bottomMenuModeChange);
     } else {
       errorManagerInstance.warn(t7e('errorMsgs.BottomMenu.filterButtonsMissing' as TranslationKey));
     }
+  }
 
+  private static bindWheelScroll_() {
     const wheel = (dom: EventTarget, deltaY: number) => {
       const domEl = dom as HTMLElement;
       const step = 0.15;
@@ -294,5 +290,11 @@ export class BottomMenu {
         { passive: false } // Must be false to allow preventDefault()
       );
     });
+  }
+
+  static addBottomMenuFilterButtons() {
+    BottomMenu.bindFilterButtons_();
+
+    BottomMenu.bindWheelScroll_();
   }
 }

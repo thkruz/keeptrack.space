@@ -1,5 +1,5 @@
-import { type Band, bandsToGradient, type EclipseSample, eclipseBands, MAX_ECLIPSE_BANDS, TRUST_ALPHA, trustBands, trustLevel } from '@app/plugins/time-slider/slider-bands-core';
-import { SunStatus } from '@ootk/src/main';
+import { type Band, bandsToGradient, type EclipseSample, eclipseBands, MAX_ECLIPSE_BANDS, TRUST_ALPHA, trustBands, trustLevel } from '@app/app/analysis/slider-bands-core';
+import { SunStatus } from 'ootk';
 
 const MIN = 60e3;
 const DAY = 86400e3;

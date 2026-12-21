@@ -1,13 +1,15 @@
+import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable max-depth */
 /* eslint-disable complexity */
 /* eslint-disable camelcase */
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Singletons, SolarBody } from '@app/engine/core/interfaces';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
-import { settingsManager } from '@app/settings/settings';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, Degrees, Kilometers, RaeVec3, Satellite } from '@ootk/src/main';
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
@@ -21,6 +23,7 @@ import { EARTH_OBLIQUITY_RADIANS, RADIUS_OF_EARTH } from '../utils/constants';
 import { glsl } from '../utils/development/formatter';
 import { CounterStage, FrameProfiler } from '../utils/frame-profiler';
 import { DepthManager } from './depth-manager';
+import { isHostLine } from './line-manager/host-lines';
 import { Line, LineColor, LineColors } from './line-manager/line';
 import { ObjToObjLine } from './line-manager/obj-to-obj-line';
 import { OrbitPathLine } from './line-manager/orbit-path';
@@ -36,6 +39,7 @@ import { SensorToMoonLine } from './line-manager/sensor-to-moon-line';
 import { SensorToRaeLine } from './line-manager/sensor-to-rae-line';
 import { SensorToSatLine } from './line-manager/sensor-to-sat-line';
 import { SensorToSunLine } from './line-manager/sensor-to-sun-line';
+import { WGS84_GLSL } from './shaders/wgs84-glsl';
 
 export class LineManager {
   attribs = {
@@ -93,6 +97,10 @@ export class LineManager {
   }
 
   add(line: Line): void {
+    if (!isHostLine(line)) {
+      throw new TypeError("LineManager.add: only the host's own line classes can be drawn; a custom line class is not supported");
+    }
+
     this.lines.push(line);
     EventBus.getInstance().emit(EventBusEvent.onLineAdded, this);
   }
@@ -133,7 +141,7 @@ export class LineManager {
     }
   }
 
-  createSatRicFrame(sat: Satellite | MissileObject | OemSatellite | null): void {
+  createSatRicFrame(sat: Satellite | MissileObject | OemObject | null): void {
     if (!sat || !(sat instanceof Satellite)) {
       return;
     }
@@ -143,34 +151,35 @@ export class LineManager {
     this.add(new SatRicLine(sat, 'C', LineColors.BLUE));
   }
 
-  createSatToRef(sat: Satellite | OemSatellite | MissileObject | null, ref: vec3, color = LineColors.PURPLE): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSatToRef(sat: Satellite | OemObject | MissileObject | null, ref: vec3, color = LineColors.PURPLE): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SatToRefLine(sat, ref, color));
   }
 
-  createSat2Sun(sat: Satellite | MissileObject | OemSatellite | null): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSat2Sun(sat: Satellite | MissileObject | OemObject | null): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SatToSunLine(sat));
   }
 
-  createSat2CelestialBody(sat: Satellite | MissileObject | OemSatellite | null, body: SolarBody): void {
-    if (!sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSat2CelestialBody(sat: Satellite | MissileObject | OemObject | null, body: SolarBody): void {
+    if (!sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SatToCelestialBodyLine(sat, body));
   }
 
-  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME): RefToRefLine {
+  createRef2Ref(ref1: vec3, ref2: vec3, color: vec4, referenceFrame = ReferenceFrame.TEME, isCameraAnchored = false): RefToRefLine {
     const line = new RefToRefLine(ref1, ref2, color);
 
     line.referenceFrame = referenceFrame;
+    line.isCameraAnchored = isCameraAnchored;
     this.add(line);
 
     return line;
@@ -245,15 +254,15 @@ export class LineManager {
     this.add(new SensorToRaeLine(sensor, rae, color));
   }
 
-  createSensorToSat(sensor: DetailedSensor | null, sat: Satellite | MissileObject | OemSatellite | null, color?: vec4): void {
-    if (!sensor || !sat || !(sat instanceof Satellite || sat instanceof OemSatellite)) {
+  createSensorToSat(sensor: DetailedSensor | null, sat: Satellite | MissileObject | OemObject | null, color?: vec4): void {
+    if (!sensor || !sat || !(sat instanceof Satellite || isOemObject(sat))) {
       return;
     }
 
     this.add(new SensorToSatLine(sensor, sat, color));
   }
 
-  createObjToObj(obj1: Satellite | OemSatellite | MissileObject | null, obj2: Satellite | MissileObject | OemSatellite | null, color?: vec4): ObjToObjLine | null {
+  createObjToObj(obj1: Satellite | OemObject | MissileObject | null, obj2: Satellite | MissileObject | OemObject | null, color?: vec4): ObjToObjLine | null {
     if (!obj1 || !obj2) {
       return null;
     }
@@ -555,7 +564,7 @@ export class LineManager {
     const j2000Lines = this.lines.filter((line) => line.referenceFrame === 'J2000');
 
     for (const line of temeLines) {
-      line.draw(gl, this);
+      this.drawLine_(line, gl);
     }
 
     // Apply ecliptic rotation to modelMatrix
@@ -567,10 +576,19 @@ export class LineManager {
     gl.uniformMatrix4fv(this.uniforms_.u_mVMatrix, false, temeToJ2000Matrix);
 
     for (const line of j2000Lines) {
-      line.draw(gl, this);
+      this.drawLine_(line, gl);
     }
 
     this.runAfterDraw();
+  }
+
+  /** Draws one line; a line whose `draw` was replaced on the instance is skipped (it would receive the live context). */
+  private drawLine_(line: Line, gl: WebGL2RenderingContext): void {
+    if (Object.hasOwn(line, 'draw')) {
+      return;
+    }
+
+    line.draw(gl, this);
   }
 
   update(): void {
@@ -620,10 +638,12 @@ export class LineManager {
     });
   }
 
-  setAttribsAndDrawLineStrip(buffer: WebGLBuffer, segments: number) {
+  setAttribsAndDrawLineStrip(buffer: WebGLBuffer, segments: number, isBufferBound = false) {
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    if (!isBufferBound) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    }
     gl.vertexAttribPointer(this.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(this.attribs.a_position.location);
 
@@ -640,7 +660,45 @@ export class LineManager {
     gl.disableVertexAttribArray(this.attribs.a_position.location);
   }
 
+  private isOrbitBatch_ = false;
+  private batchColorValid_ = false;
+  private readonly batchColor_ = [0, 0, 0, 0];
+  private batchEcf_ = -1;
+  private batchAnchorMode_ = false;
+  /** True in the flat map and polar views, the only passes whose shader reads the raw anchor uniforms. */
+  private needsRawAnchors_ = true;
+
+  /**
+   * Start a run of orbit-strip draws (one per object of a group overlay). Inside the run only the orbit setters
+   * write this program's uniforms, so a uniform whose value did not change since the previous strip is not written
+   * again (a group overlay of 100+ strips repeated the same colour, ECF flag and anchor-mode writes per strip).
+   * Every other path writes unconditionally. Always pair with {@link endOrbitBatch}.
+   */
+  beginOrbitBatch() {
+    this.isOrbitBatch_ = true;
+    this.batchColorValid_ = false;
+    this.batchEcf_ = -1;
+    this.batchAnchorMode_ = false;
+  }
+
+  endOrbitBatch() {
+    this.isOrbitBatch_ = false;
+  }
+
   setColorUniforms(color: vec4) {
+    if (this.isOrbitBatch_) {
+      const last = this.batchColor_;
+
+      if (this.batchColorValid_ && last[0] === color[0] && last[1] === color[1] && last[2] === color[2] && last[3] === color[3]) {
+        return;
+      }
+      last[0] = color[0];
+      last[1] = color[1];
+      last[2] = color[2];
+      last[3] = color[3];
+      this.batchColorValid_ = true;
+    }
+
     const gl = ServiceLocator.getRenderer().gl;
 
     gl.uniform4fv(this.uniforms_.u_color, color);
@@ -653,9 +711,18 @@ export class LineManager {
    * frame (following the ground) while ECI satellite orbits in the same pass do not.
    */
   setEcfMode(isEcf: boolean) {
+    const value = isEcf ? 1 : 0;
+
+    if (this.isOrbitBatch_) {
+      if (this.batchEcf_ === value) {
+        return;
+      }
+      this.batchEcf_ = value;
+    }
+
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.uniform1i(this.uniforms_.u_ecfMode, isEcf ? 1 : 0);
+    gl.uniform1i(this.uniforms_.u_ecfMode, value);
   }
 
   /**
@@ -672,10 +739,16 @@ export class LineManager {
   setAnchorUniforms(local: [number, number, number], rawBuf: [number, number, number], rawEci: [number, number, number]) {
     const gl = ServiceLocator.getRenderer().gl;
 
-    gl.uniform1i(this.uniforms_.u_anchorMode, 1);
+    if (!this.isOrbitBatch_ || !this.batchAnchorMode_) {
+      gl.uniform1i(this.uniforms_.u_anchorMode, 1);
+      this.batchAnchorMode_ = true;
+    }
     gl.uniform3fv(this.uniforms_.u_anchorLocal, local);
-    gl.uniform3fv(this.uniforms_.u_anchorRawBuf, rawBuf);
-    gl.uniform3fv(this.uniforms_.u_anchorRawEci, rawEci);
+    // The vertex shader reads the two full-magnitude anchors only to reproject in the flat map and polar views.
+    if (this.needsRawAnchors_) {
+      gl.uniform3fv(this.uniforms_.u_anchorRawBuf, rawBuf);
+      gl.uniform3fv(this.uniforms_.u_anchorRawEci, rawEci);
+    }
   }
 
   setWorldUniforms(modelViewMatrix: mat4, projectionCameraMatrix: mat4) {
@@ -687,6 +760,10 @@ export class LineManager {
 
     const isFlatMap = mainCamera.cameraType === CameraType.FLAT_MAP;
     const isPolarView = mainCamera.cameraType === CameraType.POLAR_VIEW;
+
+    this.needsRawAnchors_ = isFlatMap || isPolarView;
+    // A pass always starts outside an orbit batch, whatever happened to the last one.
+    this.isOrbitBatch_ = false;
 
     // 2D projections reproject raw ECI in-shader; zero the world offset for them
     const worldShift = isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]);
@@ -805,6 +882,7 @@ export class LineManager {
       `,
     vert: glsl`#version 300 es
       precision highp float;
+    ${WGS84_GLSL}
 
       in vec4 a_position;
 
@@ -910,7 +988,7 @@ export class LineManager {
                   lon = atan(mapPos.y, mapPos.x) - u_gmst;
               }
               lon = mod(lon + PI, 2.0 * PI) - PI;
-              float lat = atan(mapPos.z, length(mapPos.xy));
+              float lat = geodeticLatitude(mapPos);
               float alt = eciDist - u_earthRadius;
               // Use a fixed Z offset to ensure lines always render above the Earth surface
               vec3 flatPos = vec3(lon * u_earthRadius, lat * u_earthRadius, 10.0);

@@ -15,7 +15,7 @@
   border: 3px dashed var(--color-dark-border);
   border-radius: 4px;
   text-align: center;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
   font-size: 1.1rem;
   background-color: rgba(0, 0, 0, 0.85);
   flex-direction: column;
@@ -36,7 +36,7 @@
 /* One-line helper text under toggles, buttons and dropdowns. */
 .cm-hint {
   margin: 2px 0 6px;
-  font-size: 0.72rem;
+  font-size: max(12px, 0.72rem);
   line-height: 1.35;
   color: var(--kt-gray-300, #bdbdbd);
   text-align: left;

@@ -1,28 +1,32 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IHelpConfig,
-  ISettingControl,
-  ISettingNumberControl,
-  ISettingQualityRule,
-  ISettingsContribution,
-  ISettingToggleControl,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { collectSettingsContributions } from '@app/plugins/settings-menu/settings-contributions';
-import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '@app/plugins/settings-menu/settings-control-renderer';
-import { GraphicsSettings } from '@app/settings/graphics-settings';
-import { OrbitalSettings } from '@app/settings/orbital-settings';
-import { SettingsManager } from '@app/settings/settings';
+  EventBus,
+  EventBusEvent,
+  GraphicsSettings,
+  getEl,
+  html,
+  type IHelpConfig,
+  type ISettingControl,
+  type ISettingNumberControl,
+  type ISettingQualityRule,
+  type ISettingsContribution,
+  type ISettingToggleControl,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  OrbitalSettings,
+  SoundNames,
+  saveSettings,
+  settingsManager,
+  t7e,
+  updateDisplaySettings,
+  updateGraphicsSettings,
+  updateSetting,
+} from '@keeptrack/plugin-api';
+import { HostEventBus, reinitEarth } from '@keeptrack/plugin-api/internal';
 import displaySettingsPng from '@public/img/icons/display-settings.png';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, domIdForControl, renderSettingsSection } from '../shared/settings-control-renderer';
 import './graphics-menu.css';
 import { applyQualityLevel, deriveQualityLevel, GRAPHICS_QUALITY_ORDER, GraphicsQualityDisplay, GraphicsQualityLevel } from './quality-level';
 
@@ -78,6 +82,8 @@ interface BoolToggleOpts {
 export class GraphicsMenuPlugin extends KeepTrackPlugin {
   readonly id: string = 'GraphicsMenuPlugin';
   dependencies_: string[] = [];
+  /** Settings menu, plus the toggle plugins whose bottom icons mirror the Night, Graticule and Political Map switches. */
+  optionalDependencies_ = ['SettingsMenuPlugin', NIGHT_TOGGLE_ID, GRATICULE_TOGGLE_ID, POLITICAL_MAP_TOGGLE_ID];
 
   menuMode: MenuMode[] = [MenuMode.SETTINGS, MenuMode.ALL];
 
@@ -201,11 +207,11 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
    * then the menu re-renders once.
    */
   selectQualityLevel(level: GraphicsQualityLevel): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       applyQualityLevel(level, this.allControls_());
-      settingsManager.graphicsQuality = level;
+      updateGraphicsSettings({ graphicsQuality: level });
       this.isAutoReduced_ = false;
       this.persist_();
       this.refresh_();
@@ -214,7 +220,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
   /** Restore every setting this menu owns to its default, in one batch. */
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     this.runBatched_(() => {
       this.resetOwnSettings_();
@@ -241,10 +247,10 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       this.boolToggle_('blackEarth', 'isBlackEarth', { apply: () => this.requestEarthInit_() }),
       this.boolToggle_('grayscaleEarth', 'isEarthGrayScale'),
       this.boolToggle_('ambientLighting', 'isEarthAmbientLighting', { quality: { minLevel: 'low' } }),
-      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
-      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => GraphicsMenuPlugin.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
+      this.boolToggle_('nightAsDay', 'isDrawNightAsDay', { apply: (next) => this.syncToggleIcon_(NIGHT_TOGGLE_ID, next) }),
+      this.boolToggle_('graticule', 'isDrawGraticule', { apply: (next) => this.syncToggleIcon_(GRATICULE_TOGGLE_ID, next) }),
       this.boolToggle_('politicalMap', 'isDrawPoliticalMap', {
-        apply: () => GraphicsMenuPlugin.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
+        apply: () => this.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
       }),
     ];
   }
@@ -253,7 +259,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     return [
       this.boolToggle_('dimOrbitInEclipse', 'isDrawOrbitEclipse', {
         quality: { minLevel: 'low' },
-        apply: () => ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged(),
+        apply: () => keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged(),
       }),
       this.numberControl_(
         'orbitEclipseAlpha',
@@ -262,8 +268,8 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         0.05,
         () => settingsManager.orbitEclipseAlpha,
         (next) => {
-          settingsManager.orbitEclipseAlpha = next;
-          ServiceLocator.getOrbitManager()?.orbitEclipseSettingChanged();
+          updateDisplaySettings({ orbitEclipseAlpha: next });
+          keepTrackApi.getOrbitManager()?.orbitEclipseSettingChanged();
         }
       ),
       this.numberControl_(
@@ -273,8 +279,8 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
         0.05,
         () => settingsManager.orbitFadeFactor,
         (next) => {
-          settingsManager.orbitFadeFactor = next;
-          ServiceLocator.getOrbitManager()?.orbitFadeSettingChanged();
+          updateDisplaySettings({ orbitFadeFactor: next });
+          keepTrackApi.getOrbitManager()?.orbitFadeSettingChanged();
         }
       ),
     ];
@@ -351,11 +357,11 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
     if (this.isPersistPending_) {
       this.isPersistPending_ = false;
-      SettingsManager.preserveSettings();
+      saveSettings();
     }
     if (this.isRefreshPending_) {
       this.isRefreshPending_ = false;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
     }
   }
 
@@ -366,7 +372,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
       return;
     }
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 
   /** Re-render every settings menu now, or once at the end of the current batch. */
@@ -376,12 +382,12 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
 
       return;
     }
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    HostEventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
   }
 
   /** Re-initialise the Earth after a setting it reads at init changed. Pro defers this inside a batch. */
   protected requestEarthInit_(): void {
-    ServiceLocator.getScene()?.earth?.init();
+    reinitEarth();
   }
 
   // ---------------------------------------------------------------------------
@@ -398,7 +404,7 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       quality: opts.quality,
       get: () => settingsManager[key],
       set: (next: boolean) => {
-        settingsManager[key] = next;
+        updateSetting(key, next);
         opts.apply?.(next);
         this.persist_();
       },
@@ -424,8 +430,8 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
   }
 
   /** Light or dim another plugin's icon when this menu changes the flag it mirrors. */
-  private static syncToggleIcon_(pluginId: string, isOn: boolean): void {
-    const plugin = PluginRegistry.getPluginByName(pluginId);
+  private syncToggleIcon_(pluginId: typeof NIGHT_TOGGLE_ID | typeof GRATICULE_TOGGLE_ID | typeof POLITICAL_MAP_TOGGLE_ID, isOn: boolean): void {
+    const plugin = this.optionalPlugin_(pluginId);
 
     if (!plugin) {
       return;

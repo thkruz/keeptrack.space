@@ -1,31 +1,44 @@
 /* eslint-disable max-lines */
-import { country2flagIcon } from '@app/app/data/catalogs/countries';
-import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { DraggableBox } from '@app/engine/ui/draggable-box';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { getEl, hideEl, showEl, writeAttrIfChanged, writeHtmlIfChanged } from '@app/engine/utils/get-el';
-import { KeepTrack } from '@app/keeptrack';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, CatalogSource, Satellite } from '@ootk/src/main';
+
+import {
+  DraggableBox,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  formatCatalogSourceName,
+  getContainerRoot,
+  getEl,
+  hideEl,
+  html,
+  type IKeyboardShortcut,
+  INFO_CIRCLE_CLASS,
+  isCurrentSelection,
+  KeepTrackPlugin,
+  keepTrackApi,
+  NO_FOCUS_ID,
+  plainValueText,
+  SatSelection,
+  SoundNames,
+  settingsManager,
+  showEl,
+  ToastMsgType,
+  t7e,
+  withDraggabilly,
+  writeAttrIfChanged,
+  writeHtmlIfChanged,
+} from '@keeptrack/plugin-api';
+import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
+import { country2flagIcon, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { attachSatInfoBoxHost, HostEventBus } from '@keeptrack/plugin-api/internal';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import contentCopyPng from '@public/img/icons/content-copy.png';
-import Draggabilly from 'draggabilly';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { INFO_CIRCLE_CLASS, plainValueText } from './info-value';
+import type Draggabilly from 'draggabilly';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import { watchPhoneHelpIcons } from './phone-help-icons';
-import { isPlaceholderIntlDes } from './placeholder-intl-des';
 import { CONTAINER_ID, EL, SECTIONS } from './sat-info-box-html';
 import './sat-info-box.css';
 
@@ -38,6 +51,9 @@ const setInnerHtml = (id: string, value: string): void => {
     element.innerHTML = value;
   }
 };
+
+/** True for a row that is hidden with display none (it must not appear in the copy output). */
+const isHiddenInfoRow_ = (row: Element): boolean => row instanceof HTMLElement && row.offsetParent === null && row.style.display === 'none';
 
 /**
  * This class controls all the functionality of the satellite info box.
@@ -52,7 +68,7 @@ export const buildInfoBoxText = (box: HTMLElement | null, time: Date): string =>
   const lines = [`${name} (${time.toISOString()} UTC)`];
 
   box.querySelectorAll('.sat-info-row').forEach((row) => {
-    if (row instanceof HTMLElement && row.offsetParent === null && row.style.display === 'none') {
+    if (isHiddenInfoRow_(row)) {
       return;
     }
     const key = plainValueText(row.querySelector('.sat-info-key'));
@@ -93,13 +109,34 @@ export const buildSecondaryText = (obj: BaseObject | null | undefined, heading: 
 };
 
 export class SatInfoBox extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = [
+    'sat-info-header',
+    'sat-info-title',
+    'sat-info-title-name',
+    'sat-infobox-fi',
+    'sat-infobox',
+    'sat-identifier-data',
+    'sat-identifier-data-collapse',
+    'sat-intl-des',
+    'sat-objnum',
+    'sat-alt-name',
+  ];
+
   readonly id = 'SatInfoBox';
-  dependencies_: string[] = [SelectSatManager.name];
+  dependencies_: string[] = [];
 
   /** Maximum number of 500 ms retries while waiting for the info box HTML to be ready. */
   private static readonly MAX_HTML_READY_RETRIES_ = 20;
 
   static readonly containerId_ = 'sat-infobox';
+  /** Info box height from the last ResizeObserver callback (layout is clean there); null until the observer has reported. */
+  private static observedBoxHeight_: number | null = null;
+  private static boxResizeObserver_: ResizeObserver | null = null;
+
+  protected override onDestroy(): void {
+    SatInfoBox.boxResizeObserver_?.disconnect();
+    SatInfoBox.boxResizeObserver_ = null;
+  }
   private readonly infoBoxElements_: {
     html: string | null;
     order: number;
@@ -117,8 +154,22 @@ export class SatInfoBox extends KeepTrackPlugin {
     ];
   }
 
+  /** DOM ids of the title row and the name element, for plugins that add rows beside them (read through `getPlugin('SatInfoBox')`). */
+  getTitleElementIds(): { readonly title: string; readonly name: string } {
+    return { title: EL.TITLE, name: EL.NAME };
+  }
+
   addHtml(): void {
     super.addHtml();
+
+    // App and facade code reach this box through the host slot, never through the class.
+    this.scope_.track(
+      attachSatInfoBoxHost({
+        addSection: (section) => this.addElement(section),
+        wireCollapsibleSection: (section) => this.addListenerToCollapseElement(section),
+        repositionForSearchResults: () => this.initPosition(getEl(SatInfoBox.containerId_, true), false),
+      })
+    );
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
   }
@@ -126,7 +177,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, (watchlistList: { id: number; inView: boolean }[]) => {
-      const isOnList = watchlistList.some(({ id }) => id === PluginRegistry.getPlugin(SelectSatManager)!.selectedSat);
+      const isOnList = watchlistList.some(({ id }) => id === FocusTarget.getInstance().primaryId);
       const toggleEl = getEl('sat-watchlist-toggle', true) as HTMLImageElement | null;
 
       if (toggleEl) {
@@ -140,6 +191,12 @@ export class SatInfoBox extends KeepTrackPlugin {
       }
     });
 
+    // Deselecting an object resets the search box offset and hides the box.
+    EventBus.getInstance().on(EventBusEvent.selectionCleared, () => {
+      SatInfoBox.setSearchBoxBottom('0px');
+      this.hide();
+    });
+
     EventBus.getInstance().on(EventBusEvent.selectSatData, (obj?: BaseObject) => {
       if (!SatInfoBox.isCurrentSelection(obj)) {
         return;
@@ -151,9 +208,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   static isCurrentSelection(obj?: BaseObject): boolean {
-    const selection = PluginRegistry.getPlugin(SelectSatManager);
-
-    return obj ? selection?.selectedSat === obj.id && selection.primarySatObj === obj : selection?.selectedSat === -1 && selection.primarySatObj.id === -1;
+    return isCurrentSelection(obj);
   }
 
   addElement(element: { html: string | null; order: number }): void {
@@ -167,7 +222,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   withClickSound<T extends unknown[]>(handler: (...args: T) => unknown): (...args: T) => unknown {
     return (...args: T) => {
       // This code will run before the handler
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
 
       return handler.apply(this, args);
     };
@@ -318,51 +373,61 @@ export class SatInfoBox extends KeepTrackPlugin {
 
   private initDraggabilly() {
     if (!settingsManager.isMobileModeEnabled) {
-      const draggie = new Draggabilly(getEl(SatInfoBox.containerId_)!, {
-        containment: KeepTrack.getInstance().containerRoot,
-      });
-
-      this.draggie_ = draggie;
-
-      draggie.on('dragStart', () => {
-        const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
-
-        // Only write what changes: a repeat drag finds the floating geometry already in place.
-        if (satInfoBoxElement.style.height !== 'fit-content') {
-          satInfoBoxElement.style.height = 'fit-content';
-        }
-        if (satInfoBoxElement.style.maxHeight !== '80%') {
-          satInfoBoxElement.style.maxHeight = '80%';
-        }
-        SatInfoBox.setSearchBoxBottom('0px');
-        satInfoBoxElement.classList.remove('satinfo-fixed');
-
-        const searchResults = getEl('search-results')!;
-
-        if (searchResults.style.maxHeight !== '85%') {
-          searchResults.style.maxHeight = '85%';
-        }
-
-        // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
-        // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
-        const containerRoot = KeepTrack.getInstance().containerRoot;
-        const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
-
-        SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
-        SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
-      });
-
-      draggie.on('pointerDown', () => {
-        getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
-      });
+      withDraggabilly((Ctor) =>
+        this.attachDraggie_(
+          new Ctor(getEl(SatInfoBox.containerId_)!, {
+            containment: getContainerRoot(),
+          })
+        )
+      );
     }
 
+    this.initDraggieEvents_();
+  }
+
+  private attachDraggie_(draggie: Draggabilly) {
+    this.draggie_ = draggie;
+    draggie.on('dragStart', () => {
+      const satInfoBoxElement = getEl(SatInfoBox.containerId_)!;
+
+      // Only write what changes: a repeat drag finds the floating geometry already in place.
+      if (satInfoBoxElement.style.height !== 'fit-content') {
+        satInfoBoxElement.style.height = 'fit-content';
+      }
+      if (satInfoBoxElement.style.maxHeight !== '80%') {
+        satInfoBoxElement.style.maxHeight = '80%';
+      }
+      SatInfoBox.setSearchBoxBottom('0px');
+      satInfoBoxElement.classList.remove('satinfo-fixed');
+
+      const searchResults = getEl('search-results')!;
+
+      if (searchResults.style.maxHeight !== '85%') {
+        searchResults.style.maxHeight = '85%';
+      }
+
+      // Draggabilly measured position and containment before this handler grew the box (45% to 80% max
+      // height) and undocked it, so pin the final floating geometry now, then re-clamp and re-measure.
+      const containerRoot = getContainerRoot();
+      const topInset = SatInfoBox.getTopInsetPx_(containerRoot);
+
+      SatInfoBox.freezeFloatingGeometry_(draggie, satInfoBoxElement, containerRoot, topInset);
+      SatInfoBox.clampAfterResize_(draggie, satInfoBoxElement, containerRoot, topInset);
+    });
+
+    draggie.on('pointerDown', () => {
+      getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    });
+  }
+
+  private initDraggieEvents_() {
     // If right click kill and reinit
     const satInfobox = getEl(SatInfoBox.containerId_)!;
 
     // Capture phase, so it runs before Draggabilly's own pointerdown handler: a fresh press means any
     // recorded press is stale.
-    satInfobox.addEventListener(
+    this.scope_.listen(
+      satInfobox,
       'pointerdown',
       () => {
         if (this.draggie_) {
@@ -372,8 +437,8 @@ export class SatInfoBox extends KeepTrackPlugin {
       true
     );
 
-    satInfobox.addEventListener('mousedown', (e: MouseEvent) => {
-      if (e.button === 2) {
+    this.scope_.listen(satInfobox, 'mousedown', (e) => {
+      if ((e as MouseEvent).button === 2) {
         this.initPosition(satInfobox);
         getEl('search-results')!.style.maxHeight = '';
         getEl(SatInfoBox.containerId_)!.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
@@ -386,12 +451,13 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     // Now that is is loaded, reset the sizing and location
     this.initPosition(getEl(SatInfoBox.containerId_), false);
+    SatInfoBox.observeBoxHeight_();
 
     this.addListenerToCollapseElement(getEl(`${SECTIONS.IDENTIFIERS}`));
     this.addCopyListeners_();
     getEl(EL.COPY_VALUES, true)?.addEventListener('click', () => this.copyAllValues_());
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
   }
 
   /** Wires the click-to-copy behavior on the NORAD and COSPAR identifier values. */
@@ -411,8 +477,8 @@ export class SatInfoBox extends KeepTrackPlugin {
    */
   /** Copies every visible key/value row of the info box, with the object name and UTC time, as plain text. A secondary object, when chosen, is appended as its own block. */
   private copyAllValues_(): void {
-    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), ServiceLocator.getTimeManager().simulationTimeObj);
-    const secondary = PluginRegistry.getPlugin(SelectSatManager)?.secondarySatObj;
+    let text = buildInfoBoxText(getEl(SatInfoBox.containerId_, true), keepTrackApi.getTimeManager().simulationTimeObj);
+    const secondary = SatSelection.getInstance().secondarySatObj;
 
     if (secondary) {
       text += `\n\n${buildSecondaryText(secondary, t7e('satInfoBox.export.secondary' as Parameters<typeof t7e>[0]))}`;
@@ -420,7 +486,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     navigator.clipboard
       .writeText(text)
-      .then(() => ServiceLocator.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
+      .then(() => keepTrackApi.getUiManager().toast(t7e('satInfoBox.export.copied' as Parameters<typeof t7e>[0]), ToastMsgType.normal))
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
       });
@@ -445,7 +511,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       .then(() => {
         const message = t7e('satInfoBox.copy.copied' as Parameters<typeof t7e>[0]);
 
-        ServiceLocator.getUiManager().toast(message, ToastMsgType.normal);
+        keepTrackApi.getUiManager().toast(message, ToastMsgType.normal);
       })
       .catch(() => {
         // Clipboard write was rejected (e.g. permissions); nothing to clean up
@@ -453,14 +519,12 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   private createContainer(): void {
-    const plugin = PluginRegistry.getPlugin(SatInfoBox)!;
-
-    plugin.addElement({ html: this.createHeader(), order: 0 });
-    plugin.addElement({ html: this.createIdentifiersSection(), order: 2 });
+    this.addElement({ html: this.createHeader(), order: 0 });
+    this.addElement({ html: this.createIdentifiersSection(), order: 2 });
     // Make sure we have all the dynamic html elements before getting the order
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
 
-    const elements = plugin.getElements();
+    const elements = this.getElements();
 
     getEl('canvas-holder')?.insertAdjacentHTML(
       'beforeend',
@@ -475,7 +539,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       `
     );
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxFinal);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxFinal);
 
     // Create a Sat Info Box Initializing Script
     this.initDraggabilly();
@@ -485,7 +549,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     const box = getEl(CONTAINER_ID, true);
 
     if (box) {
-      watchPhoneHelpIcons(box);
+      this.scope_.track(watchPhoneHelpIcons(box));
     }
   }
 
@@ -564,37 +628,47 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
   }
 
+  /** Blanks one info value in place, keeping form controls, nested identity fields and info circle glyphs. */
+  private static blankInfoValue_(element: Element): void {
+    // Rows holding a form control (Doppler Ref Preset select, Ref Frequency input + unit) are settings, not
+    // per-object values: blanking them emptied the select's option labels and the " MHz" unit (#350).
+    if (element.querySelector('select, input, textarea')) {
+      return;
+    }
+    // Preserve nested identity fields (for example launch site/pad IDs).
+    const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let node = textNodes.nextNode();
+
+    while (node) {
+      // The "i" glyph of an info circle must survive a deselect, or every circle renders empty after the next selection (#277)
+      if (!node.parentElement?.closest(`.${INFO_CIRCLE_CLASS}`)) {
+        node.textContent = '';
+      }
+      node = textNodes.nextNode();
+    }
+    element.removeAttribute('kt-tooltip');
+  }
+
+  /** Resets the box to its empty state when the selection is cleared. */
+  private clearSelectionDisplay_(): void {
+    this.hide();
+    const container = getEl(SatInfoBox.containerId_, true);
+
+    container?.querySelectorAll('.sat-info-value').forEach((element) => {
+      SatInfoBox.blankInfoValue_(element);
+    });
+    setInnerHtml(EL.NAME, '');
+    setInnerHtml(EL.ALT_NAME, '');
+    setInnerHtml(EL.ALT_ID, '');
+    getEl(EL.FLAG, true)?.setAttribute('class', '');
+  }
+
   private renderSelection_(obj: BaseObject | undefined, revision: number, retries = 0): void {
     if (revision !== this.selectionRevision_ || !SatInfoBox.isCurrentSelection(obj)) {
       return;
     }
     if (!obj) {
-      this.hide();
-      const container = getEl(SatInfoBox.containerId_, true);
-
-      container?.querySelectorAll('.sat-info-value').forEach((element) => {
-        // Rows holding a form control (Doppler Ref Preset select, Ref Frequency input + unit) are settings, not
-        // per-object values: blanking them emptied the select's option labels and the " MHz" unit (#350).
-        if (element.querySelector('select, input, textarea')) {
-          return;
-        }
-        // Preserve nested identity fields (for example launch site/pad IDs).
-        const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        let node = textNodes.nextNode();
-
-        while (node) {
-          // The "i" glyph of an info circle must survive a deselect, or every circle renders empty after the next selection (#277)
-          if (!node.parentElement?.closest(`.${INFO_CIRCLE_CLASS}`)) {
-            node.textContent = '';
-          }
-          node = textNodes.nextNode();
-        }
-        element.removeAttribute('kt-tooltip');
-      });
-      setInnerHtml(EL.NAME, '');
-      setInnerHtml(EL.ALT_NAME, '');
-      setInnerHtml(EL.ALT_ID, '');
-      getEl(EL.FLAG, true)?.setAttribute('class', '');
+      this.clearSelectionDisplay_();
 
       return;
     }
@@ -626,26 +700,40 @@ export class SatInfoBox extends KeepTrackPlugin {
       return;
     }
 
-    const isShowAltName = settingsManager.plugins.SatInfoBoxObject?.isShowAltName !== false;
-    const isHasAltName: boolean = isShowAltName && !!((obj as Satellite)?.altName && (obj as Satellite).altName !== '');
-    const isHasAltId: boolean = !!((obj as Satellite)?.altId && (obj as Satellite).altId !== '');
-
     // Catalog strings can come from an external catalog (?tle=, OEM files): escape before they reach innerHTML.
     setInnerHtml(EL.NAME, escapeHtml(obj.name ?? ''));
 
+    SatInfoBox.restoreSatOnlyRows_(obj);
+    SatInfoBox.updateFlag_(obj);
+    SatInfoBox.updateAltFields_(obj);
+
+    /*
+     * TODO:
+     * getEl('edit-satinfo-link').innerHTML = "<a class='iframe' href='editor.htm?scc=" + sat.sccNum + "&popup=true'>Edit Satellite Info</a>";
+     */
+
+    const notAvailable = t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0]);
+
+    SatInfoBox.resetConfidenceForNonSatellite_(obj, notAvailable);
+    this.updateIdentifierRows_(obj, notAvailable);
+  }
+
+  private static restoreSatOnlyRows_(obj: BaseObject): void {
     if (obj instanceof Satellite || obj instanceof OemSatellite) {
       /*
        * Restore only the rows the mission plugin hid for a non-satellite. Rows that decide their own
        * visibility per selection (apparent magnitude, sun) are skipped: forcing them to flex here and
        * letting their owner hide them again later changed the box height twice on every selection.
        */
-      KeepTrack.getInstance()
-        .containerRoot.querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
+      getContainerRoot()
+        .querySelectorAll<HTMLElement>('.sat-only-info:not([data-kt-self-managed])')
         .forEach((el) => {
           showEl(el, 'flex');
         });
     }
+  }
 
+  private static updateFlag_(obj: BaseObject): void {
     const flagEl = getEl(EL.FLAG, true);
 
     if (flagEl) {
@@ -658,17 +746,18 @@ export class SatInfoBox extends KeepTrackPlugin {
         flagEl.classList.value = flagClasses;
       }
     }
+  }
+
+  private static updateAltFields_(obj: BaseObject): void {
+    const isShowAltName = settingsManager.plugins.SatInfoBoxObject?.isShowAltName !== false;
+    const isHasAltName: boolean = isShowAltName && !!((obj as Satellite)?.altName && (obj as Satellite).altName !== '');
+    const isHasAltId: boolean = !!((obj as Satellite)?.altId && (obj as Satellite).altId !== '');
 
     SatInfoBox.updateAltField_(EL.ALT_NAME, isHasAltName, (obj as Satellite).altName);
     SatInfoBox.updateAltField_(EL.ALT_ID, isHasAltId, (obj as Satellite).altId);
+  }
 
-    /*
-     * TODO:
-     * getEl('edit-satinfo-link').innerHTML = "<a class='iframe' href='editor.htm?scc=" + sat.sccNum + "&popup=true'>Edit Satellite Info</a>";
-     */
-
-    const notAvailable = t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0]);
-
+  private static resetConfidenceForNonSatellite_(obj: BaseObject, notAvailable: string): void {
     if (!(obj instanceof Satellite)) {
       setInnerHtml(EL.CONFIDENCE, notAvailable);
       const confidence = getEl(EL.CONFIDENCE, true);
@@ -677,58 +766,49 @@ export class SatInfoBox extends KeepTrackPlugin {
         confidence.style.color = '';
       }
     }
+  }
 
+  private updateIdentifierRows_(obj: BaseObject, notAvailable: string): void {
     if (obj.isMissile()) {
       setInnerHtml(EL.INTL_DES, notAvailable);
       setInnerHtml(EL.OBJNUM, notAvailable);
       setInnerHtml(EL.SOURCE, notAvailable);
     } else if (obj instanceof OemSatellite) {
-      const oemSat = obj as OemSatellite;
-
-      setInnerHtml(EL.INTL_DES, oemSat.intlDes ? escapeHtml(oemSat.intlDes) : notAvailable);
-      setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
-      setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
+      SatInfoBox.updateOemIdentifierRows_(obj, notAvailable);
     } else {
-      const sat = obj as Satellite;
-
-      setInnerHtml(EL.INTL_DES, !sat.intlDes || sat.intlDes === 'none' || isPlaceholderIntlDes(sat) ? notAvailable : escapeHtml(sat.intlDes));
-      // Synthetic JSC objects have no NORAD number or COSPAR ID; real ones served
-      // from a newer Vimpel elset keep theirs.
-      if (isSyntheticVimpel(sat)) {
-        const notAvailableJsc = t7e('satInfoBox.notAvailableJscVimpel' as Parameters<typeof t7e>[0]);
-
-        setInnerHtml(EL.OBJNUM, notAvailableJsc);
-        setInnerHtml(EL.INTL_DES, notAvailableJsc);
-      } else {
-        setInnerHtml(EL.OBJNUM, escapeHtml(sat.sccNum ?? ''));
-        // satObjNumDom.setAttribute('data-tooltip', `${FormatTle.convert6DigitToA5(sat.sccNum)}`);
-      }
-
-      setInnerHtml(EL.SOURCE, escapeHtml(SatInfoBox.formatSourceName(sat.source ?? CatalogSource.CELESTRAK)));
-
-      this.updateConfidenceDom_(sat);
+      this.updateCatalogIdentifierRows_(obj as Satellite, notAvailable);
     }
   }
 
-  private static readonly SOURCE_DISPLAY_NAMES_: Record<string, string> = {
-    [CatalogSource.USSF]: 'USSF',
-    [CatalogSource.CELESTRAK]: 'CelesTrak',
-    [CatalogSource.CELESTRAK_SUP]: 'CelesTrak Supplemental',
-    [CatalogSource.UNIV_OF_MICH]: 'University of Michigan',
-    [CatalogSource.CALPOLY]: 'Cal Poly',
-    [CatalogSource.NUSPACE]: 'NuSpace',
-    [CatalogSource.VIMPEL]: 'Vimpel',
-    [CatalogSource.SATNOGS]: 'SatNOGS',
-    [CatalogSource.TLE_TXT]: 'TLE.txt',
-    [CatalogSource.EXTRA_JSON]: 'extra.json',
-  };
+  private static updateOemIdentifierRows_(obj: OemSatellite, notAvailable: string): void {
+    const oemSat = obj as OemSatellite;
 
-  static formatSourceName(source: string): string {
-    if (!source || source.trim().toLowerCase() === 'unknown') {
-      return t7e('satInfoBox.Source.notRecorded' as Parameters<typeof t7e>[0]);
+    setInnerHtml(EL.INTL_DES, oemSat.intlDes ? escapeHtml(oemSat.intlDes) : notAvailable);
+    setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
+    setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
+  }
+
+  private updateCatalogIdentifierRows_(sat: Satellite, notAvailable: string): void {
+    setInnerHtml(EL.INTL_DES, !sat.intlDes || sat.intlDes === 'none' || isPlaceholderIntlDes(sat) ? notAvailable : escapeHtml(sat.intlDes));
+    // Synthetic JSC objects have no NORAD number or COSPAR ID; real ones served
+    // from a newer Vimpel elset keep theirs.
+    if (isSyntheticVimpel(sat)) {
+      const notAvailableJsc = t7e('satInfoBox.notAvailableJscVimpel' as Parameters<typeof t7e>[0]);
+
+      setInnerHtml(EL.OBJNUM, notAvailableJsc);
+      setInnerHtml(EL.INTL_DES, notAvailableJsc);
+    } else {
+      setInnerHtml(EL.OBJNUM, escapeHtml(sat.sccNum ?? ''));
+      // satObjNumDom.setAttribute('data-tooltip', `${FormatTle.convert6DigitToA5(sat.sccNum)}`);
     }
 
-    return SatInfoBox.SOURCE_DISPLAY_NAMES_[source] ?? source;
+    setInnerHtml(EL.SOURCE, escapeHtml(SatInfoBox.formatSourceName(sat.source ?? CatalogSource.CELESTRAK)));
+
+    this.updateConfidenceDom_(sat);
+  }
+
+  static formatSourceName(source: string): string {
+    return formatCatalogSourceName(source);
   }
 
   private updateConfidenceDom_(sat: Satellite) {
@@ -764,6 +844,44 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
   }
 
+  /** Tracks the info box height without reading layout during selection; each size change re-syncs the search box offset. */
+  private static observeBoxHeight_(): void {
+    const box = getEl(SatInfoBox.containerId_, true);
+
+    if (!box || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    SatInfoBox.boxResizeObserver_?.disconnect();
+    SatInfoBox.boxResizeObserver_ = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+
+      // contentRect excludes padding and border (phone bottom border), so the fallback reads the full border box.
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+
+      SatInfoBox.observedBoxHeight_ = height;
+      if (height <= 0) {
+        // The box is hidden (e.g. after deselection): keep the reset offset instead of re-syncing over it with the bottom menu top.
+        SatInfoBox.setSearchBoxBottom('0px');
+
+        return;
+      }
+      SatInfoBox.syncSearchBoxBottom_();
+    });
+    SatInfoBox.boxResizeObserver_.observe(box);
+  }
+
+  /** Keeps the search box clear of the info box (and the bottom menu) by moving its bottom edge. */
+  private static syncSearchBoxBottom_(): void {
+    const satInfoBoxDom = getEl(SatInfoBox.containerId_);
+    // Get the height of the DOM
+    // Selection shows the box first, so a rect read here forced a layout. The observer reports the new height after layout.
+    const isOpen = keepTrackApi.getUiManager().searchManager.isResultsOpen;
+    const searchBoxHeight = (isOpen ? (SatInfoBox.observedBoxHeight_ ?? satInfoBoxDom?.getBoundingClientRect().height) : 0) ?? 0;
+    const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
+
+    SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);
+  }
+
   private selectSat_(satInfoBox: SatInfoBox, obj?: BaseObject, retries = 0): void {
     if (!obj) {
       return;
@@ -787,12 +905,7 @@ export class SatInfoBox extends KeepTrackPlugin {
 
     satInfoBox.show();
 
-    const satInfoBoxDom = getEl(SatInfoBox.containerId_);
-    // Get the height of the DOM
-    const searchBoxHeight = (ServiceLocator.getUiManager().searchManager.isResultsOpen ? satInfoBoxDom?.getBoundingClientRect().height : 0) ?? 0;
-    const bottomMenuTop = parseFloat(document.documentElement.style.getPropertyValue('--bottom-menu-top')) || 0;
-
-    SatInfoBox.setSearchBoxBottom(`${searchBoxHeight + bottomMenuTop}px`);
+    SatInfoBox.syncSearchBoxBottom_();
 
     if (obj.isSatellite()) {
       this.setSatInfoBoxSatellite_();
@@ -872,13 +985,13 @@ export class SatInfoBox extends KeepTrackPlugin {
   }
 
   show(): void {
-    if (PluginRegistry.getPlugin(SelectSatManager)!.primarySatObj.id === -1) {
+    if (FocusTarget.getInstance().primaryId === NO_FOCUS_ID) {
       return;
     }
     showEl(SatInfoBox.containerId_);
     document.body?.classList.add('kt-satinfo-open');
     this.isVisible_ = true;
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxShown);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxShown);
   }
 
   toggle(): void {
@@ -887,5 +1000,12 @@ export class SatInfoBox extends KeepTrackPlugin {
     } else {
       this.show();
     }
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    SatInfoBox: SatInfoBox;
   }
 }

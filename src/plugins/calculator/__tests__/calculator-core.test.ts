@@ -1,4 +1,4 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import {
   ConversionContext,
   CoordFrame,
@@ -8,7 +8,7 @@ import {
   j2000ToFrameValues,
   validateFrameInput,
 } from '@app/plugins/calculator/calculator-core';
-import { Degrees, EpochUTC, Kilometers, RaeVec3, rae2eci, TEME, Vector3D } from '@ootk/src/main';
+import { Degrees, EpochUTC, Kilometers, RaeVec3, rae2eci, TEME, Vector3D } from 'ootk';
 
 /** A fixed, sensor-free context. RAE paths are exercised separately. */
 const ctx = (): ConversionContext => {

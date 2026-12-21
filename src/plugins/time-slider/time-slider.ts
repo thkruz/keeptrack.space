@@ -1,24 +1,15 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { userActionGate } from '@app/engine/core/user-action-gate';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-import { Satellite, Sun } from '@ootk/src/main';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { ScenarioData, ScenarioManagementPlugin } from '../scenario-management/scenario-management';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { TopMenu } from '../top-menu/top-menu';
-import { bandsToGradient, type EclipseSample, eclipseBands, trustBands } from './slider-bands-core';
+import { EventBus, EventBusEvent, getEl, html, jumpToTime, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
+import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
+import { Satellite, Sun } from 'ootk';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['time-slider-container', 'time-slider-container-slider', 'time-slider-bands'];
+
   readonly id = 'TimeSlider';
-  dependencies_ = [ScenarioManagementPlugin.name, TopMenu.name];
+  dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
+  optionalDependencies_ = [];
   sliderTimeValue: number = 0;
   scenario: ScenarioData | null;
 
@@ -30,6 +21,8 @@ export class TimeSlider extends KeepTrackPlugin {
   static readonly BAND_MAX_SAMPLES = 20000;
   /** Sun.eci is evaluated on this grid and linearly interpolated between nodes. */
   private static readonly SUN_NODE_MS_ = 30 * 60e3;
+  /** Class on the root element while the slider bar exists; the CSS reserves the bar height under it. */
+  static readonly ROOT_CLASS = 'kt-has-time-slider';
   static readonly BAND_LAYER_ID = 'time-slider-bands';
 
   private bandTimer_: ReturnType<typeof setTimeout> | null = null;
@@ -39,7 +32,7 @@ export class TimeSlider extends KeepTrackPlugin {
   addHtml() {
     super.addHtml();
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
-      const navWrapperElement = getEl(TopMenu.NAV_WRAPPER_ID);
+      const navWrapperElement = getEl(TOP_NAV_WRAPPER_ID);
 
       if (navWrapperElement) {
         navWrapperElement.parentElement!.insertAdjacentHTML(
@@ -53,18 +46,19 @@ export class TimeSlider extends KeepTrackPlugin {
                 <div id="${TimeSlider.BAND_LAYER_ID}" class="time-slider-bands" aria-hidden="true"></div>
                 <span
                   tabindex="0" class="ui-slider-handle ui-corner-all ui-state-default"
-                  style="left: ${(this.getSliderValue(ServiceLocator.getTimeManager().simulationTimeObj)).toString()}%;">
+                  style="left: ${(this.getSliderValue(keepTrackApi.getTimeManager().simulationTimeObj)).toString()}%;">
                 </span>
               </div>
             </div>
           `
         );
+        document.documentElement.classList.add(TimeSlider.ROOT_CLASS);
       }
     });
   }
 
   getSliderValue(date: Date): number {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     // When scenario has no bounds
     if (!this.scenario?.startTime && !this.scenario?.endTime) {
       const hours = date.getUTCHours();
@@ -89,27 +83,13 @@ export class TimeSlider extends KeepTrackPlugin {
   addJs() {
     super.addJs();
 
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
-      this.attachSliderEvents('time-slider-container-slider', (value: number) => {
-        this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
-        if (!this.scenario?.startTime && !this.scenario?.endTime) {
-          this.sliderWithoutBounds(value);
-        } else {
-          this.sliderWithBounds(value);
-        }
-      });
+      this.attachSliderEvents('time-slider-container-slider', (value: number) => this.onSliderValue_(value));
     });
 
-    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => {
-      this.updateSliderPosition();
-      // While playing, the bands only need rebuilding when the window itself moves
-      // (UTC day rollover); otherwise the key matches and nothing is queued.
-      if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
-        this.scheduleBandRebuild();
-      }
-    });
+    EventBus.getInstance().on(EventBusEvent.selectedDateChange, () => this.onSelectedDateChange_());
 
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
       this.updateSliderPosition();
@@ -117,7 +97,7 @@ export class TimeSlider extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.scenarioBoundsChanged, () => {
-      this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+      this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
       this.updateSliderPosition();
       this.scheduleBandRebuild();
     });
@@ -125,6 +105,24 @@ export class TimeSlider extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.selectSatData, () => {
       this.scheduleBandRebuild();
     });
+  }
+
+  private onSliderValue_(value: number): void {
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
+    if (!this.scenario?.startTime && !this.scenario?.endTime) {
+      this.sliderWithoutBounds(value);
+    } else {
+      this.sliderWithBounds(value);
+    }
+  }
+
+  private onSelectedDateChange_(): void {
+    this.updateSliderPosition();
+    // While playing, the bands only need rebuilding when the window itself moves
+    // (UTC day rollover); otherwise the key matches and nothing is queued.
+    if (this.lastBandKey_ !== '' && this.bandKey_() !== this.lastBandKey_) {
+      this.scheduleBandRebuild();
+    }
   }
 
   /**
@@ -144,7 +142,7 @@ export class TimeSlider extends KeepTrackPlugin {
 
   /** The slider's time window: scenario bounds, or the UTC day the slider maps (00:00..23:59). */
   getSliderWindow(date: Date): { startMs: number; endMs: number } {
-    this.scenario = PluginRegistry.getPlugin(ScenarioManagementPlugin)?.scenario ?? null;
+    this.scenario = this.requirePlugin_('ScenarioManagementPlugin').scenario ?? null;
     if (this.scenario?.startTime && this.scenario?.endTime) {
       return { startMs: (this.scenario.startTime as Date).getTime(), endMs: (this.scenario.endTime as Date).getTime() };
     }
@@ -155,7 +153,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private selectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.primarySatObj;
+    const obj = SatSelection.getInstance().primarySatObj;
 
     return obj instanceof Satellite && obj.id >= 0 ? obj : null;
   }
@@ -166,7 +164,7 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!sat) {
       return '';
     }
-    const { startMs, endMs } = this.getSliderWindow(ServiceLocator.getTimeManager().simulationTimeObj);
+    const { startMs, endMs } = this.getSliderWindow(keepTrackApi.getTimeManager().simulationTimeObj);
 
     return `${sat.id}|${sat.tle1}|${startMs}|${endMs}`;
   }
@@ -192,7 +190,7 @@ export class TimeSlider extends KeepTrackPlugin {
     }
     this.lastBandKey_ = key;
 
-    const simTime = ServiceLocator.getTimeManager().simulationTimeObj;
+    const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const { startMs, endMs } = this.getSliderWindow(simTime);
     const samples = TimeSlider.sampleEclipse(sat, startMs, endMs);
     const epochMs = simTime.getTime() - sat.ageOfElset(simTime, 'days') * 86400e3;
@@ -274,7 +272,7 @@ export class TimeSlider extends KeepTrackPlugin {
   }
 
   private sliderWithoutBounds(value: number) {
-    const timeManager = ServiceLocator.getTimeManager();
+    const timeManager = keepTrackApi.getTimeManager();
     const currentDate = timeManager.simulationTimeObj;
 
     // Calculate new hours and minutes based on slider value
@@ -290,15 +288,11 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
+    // jumpToTime moves the clock and raises updateDateTime itself
+    jumpToTime(newDate.getTime());
   }
 
   private sliderWithBounds(value: number) {
-    const timeManager = ServiceLocator.getTimeManager();
-
     const minPosition = this.scenario!.startTime as Date;
     const maxPosition = this.scenario!.endTime as Date;
     const differenceInMs = maxPosition.getTime() - minPosition.getTime();
@@ -309,10 +303,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
+    // jumpToTime moves the clock and raises updateDateTime itself
+    jumpToTime(newDate.getTime());
   }
 
   updateSliderPosition() {
@@ -320,7 +312,7 @@ export class TimeSlider extends KeepTrackPlugin {
     const handle = slider?.querySelector('.ui-slider-handle') as HTMLElement | null;
 
     if (slider && handle) {
-      const sliderValue = this.getSliderValue(ServiceLocator.getTimeManager().simulationTimeObj);
+      const sliderValue = this.getSliderValue(keepTrackApi.getTimeManager().simulationTimeObj);
 
       handle.style.left = `${sliderValue}%`;
     }
@@ -386,5 +378,12 @@ export class TimeSlider extends KeepTrackPlugin {
         { passive: false }
       );
     }
+  }
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    TimeSlider: TimeSlider;
   }
 }

@@ -1,15 +1,25 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { CameraType } from '@app/engine/camera/camera-type';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IHelpConfig, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
+import {
+  CameraType,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  setCameraAutoRotate,
+  settingsManager,
+  t7e,
+  updateCameraSettings,
+  updateDisplaySettings,
+  updateObjectColors,
+  updateSetting,
+} from '@keeptrack/plugin-api';
+import { reinitEarth, reinitSkybox } from '@keeptrack/plugin-api/internal';
 import videoSettingsPng from '@public/img/icons/video-settings.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import './video-director.css';
 import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS, SPEED_CONFIGS, speedDefault } from './video-director-core';
 
@@ -34,6 +44,7 @@ import { DIRECTION_TOGGLES, getOppositeToDisable, parseSpeed, ROTATE_TOGGLE_IDS,
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/core/interfaces' {
   interface UserSettings {
     isBlackEarth: boolean;
@@ -154,7 +165,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
         shift: true,
         description: t7e('keyboard.toggleMenu' as Parameters<typeof t7e>[0], { name: this.bottomIconLabel }),
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -193,17 +204,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
     // Mutually-exclusive opposite direction: turning one on turns its opposite off.
     if (isCheckbox) {
-      const oppositeId = getOppositeToDisable(elementId, target!.checked);
-
-      if (oppositeId) {
-        const opposite = getEl(oppositeId) as HTMLInputElement | null;
-
-        if (opposite) {
-          opposite.checked = false;
-        }
-      }
-
-      ServiceLocator.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+      this.onCheckboxChanged_(target!, elementId);
     }
 
     this.applySpeeds_();
@@ -211,6 +212,21 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
     this.applySelectedDot_(elementId === 'video-director-selectedColor');
     this.applySceneToggle_(elementId);
   };
+
+  /** Turning a direction toggle on turns its opposite off, then plays the toggle sound. */
+  private onCheckboxChanged_(target: HTMLInputElement, elementId: string): void {
+    const oppositeId = getOppositeToDisable(elementId, target.checked);
+
+    if (oppositeId) {
+      const opposite = getEl(oppositeId) as HTMLInputElement | null;
+
+      if (opposite) {
+        opposite.checked = false;
+      }
+    }
+
+    keepTrackApi.getSoundManager()?.play(target!.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+  }
 
   /** Parse, clamp and store the three speed fields (NaN-safe). */
   private applySpeeds_(): void {
@@ -225,7 +241,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
       // Reflect the clamped/sanitized value so the user never sees a stale or invalid entry.
       input.value = value.toString();
-      settingsManager[cfg.flag] = value;
+      updateSetting(cfg.flag, value);
     });
   }
 
@@ -235,7 +251,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       const checkbox = getEl(toggle.id) as HTMLInputElement | null;
 
       if (checkbox) {
-        settingsManager[toggle.flag] = checkbox.checked;
+        updateSetting(toggle.flag, checkbox.checked);
       }
     });
   }
@@ -251,39 +267,41 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
 
     if (isHide) {
       if (settingsManager.selectedColor[3] !== 0) {
-        settingsManager.selectedColorFallback = settingsManager.selectedColor;
-        settingsManager.selectedColor = [0, 0, 0, 0];
+        updateObjectColors({ selectedColorFallback: settingsManager.selectedColor });
+        updateObjectColors({ selectedColor: [0, 0, 0, 0] });
       }
     } else if (isToggleChanged) {
-      settingsManager.selectedColor = settingsManager.selectedColorFallback;
+      updateObjectColors({ selectedColor: settingsManager.selectedColorFallback });
     }
   }
 
   /** Apply Black Earth / Milky Way scene toggles, re-initializing only the affected renderer. */
   private applySceneToggle_(elementId: string): void {
-    const scene = ServiceLocator.getScene();
-
     if (elementId === 'video-director-blackEarth') {
-      settingsManager.isBlackEarth = (getEl('video-director-blackEarth') as HTMLInputElement).checked;
-      scene?.earth?.init?.();
+      updateDisplaySettings({ isBlackEarth: (getEl('video-director-blackEarth') as HTMLInputElement).checked });
+      reinitEarth();
     }
 
+    this.applyMilkyWay_(elementId);
+  }
+
+  private applyMilkyWay_(elementId: string): void {
     if (elementId === 'video-director-milkyWay') {
-      settingsManager.isDrawMilkyWay = (getEl('video-director-milkyWay') as HTMLInputElement).checked;
-      scene?.skybox?.init?.(ServiceLocator.getRenderer()?.gl);
+      updateDisplaySettings({ isDrawMilkyWay: (getEl('video-director-milkyWay') as HTMLInputElement).checked });
+      reinitSkybox();
     }
   }
 
   /** Toggle auto-rotate on/off, seeding a direction if none is active, and update the button label. */
   private toggleAutoRotate_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
-    const camera = ServiceLocator.getMainCamera();
+    const camera = keepTrackApi.getMainCamera();
     const willStart = !camera.state.isAutoRotate;
 
     if (willStart && !this.hasRotateDirection_()) {
       // Default to rotate-left so "Start" always produces visible motion.
-      settingsManager.isAutoRotateL = true;
+      updateCameraSettings({ isAutoRotateL: true });
       const rotateL = getEl('video-director-rotateL') as HTMLInputElement | null;
 
       if (rotateL) {
@@ -291,7 +309,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       }
     }
 
-    camera.autoRotate(willStart);
+    setCameraAutoRotate(willStart);
     // Starting may replace a zero rotate speed with the camera's own; show the value in use.
     this.syncRotateSpeedField_();
     this.updateRotateButtonLabel_(willStart);
@@ -356,7 +374,7 @@ export class VideoDirectorPlugin extends KeepTrackPlugin {
       milkyWay.checked = settingsManager.isDrawMilkyWay;
     }
 
-    this.updateRotateButtonLabel_(ServiceLocator.getMainCamera().state.isAutoRotate);
+    this.updateRotateButtonLabel_(keepTrackApi.getMainCamera().state.isAutoRotate);
   }
 
   /** Test seam: drive the change handler with a synthetic event. */

@@ -19,7 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { PluginRegistry } from '../../core/plugin-registry';
 import { EventBus } from '../../events/event-bus';
 import { EventBusEvent } from '../../events/event-bus-events';
@@ -48,7 +48,7 @@ export interface EnforceLoginGatesOptions {
 }
 
 /** True when the plugin is gated, currently locked, and active (menu open or mode on). */
-const isActiveLockedPlugin_ = (plugin: KeepTrackPlugin): boolean => plugin.isLoginRequired && plugin.isMenuButtonActive && !plugin.isLoginGateValid_();
+const isActiveLockedPlugin_ = (plugin: KeepTrackPlugin): boolean => plugin.isLoginRequired && plugin.isMenuButtonActive && !plugin.isGateOpen();
 
 /**
  * Turn a plugin off through the same event a second click on its icon sends:
@@ -89,7 +89,7 @@ export const enforceLoginGates = (options: EnforceLoginGatesOptions = {}): KeepT
     for (const plugin of closed) {
       plugin.shakeBottomIcon();
     }
-    KeepTrackPlugin.loginGateOpenModal?.();
+    KeepTrackPlugin.requestSignIn();
   }
 
   return closed;

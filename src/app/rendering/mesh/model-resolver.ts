@@ -1,5 +1,6 @@
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { type Disposable, NOOP_DISPOSABLE, toDisposable } from '@app/engine/core/disposable';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
 
 export const SatelliteModels = {
@@ -214,6 +215,27 @@ export class ModelResolver {
   private static readonly packModelNames_ = new Set<string>();
   /** Pack ids already registered, so a double registration is a no-op. */
   private static readonly registeredPacks_ = new Set<string>();
+  /** Per-object model overrides by catalog id (see {@link setObjectModelOverride}). */
+  private static readonly objectOverrides_ = new Map<number, string>();
+
+  /**
+   * Draw one catalog object with a given model instead of the one its catalog data routes to
+   * (the Pro Santa Tracker turns a clicked satellite into Santa's sleigh). Pass null to remove
+   * the override. The mesh manager re-resolves every frame, so the change shows on the next one.
+   * The model name is a mesh file under `meshes/` (`<name>.obj` plus its `.mtl`).
+   */
+  static setObjectModelOverride(objectId: number, modelName: string | null): void {
+    if (modelName) {
+      ModelResolver.objectOverrides_.set(objectId, modelName);
+    } else {
+      ModelResolver.objectOverrides_.delete(objectId);
+    }
+  }
+
+  /** The model forced for this catalog id by {@link setObjectModelOverride}, or null. */
+  static getObjectModelOverride(objectId: number): string | null {
+    return ModelResolver.objectOverrides_.get(objectId) ?? null;
+  }
 
   /**
    * Adds a content pack's name-matched spacecraft to the resolver.
@@ -224,17 +246,64 @@ export class ModelResolver {
    * Registration is expected at boot (see registerMeshPacks()), but late registration is
    * harmless: the mesh manager re-resolves every frame, so an object already on screen picks
    * up its pack model on the next one.
+   *
+   * Returns a {@link Disposable} that removes the pack again (a no-op one when the id was already registered).
    */
-  static registerModelPack(packId: string, entries: NamedSpacecraftPattern[]): void {
+  static registerModelPack(packId: string, entries: NamedSpacecraftPattern[]): Disposable {
     if (ModelResolver.registeredPacks_.has(packId)) {
-      return;
+      return NOOP_DISPOSABLE;
     }
     ModelResolver.registeredPacks_.add(packId);
+    const added = [...entries];
 
-    for (const entry of entries) {
+    for (const entry of added) {
       ModelResolver.namedSpacecraft_.push(entry);
-      ModelResolver.packModelNames_.add(entry.model);
     }
+    ModelResolver.packModels_.set(
+      packId,
+      added.map((e) => e.model)
+    );
+    ModelResolver.rebuildPackModelNames_();
+
+    return toDisposable(() => {
+      for (const entry of added) {
+        const i = ModelResolver.namedSpacecraft_.indexOf(entry);
+
+        if (i !== -1) {
+          ModelResolver.namedSpacecraft_.splice(i, 1);
+        }
+      }
+      ModelResolver.unregisterPack_(packId);
+    });
+  }
+
+  /** Models each registered pack contributed, so removing one pack keeps names another pack also uses. */
+  private static readonly packModels_ = new Map<string, readonly string[]>();
+  /** Registered variant packs in registration order, to rebuild the pool extensions when one is removed. */
+  private static readonly variantPacks_ = new Map<string, MeshVariantPack>();
+
+  private static rebuildPackModelNames_(): void {
+    ModelResolver.packModelNames_.clear();
+    for (const models of ModelResolver.packModels_.values()) {
+      for (const model of models) {
+        ModelResolver.packModelNames_.add(model);
+      }
+    }
+  }
+
+  private static rebuildPoolExtensions_(): void {
+    ModelResolver.poolExtensions_.clear();
+    for (const pack of ModelResolver.variantPacks_.values()) {
+      for (const [anchor, extra] of Object.entries(pack.poolExtensions ?? {})) {
+        ModelResolver.poolExtensions_.set(anchor, [...(ModelResolver.poolExtensions_.get(anchor) ?? []), ...extra]);
+      }
+    }
+  }
+
+  private static unregisterPack_(packId: string): void {
+    ModelResolver.registeredPacks_.delete(packId);
+    ModelResolver.packModels_.delete(packId);
+    ModelResolver.rebuildPackModelNames_();
   }
 
   /**
@@ -255,24 +324,35 @@ export class ModelResolver {
    * Registration is expected at boot (see registerMeshPacks()), but late registration is
    * harmless: the mesh manager re-resolves every frame, so an object already on screen picks up
    * its pack variant on the next one.
+   *
+   * Returns a {@link Disposable} that removes the pack again (a no-op one when the id was already registered).
    */
-  static registerVariantPack(packId: string, pack: MeshVariantPack): void {
+  static registerVariantPack(packId: string, pack: MeshVariantPack): Disposable {
     if (ModelResolver.registeredPacks_.has(packId)) {
-      return;
+      return NOOP_DISPOSABLE;
     }
     ModelResolver.registeredPacks_.add(packId);
+    ModelResolver.packModels_.set(packId, [...pack.models]);
+    ModelResolver.rebuildPackModelNames_();
+    ModelResolver.variantPacks_.set(packId, pack);
+    ModelResolver.rebuildPoolExtensions_();
 
-    for (const model of pack.models) {
-      ModelResolver.packModelNames_.add(model);
+    const routes = pack.routes;
+
+    if (routes) {
+      ModelResolver.variantRoutes_.push(routes);
     }
 
-    for (const [anchor, extra] of Object.entries(pack.poolExtensions ?? {})) {
-      ModelResolver.poolExtensions_.set(anchor, [...(ModelResolver.poolExtensions_.get(anchor) ?? []), ...extra]);
-    }
+    return toDisposable(() => {
+      ModelResolver.variantPacks_.delete(packId);
+      ModelResolver.rebuildPoolExtensions_();
+      const i = routes ? ModelResolver.variantRoutes_.indexOf(routes) : -1;
 
-    if (pack.routes) {
-      ModelResolver.variantRoutes_.push(pack.routes);
-    }
+      if (i !== -1) {
+        ModelResolver.variantRoutes_.splice(i, 1);
+      }
+      ModelResolver.unregisterPack_(packId);
+    });
   }
 
   /**
@@ -353,6 +433,12 @@ export class ModelResolver {
   }
 
   private resolveModelName_(obj: BaseObject): string {
+    const override = ModelResolver.objectOverrides_.get(obj.id);
+
+    if (override) {
+      return override;
+    }
+
     if (obj.isMissile()) {
       return this.resolveMislModelName_(obj as MissileObject);
     } else if (obj instanceof OemSatellite) {

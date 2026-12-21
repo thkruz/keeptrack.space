@@ -1,5 +1,5 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { SatMath } from '@app/engine/math/sat-math';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Sgp4 } from '@ootk/src/main';
 import { vi } from 'vitest';
 

@@ -17,7 +17,8 @@
       "!src/tools/**",
       "!src/engine/ootk/**",
       "!!src/plugins-pro/**",
-      "!src/locales/keys.ts",
+      "!src/engine/locales/keys.ts",
+      "!src/engine/locales/cross-locale.json",
       "!src/locales/*.json",
       "!src/plugins/plugin-manifest.external.generated.ts",
       "!**/*.min.*"
@@ -227,6 +228,23 @@
       }
     },
     {
+      "includes": ["src/engine/**/*.ts", "!**/__tests__/**", "!**/*.test.ts", "!**/*.spec.ts", "!**/ootk/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "settingsManager": "Import settingsManager from @app/engine/core/engine-settings; the engine does not use the app global (Pro #672)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.d.ts"],
       "linter": {
         "rules": {
@@ -245,5 +263,5 @@
       }
     }
   },
-  "plugins": ["./biome-plugins/require-unicode-regexp.grit"]
+  "plugins": ["./biome-plugins/require-unicode-regexp.grit", "./biome-plugins/first-party-plugin-api-imports.grit", "./biome-plugins/engine-no-app-imports.grit"]
 }

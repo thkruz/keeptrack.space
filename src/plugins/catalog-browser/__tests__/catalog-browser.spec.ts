@@ -1,4 +1,5 @@
 import { expect, test } from '@test/e2e/coverage';
+import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('CatalogBrowserPlugin', () => {
@@ -15,8 +16,7 @@ test.describe('CatalogBrowserPlugin', () => {
     await expect(bottomIcon).toBeAttached();
 
     // Open drawer and find the CatalogBrowser item
-    await page.locator('#drawer-hamburger').click();
-    const drawerItem = page.locator('.drawer-item[data-plugin-id="menu-catalog-browser"]');
+    const drawerItem = await openDrawerItem(page, 'menu-catalog-browser');
 
     await expect(drawerItem).toBeVisible();
 

@@ -2,12 +2,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable dot-notation */
 
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { ProximityOps } from '@app/plugins/proximity-ops/proximity-ops';
 import { findRpoPairs } from '@app/plugins/proximity-ops/proximity-ops-core';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { defaultSat } from '@test/environment/apiMocks';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
@@ -34,7 +36,7 @@ describe('ProximityOps_class', () => {
     it('should have correct dependencies', () => {
       const plugin = new ProximityOps();
 
-      expect(plugin.dependencies_).toContain('SelectSatManager');
+      expect(plugin.dependencies_).not.toContain('SelectSatManager');
     });
 
     it('should have correct side menu element name', () => {
@@ -103,7 +105,7 @@ describe('ProximityOps_class', () => {
       const plugin = new ProximityOps();
 
       websiteInit(plugin);
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue({ isSatellite: () => false } as never);
+      mockSelection({ getSelectedSat: () => ({ isSatellite: () => false }) });
       const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
 
       (plugin as any).useCurrentSatellite_();
@@ -115,7 +117,7 @@ describe('ProximityOps_class', () => {
       const plugin = new ProximityOps();
 
       websiteInit(plugin);
-      vi.spyOn(SelectSatManager.prototype, 'getSelectedSat').mockReturnValue(defaultSat as never);
+      mockSelection({ getSelectedSat: () => defaultSat });
 
       (plugin as any).useCurrentSatellite_();
 

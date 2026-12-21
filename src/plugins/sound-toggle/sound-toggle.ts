@@ -1,17 +1,10 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
+import { EventBus, EventBusEvent, errorManagerInstance, getEl, type IKeyboardShortcut, KeepTrackPlugin, keepTrackApi, t7e } from '@keeptrack/plugin-api';
 import soundOffPng from '@public/img/icons/sound-off.png';
 import soundOnPng from '@public/img/icons/sound-on.png';
-import { TopMenu } from '../top-menu/top-menu';
 
 export class SoundToggle extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['sound-icon'];
+
   readonly id = 'SoundToggle';
   dependencies_ = ['TopMenu'];
 
@@ -32,7 +25,7 @@ export class SoundToggle extends KeepTrackPlugin {
     super.init();
 
     // Add button to TopMenu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    this.requirePlugin_('TopMenu').navItems.push({
       id: 'sound-btn',
       order: 1,
       class: 'bmenu-item-selected',
@@ -54,7 +47,7 @@ export class SoundToggle extends KeepTrackPlugin {
   }
 
   toggleMute(): void {
-    const soundManager = ServiceLocator.getSoundManager();
+    const soundManager = keepTrackApi.getSoundManager();
 
     if (!soundManager) {
       errorManagerInstance.warn(this.t_('errorMsgs.notEnabled'));
@@ -63,7 +56,7 @@ export class SoundToggle extends KeepTrackPlugin {
     }
 
     soundManager.toggleMute();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onMuteChanged_(isMuted: boolean): void {

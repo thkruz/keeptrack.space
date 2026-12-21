@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Scene } from '@app/engine/core/scene';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
@@ -6,7 +7,6 @@ import { BaseObject, Kilometers, KilometersPerSecond, TemeVec3 } from '@ootk/src
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { GlUtils } from '../gl-utils';
-
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 

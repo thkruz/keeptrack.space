@@ -20,11 +20,12 @@
  */
 
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { shortcutHintHtml } from '@app/engine/core/shortcut-hints';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { ContextMenuGroupId, IContextMenuConfig, RmbMenuContext } from '../../core/plugin-capabilities';
-import { addContextMenuGroupLevel1, addContextMenuGroupLevel2, registerContextMenuGroup } from './context-menu-groups';
+import { addContextMenuGroupLevel1, addContextMenuGroupLevel2, registerContextMenuGroup, releaseContextMenuGroup } from './context-menu-groups';
 
 /**
  * Default values for context menu configuration.
@@ -115,6 +116,7 @@ export class ContextMenuComponent {
       order: config.order ?? DEFAULTS.ORDER,
       isVisible: config.isVisible,
       group: config.group,
+      shortcutHints: config.shortcutHints,
       isVisibleOnEarth: config.isVisibleOnEarth ?? false,
       isVisibleOffEarth: config.isVisibleOffEarth ?? false,
       isVisibleOnSatellite: config.isVisibleOnSatellite ?? false,
@@ -158,6 +160,14 @@ export class ContextMenuComponent {
    * Clean up the component by removing DOM elements.
    */
   destroy(): void {
+    const inputManager = ServiceLocator.getInputManager();
+
+    if (inputManager) {
+      inputManager.rmbMenuItems = inputManager.rmbMenuItems.filter((item) => item.elementIdL1 !== this.config.level1ElementName);
+    }
+    if (this.config.group && inputManager) {
+      releaseContextMenuGroup(inputManager.rmbMenuItems, this.config.group);
+    }
     if (this.level1Element) {
       this.level1Element.remove();
       this.level1Element = null;
@@ -178,6 +188,18 @@ export class ContextMenuComponent {
     });
   }
 
+  /** Append the key hint to each row named in config.shortcutHints that is inside `root`. */
+  private addShortcutHints_(root: HTMLElement): void {
+    for (const { elementId, pluginId } of this.config.shortcutHints ?? []) {
+      const row = root.querySelector<HTMLElement>(`[id="${elementId}"]`);
+      const hint = shortcutHintHtml(pluginId);
+
+      if (row && hint) {
+        (row.querySelector('a') ?? row).insertAdjacentHTML('beforeend', hint);
+      }
+    }
+  }
+
   /**
    * Create the level 1 (main) menu item.
    */
@@ -185,6 +207,7 @@ export class ContextMenuComponent {
     const item = document.createElement('div');
 
     item.innerHTML = this.config.level1Html;
+    this.addShortcutHints_(item);
 
     // Trim empty text nodes
     item.childNodes.forEach((child) => {
@@ -234,6 +257,7 @@ export class ContextMenuComponent {
     item.id = this.config.level2ElementName;
     item.className = 'right-btn-menu';
     item.innerHTML = this.config.level2Html;
+    this.addShortcutHints_(item);
 
     if (this.config.group) {
       addContextMenuGroupLevel2(this.config.group, this.config.level1ElementName, this.config.order, item);

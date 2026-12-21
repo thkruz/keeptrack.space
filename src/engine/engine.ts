@@ -1,6 +1,5 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Milliseconds } from '@ootk/src/main';
-import { PluginManager } from '../plugins/plugins';
-import { PosCruncherMsgType } from '../webworker/position-cruncher-messages';
 import { SoundManager } from './audio/sound-manager';
 import { Camera } from './camera/camera';
 import { CameraType } from './camera/camera-type';
@@ -14,9 +13,12 @@ import { EventBusEvent } from './events/event-bus-events';
 import { InputManager } from './input/input-manager';
 import { ViewportManager } from './rendering/viewport-manager';
 import { WebGLRenderer } from './rendering/webgl-renderer';
+import { PosCruncherMsgType } from './threads/position-cruncher-messages';
 import { errorManagerInstance, isOpaqueWindowError } from './utils/errorManager';
 import { CpuStage, FrameProfiler } from './utils/frame-profiler';
 import { isThisNode } from './utils/isThisNode';
+import { recordCameraWorkerSend } from './utils/rotation-recorder';
+import { installStaleChunkHandler } from './utils/stale-chunk-handler';
 
 export interface Application {
   isReady: boolean;
@@ -43,7 +45,6 @@ export class Engine {
   readonly camera: Camera;
   readonly inputManager: InputManager;
   readonly eventBus: EventBus;
-  readonly pluginManager: PluginManager;
   readonly timeManager: TimeManager;
   readonly soundManager: SoundManager;
 
@@ -56,7 +57,6 @@ export class Engine {
     this.camera = new Camera();
     this.timeManager = new TimeManager();
     this.inputManager = new InputManager();
-    this.pluginManager = new PluginManager();
     // Reuse existing SoundManager if already registered (e.g., test environments)
     const existingSoundManager = Container.getInstance().get<SoundManager>(Singletons.SoundManager);
 
@@ -86,6 +86,9 @@ export class Engine {
   }
 
   private addErrorTrap_() {
+    // A lazy chunk that no longer exists (tab opened before a deploy): prompt for a reload instead of failing silently.
+    installStaleChunkHandler();
+
     window.addEventListener('error', (e: ErrorEvent) => {
       if (!settingsManager.isGlobalErrorTrapOn) {
         return;
@@ -231,6 +234,7 @@ export class Engine {
       return;
     }
 
+    const sendStarted = recordCameraWorkerSend ? performance.now() : 0;
     const mainCamera = ServiceLocator.getMainCamera();
     const isFlatOrPolar = mainCamera.cameraType === CameraType.FLAT_MAP || mainCamera.cameraType === CameraType.POLAR_VIEW;
     // Culling against one camera would hide dots in the other viewport(s)
@@ -243,6 +247,7 @@ export class Engine {
       camPosEci: new Float32Array([camPos[0], camPos[1], camPos[2]]),
       isFrustumCullingEnabled: !isFlatOrPolar && !isMultiView,
     });
+    recordCameraWorkerSend?.(sendStarted, performance.now());
   }
 
   pause() {

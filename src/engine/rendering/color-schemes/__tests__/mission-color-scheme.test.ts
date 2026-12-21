@@ -22,6 +22,15 @@ vi.mock('@app/settings/settings', () => ({
 }));
 
 describe('MissionColorScheme', () => {
+  it('uses purpose when mission is blank and updates when details arrive', () => {
+    const scheme = new MissionColorScheme();
+    const sat = ColorSchemeTestUtils.createMockSatellite({ mission: ' ', purpose: 'Communication' });
+
+    expect(scheme.update(sat).color).toEqual(scheme.colorTheme.missionCommunications);
+    sat.mission = 'Navigation';
+    expect(scheme.update(sat).color).toEqual(scheme.colorTheme.missionNavigation);
+  });
+
   let colorScheme: MissionColorScheme;
 
   beforeEach(() => {

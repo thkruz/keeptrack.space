@@ -30,6 +30,8 @@ export interface ExternalPluginMetaEntry {
   commit: string;
   /** Precomputed at sync time: does `engine` satisfy the host version? */
   compatible: boolean;
+  /** Plugin API range the plugin declares (`pluginApi`); checked when the plugin registers. */
+  pluginApi?: string;
 }
 
 export const externalPluginManifest: PluginDescriptor[] = [];

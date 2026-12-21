@@ -18,12 +18,14 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
-import { KeepTrack } from '@app/keeptrack';
-import { TranslationKey, t7e } from '@app/locales/keys';
+import { getContainerRoot } from '@engine/core/host';
 import { EventBus } from '../events/event-bus';
+import { registerAccountKeyApplier } from '../persistence/account-key-appliers';
 import { buildHelpHtml } from '../plugins/components/help/help-html';
 import { getGeneralHelpConfig } from '../ui/help/general-help';
 import { html } from './development/formatter';
@@ -108,33 +110,46 @@ export class AdviceManager {
     // Native link activation and scrolling retain their browser defaults.
     event.stopImmediatePropagation();
     if (this.lightboxEl_) {
-      if (event.key === 'Escape' || (event.key === 'F1' && event.shiftKey)) {
-        event.preventDefault();
-        this.closeLightbox_(true);
-      } else if (event.key === 'Tab') {
-        event.preventDefault();
-      }
+      this.onLightboxKeyDown_(event);
 
       return;
     }
-    if (event.key === 'Escape' || (event.key === 'F1' && event.shiftKey)) {
+    if (AdviceManager.isCloseKey_(event)) {
       event.preventDefault();
       this.closeAdvice();
 
       return;
     }
     if (event.key === 'Tab') {
-      const focusable = this.focusableElements_();
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      const active = document.activeElement;
-
-      if (!first || !this.helpOuterDOM.contains(active) || (!event.shiftKey && active === last) || (event.shiftKey && active === first)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      }
+      this.trapTab_(event);
     }
   };
+
+  private static isCloseKey_(event: KeyboardEvent): boolean {
+    return event.key === 'Escape' || (event.key === 'F1' && event.shiftKey);
+  }
+
+  private onLightboxKeyDown_(event: KeyboardEvent): void {
+    if (AdviceManager.isCloseKey_(event)) {
+      event.preventDefault();
+      this.closeLightbox_(true);
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+    }
+  }
+
+  /** Keeps Tab focus inside the help overlay. */
+  private trapTab_(event: KeyboardEvent): void {
+    const focusable = this.focusableElements_();
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    const active = document.activeElement;
+
+    if (!first || !this.helpOuterDOM.contains(active) || (!event.shiftKey && active === last) || (event.shiftKey && active === first)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
 
   private focusableElements_(): HTMLElement[] {
     return Array.from(this.helpOuterDOM.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(
@@ -149,13 +164,19 @@ export class AdviceManager {
     }
   }
 
+  private isInitialized_ = false;
+
   public init() {
-    // Advice only applies to things in the bottom menu
-    if (settingsManager.isDisableBottomMenu) {
+    // Advice only applies to things in the bottom menu; init is idempotent so the help panel is inserted once.
+    if (settingsManager.isDisableBottomMenu || this.isInitialized_) {
       return;
     }
+    this.isInitialized_ = true;
 
-    KeepTrack.getInstance().containerRoot?.insertAdjacentHTML(
+    // A profile switch or account sync replaced the advice setting: follow it without writing it back (none stored: advice is on)
+    registerAccountKeyApplier(StorageKey.IS_ADVICE_ENABLED, (raw) => this.applyRemoteEnabled_(raw !== 'false'));
+
+    getContainerRoot()?.insertAdjacentHTML(
       'beforeend',
       html`
         <div id="help-outer-container" class="valign">
@@ -224,6 +245,14 @@ export class AdviceManager {
     return this.isAdviceEnabled;
   }
 
+  private applyRemoteEnabled_(isEnabled: boolean): void {
+    this.isAdviceEnabled = isEnabled;
+    if (!isEnabled) {
+      this.closeAdvice();
+    }
+    this.tutIconDOM?.classList.toggle('bmenu-item-selected', isEnabled);
+  }
+
   public off() {
     PersistenceManager.getInstance().saveItem(StorageKey.IS_ADVICE_ENABLED, 'false');
     this.isAdviceEnabled = false;
@@ -253,10 +282,8 @@ export class AdviceManager {
       return;
     }
 
-    const active = document.activeElement;
-
     if (!wasOpen) {
-      this.returnFocusEl_ = active instanceof HTMLElement && !this.helpOuterDOM.contains(active) ? active : null;
+      this.rememberFocus_();
     }
 
     this.closeLightbox_(false);
@@ -266,6 +293,38 @@ export class AdviceManager {
     this.helpOuterDOM.setAttribute('role', 'dialog');
     this.helpOuterDOM.setAttribute('aria-modal', 'true');
     this.helpOuterDOM.setAttribute('aria-labelledby', 'help-header');
+    const close = this.ensureCloseButton_();
+
+    close.setAttribute('aria-label', t7e('plugins.OnboardingPlugin.hub.close'));
+    ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
+    // Same function reference every time, so repeated opens never stack listeners.
+    this.helpOuterDOM.addEventListener('click', this.onOuterClick_);
+    this.helpTextDOM.addEventListener('click', this.onFigureClick_);
+
+    this.bindWindowListeners_();
+    close.focus();
+  }
+
+  /** Remembers the focused element outside the overlay so closing can restore it. */
+  private rememberFocus_(): void {
+    const active = document.activeElement;
+
+    this.returnFocusEl_ = active instanceof HTMLElement && !this.helpOuterDOM.contains(active) ? active : null;
+  }
+
+  private bindWindowListeners_(): void {
+    if (this.isEscapeBound_) {
+      return;
+    }
+    // Capture phase: Escape must reach the help before menus or the camera keys below it.
+    window.addEventListener('keydown', this.onKeyDown_, true);
+    window.addEventListener('keyup', this.onKeyUp_, true);
+    window.addEventListener('focusin', this.onFocusIn_, true);
+    this.isEscapeBound_ = true;
+  }
+
+  /** The overlay's close button, created on first use. */
+  private ensureCloseButton_(): HTMLButtonElement {
     let close = this.helpOuterDOM.querySelector<HTMLButtonElement>('#help-close');
 
     if (!close) {
@@ -276,20 +335,8 @@ export class AdviceManager {
       close.addEventListener('click', () => this.closeAdvice());
       (this.helpTextDOM.closest('#help-screen') ?? this.helpOuterDOM).prepend(close);
     }
-    close.setAttribute('aria-label', t7e('plugins.OnboardingPlugin.hub.close'));
-    ServiceLocator.getInputManager()?.keyboard?.keyStates.clear();
-    // Same function reference every time, so repeated opens never stack listeners.
-    this.helpOuterDOM.addEventListener('click', this.onOuterClick_);
-    this.helpTextDOM.addEventListener('click', this.onFigureClick_);
 
-    if (!this.isEscapeBound_) {
-      // Capture phase: Escape must reach the help before menus or the camera keys below it.
-      window.addEventListener('keydown', this.onKeyDown_, true);
-      window.addEventListener('keyup', this.onKeyUp_, true);
-      window.addEventListener('focusin', this.onFocusIn_, true);
-      this.isEscapeBound_ = true;
-    }
-    close.focus();
+    return close;
   }
 
   /** Hides the help overlay (click, Escape or Shift+F1) and returns focus to the page. */

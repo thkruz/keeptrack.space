@@ -1,24 +1,29 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { SensorMath } from '@app/app/sensors/sensor-math';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { GetSatType, MenuMode, SatPassTimes, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { ICommandPaletteCommand } from '@app/engine/plugins/core';
-import { lineManagerInstance } from '@app/engine/rendering/line-manager';
-import { LineColors } from '@app/engine/rendering/line-manager/line';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { getEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
-import { MILLISECONDS_PER_DAY, Satellite } from '@ootk/src/main';
+import type { ICommandPaletteCommand } from '@keeptrack/plugin-api';
+import {
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  GetSatType,
+  getEl,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  type SatPassTimes,
+  SatSelection,
+  SoundNames,
+  showLoading,
+  type TimeView,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
+import { LineColors } from '@keeptrack/plugin-api/rendering';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /**
  * Tier CSS class names returned by classifyTier_.
@@ -57,13 +62,12 @@ const TIER_LABEL_KEYS: Record<string, string> = {
 const tierLabel = (tier: string): string => tOverlay(TIER_LABEL_KEYS[tier] ?? '');
 
 export class WatchlistOverlay extends KeepTrackPlugin {
-  readonly id = 'WatchlistOverlay';
-  dependencies_ = [WatchlistPlugin.name];
-  private watchlistPlugin_: WatchlistPlugin;
+  protected override readonly ownedElementIds_ = ['info-overlay-menu', 'info-overlay-content'];
 
-  constructor() {
-    super();
-    this.watchlistPlugin_ = PluginRegistry.getPlugin(WatchlistPlugin)!;
+  readonly id = 'WatchlistOverlay';
+  dependencies_ = ['WatchlistPlugin'];
+  private get watchlistPlugin_(): WatchlistPlugin {
+    return this.requirePlugin_('WatchlistPlugin');
   }
 
   menuMode: MenuMode[] = [MenuMode.CATALOG, MenuMode.ALL];
@@ -105,7 +109,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       return this.exitTimeCache_.get(sat.id) ?? null;
     }
 
-    const sensor = ServiceLocator.getSensorManager().currentSensors[0];
+    const sensor = getSensors().currentSensors[0];
     const stepMs = 10000; // 10-second steps
     const maxSearchMs = 30 * 60 * 1000; // 30 minutes
 
@@ -166,21 +170,21 @@ export class WatchlistOverlay extends KeepTrackPlugin {
         return;
       }
 
-      const watchlist = PluginRegistry.getPlugin(WatchlistPlugin);
+      const watchlist = this.requirePlugin_('WatchlistPlugin');
 
-      if (!watchlist || watchlist.watchlistList.length === 0) {
-        ServiceLocator.getUiManager().toast(tOverlay('addSatellitesToast'), ToastMsgType.caution);
+      if (watchlist.watchlistList.length === 0) {
+        keepTrackApi.getUiManager().toast(tOverlay('addSatellitesToast'), ToastMsgType.caution);
 
         return;
       }
 
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
       this.setBottomIconToSelected();
       getEl('info-overlay-menu')?.classList.remove('start-hidden');
       this.openOverlayMenu_();
       this.startRecalcTimer_();
     } else {
-      ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+      keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
       this.setBottomIconToUnselected();
       getEl('info-overlay-menu')?.classList.add('start-hidden');
       this.stopRecalcTimer_();
@@ -199,7 +203,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       const satId = Number.parseInt(entry.dataset.satId ?? '-1');
 
       if (satId >= 0) {
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(satId);
+        SatSelection.getInstance().select(satId);
       }
     });
   }
@@ -208,11 +212,18 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     super.addJs();
     EventBus.getInstance().on(EventBusEvent.updateLoop, this.updateLoop.bind(this));
     EventBus.getInstance().on(EventBusEvent.onWatchlistUpdated, this.onWatchlistUpdated_.bind(this));
+    // A time jump makes the cached pass list stale: backdate the last update so the next loop recalculates.
+    EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
+      this.lastOverlayUpdateTime = keepTrackApi.getTimeManager().realTime * 1 - 7000;
+    });
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, WatchlistOverlay.uiManagerFinal.bind(this));
 
-    window.addEventListener(
+    this.scope_.listen(
+      window,
       'keydown',
-      (evt: KeyboardEvent) => {
+      (event) => {
+        const evt = event as KeyboardEvent;
+
         if (evt.key === 'F2' && evt.shiftKey) {
           const overlay = getEl('info-overlay-menu');
 
@@ -221,14 +232,14 @@ export class WatchlistOverlay extends KeepTrackPlugin {
           }
         }
       },
-      true
+      { capture: true }
     );
   }
 
   updateLoop() {
     this.updateNextPassOverlay_();
 
-    if (!ServiceLocator.getDotsManager().inViewData) {
+    if (!keepTrackApi.getDotsManager().inViewData) {
       return;
     }
 
@@ -241,15 +252,15 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   private updateFovLinesMulti_(sat: Satellite) {
     const idx = this.watchlistPlugin_.watchlistList.findIndex((el) => el.id === sat.id);
 
-    ServiceLocator.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
-    for (const sensor of ServiceLocator.getSensorManager().currentSensors) {
-      lineManagerInstance.createSensorToSatFovOnly(sensor, sat, LineColors.GREEN);
+    keepTrackApi.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
+    for (const sensor of getSensors().currentSensors) {
+      keepTrackApi.getLineManager().createSensorToSatFovOnly(sensor, sat, LineColors.GREEN);
     }
   }
 
   private updateFovLinesSingle_(sat: Satellite) {
-    const inView = ServiceLocator.getDotsManager().inViewData[sat.id];
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const inView = keepTrackApi.getDotsManager().inViewData[sat.id];
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const idx = this.watchlistPlugin_.watchlistList.findIndex((el) => el.id === sat.id);
     const inViewListVal = this.watchlistPlugin_.watchlistList[idx]?.inView ?? false;
 
@@ -257,20 +268,20 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       // Is inview and wasn't previously
       this.watchlistPlugin_.watchlistList[idx].inView = true;
       uiManagerInstance.toast(tOverlay('inFovToast').replace('{sccNum}', sat.sccNum), ToastMsgType.normal);
-      lineManagerInstance.createSensorToSatFovOnly(ServiceLocator.getSensorManager().currentSensors[0], sat, LineColors.GREEN);
-      ServiceLocator.getOrbitManager().addInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
+      keepTrackApi.getLineManager().createSensorToSatFovOnly(getSensors().currentSensors[0], sat, LineColors.GREEN);
+      keepTrackApi.getOrbitManager().addInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
     }
     if (inView === 0 && inViewListVal === true) {
       // Isn't inview and was previously
       this.watchlistPlugin_.watchlistList[idx].inView = false;
       uiManagerInstance.toast(tOverlay('leftFovToast').replace('{sccNum}', sat.sccNum), ToastMsgType.standby);
-      ServiceLocator.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
+      keepTrackApi.getOrbitManager().removeInViewOrbit(this.watchlistPlugin_.watchlistList[idx].id);
     }
   }
 
   private updateFovLines_() {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
+    const catalogManagerInstance = getCatalog();
+    const sensorManagerInstance = getSensors();
 
     for (const obj of this.watchlistPlugin_.watchlistList) {
       const sat = catalogManagerInstance.getSat(obj.id);
@@ -315,8 +326,8 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   }
 
   private openOverlayMenu_() {
-    const sensorManagerInstance = ServiceLocator.getSensorManager();
-    const timeManager = ServiceLocator.getTimeManager();
+    const sensorManagerInstance = getSensors();
+    const timeManager = keepTrackApi.getTimeManager();
 
     if (
       this.nextPassArray_.length === 0 ||
@@ -326,7 +337,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       this.lastSensorId_ !== sensorManagerInstance.currentSensors[0].id
     ) {
       showLoading(() => {
-        const catalogManagerInstance = ServiceLocator.getCatalogManager();
+        const catalogManagerInstance = getCatalog();
 
         const satArray: Satellite[] = [];
 
@@ -339,7 +350,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
           satArray.push(satellite);
         }
 
-        this.nextPassArray_ = SensorMath.nextpassList(satArray, sensorManagerInstance.currentSensors, 1, this.OVERLAY_CALC_LENGTH_IN_DAYS_);
+        this.nextPassArray_ = SensorMath.nextpassList(satArray, [...sensorManagerInstance.currentSensors], 1, this.OVERLAY_CALC_LENGTH_IN_DAYS_);
         this.nextPassArray_.sort((a: { time: string | number | Date }, b: { time: string | number | Date }) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
         this.lastSimTimeWhenCalc_ = timeManager.simulationTimeObj.getTime();
@@ -435,19 +446,24 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   }
 
   private updateNextPassOverlay_(isForceUpdate = false) {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
 
     if (this.nextPassArray_.length <= 0 && !this.isMenuButtonActive) {
       return;
     }
 
-    const mainCameraInstance = ServiceLocator.getMainCamera();
+    const mainCameraInstance = keepTrackApi.getMainCamera();
     const isUpdateDue = Date.now() > this.lastOverlayUpdateTime * 1 + 5000 && !mainCameraInstance.state.isDragging;
 
     if (!isUpdateDue && !isForceUpdate) {
       return;
     }
 
+    this.renderOverlay_(timeManagerInstance);
+  }
+
+  /** Rebuilds the overlay content from the current pass list (runs at most every 5 s unless the update is forced, which skips the gate; never on the idle path). */
+  private renderOverlay_(timeManagerInstance: TimeView): void {
     const propTime = timeManagerInstance.simulationTimeObj.getTime();
 
     // Bucket entries by tier, then rotate the departed tier in place
@@ -475,7 +491,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
   /** Group each upcoming pass into its tier bucket as ready-to-render HTML. */
   private buildPassBuckets_(propTime: number): { buckets: Record<string, string[]>; visibleCount: number } {
-    const dotsManager = ServiceLocator.getDotsManager();
+    const dotsManager = keepTrackApi.getDotsManager();
     const buckets: Record<string, string[]> = {};
 
     for (const tier of Object.keys(TIER_ORDER)) {
@@ -533,7 +549,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const listColor = this.watchlistPlugin_.getListColor();
     const dotHtml = listColor ? `<span class="wl-list-dot" style="background:${listColor}"></span>` : '';
 
-    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${name}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
+    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
   }
 
   /** Rotate departed entries in place: show up to 5, advancing offset every 10 seconds. */

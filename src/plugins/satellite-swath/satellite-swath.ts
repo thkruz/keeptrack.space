@@ -1,3 +1,34 @@
+import {
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  GetSatType,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  IconPlacement,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISettingsContribution,
+  type ISettingsContributor,
+  initMaterialSelects,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SoundNames,
+  saveSettings,
+  settingsManager,
+  slideInRight,
+  slideOutLeft,
+  syncMaterialSelect,
+  ToastMsgType,
+  t7e,
+  toast,
+  UtilityGroup,
+  updateDisplaySettings,
+} from '@keeptrack/plugin-api';
+import { clearSwath, getSwathTargetId, refreshSwath, setSwathParams, setSwathTarget } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -19,35 +50,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import {
-  IBottomIconConfig,
-  ICommandPaletteCommand,
-  IconPlacement,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISettingsContribution,
-  ISettingsContributor,
-  UtilityGroup,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { initMaterialSelects, syncMaterialSelect } from '@app/engine/ui/material-select';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { slideInRight, slideOutLeft } from '@app/engine/utils/slide';
-import { t7e } from '@app/locales/keys';
-import { SettingsManager } from '@app/settings/settings';
-import { BaseObject, Satellite } from '@ootk/src/main';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import satelliteFovPng from '@public/img/icons/satellite-fov.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { BaseObject, Satellite } from 'ootk';
 import {
   applyPreset,
   defaultSwathSettings,
@@ -77,8 +83,19 @@ const PRESET_LABEL_KEYS: Record<SwathPresetId, string> = { 'hr-eo': 'presets.hrE
  * opens its settings menu; the layer stays on after the menu closes. Off by default.
  */
 export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContributor {
+  protected override readonly ownedElementIds_ = [
+    'satellite-swath-menu',
+    'satellite-swath-menu-content',
+    'satellite-swath-menu-close-btn',
+    'satellite-swath-menu-form',
+    'swath-preset',
+    'swath-mode',
+    'swath-width-km-row',
+    'swath-width-km',
+  ];
+
   readonly id = 'SatelliteSwath';
-  dependencies_ = [SelectSatManager.name];
+  dependencies_ = [];
   isRequireSatelliteSelected = true;
   isIconDisabledOnLoad = true;
 
@@ -173,9 +190,9 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           quality: { minLevel: 'medium' },
           get: () => settingsManager.isDrawSwathFieldOfRegard,
           set: (next) => {
-            settingsManager.isDrawSwathFieldOfRegard = next;
-            SettingsManager.preserveSettings();
-            ServiceLocator.getScene()?.swathFactory?.refresh();
+            updateDisplaySettings({ isDrawSwathFieldOfRegard: next });
+            saveSettings();
+            refreshSwath();
           },
         },
       ],
@@ -206,6 +223,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   /** Base-class hook: the icon was deselected (satellite deselected or icon disabled). */
   onSetBottomIconToUnselected = (): void => {
     this.stopLayer_();
+    this.closeSettingsMenu();
   };
 
   /** Settings currently applied to the drawn satellite (a copy). */
@@ -217,6 +235,21 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
    * Apply a preset to the current satellite: fills the form, persists it and rebuilds the
    * ribbon once.
    */
+  /**
+   * Public API (read-only): the imaging limits saved for one satellite, or null when none are
+   * saved. `fovDeg` is resolved for `meanAltKm` (width mode converts to a field of view).
+   */
+  getSavedImagingLimits(sccNum: string, meanAltKm: number): { maxOffNadirDeg: number; fovDeg: number; minSunElevDeg: number } | null {
+    // Read the persisted settings, so a value saved since this plugin cached its store is seen.
+    const saved = SwathSettingsStore.parse(PersistenceManager.getInstance().getItem(StorageKey.SATELLITE_SWATH_SETTINGS)).get(sccNum);
+
+    if (!saved) {
+      return null;
+    }
+
+    return { maxOffNadirDeg: saved.maxOffNadirDeg, fovDeg: resolveFovDeg(saved, meanAltKm), minSunElevDeg: saved.minSunElevDeg };
+  }
+
   selectPreset(presetId: SwathPresetId): void {
     this.updateSettings({ ...applyPreset(this.settings_, presetId) });
   }
@@ -230,12 +263,12 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       const sat = this.getSelectedSatellite_();
 
       if (sat) {
-        ServiceLocator.getScene().swathFactory.setParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+        setSwathParams(toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
       }
     }
     const swathSat = settingsManager.isDrawSwath ? this.getSelectedSatellite_() : null;
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, swathSat ? { satId: swathSat.id } : undefined);
+    this.scope_.reportAction(swathSat ? { satId: swathSat.id } : undefined);
   }
 
   openSettingsMenu(): void {
@@ -243,7 +276,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
       return;
     }
     // Close every other side menu first; our own listener ignores it while we are closed.
-    ServiceLocator.getUiManager().hideSideMenus();
+    keepTrackApi.getUiManager().hideSideMenus();
     this.isSettingsMenuOpen_ = true;
     this.writeForm_();
     slideInRight(getEl(MENU_ID, true), 300);
@@ -284,22 +317,22 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
 
       return;
     }
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    settingsManager.isDrawSwath = true;
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    updateDisplaySettings({ isDrawSwath: true });
     this.loadSettingsFor_(sat);
-    ServiceLocator.getScene().swathFactory.setTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
+    setSwathTarget(sat.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(sat)));
     this.openSettingsMenu();
   }
 
   private off_(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_OFF);
     this.stopLayer_();
     this.closeSettingsMenu();
   }
 
   private stopLayer_(): void {
-    settingsManager.isDrawSwath = false;
-    ServiceLocator.getScene()?.swathFactory?.clear();
+    updateDisplaySettings({ isDrawSwath: false });
+    clearSwath();
   }
 
   private onSelectSatData_(obj: BaseObject | null): void {
@@ -308,21 +341,19 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     }
     if (!(obj instanceof Satellite)) {
       // A missile or ground object: nothing to image from, but keep the toggle for the next satellite.
-      ServiceLocator.getScene().swathFactory.setTarget(-1, null);
+      setSwathTarget(-1, null);
 
       return;
     }
-    const factory = ServiceLocator.getScene().swathFactory;
-
-    if (factory.targetId === obj.id) {
+    if (getSwathTargetId() === obj.id) {
       return;
     }
     this.loadSettingsFor_(obj);
-    factory.setTarget(obj.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(obj)));
+    setSwathTarget(obj.id, toSwathParams(this.settings_, SatelliteSwath.meanAltKm_(obj)));
   }
 
   private getSelectedSatellite_(): Satellite | null {
-    const obj = PluginRegistry.getPlugin(SelectSatManager)?.getSelectedSat();
+    const obj = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -448,17 +479,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
   /** Reads the form after a manual edit; any geometry edit turns the preset into Custom. */
   private onFormChange_(): void {
     const prev = this.settings_;
-    const read = (id: string, lim: { min: number; max: number }, fallback: number): number => {
-      const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
-
-      if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
-        ServiceLocator.getUiManager().toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
-
-        return fallback;
-      }
-
-      return value;
-    };
+    const read = (id: string, lim: { min: number; max: number }, fallback: number): number => this.readNumberField_(id, lim, fallback);
     const next: SatelliteSwathSettings = {
       presetId: prev.presetId,
       mode: (getEl('swath-mode', true) as HTMLSelectElement | null)?.value === 'fov' ? 'fov' : 'width',
@@ -470,17 +491,34 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     };
 
     this.rejectWidthBeyondHorizon_(next, prev);
-    const isGeometryEdit =
+    if (SatelliteSwath.isGeometryEdit_(next, prev)) {
+      next.presetId = 'custom';
+    }
+    this.updateSettings(next);
+  }
+
+  /** Reads one numeric form field; out-of-range or non-numeric input toasts and returns the fallback. */
+  private readNumberField_(id: string, lim: { min: number; max: number }, fallback: number): number {
+    const value = parseFloat((getEl(id, true) as HTMLInputElement | null)?.value ?? '');
+
+    if (!Number.isFinite(value) || value < lim.min || value > lim.max) {
+      toast(l('errorMsgs.outOfRange').replace('{min}', String(lim.min)).replace('{max}', String(lim.max)), ToastMsgType.caution);
+
+      return fallback;
+    }
+
+    return value;
+  }
+
+  /** True when any geometry field differs between the edited and previous settings. */
+  private static isGeometryEdit_(next: SatelliteSwathSettings, prev: SatelliteSwathSettings): boolean {
+    return (
       next.mode !== prev.mode ||
       next.swathKm !== prev.swathKm ||
       next.fovDeg !== prev.fovDeg ||
       next.maxOffNadirDeg !== prev.maxOffNadirDeg ||
-      next.minSunElevDeg !== prev.minSunElevDeg;
-
-    if (isGeometryEdit) {
-      next.presetId = 'custom';
-    }
-    this.updateSettings(next);
+      next.minSunElevDeg !== prev.minSunElevDeg
+    );
   }
 
   /**
@@ -494,7 +532,7 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
     if (next.swathKm === prev.swathKm || !isSwathBeyondHorizon(next, alt)) {
       return;
     }
-    ServiceLocator.getUiManager().toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
+    toast(l('errorMsgs.beyondHorizon').replace('{max}', maxSwathWidthKm(alt).toFixed(0)), ToastMsgType.caution);
     next.swathKm = prev.swathKm;
   }
 
@@ -550,5 +588,11 @@ export class SatelliteSwath extends KeepTrackPlugin implements ISettingsContribu
           .replace('{km}', width >= 100 ? width.toFixed(0) : width.toFixed(1))
           .replace('{fov}', resolveFovDeg(this.settings_, alt).toFixed(2))
       : l('labels.nadirReadoutUnknown');
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    SatelliteSwath: SatelliteSwath;
   }
 }

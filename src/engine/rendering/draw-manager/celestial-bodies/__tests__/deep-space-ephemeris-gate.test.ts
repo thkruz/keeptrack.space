@@ -1,5 +1,5 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeepSpaceSatellite } from '../deep-space-satellite';
@@ -63,5 +63,25 @@ describe('deep-space ephemeris loading in embeds', () => {
   it('noCatalogOnLoad alone (URL param on the normal site) does not disable the fetch', () => {
     settingsManager.noCatalogOnLoad = true;
     expect(isRemoteEphemerisDisabled()).toBe(false);
+  });
+});
+
+describe('deep-space ephemeris loading in offline mode (F-021)', () => {
+  afterEach(() => {
+    settingsManager.offlineMode = false;
+    vi.unstubAllGlobals();
+  });
+
+  it('never requests the remote host; reads the copy served with the app', async () => {
+    settingsManager.offlineMode = true;
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
+
+    vi.stubGlobal('fetch', fetchSpy);
+    const { loadChebyshevJson } = await import('../deep-space-satellite');
+
+    await loadChebyshevJson('voyager-1.json');
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String(fetchSpy.mock.calls[0][0])).toBe('data/ephemeris/voyager-1.json');
   });
 });

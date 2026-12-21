@@ -31,7 +31,7 @@ export interface BuildConfig {
   loadingScreenCssPath: string;
   wallpapersPath: string;
   isPro: boolean;
-  /** Build edition shown on the splash screen (e.g. 'oss', 'pro', 'celestrak', 'embed'). */
+  /** Build edition shown on the splash screen (e.g. 'oss', 'pro', 'embed'). */
   edition: string;
   /** Path to the env file for dotenv-webpack (relative to project root). Defaults to '.env'. */
   envFilePath: string;
@@ -41,6 +41,9 @@ export interface BuildConfig {
    * OSS defaults to 'sgp4' (pure TypeScript); Pro selects a wasm build.
    */
   propagatorBackend: PropagatorBackend;
+
+  /** Directories under public/ this build leaves out of dist (profile.env EXCLUDE_STATIC_DIRS, comma separated). */
+  excludeStaticDirs?: string[];
 
   PUBLIC_SUPABASE_URL?: string;
   PUBLIC_SUPABASE_ANON_KEY?: string;
@@ -146,7 +149,7 @@ export class ConfigManager {
 
     Object.assign(this.config, profileOverrides);
 
-    // CLI args override profile settings (e.g., "production --profile=celestrak")
+    // CLI args override profile settings (e.g., "production --profile=pro")
     if (this.cliMode_) {
       this.config.mode = this.cliMode_;
     }
@@ -226,7 +229,10 @@ export class ConfigManager {
     this.config.loadingScreenCssPath = process.env.LOADING_SCREEN_CSS_PATH ?? envVars.LOADING_SCREEN_CSS_PATH ?? this.config.loadingScreenCssPath;
     this.config.primaryLogoPath = process.env.PRIMARY_LOGO_PATH ?? envVars.PRIMARY_LOGO_PATH ?? this.config.primaryLogoPath;
     this.config.secondaryLogoPath = process.env.SECONDARY_LOGO_PATH ?? envVars.SECONDARY_LOGO_PATH ?? this.config.secondaryLogoPath;
-    this.config.mode = (process.env.MODE ?? envVars.MODE ?? this.config.mode ?? 'development') as 'development' | 'production' | 'none';
+    // An explicit command-line mode ("production") beats MODE from the OS env and from the env file (dotenv has already
+    // copied the file into process.env here); without one, MODE from the env and then the file stays the default.
+    this.config.mode = this.cliMode_
+      ?? (process.env.MODE ?? envVars.MODE ?? this.config.mode ?? 'development') as 'development' | 'production' | 'none';
 
     // Parse isPro as boolean
     const isPro = process.env.IS_PRO ?? envVars.IS_PRO;

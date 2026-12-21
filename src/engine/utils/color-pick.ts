@@ -19,8 +19,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-
 export class ColorPick {
   element: HTMLElement;
   options: {
@@ -33,6 +33,10 @@ export class ColorPick {
   };
   color: string;
   palette: string[];
+
+  private readonly abort_ = new AbortController();
+  private readonly onElementClick_ = (event: MouseEvent): void => this.handleClick(event);
+  private readonly onDocumentClick_ = (): void => this.hide();
 
   constructor(element: HTMLElement, options = {}) {
     this.element = element;
@@ -54,8 +58,13 @@ export class ColorPick {
 
     this.palette = [...new Set(this.options.palette.map((color) => color.toUpperCase()))];
 
-    this.element.addEventListener('click', this.handleClick.bind(this));
-    document.addEventListener('click', this.hide.bind(this));
+    this.element.addEventListener('click', this.onElementClick_, { signal: this.abort_.signal });
+    document.addEventListener('click', this.onDocumentClick_, { signal: this.abort_.signal });
+  }
+
+  /** Removes the listeners this picker added to its element and to `document`. Safe to call twice. */
+  destroy(): void {
+    this.abort_.abort();
   }
 
   handleClick(event: MouseEvent) {

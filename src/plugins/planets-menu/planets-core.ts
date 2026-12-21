@@ -1,5 +1,6 @@
-import { SolarBody } from '@app/engine/core/interfaces';
-import { Kilometers, RADIUS_OF_EARTH } from '@ootk/src/main';
+import { SolarBody } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from 'ootk';
 
 /**
  * planets-core.ts holds the DOM-free, GL-free view configuration for centering
@@ -17,7 +18,7 @@ export interface BodyViewConfig {
   dotSize: number;
   /** Whether to draw the full heliocentric orbit paths for this body. */
   drawOrbits: boolean;
-  /** Whether to clear the line manager (used for Earth/Moon to drop deep-space lines). */
+  /** Whether to drop the heliocentric orbit paths (used for Earth/Moon). */
   clearLines: boolean;
   /** Whether to swap the body to its highest quality texture on selection. */
   useHighestQualityTexture: boolean;
@@ -33,7 +34,7 @@ export interface BodyViewConfig {
 /** Zoom limits expressed in plain numbers for readability; cast to Kilometers on return. */
 const SUN_MIN_ZOOM = 62e6; // 62 million km
 const SUN_MAX_ZOOM = 1.5e10; // 15 billion km
-const EARTH_MIN_ZOOM = RADIUS_OF_EARTH + 50;
+const EARTH_MIN_ZOOM = WGS84_A + 50;
 const NEAR_BODY_MAX_ZOOM = 1.2e6; // 1.2 million km (Earth and Moon)
 const PLANET_MAX_ZOOM = 1.3e10; // 13 billion km
 /** Multiplier applied to a body's radius to keep the camera just above its surface. */

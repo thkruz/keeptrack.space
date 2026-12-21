@@ -20,7 +20,7 @@
 
 .ba-table-header th {
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   opacity: 0.6;
   padding: 4px 6px;
@@ -82,7 +82,7 @@
   font-size: 12px;
   line-height: 1.5;
   margin: 8px 0;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 .breakup-info-grid {
@@ -109,7 +109,7 @@
 .ba-empty-state {
   text-align: center;
   margin-top: 12px;
-  color: var(--color-dark-text-accent);
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
 }
 
 /* Dispersion (min/max/mean/spread) table. */
@@ -171,7 +171,7 @@
   padding: 0 4px;
   border: 1px solid #ffb300;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 14px;
   white-space: nowrap;
   color: #ffb300;

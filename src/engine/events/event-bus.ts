@@ -1,15 +1,26 @@
-import type { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import type { OemSatellite } from '@app/app/objects/oem-satellite';
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import type { MissileObject } from '@app/engine/objects/MissileObject';
+import type { OemObject } from '@app/engine/objects/oem-object';
+import type { LineHandle } from '@app/engine/rendering/line-manager/line';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import type { BaseObject, Milliseconds, Satellite } from '@ootk/src/main';
-import type { User } from '@supabase/supabase-js';
+import type { CameraType } from '../camera/camera-type';
+import { type Disposable, toDisposable } from '../core/disposable';
+import type { SolarBody } from '../core/interfaces';
 import type { PanTouchEvent, TapTouchEvent } from '../input/input-manager/touch-input';
 import type { StorageKey } from '../persistence/storage-key';
 import type { RmbMenuContext } from '../plugins/core/plugin-capabilities';
-import type { LineManager } from '../rendering/line-manager';
 import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
+import type { AccountUserInfo } from './account-user';
 import { EventBusEvent, PluginActionSubject } from './event-bus-events';
+
+/** Engine boot steps the splash screen can announce; the app maps each to its own text. */
+export type LoadingStatus = 'painting' | 'models';
+
+/** What an {@link EventBusEvent.onLineAdded} or {@link EventBusEvent.onLinesCleared} listener receives: the lines drawn after the change. */
+export interface LineOverlayState {
+  readonly lines: readonly LineHandle[];
+}
 
 export interface EngineEventMap {
   [EventBusEvent.update]: [number];
@@ -31,7 +42,6 @@ export interface EngineEventMap {
   [EventBusEvent.uiManagerFinal]: [];
   [EventBusEvent.resetSensor]: [];
   [EventBusEvent.setSensor]: [DetailedSensor | string | null, number | null];
-  [EventBusEvent.changeSensorMarkers]: [string];
   [EventBusEvent.resize]: [];
   [EventBusEvent.altCanvasResize]: [];
   [EventBusEvent.endOfDraw]: [Milliseconds];
@@ -41,8 +51,8 @@ export interface EngineEventMap {
   [EventBusEvent.onWatchlistAdd]: [{ id: number; inView: boolean }[]];
   [EventBusEvent.onWatchlistRemove]: [{ id: number; inView: boolean }[]];
   [EventBusEvent.staticOffsetChange]: [number];
-  [EventBusEvent.onLineAdded]: [LineManager];
-  [EventBusEvent.onLinesCleared]: [LineManager];
+  [EventBusEvent.onLineAdded]: [LineOverlayState];
+  [EventBusEvent.onLinesCleared]: [LineOverlayState];
   [EventBusEvent.sensorDotSelected]: [DetailedSensor];
   [EventBusEvent.canvasMouseDown]: [MouseEvent];
   [EventBusEvent.touchStart]: [TapTouchEvent | PanTouchEvent];
@@ -53,9 +63,14 @@ export interface EngineEventMap {
   [EventBusEvent.onKeepTrackReady]: [];
   [EventBusEvent.selectSatData]: [Satellite | MissileObject | BaseObject, number];
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
+  [EventBusEvent.focusChanged]: [number, number];
+  [EventBusEvent.planetSelected]: [SolarBody];
+  [EventBusEvent.earthCenteredForSelection]: [boolean];
+  [EventBusEvent.earthLookApplied]: [];
+  [EventBusEvent.selectionCleared]: [];
   [EventBusEvent.uiManagerInit]: [];
   [EventBusEvent.uiManagerOnReady]: [];
-  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemSatellite];
+  [EventBusEvent.updateSelectBox]: [Satellite | MissileObject | OemObject];
   [EventBusEvent.ConeMeshUpdate]: [];
   [EventBusEvent.FrustumMeshUpdate]: [];
   [EventBusEvent.bottomMenuModeChange]: [];
@@ -74,8 +89,8 @@ export interface EngineEventMap {
   [EventBusEvent.satInfoBoxFinal]: [];
   [EventBusEvent.satInfoBoxShown]: [];
   [EventBusEvent.error]: [Error, string]; // error, function name
-  [EventBusEvent.userAccountChange]: [User | null]; // user
-  [EventBusEvent.userLogin]: [User | null]; // user
+  [EventBusEvent.userAccountChange]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
+  [EventBusEvent.userLogin]: [AccountUserInfo | null]; // frozen { isSignedIn: true }, or null
   [EventBusEvent.userLogout]: []; // no arguments
   [EventBusEvent.SceneReady]: []; // no arguments
   [EventBusEvent.highPerformanceRender]: [Milliseconds]; // delta time
@@ -87,12 +102,14 @@ export interface EngineEventMap {
   [EventBusEvent.screenshotComposite]: [CanvasRenderingContext2D, number, number];
   [EventBusEvent.screenshotShouldCropSquare]: [];
   [EventBusEvent.catalogReloaded]: [];
+  [EventBusEvent.satellitesDeactivated]: [];
   [EventBusEvent.beforeFilterTLEDatabase]: [];
   [EventBusEvent.connectivityChange]: [boolean]; // isOnline
   [EventBusEvent.loginGateStateChange]: [boolean]; // isAuthenticated
-  [EventBusEvent.colorSchemeChanged]: [unknown]; // scheme instance
-  [EventBusEvent.scenarioBoundsChanged]: [unknown]; // ScenarioData
-  [EventBusEvent.scenarioUpdated]: [unknown]; // ScenarioData
+  [EventBusEvent.colorSchemeChanged]: [{ readonly id: string; readonly name: string }]; // frozen scheme descriptor
+  [EventBusEvent.urlUpdateRequested]: [boolean]; // isMaxData
+  [EventBusEvent.scenarioBoundsChanged]: [];
+  [EventBusEvent.scenarioUpdated]: [];
   [EventBusEvent.cameraTypeChanged]: [string]; // camera type name
   [EventBusEvent.viewportLayoutChanged]: [string]; // ViewportLayout value
   [EventBusEvent.onColorBufferReady]: [];
@@ -100,6 +117,8 @@ export interface EngineEventMap {
   [EventBusEvent.textureStatusChanged]: [TextureStatus];
   [EventBusEvent.settingsMenuRefresh]: [];
   [EventBusEvent.splashScreenHidden]: [];
+  [EventBusEvent.loadingStatus]: [LoadingStatus];
+  [EventBusEvent.colorSchemeLayerChange]: [string]; // scheme id
   [EventBusEvent.keyboardShortcutUsed]: [string, string]; // pluginId, key
   [EventBusEvent.pluginFormSubmitted]: [string]; // pluginId
   [EventBusEvent.pluginActionUsed]: [string, PluginActionSubject?]; // pluginId, what the action was about
@@ -109,15 +128,31 @@ export interface EngineEventMap {
   [EventBusEvent.languageChanged]: [string]; // language code
   [EventBusEvent.shareAction]: [string]; // 'copy' | 'native'
   [EventBusEvent.settingsChanged]: [string]; // control id
+  [EventBusEvent.settingsUpdated]: [string, string[]]; // settings command group, changed keys
+  [EventBusEvent.cameraModeActivated]: [string, CameraType]; // mode name, camera type it drives
+  [EventBusEvent.cameraModeDeactivated]: [string, CameraType];
 }
 
 export interface EventBusRegisterParams<T extends EventBusEvent> {
   event: T;
   cb: (...args: EngineEventMap[T]) => void;
+  /**
+   * Id of the plugin whose code made this registration, or null for host code. Set from the bus's current owner
+   * (see {@link EventBus.runAs}); the host destroys a plugin's listeners by this id.
+   */
+  owner?: string | null;
 }
 
 export class EventBus {
   private static instance_: EventBus;
+
+  /**
+   * Owner id stamped on new registrations. The host sets it while a plugin's own code runs: during the plugin's
+   * init (see {@link EventBus.runAs}) and while one of the plugin's listeners runs inside emit. Registrations made
+   * from timers, promises or other async callbacks are not attributed; plugins release those through their
+   * disposal scope.
+   */
+  private currentOwner_: string | null = null;
 
   static getInstance(): EventBus {
     if (!EventBus.instance_) {
@@ -146,6 +181,7 @@ export class EventBus {
     this.verifyEvent_(event);
 
     const listeners = <EventBusRegisterParams<T>[]>this.events[event];
+    const prevOwner = this.currentOwner_;
 
     // Hot path: this runs for every per-frame emit (update, updateLoop, endOfDraw, ...).
     // Branch on arity so the common 0/1-arg emits call the listener directly, avoiding the
@@ -157,6 +193,7 @@ export class EventBus {
     switch (args.length) {
       case 0:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             (listener.cb as (...a: unknown[]) => void)();
           } catch (e) {
@@ -166,6 +203,7 @@ export class EventBus {
         break;
       case 1:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             (listener.cb as (a: unknown) => void)(args[0]);
           } catch (e) {
@@ -175,6 +213,7 @@ export class EventBus {
         break;
       default:
         for (const listener of listeners) {
+          this.currentOwner_ = listener.owner ?? null;
           try {
             listener.cb(...args);
           } catch (e) {
@@ -182,6 +221,7 @@ export class EventBus {
           }
         }
     }
+    this.currentOwner_ = prevOwner;
   }
 
   /** Listener registrations that already reported a throw, so a per-frame failure logs once. */
@@ -208,7 +248,9 @@ export class EventBus {
     // the .map() before the remaining listeners are scheduled. Fail-fast still
     // applies: the first rejection rejects emitAsync, but every listener gets
     // a chance to run.
-    await Promise.all((<EventBusRegisterParams<T>[]>this.events[event]).map((cb: EventBusRegisterParams<T>) => Promise.resolve().then(() => cb.cb(...args))));
+    await Promise.all(
+      (<EventBusRegisterParams<T>[]>this.events[event]).map((cb: EventBusRegisterParams<T>) => Promise.resolve().then(() => this.runAs(cb.owner ?? null, () => cb.cb(...args))))
+    );
   }
 
   /**
@@ -218,14 +260,80 @@ export class EventBus {
    * @param params.cb - The callback function to register.
    * @throws An error if the event is invalid.
    */
-  on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
+  on<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable {
     this.verifyEvent_(event);
 
-    // Add the callback
-    this.events[event].push({
+    const registration: EventBusRegisterParams<T> = {
       cb,
       event: <T>(<unknown>null),
-    });
+      owner: this.currentOwner_,
+    };
+
+    this.events[event].push(registration);
+
+    return toDisposable(() => this.removeRegistration_(event, registration));
+  }
+
+  /**
+   * Removes one registration object. Copy-on-write: an emit already iterating the old array finishes over it, so
+   * removing a listener mid-emit never skips the next one.
+   */
+  private removeRegistration_<T extends EventBusEvent>(event: T, registration: EventBusRegisterParams<T>): void {
+    const listeners = <EventBusRegisterParams<T>[]>this.events[event];
+
+    if (!listeners?.includes(registration)) {
+      return;
+    }
+    (this.events as unknown as Record<EventBusEvent, EventBusRegisterParams<T>[]>)[event] = listeners.filter((l) => l !== registration);
+  }
+
+  /**
+   * Runs `fn` with `owner` stamped on every event registration it makes synchronously, including registrations made
+   * later by those listeners while they run. The host wraps each plugin's init in this so the plugin's subscriptions
+   * can be counted and released when it is destroyed.
+   */
+  runAs<R>(owner: string | null, fn: () => R): R {
+    const prevOwner = this.currentOwner_;
+
+    this.currentOwner_ = owner;
+    try {
+      return fn();
+    } finally {
+      this.currentOwner_ = prevOwner;
+    }
+  }
+
+  /** Number of live registrations, for one owner id, or for every owner when `owner` is omitted. */
+  listenerCount(owner?: string | null): number {
+    let count = 0;
+
+    for (const listeners of Object.values(this.events) as EventBusRegisterParams<EventBusEvent>[][]) {
+      for (const listener of listeners ?? []) {
+        if (owner === undefined || (listener.owner ?? null) === owner) {
+          count++;
+        }
+      }
+    }
+
+    return count;
+  }
+
+  /** Removes every registration stamped with `owner`. Returns how many were removed. */
+  disposeOwner(owner: string): number {
+    let removed = 0;
+    const events = this.events as Record<EventBusEvent, EventBusRegisterParams<EventBusEvent>[]>;
+
+    for (const event of Object.keys(events) as EventBusEvent[]) {
+      const listeners = events[event] ?? [];
+      const kept = listeners.filter((l) => l.owner !== owner);
+
+      if (kept.length !== listeners.length) {
+        removed += listeners.length - kept.length;
+        events[event] = kept;
+      }
+    }
+
+    return removed;
   }
 
   /** If the callback does not exist, create it */
@@ -241,7 +349,7 @@ export class EventBus {
    * @param {string} params.cbName - The name of the callback function.
    * @param params.cb - The callback function to register.
    */
-  once<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
+  once<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void): Disposable {
     this.verifyEvent_(event);
     let isFired = false;
     const wrapper = (...args: EngineEventMap[T]) => {
@@ -261,19 +369,28 @@ export class EventBus {
       cb(...args);
     };
 
-    this.events[event].push({
+    const registration: EventBusRegisterParams<T> = {
       cb: wrapper,
       event: <T>(<unknown>null),
+      owner: this.currentOwner_,
+    };
+
+    this.events[event].push(registration);
+
+    // Disposing before the event fires cancels it; after it fired this does nothing.
+    return toDisposable(() => {
+      isFired = true;
+      this.removeRegistration_(event, registration);
     });
   }
 
   unregister<T extends EventBusEvent>(event: T, cb: (...args: EngineEventMap[T]) => void) {
-    for (let i = 0; i < this.events[event].length; i++) {
-      if (this.events[event][i].cb === cb) {
-        this.events[event].splice(i, 1);
+    const registration = (this.events[event] ?? []).find((l) => l.cb === cb);
 
-        return;
-      }
+    if (registration) {
+      this.removeRegistration_(event, registration);
+
+      return;
     }
     // If we got this far, it means we couldn't find the callback
     errorManagerInstance.log(`Callback for event ${event} was not found in unregister.`);

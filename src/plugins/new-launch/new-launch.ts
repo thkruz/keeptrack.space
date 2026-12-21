@@ -1,24 +1,39 @@
-import { SatMath } from '@app/app/analysis/sat-math';
-import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { launchSites } from '@app/app/data/catalogs/launch-sites';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { GetSatType, MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { TimeManager } from '@app/engine/core/time-manager';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { GroupedPicker } from '@app/engine/ui/grouped-picker';
-import { initMaterialSelects } from '@app/engine/ui/material-select';
-import { dateFormat } from '@app/engine/utils/dateFormat';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { escapeHtml } from '@app/engine/utils/escape-html';
-import { getEl } from '@app/engine/utils/get-el';
-import { hideLoading, showLoadingSticky } from '@app/engine/utils/showLoading';
-import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { t7e } from '@app/locales/keys';
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
+import {
+  type ClickDragOptions,
+  dateFormat,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  escapeHtml,
+  FocusTarget,
+  GetSatType,
+  GroupedPicker,
+  getEl,
+  getNextAnalystSlot,
+  getTleEpochFields,
+  hideLoading,
+  html,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type IScenarioCapable,
+  initMaterialSelects,
+  jumpToTime,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  replaceCatalogObject,
+  SatSelection,
+  SoundNames,
+  seedCatalogPositions,
+  showLoadingSticky,
+  stopCameraAutoPan,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
+import type { PositionCruncherOutgoingMsg } from '@keeptrack/plugin-api/analysis';
+import { SatMath, waitForCruncher } from '@keeptrack/plugin-api/analysis';
+import { LaunchSite, launchSites } from '@keeptrack/plugin-api/catalog';
+import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
 import {
   BaseObject,
   calcGmst,
@@ -40,12 +55,10 @@ import {
   TemeVec3,
   TleLine1,
   TleLine2,
-} from '@ootk/src/main';
-import rocketLaunchPng from '@public/img/icons/rocket-launch.png';
-import { ClickDragOptions, KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { IHelpConfig, IKeyboardShortcut } from '../../engine/plugins/core/plugin-capabilities';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+  // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+} from 'ootk';
 import './new-launch.css';
+import { getCatalog, sendSatEdit } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -58,21 +71,46 @@ export interface LaunchParams {
   name: string;
 }
 
-export class NewLaunch extends KeepTrackPlugin {
+/** A launch as saved in a scenario file. */
+export type SerializedLaunch = LaunchParams;
+
+/** The slice of a saved scenario NewLaunch owns. */
+export interface LaunchScenarioState {
+  launches?: SerializedLaunch[];
+}
+
+export class NewLaunch extends KeepTrackPlugin implements IScenarioCapable<LaunchScenarioState> {
   readonly id = 'NewLaunch';
-  dependencies_ = [SelectSatManager.name];
-  protected readonly selectSatManager_: SelectSatManager;
+  dependencies_ = [];
   protected facilityPicker_: GroupedPicker | null = null;
   lastLaunchParams: LaunchParams | null = null;
 
-  constructor() {
-    super();
-    const selectSatManagerInstance = PluginRegistry.getPlugin(SelectSatManager);
+  readonly scenarioKeys: readonly string[] = ['launches'];
 
-    if (!selectSatManagerInstance) {
-      throw new Error('SelectSatManager not found');
+  captureScenario(): LaunchScenarioState {
+    const params = this.lastLaunchParams;
+
+    if (!params) {
+      return {};
     }
-    this.selectSatManager_ = selectSatManagerInstance;
+
+    return {
+      launches: [
+        {
+          templateSccNum: params.templateSccNum,
+          launchSiteKey: params.launchSiteKey,
+          launchDirection: params.launchDirection,
+          tle1: params.tle1,
+          tle2: params.tle2,
+          name: params.name,
+        },
+      ],
+    };
+  }
+
+  /** Launched satellites come back with the saved catalog, so there is nothing to replay here. */
+  restoreScenario(_state: LaunchScenarioState, _warnings: string[]): void {
+    // intentionally empty
   }
 
   bottomIconCallback = () => {
@@ -83,7 +121,7 @@ export class NewLaunch extends KeepTrackPlugin {
       return;
     }
 
-    const sat = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.selectedSat, GetSatType.EXTRA_ONLY) as Satellite;
+    const sat = getCatalog().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     // Validate satellite before changing DOM
     if (!(sat instanceof Satellite) || !sat.sccNum || !sat.inclination || isNaN(sat.inclination)) {
@@ -318,10 +356,10 @@ export class NewLaunch extends KeepTrackPlugin {
    */
   protected resolveMatchTarget_(): Satellite | null {
     const sccNum = (getEl('nl-scc') as HTMLInputElement | null)?.value.trim() ?? '';
-    const sat = sccNum ? ServiceLocator.getCatalogManager().sccNum2Sat(sccNum) : null;
+    const sat = sccNum ? getCatalog().sccNum2Sat(sccNum) : null;
 
     if (!sat) {
-      ServiceLocator.getUiManager().toast(t7e('plugins.NewLaunch.errorMsgs.windowNoTarget' as T7eKey), ToastMsgType.caution);
+      keepTrackApi.getUiManager().toast(t7e('plugins.NewLaunch.errorMsgs.windowNoTarget' as T7eKey), ToastMsgType.caution);
     }
 
     return sat;
@@ -330,7 +368,7 @@ export class NewLaunch extends KeepTrackPlugin {
   /** The launch site coordinates for the window search. Pro overrides for custom locations. */
   protected resolveLaunchSiteLatLon_(): { lat: Degrees; lon: Degrees } | null {
     const facility = (getEl('nl-facility') as HTMLInputElement | null)?.value ?? '';
-    const site = ServiceLocator.getCatalogManager().launchSites[facility];
+    const site = getCatalog().launchSites[facility];
 
     if (!site) {
       return null;
@@ -347,7 +385,7 @@ export class NewLaunch extends KeepTrackPlugin {
    * current simulation time.
    */
   protected onMatchTargetPlane_(): void {
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
     const targetSat = this.resolveMatchTarget_();
 
     if (!targetSat) {
@@ -365,18 +403,7 @@ export class NewLaunch extends KeepTrackPlugin {
       return;
     }
 
-    const direction = <'N' | 'S'>((getEl('nl-updown') as HTMLInputElement | null)?.value ?? 'N');
-    // Prefer the drift-aware target RAAN; fall back to the epoch value when
-    // the satellite record is not (yet) available.
-    const satrec = targetSat.satrec as SatelliteRecord | null;
-    const finder = new LaunchWindowFinder({
-      siteLat: site.lat,
-      siteLon: site.lon,
-      inclination: targetSat.inclination,
-      direction,
-      targetRaan: satrec ? (time: Date) => LaunchWindowFinder.meanRaanAt(satrec, time) : targetSat.rightAscension,
-      startTime: ServiceLocator.getTimeManager().simulationTimeObj,
-    });
+    const finder = this.createPlaneFinder_(targetSat, site);
 
     const window = finder.findBestLaunchTime();
 
@@ -387,8 +414,25 @@ export class NewLaunch extends KeepTrackPlugin {
       return;
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
     this.applyMatchedWindow_(window, { target: `${targetSat.name} (${targetSat.sccNum})`, site: this.launchSiteLabel_(site) });
+  }
+
+  private createPlaneFinder_(targetSat: Satellite, site: { lat: Degrees; lon: Degrees }): LaunchWindowFinder {
+    const direction = <'N' | 'S'>((getEl('nl-updown') as HTMLInputElement | null)?.value ?? 'N');
+    // Prefer the drift-aware target RAAN; fall back to the epoch value when
+    // the satellite record is not (yet) available.
+    const satrec = targetSat.satrec as SatelliteRecord | null;
+    const finder = new LaunchWindowFinder({
+      siteLat: site.lat,
+      siteLon: site.lon,
+      inclination: targetSat.inclination,
+      direction,
+      targetRaan: satrec ? (time: Date) => LaunchWindowFinder.meanRaanAt(satrec, time) : targetSat.rightAscension,
+      startTime: keepTrackApi.getTimeManager().simulationTimeObj,
+    });
+
+    return finder;
   }
 
   /**
@@ -483,7 +527,7 @@ export class NewLaunch extends KeepTrackPlugin {
   }
   submitCallback: () => void = () => {
     const sccNum = (<HTMLInputElement>getEl('nl-scc')).value.trim();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     // sccNum2Sat accepts the string form directly; parseInt would drop alpha-5/extended.
     const inputSat = catalogManagerInstance.sccNum2Sat(sccNum)!;
 
@@ -504,12 +548,11 @@ export class NewLaunch extends KeepTrackPlugin {
     }
     this.isDoingCalculations_ = true;
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     showLoadingSticky();
 
-    const nominalSat = catalogManagerInstance.getNextAvailableAnalystSat();
+    const nominalSat = getNextAnalystSlot();
 
     if (!nominalSat) {
       uiManagerInstance.toast(t7e('plugins.NewLaunch.errorMsgs.noMoreNominalSatellites' as T7eKey), ToastMsgType.critical);
@@ -542,10 +585,10 @@ export class NewLaunch extends KeepTrackPlugin {
    */
   protected launchFromSite_(sat: Satellite, id: number): void {
     const eMsg = (key: string) => t7e(`plugins.NewLaunch.errorMsgs.${key}` as T7eKey);
-    const timeManagerInstance = ServiceLocator.getTimeManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const uiManagerInstance = ServiceLocator.getUiManager();
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    const timeManagerInstance = keepTrackApi.getTimeManager();
+    const catalogManagerInstance = getCatalog();
+    const uiManagerInstance = keepTrackApi.getUiManager();
+    const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     const upOrDown = <'N' | 'S'>(<HTMLInputElement>getEl('nl-updown')).value;
     const launchFac = (<HTMLInputElement>getEl('nl-facility')).value;
@@ -575,23 +618,15 @@ export class NewLaunch extends KeepTrackPlugin {
      * }
      * Set time to 0000z for relative time.
      */
-    const today = new Date(); // Need to know today for the 0000z launch time
-    const quadZTime = new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0); // New Date object of the future collision
-
-    // Date object defaults to local time.
-    quadZTime.setUTCHours(0); // Move to UTC Hour
-
-    // A matched launch window overrides the default 0000z launch time so the
-    // resulting plane's RAAN lines up with the target satellite's plane.
-    const launchTime = this.matchedLaunchTime_ ?? quadZTime;
+    const launchTime = this.resolveLaunchTime_();
 
     const cacheStaticOffset = timeManagerInstance.staticOffset; // Cache the current static offset
 
-    timeManagerInstance.changeSimulationTime(launchTime.getTime());
+    jumpToTime(launchTime.getTime());
 
     colorSchemeManagerInstance.calculateColorBuffers(true);
 
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    stopCameraAutoPan();
 
     const simulationTimeObj = timeManagerInstance.simulationTimeObj;
 
@@ -601,16 +636,10 @@ export class NewLaunch extends KeepTrackPlugin {
     const tle2 = TLEs[1];
 
     if (tle1 === 'Error' || tle1.length !== 69 || tle2.length !== 69) {
-      if (tle1 === 'Error') {
-        uiManagerInstance.toast(eMsg('failedToCreateTle').replace('{error}', tle2), ToastMsgType.critical);
-      } else if (tle1.length !== 69) {
-        uiManagerInstance.toast(eMsg('invalidTle1Length').replace('{tle}', tle1), ToastMsgType.critical);
-      } else if (tle2.length !== 69) {
-        uiManagerInstance.toast(eMsg('invalidTle2Length').replace('{tle}', tle2), ToastMsgType.critical);
-      }
+      this.toastTleFailure_(tle1, tle2, eMsg);
 
       // We have to change the time for the TLE creation, but it failed, so revert it.
-      timeManagerInstance.changeStaticOffset(cacheStaticOffset);
+      jumpToTime(Date.now() + cacheStaticOffset);
       this.isDoingCalculations_ = false;
       hideLoading();
 
@@ -627,43 +656,41 @@ export class NewLaunch extends KeepTrackPlugin {
 
       return;
     }
-    if (SatMath.altitudeCheck(sat.satrec, simulationTimeObj) > 1) {
-      this.lastLaunchParams = {
-        templateSccNum: sat.sccNum,
-        launchSiteKey: launchFac,
-        launchDirection: upOrDown,
-        tle1,
-        tle2,
-        name: sat.name,
-      };
+    this.sendLaunchedSat_(sat, id, { tle1, tle2: tle2 as TleLine2, launchFac, upOrDown, simulationTimeObj }, eMsg);
 
-      catalogManagerInstance.satCruncherThread.sendSatEdit(id, tle1, tle2, true);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+    this.waitForLaunchCruncher_(sat, eMsg);
+  }
 
-      const orbitManagerInstance = ServiceLocator.getOrbitManager();
+  private resolveLaunchTime_(): Date {
+    const today = new Date(); // Need to know today for the 0000z launch time
+    const quadZTime = new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0); // New Date object of the future collision
 
-      if (id) {
-        orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
-        catalogManagerInstance.seedDotPosition(id);
-      }
-    } else {
-      uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
-    }
+    // Date object defaults to local time.
+    quadZTime.setUTCHours(0); // Move to UTC Hour
+
+    // A matched launch window overrides the default 0000z launch time so the
+    // resulting plane's RAAN lines up with the target satellite's plane.
+    const launchTime = this.matchedLaunchTime_ ?? quadZTime;
+
+    return launchTime;
+  }
+
+  private waitForLaunchCruncher_(sat: Satellite, eMsg: (key: string) => string): void {
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     waitForCruncher({
-      cruncher: catalogManagerInstance.satCruncherThread?.worker as Worker,
       cb: () => {
         this.isDoingCalculations_ = false;
         hideLoading();
 
         // Deseletect the satellite
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(sat.id);
+        SatSelection.getInstance().select(sat.id);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.launchNominalCreated' as T7eKey), ToastMsgType.standby);
         uiManagerInstance.searchManager.doSearch(sat.sccNum);
 
         uiManagerInstance.toast(t7e('plugins.NewLaunch.msgs.timeRelativeToLaunch' as T7eKey), ToastMsgType.standby);
-        ServiceLocator.getSoundManager()?.play(SoundNames.LIFT_OFF);
+        keepTrackApi.getSoundManager()?.play(SoundNames.LIFT_OFF);
       },
       validationFunc: (data: PositionCruncherOutgoingMsg) => typeof data.satPos !== 'undefined',
       error: () => {
@@ -679,6 +706,51 @@ export class NewLaunch extends KeepTrackPlugin {
       skipNumber: 2,
       maxRetries: 50,
     });
+  }
+
+  private sendLaunchedSat_(
+    sat: Satellite,
+    id: number,
+    launch: { tle1: TleLine1; tle2: TleLine2; launchFac: string; upOrDown: 'N' | 'S'; simulationTimeObj: Date },
+    eMsg: (key: string) => string
+  ): void {
+    const { tle1, tle2, launchFac, upOrDown, simulationTimeObj } = launch;
+    const uiManagerInstance = keepTrackApi.getUiManager();
+
+    if (SatMath.altitudeCheck(sat.satrec, simulationTimeObj) > 1) {
+      this.lastLaunchParams = {
+        templateSccNum: sat.sccNum,
+        launchSiteKey: launchFac,
+        launchDirection: upOrDown,
+        tle1,
+        tle2,
+        name: sat.name,
+      };
+
+      sendSatEdit(id, tle1, tle2, true);
+      this.scope_.reportAction({ satId: id });
+
+      const orbitManagerInstance = keepTrackApi.getOrbitManager();
+
+      if (id) {
+        orbitManagerInstance.changeOrbitBufferData(id, tle1, tle2);
+        seedCatalogPositions([id]);
+      }
+    } else {
+      uiManagerInstance.toast(eMsg('failedAltitudeTest'), ToastMsgType.critical);
+    }
+  }
+
+  private toastTleFailure_(tle1: string, tle2: string, eMsg: (key: string) => string): void {
+    const uiManagerInstance = keepTrackApi.getUiManager();
+
+    if (tle1 === 'Error') {
+      uiManagerInstance.toast(eMsg('failedToCreateTle').replace('{error}', tle2), ToastMsgType.critical);
+    } else if (tle1.length !== 69) {
+      uiManagerInstance.toast(eMsg('invalidTle1Length').replace('{tle}', tle1), ToastMsgType.critical);
+    } else if (tle2.length !== 69) {
+      uiManagerInstance.toast(eMsg('invalidTle2Length').replace('{tle}', tle2), ToastMsgType.critical);
+    }
   }
 
   /**
@@ -731,7 +803,7 @@ export class NewLaunch extends KeepTrackPlugin {
 
   /** Disabled with a selection that is neither a satellite nor a launch site: say what to select. */
   getDisabledReason(): string | null {
-    const obj = ServiceLocator.getCatalogManager().getObject(this.selectSatManager_.selectedSat, GetSatType.EXTRA_ONLY);
+    const obj = getCatalog().getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY);
 
     if (obj && !obj.isSatellite() && obj.type !== SpaceObjectType.LAUNCH_SITE) {
       return t7e('pluginDrawer.reasonSelectSatelliteOrLaunchSite');
@@ -854,29 +926,32 @@ export class NewLaunch extends KeepTrackPlugin {
     }
   }
 
+  private warnOnBadFormats_(inputParams: Satellite, eMsg: (key: string) => string): void {
+    const eccFrac = inputParams.eccentricity.toString().split('.')[1] ?? '0';
+
+    if (!/^\d{7}$/u.test(eccFrac.padStart(7, '0'))) {
+      keepTrackApi.getUiManager().toast(eMsg('invalidEccentricityFormat'), ToastMsgType.critical, true);
+      errorManagerInstance.warn(eMsg('eccentricityFormatIssue'));
+    }
+
+    if (!/^\d{2}$/u.test(inputParams.epochYear.toString()?.padStart(2, '0'))) {
+      keepTrackApi.getUiManager().toast(eMsg('invalidEpochYearFormat'), ToastMsgType.critical, true);
+      errorManagerInstance.warn(eMsg('epochYearFormatIssue'));
+    }
+
+    if (!/^(?:\d{3}\.\d{8})$/u.test(inputParams.epochDay.toFixed(8).padStart(12, '0'))) {
+      keepTrackApi.getUiManager().toast(eMsg('invalidEpochDayFormat'), ToastMsgType.critical, true);
+      errorManagerInstance.warn(eMsg('epochDayFormatIssue'));
+    }
+  }
+
   protected createNominalSat_(inputParams: Satellite, scc: string, id: number): Satellite | null {
     const eMsg = (key: string) => t7e(`plugins.NewLaunch.errorMsgs.${key}` as T7eKey);
     const country = inputParams.country;
     const type = inputParams.type;
     const intl = `${inputParams.epochYear}69B`; // International designator
 
-    // Verify ecen, epochyr, epochday formats
-    const eccFrac = inputParams.eccentricity.toString().split('.')[1] ?? '0';
-
-    if (!/^\d{7}$/u.test(eccFrac.padStart(7, '0'))) {
-      ServiceLocator.getUiManager().toast(eMsg('invalidEccentricityFormat'), ToastMsgType.critical, true);
-      errorManagerInstance.warn(eMsg('eccentricityFormatIssue'));
-    }
-
-    if (!/^\d{2}$/u.test(inputParams.epochYear.toString()?.padStart(2, '0'))) {
-      ServiceLocator.getUiManager().toast(eMsg('invalidEpochYearFormat'), ToastMsgType.critical, true);
-      errorManagerInstance.warn(eMsg('epochYearFormatIssue'));
-    }
-
-    if (!/^(?:\d{3}\.\d{8})$/u.test(inputParams.epochDay.toFixed(8).padStart(12, '0'))) {
-      ServiceLocator.getUiManager().toast(eMsg('invalidEpochDayFormat'), ToastMsgType.critical, true);
-      errorManagerInstance.warn(eMsg('epochDayFormatIssue'));
-    }
+    this.warnOnBadFormats_(inputParams, eMsg);
 
     // Create TLE from parameters
     const { tle1: tle1_, tle2 } = FormatTle.createTle({
@@ -900,7 +975,7 @@ export class NewLaunch extends KeepTrackPlugin {
       return null;
     }
 
-    const currentEpoch = TimeManager.currentEpoch(ServiceLocator.getTimeManager().simulationTimeObj);
+    const currentEpoch = getTleEpochFields(keepTrackApi.getTimeManager().simulationTimeObj);
 
     const tle1 = (tle1_.slice(0, 18) + currentEpoch[0] + currentEpoch[1] + tle1_.slice(32)) as TleLine1;
 
@@ -916,8 +991,8 @@ export class NewLaunch extends KeepTrackPlugin {
     }
 
     // Validate altitude is reasonable
-    if (SatMath.altitudeCheck(satrec, ServiceLocator.getTimeManager().simulationTimeObj) <= 1) {
-      ServiceLocator.getUiManager().toast(eMsg('failedToPropagate'), ToastMsgType.caution, true);
+    if (SatMath.altitudeCheck(satrec, keepTrackApi.getTimeManager().simulationTimeObj) <= 1) {
+      keepTrackApi.getUiManager().toast(eMsg('failedToPropagate'), ToastMsgType.caution, true);
 
       return null;
     }
@@ -948,14 +1023,12 @@ export class NewLaunch extends KeepTrackPlugin {
 
     newSat.active = true;
 
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-
     // Add to catalog
-    catalogManagerInstance.objectCache[id] = newSat;
+    replaceCatalogObject(id, newSat, { sync: false });
 
     // Update orbit buffer
     try {
-      ServiceLocator.getOrbitManager().changeOrbitBufferData(id, tle1, tle2);
+      keepTrackApi.getOrbitManager().changeOrbitBufferData(id, tle1, tle2);
     } catch (e) {
       errorManagerInstance.error(e as Error, 'create-sat.ts', eMsg('changingOrbitBufferFailed'));
 

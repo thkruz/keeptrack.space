@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
  * A few runtime checks must recognise strings saved under ANY UI language, but only English (plus the
  * active language) is loaded at runtime since locales became lazy chunks. This step extracts just those
- * strings from the merged locale files into src/locales/cross-locale.json (gitignored, like the merged
+ * strings from the merged locale files into src/engine/locales/cross-locale.json (gitignored, like the merged
  * locales), so main.js carries a few KB instead of every language.
  *
  * Output:
@@ -51,7 +51,7 @@ export function buildCrossLocaleTable(bundles: Record<string, Bundle>): { custom
   return { customSensorDefaultNames: [...names].sort(), legacyBottomIconIds: legacy };
 }
 
-export function generateCrossLocaleFile(localesDir: string): { languages: number; legacyIds: number } {
+export function generateCrossLocaleFile(localesDir: string, outDir: string = localesDir): { languages: number; legacyIds: number } {
   const bundles: Record<string, Bundle> = {};
 
   for (const file of readdirSync(localesDir)) {
@@ -66,7 +66,8 @@ export function generateCrossLocaleFile(localesDir: string): { languages: number
   }
   const table = buildCrossLocaleTable(bundles);
 
-  writeFileSync(path.join(localesDir, 'cross-locale.json'), `${JSON.stringify(table, null, 2)}\n`);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(path.join(outDir, 'cross-locale.json'), `${JSON.stringify(table, null, 2)}\n`);
 
   return { languages: Object.keys(bundles).length, legacyIds: Object.keys(table.legacyBottomIconIds).length };
 }

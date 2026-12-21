@@ -19,10 +19,10 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { Seconds } from '@ootk/src/main';
-import { settingsManager } from '../../../../settings/settings';
 import { PlanetMoon } from './planet-moon';
 import { MoonElements, moonCentricPositionJ2000, orbitalPeriodSec } from './planet-moon-elements';
 

@@ -1,13 +1,42 @@
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { isThisNode } from '@app/engine/utils/isThisNode';
-import { type TranslationKey, t7e } from '@app/locales/keys';
-import { KeepTrackPlugin } from '../engine/plugins/base-plugin';
-import { errorManagerInstance } from '../engine/utils/errorManager';
-import { getEl } from '../engine/utils/get-el';
-import type { KeepTrackPluginsConfiguration } from './keeptrack-plugins-configuration';
+import { CAPABILITY_KEY_TABLE } from '@app/plugin-api/capability-keys';
+import { PLUGIN_API_VERSION } from '@app/plugin-api/version';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  isThisNode,
+  KeepTrackPlugin,
+  type KeepTrackPluginsConfiguration,
+  ToastMsgType,
+  type TranslationKey,
+  t7e,
+  toast,
+} from '@keeptrack/plugin-api';
+import {
+  checkDeclaredPluginApi,
+  constructFirstPartyPlugin,
+  HostEventBus,
+  isFirstPartyPluginClass,
+  isFirstPartyPluginId,
+  markCommunityPlugin,
+  markCommunityPluginClass,
+  registerFirstPartyPluginIds,
+  setPluginLoginRequired,
+} from '@keeptrack/plugin-api/internal';
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
+import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
+
+/** First-party plugin ids that differ from the exported class name. */
+const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-profile'];
+
+/** Every first-party plugin id, enabled or not, loaded or not: from the first-party table, not from what is loaded. */
+registerFirstPartyPluginIds([
+  ...FIRST_PARTY_IDS_BY_OTHER_NAME,
+  ...pluginManifest.flatMap((d) => [d.configKey, d.ossClassName, d.proClassName].filter((n): n is string => typeof n === 'string')),
+  ...Object.values(CAPABILITY_KEY_TABLE).flatMap((owners) => (Array.isArray(owners) ? (owners as string[]) : [])),
+]);
 
 interface ResolvedPlugin {
   mod: Record<string, unknown>;
@@ -26,6 +55,11 @@ export class PluginManager {
    * Tries the pro import first when IS_PRO=true, falls back to OSS.
    */
   private static async resolveModule_(descriptor: PluginDescriptor): Promise<ResolvedPlugin | null> {
+    // A community plugin's declared Plugin API range is judged before its code is downloaded or evaluated.
+    if (externalPluginManifest.includes(descriptor) && !PluginManager.admitDeclaredApi_(descriptor)) {
+      return null;
+    }
+
     if (__IS_PRO__ && descriptor.proImport) {
       try {
         return { mod: await descriptor.proImport(), usedPro: true };
@@ -85,6 +119,64 @@ export class PluginManager {
   /**
    * Instantiate and initialize a plugin from an already-resolved module.
    */
+  /**
+   * Compare the Plugin API range a community plugin declares with this host's API version. A plugin that declares
+   * none, an unreadable range or a different major is refused: it is logged and shown to the user by name, and the app
+   * carries on without it. A newer minor is accepted with a console warning. The verdict is remembered per plugin and
+   * range, so the check before download and the check at registration report once.
+   */
+  private static admitDeclaredApi_(descriptor: PluginDescriptor): boolean {
+    const declared = externalPluginMeta[descriptor.configKey]?.pluginApi;
+    const cacheKey = `${descriptor.configKey}|${String(declared)}`;
+    const known = PluginManager.apiVerdicts_.get(cacheKey);
+
+    if (typeof known === 'boolean') {
+      return known;
+    }
+    const verdict = checkDeclaredPluginApi(declared, PLUGIN_API_VERSION);
+    const admitted = verdict === 'match' || verdict === 'minor-ahead';
+
+    PluginManager.apiVerdicts_.set(cacheKey, admitted);
+    if (verdict === 'match') {
+      return true;
+    }
+    if (verdict === 'minor-ahead') {
+      console.warn(
+        `KeepTrack: plugin "${descriptor.configKey}" declares Plugin API ${declared} and this build provides ${PLUGIN_API_VERSION}; it may use exports this build lacks.`
+      );
+
+      return true;
+    }
+    const key = verdict === 'missing' ? 'apiMissing' : verdict === 'invalid' ? 'apiInvalid' : 'apiMismatch';
+    const message = loaderMsg_(key)
+      .replace('{plugin}', () => descriptor.configKey)
+      .replace('{range}', () => String(declared))
+      .replace('{version}', () => PLUGIN_API_VERSION);
+
+    // Console output stays English by design (developer diagnostics); the toast is localized.
+    console.error(
+      `KeepTrack: plugin "${descriptor.configKey}" was not loaded: ${verdict === 'missing' ? 'it declares no Plugin API range' : `Plugin API ${declared} does not match ${PLUGIN_API_VERSION}`}.`
+    );
+    PluginManager.noticeRefusedPlugin_(message);
+
+    return false;
+  }
+
+  private static readonly apiVerdicts_ = new Map<string, boolean>();
+
+  /** Show the refusal to the user once the UI exists (a toast now, or after the UI is ready). */
+  private static noticeRefusedPlugin_(message: string): void {
+    const show = (): void => {
+      try {
+        toast(message, ToastMsgType.caution, true);
+      } catch {
+        // No UI in this context; the console error already names the plugin.
+      }
+    };
+
+    EventBus.getInstance().once(EventBusEvent.uiManagerFinal, show);
+  }
+
   private static initPlugin_(descriptor: PluginDescriptor, resolved: ResolvedPlugin): void {
     const className = resolved.usedPro ? (descriptor.proClassName ?? descriptor.ossClassName) : descriptor.ossClassName;
 
@@ -92,14 +184,74 @@ export class PluginManager {
       return;
     }
 
+    const isCommunity = externalPluginManifest.includes(descriptor);
+
+    if (isCommunity && !PluginManager.admitDeclaredApi_(descriptor)) {
+      return;
+    }
+
     const PluginClass = resolved.mod[className] as new () => KeepTrackPlugin;
-    const plugin = new PluginClass();
+
+    // Origin comes from the table the module was loaded from, never from the class name: only a class resolved from the
+    // first-party table is first-party, and a community module that exports one is refused.
+    if (isCommunity) {
+      if (isFirstPartyPluginClass(PluginClass)) {
+        errorManagerInstance.warn(`Community plugin ${descriptor.configKey} names a first-party class and was not loaded.`);
+
+        return;
+      }
+      markCommunityPluginClass(PluginClass);
+    }
+    const plugin = isCommunity ? new PluginClass() : constructFirstPartyPlugin(PluginClass);
+
+    if (isCommunity) {
+      markCommunityPlugin(plugin);
+      if (isFirstPartyPluginId(plugin.id)) {
+        errorManagerInstance.warn(`Community plugin ${descriptor.configKey} declares the first-party id ${plugin.id} and was not loaded.`);
+
+        return;
+      }
+    }
 
     if (descriptor.isLoginRequired && resolved.usedPro) {
-      plugin.isLoginRequired = true;
+      setPluginLoginRequired(plugin, true);
     }
 
     plugin.init();
+  }
+
+  private static selectEnabledDescriptors_(plugins: KeepTrackPluginsConfiguration): PluginDescriptor[] {
+    const enabledDescriptors: PluginDescriptor[] = [];
+
+    for (const descriptor of pluginManifest) {
+      const config = descriptor.alwaysEnabled ? { enabled: true } : (plugins as Record<string, { enabled: boolean } | undefined>)[descriptor.configKey];
+
+      if (config?.enabled) {
+        enabledDescriptors.push(descriptor);
+      }
+    }
+
+    return enabledDescriptors;
+  }
+
+  private static initResolvedPlugins_(enabledDescriptors: PluginDescriptor[], resolvedModules: (ResolvedPlugin | null)[]): void {
+    for (let i = 0; i < enabledDescriptors.length; i++) {
+      const resolved = resolvedModules[i];
+
+      if (!resolved) {
+        continue;
+      }
+
+      try {
+        PluginManager.initPlugin_(enabledDescriptors[i], resolved);
+      } catch (e) {
+        errorManagerInstance.warn(
+          loaderMsg_('initFailed')
+            .replace('{plugin}', () => enabledDescriptors[i].configKey)
+            .replace('{error}', () => (e as Error).message)
+        );
+      }
+    }
   }
 
   async loadPlugins(plugins: KeepTrackPluginsConfiguration): Promise<void> {
@@ -111,15 +263,7 @@ export class PluginManager {
     plugins ??= <KeepTrackPluginsConfiguration>{};
     try {
       // Build list of enabled descriptors
-      const enabledDescriptors: PluginDescriptor[] = [];
-
-      for (const descriptor of pluginManifest) {
-        const config = descriptor.alwaysEnabled ? { enabled: true } : (plugins as Record<string, { enabled: boolean } | undefined>)[descriptor.configKey];
-
-        if (config?.enabled) {
-          enabledDescriptors.push(descriptor);
-        }
-      }
+      const enabledDescriptors = PluginManager.selectEnabledDescriptors_(plugins);
 
       // Phase 1: Download all plugin modules in parallel
       const resolvedModules = await Promise.all(
@@ -139,23 +283,7 @@ export class PluginManager {
       PluginManager.explainSkippedProPlugins_(enabledDescriptors, resolvedModules);
 
       // Phase 2: Initialize sequentially in manifest order (preserves dependency checks)
-      for (let i = 0; i < enabledDescriptors.length; i++) {
-        const resolved = resolvedModules[i];
-
-        if (!resolved) {
-          continue;
-        }
-
-        try {
-          PluginManager.initPlugin_(enabledDescriptors[i], resolved);
-        } catch (e) {
-          errorManagerInstance.warn(
-            loaderMsg_('initFailed')
-              .replace('{plugin}', () => enabledDescriptors[i].configKey)
-              .replace('{error}', () => (e as Error).message)
-          );
-        }
-      }
+      PluginManager.initResolvedPlugins_(enabledDescriptors, resolvedModules);
 
       if (!plugins.TopMenu) {
         // Set --nav-bar-height of :root to 0px if topMenu is not enabled and ensure it overrides any other value
@@ -163,7 +291,7 @@ export class PluginManager {
       }
 
       // Load any settings from local storage after all plugins are loaded
-      EventBus.getInstance().emit(EventBusEvent.loadSettings);
+      HostEventBus.getInstance().emit(EventBusEvent.loadSettings);
 
       EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
         this.uiManagerFinal_();

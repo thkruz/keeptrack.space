@@ -24,8 +24,8 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { interpolateMissileSample } from '@app/plugins/missile/missile-interpolation';
+import { interpolateMissileSample } from '@app/engine/objects/missile-interpolation';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import {
   DEG2RAD,
   Degrees,
@@ -37,7 +37,7 @@ import {
   Kilometers,
   KilometersPerSecond,
   LandObject,
-  lla2eci,
+  llaRad2eci,
   Milliseconds,
   Minutes,
   Radians,
@@ -50,10 +50,10 @@ import {
   TemeVec3,
   Vector3D,
 } from '@ootk/src/main';
+import { MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
 import { GROUND_BUFFER_DISTANCE, RADIUS_OF_EARTH, STAR_DISTANCE } from '../engine/utils/constants';
 import { toCacheIndex } from './cache-index';
 import { PosCruncherCachedObject, PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from './constants';
-import { MarkerMode, PosCruncherMsgType } from './position-cruncher-messages';
 import { setupTimeVariables } from './positionCruncher/calculations';
 import { resetPosition, resetVelocity } from './positionCruncher/satCache';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
@@ -338,7 +338,7 @@ const handleObjDataMsg_ = (m: PositionCruncherIncomingMsg): void => {
     buildCacheEntry_(satData[i]);
   }
 
-  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? 0);
+  resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? catalogSeqNum);
 
   if (m.data.isLowPerf) {
     isLowPerf = true;
@@ -441,6 +441,83 @@ const handleSatEditBatchMsg_ = (m: PositionCruncherIncomingMsg): void => {
   }
 };
 
+const handleSatelliteSelectedMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  const ids = m.data.satelliteSelected ?? [-1];
+
+  if (ids[0] === -1) {
+    isResetSatOverfly = true;
+  }
+};
+
+const handleSensorMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  sensors = (m.data.sensor ?? []).filter((s) => s).map((s) => new DetailedSensor(s));
+  isSensor = sensors.length > 0;
+  isSensors = sensors.length > 1;
+};
+
+const handleUpdateMarkersMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  if (m.data.fieldOfViewSetLength) {
+    fieldOfViewSetLength = m.data.fieldOfViewSetLength;
+  }
+
+  if (typeof m.data.markerMode !== 'undefined') {
+    markerMode = m.data.markerMode;
+  }
+};
+
+const handleSunlightViewMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  // Assign both states — the old truthy guard latched sunlight view on forever
+  if (typeof m.data.isSunlightView === 'boolean') {
+    isSunlightView = m.data.isSunlightView;
+  }
+};
+
+const handleNewMissileMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  const index = toCacheIndex(m.data.id, objCache.length);
+
+  if (index !== null) {
+    objCache[index] = <PosCruncherCachedObject>(<unknown>m.data);
+  }
+};
+
+/** CAMERA_DATA: stores the view-projection matrix and camera position for tiered visibility updates. */
+const handleCameraMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  if (m.data.vpMatrix) {
+    vpMatrix_ = m.data.vpMatrix;
+  }
+  if (m.data.camPosEci) {
+    camPosEci_ = m.data.camPosEci;
+  }
+  if (typeof m.data.isFrustumCullingEnabled === 'boolean') {
+    isFrustumCullingEnabled_ = m.data.isFrustumCullingEnabled;
+  }
+};
+
+/**
+ * Worker lifecycle state (see docs/worker-protocol.md). Derived from existing flags so the hot path pays nothing.
+ * AWAITING_CATALOG: no OBJ_DATA yet, nothing propagates. RUNNING: a catalog is loaded and cycles are scheduled.
+ * PAUSED: a catalog is loaded but the loop is parked (embed suspend).
+ */
+export type PosCruncherWorkerState = 'AWAITING_CATALOG' | 'RUNNING' | 'PAUSED';
+
+export const getWorkerState = (): PosCruncherWorkerState => {
+  if (!propagationRunning) {
+    return 'AWAITING_CATALOG';
+  }
+
+  return isPaused_ ? 'PAUSED' : 'RUNNING';
+};
+
+/**
+ * True when a message was tagged with a catalog sequence number older than the catalog the worker holds.
+ * Untagged messages (seqNum undefined) are always accepted for backwards compatibility.
+ */
+const isStaleMsg_ = (seqNum: number | undefined): boolean => typeof seqNum === 'number' && seqNum < catalogSeqNum;
+
+/** Messages that mutate per-object state of a specific catalog; a stale one must not touch the new catalog. */
+const isCatalogScopedEdit_ = (typ: PosCruncherMsgType): boolean =>
+  typ === PosCruncherMsgType.SAT_EDIT || typ === PosCruncherMsgType.SAT_EDIT_BATCH || typ === PosCruncherMsgType.NEW_MISSILE;
+
 export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
   if (isSgp4WasmBackendMsg(m.data)) {
     handleSgp4WasmBackendMsg(m.data);
@@ -448,89 +525,50 @@ export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
     return;
   }
 
-  switch (m.data.typ) {
-    case PosCruncherMsgType.OFFSET:
-      handleOffsetMsg_(m);
-
-      return;
-    case PosCruncherMsgType.PAUSE:
-      handlePauseMsg_(m);
-
-      return;
-    case PosCruncherMsgType.OBJ_DATA:
-      handleObjDataMsg_(m);
-      break;
-    case PosCruncherMsgType.SAT_EDIT:
-      handleSatEditMsg_(m);
-      break;
-    case PosCruncherMsgType.SAT_EDIT_BATCH:
-      handleSatEditBatchMsg_(m);
-      break;
-    case PosCruncherMsgType.NEW_MISSILE: {
-      const index = toCacheIndex(m.data.id, objCache.length);
-
-      if (index !== null) {
-        objCache[index] = <PosCruncherCachedObject>(<unknown>m.data);
-      }
-      break;
-    }
-    case PosCruncherMsgType.SATELLITE_SELECTED:
-      {
-        const ids = m.data.satelliteSelected ?? [-1];
-
-        if (ids[0] === -1) {
-          isResetSatOverfly = true;
-        }
-      }
-      break;
-    case PosCruncherMsgType.SENSOR:
-      sensors = (m.data.sensor ?? []).filter((s) => s).map((s) => new DetailedSensor(s));
-      isSensor = sensors.length > 0;
-      isSensors = sensors.length > 1;
-      break;
-    case PosCruncherMsgType.UPDATE_MARKERS:
-      if (m.data.fieldOfViewSetLength) {
-        fieldOfViewSetLength = m.data.fieldOfViewSetLength;
-      }
-
-      if (typeof m.data.markerMode !== 'undefined') {
-        markerMode = m.data.markerMode;
-      }
-
-      break;
-    case PosCruncherMsgType.SUNLIGHT_VIEW:
-      // Assign both states — the old truthy guard latched sunlight view on forever
-      if (typeof m.data.isSunlightView === 'boolean') {
-        isSunlightView = m.data.isSunlightView;
-      }
-      break;
-    case PosCruncherMsgType.CAMERA_DATA:
-      if (m.data.vpMatrix) {
-        vpMatrix_ = m.data.vpMatrix;
-      }
-      if (m.data.camPosEci) {
-        camPosEci_ = m.data.camPosEci;
-      }
-      if (typeof m.data.isFrustumCullingEnabled === 'boolean') {
-        isFrustumCullingEnabled_ = m.data.isFrustumCullingEnabled;
-      }
-
-      return;
-    default:
-      // NOTE: For debugging turn this on
-
-      // console.warn(`Unknown message typ: ${m.data.typ}`);
-
-      break;
+  // Out-of-order catalog (older than the one already loaded) or an edit aimed at a previous catalog: drop it.
+  if ((m.data.typ === PosCruncherMsgType.OBJ_DATA || isCatalogScopedEdit_(m.data.typ)) && isStaleMsg_(m.data.seqNum)) {
+    return;
   }
 
-  // Don't start before getting satData!
-  if (!propagationRunning && m.data.typ === PosCruncherMsgType.OBJ_DATA) {
-    len = -1; // propagteCruncher needs to start at -1 not 0
-    propagationLoop();
-    propagationRunning = true;
+  const type = m.data.typ;
+
+  if (typeof type !== 'number') {
+    return;
+  }
+  const handler = MESSAGE_HANDLERS_.get(type);
+
+  if (typeof handler === 'function') {
+    handler(m);
   }
 };
+
+/**
+ * OBJ_DATA: loads the catalog, then runs one cycle synchronously. Every catalog (first or swap) propagates with its
+ * OBJ_DATA. A swap used to wait for the already-pending timer, which left a window (up to a full interval) in which
+ * stale-sized arrays were posted. propagationLoop reschedules through scheduleNextPropagation_, which cancels the
+ * pending timer first, so exactly one loop survives.
+ */
+const handleCatalogMsg_ = (m: PositionCruncherIncomingMsg): void => {
+  handleObjDataMsg_(m);
+  len = -1; // propagteCruncher needs to start at -1 not 0
+  propagationRunning = true;
+  propagationLoop();
+};
+
+/** Dispatch table (no per-message allocation). Types without an entry are ignored. */
+const MESSAGE_HANDLERS_ = new Map<number, (m: PositionCruncherIncomingMsg) => void>([
+  [PosCruncherMsgType.OFFSET, handleOffsetMsg_],
+  [PosCruncherMsgType.PAUSE, handlePauseMsg_],
+  [PosCruncherMsgType.OBJ_DATA, handleCatalogMsg_],
+  [PosCruncherMsgType.SAT_EDIT, handleSatEditMsg_],
+  [PosCruncherMsgType.SAT_EDIT_BATCH, handleSatEditBatchMsg_],
+  [PosCruncherMsgType.NEW_MISSILE, handleNewMissileMsg_],
+  [PosCruncherMsgType.SATELLITE_SELECTED, handleSatelliteSelectedMsg_],
+  [PosCruncherMsgType.SENSOR, handleSensorMsg_],
+  [PosCruncherMsgType.UPDATE_MARKERS, handleUpdateMarkersMsg_],
+  [PosCruncherMsgType.SUNLIGHT_VIEW, handleSunlightViewMsg_],
+  [PosCruncherMsgType.CAMERA_DATA, handleCameraMsg_],
+]);
 
 /**
  * Tests if a point is inside the view frustum by multiplying by the VP matrix
@@ -642,32 +680,32 @@ const computeScreenVisibility_ = (): void => {
   }
 };
 
-export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
-  // Use mock satCache if we have one
-  objCache = mockSatCache || objCache;
-
-  const { now, j, gmst, gmstNext, isSunExclusion } = setupTimeVariables(dynamicOffsetEpoch, staticOffset, propRate, isSunlightView, sensors);
-
-  // Compute simulation-time delta for velocity extrapolation of tier-skipped satellites
+/**
+ * Records the simulation time of this cycle and returns the seconds elapsed since the previous one,
+ * used for velocity extrapolation of tier-skipped satellites (0 on the first cycle).
+ */
+const advanceCycleSimTime_ = (now: Date): number => {
   const nowMs = now.getTime();
   const cycleDtSec = lastPropSimTime_ > 0 ? (nowMs - lastPropSimTime_) / 1000 : 0;
 
   lastPropSimTime_ = nowMs;
-  lastGmst = gmst;
 
-  len = isCanSkipMarkers() ? objCache.length - 1 - fieldOfViewSetLength : objCache.length - 1;
+  return cycleDtSec;
+};
 
-  // Setup optional arrays
-  if (satInView.length !== objCache.length) {
-    satInView = isSensor && (!satInView || satInView === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
+const resizeFlagArray_ = (arr: Int8Array<ArrayBuffer>, flag: boolean): Int8Array<ArrayBuffer> => {
+  if (arr.length !== objCache.length) {
+    return flag && (!arr || arr === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
   }
 
-  if (satInSun.length !== objCache.length) {
-    satInSun = isSunlightView && (!satInSun || satInSun === EMPTY_INT8_ARRAY) ? new Int8Array(objCache.length) : EMPTY_INT8_ARRAY;
-  }
+  return arr;
+};
 
-  // Recompute screen visibility periodically (not every cycle to save CPU)
-  // Skip one cycle after a time change so the fill(1) survives and all sats get propagated
+/**
+ * Recompute screen visibility periodically (not every cycle to save CPU).
+ * Skip one cycle after a time change so the fill(1) survives and all sats get propagated.
+ */
+const updateScreenVisibilityTier_ = (): void => {
   if (skipNextVisibilityUpdate_) {
     skipNextVisibilityUpdate_ = false;
     lastTierUpdateCycle_ = tierCycleCounter_;
@@ -675,14 +713,38 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
     computeScreenVisibility_();
     lastTierUpdateCycle_ = tierCycleCounter_;
   }
+};
 
-  updateSatCache(now, j, gmst, gmstNext, isSunExclusion, cycleDtSec);
+/** Shrinks len past the FOV markers once after a FOV bubble reset; must run after checkForNaN. */
+const applyFovBubbleReset_ = (): void => {
   if (isResetFOVBubble) {
     isResetFOVBubble = false;
     len -= fieldOfViewSetLength;
   }
+};
 
+export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
+  // Use mock satCache if we have one
+  objCache = mockSatCache || objCache;
+
+  const { now, j, gmst, gmstNext, isSunExclusion } = setupTimeVariables(dynamicOffsetEpoch, staticOffset, propRate, isSunlightView, sensors);
+
+  const cycleDtSec = advanceCycleSimTime_(now);
+
+  lastGmst = gmst;
+
+  len = isCanSkipMarkers() ? objCache.length - 1 - fieldOfViewSetLength : objCache.length - 1;
+
+  // Setup optional arrays
+  satInView = resizeFlagArray_(satInView, isSensor);
+  satInSun = resizeFlagArray_(satInSun, isSunlightView);
+
+  updateScreenVisibilityTier_();
+
+  updateSatCache(now, j, gmst, gmstNext, isSunExclusion, cycleDtSec);
+  // Check before the FOV shrink below: len is the last index written, so the check must reach it
   checkForNaN(satPos, satVel);
+  applyFovBubbleReset_();
 
   sendDataToSatSet();
 
@@ -696,7 +758,8 @@ export const propagationLoop = (mockSatCache?: PosCruncherCachedObject[]) => {
 };
 
 export const checkForNaN = (satPos: Float32Array, satVel: Float32Array): void => {
-  for (let i = 0; i < len; i++) {
+  // len is the last propagated index, so the bound is inclusive
+  for (let i = 0; i <= len; i++) {
     if (isNaN(satPos[i * 3]) || isNaN(satPos[i * 3 + 1]) || isNaN(satPos[i * 3 + 2])) {
       resetPosition(satPos, i);
       resetVelocity(satVel, i);
@@ -768,6 +831,69 @@ export const updateStar = (i: number, _now: Date, _gmst: GreenwichMeanSiderealTi
   satPos[i * 3 + 1] = STAR_DISTANCE * cosDec * Math.sin(ra);
   satPos[i * 3 + 2] = STAR_DISTANCE * Math.sin(dec);
 };
+/**
+ * WGS84 geodetic missile sample (degrees, km above the ellipsoid) to ECI km. Both samples of the
+ * cruncher's missile finite-difference velocity go through this one function.
+ */
+export const missileLlaDegToEci = (latDeg: number, lonDeg: number, altKm: number, gmst: number): TemeVec3<Kilometers> =>
+  llaRad2eci({ lat: (latDeg * DEG2RAD) as Radians, lon: (lonDeg * DEG2RAD) as Radians, alt: altKm as Kilometers }, gmst);
+
+/**
+ * Finite-difference missile velocity: next trajectory point minus the current satPos (km per
+ * step), averaged with the previous estimate once one exists. Reset at the first point.
+ */
+const updateMissileVelocity_ = (i: number, lastTime: number, next: TemeVec3<Kilometers>): void => {
+  const i3 = i * 3;
+
+  if (lastTime === 0) {
+    resetVelocity(satVel, i);
+
+    return;
+  }
+
+  const dx = next.x - satPos[i3];
+  const dy = next.y - satPos[i3 + 1];
+  const dz = next.z - satPos[i3 + 2];
+
+  if (satVel[i3] === 0 && satVel[i3 + 1] === 0 && satVel[i3 + 2] === 0) {
+    satVel[i3] = dx;
+    satVel[i3 + 1] = dy;
+    satVel[i3 + 2] = dz;
+  } else {
+    satVel[i3] = (satVel[i3] + dx) * 0.5;
+    satVel[i3 + 1] = (satVel[i3 + 1] + dy) * 0.5;
+    satVel[i3 + 2] = (satVel[i3 + 2] + dz) * 0.5;
+  }
+};
+
+/** A missing or negative trajectory index starts at 0. */
+const normalizeMissileLastTime_ = (lastTime: number | undefined): number => (lastTime !== undefined && lastTime >= 0 ? lastTime : 0);
+
+/**
+ * New in-view flag for a missile: 0 with no sensors; otherwise a flag already at 1 stays 1, else 1 when any sensor
+ * has the missile in its field of view.
+ * @param current The missile's current satInView flag
+ * @param sensorList Sensors to test, in order
+ * @param positionEcf Missile position in ECEF km
+ */
+export const missileInViewFlag = (current: number, sensorList: Pick<DetailedSensor, 'llaRad' | 'isRaeInFov'>[], positionEcf: EcefVec3<Kilometers>): number => {
+  if (sensorList.length === 0) {
+    return 0;
+  }
+  let flag = current;
+
+  for (const sensor of sensorList) {
+    if (flag === 1) {
+      break;
+    }
+    const rae = ecefRad2rae(sensor.llaRad(), positionEcf);
+
+    flag = sensor.isRaeInFov(rae.az, rae.el, rae.rng) ? 1 : 0;
+  }
+
+  return flag;
+};
+
 export const updateMissile = (i: number, now: Date, gmstNext: number, gmst: GreenwichMeanSiderealTime): boolean => {
   const missile = objCache[i];
 
@@ -792,7 +918,7 @@ export const updateMissile = (i: number, now: Date, gmstNext: number, gmst: Gree
   // ran past the trajectory end, snapping impacted missiles back to their launch site.
   const curMissivarTime = Math.max(0, Math.min(Math.ceil((now.getTime() - missile.startTime) / 1000), tLen - 1));
 
-  missile.lastTime = missile.lastTime !== undefined && missile.lastTime >= 0 ? missile.lastTime : 0;
+  missile.lastTime = normalizeMissileLastTime_(missile.lastTime);
 
   // Look one point ahead for the velocity estimate, but never past the last point (avoids reading
   // undefined lat/lon/alt — which produced NaN velocity — once the missile reaches impact).
@@ -801,33 +927,16 @@ export const updateMissile = (i: number, now: Date, gmstNext: number, gmst: Gree
   const lon = missile.lonList[timeIndex];
   const alt = missile.altList[timeIndex];
 
-  const cosLat = Math.cos(lat * DEG2RAD);
-  const sinLat = Math.sin(lat * DEG2RAD);
-  const cosLon = Math.cos(lon * DEG2RAD + gmstNext);
-  const sinLon = Math.sin(lon * DEG2RAD + gmstNext);
-
-  if (missile.lastTime === 0) {
-    resetVelocity(satVel, i);
-  } else if (satVel[i * 3] === 0 && satVel[i * 3 + 1] === 0 && satVel[i * 3 + 2] === 0) {
-    satVel[i * 3] = (6371 + alt) * cosLat * cosLon - satPos[i * 3];
-    satVel[i * 3 + 1] = (6371 + alt) * cosLat * sinLon - satPos[i * 3 + 1];
-    satVel[i * 3 + 2] = (6371 + alt) * sinLat - satPos[i * 3 + 2];
-  } else {
-    satVel[i * 3] += (6371 + alt) * cosLat * cosLon - satPos[i * 3];
-    satVel[i * 3 + 1] += (6371 + alt) * cosLat * sinLon - satPos[i * 3 + 1];
-    satVel[i * 3 + 2] += (6371 + alt) * sinLat - satPos[i * 3 + 2];
-    satVel[i * 3] *= 0.5;
-    satVel[i * 3 + 1] *= 0.5;
-    satVel[i * 3 + 2] *= 0.5;
-  }
+  updateMissileVelocity_(i, missile.lastTime, missileLlaDegToEci(lat, lon, alt, gmstNext));
 
   // Interpolate between the two bounding 1-second samples by the fractional elapsed time so the
-  // value glides instead of stair-stepping once per second, and convert with the ellipsoidal
-  // lla2eci (matching the rendered dot, the trajectory line, and MissileObject.eci()) rather than
-  // a spherical approximation. (The rendered dot is recomputed on the main thread every frame; this
-  // worker value feeds the 1 Hz sensor in-view check below.)
+  // value glides instead of stair-stepping once per second, and convert with the WGS84 geodetic
+  // llaRad2eci (matching the rendered dot, the trajectory line, and MissileObject.eci()). The
+  // velocity sample above goes through the same function, so the finite difference never mixes
+  // a spherical and an ellipsoidal point. (The rendered dot is recomputed on the main thread
+  // every frame; this worker value feeds the 1 Hz sensor in-view check below.)
   const sample = interpolateMissileSample(missile.latList, missile.lonList, missile.altList, missile.startTime, now.getTime());
-  const missileEci = lla2eci({ lat: (sample.lat * DEG2RAD) as Radians, lon: (sample.lon * DEG2RAD) as Radians, alt: sample.alt as Kilometers }, gmst);
+  const missileEci = missileLlaDegToEci(sample.lat, sample.lon, sample.alt, gmst);
 
   satPos[i * 3] = missileEci.x;
   satPos[i * 3 + 1] = missileEci.y;
@@ -845,18 +954,7 @@ export const updateMissile = (i: number, now: Date, gmstNext: number, gmst: Gree
     missile.active = false;
   }
 
-  if (sensors.length > 0) {
-    for (const sensor of sensors) {
-      if (satInView[i] === 1) {
-        break;
-      }
-      const rae = ecefRad2rae(sensor.llaRad(), positionEcf);
-
-      satInView[i] = sensor.isRaeInFov(rae.az, rae.el, rae.rng) ? 1 : 0;
-    }
-  } else {
-    satInView[i] = 0;
-  }
+  satInView[i] = missileInViewFlag(satInView[i], sensors, positionEcf);
 
   return true;
 };
@@ -868,7 +966,9 @@ export const updateLandObject = (i: number, gmst: GreenwichMeanSiderealTime): vo
     lon: (landObject.lon * DEG2RAD) as Radians,
     alt: (landObject.alt + GROUND_BUFFER_DISTANCE) as Kilometers,
   };
-  const eci = lla2eci(lla, gmst);
+  // WGS84 geodetic position (llaRad2eci): GROUND_BUFFER_DISTANCE above the ellipsoid along the
+  // geodetic normal, the same point as the site's own eci() plus the buffer.
+  const eci = llaRad2eci(lla, gmst);
 
   satPos[i * 3] = eci.x;
   satPos[i * 3 + 1] = eci.y;
@@ -939,6 +1039,7 @@ const markSatelliteAsBad_ = (i: number): void => {
 
   postMessage({
     badObjectId: i,
+    seqNum: catalogSeqNum,
   });
 
   satPos[i * 3] = 0;

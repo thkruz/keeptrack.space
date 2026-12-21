@@ -1,4 +1,5 @@
-import { addSatInfoBoxSection, type BaseObject, createTooltip, EventBus, EventBusEvent, getEl, html, isCurrentSelection, pluginT7e, settingsManager } from '@keeptrack/plugin-api';
+import { addSatInfoBoxSection, type BaseObject, createTooltip, EventBus, EventBusEvent, getEl, html, isCurrentSelection, pluginT7e } from '@keeptrack/plugin-api';
+import { getApiKeyRevision } from '@keeptrack/plugin-api/catalog';
 import { CatalogSource, Satellite } from 'ootk';
 import {
   escapeKtocHtml,
@@ -45,7 +46,7 @@ export class KtocNoticesInfoBoxSection {
   private selectionRevision_ = 0;
   private readonly cache_ = new Map<number, KtocNotice[]>();
   /** The API key value the server rejected; a new key (e.g. after login) retries. */
-  private rejectedApiKey_: string | null = null;
+  private rejectedKeyRevision_: number | null = null;
   private currentNorad_: number | null = null;
 
   constructor(
@@ -102,12 +103,12 @@ export class KtocNoticesInfoBoxSection {
       return;
     }
 
-    const requestKey = settingsManager.apiKey;
+    const requestRevision = getApiKeyRevision();
 
     this.fetcher_({ norad, limit: INFO_BOX_FETCH_LIMIT }).then((result) => {
       if (isKtocFetchError(result)) {
         if (result.failure === 'auth') {
-          this.rejectedApiKey_ = requestKey;
+          this.rejectedKeyRevision_ = requestRevision;
         }
 
         return;
@@ -122,7 +123,7 @@ export class KtocNoticesInfoBoxSection {
   }
 
   private isKeyRejected_(): boolean {
-    return this.rejectedApiKey_ !== null && this.rejectedApiKey_ === settingsManager.apiKey;
+    return this.rejectedKeyRevision_ !== null && this.rejectedKeyRevision_ === getApiKeyRevision();
   }
 
   private hide_(): void {
@@ -146,9 +147,7 @@ export class KtocNoticesInfoBoxSection {
     // A full page may be capped, so never state it as the exact total.
     const count = notices.length >= INFO_BOX_FETCH_LIMIT ? `${INFO_BOX_FETCH_LIMIT}+` : String(notices.length);
 
-    if (title) {
-      title.textContent = l('infoBox.titleWithCount').replace('{count}', count);
-    }
+    KtocNoticesInfoBoxSection.setTitle_(title, count);
 
     list.innerHTML = '';
 
@@ -161,6 +160,18 @@ export class KtocNoticesInfoBoxSection {
       }
     }
 
+    KtocNoticesInfoBoxSection.showAllLink_(count);
+
+    section.style.display = '';
+  }
+
+  private static setTitle_(title: HTMLElement | null, count: string): void {
+    if (title) {
+      title.textContent = l('infoBox.titleWithCount').replace('{count}', count);
+    }
+  }
+
+  private static showAllLink_(count: string): void {
     const showAll = getEl(KTOC_INFO_BOX_IDS.SHOW_ALL, true);
 
     if (showAll) {
@@ -171,8 +182,6 @@ export class KtocNoticesInfoBoxSection {
         label.textContent = l('infoBox.showAll').replace('{count}', count);
       }
     }
-
-    section.style.display = '';
   }
 
   private static createRow_(notice: KtocNotice): HTMLElement {

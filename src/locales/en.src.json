@@ -62,10 +62,11 @@
     "downloadingScience": "Downloading Science...",
     "loadFailed": "Some components failed to load.",
     "resetAndReload": "Reset & Reload",
+    "resetConfirm": "Reset clears the settings stored on this device (display, filter and graphics options) and signs this device out. Watchlists, saved searches, custom sensors, scenarios and other things you made as a guest stay on this device. Your account's lists and settings leave this device until you sign in again; the account keeps everything stored on the server, and changes not sent yet stay on this device and are sent at that sign-in, unless the account has a newer one. Continue?",
+    "resetConfirmGuest": "Reset clears the settings stored on this device (display, filter and graphics options). Watchlists, saved searches, custom sensors, scenarios and other things you made stay on this device. Continue?",
     "edition": {
       "pro": "Pro",
       "oss": "OSS",
-      "celestrak": "CelesTrak",
       "embed": "Embed",
       "offline": "Offline",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Failed to process satellite: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} extended (7+ digit) sccNum satellite(s) in this export. TLE-format cols 3-7 only fit 5 chars, so re-importing this file will lose the canonical id. Use CSV/OMM export to preserve extended IDs.",
+      "extendedIdsInTle": "{count} extended (7+ digit) NORAD ID satellite(s) in this export. TLE-format cols 3-7 only fit 5 chars, so re-importing this file will lose the canonical id. Use CSV/OMM export to preserve extended IDs.",
       "noTleData": "No TLE data to export"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Workers stalled; reloading once with a fresh worker cache to self-heal."
     },
     "Persistence": {
+      "migrationPaused": "Some of your saved settings from the previous version could not move to the new storage layout yet. They stay on this device and the move is tried again at the next start. If this message comes back, free some browser storage, then reload.",
+      "accountWriteFailed": "A change to your account settings could not be saved because browser storage is full. It is not stored on this device and was not sent to your account. Free some browser storage, then make the change again.",
+      "writeFailed": "A change to your settings could not be saved because browser storage is full. It is not stored on this device. Free some browser storage, then make the change again.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Version mismatch: {saved} < {current}",
       "clearingStorage": "Clearing local storage...",
       "subscriberError": "Error in storage subscriber:",
@@ -426,5 +431,13 @@
     "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
     "catalogAge": "Catalog data saved {{age}}.",
     "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+  },
+  "staleVersion": {
+    "message": "KeepTrack has been updated and part of the app could not load. Reload to get the new version.",
+    "reload": "Reload"
+  },
+  "pwaUpdate": {
+    "message": "A new version of KeepTrack is ready. Reload to use it.",
+    "reload": "Reload"
   }
 }

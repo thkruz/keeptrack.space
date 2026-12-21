@@ -1,12 +1,11 @@
 /* eslint-disable camelcase */
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+
 import { CameraType } from '@app/engine/camera/camera-type';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { glsl } from '@app/engine/utils/development/formatter';
-import { SensorFov } from '@app/plugins/sensor-fov/sensor-fov';
-import { SensorSurvFence } from '@app/plugins/sensor-surv/sensor-surv-fence';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, RADIUS_OF_EARTH, rae2eci } from '@ootk/src/main';
 import { mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
@@ -75,8 +74,8 @@ export class SensorFovMesh extends CustomMesh {
       return;
     }
 
-    const isFovDrawn = PluginRegistry.getPlugin(SensorFov)?.isMenuButtonActive;
-    const isSurvFenceDrawn = PluginRegistry.getPlugin(SensorSurvFence)?.isMenuButtonActive;
+    const isFovDrawn = FeatureProviders.fieldOfView?.isActive() ?? false;
+    const isSurvFenceDrawn = FeatureProviders.surveillanceFence?.isActive() ?? false;
     const isStfCreated = ServiceLocator.getSensorManager().stfSensors.length > 0;
 
     if (!isFovDrawn && !isSurvFenceDrawn && !isStfCreated) {
@@ -500,6 +499,9 @@ export class SensorFovMesh extends CustomMesh {
         return u_azLimits.y >= 360.0 || mod(azDeg - u_azLimits.x, 360.0) <= u_azLimits.y;
       }
 
+      // The flat-map footprint is a stylized spherical (R = u_earthRadius) horizon model on the plate carree
+      // map. It is kept spherical on purpose (audit row C6): the dome outline differs from the WGS84 one by
+      // the 0.19 deg vertical deflection (about 21 km), well inside the map's pixel scale at this zoom.
       // Elevation (deg) seen from the sensor of the point at geocentric radius rho above a ground point theta away
       float elAt(float rho, float theta) {
         return atan(rho * cos(theta) - u_earthRadius, rho * sin(theta)) * RAD2DEG;

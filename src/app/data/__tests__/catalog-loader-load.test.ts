@@ -1,6 +1,7 @@
 import * as apiFetchMod from '@app/app/data/api-fetch';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -109,14 +110,43 @@ describe('CatalogLoader.load orchestration', () => {
     expect(parseSpy).toHaveBeenCalled();
   });
 
-  it('falls back to the offline catalog when the primary fetch returns 401', async () => {
-    apiFetchSpy.mockResolvedValue({ ...okResponse(), status: 401 } as never);
+  it.each([401, 429, 500])('falls back to the offline catalog when the primary fetch returns %i', async (status) => {
+    apiFetchSpy.mockResolvedValue({ ...okResponse(), ok: false, status } as never);
     setSettings();
 
     await CatalogLoader.load();
 
-    // The 401 throws "Failed to fetch" and the catch fetches the local tle.json.
+    // A non-ok status throws "Failed to fetch" and the catch fetches the local tle.json.
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the offline catalog when the primary fetch rejects', async () => {
+    apiFetchSpy.mockRejectedValue(new TypeError('NetworkError'));
+    setSettings();
+
+    await CatalogLoader.load();
+
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fall back when the primary fetch returns 200', async () => {
+    setSettings();
+
+    await CatalogLoader.load();
+
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips vimpel on any non-ok vimpel response', async () => {
+    apiFetchSpy.mockImplementation((async (url: string) => (url.includes('vimpel') ? { ...okResponse(), ok: false, status: 429 } : okResponse())) as never);
+    setSettings({ isEnableJscCatalog: true, dataSources: { vimpel: 'https://api.test/vimpel' } });
+
+    await CatalogLoader.load();
+
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('vimpel.json'));
   });
 
   describe('live catalog swap', () => {
@@ -151,7 +181,7 @@ describe('CatalogLoader.load orchestration', () => {
       setSettings({ cruncherReady: true });
       const selectSat = vi.fn();
 
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ selectSat } as never);
+      mockSelection({ selectSat });
       const orbitManager = ServiceLocator.getOrbitManager();
 
       for (const fn of ['clearSelectOrbit', 'clearHoverOrbit', 'clearInViewOrbit', 'resetForCatalogSwap'] as const) {

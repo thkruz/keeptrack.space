@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { StorageKey } from '@app/engine/persistence/storage-key';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import {
   addSatInfoBoxSection,
@@ -25,13 +26,15 @@ import {
   ToastMsgType,
   toast,
 } from '@keeptrack/plugin-api';
+import { HostEventBus, markFirstPartyPluginClass } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@keeptrack/plugin-api/testing';
 import semver from 'semver';
 import { vi } from 'vitest';
-import { ALLOWED_SPECIFIER } from '../../../scripts/plugin/lib/import-policy';
+import { ALLOWED_SPECIFIER, isTestFile, TESTING_SPECIFIER } from '../../../scripts/plugin/lib/import-policy';
 
 describe('@keeptrack/plugin-api', () => {
   beforeEach(() => {
+    markFirstPartyPluginClass(SelectSatManager);
     setupStandardEnvironment([SelectSatManager]);
   });
 
@@ -46,7 +49,7 @@ describe('@keeptrack/plugin-api', () => {
 
   describe('selection helpers', () => {
     it('getSelectedSat is null when nothing is selected and returns the primary object otherwise', () => {
-      const selectSatManager = PluginRegistry.getPlugin(SelectSatManager)!;
+      const selectSatManager = SatSelection.getInstance();
 
       expect(getSelectedSat()).toBeNull();
 
@@ -55,7 +58,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('selectSat and selectSatByNorad delegate to SelectSatManager.selectSat', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat').mockImplementation(() => undefined);
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
       const id = ServiceLocator.getCatalogManager().sccNum2Id(5);
 
       selectSat(3);
@@ -66,7 +69,7 @@ describe('@keeptrack/plugin-api', () => {
     });
 
     it('returns null/false for a NORAD number that is not loaded', () => {
-      const spy = vi.spyOn(PluginRegistry.getPlugin(SelectSatManager)!, 'selectSat');
+      const spy = vi.spyOn(SatSelection.getInstance(), 'select');
 
       vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(null);
       expect(findObjectIdByNorad(99999)).toBeNull();
@@ -81,11 +84,11 @@ describe('@keeptrack/plugin-api', () => {
       expect(spy).toHaveBeenCalledWith(5);
     });
 
-    it('isCurrentSelection matches SatInfoBox.isCurrentSelection', () => {
+    it('isCurrentSelection is false for an unselected object and true when nothing is selected', () => {
       const obj = ServiceLocator.getCatalogManager().getObject(0)!;
 
-      expect(isCurrentSelection(obj)).toBe(SatInfoBox.isCurrentSelection(obj));
-      expect(isCurrentSelection()).toBe(SatInfoBox.isCurrentSelection());
+      expect(isCurrentSelection(obj)).toBe(false);
+      expect(isCurrentSelection()).toBe(true);
     });
   });
 
@@ -122,21 +125,39 @@ describe('@keeptrack/plugin-api', () => {
   });
 
   it('addSatInfoBoxSection registers the section and runs onReady after the info box listeners', () => {
-    const satInfoBox = { addElement: vi.fn(), addListenerToCollapseElement: vi.fn() } as unknown as SatInfoBox;
-
-    vi.spyOn(PluginRegistry, 'getPlugin').mockImplementation(((cls: unknown) => (cls === SatInfoBox ? satInfoBox : null)) as typeof PluginRegistry.getPlugin);
+    const host = { addSection: vi.fn(), wireCollapsibleSection: vi.fn(), repositionForSearchResults: vi.fn() };
+    const handle = attachSatInfoBoxHost(host);
     const onReady = vi.fn();
     const htmlFn = vi.fn(() => '<div id="my-section"></div>');
 
     addSatInfoBoxSection({ html: htmlFn, order: 7, collapsibleSectionId: 'my-section', onReady });
     expect(htmlFn).not.toHaveBeenCalled();
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
-    expect(satInfoBox.addElement).toHaveBeenCalledWith({ html: '<div id="my-section"></div>', order: 7 });
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(host.addSection).toHaveBeenCalledWith({ html: '<div id="my-section"></div>', order: 7 });
 
-    EventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
-    expect(satInfoBox.addListenerToCollapseElement).toHaveBeenCalledTimes(1);
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    expect(host.wireCollapsibleSection).toHaveBeenCalledTimes(1);
     expect(onReady).toHaveBeenCalledTimes(1);
+    handle.dispose();
+  });
+
+  it('addSatInfoBoxSection accepts static html, skips collapse wiring without an id, and tolerates a missing info box', () => {
+    const host = { addSection: vi.fn(), wireCollapsibleSection: vi.fn(), repositionForSearchResults: vi.fn() };
+    const handle = attachSatInfoBoxHost(host);
+    const onReady = vi.fn();
+
+    addSatInfoBoxSection({ html: '<p>static</p>', order: 3, onReady });
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(host.addSection).toHaveBeenCalledWith({ html: '<p>static</p>', order: 3 });
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxAddListeners);
+    expect(host.wireCollapsibleSection).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    handle.dispose();
+    host.addSection.mockClear();
+    HostEventBus.getInstance().emit(EventBusEvent.satInfoBoxInit);
+    expect(host.addSection).not.toHaveBeenCalled();
   });
 
   it('pluginT7e prefixes keys with plugins.<configKey>', () => {
@@ -214,7 +235,7 @@ describe('plugin scaffold templates', () => {
 
       expect(specifiers.length).toBeGreaterThan(0);
       for (const spec of specifiers) {
-        expect({ file, spec, ok: ALLOWED_SPECIFIER.test(spec) }).toEqual({ file, spec, ok: true });
+        expect({ file, spec, ok: ALLOWED_SPECIFIER.test(spec) || (spec === TESTING_SPECIFIER && isTestFile(file.replace(/\.tmpl$/u, ''))) }).toEqual({ file, spec, ok: true });
       }
     }
   });

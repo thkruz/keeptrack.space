@@ -23,7 +23,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { t7e } from '@app/locales/keys';
+import { t7e } from '@app/engine/locales/keys';
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
 import { appendTextBrandFooter, BRAND_SHEET_NAME, brandCsv, brandSheetRows } from './branding';
@@ -48,6 +48,17 @@ export const saveVariable = <T>(variable: T, filename?: string): void => {
   } catch (e) {
     errorManagerInstance.error(e, 'saveVariable', t7e('errorMsgs.SaveVariable.variable'));
   }
+};
+
+/**
+ * Saves a string as a UTF-8 text file download, unchanged (no JSON encoding).
+ * @param content The file text.
+ * @param filename The download file name.
+ */
+export const saveText = (content: string, filename: string): void => {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+
+  saveAs(blob, filename);
 };
 
 /**

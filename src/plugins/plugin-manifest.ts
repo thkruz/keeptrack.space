@@ -17,6 +17,13 @@ import type { PluginDescriptor } from './plugin-descriptor';
 import { externalPluginManifest } from './plugin-manifest.external.generated';
 import { satInfoBoxOrbitalConfigurationDefaults } from './sat-info-box-orbital/sat-info-box-orbital-settings';
 
+/** Pro content-pack loaders. Composition-root only: the app receives these instead of naming Pro modules (rule: nothing outside plugins-pro imports plugins-pro). Undefined in OSS builds. */
+export const solarSystemPackLoader = __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined;
+export const meshPackLoaders = {
+  hero: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/hero-meshes/hero-meshes') : undefined,
+  variants: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/variant-meshes/variant-meshes') : undefined,
+};
+
 export const pluginManifest: PluginDescriptor[] = [
   // ── Always-enabled infrastructure ──────────────────────────────────────────
   {
@@ -203,6 +210,12 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'EarthAtmosphere',
     defaultConfig: { enabled: true },
   },
+  {
+    configKey: 'TiledEarth',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/tiled-earth/tiled-earth') : undefined,
+    proClassName: 'TiledEarth',
+    defaultConfig: { enabled: true },
+  },
 
   // ── Bottom Menu Plugins ────────────────────────────────────────────────────
   {
@@ -333,6 +346,13 @@ export const pluginManifest: PluginDescriptor[] = [
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/natural-events/natural-events') : undefined,
     proClassName: 'NaturalEventsPlugin',
     defaultConfig: { enabled: true, order: 357 },
+  },
+  {
+    // December only: the plugin hides its own rail entry outside December (?santa=1 forces it on).
+    configKey: 'SantaTrackerPlugin',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/santa-tracker/santa-tracker') : undefined,
+    proClassName: 'SantaTrackerPlugin',
+    defaultConfig: { enabled: true, order: 358 },
   },
   {
     configKey: 'FindSatPlugin',
@@ -578,6 +598,36 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'NightToggle',
     ossImport: () => import('./night-toggle/night-toggle'),
     ossClassName: 'NightToggle',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'StatusBar',
+    ossImport: () => import('./status-bar/status-bar'),
+    ossClassName: 'StatusBar',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'NotificationHistory',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/notification-history/notification-history') : undefined,
+    proClassName: 'NotificationHistory',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'ThemeSwitcher',
+    ossImport: () => import('./theme-switcher/theme-switcher'),
+    ossClassName: 'ThemeSwitcher',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'Layouts',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/layouts/layouts') : undefined,
+    proClassName: 'Layouts',
+    defaultConfig: { enabled: true, order: 310 },
+  },
+  {
+    configKey: 'ShortcutEditor',
+    ossImport: () => import('./shortcut-editor/shortcut-editor'),
+    ossClassName: 'ShortcutEditor',
     defaultConfig: { enabled: true, order: 310 },
   },
   {
@@ -1027,7 +1077,7 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'ObjectComparisonPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/object-comparison/object-comparison') : undefined,
     proClassName: 'ObjectComparisonPlugin',
-    defaultConfig: { enabled: true, order: 96 },
+    defaultConfig: { enabled: false, order: 96 },
   },
   {
     configKey: 'SiteAccessSearchPlugin',
@@ -1072,3 +1122,6 @@ export const pluginManifest: PluginDescriptor[] = [
   // Empty upstream; populated by `npm run plugin -- sync` from installed clones.
   ...externalPluginManifest,
 ];
+
+/** Config keys of the always-enabled infrastructure plugins, in manifest order (registered into settings at startup). */
+export const alwaysEnabledConfigKeys = (): string[] => pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey);

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/thkruz/keeptrack.space/main/schemas/keeptrack-plugin.schema.json",
+  "formatVersion": 1,
+  "name": "keeptrack-plugin-pass-timeline",
+  "version": "0.1.0",
+  "description": "Pass timeline for watched and selected satellites over the current sensor (community port of the v13 Satellite Timeline).",
+  "author": "",
+  "repository": "",
+  "engine": ">=14.0.0 <15.0.0",
+  "pluginApi": "^2.0.0",
+  "plugins": [
+    {
+      "configKey": "PassTimelinePlugin",
+      "className": "PassTimelinePlugin",
+      "entry": "src/plugin.ts",
+      "defaultConfig": { "enabled": true, "order": 500 },
+      "dependencies": ["SelectSatManager"]
+    }
+  ],
+  "localesDir": "locales"
+}

@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from '@playwright/test';
-import { type Comparison, compareOrRecord, comparePngs, PIXEL_THRESHOLD } from './baseline-store';
+import { bindBuildProfile, type Comparison, compareOrRecord, comparePngs, PIXEL_THRESHOLD } from './baseline-store';
 import { expect, test } from './coverage';
 import { fixedSceneMasks, loadFixedIssScene, selectFixedIss } from './fixed-scene';
 import { selectSensor } from './menu-catalog';
@@ -48,6 +48,8 @@ export interface SceneDef {
   date?: Date;
   /** Extra settingsManager overrides at boot (the fixed scene sets isFocusOnSatelliteWhenSelected to false). */
   settings?: Record<string, unknown>;
+  /** Keep the Pro scattering atmosphere (E2E pins the cheap 'shell' tier by default). */
+  scatteringAtmosphere?: boolean;
   /** Runs after the pinned scene booted (ISS not selected, no sensor). */
   setup: (page: Page) => Promise<void>;
   /** Share of differing pixels, in percent, above which the scene fails. */
@@ -232,10 +234,11 @@ export function registerSceneSuite(options: SuiteOptions): void {
         const flaky = new Map((readManifest(options.manifestPath)[project]?.flaky ?? []).map((f) => [f.name, f.reason]));
 
         await page.setViewportSize({ width: VIEWPORTS.desktop.width, height: VIEWPORTS.desktop.height });
-        await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
+        await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
         }
+        await bindBuildProfile(page);
         await scene.setup(page);
         await page.waitForTimeout(1_000);
         const still = await stillShot(page);

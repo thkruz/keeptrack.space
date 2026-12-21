@@ -8,7 +8,7 @@
         "allData": "Todos los Datos",
         "orbitalOnly": "Solo Orbital",
         "allDataDesc": "Reemplaza todo el catálogo con los datos seleccionados",
-        "orbitalOnlyDesc": "Actualiza TLEs preservando los metadatos del satélite",
+        "orbitalOnlyDesc": "GP/SupGP reemplaza la lista y conserva los metadatos solo de los satélites coincidentes.",
         "current": "Actual"
       },
       "categories": {
@@ -111,7 +111,7 @@
         "imgAlt": "El menú del Explorador de Catálogos con su interruptor de modo de carga y la lista de catálogos",
         "imgCaption": "Elija un modo de carga y luego haga clic en cualquier catálogo para cargarlo.",
         "modesHeading": "Modos de Carga",
-        "modes": "<strong>Todos los Datos</strong> reemplaza todo el catálogo con el conjunto de datos seleccionado, incluidos nombres, tipos y metadatos. <strong>Solo Orbital</strong> conserva todos los satélites que ya tiene y solo actualiza sus elementos orbitales, lo que es la opción más segura si ha editado objetos o depende de los metadatos existentes.",
+        "modes": "<strong>Todos los Datos</strong> reemplaza todo el catálogo con el conjunto de datos seleccionado, incluidos nombres, tipos y metadatos. <strong>Solo Orbital</strong> GP/SupGP reemplaza la lista y conserva los metadatos solo de los satélites coincidentes.",
         "howToUse": "<ol><li>Abra el <strong>Explorador de Catálogos</strong> desde el panel de complementos (modo Catálogo).</li><li>Elija <strong>Todos los Datos</strong> o <strong>Solo Orbital</strong> con el interruptor; la descripción debajo explica el modo actual.</li><li>Haga clic en un catálogo de la lista por categorías, como <strong>Estaciones Espaciales</strong>, <strong>Starlink</strong> o <strong>Desechos de COSMOS 1408</strong>. Una notificación confirma cuando se carga.</li><li>Cargue el <strong>Catálogo Predeterminado</strong> para volver al catálogo completo estándar.</li></ol>",
         "tip1": "Cada catálogo también está disponible desde la paleta de comandos como un comando de carga de catálogo, por lo que puede cambiar sin abrir el menú.",
         "tip2": "Cargar un catálogo pequeño mejora drásticamente el rendimiento en equipos lentos; la lista de los 100 Más Brillantes es un buen conjunto mínimo.",

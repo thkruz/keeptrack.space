@@ -1,31 +1,30 @@
-import { buildCountryCodeGroups, countryFlagIconMap, getCountryDisplayName } from '@app/app/data/catalogs/countries';
-import { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
-import { SearchResult, SearchResultType } from '@app/app/ui/search-manager';
-import { StringExtractor } from '@app/app/ui/string-extractor';
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
+  createGroup,
+  EventBus,
+  EventBusEvent,
+  escapeHtml,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SoundNames,
+  selectGroup,
+  settingsManager,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { buildCountryCodeGroups, countryFlagIconMap, GroupType, getCountryDisplayName, getCountryGroupValues, StringExtractor } from '@keeptrack/plugin-api/catalog';
 import flagPng from '@public/img/icons/flag.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
-import { TopMenu } from '../top-menu/top-menu';
 import './countries.css';
+import { getCatalog, getGroups, showSearchResults } from '@keeptrack/plugin-api';
 
 /**
  * Countries Menu Plugin
@@ -44,7 +43,8 @@ import './countries.css';
  */
 export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'CountriesMenu';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
+  optionalDependencies_ = [];
 
   /** `data-group` of the country picked from this plugin, or null. Verified against the selected group on refresh. */
   private selectedDataGroup_: string | null = null;
@@ -172,13 +172,13 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
 
     countryMenuEl.querySelectorAll('.country-option').forEach((element) => {
       element.addEventListener('click', () => {
-        ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+        keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
         this.countryMenuClick_((element as HTMLElement).dataset.group ?? '');
       });
     });
 
     getEl('countries-clear-btn', true)?.addEventListener('click', () => {
-      ServiceLocator.getSoundManager()?.play(SoundNames.CLICK);
+      keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
       this.clearCountry_();
     });
 
@@ -194,7 +194,7 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
   private buildCountryRows_(): { country: string; codes: string[]; dataGroup: string; satCount: number }[] {
     const countByValue: Record<string, number> = {};
 
-    ServiceLocator.getCatalogManager()
+    getCatalog()
       .getSats()
       .forEach((sat) => {
         if (sat.country && sat.country !== 'ANALSAT') {
@@ -254,10 +254,10 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
       const flagClass = `fi fi-${flagCode.toLowerCase()}`;
 
       return (
-        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${dataGroup}" aria-pressed="false">` +
+        `${acc}<button type="button" class="kt-action waves-effect country-option" data-group="${escapeHtml(dataGroup)}" aria-pressed="false">` +
         '<span class="kt-action-label">' +
         `<span class="${flagClass} country-flag"></span>` +
-        `<span class="country-name">${country}</span>` +
+        `<span class="country-name">${escapeHtml(country)}</span>` +
         '</span>' +
         `<span class="country-count">${satCount.toLocaleString()}</span>` +
         '</button>'
@@ -266,23 +266,23 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
   }
 
   private countryMenuClick_(countryCode: string): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
+    const groupManagerInstance = getGroups();
 
     if (countryCode === '') {
       throw new Error('Unknown country code');
     }
 
     if (!groupManagerInstance.groupList[countryCode]) {
-      groupManagerInstance.createGroup(GroupType.COUNTRY, countryCode, countryCode);
+      createGroup(GroupType.COUNTRY, countryCode, countryCode);
     }
 
     this.groupSelected_(countryCode);
   }
 
   private groupSelected_(groupName: string): void {
-    const groupManagerInstance = ServiceLocator.getGroupsManager();
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const uiManagerInstance = ServiceLocator.getUiManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
+    const uiManagerInstance = keepTrackApi.getUiManager();
 
     const searchDOM = <HTMLInputElement>getEl('search');
 
@@ -292,20 +292,17 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
     if (typeof groupManagerInstance.groupList[groupName] === 'undefined') {
       return;
     }
-    groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
+    selectGroup(groupManagerInstance.groupList[groupName]);
 
     // Members without a NORAD number (JSC Vimpel) would write blank tokens into the search box.
     searchDOM.value = groupManagerInstance.groupList[groupName].ids
       .map((id: number) => catalogManagerInstance.getSat(id)?.sccNum)
       .filter((sccNum): sccNum is string => typeof sccNum === 'string' && sccNum !== '')
       .join(',');
-    uiManagerInstance.searchManager.fillResultBox(
-      groupManagerInstance.groupList[groupName].ids.map((id: number) => ({ id, searchType: SearchResultType.NORAD_ID, strIndex: 0, patlen: 0 }) as SearchResult),
-      catalogManagerInstance
-    );
+    showSearchResults(groupManagerInstance.groupList[groupName].ids);
 
     // If a selectSat plugin exists, deselect the selected satellite
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    SatSelection.getInstance().select(-1);
 
     this.selectedDataGroup_ = groupName;
 
@@ -325,7 +322,7 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
       searchDOM.value = '';
     }
     this.selectedDataGroup_ = null;
-    ServiceLocator.getUiManager().searchManager.doSearch('');
+    keepTrackApi.getUiManager().searchManager.doSearch('');
     this.refreshSelectedMarker_();
   }
 
@@ -334,7 +331,7 @@ export class CountriesMenu extends KeepTrackPlugin implements ICommandPaletteCap
     if (this.selectedDataGroup_ === null) {
       return null;
     }
-    const groupsManager = ServiceLocator.getGroupsManager();
+    const groupsManager = getGroups();
     const group = groupsManager.groupList[this.selectedDataGroup_];
 
     if (!group || groupsManager.selectedGroup !== group) {

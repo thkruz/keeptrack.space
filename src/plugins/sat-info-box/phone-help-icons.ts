@@ -1,5 +1,4 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { TooltipsPlugin } from '../tooltips/tooltips';
+import { Tooltips } from '@keeptrack/plugin-api';
 
 /**
  * Phone layout (pro issue #464): a label with a kt-tooltip is a tap target, which forced 45 px rows. On phones the
@@ -32,7 +31,7 @@ const toPhone_ = (key: Element): void => {
   key.setAttribute(STASH_ATTR, text);
   key.removeAttribute('kt-tooltip');
   key.appendChild(icon);
-  PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(icon);
+  Tooltips.getInstance().createTooltip(icon);
 };
 
 const toLaptop_ = (key: Element): void => {
@@ -60,6 +59,7 @@ export const syncPhoneHelpIcons = (root: ParentNode | null, phone: boolean = isP
 /** Keeps `root` in sync: new rows added by plugins and viewport changes. Returns a disposer. */
 export const watchPhoneHelpIcons = (root: HTMLElement): (() => void) => {
   let queued = false;
+  let rafId = 0;
   const run = (): void => {
     queued = false;
     syncPhoneHelpIcons(root);
@@ -67,7 +67,7 @@ export const watchPhoneHelpIcons = (root: HTMLElement): (() => void) => {
   const schedule = (): void => {
     if (!queued) {
       queued = true;
-      requestAnimationFrame(run);
+      rafId = requestAnimationFrame(run);
     }
   };
   const observer = new MutationObserver(schedule);
@@ -79,6 +79,7 @@ export const watchPhoneHelpIcons = (root: HTMLElement): (() => void) => {
 
   return () => {
     observer.disconnect();
+    cancelAnimationFrame(rafId);
     mql?.removeEventListener?.('change', schedule);
   };
 };

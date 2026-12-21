@@ -20,8 +20,8 @@
  */
 
 import { isProContentAllowed } from '@app/engine/core/pro-content-gate';
+import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
 
 /**
  * Registers every satellite mesh pack this build ships, before anything can resolve a model.
@@ -36,19 +36,26 @@ import { t7e } from '@app/locales/keys';
  * the full roster. The resolver itself is forgiving about ordering: the mesh manager
  * re-resolves every frame, so a late registration would still take effect on the next one.
  */
-export async function registerMeshPacks(): Promise<void> {
+export interface MeshPackLoaders {
+  /** Loads the Pro hero spacecraft pack; undefined in OSS builds. Supplied by the composition root (plugin-manifest.ts). */
+  hero?: () => Promise<{ registerHeroMeshes: () => void }>;
+  /** Loads the Pro procedural variants pack; undefined in OSS builds. */
+  variants?: () => Promise<{ registerVariantMeshes: () => void }>;
+}
+
+export async function registerMeshPacks(loaders: MeshPackLoaders = {}): Promise<void> {
   /*
    * Guarded by __IS_PRO__ rather than a try/catch alone so the bundler drops the import
-   * outright in an OSS build - the same pattern plugin-manifest.ts and solar-system-content.ts
-   * use for pro content. The catch is for a pro build whose submodule is missing or failed to
+   * outright in an OSS build - the loaders come from plugin-manifest.ts, the composition root,
+   * so the app never names a Pro module itself. The catch is for a pro build whose submodule is missing or failed to
    * compile: those spacecraft should fall back to their shape-routed generics rather than
    * taking the whole app down.
    */
   if (__IS_PRO__ && isProContentAllowed()) {
     try {
-      const pack = await import(/* @vite-ignore */ '@plugins-pro/hero-meshes/hero-meshes');
+      const pack = await loaders.hero?.();
 
-      pack.registerHeroMeshes();
+      pack?.registerHeroMeshes();
     } catch (error) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.heroMeshesUnavailable').replace('{error}', String(error)));
     }
@@ -56,9 +63,9 @@ export async function registerMeshPacks(): Promise<void> {
     // Separate try/catch from the heroes above: the two packs are independent content, and one
     // failing to load must not cost the build the other.
     try {
-      const pack = await import(/* @vite-ignore */ '@plugins-pro/variant-meshes/variant-meshes');
+      const pack = await loaders.variants?.();
 
-      pack.registerVariantMeshes();
+      pack?.registerVariantMeshes();
     } catch (error) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.meshVariantsUnavailable').replace('{error}', String(error)));
     }

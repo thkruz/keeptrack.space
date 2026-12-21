@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { DetailedSensor } from '@app/app/sensors/DetailedSensor';
+import { type DetailedSensor, escapeHtml } from '@keeptrack/plugin-api';
 
 /** Translation lookup for the `fenceList.*` keys, injected by the plugin. */
 export type FenceListLabel = (key: string) => string;
@@ -25,7 +25,7 @@ export type FenceListLabel = (key: string) => string;
  * PNG's color is replaced with the brand red. A raw `<img>` would show the icon's
  * native blue instead of the theme color.
  */
-export function renderStfList(fences: DetailedSensor[], l: FenceListLabel, removeIconSrc: string): string {
+export function renderStfList(fences: readonly DetailedSensor[], l: FenceListLabel, removeIconSrc: string): string {
   if (fences.length === 0) {
     return `<div class="stf-empty">${l('empty')}</div>`;
   }
@@ -38,8 +38,8 @@ export function renderStfList(fences: DetailedSensor[], l: FenceListLabel, remov
       (fence) => `
       <div class="stf-fence-card">
         <div class="stf-fence-head">
-          <span class="stf-fence-name">${fence.uiName ?? fence.objName}</span>
-          <button class="remove-fence" data-id="${fence.objName}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
+          <span class="stf-fence-name">${escapeHtml(fence.uiName ?? fence.objName)}</span>
+          <button class="remove-fence" data-id="${escapeHtml(fence.objName)}" type="button" title="${l('remove')}" aria-label="${l('remove')}">
             <span class="stf-remove-glyph" style="--stf-remove-icon: url('${removeIconSrc}')"></span>
           </button>
         </div>

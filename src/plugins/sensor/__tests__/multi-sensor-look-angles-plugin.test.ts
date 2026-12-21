@@ -1,16 +1,18 @@
-import { SatMath } from '@app/app/analysis/sat-math';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { SensorMath, type TearrData } from '@app/app/sensors/sensor-math';
 import { SoundNames } from '@app/engine/audio/sounds';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { SatMath } from '@app/engine/math/sat-math';
 import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-look-angles-plugin';
-import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers } from 'ootk';
 import { vi } from 'vitest';
 
 vi.mock('@app/engine/utils/saveVariable', () => ({
@@ -20,6 +22,14 @@ vi.mock('@app/engine/utils/saveVariable', () => ({
   copyTsvToClipboard: vi.fn(),
   getCircularReplacer: vi.fn(),
 }));
+
+// The facade re-exports these from the mocked module; overlay the mock so plugin code importing through
+// '@keeptrack/plugin-api' still sees it (test/environment/facade-overlay.ts).
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const { overlayFacade } = await import('@test/environment/facade-overlay');
+
+  return overlayFacade(await importOriginal<object>(), [[await import('@app/engine/utils/saveVariable'), { saveXlsx: 'saveXlsx' }]]);
+});
 
 describe('MultiSensorLookAnglesPlugin_class', () => {
   beforeEach(() => {
@@ -40,15 +50,25 @@ describe('MultiSensorLookAnglesPlugin_class', () => {
       vi.mocked(saveXlsx).mockClear();
     });
 
-    it('SensorManager initializes lastMultiSiteArray as an empty array', () => {
-      expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toEqual([]);
+    it('the plugin starts with no rows, and keeps its rows on itself rather than on the sensor manager', () => {
+      expect(new MultiSensorLookAnglesPlugin().lastMultiSiteArray).toEqual([]);
+      expect('lastMultiSiteArray' in ServiceLocator.getSensorManager()).toBe(false);
+    });
+
+    it('a catalog reload drops the rows (their satellite ids belong to the old catalog)', () => {
+      const plugin = new MultiSensorLookAnglesPlugin();
+
+      plugin.addJs();
+      plugin.lastMultiSiteArray = [{ objName: 'X' } as TearrData];
+      EventBus.getInstance().emit(EventBusEvent.catalogReloaded);
+      expect(plugin.lastMultiSiteArray).toEqual([]);
     });
 
     it('does not export when lastMultiSiteArray is empty and plays the error sound', () => {
       const plugin = new MultiSensorLookAnglesPlugin();
       const playSpy = vi.spyOn(ServiceLocator.getSoundManager()!, 'play').mockImplementation(() => undefined);
 
-      ServiceLocator.getSensorManager().lastMultiSiteArray = [];
+      plugin.lastMultiSiteArray = [];
       plugin.downloadIconCb();
 
       expect(saveXlsx).not.toHaveBeenCalled();
@@ -74,7 +94,7 @@ describe('MultiSensorLookAnglesPlugin_class', () => {
       const exportSpy = vi.fn();
 
       plugin.exportXlsx_ = exportSpy;
-      ServiceLocator.getSensorManager().lastMultiSiteArray = [sample];
+      plugin.lastMultiSiteArray = [sample];
       plugin.downloadIconCb();
 
       expect(playSpy).toHaveBeenCalledWith(SoundNames.EXPORT);
@@ -144,7 +164,7 @@ describe('MultiSensorLookAnglesPlugin look-angle computation', () => {
 
     expect(() => p().getlookanglesMultiSite_(defaultSat, [defaultSensor])).not.toThrow();
     expect(getEl('multi-sensor-look-angles-table')!.innerHTML.length).toBeGreaterThan(0);
-    expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toBeDefined();
+    expect(p().lastMultiSiteArray).toBeDefined();
   });
 
   it('refreshSideMenuData builds a sensor toggle button per named sensor', () => {
@@ -284,7 +304,7 @@ describe('MultiSensorLookAnglesPlugin three-state lighting columns (F3)', () => 
 
     p().getlookanglesMultiSite_(defaultSat, [optical]);
 
-    const rows = ServiceLocator.getSensorManager().lastMultiSiteArray;
+    const rows = p().lastMultiSiteArray;
 
     expect(lighting.mock.calls[0][0]).toBe(propagated);
     expect(rows[0]).toMatchObject({ visible: true, sunlit: true, opticalVisible: true });

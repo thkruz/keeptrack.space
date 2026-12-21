@@ -1,9 +1,10 @@
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
+import { SatSelection } from '@app/app/ui/sat-selection';
+import { FocusTarget } from '@app/engine/core/focus-target';
+import { GetSatType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
+import { Planet } from '../../engine/objects/planet';
 import { OemSatellite } from './oem-satellite';
-import { Planet } from './planet';
 
 /**
  * Allocates object-cache slots for OEM-backed satellites.
@@ -53,7 +54,6 @@ export class OemSlotAllocator {
    */
   static free(oemSat: OemSatellite): void {
     const catalogManager = ServiceLocator.getCatalogManager();
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
     const occupant = catalogManager.objectCache[oemSat.id];
 
     // A delayed unload must not free a different spacecraft that reused this slot.
@@ -63,8 +63,8 @@ export class OemSlotAllocator {
 
     // Deselect BEFORE swapping the cache entry to prevent the mesh manager from
     // accessing a null/replaced object.
-    if (selectSatManager?.getSelectedSat()?.id === oemSat.id) {
-      selectSatManager.selectSat(-1);
+    if (FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT)?.id === oemSat.id) {
+      SatSelection.getInstance().select(-1);
     }
 
     oemSat.removeOrbitHistory();

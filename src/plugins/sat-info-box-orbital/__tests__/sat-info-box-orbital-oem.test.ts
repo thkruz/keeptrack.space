@@ -6,10 +6,10 @@ import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxOrbital } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital';
 import { EL } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital-html';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Vector3D } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Vector3D } from 'ootk';
 import { vi } from 'vitest';
 
 const START_MS = Date.UTC(2026, 9, 25, 5, 55, 47);

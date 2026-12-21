@@ -22,6 +22,32 @@ describe('parseUtcDateTime', () => {
     expect(parseUtcDateTime(val)).toBeNull();
   });
 
+  it.each([
+    ['0000-02-29', '0000-02-29T00:00:00.000Z'],
+    ['2000-02-29  23:59:59.999 Z', '2000-02-29T23:59:59.999Z'],
+    ['9999-12-31T23:59:59.01Z', '9999-12-31T23:59:59.010Z'],
+    ['2024-2-9 1:02:03.004', '2024-02-09T01:02:03.004Z'],
+  ])('preserves UTC fields in "%s"', (input, iso) => {
+    expect(parseUtcDateTime(input)?.toISOString()).toBe(iso);
+  });
+
+  it.each([
+    '1900-02-29',
+    '2100-02-29',
+    '2024-00-01',
+    '2024-01-00',
+    '2024-12-31 23:59:60',
+    '2024-06-01 12:30:60',
+    '2024-01-01TT10:30',
+    '2024-01-01T T10:30',
+    'prefix2024-01-01',
+    '2024-01-01Zsuffix',
+    '2024-01-01T10:30:00.1234Z',
+    '2024-01-01T10:30+01:00',
+  ])('rejects rollover or malformed UTC text "%s"', (input) => {
+    expect(parseUtcDateTime(input)).toBeNull();
+  });
+
   it('formats a date in the same UTC shape it parses', () => {
     const date = new Date(Date.UTC(2024, 7, 15, 1, 2, 3, 456));
 

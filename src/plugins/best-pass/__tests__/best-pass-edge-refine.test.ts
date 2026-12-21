@@ -1,7 +1,7 @@
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { BestPassDeps, findPassesForSat, PassRae } from '@app/plugins/best-pass/best-pass-calculator';
-import { SatelliteRecord } from '@ootk/src/main';
+import { BestPassDeps, findPassesForSat, PassRae } from '@app/app/analysis/best-pass-calculator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { SatelliteRecord } from 'ootk';
 
 const BASE_MS = Date.UTC(2026, 10, 4, 0, 0, 0);
 const LEO_NO = 0.065696;

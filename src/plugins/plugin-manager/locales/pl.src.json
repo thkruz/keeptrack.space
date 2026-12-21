@@ -75,12 +75,15 @@
         "multiView": "Wiele widoków,Multiwidok"
       },
       "loader": {
-        "proFailed": "Nie udało się wczytać wersji Pro wtyczki „{plugin}” ({error}). {consequence} Ta kompilacja zawiera KeepTrack Pro, więc pliki src/plugins-pro mogą być brakujące, nieaktualne lub niedostępne. Więcej informacji na {url}.",
+        "proFailed": "Nie udało się wczytać wersji Pro wtyczki „{plugin}” ({error}). {consequence} Odśwież stronę i spróbuj ponownie. Jeśli problem się powtarza, Twój dostęp do wersji Pro może być brakujący lub nieaktualny. Więcej informacji na {url}.",
         "consequenceFallback": "Zamiast niej wczytywana jest wersja standardowa.",
         "consequenceUnavailable": "Ta funkcja będzie niedostępna w tej sesji.",
         "downloadFailed": "Nie udało się pobrać wtyczki „{plugin}” ({error}) i będzie ona niedostępna w tej sesji. Zwykle jest to przerwa w połączeniu sieciowym; ponowne wczytanie strony spróbuje ponownie.",
         "initFailed": "Nie udało się zainicjować wtyczki „{plugin}” ({error}) i będzie ona niedostępna w tej sesji.",
-        "stoppedEarly": "Wczytywanie wtyczek zatrzymało się przedwcześnie ({error}). Niektórych funkcji może brakować; ponowne wczytanie strony spróbuje ponownie."
+        "stoppedEarly": "Wczytywanie wtyczek zatrzymało się przedwcześnie ({error}). Niektórych funkcji może brakować; ponowne wczytanie strony spróbuje ponownie.",
+        "apiMissing": "Wtyczka \"{plugin}\" nie podaje, dla jakiego API wtyczek została zbudowana, i nie została załadowana.",
+        "apiInvalid": "Wtyczka \"{plugin}\" podaje nieczytelny zakres API wtyczek (\"{range}\") i nie została załadowana.",
+        "apiMismatch": "Wtyczka \"{plugin}\" została zbudowana dla API wtyczek {range}; ten KeepTrack udostępnia {version}. Nie została załadowana."
       }
     }
   }

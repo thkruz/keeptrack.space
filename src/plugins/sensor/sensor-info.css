@@ -12,11 +12,11 @@
   font-size: 16px;
   font-weight: 700;
   text-align: center;
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
 }
 
 #sensor-info-menu .sensor-info-name a {
-  color: var(--color-text-light, #f5f5f5) !important;
+  color: var(--kt-text-primary) !important;
 }
 
 /* Tighten the key/value detail rows inside the v13 card (the global
@@ -39,5 +39,5 @@
 
 #sensor-info-menu .kt-section .sensor-info-value {
   float: right;
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
 }

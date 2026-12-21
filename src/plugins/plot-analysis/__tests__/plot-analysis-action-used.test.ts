@@ -4,6 +4,7 @@ import { Inc2LonPlots } from '@app/plugins/plot-analysis/inc2lon';
 import { RicPlot } from '@app/plugins/plot-analysis/ric-plots';
 import { Time2LonPlots } from '@app/plugins/plot-analysis/time2lon';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -48,7 +49,7 @@ describe('plot-analysis pluginActionUsed', () => {
       };
 
       ric.isMenuButtonActive = true;
-      ric.selectSatManager_ = { selectedSat: primary, secondarySat: secondary, secondarySatObj: null };
+      mockSelection({ selectedSat: primary, secondarySat: secondary, secondarySatObj: null });
       ric.updateInfo_ = vi.fn();
       ric.createPlot(points, document.createElement('div'));
     };
@@ -74,7 +75,7 @@ describe('plot-analysis pluginActionUsed', () => {
       const plugin = make() as unknown as { selectSatManager_: { selectSat: (n: number) => void }; initChart_: (el: HTMLElement) => void };
       const selectSat = vi.fn();
 
-      plugin.selectSatManager_ = { selectSat };
+      mockSelection({ selectSat });
       plugin.initChart_(document.createElement('div'));
       expect(used(id)).toBe(false);
 

@@ -6,10 +6,10 @@
  * are never capped by the search-limit setting: that cap exists to limit the
  * number of orbit lines drawn on the globe, and a spreadsheet draws nothing.
  */
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { saveXlsx } from '@app/engine/utils/saveVariable';
-import { t7e } from '@app/locales/keys';
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+
+import { errorManagerInstance, saveXlsx, t7e } from '@keeptrack/plugin-api';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import { DecayedPredicate, getOperationalStatus, OperationalStatus } from './find-sat-filters';
 
 /** One exported spreadsheet row. */
@@ -48,7 +48,12 @@ const payloadStatusDetail = (sat: Satellite, isDecayed?: DecayedPredicate): stri
     return decayedLabel();
   }
 
-  switch (sat.status) {
+  return payloadStatusCodeLabel_(sat.status);
+};
+
+/** English label for a catalog payload status code. */
+const payloadStatusCodeLabel_ = (status: Satellite['status']): string => {
+  switch (status) {
     case PayloadStatus.OPERATIONAL:
       return t7e('SatInfoBoxObject.Status.operational', EXPORT_LNG);
     case PayloadStatus.NONOPERATIONAL:

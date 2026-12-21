@@ -5,8 +5,9 @@
  *
  * The stale threshold is the `staleGpThresholdHours` setting (default 72 h), persisted per device.
  */
-import { PersistenceManager, StorageKey } from './persistence-manager';
 
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { PersistenceManager, StorageKey } from './persistence-manager';
 export const DEFAULT_STALE_GP_HOURS = 72;
 export const MIN_STALE_GP_HOURS = 1;
 export const MAX_STALE_GP_HOURS = 8760;

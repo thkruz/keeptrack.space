@@ -1,3 +1,6 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
+import type { OemObject } from '@app/engine/objects/oem-object';
+
 /* eslint-disable complexity */
 /* eslint-disable newline-before-return */
 /* eslint-disable max-lines */
@@ -22,31 +25,27 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { DensityBin } from '@app/app/data/catalog-manager';
-import { getDockedIds, isDocked } from '@app/app/data/docked-vehicles';
-import { OemSatellite } from '@app/app/objects/oem-satellite';
-import { Planet } from '@app/app/objects/planet';
-import { ColorCruncherThreadManager } from '@app/app/threads/color-cruncher-thread-manager';
-import { LayersManager } from '@app/app/ui/layers-manager';
+import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { ColorRuleSet } from '@app/engine/core/interfaces';
-import { UrlManager } from '@app/engine/input/url-manager';
+import { DensityBin } from '@app/engine/core/leaf-types';
+import { getDockedIds, isDocked } from '@app/engine/data/docked-vehicles';
+import { Planet } from '@app/engine/objects/planet';
+import { PositionCruncherOutgoingMsg } from '@app/engine/threads/position-cruncher-outgoing-msg';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { TimeMachine } from '../../plugins/time-machine/time-machine';
+import { FeatureProviders } from '../core/feature-providers';
 import { ColorInformation, Pickable, rgbaArray } from '../core/interfaces';
-import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { BaseObject } from '../ootk/src/objects';
+import { getAccountKeyDefault, registerAccountKeyApplier } from '../persistence/account-key-appliers';
+import { ColorCruncherThreadManager } from '../threads/color-cruncher-thread-manager';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { PersistenceManager, StorageKey } from '../utils/persistence-manager';
-import { CelestrakColorScheme } from './color-schemes/celestrak-color-scheme';
 import { ColorScheme, ColorSchemeColorMap, ColorSchemeParams } from './color-schemes/color-scheme';
 import { ConfidenceColorScheme } from './color-schemes/confidence-color-scheme';
 import { CountryColorScheme } from './color-schemes/country-color-scheme';
@@ -66,11 +65,9 @@ import { VisualMagnitudeColorScheme } from './color-schemes/visual-magnitude-col
 import { buildColorDataArrays } from './color-worker/color-data-builder';
 import { FilterState, SettingsFlags } from './color-worker/color-worker-messages';
 import { WebGLRenderer } from './webgl-renderer';
-
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
-    CelestrakColorScheme: new CelestrakColorScheme(),
     ObjectTypeColorScheme: new ObjectTypeColorScheme(),
     CountryColorScheme: new CountryColorScheme(),
     RcsColorScheme: new RcsColorScheme(),
@@ -90,6 +87,8 @@ export class ColorSchemeManager {
   private readonly DOTS_PER_CALC = 350;
   private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
+  /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
+  private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
   colorBuffer: WebGLBuffer | null = null;
@@ -155,7 +154,6 @@ export class ColorSchemeManager {
   /** Scheme IDs the color worker knows how to compute. Plugin schemes not in this set fall back to main-thread. */
   private static readonly WORKER_SUPPORTED_SCHEMES_ = new Set([
     'ObjectTypeColorScheme',
-    'CelestrakColorScheme',
     'CountryColorScheme',
     'VelocityColorScheme',
     'SunlightColorScheme',
@@ -360,9 +358,28 @@ export class ColorSchemeManager {
     }
 
     // Initialize color worker if registry is provided
-    if (threadsRegistry) {
+    if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
     }
+
+    // A profile switch or account sync replaced the stored scheme, dot colours or legend hides: show them now, not on the next load
+    registerAccountKeyApplier(StorageKey.COLOR_SCHEME, (raw) => {
+      this.pendingRemote_.scheme = { raw };
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.LEGEND_HIDDEN_FLAGS, (raw) => {
+      this.loadHiddenLegendFlags_(raw);
+      this.resetObjectTypeFlags();
+      this.pendingRemote_.isLegend = true;
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.SETTINGS_DOT_COLORS, (raw) => {
+      this.pendingRemote_.isDotColors = this.loadSyncedDotColors_(raw) || this.pendingRemote_.isDotColors;
+
+      return this.applyPendingRemote_;
+    });
 
     // Create the color buffers as soon as the position cruncher is ready
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, (): void => {
@@ -375,11 +392,14 @@ export class ColorSchemeManager {
        * this can result in all dots turning black
        */
       if (cachedColorScheme) {
-        LayersManager.change(cachedColorScheme);
-        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme] as ColorScheme;
+        EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, cachedColorScheme);
+        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : cachedColorScheme] as ColorScheme;
       }
       this.currentColorScheme = possibleColorScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
       this.lastColorScheme = this.currentColorScheme;
+
+      // A new or reloaded catalog invalidates anything a scheme derived from the old one
+      this.invalidateSchemeCaches_();
 
       // Generate some buffers
       this.colorData = new Float32Array(catalogManagerInstance.numObjects * 4);
@@ -504,6 +524,10 @@ export class ColorSchemeManager {
       }
     });
 
+    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
+      this.invalidateSchemeCaches_();
+    });
+
     EventBus.getInstance().on(EventBusEvent.update, () => {
       // In worker mode, colors arrive asynchronously via onColorBufferReady
       if (this.useWorkerMode_) {
@@ -520,7 +544,7 @@ export class ColorSchemeManager {
       this.calculateColorBuffers(false); // avoid recalculating ALL colors
     });
 
-    LayersManager.change(this.currentColorScheme.id);
+    EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, this.currentColorScheme.id);
   }
 
   isInView(obj: BaseObject) {
@@ -557,7 +581,7 @@ export class ColorSchemeManager {
     return settingsManager.filter?.notionalSatellites === false && obj.type === SpaceObjectType.NOTIONAL;
   }
   isvLeoSatOff(obj: BaseObject) {
-    // OemSatellite passes isSatellite() but has no apogee — guard so the
+    // OemObject passes isSatellite() but has no apogee — guard so the
     // altitude filter doesn't silently fail open (undefined < N is false).
     return settingsManager.filter?.vLEOSatellites === false && obj instanceof Satellite && obj.apogee < 400;
   }
@@ -662,9 +686,71 @@ export class ColorSchemeManager {
     PersistenceManager.getInstance().saveItem(StorageKey.LEGEND_HIDDEN_FLAGS, JSON.stringify([...this.hiddenLegendFlags_]));
   }
 
-  private loadHiddenLegendFlags_(): void {
+  /** What the keys applied in the current batch changed; {@link applyPendingRemote_} shows it once. */
+  private pendingRemote_: { scheme: { raw: string | null } | null; isLegend: boolean; isDotColors: boolean } = { scheme: null, isLegend: false, isDotColors: false };
+
+  /**
+   * Show an applied colour scheme, dot colours and legend hides in the running app through the same path a menu pick takes
+   * (setColorScheme). No stored scheme means the default scheme, shown without being written. Before the catalog is ready
+   * nothing is drawn yet, and the onCruncherReady handler reads the stored scheme itself.
+   */
+  private readonly applyPendingRemote_ = (): void => {
+    const { scheme, isLegend, isDotColors } = this.pendingRemote_;
+
+    this.pendingRemote_ = { scheme: null, isLegend: false, isDotColors: false };
+
+    if (!this.isReady || (!scheme && !isLegend && !isDotColors)) {
+      return;
+    }
+
+    const storedScheme = scheme?.raw ? this.colorSchemeInstances[scheme.raw === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : scheme.raw] : null;
+    const target = scheme ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
+
+    if (scheme && !storedScheme && target) {
+      /*
+       * Nothing stored, or the stored scheme is not registered in this build: show the fallback for display only, without
+       * writing it over the profile's value (which would upload it). A later pick by the user saves as usual.
+       */
+      this.isDisplayOnlyApply_ = true;
+    }
+
+    if (target) {
+      try {
+        this.setColorScheme(target as ColorScheme, true);
+      } finally {
+        this.isDisplayOnlyApply_ = false;
+      }
+    }
+  };
+
+  /**
+   * Adopt account-synced dot colours (SETTINGS_DOT_COLORS) as the live colour theme. A value from a
+   * different colour-table version is ignored, as at start-up. Returns true when the theme changed.
+   */
+  private loadSyncedDotColors_(stored: string | null): boolean {
+    // No stored colours: the default theme the session booted with
+    const raw = stored ?? getAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS);
+    let parsed: unknown = null;
+
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      return false;
+    }
+
+    if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== settingsManager.colors?.version) {
+      return false;
+    }
+
+    settingsManager.colors = parsed as typeof settingsManager.colors;
+    this.reloadColors();
+
+    return true;
+  }
+
+  private loadHiddenLegendFlags_(stored?: string | null): void {
     this.hiddenLegendFlags_.clear();
-    const raw = PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS);
+    const raw = stored === undefined ? PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) : stored;
 
     if (!raw) {
       return;
@@ -712,13 +798,21 @@ export class ColorSchemeManager {
       const dotsManagerInstance = ServiceLocator.getDotsManager();
       const uiManagerInstance = ServiceLocator.getUiManager();
 
-      LayersManager.change(scheme.id);
+      EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, scheme.id);
       uiManagerInstance.colorSchemeChangeAlert(scheme);
 
       scheme ??= this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
 
       if (scheme instanceof ColorScheme) {
+        const previousScheme = this.currentColorScheme;
+
         this.currentColorScheme = this.colorSchemeInstances[scheme.id];
+        // The scheme being left keeps no catalog scan (and no references into the catalog) while unselected
+        if (previousScheme && previousScheme !== this.currentColorScheme) {
+          previousScheme.invalidateCache?.();
+        }
+        // Selecting a scheme (again) rebuilds whatever it caches from the catalog
+        this.currentColorScheme.invalidateCache();
         this.currentColorSchemeUpdate = this.colorSchemeInstances[scheme.id].update;
       } else {
         throw new Error('Color scheme is not a valid color scheme');
@@ -746,20 +840,35 @@ export class ColorSchemeManager {
         throw new Error('Color or pickable buffer is not initialized');
       }
 
-      // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
-      if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
-        UrlManager.updateURL();
-        PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+      /*
+       * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
+       * build does not know is shown as the fallback for display only, so applying any scheme for real (the fallback
+       * included) replaces it.
+       */
+      const isStoredUnknown = !this.isDisplayOnlyApply_ && this.isStoredSchemeUnknown_();
+
+      if (this.currentColorScheme?.id && (this.lastColorScheme?.id !== this.currentColorScheme?.id || isStoredUnknown)) {
+        EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
+        if (!this.isDisplayOnlyApply_) {
+          PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        }
         this.lastColorScheme = this.currentColorScheme;
       }
 
-      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, scheme);
+      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, Object.freeze({ id: scheme.id, name: (scheme as { name?: string }).name ?? scheme.constructor.name }));
     } catch (error) {
       // If we can't load the color scheme, just use the default
       errorManagerInstance.log(error);
       this.currentColorSchemeUpdate = this.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(this.colorSchemeInstances)[0].update;
       this.calculateColorBuffers(isForceRecolor);
     }
+  }
+
+  /** True when the stored scheme id is set but not registered in this build. */
+  private isStoredSchemeUnknown_(): boolean {
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+
+    return !!storedId && !this.colorSchemeInstances[storedId];
   }
 
   setToGroupColorScheme() {
@@ -1038,7 +1147,7 @@ export class ColorSchemeManager {
      * are the backdrop they are seen against - they are camera-anchored to a fixed shell and
      * belong at every scale.
      */
-    const oemSource = (obj as OemSatellite).source ?? '';
+    const oemSource = (obj as OemObject).source ?? '';
 
     if (obj instanceof Planet || oemSource === 'OEM Import' || oemSource === 'KeepTrack' || obj.isStar()) {
       return null;
@@ -1110,8 +1219,7 @@ export class ColorSchemeManager {
         ServiceLocator.getUiManager().searchManager.getCurrentSearch() === '' &&
         !ServiceLocator.getUiManager().searchManager.isGroupHighlightHeld &&
         watchlistTransform !== 'translateX(0px)' &&
-        !PluginRegistry.getPlugin(TimeMachine)?.isMenuButtonActive &&
-        !(<TimeMachine>PluginRegistry.getPlugin(TimeMachine))?.isTimeMachineRunning
+        !FeatureProviders.timeReplay?.isActive()
       ) {
         this.isUseGroupColorScheme = false;
       }
@@ -1289,9 +1397,8 @@ export class ColorSchemeManager {
 
   private setSelectedAndHoverBuffer_() {
     this.applyObjectColorOverrides_();
-    const selectSatManager = PluginRegistry.getPlugin(SelectSatManager);
-    const selSat = selectSatManager?.selectedSat ?? -1;
-    const secSat = selectSatManager?.secondarySat ?? -1;
+    const selSat = FocusTarget.getInstance().primaryId;
+    const secSat = FocusTarget.getInstance().secondaryId;
     const hovSatForDirty = ServiceLocator.getHoverManager().hoveringSat;
 
     this.setSecondaryBuffer_(secSat, selSat);
@@ -1425,9 +1532,19 @@ export class ColorSchemeManager {
    * frame and will pick up the change automatically).
    */
   notifyObjectsChanged(): void {
+    // Main-thread schemes may cache values derived from objects; drop them so the next recolor re-reads objectCache.
+    this.invalidateSchemeCaches_();
+
     if (this.useWorkerMode_ && this.colorCruncher_ && this.workerReady_) {
       this.sendCatalogToWorker_();
       this.colorCruncher_.sendForceRecolor();
+    }
+  }
+
+  /** Drops every scheme's catalog-derived cache (catalog loaded, reloaded or edited in place). */
+  private invalidateSchemeCaches_(): void {
+    for (const scheme of Object.values(this.colorSchemeInstances)) {
+      (scheme as ColorScheme).invalidateCache?.();
     }
   }
 
@@ -1523,7 +1640,7 @@ export class ColorSchemeManager {
       isSensorManagerLoaded: catalogManager.isSensorManagerLoaded,
       sensorType: sensorManager?.currentSensors?.[0]?.type ?? 0,
       maxZoomDistance: settingsManager.maxZoomDistance,
-      isMissileSimulatorEnabled: !!settingsManager.plugins?.MissileSimulatorPlugin?.enabled,
+      isMissileSimulatorEnabled: !!getPluginConfig('MissileSimulatorPlugin')?.enabled,
       transparent: this.copyTransparentColor_(),
     };
 

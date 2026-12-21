@@ -75,12 +75,15 @@
         "multiView": "Multi-View,Multi View"
       },
       "loader": {
-        "proFailed": "The Pro version of the \"{plugin}\" plugin failed to load ({error}). {consequence} This build includes KeepTrack Pro, so the src/plugins-pro files may be missing, out of date, or unreachable. Learn more at {url}.",
+        "proFailed": "The Pro version of the \"{plugin}\" plugin failed to load ({error}). {consequence} Reload the page to try again. If it keeps failing, your Pro access may be missing or out of date. Learn more at {url}.",
         "consequenceFallback": "Loading the standard version instead.",
         "consequenceUnavailable": "This feature will be unavailable this session.",
         "downloadFailed": "The \"{plugin}\" plugin failed to download ({error}) and will be unavailable this session. This is usually a network interruption; reloading the page will retry it.",
         "initFailed": "The \"{plugin}\" plugin failed to initialize ({error}) and will be unavailable this session.",
-        "stoppedEarly": "Plugin loading stopped early ({error}). Some features may be missing; reloading the page will retry."
+        "stoppedEarly": "Plugin loading stopped early ({error}). Some features may be missing; reloading the page will retry.",
+        "apiMissing": "The \"{plugin}\" plugin does not declare which Plugin API it was built for and was not loaded.",
+        "apiInvalid": "The \"{plugin}\" plugin declares an unreadable Plugin API range (\"{range}\") and was not loaded.",
+        "apiMismatch": "The \"{plugin}\" plugin was built for Plugin API {range}; this KeepTrack provides {version}. It was not loaded."
       }
     }
   }

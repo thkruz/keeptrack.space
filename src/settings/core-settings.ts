@@ -17,22 +17,15 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import type { FilterPluginSettings } from '@app/engine/core/engine-settings';
 import type { SensorGeolocation, SolarBody } from '@app/engine/core/interfaces';
 import { Degrees, Milliseconds } from '@app/engine/ootk/src/main';
-import type { FilterPluginSettings } from '@app/plugins/filter-menu/filter-menu';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
 import type { ClassificationString } from '../app/ui/classification';
-import { defaultPlugins } from './default-plugins';
+import { OfflineIconBehavior } from '../engine/core/leaf-types';
+import { getDefaultPluginConfig } from './plugin-settings-registry';
 
-/**
- * Controls how plugin icons behave when internet is unavailable.
- */
-export enum OfflineIconBehavior {
-  /** Grey out the icon; not clickable */
-  DISABLE = 'disable',
-  /** Completely hide the icon from the bottom menu */
-  HIDE = 'hide',
-}
+export { OfflineIconBehavior };
 
 /**
  * Which object fields a name/text search is allowed to match against.
@@ -72,7 +65,8 @@ export class CoreSettings {
   /**
    * This controls which of the built-in plugins are loaded
    */
-  plugins: KeepTrackPluginsConfiguration = defaultPlugins;
+  /** Plugin config by config key. Defaults come from the plugin manifest, registered by the composition root. */
+  plugins: KeepTrackPluginsConfiguration = getDefaultPluginConfig();
 
   filter: FilterPluginSettings = {};
 
@@ -421,7 +415,7 @@ export class CoreSettings {
   /**
    * When true, the override's `plugins` map is treated as an exhaustive allowlist:
    * any plugin not listed (regardless of manifest default) is forced to enabled:false.
-   * Profiles like celestrak/embed should set this to true so new plugins added to the
+   * Profiles like embed should set this to true so new plugins added to the
    * manifest later don't leak into the deployment.
    */
   isStrictPluginList = false;

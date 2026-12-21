@@ -27,8 +27,8 @@
   margin: 0;
   border: none;
   border-radius: var(--kt-radius-sm, 4px);
-  background-color: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.7);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  color: color-mix(in srgb, var(--kt-text-strong) 70%, transparent);
   font-size: 13px;
   font-weight: 600;
   text-align: center;
@@ -39,14 +39,14 @@
 }
 
 .kt-ui-v13 .gm-preset-row .gm-preset-btn:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: var(--color-text-light, #f5f5f5);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
+  color: var(--kt-text-primary);
 }
 
 /* The level the current settings match (derived, never stored). */
 .kt-ui-v13 .gm-preset-row .gm-preset-btn.gm-preset-active {
   background-color: var(--color-primary);
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-on-accent, #fff);
 }
 
 /* "Custom" is a read-only state: it lights up but cannot be clicked. */
@@ -56,8 +56,8 @@
 }
 
 .kt-ui-v13 .gm-preset-row .gm-preset-custom:not(.gm-preset-active):hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.7);
+  background-color: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  color: color-mix(in srgb, var(--kt-text-strong) 70%, transparent);
 }
 
 .kt-ui-v13 .gm-quality-note {
@@ -80,7 +80,7 @@
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid var(--color-dark-border);
   border-radius: var(--kt-radius-md, 6px);
-  color: var(--color-text-light, #f5f5f5);
+  color: var(--kt-text-primary);
   font-size: 13px;
 }
 

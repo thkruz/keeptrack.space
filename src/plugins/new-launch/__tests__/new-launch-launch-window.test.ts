@@ -3,9 +3,9 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { getEl } from '@app/engine/utils/get-el';
 import { NewLaunch } from '@app/plugins/new-launch/new-launch';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Degrees, Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Degrees, Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 // Standard ISS TLE — inclination 51.6415, RAAN 161.8339.

@@ -75,12 +75,15 @@
         "multiView": "Více pohledů,Vícenásobné zobrazení"
       },
       "loader": {
-        "proFailed": "Verzi Pro pluginu „{plugin}“ se nepodařilo načíst ({error}). {consequence} Toto sestavení obsahuje KeepTrack Pro, takže soubory src/plugins-pro mohou chybět, být zastaralé nebo nedostupné. Více informací na {url}.",
+        "proFailed": "Verzi Pro pluginu „{plugin}“ se nepodařilo načíst ({error}). {consequence} Zkuste stránku znovu načíst; pokud potíže přetrvají, váš přístup k verzi Pro může chybět nebo být zastaralý. Více informací na {url}.",
         "consequenceFallback": "Místo toho se načítá standardní verze.",
         "consequenceUnavailable": "Tato funkce nebude v této relaci dostupná.",
         "downloadFailed": "Plugin „{plugin}“ se nepodařilo stáhnout ({error}) a v této relaci nebude dostupný. Obvykle jde o přerušení sítě; opětovné načtení stránky to zkusí znovu.",
         "initFailed": "Plugin „{plugin}“ se nepodařilo inicializovat ({error}) a v této relaci nebude dostupný.",
-        "stoppedEarly": "Načítání pluginů se předčasně zastavilo ({error}). Některé funkce mohou chybět; opětovné načtení stránky to zkusí znovu."
+        "stoppedEarly": "Načítání pluginů se předčasně zastavilo ({error}). Některé funkce mohou chybět; opětovné načtení stránky to zkusí znovu.",
+        "apiMissing": "Plugin \"{plugin}\" neuvádí, pro které API pluginů byl vytvořen, a nebyl načten.",
+        "apiInvalid": "Plugin \"{plugin}\" uvádí nečitelný rozsah API pluginů (\"{range}\") a nebyl načten.",
+        "apiMismatch": "Plugin \"{plugin}\" byl vytvořen pro API pluginů {range}; tento KeepTrack poskytuje {version}. Nebyl načten."
       }
     }
   }

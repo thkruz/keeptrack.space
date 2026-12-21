@@ -4,11 +4,12 @@
  * Unlike dwarf planets, instances are created from a config array rather than individual class files.
  * Coefficients are loaded from JSON files at runtime via fetch().
  */
+
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { settingsManager } from '@app/settings/settings';
 import { ChebyshevCoefficients } from '@ootk/src/interpolator/ChebyshevCoefficients';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType } from '@ootk/src/main';
@@ -59,7 +60,8 @@ export async function loadChebyshevJson(dataFile: string): Promise<ChebyshevCoef
   const primaryUrl = `https://r2.keeptrack.space/data/ephemeris/${dataFile}`;
   const fallbackUrl = `data/ephemeris/${dataFile}`;
 
-  let resp = await fetch(primaryUrl).catch(() => null);
+  // Offline builds never reach R2: go straight to the copy served with the app (public/data/ephemeris).
+  let resp = settingsManager.offlineMode ? null : await fetch(primaryUrl).catch(() => null);
 
   if (!resp?.ok) {
     resp = await fetch(fallbackUrl);

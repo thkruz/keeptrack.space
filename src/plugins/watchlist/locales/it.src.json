@@ -28,7 +28,8 @@
         "actionsHeader": "Azioni",
         "displayHeader": "Visualizzazione",
         "labelsHeader": "Etichette",
-        "reportList": "Rapporto sulla lista di controllo"
+        "reportList": "Rapporto sulla lista di controllo",
+        "addSelectedCmd": "Aggiungi il satellite selezionato alla lista di osservazione"
       },
       "msgs": {
         "watchlistLoaded": "Lista di osservazione caricata con {count} satelliti"

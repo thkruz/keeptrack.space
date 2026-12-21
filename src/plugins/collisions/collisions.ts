@@ -1,19 +1,28 @@
-import { apiFetch } from '@app/app/data/api-fetch';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
-import { IBottomIconConfig, IDragOptions, IHelpConfig, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { showLoading } from '@app/engine/utils/showLoading';
-import { t7e } from '@app/locales/keys';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getEl,
+  hideEl,
+  html,
+  type IBottomIconConfig,
+  type IDragOptions,
+  type IHelpConfig,
+  type ISideMenuConfig,
+  jumpToTime,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  showEl,
+  showLoading,
+  stopCameraAutoPan,
+  t7e,
+} from '@keeptrack/plugin-api';
+import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
 import './collisions.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 //  Updated to match KeepTrack API v2
 export interface CollisionEvent {
@@ -36,6 +45,7 @@ export interface CollisionEvent {
 export class Collisions extends KeepTrackPlugin {
   readonly id = 'Collisions';
   dependencies_ = [];
+  optionalDependencies_ = [];
   requiresInternet = true;
   private readonly collisionDataSrc_ = 'https://api.keeptrack.space/v4/socrates/latest';
   private selectSatIdOnCruncher_: number | null = null;
@@ -107,6 +117,7 @@ export class Collisions extends KeepTrackPlugin {
           ${this.buildToolbarSection_(tb, lbl)}
           <section class="kt-section">
             <div class="kt-section-label">${lbl('results')}</div>
+            <div id="Collisions-past" role="status" hidden>${lbl('pastOnly')}</div>
             <table id="Collisions-table" class="collision-table"></table>
             <sub class="collision-attribution">*${attribution}</sub>
           </section>
@@ -175,7 +186,7 @@ export class Collisions extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.onCruncherMessage, () => {
       if (this.selectSatIdOnCruncher_ !== null) {
         // If selectedSatManager is loaded, set the selected sat to the one that was just added
-        PluginRegistry.getPlugin(SelectSatManager)?.selectSat(this.selectSatIdOnCruncher_);
+        SatSelection.getInstance().select(this.selectSatIdOnCruncher_);
 
         this.selectSatIdOnCruncher_ = null;
       }
@@ -311,14 +322,14 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private eventClicked_(row: number) {
-    ServiceLocator.getTimeManager().changeSimulationTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
-    ServiceLocator.getMainCamera().state.isAutoPitchYawToTarget = false;
+    jumpToTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
+    stopCameraAutoPan();
 
     const sat1 = this.collisionList_[row].SAT1.toString().padStart(5, '0');
     const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');
 
-    ServiceLocator.getUiManager().doSearch(`${sat1},${sat2}`);
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
+    keepTrackApi.getUiManager().doSearch(`${sat1},${sat2}`);
+    const catalogManagerInstance = getCatalog();
 
     this.selectSatIdOnCruncher_ = catalogManagerInstance.sccNum2Id(parseInt(sat1));
 
@@ -326,11 +337,21 @@ export class Collisions extends KeepTrackPlugin {
     const satId = this.selectSatIdOnCruncher_;
     const secondaryId = catalogManagerInstance.sccNum2Id(parseInt(sat2));
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, {
+    this.scope_.reportAction({
       ...(typeof satId === 'number' ? { satId } : {}),
       ...(typeof secondaryId === 'number' ? { secondaryId } : {}),
       eventId: `${this.collisionList_[row].ID}`,
     });
+  }
+
+  protected updateFeedNotice_(): void {
+    const past = getEl('Collisions-past', true);
+
+    if (past) {
+      const now = Date.now();
+
+      past.hidden = !this.collisionList_.length || !this.collisionList_.every((event) => Date.parse(event.TOCA) < now);
+    }
   }
 
   protected createTable_(): void {
@@ -339,6 +360,7 @@ export class Collisions extends KeepTrackPlugin {
 
       tbl.innerHTML = ''; // Clear the table from old object data
 
+      this.updateFeedNotice_();
       Collisions.createHeaders_(tbl);
 
       this.createBody_(tbl);

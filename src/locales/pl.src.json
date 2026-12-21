@@ -4,7 +4,7 @@
     "unknown": "Nieznany",
     "close": "Zamknij",
     "dock": "Zadokuj",
-    "menuHelp": "Help for this menu",
+    "menuHelp": "Pomoc dla tego menu",
     "download": "Pobierz",
     "downloadNamed": "Pobierz {name}",
     "loading": "Wczytywanie…"
@@ -62,10 +62,11 @@
     "downloadingScience": "Pobieranie danych naukowych...",
     "loadFailed": "Nie udało się załadować niektórych komponentów.",
     "resetAndReload": "Zresetuj i załaduj ponownie",
+    "resetConfirm": "Resetowanie usuwa ustawienia zapisane na tym urządzeniu (opcje wyświetlania, filtrów i grafiki) i wylogowuje to urządzenie. Listy obserwowanych, zapisane wyszukiwania, własne czujniki, scenariusze i inne rzeczy utworzone jako gość pozostają na tym urządzeniu. Listy i ustawienia Twojego konta znikają z tego urządzenia do następnego logowania; konto zachowuje wszystko, co jest zapisane na serwerze, a niewysłane jeszcze zmiany pozostają na tym urządzeniu i zostaną wysłane przy tym logowaniu, chyba że konto ma nowszą. Kontynuować?",
+    "resetConfirmGuest": "Reset usuwa ustawienia zapisane na tym urządzeniu (opcje wyświetlania, filtrów i grafiki). Listy obserwowanych, zapisane wyszukiwania, własne czujniki, scenariusze i inne rzeczy, które utworzyłeś, zostają na tym urządzeniu. Kontynuować?",
     "edition": {
       "pro": "Pro",
       "oss": "Otwarte Oprogramowanie",
-      "celestrak": "CelesTrak",
       "embed": "Osadzony",
       "offline": "Offline",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Nie udało się przetworzyć satelity: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym sccNum (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
+      "extendedIdsInTle": "Ten eksport zawiera {count} satelitów z rozszerzonym NORAD ID (7+ cyfr). Kolumny 3-7 formatu TLE mieszczą tylko 5 znaków, więc ponowny import tego pliku spowoduje utratę kanonicznego ID. Użyj eksportu CSV/OMM, aby zachować rozszerzone ID.",
       "noTleData": "Brak danych TLE do eksportu"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Workery się zablokowały; jednorazowe przeładowanie ze świeżą pamięcią podręczną workerów w celu samonaprawy."
     },
     "Persistence": {
+      "migrationPaused": "Części ustawień zapisanych w poprzedniej wersji nie udało się jeszcze przenieść do nowego formatu przechowywania. Pozostają na tym urządzeniu, a przeniesienie zostanie ponowione przy następnym uruchomieniu. Jeśli ten komunikat wróci, zwolnij miejsce w pamięci przeglądarki i przeładuj stronę.",
+      "accountWriteFailed": "Nie udało się zapisać zmiany ustawień konta, ponieważ pamięć przeglądarki jest pełna. Zmiana nie jest zapisana na tym urządzeniu i nie została wysłana na Twoje konto. Zwolnij trochę miejsca w pamięci przeglądarki, a potem wprowadź zmianę ponownie.",
+      "writeFailed": "Nie udało się zapisać zmiany ustawień, ponieważ pamięć przeglądarki jest pełna. Zmiana nie jest zapisana na tym urządzeniu. Zwolnij trochę pamięci przeglądarki i wprowadź zmianę ponownie.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Niezgodność wersji: {saved} < {current}",
       "clearingStorage": "Czyszczenie pamięci lokalnej...",
       "subscriberError": "Błąd w subskrybencie pamięci:",
@@ -341,7 +346,7 @@
     "noResultsSensors": "Brak wyników. W tym widoku nie można wyszukiwać sensorów.",
     "noResultsSensorsHidden": "Brak wyników. Czujniki naziemne są ukryte w menu Filtr lub w Ustawieniach wyszukiwania.",
     "decayed": "Spłonął",
-    "partialMatch": "Partial match",
+    "partialMatch": "Częściowe dopasowanie",
     "moduleOf": "{module} jest częścią {host}",
     "dockedTo": "zadokowany do {host}",
     "typeStar": "Gwiazda",
@@ -428,8 +433,16 @@
     }
   },
   "offlineBanner": {
-    "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
-    "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "message": "Jesteś offline. Nadal działają: wczytany katalog i propagacja orbit. Niedostępne do czasu ponownego połączenia: odświeżanie katalogu, synchronizacja konta i logowanie.",
+    "catalogAge": "Dane katalogu zapisano {{age}}.",
+    "catalogStale": "Dane katalogu zapisano {{age}}; mogą być nieaktualne."
+  },
+  "staleVersion": {
+    "message": "KeepTrack został zaktualizowany i część aplikacji nie mogła się załadować. Odśwież stronę, aby pobrać nową wersję.",
+    "reload": "Odśwież"
+  },
+  "pwaUpdate": {
+    "message": "Nowa wersja KeepTrack jest gotowa. Odśwież stronę, aby jej używać.",
+    "reload": "Odśwież"
   }
 }

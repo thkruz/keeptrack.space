@@ -1,3 +1,4 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { StorageKey } from './storage-key';
 
 /**
@@ -42,6 +43,8 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SETTINGS_DRAW_TRAILING_ORBITS]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_ECF]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_IN_COVERAGE_LINES]: StorageScope.Account,
+  [StorageKey.SETTINGS_THEME]: StorageScope.Account,
+  [StorageKey.SHORTCUT_OVERRIDES]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_BLACK_EARTH]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_ATMOSPHERE]: StorageScope.Account,
   [StorageKey.SETTINGS_DRAW_MILKY_WAY]: StorageScope.Account,
@@ -86,6 +89,11 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SYMBOLOGY_ENABLED]: StorageScope.Account,
   [StorageKey.DRAWER_GROUP_STATES]: StorageScope.Account,
   [StorageKey.DRAWER_RECENT_PLUGINS]: StorageScope.Account,
+  [StorageKey.STATUS_BAR_VISIBLE]: StorageScope.Account,
+  [StorageKey.STATUS_BAR_HIDDEN_ITEMS]: StorageScope.Account,
+  [StorageKey.SAVED_LAYOUTS]: StorageScope.Account,
+  // Device: which layout was applied last on this browser
+  [StorageKey.ACTIVE_LAYOUT]: StorageScope.Device,
   [StorageKey.MULTI_VIEW_SETTINGS]: StorageScope.Account,
   [StorageKey.STARS_SETTINGS]: StorageScope.Account,
   [StorageKey.STEREO_MAP_SETTINGS]: StorageScope.Account,
@@ -210,8 +218,15 @@ const accountMergeHooks_ = new Map<StorageKey, AccountMergeFn>();
  * monotonic counters instead of letting a smaller count overwrite a larger one).
  * Pro plugins register domain-specific merges here at init.
  */
-export const registerAccountMergeHook = (key: StorageKey, merge: AccountMergeFn): void => {
+export const registerAccountMergeHook = (key: StorageKey, merge: AccountMergeFn): Disposable => {
   accountMergeHooks_.set(key, merge);
+
+  // Removes the hook while it is still the one registered for `key`.
+  return toDisposable(() => {
+    if (accountMergeHooks_.get(key) === merge) {
+      accountMergeHooks_.delete(key);
+    }
+  });
 };
 
 export const getAccountMergeHook = (key: StorageKey): AccountMergeFn | undefined => accountMergeHooks_.get(key);

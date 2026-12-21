@@ -1,0 +1,20 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "Thème"
+      },
+      "themes": {
+        "graphite": "Graphite",
+        "light": "Clair",
+        "highContrast": "Contraste élevé",
+        "nightVision": "Vision nocturne",
+        "christmas": "Noël"
+      },
+      "statusBar": {
+        "name": "Thème",
+        "tooltip": "Cliquez pour changer le thème de couleur"
+      }
+    }
+  }
+}

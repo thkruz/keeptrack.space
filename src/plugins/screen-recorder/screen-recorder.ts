@@ -1,12 +1,17 @@
-import { MenuMode, ToastMsgType } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IBottomIconConfig, ICommandPaletteCommand } from '@app/engine/plugins/core/plugin-capabilities';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { t7e } from '@app/locales/keys';
+import {
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  settingsManager,
+  ToastMsgType,
+  t7e,
+} from '@keeptrack/plugin-api';
 import videocamPng from '@public/img/icons/videocam.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
 import { RecordingNotice, RecordingState, StreamManager } from './stream-manager';
 import './screen-recorder.css';
 
@@ -68,7 +73,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     } else {
       try {
         this.streamManagerInstance_.start();
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       } catch {
         errorManagerInstance.warn(t7e('ScreenRecorder.compatibilityError'));
         this.setBottomIconToUnselected();
@@ -125,7 +130,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     const timestamp = new Date().toISOString().replace(/[:.]/gu, '-');
 
     if (this.streamManagerInstance_.save(`keeptrack-${timestamp}.webm`)) {
-      ServiceLocator.getUiManager()?.toast(t7e('ScreenRecorder.saved'), ToastMsgType.normal);
+      keepTrackApi.getUiManager()?.toast(t7e('ScreenRecorder.saved'), ToastMsgType.normal);
     }
     this.setBottomIconToUnselected();
   }
@@ -140,7 +145,7 @@ export class ScreenRecorder extends KeepTrackPlugin {
     };
     const { key, type } = messages[notice];
 
-    ServiceLocator.getUiManager()?.toast(t7e(key), type);
+    keepTrackApi.getUiManager()?.toast(t7e(key), type);
   }
 
   private onStateChange_(state: RecordingState): void {

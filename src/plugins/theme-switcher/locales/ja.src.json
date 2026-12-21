@@ -1,0 +1,20 @@
+{
+  "plugins": {
+    "ThemeSwitcher": {
+      "commandPalette": {
+        "prefix": "テーマ"
+      },
+      "themes": {
+        "graphite": "グラファイト",
+        "light": "ライト",
+        "highContrast": "ハイコントラスト",
+        "nightVision": "暗視",
+        "christmas": "クリスマス"
+      },
+      "statusBar": {
+        "name": "テーマ",
+        "tooltip": "クリックして配色テーマを切り替え"
+      }
+    }
+  }
+}

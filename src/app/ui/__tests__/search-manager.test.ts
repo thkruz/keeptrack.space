@@ -1,16 +1,17 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
-import { MissileObject } from '@app/app/data/catalog-manager/MissileObject';
-import { setDockedVehicles } from '@app/app/data/docked-vehicles';
 import { GroupsManager } from '@app/app/data/groups-manager';
 import { SearchManager, SearchResultType, searchTypeBadgeLabel } from '@app/app/ui/search-manager';
+import { attachTopMenuNavHost, getTopMenuNavItems } from '@app/app/ui/top-menu-nav';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setDockedVehicles } from '@app/engine/data/docked-vehicles';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { t7e } from '@app/engine/locales/keys';
+import { MissileObject } from '@app/engine/objects/MissileObject';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
-import { t7e } from '@app/locales/keys';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
@@ -125,7 +126,11 @@ describe('SearchManager', () => {
   it('should handle empty search input gracefully', () => {
     vi.spyOn(searchManager, 'hideResults');
 
+    const input = document.getElementById('search') as HTMLInputElement;
+
+    input.value = '25544,Breakup Piece';
     searchManager.doSearch('');
+    expect(input.value).toBe('');
     expect(searchManager.hideResults).toHaveBeenCalled();
   });
 
@@ -779,9 +784,11 @@ describe('SearchManager interactions', () => {
   it('init wires the top-menu button and keyboard shortcut without throwing', () => {
     expect(() => mgr.init()).not.toThrow();
 
-    const topMenu = PluginRegistry.getPlugin(TopMenu);
+    const handle = attachTopMenuNavHost(() => []);
+    const ids = getTopMenuNavItems().map((n) => n.id);
 
-    expect(topMenu?.navItems.some((n) => n.id === 'search-btn')).toBe(true);
+    handle.dispose();
+    expect(ids).toContain('search-btn');
   });
 
   it('dropBlankTokens removes empty tokens and keeps one trailing comma only while typing', () => {
@@ -1120,6 +1127,9 @@ describe('SearchManager interactions', () => {
 
   it('keyboard ArrowDown selects the first result row', () => {
     document.getElementById('search-results')!.innerHTML = '<div class="search-result" data-obj-id="0"></div><div class="search-result" data-obj-id="1"></div>';
+    const setHoverId = vi.fn();
+
+    vi.spyOn(ServiceLocator, 'getHoverManager').mockReturnValue({ setHoverId } as never);
     p().addListeners_();
 
     const evt = new KeyboardEvent('keydown', { key: 'ArrowDown' });
@@ -1127,6 +1137,7 @@ describe('SearchManager interactions', () => {
     document.getElementById('search')!.dispatchEvent(evt);
 
     expect(p().selectedIndex_).toBe(0);
+    expect(setHoverId).toHaveBeenCalledWith(0);
   });
 
   it('Enter on a single result clicks it without ArrowDown', () => {

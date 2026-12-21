@@ -1,4 +1,5 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
+import { ShortcutOverrides, shortcutId } from '@app/engine/core/shortcut-overrides';
 import { IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
 import { vi } from 'vitest';
 
@@ -22,7 +23,7 @@ const pluginShortcuts: { pluginId: string; shortcuts: Omit<IKeyboardShortcut, 'c
   { pluginId: 'UiManager', shortcuts: [{ key: 'F2', shift: true }] },
   // src/app/rendering/orbit-manager.ts ('L' ctrl:false owns Shift+L / toggles orbit lines; lowercase 'e' toggles ECI/ECF)
   { pluginId: 'OrbitManager', shortcuts: [{ key: 'L', ctrl: false }, { key: 'e' }] },
-  // src/engine/input/url-manager.ts (uppercase 'U' = Shift+U force-writes the URL bar)
+  // src/app/input/url-manager.ts (uppercase 'U' = Shift+U force-writes the URL bar)
   { pluginId: 'UrlManager', shortcuts: [{ key: 'U' }] },
   /*
    * NOTE: TimeManager's shortcuts (t , . < > /) are intentionally omitted. They
@@ -166,6 +167,27 @@ describe('KeyboardShortcutRegistry', () => {
   });
 
   describe('register', () => {
+    it('returns a disposable list that drops only its own registrations and conflicts', () => {
+      const cb = vi.fn();
+
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const first = KeyboardShortcutRegistry.register('PluginA', [{ key: 'F', callback: cb }]);
+      const second = KeyboardShortcutRegistry.register('PluginA', [{ key: 'G', callback: cb }]);
+
+      KeyboardShortcutRegistry.register('PluginB', [{ key: 'F', callback: cb }]);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(1);
+      expect(Object.keys(first)).toEqual(['0']);
+
+      first.dispose();
+      first.dispose();
+      expect(KeyboardShortcutRegistry.getForPlugin('PluginA').map((e) => e.shortcut.key)).toEqual(['G']);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(0);
+      // F is free for the next plugin
+      expect(KeyboardShortcutRegistry.register('PluginC', [{ key: 'F', callback: cb }])).toHaveLength(1);
+      second.dispose();
+      expect(KeyboardShortcutRegistry.getForPlugin('PluginA')).toHaveLength(0);
+    });
+
     it('should accept shortcuts with different keys', () => {
       const cb = vi.fn();
       const result1 = KeyboardShortcutRegistry.register('PluginA', [{ key: 'F', callback: cb }]);
@@ -494,6 +516,48 @@ describe('KeyboardShortcutRegistry', () => {
       });
 
       expect(result).toBe('Ctrl+K');
+    });
+  });
+
+  describe('conflicts use effective (overridden) combos', () => {
+    afterEach(() => {
+      ShortcutOverrides.resetAll();
+    });
+
+    it('accepts a plugin whose default equals a combo freed by an override', () => {
+      const cb = vi.fn();
+      const a = { key: 'm', callback: cb };
+
+      ShortcutOverrides.set(shortcutId('A', a), { key: 'x', ctrl: false, shift: false, alt: false });
+      KeyboardShortcutRegistry.register('A', [a]);
+
+      expect(KeyboardShortcutRegistry.register('C', [{ key: 'm', callback: cb }])).toHaveLength(1);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(0);
+    });
+
+    it('rejects a plugin whose default equals an overridden combo in use', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {
+        /* noop */
+      });
+      const cb = vi.fn();
+      const a = { key: 'm', callback: cb };
+
+      ShortcutOverrides.set(shortcutId('A', a), { key: 'x', ctrl: false, shift: false, alt: false });
+      KeyboardShortcutRegistry.register('A', [a]);
+
+      expect(KeyboardShortcutRegistry.register('C', [{ key: 'x', callback: cb }])).toHaveLength(0);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(1);
+    });
+
+    it('findOwner sees the overridden combo, not the default', () => {
+      const cb = vi.fn();
+      const a = { key: 'm', callback: cb };
+
+      ShortcutOverrides.set(shortcutId('A', a), { key: 'x', ctrl: false, shift: false, alt: false });
+      KeyboardShortcutRegistry.register('A', [a]);
+
+      expect(KeyboardShortcutRegistry.findOwner({ key: 'm' })).toBeNull();
+      expect(KeyboardShortcutRegistry.findOwner({ key: 'x' })?.pluginId).toBe('A');
     });
   });
 

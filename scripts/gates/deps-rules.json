@@ -1,0 +1,120 @@
+{
+  "_note": "Rules confirmed by the owner (engine never imports plugins; nothing outside plugins-pro imports plugins-pro implementations; plugins reach app services only through the plugin API facade; host code (app, webworker, settings, embed and the facade) never imports plugin implementations, decided 2026-12-16). Exceptions are exact files with a reason (composition roots). Known-failing edges live in deps-tracked-edges.json, exact from/to pairs, no wildcards. Globs: ** any depth, * within one segment, paths repo-relative. 'to' is matched against the resolved import path (alias-expanded) or the raw specifier for packages.",
+  "rules": [
+    {
+      "id": "engine-never-imports-plugins",
+      "description": "The engine (src/engine, excluding ootk) never imports plugins.",
+      "from": [
+        "src/engine/**"
+      ],
+      "exceptFrom": [
+        "src/engine/ootk/**"
+      ],
+      "to": [
+        "src/plugins/**",
+        "src/plugins-pro/**",
+        "src/plugins-external/**"
+      ],
+      "exceptTo": [],
+      "confirmed": true
+    },
+    {
+      "id": "nothing-outside-plugins-pro-imports-plugins-pro",
+      "description": "Nothing outside plugins-pro imports plugins-pro.",
+      "from": [
+        "src/**"
+      ],
+      "exceptFrom": [
+        "src/plugins-pro/**",
+        "src/plugins-pro.d.ts"
+      ],
+      "to": [
+        "src/plugins-pro/**"
+      ],
+      "exceptTo": [],
+      "confirmed": true,
+      "exceptions": [
+        {
+          "from": "src/plugins/plugin-manifest.ts",
+          "reason": "Composition root: the plugin registry lists every plugin, including Pro-only lazy loaders (`__IS_PRO__ ? () => import(...)`) that are dropped from OSS builds."
+        },
+        {
+          "from": "src/main.ts",
+          "reason": "Composition root: app entry point; `__IS_PRO__ && !embed.isEmbedded` guarded dynamic import of the Pro-only QA hook, dropped from OSS builds."
+        }
+      ]
+    },
+    {
+      "id": "plugins-use-plugin-api-only",
+      "description": "Plugins (plugins and plugins-pro) reach the app only through the plugin API (src/plugin-api). Imports of src/app and src/engine are violations.",
+      "from": [
+        "src/plugins/**",
+        "src/plugins-pro/**"
+      ],
+      "exceptFrom": [],
+      "to": [
+        "src/app/**",
+        "src/engine/**",
+        "src/keepTrackApi.ts",
+        "src/keeptrack.ts",
+        "src/keeptrack-instance.ts",
+        "src/settings/**",
+        "src/webworker/**",
+        "src/locales/**"
+      ],
+      "exceptTo": [
+        "src/engine/ootk/**"
+      ],
+      "confirmed": true,
+      "exceptions": [
+        {
+          "from": "src/plugins/plugin-manifest.ts",
+          "reason": "Composition root: plugin registry, constructs plugins and wires them to host services."
+        }
+      ]
+    },
+    {
+      "id": "host-never-imports-plugins",
+      "description": "Host code (src/app, src/webworker, src/settings, src/embed, src/pwa, the plugin API facade and the src root modules) never imports plugin implementations; plugins are wired in only by the composition roots. Type-only imports count too. The engine is covered by engine-never-imports-plugins and Pro by nothing-outside-plugins-pro-imports-plugins-pro.",
+      "from": [
+        "src/**"
+      ],
+      "exceptFrom": [
+        "src/plugins/**",
+        "src/plugins-pro/**",
+        "src/plugins-external/**",
+        "src/engine/**",
+        "src/__tests__/**",
+        "src/plugins-pro.d.ts",
+        "src/plugins-external.d.ts"
+      ],
+      "to": [
+        "src/plugins/**",
+        "src/plugins-external/**"
+      ],
+      "exceptTo": [
+        "src/plugins/plugin-descriptor.ts",
+        "src/plugins/keeptrack-plugins-configuration.ts"
+      ],
+      "confirmed": true,
+      "exceptions": [
+        {
+          "from": "src/main.ts",
+          "reason": "Composition root: app entry point that starts the plugin loader."
+        },
+        {
+          "from": "src/keeptrack.ts",
+          "reason": "Composition root: constructs the PluginManager and the mesh and solar-system pack loaders from the plugin manifest."
+        },
+        {
+          "from": "src/settings/default-plugins.ts",
+          "reason": "Composition root: derives the default plugin configuration from the plugin manifest."
+        },
+        {
+          "from": "src/embed/embed-install.ts",
+          "reason": "Composition root: installs the embed profile from the plugin manifest."
+        }
+      ]
+    }
+  ]
+}

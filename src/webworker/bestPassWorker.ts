@@ -8,8 +8,8 @@
  * one satellite's passes back at a time.
  */
 
-import { DetailedSensor } from '@app/app/sensors/DetailedSensor';
-import { BestPassDeps, findPassesForSat, trackRaeFailure } from '@app/plugins/best-pass/best-pass-calculator';
+import { BestPassDeps, findPassesForSat, trackRaeFailure } from '@app/app/analysis/best-pass-calculator';
+import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Kilometers, Sgp4 } from '@ootk/src/main';
 import { type BpWorkerInMsg, BpWorkerMsgType, BpWorkerOutMsgType } from './best-pass-messages';
 import { workerCheckIsInViewMasked, workerGetRae } from './shared/pass-worker-helpers';

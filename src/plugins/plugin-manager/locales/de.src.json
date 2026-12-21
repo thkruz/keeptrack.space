@@ -75,12 +75,15 @@
         "multiView": "Mehrfachansicht,Mehrere Ansichten"
       },
       "loader": {
-        "proFailed": "Die Pro-Version des Plugins „{plugin}“ konnte nicht geladen werden ({error}). {consequence} Dieser Build enthält KeepTrack Pro, daher fehlen die Dateien in src/plugins-pro möglicherweise, sind veraltet oder nicht erreichbar. Mehr erfahren unter {url}.",
+        "proFailed": "Die Pro-Version des Plugins „{plugin}“ konnte nicht geladen werden ({error}). {consequence} Laden Sie die Seite neu; besteht das Problem weiterhin, fehlt Ihr Pro-Zugang möglicherweise oder ist veraltet. Mehr erfahren unter {url}.",
         "consequenceFallback": "Stattdessen wird die Standardversion geladen.",
         "consequenceUnavailable": "Diese Funktion ist in dieser Sitzung nicht verfügbar.",
         "downloadFailed": "Das Plugin „{plugin}“ konnte nicht heruntergeladen werden ({error}) und ist in dieser Sitzung nicht verfügbar. Meist liegt eine Netzwerkunterbrechung vor; ein Neuladen der Seite versucht es erneut.",
         "initFailed": "Das Plugin „{plugin}“ konnte nicht initialisiert werden ({error}) und ist in dieser Sitzung nicht verfügbar.",
-        "stoppedEarly": "Das Laden der Plugins wurde vorzeitig abgebrochen ({error}). Einige Funktionen fehlen möglicherweise; ein Neuladen der Seite versucht es erneut."
+        "stoppedEarly": "Das Laden der Plugins wurde vorzeitig abgebrochen ({error}). Einige Funktionen fehlen möglicherweise; ein Neuladen der Seite versucht es erneut.",
+        "apiMissing": "Das Plugin \"{plugin}\" gibt nicht an, für welche Plugin-API es gebaut wurde, und wurde nicht geladen.",
+        "apiInvalid": "Das Plugin \"{plugin}\" gibt einen unlesbaren Plugin-API-Bereich (\"{range}\") an und wurde nicht geladen.",
+        "apiMismatch": "Das Plugin \"{plugin}\" wurde für Plugin-API {range} gebaut; dieses KeepTrack bietet {version}. Es wurde nicht geladen."
       }
     }
   }

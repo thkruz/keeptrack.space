@@ -41,6 +41,202 @@ const PROPER_NOUN_KEYS = new Set([
   'plugins.TocaPocaPlugin.labels.headerDistance',
 ]);
 
+// Keys whose values are place names, site names, units or program names that are
+// legitimately identical in every Latin-script language (not in CJK or Cyrillic ones).
+const LATIN_SCRIPT_LANGUAGES = new Set(['de', 'es', 'fr', 'it', 'pl', 'cs']);
+const LATIN_SCRIPT_NEUTRAL_KEYS = new Set([
+  'plugins.LinkBudgetPlugin.labels.downlinkMhz',
+  'plugins.LinkBudgetPlugin.labels.uplinkMhz',
+  'plugins.Screenshot.caption.norad',
+  'plugins.MissileSimulatorPlugin.attackers.dombarovskiy',
+  'plugins.MissileSimulatorPlugin.attackers.krasnoyarsk',
+  'plugins.MissileSimulatorPlugin.attackers.nizhniyTagil',
+  'plugins.MissileSimulatorPlugin.attackers.novosibirsk',
+  'plugins.MissileSimulatorPlugin.attackers.feWarren',
+  'plugins.MissileSimulatorPlugin.attackers.hmnbClyde',
+  'plugins.MissileSimulatorPlugin.targets.washingtonDc',
+  'plugins.MissileSimulatorPlugin.targets.losAngeles',
+  'plugins.MissileSimulatorPlugin.targets.coloradoSprings',
+  'plugins.MissileSimulatorPlugin.targets.novosibirsk',
+  'plugins.OnboardingPlugin.hub.minutes',
+  'plugins.PolarPlotPlugin.labels.satellite',
+  'plugins.ReportsPlugin.options.seconds',
+  'plugins.ReportsPlugin.doc.compare.ric',
+  'plugins.SatConstellations.constellations.ast-spaceobile',
+  'plugins.SatellitePhotos.sections.dscovr',
+  'plugins.TransponderChannelData.table.SRFEC',
+  'plugins.ViewInfoRmbPlugin.latLonToast',
+  'plugins.WatchlistPlugin.satelliteFallbackName',
+  'plugins.AzRangeHeatmap.labels.observerInfo',
+  'plugins.BestPassPro.labels.formatXlsx',
+  'plugins.DebugMenuPlugin.perf.counterValue',
+  'plugins.EclipseSolarAnalysis.labels.nextEventSampled',
+  'plugins.GroundViewPlugin.overlay.azEl',
+  'plugins.Layouts.parts.menu',
+  'plugins.LinkBudgetPlugin.msgs.noradName',
+  'plugins.ManeuverPlugin.labels.frameEci',
+  'plugins.MultiView.labels.pip',
+  'plugins.ObjectComparisonPlugin.labels.noradPlaceholder',
+  'plugins.OemReaderPlugin.satLabelNorad',
+  'plugins.RicPlotPro.windowOption',
+  'plugins.RicPlotPro.chart.encounterYAxis',
+  'plugins.ReentriesPro.export.volume',
+  'plugins.ReportsPro.report.burn.single',
+  'plugins.SatelliteInterceptor.sites.vandenberg',
+  'plugins.SatelliteInterceptor.sites.fortGreely',
+  'plugins.SatelliteInterceptor.sites.kodiak',
+  'plugins.SatelliteInterceptor.sites.saryShagan',
+  'plugins.SatelliteInterceptor.sites.xichang',
+  'plugins.SatelliteInterceptor.sites.palmachim',
+  'plugins.SatelliteInterceptor.breakupPresets.asat_cosmos',
+  'plugins.SatelliteInterceptor.breakupPresets.asat_fy1c',
+  'plugins.TipAndCuePlanner.bottomIconLabel',
+  'plugins.TocaPocaPlugin.labels.previewLeadInAria',
+  'plugins.UserAccountPlugin.achievements.items.plugin-tip-and-cue-planner.title',
+]);
+
+// Keys with no translatable words (format strings, identifiers, codes) or whose value is a
+// product or feature name that every locale keeps in Latin script (the body text of the
+// Tip and Cue Planner in ja/ko/ru/uk/zh also keeps "Tip and Cue"). Neutral in every language.
+const SCRIPT_NEUTRAL_KEYS = new Set([
+  'plugins.BestPassPro.labels.formatXlsx',
+  'plugins.EclipseSolarAnalysis.labels.nextEventSampled',
+  'plugins.LinkBudgetPlugin.msgs.noradName',
+  'plugins.ObjectComparisonPlugin.labels.noradPlaceholder',
+  'plugins.ManeuverPlugin.labels.frameEci',
+  'plugins.ReportsPlugin.doc.compare.ric',
+  'plugins.TransponderChannelData.table.SRFEC',
+  'plugins.ReportsPro.report.burn.single',
+  'plugins.OemReaderPlugin.satLabelNorad',
+  'plugins.Screenshot.caption.norad',
+  'plugins.RicPlotPro.chart.encounterYAxis',
+  'plugins.ReentriesPro.export.noradAlpha5',
+  'plugins.SatConstellations.constellations.ast-spaceobile',
+  'plugins.SatellitePhotos.sections.dscovr',
+  'plugins.TocaPocaPlugin.labels.previewLeadInAria',
+  'plugins.UserAccountPlugin.profile.api.heading',
+  'plugins.TipAndCuePlanner.bottomIconLabel',
+  'plugins.UserAccountPlugin.achievements.items.plugin-tip-and-cue-planner.title',
+]);
+
+// Keys whose short CJK form is the natural translation (a few characters carry the whole phrase).
+const SHORT_OK_KEYS = new Set([
+  'plugins.SatelliteFovPro.labels.fieldOfViewConfiguration',
+  'plugins.SatelliteFovPro.labels.satToSat',
+]);
+
+// English values that are also the ordinary word or unit label in that language (cognates such as
+// fr "Altitude (km)", "Latitude (°)", "Notifications"; de "Interpretation"; es/cs loanword
+// "Interceptor"; the NASA DSN proper name). Matched by exact English value, per language only,
+// so a regression in another language is still flagged.
+const LANGUAGE_IDENTICAL_VALUES: Record<string, Set<string>> = Object.fromEntries(Object.entries({
+  cs: [
+    'Interceptor',
+    'N/A (JSC Vimpel)',
+    'NASA Deep Space Network',
+    'RA (topo, J2000)',
+    '{label} (segment)',
+    '{primary} vs {secondary}',
+  ],
+  de: [
+    'Elevation (°)',
+    'Elevation(°)',
+    'Interpolation',
+    'Interpretation',
+    'NASA Deep Space Network',
+    'Option {letter}',
+    'Planetarium',
+    'Polar (600 km)',
+    'Position X(km)',
+    'Position Y(km)',
+    'Position Z(km)',
+    'Propagation',
+    'RA (topo, J2000)',
+    'Radial (km)',
+    'Radial (m/s)',
+    'Radial [km]',
+    'SAT1 Status',
+    'SAT2 Status',
+    'Start (UTC)',
+    'Station {num}',
+    'Transparent',
+  ],
+  es: [
+    'Error: {message}',
+    'Interceptor',
+    'Polar (600 km)',
+    'Radial (km)',
+    'Radial (m/s)',
+    'Radial [km]',
+    'sensor {name}',
+    '{count} obs',
+  ],
+  fr: [
+    '+{points} points',
+    'Affiliation',
+    'Altitude (km)',
+    'Altitude(km)',
+    'Classification',
+    'Communications',
+    'Configuration',
+    'Constellation',
+    'Constellation (Walker delta)',
+    'Constellations',
+    'Contacts/sat',
+    'Diagnostics',
+    'Distance (km)',
+    'Exploration',
+    'Fragmentation',
+    'Interpolation',
+    'Latitude (deg)',
+    'Latitude (°)',
+    'Latitude(°)',
+    'Latitude (°)',
+    'Limitations',
+    'Longitude (deg)',
+    'Longitude (°)',
+    'Longitude Δ',
+    'Longitude(°)',
+    'Longitude (°)',
+    'Non-Starlink',
+    'Notifications',
+    'Notifications ({count})',
+    'Observation {num}',
+    'Option {letter}',
+    'Options ({letter})',
+    'Page {n} · {title}',
+    'Performance',
+    'Position X(km)',
+    'Position Y(km)',
+    'Position Z(km)',
+    'Propagation',
+    'Radial (km)',
+    'Radial (m/s)',
+    'Radial [km]',
+    'Satellites (T)',
+    'Station {num}',
+    'Transparent',
+    'Volume (m³, est.)',
+    'message {value}',
+    '{count} minutes',
+    '{count} obs',
+    '{label} (segment)',
+    '{points} points',
+  ],
+  ko: [
+    'CDM TCA {time}.',
+    'CDM TCA {time};',
+  ],
+  pl: [
+    'Planetarium',
+    'RA (topo, J2000)',
+    'SAT1 Status',
+    'SAT2 Status',
+    'sensor {name}',
+    '{label} (segment)',
+  ],
+}).map(([lang, values]) => [lang, new Set(values)]));
+
 // ─── CLI argument parsing ────────────────────────────────────────────────────
 
 interface CliArgs {
@@ -163,8 +359,12 @@ function checkEmpty(key: string, enVal: string, langVal: string): Issue | null {
 }
 
 /** 4. Untranslated strings (identical to English) */
-function checkUntranslated(key: string, enVal: string, langVal: string): Issue | null {
-  if (enVal.length > 10 && enVal === langVal && !key.startsWith('countries.') && !PROPER_NOUN_KEYS.has(key) && !(/^[A-Z0-9\-_.:/]+$/u).test(enVal)) {
+function checkUntranslated(key: string, enVal: string, langVal: string, lang: string): Issue | null {
+  const latinNeutral = (LATIN_SCRIPT_LANGUAGES.has(lang) && LATIN_SCRIPT_NEUTRAL_KEYS.has(key))
+    || SCRIPT_NEUTRAL_KEYS.has(key)
+    || (LANGUAGE_IDENTICAL_VALUES[lang]?.has(enVal) ?? false);
+
+  if (enVal.length > 10 && enVal === langVal && !key.startsWith('countries.') && !PROPER_NOUN_KEYS.has(key) && !latinNeutral && !(/^[A-Z0-9\-_.:/]+$/u).test(enVal)) {
     return {
       key, category: 'untranslated',
       enValue: enVal.substring(0, 80), langValue: langVal.substring(0, 80),
@@ -177,7 +377,7 @@ function checkUntranslated(key: string, enVal: string, langVal: string): Issue |
 
 /** 5. Suspiciously short */
 function checkTooShort(key: string, enVal: string, langVal: string, lang: string): Issue | null {
-  if (enVal.length < 20 || key.startsWith('countries.')) {
+  if (enVal.length < 20 || key.startsWith('countries.') || SHORT_OK_KEYS.has(key)) {
     return null;
   }
 
@@ -201,7 +401,7 @@ function checkKey(key: string, enVal: string, langVal: string, lang: string): Is
     checkPlaceholders(key, enVal, langVal, lang),
     checkHtmlTags(key, enVal, langVal, lang),
     checkEmpty(key, enVal, langVal),
-    checkUntranslated(key, enVal, langVal),
+    checkUntranslated(key, enVal, langVal, lang),
     checkTooShort(key, enVal, langVal, lang),
   ];
 

@@ -1,0 +1,25 @@
+/* Key hint shown beside a menu row, tooltip or drawer item. Colours come from the theme tokens. */
+.kt-shortcut-hint {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--kt-text-strong) 12%, transparent);
+  border-radius: var(--kt-radius-sm, 4px);
+  background: color-mix(in srgb, var(--kt-text-strong) 6%, transparent);
+  color: var(--kt-text-tertiary, color-mix(in srgb, var(--kt-text-strong) 45%, transparent));
+  font-family: 'Roboto Mono', monospace;
+  font-size: var(--kt-font-xs, 11px);
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kt-shortcut-hint[hidden] {
+  display: none;
+}
+
+/* Context menu rows are block links: right-align with a float. */
+.right-btn-menu .kt-shortcut-hint,
+.rmb-menu-item .kt-shortcut-hint {
+  float: right;
+  margin-left: 16px;
+}

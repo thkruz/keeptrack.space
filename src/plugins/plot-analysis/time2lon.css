@@ -24,7 +24,7 @@
 }
 
 #time2lon-stats {
-  color: #fff;
+  color: var(--kt-text-strong);
   font-size: 12px;
 }
 

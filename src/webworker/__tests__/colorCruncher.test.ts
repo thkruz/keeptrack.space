@@ -29,7 +29,6 @@ const PS_OPERATIONAL = '+'.charCodeAt(0);
 
 const SCHEME_IDS = [
   'ObjectTypeColorScheme',
-  'CelestrakColorScheme',
   'CountryColorScheme',
   'VelocityColorScheme',
   'SunlightColorScheme',
@@ -413,7 +412,7 @@ describe('colorCruncher', () => {
       dispatch({ typ: MSG.UPDATE_SCHEME, schemeId: 'ObjectTypeColorScheme', isGroupScheme: false });
     });
 
-    for (const schemeId of ['ObjectTypeColorScheme', 'CountryColorScheme', 'CelestrakColorScheme']) {
+    for (const schemeId of ['ObjectTypeColorScheme', 'CountryColorScheme']) {
       it(`${schemeId}: Hide Others off draws other objects in the dim color, not pickable`, async () => {
         await loadWorker();
         const result = recolorGroup(schemeId, [1, 1, 1, 0.1]);
@@ -443,7 +442,7 @@ describe('colorCruncher', () => {
       dispatch({ typ: MSG.UPDATE_FILTERS, filterSettings: { ...allFiltersOn(), debris: false } });
       dispatch({ typ: MSG.UPDATE_SETTINGS, settingsFlags: settingsWith([1, 1, 1, 0.1]) });
       dispatch({ typ: MSG.UPDATE_GROUP, groupIds: [0] });
-      dispatch({ typ: MSG.UPDATE_SCHEME, schemeId: 'CelestrakColorScheme', isGroupScheme: true });
+      dispatch({ typ: MSG.UPDATE_SCHEME, schemeId: 'ObjectTypeColorScheme', isGroupScheme: true });
       posted = [];
       dispatch({ typ: MSG.FORCE_RECOLOR });
       const result = lastColorResult()!;
@@ -481,7 +480,7 @@ describe('colorCruncher', () => {
       dispatch({ typ: MSG.UPDATE_FILTERS, filterSettings: allFiltersOn() });
       dispatch({ typ: MSG.UPDATE_SETTINGS, settingsFlags: legacy });
       dispatch({ typ: MSG.UPDATE_GROUP, groupIds: [0] });
-      dispatch({ typ: MSG.UPDATE_SCHEME, schemeId: 'CelestrakColorScheme', isGroupScheme: true });
+      dispatch({ typ: MSG.UPDATE_SCHEME, schemeId: 'ObjectTypeColorScheme', isGroupScheme: true });
       posted = [];
       dispatch({ typ: MSG.FORCE_RECOLOR });
 

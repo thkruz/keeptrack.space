@@ -1,19 +1,32 @@
-import { SoundNames } from '@app/engine/audio/sounds';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { IBottomIconConfig, ICommandPaletteCommand, IHelpConfig, IKeyboardShortcut, ISideMenuConfig } from '@app/engine/plugins/core/plugin-capabilities';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl, hideEl, showEl } from '@app/engine/utils/get-el';
-import { PersistenceManager } from '@app/engine/utils/persistence-manager';
-import { t7e } from '@app/locales/keys';
+import {
+  applySettingsEach,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  hideEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCommand,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  notifyObjectFilterChanged,
+  SoundNames,
+  settingsManager,
+  showEl,
+  TOP_RIGHT_NAV_ID,
+  t7e,
+  updateDisplaySettings,
+  updateFilterSettings,
+} from '@keeptrack/plugin-api';
+import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
 // 'img/help/...' path 404s in production and the help panel showed broken alt text.
 import filterMenuHelpPng from '@public/img/help/filter-menu/filter-menu.png';
 import filterPng from '@public/img/icons/filter.png';
-import { KeepTrackPlugin } from '../../engine/plugins/base-plugin';
-import { TopMenu } from '../top-menu/top-menu';
 import {
   COUNTRY_FILTERS,
   defaultFilterValue,
@@ -52,6 +65,7 @@ import './filter-menu.css';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 declare module '@app/engine/core/interfaces' {
   interface UserSettings {
     isBlackEarth: boolean;
@@ -63,8 +77,10 @@ declare module '@app/engine/core/interfaces' {
 export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['top-menu-filter-li', 'top-menu-filter-btn', 'top-menu-filter-btn-icon'];
+
   readonly id = 'FilterMenuPlugin';
-  dependencies_ = [TopMenu.name];
+  dependencies_ = ['TopMenu'];
 
   /** Current text in the filter search box, preserved across re-opens. */
   private searchQuery_ = '';
@@ -369,7 +385,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   private uiManagerInitHtml_(): void {
-    getEl(TopMenu.TOP_RIGHT_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
+    getEl(TOP_RIGHT_NAV_ID)?.insertAdjacentHTML('afterbegin', this.buildTopMenuButtonHtml_());
   }
 
   private uiManagerFinalHtml_(): void {
@@ -406,9 +422,14 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   private loadSettings_(): void {
     const persistence = PersistenceManager.getInstance();
 
+    const stored: Record<string, boolean | undefined> = {};
+
+    // A key with nothing stored (first visit, or a filter added since the last save) keeps its default; one bad
+    // entry is skipped with a warning and the rest still load.
     for (const [key, storageKey] of Object.entries(FILTER_STORAGE_MAP)) {
-      settingsManager.filter[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
+      stored[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
     }
+    applySettingsEach(updateFilterSettings, stored, 'FilterMenu loadSettings');
   }
 
   /**
@@ -436,7 +457,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
    * sync. Unconditional - used for load/reset seeding.
    */
   private writeFilterValue_(filterId: string, checked: boolean): void {
-    settingsManager.filter[filterId] = checked;
+    updateFilterSettings({ [filterId]: checked });
 
     const checkbox = getEl(`filter-${filterId}`, true) as HTMLInputElement | null;
 
@@ -446,9 +467,9 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
 
     // Bridge ground-site toggles to existing settings flags.
     if (filterId === 'groundSensors') {
-      settingsManager.isDisableSensors = !checked;
+      updateDisplaySettings({ isDisableSensors: !checked });
     } else if (filterId === 'launchFacilities') {
-      settingsManager.isDisableLaunchSites = !checked;
+      updateDisplaySettings({ isDisableLaunchSites: !checked });
     }
   }
 
@@ -474,7 +495,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       this.setFilterValue_(filterId, checked);
     }
 
-    ServiceLocator.getSoundManager()?.play(SoundNames.TOGGLE_ON);
+    keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -485,7 +506,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const next = !current;
 
     this.setFilterValue_(filterId, next);
-    ServiceLocator.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(next ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
   }
@@ -506,11 +527,11 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     const filterId = checkbox.id.replace('filter-', '');
 
     this.setFilterValue_(filterId, checkbox.checked);
-    ServiceLocator.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
+    keepTrackApi.getSoundManager()?.play(checkbox.checked ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onSearchInput_(e: Event): void {
@@ -534,16 +555,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     let isAnyRowVisible = false;
 
     menu.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
-      let anyVisible = false;
-
-      section.querySelectorAll<HTMLElement>('.switch.row').forEach((row) => {
-        const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
-
-        row.style.display = isMatch ? '' : 'none';
-        if (isMatch) {
-          anyVisible = true;
-        }
-      });
+      const anyVisible = this.filterSectionRows_(section, needle);
 
       section.style.display = anyVisible ? '' : 'none';
       isAnyRowVisible ||= anyVisible;
@@ -557,6 +569,22 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     }
   }
 
+  /** Shows or hides each toggle row in a section by the needle; returns true when any row stays visible. */
+  private filterSectionRows_(section: HTMLElement, needle: string): boolean {
+    let anyVisible = false;
+
+    section.querySelectorAll<HTMLElement>('.switch.row').forEach((row) => {
+      const isMatch = needle.length === 0 || (row.textContent ?? '').toLowerCase().includes(needle);
+
+      row.style.display = isMatch ? '' : 'none';
+      if (isMatch) {
+        anyVisible = true;
+      }
+    });
+
+    return anyVisible;
+  }
+
   private updateFilterUI_(): void {
     const resetBtn = getEl('filter-reset', true);
 
@@ -568,7 +596,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       showEl('top-menu-filter-li');
     }
 
-    EventBus.getInstance().emit(EventBusEvent.filterChanged);
+    notifyObjectFilterChanged();
   }
 
   checkIfDefaults(): boolean {
@@ -576,7 +604,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   }
 
   resetToDefaults(): void {
-    ServiceLocator.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
 
     getFilters().forEach((filter) => {
       this.writeFilterValue_(filter.id!, defaultFilterValue(filter));

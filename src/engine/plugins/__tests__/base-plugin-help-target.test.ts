@@ -34,6 +34,9 @@ const makeCovariance = (active: boolean): KeepTrackPlugin => makePlugin('Covaria
 
 const isHelpTarget = (plugin: KeepTrackPlugin): boolean => (plugin as unknown as { isHelpTarget_: () => boolean }).isHelpTarget_();
 
+/** The one plugin that answers a help request, found through the host's own per-plugin question. */
+const resolveHelpTarget = (): KeepTrackPlugin | null => PluginRegistry.plugins.find((p) => isHelpTarget(p)) ?? null;
+
 describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
   afterEach(() => {
     PluginRegistry.unregisterAllPlugins();
@@ -54,7 +57,7 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(plugin);
 
       expect(isHelpTarget(plugin)).toBe(true);
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(plugin);
+      expect(resolveHelpTarget()).toBe(plugin);
     });
 
     it('defers a layer toggle to an open side menu', () => {
@@ -75,7 +78,7 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(view);
       PluginRegistry.addPlugin(sideMenu);
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(sideMenu);
+      expect(resolveHelpTarget()).toBe(sideMenu);
     });
   });
 
@@ -87,14 +90,14 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(makeCovariance(true));
       PluginRegistry.addPlugin(view);
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(view);
+      expect(resolveHelpTarget()).toBe(view);
       expect(isHelpTarget(view)).toBe(true);
     });
 
     it('skips an active camera mode that has no help (Earth Centered default view)', () => {
       PluginRegistry.addPlugin(makePlugin('EarthCenteredView', { active: true, utilityGroup: UtilityGroup.CAMERA_MODE, hasHelp: false }));
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBeNull();
+      expect(resolveHelpTarget()).toBeNull();
     });
 
     it('prefers an overlay that opted in with helpRole "view" over the camera mode under it', () => {
@@ -104,13 +107,13 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(view);
       PluginRegistry.addPlugin(overlay);
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBe(overlay);
+      expect(resolveHelpTarget()).toBe(overlay);
     });
 
     it('never picks a plugin with helpRole "none"', () => {
       PluginRegistry.addPlugin(makePlugin('a', { sideMenu: true, active: true, helpRole: 'none' }));
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBeNull();
+      expect(resolveHelpTarget()).toBeNull();
     });
   });
 
@@ -120,13 +123,13 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(makePlugin('FlatMapView', { utilityGroup: UtilityGroup.CAMERA_MODE }));
       PluginRegistry.addPlugin(makeCovariance(false));
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBeNull();
+      expect(resolveHelpTarget()).toBeNull();
     });
 
     it('ignores active settings toggles', () => {
       PluginRegistry.addPlugin(makePlugin('settingsToggle', { active: true, utilityGroup: UtilityGroup.SETTINGS_TOGGLE }));
 
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBeNull();
+      expect(resolveHelpTarget()).toBeNull();
     });
   });
 
@@ -137,7 +140,7 @@ describe('KeepTrackPlugin help resolution (Shift+F1)', () => {
       PluginRegistry.addPlugin(covariance);
 
       expect(isHelpTarget(covariance)).toBe(false);
-      expect(KeepTrackPlugin.resolveHelpTarget()).toBeNull();
+      expect(resolveHelpTarget()).toBeNull();
     });
 
     it('does not answer when it is first in iteration order and a view is active', () => {

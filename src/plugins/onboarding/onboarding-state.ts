@@ -1,5 +1,4 @@
-import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
-import { StorageKey } from '@app/engine/persistence/storage-key';
+import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 
 export type OnboardingPersona = 'explorer' | 'student' | 'operator' | 'developer';
 

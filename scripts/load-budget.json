@@ -1,0 +1,19 @@
+{
+  "oss": {
+    "note": "baseline median of 5 interleaved runs at 4x CPU throttle on a loaded machine (run spread 14.5-34.7 s ready); budget = baseline * 1.15. Re-record on a quiet machine with --write-baseline.",
+    "baseline": {
+      "dom_ready": 2660,
+      "catalog": 12681,
+      "ui_init": 12002,
+      "ready": 15601,
+      "long_task": 13752
+    },
+    "budget": {
+      "dom_ready": 3059,
+      "catalog": 14583,
+      "ui_init": 13802,
+      "ready": 17941,
+      "long_task": 15815
+    }
+  }
+}

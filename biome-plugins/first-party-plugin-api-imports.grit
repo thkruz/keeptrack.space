@@ -1,0 +1,25 @@
+// Custom Biome lint plugin: first-party plugins should import ONLY the public facade (Pro #671).
+//
+// Same allowlist as plugin-api-imports.grit (external plugins), applied as an ERROR to the
+// non-test source of src/plugins/. The Pro copy lives in src/plugins-pro/biome-plugins/.
+// Severity is "error" (Pro #671 Q8) and scripts/check-plugin-api-boundary.mjs gates release:check.
+// A missing capability is added to @keeptrack/plugin-api (Plugin API 2.0, #594), not worked around.
+// Known gaps: "../" is allowed, so a climb into a sibling plugin is not reported here; scripts/check-plugin-api-boundary.mjs
+// resolves it and applies biome-plugins/first-party-plugin-api-exceptions.json (grit mirrors only the path and npm exclusions).
+language js
+
+or {
+    JsModuleSource() as $source,
+    `import($source)`
+} where {
+    $filename <: r".*[\\/]src[\\/]plugins[\\/].*",
+    not $filename <: r".*(?:__tests__|\.test\.ts|\.spec\.ts).*",
+    not $filename <: r".*[\\/]src[\\/]plugins[\\/](?:plugins|plugin-manifest[^\\/]*|keeptrack-plugins-configuration|plugin-descriptor)[.]ts",
+    not $source <: r"['\"](?:@public/[^'\"]*[.]png|(?:echarts|echarts-gl|gl-matrix|astronomy-engine|@supabase/supabase-js|xlsx|@e965/xlsx|file-saver|papaparse|uuid|draggabilly|openmeteo|@openmeteo/[^/'\"]+|eruda|gremlins[.]js)(?:/[^'\"]*)?)['\"]",
+    not $source <: r"['\"](?:@keeptrack/plugin-api(?:/[A-Za-z0-9_./-]+)?|ootk|vitest|\.\.?/[^'\"]*)['\"]",
+    register_diagnostic(
+        span = $source,
+        message = "Plugins should import only @keeptrack/plugin-api, ootk and their own files (Pro #671). Add what is missing to the plugin API.",
+        severity = "error"
+    )
+}

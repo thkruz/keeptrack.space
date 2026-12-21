@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { Scene } from '@app/engine/core/scene';
 import { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { DepthManager } from '@app/engine/rendering/depth-manager';
@@ -6,7 +7,6 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { BaseObject, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -76,6 +76,10 @@ export class Ellipsoid {
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
+    // Built lazily: the bubble is created while the setting is off, and plugins only switch the setting on.
+    if (!this.isLoaded_ && this.gl_ && settingsManager.isDrawCovarianceEllipsoid) {
+      this.init(this.gl_);
+    }
     if (!this.isLoaded_ || !this.hasValidPose_ || !settingsManager.isDrawCovarianceEllipsoid) {
       return;
     }

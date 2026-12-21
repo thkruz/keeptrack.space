@@ -1,28 +1,36 @@
-import { CameraType } from '@app/engine/camera/camera-type';
-import { MenuMode, SolarBody } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { EventBus } from '@app/engine/events/event-bus';
-import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import {
-  IBottomIconConfig,
-  ICommandPaletteCapable,
-  ICommandPaletteCommand,
-  IDragOptions,
-  IHelpConfig,
-  IKeyboardShortcut,
-  ISideMenuConfig,
-} from '@app/engine/plugins/core/plugin-capabilities';
-import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
-import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
-import { html } from '@app/engine/utils/development/formatter';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
-import { settingsManager } from '@app/settings/settings';
-import { Kilometers, RADIUS_OF_EARTH } from '@ootk/src/main';
+  beginCenterBodyTransition,
+  CameraType,
+  type CelestialBodyView,
+  clearCameraPan,
+  EventBus,
+  EventBusEvent,
+  getEl,
+  html,
+  type IBottomIconConfig,
+  type ICommandPaletteCapable,
+  type ICommandPaletteCommand,
+  type IDragOptions,
+  type IHelpConfig,
+  type IKeyboardShortcut,
+  type ISideMenuConfig,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  SatSelection,
+  SolarBody,
+  setBodyDotSize,
+  setBodyOrbitPathVisible,
+  setCameraMode,
+  settingsManager,
+  t7e,
+  updateCameraSettings,
+  useHighestQualityBodyTexture,
+  zoomCameraToDistance,
+} from '@keeptrack/plugin-api';
+import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
 import planetPng from '@public/img/icons/planet.png';
-import { SelectSatManager } from '../select-sat-manager/select-sat-manager';
+import { Kilometers, WGS84_A } from 'ootk';
 import {
   allBodies,
   asteroids,
@@ -36,12 +44,14 @@ import {
   PLANETS,
   satellitesOf,
 } from './planets-bodies';
-import { getBodyViewConfig } from './planets-core';
+import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
   dependencies_ = [];
+  optionalDependencies_ = [];
 
   private t_(key: string): string {
     return t7e(`plugins.PlanetsMenuPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -120,7 +130,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         label: this.t_('commands.toggleMenu'),
         category,
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -159,7 +169,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         key: 'p',
         description: this.t_('help.shortcutToggle'),
         callback: () => {
-          if (ServiceLocator.getMainCamera().cameraType === CameraType.FPS) {
+          if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
           }
           this.bottomMenuClicked();
@@ -188,9 +198,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
           if (settingsManager.isDisablePlanets) {
             return;
           }
-          settingsManager.centerBody = SolarBody.Earth;
-          settingsManager.minZoomDistance = (RADIUS_OF_EARTH + 50) as Kilometers;
-          settingsManager.maxZoomDistance = 1.2e6 as Kilometers; // 1.2 million km
+          updateCameraSettings({ centerBody: SolarBody.Earth });
+          updateCameraSettings({ minZoomDistance: (WGS84_A + 50) as Kilometers, maxZoomDistance: 1.2e6 as Kilometers }); // 1.2 million km
           // Same reason as in changePlanet: nothing else notices maxZoomDistance moved.
           this.refreshCatalogVisibility_();
           this.updateActiveBody_();
@@ -282,14 +291,14 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * Earth's own upgrade is a no-op, since Earth always loads its highest tier first, but
    * routing it through the same path means a future Earth with real tiers needs no change here.
    */
-  private upgradeParentTexture_(body: CelestialBody | null): void {
-    const parent = body?.parentBody;
+  private upgradeParentTexture_(body: CelestialBodyView | null): void {
+    const parent = body?.parentId;
 
     if (!parent) {
       return;
     }
 
-    ServiceLocator.getScene().getBodyById(parent)?.useHighestQualityTexture();
+    useHighestQualityBodyTexture(parent);
   }
 
   changePlanet(planetName: SolarBody) {
@@ -298,13 +307,13 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       return;
     }
 
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     // Resolve the body object (and radius) up front; Earth and Sun do not need it.
-    let selectedBody: CelestialBody | null = null;
+    let selectedBody: CelestialBodyView | null = null;
 
     if (planetName !== SolarBody.Earth && planetName !== SolarBody.Sun) {
-      selectedBody = scene.getBodyById(planetName) as CelestialBody | null;
+      selectedBody = scene.getBody(planetName);
       if (!selectedBody) {
         return;
       }
@@ -320,15 +329,18 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // guards so rejected/unloaded bodies never count.
     EventBus.getInstance().emit(EventBusEvent.celestialBodySelected, planetName);
 
+    this.applyBodyView_(planetName, view, selectedBody);
+  }
+
+  private applyBodyView_(planetName: SolarBody, view: BodyViewConfig, selectedBody: CelestialBodyView | null): void {
     if (view.clearLines) {
-      ServiceLocator.getLineManager().clear();
+      // Earth and Moon views drop the heliocentric orbit paths. Lines other plugins drew (sensor fields of view, user lines) stay.
+      this.clearHeliocentricOrbits();
     }
 
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const camera = ServiceLocator.getMainCamera();
-
-    ServiceLocator.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
-    PluginRegistry.getPlugin(SelectSatManager)?.selectSat(-1);
+    const catalogManager = getCatalog();
+    keepTrackApi.getDotsManager().updateSizeBuffer(catalogManager.objectCache.length);
+    SatSelection.getInstance().select(-1);
 
     /*
      * Freeze the view that is on screen before the scene re-centers, so the camera blends across
@@ -336,26 +348,27 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
      * one-frame jump otherwise: centerBody moves the world origin and the zoom limits change what
      * the (unchanged) zoom level means.
      */
-    camera.beginCenterBodyTransition();
+    beginCenterBodyTransition();
     // A pan offset from the old view would shove the new body off center.
-    camera.state.panCurrent = { x: 0, y: 0, z: 0 };
+    clearCameraPan();
 
-    settingsManager.centerBody = planetName;
-    camera.cameraType = CameraType.FIXED_TO_EARTH;
-    ServiceLocator.getUiManager().hideSideMenus();
+    updateCameraSettings({ centerBody: planetName });
+    setCameraMode(CameraType.FIXED_TO_EARTH);
+    keepTrackApi.getUiManager().hideSideMenus();
 
     if (view.useHighestQualityTexture) {
-      selectedBody?.useHighestQualityTexture();
+      if (selectedBody) {
+        useHighestQualityBodyTexture(selectedBody.id);
+      }
       this.upgradeParentTexture_(selectedBody);
     }
     if (view.drawOrbits) {
       this.drawOrbits_(planetName);
     }
 
-    settingsManager.minZoomDistance = view.minZoom;
-    settingsManager.maxZoomDistance = view.maxZoom;
+    updateCameraSettings({ minZoomDistance: view.minZoom, maxZoomDistance: view.maxZoom });
     // Frame the body itself. Must follow the zoom limits above - they define the curve.
-    camera.snapZoomToDistance(view.framingDistance);
+    zoomCameraToDistance(view.framingDistance);
     this.setAllPlanetsDotSize(view.dotSize);
     this.refreshCatalogVisibility_();
 
@@ -374,7 +387,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * solar system.
    */
   private refreshCatalogVisibility_(): void {
-    ServiceLocator.getColorSchemeManager().calculateColorBuffers(true);
+    keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
   }
 
   showBottomIcon(): void {
@@ -394,6 +407,18 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.checkPlanetsDisabledState_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.syncActiveBody_.bind(this));
+    this.listenForSelection_();
+  }
+
+  /** Selection (SatSelection) routes planet dots here and tells us when it recentres on Earth. */
+  private listenForSelection_(): void {
+    EventBus.getInstance().on(EventBusEvent.planetSelected, (body: SolarBody) => this.changePlanet(body));
+    EventBus.getInstance().on(EventBusEvent.earthCenteredForSelection, (wasOffEarth: boolean) => {
+      if (wasOffEarth) {
+        this.clearHeliocentricOrbits();
+      }
+      this.setAllPlanetsDotSize(0);
+    });
   }
 
   private uiManagerFinal_(): void {
@@ -424,6 +449,26 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     this.updateActiveBody_();
   }
 
+  private static collectParentsOfMatches_(matches: Set<HTMLElement>): Set<string> {
+    const parentsOfMatches = new Set<string>();
+
+    for (const row of matches) {
+      if (row.dataset.parent) {
+        parentsOfMatches.add(row.dataset.parent);
+      }
+    }
+
+    return parentsOfMatches;
+  }
+
+  private static showMatchingRows_(rows: HTMLElement[], matches: Set<HTMLElement>, parentsOfMatches: Set<string>): void {
+    for (const row of rows) {
+      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
+
+      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
+    }
+  }
+
   /**
    * Filter the body rows by display name; hide sections that end up empty. A moon that matches
    * keeps its planet's row visible too ("Titan" alone does not say where it is), and an empty
@@ -439,19 +484,8 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     const q = query.trim().toLowerCase();
     const rows = Array.from(contentEl.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));
     const matches = new Set(rows.filter((row) => q === '' || (row.dataset.planetName ?? '').includes(q)));
-    const parentsOfMatches = new Set<string>();
 
-    for (const row of matches) {
-      if (row.dataset.parent) {
-        parentsOfMatches.add(row.dataset.parent);
-      }
-    }
-
-    for (const row of rows) {
-      const isParentOfMatch = Boolean(row.dataset.planet) && parentsOfMatches.has(row.dataset.planet ?? '');
-
-      row.style.display = matches.has(row) || isParentOfMatch ? '' : 'none';
-    }
+    PlanetsMenuPlugin.showMatchingRows_(rows, matches, PlanetsMenuPlugin.collectParentsOfMatches_(matches));
 
     contentEl.querySelectorAll<HTMLElement>('.kt-section').forEach((section) => {
       const sectionRows = Array.from(section.querySelectorAll<HTMLElement>('.kt-action[data-planet-name]'));
@@ -514,7 +548,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private runtimeDisableForPlanetsOff_(): void {
     if (this.isMenuButtonActive) {
-      ServiceLocator.getUiManager().hideSideMenus();
+      keepTrackApi.getUiManager().hideSideMenus();
     }
     this.setBottomIconToDisabled();
   }
@@ -543,46 +577,34 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * take unrelated lines (sensor FOVs, user-drawn lines) with it.
    */
   clearHeliocentricOrbits(): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     // Same set drawOrbits_ draws, plus the deep-space probes, whose paths the
     // pro missions menu can turn on. The Sun is excluded - it has no orbit path.
     for (const bodyId of [...this.MOONS, ...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS]) {
-      scene.getBodyById(bodyId)?.hideFullOrbitPath();
+      setBodyOrbitPathVisible(bodyId, false);
     }
 
-    for (const deepSpaceSat of Object.values(scene.deepSpaceSatellites ?? {})) {
-      deepSpaceSat.hideFullOrbitPath();
+    for (const deepSpaceSatId of scene.getDeepSpaceSatelliteIds()) {
+      setBodyOrbitPathVisible(deepSpaceSatId, false);
     }
   }
 
   private drawOrbits_(planetName: SolarBody) {
     // NOTE: Don't use changePlanet() here to avoid infinite loop
-    settingsManager.centerBody = SolarBody.Sun; // Temporarily set to Sun to draw orbits relative to Sun
+    updateCameraSettings({ centerBody: SolarBody.Sun }); // Temporarily set to Sun to draw orbits relative to Sun
 
-    const scene = ServiceLocator.getScene();
-    const gl = ServiceLocator.getRenderer().gl;
-    const moon = scene.getBodyById(SolarBody.Moon);
-
-    if (moon) {
-      moon.isDrawOrbitPath = true;
-      moon.drawFullOrbitPath();
-      moon.planetObject?.setHoverDotSize(gl, 1);
+    if (setBodyOrbitPathVisible(SolarBody.Moon, true)) {
+      setBodyDotSize(SolarBody.Moon, 1);
     }
 
     for (const bodyId of [...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS]) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
-
-      if (!body) {
-        continue;
-      }
-      body.isDrawOrbitPath = true;
-      body.drawFullOrbitPath();
+      setBodyOrbitPathVisible(bodyId, true);
     }
     this.setAllPlanetsDotSize(1);
     this.updatePlanetMoonOrbits_(planetName);
 
-    settingsManager.centerBody = planetName; // Set back to selected planet
+    updateCameraSettings({ centerBody: planetName }); // Set back to selected planet
   }
 
   /**
@@ -591,35 +613,24 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
    * resampled to track its planet, so leaving nineteen of them on would be pure cost.
    */
   private updatePlanetMoonOrbits_(planetName: SolarBody): void {
-    const scene = ServiceLocator.getScene();
+    const scene = keepTrackApi.getScene();
 
     for (const bodyId of allPlanetMoons()) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
       const parent = parentPlanetOf(bodyId);
 
-      if (!body || !parent) {
+      if (!parent || !scene.getBody(bodyId)) {
         continue;
       }
 
-      if (isInPlanetSystem(planetName, parent)) {
-        body.isDrawOrbitPath = true;
-        body.drawFullOrbitPath();
-      } else {
-        body.hideFullOrbitPath();
-      }
+      setBodyOrbitPathVisible(bodyId, isInPlanetSystem(planetName, parent));
     }
   }
 
   setAllPlanetsDotSize(size = 1): void {
-    const scene = ServiceLocator.getScene();
-    const gl = ServiceLocator.getRenderer().gl;
-
     // Earth lives in PLANETS and every moon in MOONS, so the union already covers
     // them - no need to special-case either.
     for (const bodyId of [...this.PLANETS, ...this.DWARF_PLANETS, ...this.ASTEROIDS, ...this.MOONS, ...this.OTHER_CELESTIAL_BODIES]) {
-      const body = scene.getBodyById(bodyId) as CelestialBody | null;
-
-      body?.planetObject?.setHoverDotSize(gl, size);
+      setBodyDotSize(bodyId, size);
     }
   }
 
@@ -635,4 +646,11 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     // class opens the side menu itself).
     this.updateActiveBody_();
   };
+}
+
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    PlanetsMenuPlugin: PlanetsMenuPlugin;
+  }
 }

@@ -11,135 +11,22 @@
  * Both check the semantic value ("51.64" is a valid inclination), not the padded
  * TLE layout the submit writes back.
  */
-import { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-import { getEl } from '@app/engine/utils/get-el';
-import { t7e } from '@app/locales/keys';
+
+import { getEl, t7e } from '@keeptrack/plugin-api';
+import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
+import { parseEccentricityField } from '../shared/orbit-field-validation';
 import { epochYearToFull } from './create-sat-orbits';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
-/** Numeric range rules keyed by the field's element-id suffix. */
-const FIELD_RANGES: Record<string, { min: number; max: number }> = {
-  scc: { min: 90_000, max: 99_999 },
-  inc: { min: 0, max: 180 },
-  rasc: { min: 0, max: 360 },
-  argPe: { min: 0, max: 360 },
-  meana: { min: 0, max: 360 },
-  // SGP4 TLEs (and ootk's parser) accept mean motion up to 18 rev/day.
-  meanmo: { min: 0.01, max: 18 },
-  per: { min: 1, max: 100_000 },
-};
-
-/** Field-id suffixes that get live validation. */
-export const VALIDATED_FIELDS = ['scc', 'inc', 'rasc', 'ecen', 'argPe', 'meana', 'meanmo', 'per'] as const;
-
-/**
- * Read the eccentricity field. A value with a decimal point is a decimal
- * eccentricity in [0, 1) ("0.001"); a plain integer is the TLE form (e * 1e7).
- * @returns the seven-digit TLE string, or null when the value is not valid.
- */
-export function parseEccentricityField(rawValue: string): string | null {
-  const value = rawValue.trim();
-
-  if (/^\d{1,7}$/u.test(value)) {
-    return value.padStart(7, '0');
-  }
-
-  if (/^(\d+\.\d*|\.\d+)$/u.test(value)) {
-    const digits = Math.round(parseFloat(value) * 1e7);
-
-    return digits >= 0 && digits < 1e7 ? String(digits).padStart(7, '0') : null;
-  }
-
-  return null;
-}
-
-/** Label shown beside the field so the interpretation is never silent ("e = 0.0010000"). */
-export function eccentricityHint(rawValue: string): string {
-  const tle = parseEccentricityField(rawValue);
-
-  if (tle !== null) {
-    return `e = 0.${tle}`;
-  }
-
-  // A non-empty value that is not a valid eccentricity states the rule right at the field.
-  return rawValue.trim() === '' ? '' : errMsg('invalidEccentricity');
-}
-
-/**
- * Evaluate a single field's raw value.
- * @returns true (valid), false (invalid), or null (empty → neutral).
- */
-export function evaluateField(key: string, rawValue: string): boolean | null {
-  const value = rawValue.trim();
-
-  if (value === '') {
-    return null;
-  }
-
-  // Eccentricity is entered as the 7-digit TLE integer (e * 1e7); the implied
-  // eccentricity must be in [0, 1).
-  if (key === 'ecen') {
-    return parseEccentricityField(value) !== null;
-  }
-
-  const num = parseFloat(value);
-
-  if (isNaN(num)) {
-    return false;
-  }
-
-  const range = FIELD_RANGES[key];
-
-  if (range && (num < range.min || num > range.max)) {
-    return false;
-  }
-
-  return true;
-}
-
-/** Apply the valid/invalid/neutral styling to one field element. */
-function applyFieldState(el: HTMLInputElement, state: boolean | null): void {
-  el.classList.remove('valid', 'invalid');
-
-  if (state === true) {
-    el.classList.add('valid');
-  } else if (state === false) {
-    el.classList.add('invalid');
-  }
-}
-
-/**
- * Wire live validation onto a form's element fields. Validates on every input and
- * once immediately so prefilled defaults are marked. Safe to call when fields are
- * absent (e.g. in unit tests) — missing elements are skipped.
- * @param prefix - The element-id prefix (e.g. CreateSat/EditSat.elementPrefix).
- * @param fields - Field-id suffixes to validate (defaults to VALIDATED_FIELDS).
- *   Pass a subset when a menu reuses a field id for a different purpose (e.g. Edit
- *   Satellite's read-only `scc` carries a real catalog number, not a 90000-range
- *   analyst slot).
- */
-export function wireInlineValidation(prefix: string, fields: readonly string[] = VALIDATED_FIELDS): void {
-  for (const key of fields) {
-    const el = getEl(`${prefix}-${key}`, true) as HTMLInputElement | null;
-
-    if (!el) {
-      continue;
-    }
-
-    const hint = key === 'ecen' ? getEl(`${prefix}-ecen-hint`, true) : null;
-    const validate = (): void => {
-      applyFieldState(el, evaluateField(key, el.value));
-      if (hint) {
-        hint.textContent = eccentricityHint(el.value);
-        hint.classList.toggle('create-sat-hint-error', el.classList.contains('invalid'));
-      }
-    };
-
-    el.addEventListener('input', validate);
-    validate();
-  }
-}
+// Inline validation lives in the shared OSS helper folder (Edit Satellite uses it too); re-exported for create-sat.
+export {
+  eccentricityHint,
+  evaluateField,
+  parseEccentricityField,
+  VALIDATED_FIELDS,
+  wireInlineValidation,
+} from '../shared/orbit-field-validation';
 
 // ===========================================================================
 // Submit-time validation: every invalid field at once, cleared as it is fixed
@@ -256,18 +143,9 @@ function isAnalystScc(raw: string): boolean {
   return num >= 90_000 && num <= 99_999;
 }
 
-/**
- * Validate the Advanced form semantically (numbers and ranges, not the padded
- * TLE layout), so it gives the same answer for "51.6" while typing and for
- * "051.6000" after the submit normalizes it.
- * @returns every failed rule, in form order.
- */
-export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
-  const errors: FormFieldError[] = [];
-  const add = (key: string, message = advancedFieldMessage(key)): void => {
-    errors.push({ id: key, fields: [key], message });
-  };
+type AddAdvancedError_ = (key: string, message?: string) => void;
 
+function validateAdvancedIdentity_(v: TleInputParams, add: AddAdvancedError_): void {
   if (!isAnalystScc(v.scc)) {
     add('scc');
   } else if (AnalystSlotReservations.isReserved(v.scc)) {
@@ -285,6 +163,9 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!v.source || v.source.trim() === '') {
     add('src', errMsg('invalidSource'));
   }
+}
+
+function validateAdvancedElements_(v: TleInputParams, add: AddAdvancedError_): void {
   if (epochYearToFull(v.epochyr) === null && !/^\d{1,2}$/u.test(v.epochyr.trim())) {
     add('year');
   }
@@ -306,7 +187,9 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!isInRange('meana', v.meana)) {
     add('meana');
   }
+}
 
+function validateAdvancedMotion_(v: TleInputParams, add: AddAdvancedError_): void {
   const meanmo = toNumber(v.meanmo);
 
   if (!(meanmo > 0 && meanmo <= MAX_MEAN_MOTION)) {
@@ -315,29 +198,32 @@ export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
   if (!(toNumber(v.period) > 0)) {
     add('per');
   }
+}
+
+/**
+ * Validate the Advanced form semantically (numbers and ranges, not the padded
+ * TLE layout), so it gives the same answer for "51.6" while typing and for
+ * "051.6000" after the submit normalizes it.
+ * @returns every failed rule, in form order.
+ */
+export function validateAdvancedFields(v: TleInputParams): FormFieldError[] {
+  const errors: FormFieldError[] = [];
+  const add: AddAdvancedError_ = (key: string, message = advancedFieldMessage(key)): void => {
+    errors.push({ id: key, fields: [key], message });
+  };
+
+  validateAdvancedIdentity_(v, add);
+  validateAdvancedElements_(v, add);
+  validateAdvancedMotion_(v, add);
 
   return errors;
 }
 
-/**
- * Validate the Basic form. Every rule is checked (no early return) so the user
- * sees all problems from one submit.
- */
-export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
-  const errors: FormFieldError[] = [];
-  const inc = toNumber(v.inc);
+function validateBasicOrbit_(v: BasicInputValues, errors: FormFieldError[]): void {
   const apogee = toNumber(v.apogee);
   const perigee = toNumber(v.perigee);
   const numberRequired = (labelKey: string): string => errMsg('numberRequired').replace('{field}', label(labelKey));
 
-  if (!isAnalystScc(v.scc)) {
-    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: errMsg('invalidNoradId') });
-  } else if (AnalystSlotReservations.isReserved(v.scc)) {
-    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: reservedSccMessage(v.scc) });
-  }
-  if (!(inc >= 0 && inc <= 180)) {
-    errors.push({ id: 'basic-inc', fields: ['basic-inc'], message: errMsg('inclinationRange') });
-  }
   if (!Number.isFinite(apogee)) {
     errors.push({ id: 'basic-apogee', fields: ['basic-apogee'], message: numberRequired('apogeeAltKm') });
   }
@@ -349,6 +235,25 @@ export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
   if (Number.isFinite(apogee) && Number.isFinite(perigee) && apogee < perigee) {
     errors.push({ id: 'basic-apogee-order', fields: ['basic-apogee', 'basic-perigee'], message: errMsg('apogeeMustBeGtePerigee') });
   }
+}
+
+/**
+ * Validate the Basic form. Every rule is checked (no early return) so the user
+ * sees all problems from one submit.
+ */
+export function validateBasicFields(v: BasicInputValues): FormFieldError[] {
+  const errors: FormFieldError[] = [];
+  const inc = toNumber(v.inc);
+
+  if (!isAnalystScc(v.scc)) {
+    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: errMsg('invalidNoradId') });
+  } else if (AnalystSlotReservations.isReserved(v.scc)) {
+    errors.push({ id: 'basic-scc', fields: ['basic-scc'], message: reservedSccMessage(v.scc) });
+  }
+  if (!(inc >= 0 && inc <= 180)) {
+    errors.push({ id: 'basic-inc', fields: ['basic-inc'], message: errMsg('inclinationRange') });
+  }
+  validateBasicOrbit_(v, errors);
 
   return errors;
 }

@@ -112,6 +112,10 @@ export class MobileManager {
     Object.keys(settingsManager.plugins).forEach((key) => {
       settingsManager.plugins[key] = false;
     });
+    // The direct Santa flight uses the theme switcher even without the desktop status bar.
+    if (cachePlugins.SantaTrackerPlugin && new URLSearchParams(window.location.search).get('santa') === 'follow') {
+      settingsManager.plugins.ThemeSwitcher = cachePlugins.ThemeSwitcher;
+    }
     for (const key of MobileManager.MOBILE_PLUGINS) {
       (settingsManager.plugins as Record<string, unknown>)[key] = cachePlugins[key];
     }

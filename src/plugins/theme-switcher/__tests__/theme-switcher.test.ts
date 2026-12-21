@@ -1,3 +1,4 @@
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
@@ -67,6 +68,34 @@ describe('ThemeSwitcher behaviour', () => {
     settingsManager.theme = 'high-contrast';
     EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
     expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('high-contrast');
+  });
+
+  it.each([
+    ['?santa=follow', true, 'christmas'],
+    ['?santa=follow', false, 'light'],
+    ['?santa=1', true, 'light'],
+    ['', true, 'light'],
+  ] as const)('uses a temporary Christmas theme for %s with Santa loaded=%s', (query, loaded, expected) => {
+    const original = window.location.href;
+    const preserve = vi.spyOn(SettingsManager, 'preserveSettings').mockImplementation(() => undefined);
+    const lookup = PluginRegistry.getPluginById.bind(PluginRegistry);
+
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation((id) => (id === 'SantaTrackerPlugin' ? (loaded ? ({} as never) : null) : lookup(id)));
+    try {
+      window.history.replaceState({}, '', '/' + query);
+      settingsManager.theme = 'light';
+      EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+      expect(plugin.theme).toBe(expected);
+      expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe(expected);
+      expect(settingsManager.themeNightLightsGain).toBe(THEME_NIGHT_LIGHTS_GAIN[expected]);
+      expect(settingsManager.theme).toBe('light');
+      expect(preserve).not.toHaveBeenCalled();
+      plugin.setTheme('night-vision');
+      expect(plugin.theme).toBe('night-vision');
+      expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('night-vision');
+    } finally {
+      window.history.replaceState({}, '', original);
+    }
   });
 
   it('setTheme applies, updates the setting and saves it', () => {

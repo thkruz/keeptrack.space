@@ -4,6 +4,7 @@ import {
   type ICommandPaletteCommand,
   type IStatusBarItem,
   type IStatusBarItemHandle,
+  isPluginLoaded,
   KeepTrackPlugin,
   saveSettings,
   settingsManager,
@@ -52,9 +53,15 @@ export class ThemeSwitcher extends KeepTrackPlugin {
 
   dependencies_: string[] = [];
 
+  // Keep the announcement's theme out of account sync and unrelated settings saves.
+  private isSantaVisit_ = false;
   private itemHandle_: IStatusBarItemHandle | null = null;
 
   get theme(): UiThemeId {
+    if (this.isSantaVisit_) {
+      return 'christmas';
+    }
+
     return isThemeId(settingsManager.theme) ? settingsManager.theme : 'graphite';
   }
 
@@ -68,6 +75,7 @@ export class ThemeSwitcher extends KeepTrackPlugin {
 
     // Settings are loaded before plugins init; re-apply once the UI exists in case an account sync changed it.
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
+      this.isSantaVisit_ = new URLSearchParams(window.location.search).get('santa') === 'follow' && isPluginLoaded('SantaTrackerPlugin');
       this.apply_(this.theme);
     });
     // A profile switch or account sync changed the stored theme: the settings menu sets the value, this restyles the page (and label)
@@ -79,6 +87,7 @@ export class ThemeSwitcher extends KeepTrackPlugin {
     if (!isThemeId(theme)) {
       return;
     }
+    this.isSantaVisit_ = false;
     updateDisplaySettings({ theme: theme });
     saveSettings();
     this.apply_(theme);

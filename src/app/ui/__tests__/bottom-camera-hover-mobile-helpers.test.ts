@@ -307,6 +307,27 @@ describe('MobileManager logo settings (j2)', () => {
     MobileManager.checkMobileMode();
   };
 
+  it.each([
+    ['?santa=follow', true, true],
+    ['?santa=1', true, false],
+    ['', true, false],
+    ['?santa=follow', false, false],
+  ] as const)('keeps mobile theming only for direct Santa visits (%s, enabled=%s)', (query, enabled, expected) => {
+    const original = window.location.href;
+    const plugins = { ...settingsManager.plugins };
+
+    try {
+      window.history.replaceState({}, '', '/' + query);
+      settingsManager.plugins.SantaTrackerPlugin = enabled;
+      settingsManager.plugins.ThemeSwitcher = true;
+      (MobileManager as Any).disableDesktopPlugins_();
+      expect(settingsManager.plugins.ThemeSwitcher).toBe(expected);
+    } finally {
+      Object.assign(settingsManager.plugins, plugins);
+      window.history.replaceState({}, '', original);
+    }
+  });
+
   it('hides logos on a narrow root', () => {
     setRootWidth(300);
     settingsManager.isShowPrimaryLogo = true;

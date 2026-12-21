@@ -3,6 +3,7 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { CONFIDENCE_BAND_CSS_COLOR, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
@@ -608,15 +609,9 @@ export class HoverManager {
     let color: string = 'black';
 
     if (settingsManager.isShowConfidenceLevels) {
-      const confidenceScore = Number.parseInt(sat.tle1.substring(64, 65)) || 0;
+      const confidenceScore = getConfidence(sat);
 
-      if (confidenceScore >= 7) {
-        color = 'green';
-      } else if (confidenceScore >= 4) {
-        color = 'orange';
-      } else {
-        color = 'red';
-      }
+      color = CONFIDENCE_BAND_CSS_COLOR[confidenceBand(confidenceScore)];
 
       confidenceScoreString = ` (${confidenceScore.toString()})`;
 

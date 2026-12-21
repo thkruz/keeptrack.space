@@ -653,6 +653,8 @@ waitForCruncher value
 # @keeptrack/plugin-api/catalog
 AnalystSlotReservations value
 AsciiTleSat type
+CONFIDENCE_BAND_CSS_COLOR value
+CONFIDENCE_THRESHOLDS value
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
 CatalogReplacement type
@@ -698,6 +700,7 @@ buildCountryCodeGroups value
 buildCustomSensorParams value
 buildCustomSensorStore value
 canonicalSccKey value
+confidenceBand value
 country2flagIcon value
 countryCodeList value
 countryFlagIconMap value
@@ -714,6 +717,7 @@ fetchSensorGroups value
 formatCustomSensorLocation value
 formatInTimeZone value
 getApiKeyRevision value
+getConfidence value
 getCountryDisplayName value
 getCountryGroupValues value
 getCountryMapList value

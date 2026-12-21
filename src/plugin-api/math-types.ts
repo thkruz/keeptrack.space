@@ -20,5 +20,4 @@ export type Vec4Value = PluginVec4;
 export type Mat4Value = PluginMat4;
 export type ReadonlyVec3Value = readonly [number, number, number] | IndexedNumbers;
 export type ReadonlyMat4Value =
-  | readonly [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-  | IndexedNumbers;
+  readonly [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] | IndexedNumbers;

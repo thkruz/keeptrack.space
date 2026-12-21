@@ -91,17 +91,24 @@ describe('ReportsPlugin extracted helpers', () => {
   });
 
   describe('report row state', () => {
-    it('in batch mode disables the reports a batch cannot run and explains why', () => {
+    it('hides unsupported batch reports and restores them when switching back', () => {
       vi.spyOn(ReportsPlugin as never, 'isSensorSelectedSafe_').mockReturnValue(false as never);
       p().batchSource_ = 'search';
       p().updateReportAvailability_();
 
+      expect(btn('conjunction-report').hidden).toBe(true);
       expect(btn('conjunction-report').disabled).toBe(true);
+      expect(getEl('reports-menu')!.hasAttribute('data-batch')).toBe(true);
+      expect(btn('aer-report').hidden).toBe(false);
       expect(btn('conjunction-report').getAttribute('kt-tooltip')).toBe(l('batch.unavailable'));
       // Eligible but needs a sensor, and none is selected.
       expect(btn('aer-report').disabled).toBe(true);
       expect(btn('aer-report').getAttribute('kt-tooltip')).toBe(report('aer-report').description ?? report('aer-report').name);
       expect(btn('lla-report').disabled).toBe(false);
+      p().batchSource_ = 'selected';
+      p().updateReportAvailability_();
+      expect(btn('conjunction-report').hidden).toBe(false);
+      expect(getEl('reports-menu')!.hasAttribute('data-batch')).toBe(false);
     });
 
     it('in batch mode enables a sensor report once a sensor is selected', () => {
@@ -135,6 +142,16 @@ describe('ReportsPlugin extracted helpers', () => {
       expect(reason).toBe('needs a thing');
       expect(element.disabled).toBe(true);
       expect(element.getAttribute('kt-tooltip')).toBe('needs a thing');
+    });
+
+    it('hides a row only while its source type is unsupported', () => {
+      const element = document.createElement('button');
+      const report = { id: 'example', name: 'Example', isSupported: () => false, generate: vi.fn() };
+
+      ReportsPlugin['updateSingleButton_'](element, report, defaultSat, true);
+      expect(element.hidden).toBe(true);
+      ReportsPlugin['updateSingleButton_'](element, { ...report, isSupported: () => true }, defaultSat, true);
+      expect(element.hidden).toBe(false);
     });
 
     it('single-object mode shows the description for an available row', () => {

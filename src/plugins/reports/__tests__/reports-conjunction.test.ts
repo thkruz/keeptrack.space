@@ -104,10 +104,12 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
 
     it('enables the Maneuver Report only for an analyst satellite', () => {
       select(primary);
+      expect(btn('maneuver-report').hidden).toBe(true);
       expect(btn('maneuver-report').disabled).toBe(true);
       expect(btn('maneuver-report').getAttribute('kt-tooltip')).toBe(l('reasons.selectAnalyst'));
 
       select(analyst);
+      expect(btn('maneuver-report').hidden).toBe(false);
       expect(btn('maneuver-report').disabled).toBe(false);
     });
 

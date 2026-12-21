@@ -744,10 +744,8 @@ export class ReportsPlugin extends KeepTrackPlugin {
   }
 
   /**
-   * Enables/disables the report rows for the current selection: sensor-requiring
-   * reports need a sensor, and every report needs the selected object to support
-   * it (e.g. COES is disabled while a ballistic missile is selected). Also
-   * toggles the sensor-requirement note.
+   * Hide reports that do not apply to this source. Missing inputs such as a sensor
+   * leave an applicable report visible with its prerequisite note.
    */
   private updateReportAvailability_(): void {
     const hasSensor = ReportsPlugin.isSensorSelectedSafe_();
@@ -764,6 +762,10 @@ export class ReportsPlugin extends KeepTrackPlugin {
       }
     });
 
+    const menu = getEl('reports-menu', true);
+
+    menu?.toggleAttribute('data-batch', isBatch);
+    menu?.toggleAttribute('data-no-pair', isBatch || (target !== null && !(target instanceof Satellite)));
     ReportsPlugin.setDisplay_('reports-batch-note', isBatch ? 'block' : 'none');
     ReportsPlugin.setDisplay_('reports-sensor-note', hasSensor ? 'none' : 'block');
     ReportsPlugin.updateLimitNote_(hasSensor);
@@ -843,6 +845,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
   private static updateBatchButton_(btn: HTMLButtonElement, r: ReportGenerator, hasSensor: boolean): void {
     const eligible = ReportsPlugin.isBatchEligible(r);
 
+    btn.hidden = !eligible;
     btn.disabled = !eligible || (!!r.requiresSensor && !hasSensor);
     btn.setAttribute('kt-tooltip', eligible ? (r.description ?? r.name) : l('batch.unavailable'));
   }
@@ -855,11 +858,12 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const unsupported = target !== null && !ReportsPlugin.isReportSupported_(r, target);
     const reason = target !== null && !unsupported ? ReportsPlugin.safeReason_(r, target) : null;
 
+    btn.hidden = unsupported || (r.id === 'maneuver-report' && reason !== null);
     btn.disabled = missingSensor || unsupported || reason !== null;
     // The tooltip says why a row is disabled, else what it does.
     btn.setAttribute('kt-tooltip', reason ?? r.description ?? r.name);
 
-    return reason;
+    return btn.hidden ? null : reason;
   }
 
   /** A report's unavailable reason; a throwing predicate counts as available so one bad report cannot break the menu. */

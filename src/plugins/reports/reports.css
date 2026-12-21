@@ -36,3 +36,16 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Keep source-specific rows out of both the layout and keyboard navigation. */
+#reports-menu .kt-action[hidden],
+#reports-menu .kt-section:has(> .kt-action[hidden]):not(:has(> .kt-action:not([hidden]))),
+#reports-menu[data-batch] .input-field:has(#reports-format),
+#reports-menu[data-no-pair] .kt-field-row:has(#reports-conj-window),
+#reports-menu[data-no-pair] .reports-pro-composed {
+  display: none;
+}
+
+#reports-menu[data-batch] .input-field:has(#reports-step) {
+  width: 100%;
+}

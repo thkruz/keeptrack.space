@@ -190,6 +190,10 @@ export class WebGLRenderer {
     button.type = 'button';
     button.textContent = t7e('staleVersion.reload');
     button.addEventListener('click', () => globalThis.location.reload());
+    // Keep native button activation, but do not start application shortcuts behind a modal.
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      button.addEventListener(type, (event) => event.stopPropagation());
+    }
     notice.appendChild(button);
     root.appendChild(notice);
   }

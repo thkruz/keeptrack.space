@@ -58,6 +58,20 @@ describe('positionCruncher gate coverage', () => {
     vi.restoreAllMocks();
   });
 
+  it('skips a failed copy without sending a partial frame or detaching propagation data', () => {
+    freshCatalog();
+    const before = lastPos();
+
+    posted = [];
+    vi.spyOn(Float32Array.prototype, 'slice').mockImplementationOnce(() => {
+      throw new Error('out of memory');
+    });
+    sendDataToSatSet();
+    expect(posted).toHaveLength(0);
+    sendDataToSatSet();
+    expect(lastPos()).toEqual(before);
+  });
+
   describe('SAT_EDIT', () => {
     it('replaces the satrec so the next cycle propagates the edited orbit', () => {
       freshCatalog();

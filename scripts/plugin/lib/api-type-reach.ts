@@ -262,7 +262,7 @@ export function findUnlistedClassReach(checker: ts.TypeChecker, source: ts.Sourc
 
 /** Every app class key reachable from the module (the same walk with an empty allow-list), de-duplicated. */
 export function listReachableClasses(checker: ts.TypeChecker, source: ts.SourceFile): string[] {
-  return [...new Set(findUnlistedClassReach(checker, source, new Set()).map((h) => h.split(' -> ')[1]))].sort();
+  return [...new Set(findUnlistedClassReach(checker, source, new Set()).map((h) => h.split(' -> ')[1]))].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**

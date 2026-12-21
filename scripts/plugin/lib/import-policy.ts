@@ -24,7 +24,7 @@ export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|cat
 export const TESTING_SPECIFIER = '@keeptrack/plugin-api/testing';
 
 /** A test file: under __tests__ or named *.test / *.spec. */
-export const isTestFile = (relPath: string): boolean => /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(relPath.replaceAll('\\', '/'));
+export const isTestFile = (relPath: string): boolean => /(?:(?:^|\/)__tests__\/)|(?:\.(?:test|spec)\.[cm]?[jt]sx?$)/u.test(relPath.replaceAll('\\', '/'));
 
 /**
  * A window-like root reaching the app object or the settings object (`window.keepTrack`, `globalThis['settingsManager']`,

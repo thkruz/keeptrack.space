@@ -266,7 +266,7 @@ const canonical_ = (value: Json_): Json_ => {
   if (isObject_(value)) {
     return Object.fromEntries(
       Object.keys(value)
-        .sort()
+        .sort((a, b) => Number(a > b) - Number(a < b))
         .map((k) => [k, canonical_(value[k])])
     );
   }

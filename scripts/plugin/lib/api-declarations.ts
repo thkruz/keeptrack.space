@@ -14,6 +14,9 @@ import ts from 'typescript-api';
 import { FACADE_ENTRIES, type FacadeSpecifier } from './api-surface';
 import { REPO_ROOT } from './paths';
 
+// Generated files must keep the same code-unit order on every host.
+const compareNames = (a: string, b: string): number => Number(a > b) - Number(a < b);
+
 /** Specifiers a community plugin may resolve (everything except the first-party `/internal`). */
 export const SUPPORTED_SPECIFIERS = (Object.keys(FACADE_ENTRIES) as FacadeSpecifier[]).filter((s) => s !== '@keeptrack/plugin-api/internal');
 
@@ -142,7 +145,7 @@ export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraR
   syncDirectory(staging, finalDir, files);
   rmSync(staging, { recursive: true, force: true });
 
-  return { outDir: finalDir, files: files.sort(), diagnostics };
+  return { outDir: finalDir, files: files.sort(compareNames), diagnostics };
 }
 
 /** Copy `files` from `from` into `to`, rewriting only what changed, and delete files in `to` that are not in the set. */
@@ -290,7 +293,7 @@ export function computeDeclarationClosure(outDir: string = DECLARATIONS_DIR): De
   }
 
   return {
-    files: [...seen].sort(),
-    external: Object.fromEntries(Object.entries(external).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, [...v].sort()])),
+    files: [...seen].sort(compareNames),
+    external: Object.fromEntries(Object.entries(external).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, [...v].sort(compareNames)])),
   };
 }

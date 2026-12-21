@@ -100,7 +100,7 @@ export function workerProtocolSymbolsFrom(internalSource) {
     }
   }
 
-  return names.sort();
+  return names.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 export const WORKER_PROTOCOL_SYMBOLS = Object.freeze(

@@ -542,7 +542,7 @@ export class PersistenceManager {
     // The uploader lives until its request settles, so its acknowledgement still reaches the account's namespace
     const inFlight = this.inFlight_;
 
-    if (inFlight) {
+    if (inFlight !== null) {
       inFlight
         .catch(() => undefined)
         .then(
@@ -1209,7 +1209,7 @@ export class PersistenceManager {
     if (!provider || !this.accountReady_ || (!force && this.leaderFor_ !== accountId)) {
       return;
     }
-    if (this.inFlight_) {
+    if (this.inFlight_ !== null) {
       await this.inFlight_.catch(() => undefined);
       if (this.accountProvider_ !== provider) {
         return;

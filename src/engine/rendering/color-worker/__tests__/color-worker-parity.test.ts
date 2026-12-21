@@ -456,6 +456,30 @@ describe('Color Worker Parity', () => {
 
   // ─── FOV Parity ─────────────────────────────────────────────────────────
 
+  it('retries a transient allocation failure once without posting incomplete colors', () => {
+    vi.useFakeTimers();
+    const Original = globalThis.Float32Array;
+
+    try {
+      initWorker('ObjectTypeColorScheme');
+      postMessageMock.mockClear();
+      globalThis.Float32Array = new Proxy(Original, {
+        construct() {
+          throw new RangeError('Array buffer allocation failed');
+        },
+      });
+      sendToWorker({ typ: ColorWorkerMsgType.FORCE_RECOLOR });
+      globalThis.Float32Array = Original;
+      expect(postMessageMock).not.toHaveBeenCalled();
+      vi.runOnlyPendingTimers();
+      expect(postMessageMock).toHaveBeenCalledOnce();
+      expect(getLastColorOutput()?.pickableData.length).toBe(testCatalog.length);
+    } finally {
+      globalThis.Float32Array = Original;
+      vi.useRealTimers();
+    }
+  });
+
   describe('ObjectTypeColorScheme FOV parity', () => {
     it('should color in-FOV payloads with inFOVAlt color', () => {
       const inViewData = new Int8Array(testCatalog.length);

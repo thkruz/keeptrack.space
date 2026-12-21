@@ -14,6 +14,7 @@
 import { CameraType } from '../engine/camera/camera-type';
 import { ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '../engine/rendering/color-worker/color-data-arrays';
 import { ColorWorkerInMsg, ColorWorkerMsgType, FilterState, SettingsFlags } from '../engine/rendering/color-worker/color-worker-messages';
+import { isBufferAllocationFailure } from './shared/buffer-allocation';
 
 // ─── Worker State ────────────────────────────────────────────────────────────
 
@@ -1746,14 +1747,27 @@ function resolveSchemeFn_(): SchemeUpdateFn {
 // ─── Main Calculation ────────────────────────────────────────────────────────
 
 /** Computes colors and pickability for all objects and transfers the buffers to the main thread. */
-function calculateAllColors(): void {
+function calculateAllColors(retry = true): void {
   if (!catalogData || catalogData.numObjects === 0) {
     return;
   }
 
   const n = Math.min(dotsOnScreen || catalogData.numObjects, catalogData.numObjects);
-  const colorData = new Float32Array(catalogData.numObjects * 4);
-  const pickableData = new Int8Array(catalogData.numObjects);
+  let colorData: Float32Array;
+  let pickableData: Int8Array;
+
+  try {
+    colorData = new Float32Array(catalogData.numObjects * 4);
+    pickableData = new Int8Array(catalogData.numObjects);
+  } catch (error) {
+    if (!retry || !isBufferAllocationFailure(error)) {
+      throw error;
+    }
+    // Use the existing debounce timer so a newer catalog supersedes the retry.
+    scheduleRecalc(false);
+
+    return;
+  }
 
   const updateFn = getUpdateFn();
 
@@ -1777,13 +1791,13 @@ function calculateAllColors(): void {
 }
 
 /** Debounces color recalculation to avoid redundant recomputation within a single frame. */
-function scheduleRecalc(): void {
+function scheduleRecalc(retry = true): void {
   if (recalcTimer !== null) {
     clearTimeout(recalcTimer);
   }
   recalcTimer = setTimeout(() => {
     recalcTimer = null;
-    calculateAllColors();
+    calculateAllColors(retry);
   }, DEBOUNCE_MS);
 }
 

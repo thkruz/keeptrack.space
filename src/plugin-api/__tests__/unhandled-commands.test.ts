@@ -1,4 +1,5 @@
 import { Camera } from '@app/engine/camera/camera';
+import { CameraType } from '@app/engine/camera/camera-type';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -56,7 +57,11 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       clearCameraPan();
       expect([camera.state.speedModifier, camera.state.fpsRun]).toEqual([1, 1]);
       expect(camera.state.panCurrent).toEqual({ x: 0, y: 0, z: 0 });
+      camera.cameraType = CameraType.FIXED_TO_SAT_LVLH;
+      camera.state.ftsRotateReset = true;
       setCameraFollowDistance(5000 as Kilometers);
+      expect(camera.state.ftsRotateReset).toBe(false);
+      expect(camera.state.camZoomSnappedOnSat).toBe(true);
       expect(camera.state.camDistBuffer).toBeGreaterThan(0);
       expect(() => setCameraFollowDistance(-1 as Kilometers)).toThrow(RangeError);
     });

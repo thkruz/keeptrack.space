@@ -1,5 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
-import type { OemObject } from '@app/engine/objects/oem-object';
+import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -1276,8 +1276,8 @@ export class Camera {
         }
       }
 
-      // Only Zoom in Once on Mobile
-      if (settingsManager.isMobileModeEnabled) {
+      // Only the opt-in low-altitude flight needs continuous mobile follow.
+      if (settingsManager.isMobileModeEnabled && !(isOemObject(sat) && sat.followRenderedPosition)) {
         this.state.camZoomSnappedOnSat = false;
       }
     }
@@ -1644,13 +1644,17 @@ export class Camera {
 
     // Step 3: Compute eye position (satellite pos + worldShift - camForward * distance)
     // worldShift accounts for non-Earth center bodies (shaders add it to all vertices)
-    const satPos = target.position;
+    // Align an opted-in low-altitude flight with its ground-rotated dot. A worker tick
+    // can move the drawn position by more than the whole close-up field of view.
+    const followDot = isOemObject(target) && target.followRenderedPosition;
+    const rendered = followDot ? ServiceLocator.getDotsManager().getRenderedPositionArray(target.id) : null;
+    const satPos = rendered ? { x: rendered[0], y: rendered[1], z: rendered[2] } : target.position;
     const worldShift = Scene.getInstance().worldShift;
     const shiftedSatX = satPos.x + worldShift[0];
     const shiftedSatY = satPos.y + worldShift[1];
     const shiftedSatZ = satPos.z + worldShift[2];
     const targetDistance = Math.sqrt(satPos.x ** 2 + satPos.y ** 2 + satPos.z ** 2);
-    const camDistFromSat = this.calcDistanceBasedOnZoom() - targetDistance;
+    const camDistFromSat = followDot && this.state.camZoomSnappedOnSat ? this.state.camDistBuffer : this.calcDistanceBasedOnZoom() - targetDistance;
 
     const eyeX = shiftedSatX - cfX * camDistFromSat;
     const eyeY = shiftedSatY - cfY * camDistFromSat;

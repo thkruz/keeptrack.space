@@ -1,4 +1,5 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { ModelResolver } from '@app/app/rendering/mesh/model-resolver';
 import { getAppThreads } from '@app/app/threads/app-threads';
 import { OrbitCruncherThreadManager, OrbitEclipseParams } from '@app/app/threads/orbit-cruncher-thread-manager';
 import { CameraType } from '@app/engine/camera/camera-type';
@@ -880,6 +881,14 @@ export class OrbitManager {
   }
 
   private writePathToGpu_(id: number) {
+    // A selected demonstration model should not have an orbit running through its close-up.
+    if (
+      id === this.currentSelectId_ &&
+      ModelResolver.getObjectModelOverride(id) === 'santa-sleigh' &&
+      ServiceLocator.getMainCamera().state.camDistBuffer < settingsManager.nearZoomLevel
+    ) {
+      return;
+    }
     const obj = this.getDrawableOrbitObject_(id);
 
     if (!obj) {

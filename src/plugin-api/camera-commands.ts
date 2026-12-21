@@ -5,6 +5,7 @@
  */
 
 import type { Camera } from '@app/engine/camera/camera';
+import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
 
@@ -57,7 +58,15 @@ export function setCameraFollowDistance(distance: Kilometers): void {
   if (distance <= 0) {
     throw new RangeError(`setCameraFollowDistance: distance must be positive, got ${String(distance)}`);
   }
-  camera_().state.camDistBuffer = distance;
+  const camera = camera_();
+
+  camera.state.camDistBuffer = distance;
+  // An explicit follow command also works when automatic selection focus is disabled.
+  if (camera.cameraType === CameraType.FIXED_TO_SAT_LVLH || camera.cameraType === CameraType.FIXED_TO_SAT_ECI) {
+    camera.state.camZoomSnappedOnSat = true;
+    camera.state.camAngleSnappedOnSat = false;
+    camera.state.ftsRotateReset = false;
+  }
 }
 
 /**
